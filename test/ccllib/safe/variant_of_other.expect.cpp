@@ -1,1 +1,1 @@
-no conversion from 'long' to 'variant_int_double'
+no viable conversion from 'long' to 'variant_int_double'

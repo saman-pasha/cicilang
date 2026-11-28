@@ -57,6 +57,7 @@ dr_setup(Options, Flags) :-
     ( memberchk(target(Tg1), Options) -> atom_concat('--target=', Tg1, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
+    ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
 %% -march=native; 1.6.48): the embedded LLVM takes clang's default CPU for the triple where no flag names one
@@ -411,7 +412,8 @@ dr_ir_sig(F, AST, Sig) :-
     findall(P-K, ( member(P, [F|Ds]), ( ccl_kb_key(P, K) -> true ; K = none ) ), Keys),
     ( nb_current('$ccl_debug', Dbg0) -> true ; Dbg0 = none ), ( nb_current('$ccl_debug_kind', DK) -> true ; DK = none ), Dbg = Dbg0-DK,   % -g's IR is another IR (0.128), and the line tables alone a third (0.130)
     ( nb_current('$ccl_debug_macros', events(_)) -> DM = macros ; DM = none ),   % -fdebug-macro's IR is another again (0.134)
-    ir_llvm_major(LM), term_to_atom(sig(LV, Arch, Keys, Dbg, DM, LM), A), atom_codes(A, Cs), dr_fold(Cs, 7, 131, S1), dr_fold(Cs, 13, 137, S2), Sig = S1-S2.   % an IR is its LLVM's input, its forms the embedded LLVM's (1.6.21)
+    ( ir_codegen_off -> CG = syntax_only ; CG = codegen ),   % ... and -fsyntax-only's (1.6.59): its lowering asks not what code generation asks, so a later -c is served none of it
+    ir_llvm_major(LM), term_to_atom(sig(LV, Arch, Keys, Dbg, DM, LM, CG), A), atom_codes(A, Cs), dr_fold(Cs, 7, 131, S1), dr_fold(Cs, 13, 137, S2), Sig = S1-S2.   % an IR is its LLVM's input, its forms the embedded LLVM's (1.6.21)
 %% two folds under 2^31 (cocolog's arithmetic is not exact past 2^52), a pair for 62 bits
 dr_fold([], S, _, S).
 dr_fold([C|Cs], S0, M, S) :- S1 is (S0 * M + C) mod 2147483647, dr_fold(Cs, S1, M, S).
@@ -686,6 +688,7 @@ dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
 dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
+dr_value_text(ref_rvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an rvalue of type ''', A, '''']).   % ... and a scalar's prvalue for a reference to a class that has no constructor (1.6.59)
 dr_value_text(ref_lvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an lvalue of type ''', A, '''']).   % ... an array of more qualifiers for a const reference
 dr_value_text(default_const_class(A), ['default initialization of an object of const type ''', A, ''' without a user-provided default constructor']).   % ... and of a class (1.6.50)
 dr_value_text(constexpr_uninit(N), ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % ... and a constexpr one
@@ -717,6 +720,13 @@ dr_value_text(void_cast_pointer(B), ['cannot cast from type ''void'' to pointer 
 dr_value_text(no_member_in(F, global), ['no member named ''', F, ''' in the global namespace']).   % C++'s qualified name that nothing declares (1.6.27)
 dr_value_text(no_member_in(F, ns(T)), ['no member named ''', F, ''' in namespace ''', T, '''']).
 dr_value_text(const_return(F), ['cannot assign to return value because function ''', F, ''' returns a const value']).   % C++ (1.6.28)
+dr_value_text(cpp_no_conversion(initializing, A, B), ['no viable conversion from ''', A, ''' to ''', B, '''']).   % C++: a value of no conversion by its site (1.6.59, ir_no_conversion/2)
+dr_value_text(cpp_no_conversion(assigning, A, B), ['assigning to ''', B, ''' from incompatible type ''', A, '''']).
+dr_value_text(cpp_no_conversion(returning, A, B), ['no viable conversion from returned value of type ''', A, ''' to function return type ''', B, '''']).
+dr_value_text(no_viable_assign, ['no viable overloaded ''=''']).
+dr_value_text(named_cast_not_allowed(K, A, B), [K, '_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++: a class's value cast (1.6.59, ir_cpp_record_cast/3)
+dr_value_text(record_to_pointer_cast(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).
+dr_value_text(record_no_conversion_operator(A, B), ['cannot convert ''', A, ''' to ''', B, ''' without a conversion operator']).
 dr_value_text(alias_undefined, ['alias must point to a defined variable or function']).   % GCC's alias of nothing that the unit defines (1.6.58)
 dr_value_text(nonstatic_no_object, ['call to non-static member function without an object argument']).   % C++ (1.6.26)
 dr_value_text(static_this, ['invalid use of ''this'' outside of a non-static member function']).   % C++ (1.6.28)
@@ -730,6 +740,7 @@ dr_value_text(fp_ptr_cast(K, A, B), [S, ' from ''', A, ''' to ''', B, ''' is not
 dr_value_text(void_cast_memptr(B), ['cannot cast from type ''void'' to member pointer type ''', B, '''']).
 dr_value_text(void_cast_rvalue_ref(K, B), [S, ' from rvalue to reference type ''', B, '''']) :- dr_cast_spelled(K, S).
 dr_value_text(void_cast_class(K, B), ['no matching conversion for ', S, ' from ''void'' to ''', B, '''']) :- dr_cast_spelled(K, S).
+dr_value_text(class_cast_no_ctor(K, A, B), ['no matching conversion for ', S, ' from ''', A, ''' to ''', B, '''']) :- dr_cast_spelled(K, S).   % ... and from a scalar that no constructor takes (1.6.59)
 dr_value_text(bad_dynamic_cast(A, B), ['cannot use dynamic_cast to convert from ''', A, ''' to ''', B, '''']).
 dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).

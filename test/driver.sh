@@ -46,6 +46,16 @@ check "_BitInt values cross the calls both ways, as clang passes them" "$(clang 
 check "GCC's alias of what the unit does not define is refused at its line in clang's words, in C and in C++, as clang -c refuses it (1.6.58)" "$(for f in "$R/alias_missing.c" "$R/alias_declonly.c" "$ROOT/test/cpp/alias_missing.cpp"; do case "$f" in *.cpp) cc="$ROOT/bin/cicilang++" ;; *) cc="$CICILI" ;; esac; "$cc" -c "$f" -o al.o 2>&1 | head -1 | sed "s|^$ROOT/test/||"; done)" "c/alias_missing.c:2: error: alias must point to a defined variable or function
 c/alias_declonly.c:3: error: alias must point to a defined variable or function
 cpp/alias_missing.cpp:2: error: alias must point to a defined variable or function"
+# -fsyntax-only ASKS NEITHER (1.6.59; ir_codegen_off/0): an alias's target and a call of what GCC's error attribute marks are
+# code generation's, and clang -fsyntax-only takes each of the four; -c refuses the calls in clang's words. Over 1.6.58 the
+# syntax-only run refused each
+check "... and -fsyntax-only asks neither an alias's target nor GCC's error attribute's call, as clang -fsyntax-only takes them, where -c refuses the call (1.6.59)" "$(for f in "$ROOT/test/c/alias_missing.c" "$ROOT/test/c/alias_declonly.c" "$ROOT/test/cpp/alias_missing.cpp" "$ROOT/test/c/errattr_call.c" "$ROOT/test/cpp/errattr_call.cpp"; do case "$f" in *.cpp) cc="$ROOT/bin/cicilang++" ;; *) cc="$CICILI" ;; esac; o=$("$cc" -fsyntax-only "$f" 2>&1); rc=$?; echo "${f##*/} $rc${o:+ $o}"; done; for f in "$ROOT/test/c/errattr_call.c" "$ROOT/test/cpp/errattr_call.cpp"; do case "$f" in *.cpp) cc="$ROOT/bin/cicilang++" ;; *) cc="$CICILI" ;; esac; "$cc" -c "$f" -o ea.o 2>&1 | head -1 | sed "s|^$ROOT/test/||"; done)" "alias_missing.c 0
+alias_declonly.c 0
+alias_missing.cpp 0
+errattr_call.c 0
+errattr_call.cpp 0
+c/errattr_call.c:2: error: call to 'bad' declared with 'error' attribute: no
+cpp/errattr_call.cpp:2: error: call to 'bad()' declared with 'error' attribute: no"
 check "vectors by value cross the ABI both ways, as clang has it" "$(clang -c "$R/link/vec_helper.c" -o vec_helper.o && "$CICILI" "$R/link/vec_main.c" vec_helper.o -o vec && ./vec > vec.out && "$CICILI" -c "$R/link/vec_helper.c" -o vec_helper_ours.o && clang "$R/link/vec_main.c" vec_helper_ours.o -o vec_rev && ./vec_rev > vec_rev.out && clang "$R/link/vec_main.c" "$R/link/vec_helper.c" -o vec_ref && ./vec_ref > vec_ref.out && cmp -s vec.out vec_ref.out && cmp -s vec_rev.out vec_ref.out && echo same && wc -l < vec.out | tr -d ' ')" "same
 4"   # 0.162: 8- and 16-byte vectors, a struct of a vector, nine vectors, va_arg of a vector, both ways (test/c/link/vec_*.c)
 # the decimal floating types (0.129) as gcc passes them -- clang has none: values, structs and a variadic call, both ways
@@ -243,7 +253,7 @@ conv6.c:4: error: initializing 'long' with an expression of incompatible type 's
 conv7.c:4: error: invalid argument type 'struct A' to unary expression
 conv8.c:4: error: invalid argument type 'struct A' to unary expression
 conv9.c:4: error: passing 'U' to parameter of incompatible type 'struct A'"
-check "... and in C++, where a class is named by its own name (0.286)" "$(printf 'struct A { long w[1]; };\nstruct B { long w[1]; };\nint main() {\n  A a = {{1}};\n  B b = {{2}};\n  a = b;\n  return 0;\n}\n' > convpp.cpp; "$ROOT/bin/cicilang++" -c convpp.cpp -o convpp.o 2>&1 | head -1)" "convpp.cpp:6: error: no conversion from 'B' to 'A'"
+check "... and in C++, where a class is named by its own name (0.286), an assignment of a class in clang++'s words (1.6.59)" "$(printf 'struct A { long w[1]; };\nstruct B { long w[1]; };\nint main() {\n  A a = {{1}};\n  B b = {{2}};\n  a = b;\n  return 0;\n}\n' > convpp.cpp; "$ROOT/bin/cicilang++" -c convpp.cpp -o convpp.o 2>&1 | head -1)" "convpp.cpp:6: error: no viable overloaded '='"
 check "a pointer where a struct is needed is refused by name at its line (0.291): a text and a struct's address handed to a struct parameter, and a pointer given back as a struct, where each went to LLVM's parser; each site in clang's words, a literal by its array's type, and clang's hint to remove the & (1.6.26)" "$(n=0; for body in 'static long f(void) { return use("abc"); }' 'static long f(struct A a) { return use(&a); }' 'static struct A f(const char *p) { return p; }'; do n=$((n + 1)); printf 'struct A { long w[1]; };\nstatic long use(struct A a) { return a.w[0]; }\n%s\nint main(void) { return 0; }\n' "$body" > ptrrec$n.c; "$CICILI" -fsyntax-only ptrrec$n.c 2>&1 | head -1; done)" "ptrrec1.c:3: error: passing 'char[4]' to parameter of incompatible type 'struct A'
 ptrrec2.c:3: error: passing 'struct A *' to parameter of incompatible type 'struct A'; remove &
 ptrrec3.c:3: error: returning 'const char *' from a function with incompatible result type 'struct A'"

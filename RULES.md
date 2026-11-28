@@ -1254,7 +1254,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (0.44, 0.99, 0.143)
 - Otherwise `dr_c` reads the file (`cicilang_ast/2`), and `-ast-dump` writes the AST. In C++ mode, `-fsyntax-only` only
   reads: no desugaring, check or lowering, so its success says nothing about them. In C it still checks and lowers
-  (`dr_ir/3`). Then `dr_emit` writes the `.ll`, the assembly, the object, or a temporary object to link. (M5, 0.87)
+  (`dr_ir/3`), but asks not what clang asks only as it generates code (1.6.59; `ir_codegen_off/0` over the run's
+  `'$ccl_codegen'`): a call of what GCC's `error` attribute marks and an alias's target that the unit does not define,
+  which clang -fsyntax-only takes too, and the IR cache's signature holds the mode (`dr_ir_sig/3`), so that a later `-c`
+  over the store is served no IR that skipped them. Then `dr_emit` writes the `.ll`, the assembly, the object, or a
+  temporary object to link. (M5, 0.87, 1.6.59)
 - The link runs unless the run had errors, made no object, or stops before it (`-c -S -emit-llvm -fsyntax-only
   -ast-dump -E`; `dr_no_link`). Its output is `-o`'s file, else `a.out`. The run ends `cicilang: ok` or
   `cicilang: N error(s)`. (M4)
@@ -2517,26 +2521,28 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A FUNCTION MARKED WITH GCC'S `error("msg")` (1.6.29, reader 215; `ccl_error_attr_note/1`, `ir_error_attr_call/1`): the
   attribute, before the declarator or after it and spelled `__error__` too, is a note beside unavailable's, and the
   result takes the qualifier `error_attr(M)`; a call of the function is clang's `call to 'f' declared with 'error'
-  attribute: msg`, where the attribute was dropped and the call built. The function's name as a value is no call. The
-  driver gate's five bodies. IN C++ THE FUNCTION IS NAMED AS CLANG++'S BACK END NAMES IT, BY ITS DEMANGLED SYMBOL
-  (1.6.44, lowering 212; `cpp_error_attr_units/2` before the desugaring names the functions otherwise, `error_attr(M,
-  S)`): its namespaces and classes, `(anonymous namespace)` among them, its parameters' types resolved with no top-level
-  qualifier and a pointee's or a referent's after it -- `t(char const*, int*, unsigned int, S const&, int (*)(int),
-  unsigned long)`, an array a pointer --, an ellipsis, a const member's ` const`, and an `extern "C"` function by its
-  bare name; a library class is `?`, where clang++ names its template's instance (Not done). The call was built, and met
-  the link where nothing defined the function. AS CLANG++ ASKS A PLAIN CALL ALONE, an invoke -- a call that may throw
-  where a try or a destructor waits (`ir_invoke_needed/0`, `ir_nothrow_callee/1`) -- builds: LLVM's back end checks the
-  `dontcall-error` mark at a call. The driver gate's check of sixteen bodies, as clang++ 23 refuses and builds them. IN
-  BRACKETS IT IS `gnu::`'S ALONE (1.6.33, reader 218; `ccl_gnu_scope//0` in `ccl_skip_attr//0`): `[[gnu::error("m")]]`,
-  `[[gnu::__error__("m")]]` and `[[__gnu__::error("m")]]` are the attribute, and `[[error("m")]]` and
-  `[[clang::error("m")]]`, which clang ignores, were each a call refused; the `__attribute__` form is read by its own
-  scan (`ccl_layout_scan/1`). The driver gate's nine bodies. A CALL IN A BRANCH THAT CLANG'S CODE GENERATION DROPS IS
-  NONE (1.6.39; `ir_dead_branch/3`, its CodeGenFunction's EmitIfStmt and ContainsLabel): a branch of an `if` whose
-  condition folds to the other one and that holds no label -- `if (0) f();`, the `else` of `if (1)`, `if (sizeof(int) ==
-  3)` -- is walked, so that what the lowering refuses in it is refused, as clang's Sema refuses it, and the lines that
-  it emits are dropped, so that a function that it alone calls needs no definition. It was refused, where clang builds
-  and runs it (`test/c/run/deadbranch.c`; the driver gate's check of a branch with a label and of a condition that does
-  not fold). (1.6.29, 1.6.33, 1.6.39)
+  attribute: msg`, where the attribute was dropped and the call built. The function's name as a value is no call.
+  `-fsyntax-only` asks the call not, as clang's (1.6.59; `ir_codegen_off/0`, the driver's topic): the call is code
+  generation's, and clang -c alone refuses it. The driver gate's five bodies. IN C++ THE FUNCTION IS NAMED AS CLANG++'S
+  BACK END NAMES IT, BY ITS DEMANGLED SYMBOL (1.6.44, lowering 212; `cpp_error_attr_units/2` before the desugaring names
+  the functions otherwise, `error_attr(M, S)`): its namespaces and classes, `(anonymous namespace)` among them, its
+  parameters' types resolved with no top-level qualifier and a pointee's or a referent's after it -- `t(char const*,
+  int*, unsigned int, S const&, int (*)(int), unsigned long)`, an array a pointer --, an ellipsis, a const member's `
+  const`, and an `extern "C"` function by its bare name; a library class is `?`, where clang++ names its template's
+  instance (Not done). The call was built, and met the link where nothing defined the function. AS CLANG++ ASKS A PLAIN
+  CALL ALONE, an invoke -- a call that may throw where a try or a destructor waits (`ir_invoke_needed/0`,
+  `ir_nothrow_callee/1`) -- builds: LLVM's back end checks the `dontcall-error` mark at a call. The driver gate's check
+  of sixteen bodies, as clang++ 23 refuses and builds them. IN BRACKETS IT IS `gnu::`'S ALONE (1.6.33, reader 218;
+  `ccl_gnu_scope//0` in `ccl_skip_attr//0`): `[[gnu::error("m")]]`, `[[gnu::__error__("m")]]` and
+  `[[__gnu__::error("m")]]` are the attribute, and `[[error("m")]]` and `[[clang::error("m")]]`, which clang ignores,
+  were each a call refused; the `__attribute__` form is read by its own scan (`ccl_layout_scan/1`). The driver gate's
+  nine bodies. A CALL IN A BRANCH THAT CLANG'S CODE GENERATION DROPS IS NONE (1.6.39; `ir_dead_branch/3`, its
+  CodeGenFunction's EmitIfStmt and ContainsLabel): a branch of an `if` whose condition folds to the other one and that
+  holds no label -- `if (0) f();`, the `else` of `if (1)`, `if (sizeof(int) == 3)` -- is walked, so that what the
+  lowering refuses in it is refused, as clang's Sema refuses it, and the lines that it emits are dropped, so that a
+  function that it alone calls needs no definition. It was refused, where clang builds and runs it
+  (`test/c/run/deadbranch.c`; the driver gate's check of a branch with a label and of a condition that does not fold).
+  (1.6.29, 1.6.33, 1.6.39, 1.6.59)
 - GNU'S `extern inline` WITH `gnu_inline` IS THE FUNCTION'S DECLARATION (1.6.39, reader 219; GCC's manual, the
   gnu_inline attribute; `ccl_gnu_inline_item/3` after `ccl_external//3`, the file's storage words
   `'$ccl_file_sto_words'`, the attribute's note in `ccl_layout_scan/1`): in C a definition whose storage words hold
@@ -2571,15 +2577,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (ptr, i32), ptr @mk` over an sret, as clang writes them -- `(i8 signext, i64)` was LLVM's `argument attributes invalid
   in function type`, in C and in C++ -- and a target that the unit does not define, asked at the unit's end so that a
   later definition counts, is clang's `alias must point to a defined variable or function` at the alias's line, where it
-  was LLVM's `use of undefined value`. IN C++ A TARGET THAT IS THE ITANIUM NAME OF WHAT THE PROGRAM DEFINES is that
-  one's name here (`cpp_alias_targets/2` in `cpp_item/2`'s declaration): a function by its namespace's path and its
-  parameters as the mangler spells them (`cpp_own_itanium/4`; a global name `_Z` and its text alone), the name it is
-  emitted by (`cpp_fn_name_va/5`); a static member function's value with no `this` (`cpp_static_thunk/4`); a namespace's
-  object and a static data member, the global (`cpp_own_itanium_var/2`). `alias("_Z8g_targeti")` was LLVM's `use of
-  undefined value`, since the program's functions are emitted by names of their own. A target that is none of the
-  program's goes on as written, and the lowering asks it. `test/c/run/aliastypes.c`, `test/cpp/run/aliasmangled.cpp`;
-  the driver gate's `test/c/alias_missing.c`, `alias_declonly.c` and `test/cpp/alias_missing.cpp`, each refused at
-  clang's line. Lowering 224. (1.6.58)
+  was LLVM's `use of undefined value`; `-fsyntax-only` asks it not, as clang's (1.6.59). IN C++ A TARGET THAT IS THE
+  ITANIUM NAME OF WHAT THE PROGRAM DEFINES is that one's name here (`cpp_alias_targets/2` in `cpp_item/2`'s
+  declaration): a function by its namespace's path and its parameters as the mangler spells them (`cpp_own_itanium/4`; a
+  global name `_Z` and its text alone), the name it is emitted by (`cpp_fn_name_va/5`); a static member function's value
+  with no `this` (`cpp_static_thunk/4`); a namespace's object and a static data member, the global
+  (`cpp_own_itanium_var/2`). `alias("_Z8g_targeti")` was LLVM's `use of undefined value`, since the program's functions
+  are emitted by names of their own. A target that is none of the program's goes on as written, and the lowering asks
+  it. `test/c/run/aliastypes.c`, `test/cpp/run/aliasmangled.cpp`; the driver gate's `test/c/alias_missing.c`,
+  `alias_declonly.c` and `test/cpp/alias_missing.cpp`, each refused at clang's line. Lowering 224, 225. (1.6.58, 1.6.59)
 - ONE REFUSAL AT A PLACE (1.6.8; `ccl_refuse_at/3`): the reader refuses a form by name at a file and a line given,
   `ccl_refuse/1` at the farthest line it reached, `ccl_refuse_line/2` at a line of the file that it reads; 1.6.7's walk
   wrote the pattern again, `ccl_redef_refuse/3`, which is this one now. (1.6.8)
@@ -7902,59 +7908,73 @@ is in `test/cpp/run/`.
   or an enumeration is no object of the class, and the class's constructors make a temporary, which a non-const lvalue
   reference does not bind -- `f(x)` of `void f(S &)` over an `int x` built and wrote the int's bytes as an S; clang++'s
   `no matching function for call to 'f'`, and a member's `non-const lvalue reference to type 'S' cannot bind to a value
-  of unrelated type 'int'`. A const class binds the temporary (`cpp_binds_rvalue/1`). `test/cpp/classref_*.cpp`. The
-  MEMBER OF A CONST OBJECT is const to the rule, a mutable one not (`cpp_lref_drops_cv/4` in `cpp_arg_exact/2`,
-  `cpp_member_own_const_/3`; [expr.ref]/6.2, [dcl.stc]/10): `r(p.v)` of `void r(int &)` over a `const P p` took the
-  exact road, the inference's type of the member not const, and built; the rule's first form took a mutable member as
-  const and refused a program that clang++ builds. The driver gate's six checks hold 46 refused bodies and three
-  programs run as clang++'s. A CAPTURELESS GENERIC LAMBDA'S CLOSURE converts out (1.6.31; `cpp_converts_out/1` over
-  `cpp_generic_closure/1`), and THE DESUGARING'S OWN CALL OF AN ALLOCATION OR A DEALLOCATION FUNCTION BY ITS SYMBOL is
-  no program's call (1.6.31; `cpp_alloc_sym/3` in `cpp_no_overload_fits/2`): 1.6.28's nets found `genericfp.cpp`'s
-  `apply([](auto v) { return v * 3; }, 5)` and `alignnew.cpp`'s `delete[] w` over the program's aligned `operator
-  delete[]`, which hands its alignment as an integer, refused, `no matching function for call to 'apply'` and
-  `'_ZdaPvmSt11align_val_t'`. 1.6.28's broken copies (1.6.32): the tests of a null pointer constant and of a type not
-  known held nothing, and are out; a class's base's conversion function, a pointer to another pointer type and the kinds
-  below have a body each now. ANOTHER MISFIT GOES ON TO THAT ROAD, as it went: it converts a generic lambda to a
-  function pointer (`genericfp.cpp`), which the candidates' filter finds no conversion operator for, and refuses a
-  struct for a scalar in its own words, `no conversion from 'optional_int' to 'double'`. The rule's first form refused
-  every call that no candidate fitted, and the C++ pool and the ccllib gate found the three. A CALL THROUGH A POINTER OR
-  A REFERENCE TO A FUNCTION OF ANOTHER COUNT THAN ITS TYPE'S ([expr.call]/7; `cpp_callee_count_wrong/3`) -- a local
-  pointer, a struct's pointer member by `.` and `->`, any callee expression -- is refused in clang++'s words, which are
-  C's, `too few arguments to function call, expected 2, have 1`. A library body's call goes on as it went. The driver
-  gate holds eight forms. THE COUNT WORDS ARE CLANG++'S BY THE DECLARATION (1.6.26; its Sema's ConvertArgumentsForCall;
-  `cpp_count_words/5`): `expected at least` where defaults or an ellipsis stand, `at most` where defaults do, and a
-  function's one parameter by its name -- `single argument 'a' was not specified`, `at least argument 'a' must be
-  specified`, `expected at most single argument 'a', have 2 arguments`; a pointer's parameters are no declaration's, and
-  their count alone is said. A QUALIFIED CALL OF ONE FUNCTION, no overload and no template (1.6.26;
-  `cpp_one_function/3`) -- `n::f()`, `std::puts()`, `::f()`, a function that a using names -- is refused so, as clang++
-  refuses a qualified name, and a bare one has the overloads' words; it was `no matching function for call to 'f'`. A
-  FUNCTION TEMPLATE THAT NO COUNT FITS, where no other candidate takes the call, is `no matching function for call to
-  'f'` at the call's line (`cpp_arity_holds/4`), where it was `not lowered yet: arity_mismatch` at no line. A QUALIFIED
-  NAME FINDS NO LOCAL (1.6.27; [basic.lookup.qual]; `cpp_qualified_name/2`, `cpp_qualified_hides/1`): the desugaring
-  flattens `n::g(2)`, `::g(2)` and `std::puts("x")` to a call of the bare name, and while it resolves, a local of the
-  name is none to `cpp_local/1` in the scope it was called in; the lowering calls the file's function where the bare
-  name's local is no function and no pointer to one (`ir_callable_type/1`). `double g = 1.5; return n::g(2);` was `not
-  lowered yet: call(id(g))`, a template's call too, and after `int puts = 4; ::puts("x");` a `return puts;` named the
-  function -- 1.6.27 also declared the C function at file scope for its call, a mend that held nothing beside the two
-  rules, as 1.6.27's broken copies found, and 1.6.28 took it out. `test/cpp/run/qualshadow.cpp`, which clang++ 23 and
-  g++ print alike, with the two forms that 1.6.27's broken copies needed (1.6.28): an instance's own local of its name
-  that it calls, a closure, which the mark's scope keeps -- without it the instance called itself --, and a local
-  pointer to a function named as the file's, called through, which the type test keeps. A QUALIFIED CALL BESIDE A LOCAL
-  OF ITS NAME THAT IS A FUNCTION OR A POINTER TO ONE CALLS THE FILE'S FUNCTION (1.6.34; [basic.lookup.qual]/1;
-  `cpp_global_callee/2`, `global_fn/1` in `ir_call/4`, `ir_expr_/4` and `ir_lval_/4`): the flattened bare name was the
-  local's to the lowering, so `int (*k)(int) = dbl; return ::k(6);` called `dbl`, where clang++ calls the file's `k`;
-  where a frame holds a local of the name and the file declares a function of it, the call is the node `global_fn(k)`,
-  which the lowering calls by its symbol, and `::k` as a value is the function's address. THE LOCAL IS AN OBJECT, NEVER
-  A FUNCTION THAT A FRAME HOLDS (1.6.38; `cpp_local_object/1`): `ccl_declare/2` puts a declaration into the innermost
-  open frame, and a header's function declared while a body is walked stands there as `fn(...)` -- with `<chrono>`,
-  `std::floor(2.7)` went to the file's `floor`, chrono's template, and the C++ gate's `stdabs.cpp`, `fmtchrono.cpp` and
-  `fmtchrono2.cpp` failed from 1.6.34 on, which no chain ran until 1.6.38's; a block's declaration of a function names
-  the file's function itself. A LOCAL POINTER TO A FUNCTION IS CALLED THROUGH BESIDE THE FILE'S OVERLOADS OF ITS NAME
-  (1.6.34; [basic.lookup.unqual]/1: the local hides them; `cpp_local_fn_pointer/1`): `int (*ov)(int) = dbl; ov(3)`
-  beside `ov(int)` and `ov(double)` was the overloads' choice. `test/cpp/run/qualglobal.cpp`, which clang++ 23 prints
-  alike: a class's static member and a namespace's function of the name stay theirs, and a closure's capture of the
-  local stands beside `::k`. The driver gate's twenty-four bodies against clang++ 23; `test/cpp/run/castcalls.cpp` holds
-  the counts, the defaults and the ellipses that C++ takes. (0.302, 1.6.26, 1.6.27, 1.6.28, 1.6.34)
+  of unrelated type 'int'`. A const class binds the temporary (`cpp_binds_rvalue/1`). `test/cpp/classref_*.cpp`. A
+  SCALAR FOR A CLASS THAT NO CONSTRUCTOR OF IT TAKES is a misfit since 1.6.59 ([over.best.ics]/6, [dcl.init]/17.6;
+  `cpp_scalar_for_plain_class/2` in `cpp_misfit_kinds/3`; `cpp_plain_class_misfit/4` and `cpp_plain_class_words/3` in
+  `cpp_member_lref_check/4`; `cpp_plain_ctor_check/2` over `cpp_plain_ctors_misfit/2` in `cpp_ctor/3`;
+  `cpp_functional_misfit_check/2` in `cpp_call/4`'s class call): a struct or a union with no constructor, for a scalar,
+  a pointer or a `bool`, by value or by any reference. A free function's call is `no matching function for call to 'h'`;
+  a member's, where the class has one member of the name, clang++'s words of the argument, `no viable conversion from
+  'int' to 'S'`, `reference to type 'const S' could not bind to an lvalue of type 'int'` and `... to an rvalue of type
+  'int'`, and `no matching member function for call to 'm'` where it has more; a class of the program's with no
+  constructor template, whose every constructor of the count takes such a class, is `no matching constructor for
+  initialization of 'K'` for `K k(3)`, `K k{3}` and `new K(3)`, and `no matching conversion for functional-style cast
+  from 'int' to 'K'` for `K(3)`. Each was the lowering's `no conversion from 'int' to 'S'`, and a reference's three
+  forms built: `h(3)` of `int h(const S &)` bound the int as an S and read the bytes past it. Braces, a class with a
+  constructor of the scalar or a template of one, and the overload that takes the scalar build as before.
+  `test/cpp/plainclass_*.cpp`, `test/cpp/run/convkept.cpp`. The MEMBER OF A CONST OBJECT is const to the rule, a mutable
+  one not (`cpp_lref_drops_cv/4` in `cpp_arg_exact/2`, `cpp_member_own_const_/3`; [expr.ref]/6.2, [dcl.stc]/10):
+  `r(p.v)` of `void r(int &)` over a `const P p` took the exact road, the inference's type of the member not const, and
+  built; the rule's first form took a mutable member as const and refused a program that clang++ builds. The driver
+  gate's six checks hold 46 refused bodies and three programs run as clang++'s. A CAPTURELESS GENERIC LAMBDA'S CLOSURE
+  converts out (1.6.31; `cpp_converts_out/1` over `cpp_generic_closure/1`), and THE DESUGARING'S OWN CALL OF AN
+  ALLOCATION OR A DEALLOCATION FUNCTION BY ITS SYMBOL is no program's call (1.6.31; `cpp_alloc_sym/3` in
+  `cpp_no_overload_fits/2`): 1.6.28's nets found `genericfp.cpp`'s `apply([](auto v) { return v * 3; }, 5)` and
+  `alignnew.cpp`'s `delete[] w` over the program's aligned `operator delete[]`, which hands its alignment as an integer,
+  refused, `no matching function for call to 'apply'` and `'_ZdaPvmSt11align_val_t'`. 1.6.28's broken copies (1.6.32):
+  the tests of a null pointer constant and of a type not known held nothing, and are out; a class's base's conversion
+  function, a pointer to another pointer type and the kinds below have a body each now. ANOTHER MISFIT GOES ON TO THAT
+  ROAD, as it went: it converts a generic lambda to a function pointer (`genericfp.cpp`), which the candidates' filter
+  finds no conversion operator for, and refuses a struct for a scalar in its own words, `no conversion from
+  'optional_int' to 'double'`. The rule's first form refused every call that no candidate fitted, and the C++ pool and
+  the ccllib gate found the three. A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION OF ANOTHER COUNT THAN ITS
+  TYPE'S ([expr.call]/7; `cpp_callee_count_wrong/3`) -- a local pointer, a struct's pointer member by `.` and `->`, any
+  callee expression -- is refused in clang++'s words, which are C's, `too few arguments to function call, expected 2,
+  have 1`. A library body's call goes on as it went. The driver gate holds eight forms. THE COUNT WORDS ARE CLANG++'S BY
+  THE DECLARATION (1.6.26; its Sema's ConvertArgumentsForCall; `cpp_count_words/5`): `expected at least` where defaults
+  or an ellipsis stand, `at most` where defaults do, and a function's one parameter by its name -- `single argument 'a'
+  was not specified`, `at least argument 'a' must be specified`, `expected at most single argument 'a', have 2
+  arguments`; a pointer's parameters are no declaration's, and their count alone is said. A QUALIFIED CALL OF ONE
+  FUNCTION, no overload and no template (1.6.26; `cpp_one_function/3`) -- `n::f()`, `std::puts()`, `::f()`, a function
+  that a using names -- is refused so, as clang++ refuses a qualified name, and a bare one has the overloads' words; it
+  was `no matching function for call to 'f'`. A FUNCTION TEMPLATE THAT NO COUNT FITS, where no other candidate takes the
+  call, is `no matching function for call to 'f'` at the call's line (`cpp_arity_holds/4`), where it was `not lowered
+  yet: arity_mismatch` at no line. A QUALIFIED NAME FINDS NO LOCAL (1.6.27; [basic.lookup.qual]; `cpp_qualified_name/2`,
+  `cpp_qualified_hides/1`): the desugaring flattens `n::g(2)`, `::g(2)` and `std::puts("x")` to a call of the bare name,
+  and while it resolves, a local of the name is none to `cpp_local/1` in the scope it was called in; the lowering calls
+  the file's function where the bare name's local is no function and no pointer to one (`ir_callable_type/1`). `double g
+  = 1.5; return n::g(2);` was `not lowered yet: call(id(g))`, a template's call too, and after `int puts = 4;
+  ::puts("x");` a `return puts;` named the function -- 1.6.27 also declared the C function at file scope for its call, a
+  mend that held nothing beside the two rules, as 1.6.27's broken copies found, and 1.6.28 took it out.
+  `test/cpp/run/qualshadow.cpp`, which clang++ 23 and g++ print alike, with the two forms that 1.6.27's broken copies
+  needed (1.6.28): an instance's own local of its name that it calls, a closure, which the mark's scope keeps -- without
+  it the instance called itself --, and a local pointer to a function named as the file's, called through, which the
+  type test keeps. A QUALIFIED CALL BESIDE A LOCAL OF ITS NAME THAT IS A FUNCTION OR A POINTER TO ONE CALLS THE FILE'S
+  FUNCTION (1.6.34; [basic.lookup.qual]/1; `cpp_global_callee/2`, `global_fn/1` in `ir_call/4`, `ir_expr_/4` and
+  `ir_lval_/4`): the flattened bare name was the local's to the lowering, so `int (*k)(int) = dbl; return ::k(6);`
+  called `dbl`, where clang++ calls the file's `k`; where a frame holds a local of the name and the file declares a
+  function of it, the call is the node `global_fn(k)`, which the lowering calls by its symbol, and `::k` as a value is
+  the function's address. THE LOCAL IS AN OBJECT, NEVER A FUNCTION THAT A FRAME HOLDS (1.6.38; `cpp_local_object/1`):
+  `ccl_declare/2` puts a declaration into the innermost open frame, and a header's function declared while a body is
+  walked stands there as `fn(...)` -- with `<chrono>`, `std::floor(2.7)` went to the file's `floor`, chrono's template,
+  and the C++ gate's `stdabs.cpp`, `fmtchrono.cpp` and `fmtchrono2.cpp` failed from 1.6.34 on, which no chain ran until
+  1.6.38's; a block's declaration of a function names the file's function itself. A LOCAL POINTER TO A FUNCTION IS
+  CALLED THROUGH BESIDE THE FILE'S OVERLOADS OF ITS NAME (1.6.34; [basic.lookup.unqual]/1: the local hides them;
+  `cpp_local_fn_pointer/1`): `int (*ov)(int) = dbl; ov(3)` beside `ov(int)` and `ov(double)` was the overloads' choice.
+  `test/cpp/run/qualglobal.cpp`, which clang++ 23 prints alike: a class's static member and a namespace's function of
+  the name stay theirs, and a closure's capture of the local stands beside `::k`. The driver gate's twenty-four bodies
+  against clang++ 23; `test/cpp/run/castcalls.cpp` holds the counts, the defaults and the ellipses that C++ takes.
+  (0.302, 1.6.26, 1.6.27, 1.6.28, 1.6.34)
 
 ### Constness, value category and reference binding
 
@@ -8422,8 +8442,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   the arguments past its named parameters, a capture's, a mutable one's and one of an ellipsis alone, `[](...)`. The
   reader dropped the ellipsis, and the call was `not lowered yet: call(id(sum))`. Such a lambda converts to no pointer
   to a function, as clang++ has it (`cannot compile this lambda conversion to variadic function yet`; the conversion
-  operator is made for none): the C++ gate's `variadiclambda_ptr.cpp`, by this compiler's words (Not done).
-  `test/cpp/run/variadiclambdas.cpp`. (1.6.58)
+  operator is made for none): the C++ gate's `variadiclambda_ptr.cpp`, in clang++'s words since 1.6.59, `no viable
+  conversion from '(lambda at f.cpp:3:14)' to 'int (*)(int)'`. `test/cpp/run/variadiclambdas.cpp`. (1.6.58, 1.6.59)
 - A lambda's own parameter pack expands with the enclosing bindings (`cpp_subst/3` on `lambda(...)`,
   `cpp_param_packs`). Why: `__tree::__emplace_unique`'s `[this](_Args &&... __args2)`. (0.79)
 - A generic lambda's `operator()` is a member template ([expr.prim.lambda.closure]/3): its own `tparams(Ps)`, then one
@@ -13965,9 +13985,21 @@ in the first topic (The ccllib gate).
   value is named as clang names it (`ir_site_from_type/3`): a literal and an array by its array's type, `'char[4]'`, a
   value of a typedef's type by that name with its `(aka ...)`, `'I' (aka 'int')`, and a struct with no tag by its
   typedef's, `'U'`, where it was `struct <unnamed>`; `&a` for a parameter of a's type takes clang's `; remove &`. A cast
-  keeps its words, and C++'s are the desugaring's, `no conversion from`. The driver gate's sixteen bodies and ten more,
-  each against clang 23, and the ccllib gate's seven C refusals, whose C++ words stay (`NAME.expect.cpp`). Lowering 195.
-  (0.286, 0.288, 0.291, 1.6.26)
+  keeps its words. IN C++ EACH SITE IS CLANG++'S WORDS (1.6.59; [dcl.init]/17.6.3, [expr.ass]/3, [stmt.return]/2; a
+  clause of `ir_no_conversion/2` over the same `ir_site/3`): an initialization `no viable conversion from 'S' to
+  'int *'`, an assignment `assigning to 'int *' from incompatible type 'S'` and over a class `no viable overloaded '='`,
+  a return `no viable conversion from returned value of type 'S' to function return type 'int *'`, and a closure is
+  named as clang++ names it, `'(lambda at f.cpp:2:12)'` (`ir_cpp_type_words/2`), where each was `no conversion from` and
+  a closure its own name, `'lambda.1_y54j2g'`; an argument keeps that, where the overload resolution has not refused the
+  call. A CLASS'S VALUE CAST TO WHAT IS NO CLASS (1.6.59; [expr.cast]/4, [expr.static.cast]/4,
+  [expr.reinterpret.cast]/1, [expr.const.cast]/1; `ir_cpp_record_cast_check/3` at a named cast and a clause of the
+  C-style cast's, `ir_cpp_record_cast/3`) is `reinterpret_cast from 'S' to 'int *' is not allowed` and const_cast's
+  alike, by a static or a C-style cast to a pointer `cannot cast from type 'S' to pointer type 'int *'`, and to another
+  scalar `cannot convert 'S' to 'long' without a conversion operator`; a cast to a reference or to void, and a class's
+  conversion function, build as before. `test/cpp/noconv_*.cpp` and `reccast_*.cpp`, the C++ gate's loop of 1.6.59, and
+  `test/cpp/run/convkept.cpp`. The driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib
+  gate's seven C refusals, whose C++ words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225. (0.286,
+  0.288, 0.291, 1.6.26, 1.6.59)
 - C++: A FLOATING VALUE CAST TO A POINTER, AND A POINTER CAST TO A FLOATING TYPE, ARE REFUSED IN CLANG++'S WORDS BY THE
   CAST'S SPELLING (1.6.26; [expr.cast]/4, [expr.static.cast], [expr.reinterpret.cast], [expr.const.cast];
   `cpp_fp_ptr_cast_check/3`, beside `cpp_void_cast_check/3` at a C-style cast, a named cast, a functional cast and a
@@ -17683,14 +17715,13 @@ Declarations topic of the C++ reader).
   probes took (`p113/forms`, s02 to s08) are read and dropped as before: `transparent_union` fails in LLVM's parser
   (`section`, `weak` and `alias` are spelled since 1.6.40, and in C++ an alias of the Itanium name of the program's
   function, object or static since 1.6.58; one of a member function that is not static, of a template's instance or of a
-  class nested in a class goes on as written, and the lowering refuses it; and an alias of nothing that the unit
-  defines, as GCC's `error` attribute's call, is refused under `-fsyntax-only` too, where clang refuses it only as it
-  generates code -- a lowering that skipped it there would be served to a later build by the IR cache, whose key holds
-  no mode), `error` is clang's words in C since 1.6.29 and in C++ since 1.6.44 -- a call in a branch that clang's code
-  generation drops is none since 1.6.39, and `-fsyntax-only` refuses none, as clang --, C's and C++'s `unavailable` are
-  clang's words since 1.6.25 and 1.6.26 -- but a virtual call's and the address of a member, `&S::g`, which build --,
-  and C++'s `init_priority` orders nothing. A `mode` IN AN OWN HEADER READ PREPROCESSED is dropped as before, and so is
-  glibc's `register_t`, an `int` of four bytes where clang's is a `long`.
+  class nested in a class goes on as written, and the lowering refuses it; and an alias of nothing that the unit defines
+  is clang's words since 1.6.58, which `-fsyntax-only` asks not since 1.6.59, as clang), `error` is clang's words in C
+  since 1.6.29 and in C++ since 1.6.44 -- a call in a branch that clang's code generation drops is none since 1.6.39,
+  and `-fsyntax-only` refuses none since 1.6.59, as clang --, C's and C++'s `unavailable` are clang's words since 1.6.25
+  and 1.6.26 -- but a virtual call's and the address of a member, `&S::g`, which build --, and C++'s `init_priority`
+  orders nothing. A `mode` IN AN OWN HEADER READ PREPROCESSED is dropped as before, and so is glibc's `register_t`, an
+  `int` of four bytes where clang's is a `long`.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
@@ -17918,12 +17949,12 @@ Declarations topic of the C++ reader).
   { ... } fo;`, is spelled `'Fo'`, where clang++ writes the elaborated `'struct Fo'`; a closure's call through a member,
   `s.f(g())`, keeps the parameter's words. An operand of a `typeof` that is no name, literal or call of a name over such
   operands keeps the plain words (`ccl_spell_operand/2`).
-- C++: A CLASS VALUE OF NO CONVERSION HAS C'S SHAPE OF WORDS (found at 1.6.58): `int *p = s;` over a struct, `int x =
-  l;` over a closure and `a = b;` of two classes are `no conversion from 'S' to 'int *'`, a closure named by its own
-  name `'lambda.1_y54j2g'`, where clang++ says `no viable conversion from 'S' to 'int *'`, `no viable conversion from
-  '(lambda at f.cpp:2:12)' to 'int'` and `no viable overloaded '='`, and at a call and a return their own words. Ten
-  refusals of ccllib built as C++ hold the words as they are (their `.expect.cpp`), and the C++ gate's
-  `variadiclambda_ptr.cpp`.
+- C++: A CLASS FOR A PARAMETER OF ANOTHER CLASS, AND AN UNKNOWN TYPE NAME IN A BODY (found at 1.6.59; a value of no
+  conversion has clang++'s words of its site, a class's cast its cast's, and a scalar for a class with no constructor of
+  it is a misfit since 1.6.59): a class handed to a parameter of another class that no constructor of it takes, as
+  `bitset_sizes.c` and `span_to_const_arg.c` of ccllib built as C++, keeps `no conversion from 'bitset_12' to
+  'bitset_8'`, where clang++ says `no matching function for call to 'f'`; and `U u{1};` with no `U` declared is `not
+  lowered yet: typedef('U')`, where clang++ says `unknown type name 'U'`.
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.26 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, and 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer): a
   typedef or an alias that a C++ BLOCK declares is spelled as its target, `'int *'` for clang++'s `'IP' (aka 'int *')`,

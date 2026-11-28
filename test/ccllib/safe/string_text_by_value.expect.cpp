@@ -1,1 +1,1 @@
-no conversion from 'char *' to 'string'
+no matching function for call to 'count'

@@ -1191,7 +1191,7 @@ cpp_call(_, id(N), As, E) :- \+ cpp_local(N), \+ ccl_declared(N, fn(_, _, _)), c
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26)
 cpp_call(_, id(K), As, E) :- atom(K), \+ cpp_local(K), cpp_hdr_keyed_typedef(K, T0),   % ... AND A HEADER'S KEYED ONE (0.201, cpp_ns_typedef_quals/4), its bare uses in its namespace gone to the key: a cast, a temporary or the type's zero
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
-cpp_call(_, id(C), As, E) :- cpp_class_l(C, _), cpp_class_takes(C, As), !, cpp_temporary(base([], [typedef(C)]), C, As, E).
+cpp_call(_, id(C), As, E) :- cpp_class_l(C, _), cpp_class_takes(C, As), !, cpp_functional_misfit_check(C, As), cpp_temporary(base([], [typedef(C)]), C, As, E).
 cpp_call(_, id(T), As, E) :- ccl_tag(T, Ms), cpp_tag_takes(Ms, As), !,
     (   ( Ms == [] ; ccl_is_enum_tag(Ms) ), As = [X] -> E = cast(base([], [typedef(T)]), X)   % an ENUM's name: `__element_count(n)', `Color(2)' -- a cast, never a literal of members
     ;   ccl_is_enum_tag(Ms), As == [] -> E = cast(base([], [typedef(T)]), int(0))   % `E()' and `E{}' VALUE-INITIALIZE an enum ([dcl.init]/8, 0.117): the zero, `r.ec == std::errc()' of <charconv>
@@ -1364,7 +1364,20 @@ cpp_misfit_kinds(ptr(_, _), RA, _) :- ccl_is_float(RA), !.
 cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ), !.
 cpp_misfit_kinds(ptr(_, P0), RA, _) :- ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_pointees_misfit(P, A1), !.
 cpp_misfit_kinds(RT, RA, _) :- cpp_enum_type(RT, E), ( cpp_enum_type(RA, E1) -> E1 \== E ; ccl_is_integer(RA) ), !.
+cpp_misfit_kinds(RT, RA, _) :- cpp_scalar_for_plain_class(RT, RA), !.   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59, cpp_scalar_for_plain_class/2)
 cpp_scalar_kind(R) :- ( R = ptr(_, _) -> true ; R = base(_, S), ( ccl_is_integer(R) ; ccl_is_float(R) ; memberchk(bool, S) ) ), !.
+%% A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR, by value or by reference, an aggregate's or a plain struct's parameter (1.6.59;
+%% [dcl.init.general]/16.6.3, [dcl.init.ref]/5.4: no conversion makes one of the other): `h(3)' of `void h(S)' was the lowering's
+%% `no conversion from 'int' to 'S'', and `hr(3)' of `void hr(const S &)' bound a temporary of 3 and garbage -- clang++'s `no
+%% matching function for call to 'h'' where a candidate is asked (cpp_misfit_kinds/3), and a member's of one candidate the
+%% argument's own words (cpp_member_lref_check/4). A class with a constructor is its constructors' business
+%% ... and a class's name called with one such scalar is clang++'s functional cast's words, `no matching conversion for
+%% functional-style cast from 'int' to 'K'' (1.6.59), where a declaration's are `no matching constructor' (cpp_plain_ctor_check/2)
+cpp_functional_misfit_check(C, [A]) :- cpp_plain_ctors_misfit(C, [A]), !, cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
+    cpp_refuse_prog(class_cast_no_ctor(functional, AS, B)).
+cpp_functional_misfit_check(_, _).
+cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) -> catch(ccl_resolve_type(X, RT), _, fail) ; RT = RT0 ), RT = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ),
+    cpp_scalar_kind(RA), \+ ( cpp_class_of_type(RT, C), ( cpp_has_ctors(C) ; cpp_lib_class(C) ) ).
 %% ... AND AN RVALUE FOR A NON-CONST LVALUE REFERENCE (1.6.49; [dcl.init.ref]/5: an lvalue reference to a type that is not const,
 %% or const and volatile, binds an lvalue alone): `r(0)' and `r(g())' of `void r(int &)' over `int g()', `r(std::move(a))', `r(0)'
 %% of `void r(int *&)' and of `void r(int (&)[3])' and of `void r(const volatile int &)' -- a prvalue or an xvalue of a scalar, a
@@ -1417,7 +1430,18 @@ cpp_member_lref_check(C, M, Name, As) :-
     ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
         ;   catch(ir_type_aka(RT, RS), _, fail), catch(ir_type_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W), cpp_refuse(0, W)
         ;   cpp_refuse_prog(no_matching_member(M)) )
+    ;   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_plain_class_misfit(Ps, As, PT, A)   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59): clang++'s words of the argument, where one candidate stands
+    ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
+        ;   catch(cpp_plain_class_words(PT, A, W), _, fail) -> cpp_refuse_prog(W)
+        ;   cpp_refuse_prog(no_matching_member(M)) )
     ;   true ).
+cpp_plain_class_misfit([P|Ps], [A|As], PT, AA) :-
+    (   cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), catch(ccl_resolve_type(PT1, RT), _, fail), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail), cpp_scalar_for_plain_class(RT, RA)
+    ->  PT = RT, AA = A
+    ;   cpp_plain_class_misfit(Ps, As, PT, AA) ).
+cpp_plain_class_words(RT, A, W) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS),
+    (   ( RT = ref(_, X) ; RT = rref(_, X) ) -> ir_type_aka(X, RS), ( cpp_lvalue(A) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) )
+    ;   ir_type_aka(RT, RS), W = cpp_no_conversion(initializing, AS, RS) ).
 cpp_lref_misfit([P|Ps], [A|As], K, RT, AT) :-
     (   cpp_param_type_of(P, PT0), ( catch(cpp_rvalue_lref_pair(PT0, A), _, fail) -> K = temporary ; catch(cpp_lvalue_lref_kind(PT0, A, K), _, fail) )
     ->  ccl_resolve_type(PT0, ref(_, RT)), cpp_arg_type(A, AT0), ccl_unref(AT0, AT)

@@ -375,6 +375,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.56 | C++: references that their arguments do not bind, ambiguous calls, array prvalues and aggregates whose members construct | a class's, an object's call's and a template's non-const lvalue reference takes no argument that it does not bind, an overload of defaults and two twins are ambiguous, a call's result whose destructor is not there is refused, an array's prvalue is a compound literal, and an aggregate whose member constructs, and its default member initializers, take their members' roads; each built, a silent wrong answer among them, or was refused by name (reader 221, lowering 222) |
 | 1.6.57 | A _BitInt across a call as clang passes it, its width's limits, static members' values and a function designator's value | a _BitInt past 32 bits crosses a call on x86-64 in clang's classes, a width past its limits is refused in clang's words, a static member function with an ellipsis is its own value, a static pointer to a function or to a member is a static and its qualified definition reads, a base's statics are named through the derived class, and `(*p)(3)` calls p; each refused, a crash or a wrong value between two compilers' code before (cocolog 3.78.22; reader 222, lowering 223) |
 | 1.6.58 | GCC's alias of the program's Itanium names and of nothing, an object's call given a void value, and lambdas with an ellipsis | in C++ an alias of a mangled name names the program's function, object or static, an alias's function type is the signature's types alone and its target one that the unit defines, else clang's words, an object's call given a void value is clang++'s words, and a lambda's ellipsis is its call operator's; each LLVM's error or refused by name before (reader 223, lowering 224) |
+| 1.6.59 | -fsyntax-only as clang's, and C++'s value of no conversion, a record's cast and a scalar for a class in clang++'s words | -fsyntax-only asks not an alias's target or GCC's error attribute's call, code generation's, and the IR cache's key holds the mode; C++'s value of no conversion is clang++'s words of its site, a class's value cast to what is no class its cast's, and a scalar for a class with no constructor of it no fit, where three reference forms built and read past the int (lowering 225) |
 
 ## M5 — the C++ mode
 
@@ -27941,3 +27942,88 @@ first run of the copies.
   topic; Not done: two records narrowed, one new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.58, the reader 223 and the lowering 224.
+
+## 1.6.59 — -fsyntax-only as clang's, and C++'s value of no conversion, a record's cast and a scalar for a class in clang++'s words
+
+**1.6.59: at the user's word "Do the not done list": Not done's records of GCC's attributes under `-fsyntax-only` and of
+C++'s class value of no conversion, and what their probes found beside them -- a scalar for a class with no constructor
+of it, which built as the scalar's bytes or met LLVM's parser. cocolog's master is 3.78.22 (5105f74) still. The chain
+did not run; the nets did (below).**
+
+1. `-fsyntax-only` ASKS NOT WHAT CLANG ASKS ONLY AS IT GENERATES CODE (`ir_codegen_off/0`; the driver sets
+   `'$ccl_codegen'`): a call of what GCC's `error` attribute marks (`ir_error_attr_call/1`) and an alias's target that
+   the unit does not define (`ir_alias_targets_defined/1`), which clang -fsyntax-only takes and clang -c refuses. In C
+   the syntax-only run checks and lowers, and it refused both, `call to 'bad' declared with 'error' attribute: no` and
+   `alias must point to a defined variable or function`. The IR cache's signature holds the mode (`dr_ir_sig/3`), so
+   that a later `-c` over the same store is served no IR that skipped them. C++'s `-fsyntax-only` only reads, as before.
+   The driver gate's check of the five files, `test/c/errattr_call.c` and `test/cpp/errattr_call.cpp` beside 1.6.58's
+   three, each refused by `-c` in clang's words.
+2. C++'S VALUE OF NO CONVERSION IS CLANG++'S WORDS OF ITS SITE ([dcl.init]/17.6.3, [expr.ass]/3, [stmt.return]/2; a
+   clause of `ir_no_conversion/2` over 1.6.26's `ir_site/3`): an initialization `no viable conversion from 'S' to 'int
+   *'`, an assignment `assigning to 'int *' from incompatible type 'S'` and over a class `no viable overloaded '='`, a
+   return `no viable conversion from returned value of type 'S' to function return type 'int *'`, and a closure is named
+   as clang++ names it, `'(lambda at f.cpp:2:12)'` (`ir_cpp_type_words/2`), where each was `no conversion from 'S' to
+   'int *'` and a closure its own name, `'lambda.1_y54j2g'`. The driver gate's check of 0.286 holds the assignment's
+   words now, and the C++ gate's `variadiclambda_ptr.cpp` of 1.6.58 clang++'s whole words.
+3. A CLASS'S VALUE CAST TO WHAT IS NO CLASS IS CLANG++'S WORDS BY THE CAST ([expr.cast]/4, [expr.static.cast]/4,
+   [expr.reinterpret.cast]/1, [expr.const.cast]/1; `ir_cpp_record_cast_check/3` at a named cast, a clause of the C-style
+   cast's, `ir_cpp_record_cast/3`): `reinterpret_cast from 'S' to 'int *' is not allowed` and const_cast's alike, by a
+   static or a C-style cast to a pointer `cannot cast from type 'S' to pointer type 'int *'`, and to another scalar
+   `cannot convert 'S' to 'long' without a conversion operator`, where each was `no conversion from 'S' to 'int *'`. A
+   cast to a reference or to void, and a class with a conversion function, build as before.
+4. A SCALAR FOR A CLASS THAT NO CONSTRUCTOR OF IT TAKES IS NO FIT ([over.best.ics]/6, [dcl.init]/17.6; a clause of
+   `cpp_misfit_kinds/3` over `cpp_scalar_for_plain_class/2`, `cpp_plain_class_misfit/4` and `cpp_plain_class_words/3` in
+   `cpp_member_lref_check/4`, `cpp_plain_ctor_check/2` over `cpp_plain_ctors_misfit/2` in `cpp_ctor/3`,
+   `cpp_functional_misfit_check/2` in the class-call road): a struct or a union with no constructor, for a scalar, a
+   pointer or a `bool`, by value or by any reference -- a free function's call `no matching function for call to 'h'`, a
+   member's where the class has one member of the name clang++'s words of the argument, `no viable conversion from 'int'
+   to 'S'`, `reference to type 'const S' could not bind to an lvalue of type 'int'` and `... to an rvalue of type
+   'int'`, and `no matching member function for call to 'm'` where it has more; a class whose every constructor of the
+   count takes such a class, `no matching constructor for initialization of 'K'` for `K k(3)`, `K k{3}` and `new K(3)`,
+   and `no matching conversion for functional-style cast from 'int' to 'K'` for `K(3)`. Over 1.6.58 each was the
+   lowering's `no conversion from 'int' to 'S'`, and three built where clang++ refuses them: `h(3)` of `int h(const S
+   &)` over `struct S { int a; int b; }` bound the int as an S and read the bytes past it, 37 for `s.a * 10 + s.b`, and
+   a member's `const S &` and `S &&` alike. A class with a constructor of the scalar, a constructor template, braces,
+   and the overload that takes the scalar build as before.
+
+The C++ gate's loop of the 22 refusals, `test/cpp/noconv_*.cpp`, `reccast_*.cpp` and `plainclass_*.cpp`, each at
+clang++'s line; `test/cpp/run/convkept.cpp`, what the rules keep, run as clang++'s. Of ten refusals of ccllib built as
+C++ whose words were `no conversion from` (their `.expect.cpp`), five hold clang++'s words of an initialization now, `no
+viable conversion from 'long' to 'variant_int_double'`, and three the words of the call that the type macro writes, `no
+matching function for call to 'bitset_12_eq'`, as clang++ says of that text; two, a class handed to a parameter of
+another class, keep theirs (Not done).
+
+THE PROBES. Some 40 forms against clang 23 and clang++ 23, and against 1.6.58's tree; each gives clang's first error and
+its line, or its run's lines. Not done keeps what they found and this step does not do: an unknown type name in a C++
+body, `not lowered yet: typedef('U')`, where clang++ says `unknown type name 'U'`, and a class handed to a parameter of
+another class with no constructor of it, `no conversion from 'bitset_12' to 'bitset_8'`, where clang++ says `no matching
+function for call to 'f'`.
+
+THE NETS. Over wt39, LLVM 23 and a fresh HOME each: the flow gate GREEN in 494 s (61 ok, 0 findings), the reader gate
+GREEN in 4 s (174 ok), the compile gate GREEN in 35 s (489 ok), the driver gate GREEN in 282 s (219 ok), the library
+read GREEN in 200 s (24 ok), the C++ gate GREEN in 1409 s (1398 ok, 0 FAIL) and the ccllib gate GREEN in 1293 s (625
+ok). The container was restarted while the C++ gate ran; that gate, the ccllib gate and the copies ran again after it.
+The objects and cross gates read none of the step's forms.
+
+THE BROKEN COPIES. 31 copies, each one edit of the tree (FA0 none: the judge over the tree as it is), judged by the
+driver gate's checks of `-fsyntax-only` and of 0.286's assignment, the C++ gate's loop of the 22 refusals, and the build
+and run of `convkept.cpp`, in 71 s. Each was caught but FA0 and two: the mode and the cache's key (FA1 to FA5), the
+sites' words (FA6 to FA9, FA27, FA28), the casts (FA10 to FA13, FA29), the misfits and their words (FA15 to FA20), the
+constructors (FA21, FA22, FA26) and the functional cast (FA24, FA25, FA30). FA23, the test that a constructor of the
+count stands, was caught by nothing: `convkept.cpp` holds it since, by the copy of a class whose every constructor takes
+two arguments, which the copy refused. FA14, the test of a cast to a reference, is caught by nothing still: no program
+reaches it, since the desugaring makes such a cast a place before the lowering's check, and the test stays. Over the
+work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_ir.pl` (`ir_codegen_off/0`, `ir_error_attr_call/1`, `ir_alias_targets_defined/1`, `ir_no_conversion/2`,
+  `ir_cpp_type_words/2`, `ir_cpp_record_cast_check/3`, `ir_cpp_record_cast/3`, `ir_expr_/4`'s named and C-style casts,
+  the lowering 225); `library/ccl_driver.pl` (the run's `'$ccl_codegen'`, `dr_ir_sig/3`, the words);
+  `library/ccl_cpp_expr.pl` (`cpp_misfit_kinds/3`, `cpp_scalar_for_plain_class/2`, `cpp_functional_misfit_check/2`,
+  `cpp_member_lref_check/4`, `cpp_plain_class_misfit/4`, `cpp_plain_class_words/3`, `cpp_call/4`'s class call);
+  `library/ccl_cpp_overload.pl` (`cpp_ctor/3`, `cpp_plain_ctor_check/2`, `cpp_plain_ctors_misfit/2`); the fixtures
+  above; `test/driver.sh` (the check of `-fsyntax-only`, 0.286's words); `test/cpp.sh` (the loop of 1.6.59, 1.6.58's
+  pair); eight `test/ccllib/safe/*.expect.cpp`; the module's version.
+- RULES.md (five rules in the driver's, the C reader's, the overload resolution's and the lowering's topics, four
+  edited; Not done: one record out, one narrowed, one new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.59, the reader 223 and the lowering 225.

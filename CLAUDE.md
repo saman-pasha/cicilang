@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.58 the versions are: the module 1.6.58 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 224 (`ccl_lowering_version/1`,
+At 1.6.59 the versions are: the module 1.6.59 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 225 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -560,7 +560,8 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             passes, refused and taken, for the driver gate (1.6.19); bitint_narrow.c, bitint_zero.c,
                             bitint_wide.c and bitint_arm.c, a _BitInt's width past its limits, each refused at its line,
                             the last for arm64 alone (1.6.57); alias_missing.c and alias_declonly.c, GCC's alias of
-                            nothing that the unit defines, for the driver gate (1.6.58)
+                            nothing that the unit defines, for the driver gate (1.6.58); errattr_call.c, a call of what
+                            GCC's error attribute marks, for the driver gate's -fsyntax-only (1.6.59)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -759,7 +760,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             destructor is not there, and aggmember_*.cpp, an aggregate's member with no item, each
                             refused in clang++'s words (1.6.56); alias_missing.cpp, an alias of an Itanium name that the
                             program does not define, for the driver gate, and variadiclambda_ptr.cpp, a lambda with an
-                            ellipsis converted to a pointer, refused (1.6.58)
+                            ellipsis converted to a pointer, refused (1.6.58); errattr_call.cpp, the same call in C++,
+                            for the driver gate, and noconv_*.cpp, reccast_*.cpp and plainclass_*.cpp, a value of no
+                            conversion by its site, a class's value cast to what is no class, and a scalar for a class
+                            with no constructor of it, each refused in clang++'s words (1.6.59)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -823,7 +827,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             named as values, and staticfnptrs.cpp, static pointers to functions and to members, defined
                             out of their classes and called, and a base's statics through a derived class (1.6.57);
                             aliasmangled.cpp, GCC's alias of the Itanium names of the program's functions, objects and
-                            statics, and variadiclambdas.cpp, lambdas with an ellipsis (1.6.58)
+                            statics, and variadiclambdas.cpp, lambdas with an ellipsis (1.6.58); convkept.cpp, what the
+                            rules of a value of no conversion, of a class's cast and of a scalar for a class keep
+                            (1.6.59)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

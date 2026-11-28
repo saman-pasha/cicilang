@@ -1,1 +1,1 @@
-no conversion from 'int' to 'variant_int_int'
+no viable conversion from 'int' to 'variant_int_int'

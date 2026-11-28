@@ -1,1 +1,1 @@
-no conversion from 'int' to 'bitset_12'
+no matching function for call to 'bitset_12_eq'
