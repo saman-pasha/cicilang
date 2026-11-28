@@ -378,6 +378,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.59 | -fsyntax-only as clang's, and C++'s value of no conversion, a record's cast and a scalar for a class in clang++'s words | -fsyntax-only asks not an alias's target or GCC's error attribute's call, code generation's, and the IR cache's key holds the mode; C++'s value of no conversion is clang++'s words of its site, a class's value cast to what is no class its cast's, and a scalar for a class with no constructor of it no fit, where three reference forms built and read past the int (lowering 225) |
 | 1.6.60 | C++'s unknown type name, a class for another class's parameter, and a member's reference words at their line | a plain type name of the program's that nothing declares is clang++'s unknown type name at its declaration's line, where a pointer to one built; a class of another tag for a class with no constructor of it is no fit, where a reference bound its bytes; the member words of 1.6.51 have the call's line (lowering 226) |
 | 1.6.61 | Two overloads of one rank, the objects of an incomplete type, and a typedef's name in C++'s words | two of the program's overloads whose arithmetic conversions of an argument are of one rank are ambiguous, where the first declared won; an object, a parameter, a result, sizeof and new of an incomplete type are clang's words in C and in C++, where each was not lowered yet, a global's, a parameter's and a result's at no line; C++'s site and cast words name a typedef with its (aka ...) (lowering 227) |
+| 1.6.62 | Value-initialization and list-initialization apart, an aggregate's reference member, a union's and a virtual base's default constructor, and a class's constexpr member | the reader writes `T{}` and `new T{args}` apart from `T()` and `new T(args)` (reader 224); a parenthesized `T()` value-initializes, a braced list that gives a reference member no item, a union's and an indirect virtual base's default constructor that is not there, and a class's constexpr member with no initializer are clang++'s words, where each built; a braced new takes an initializer-list constructor first (lowering 228) |
 
 ## M5 — the C++ mode
 
@@ -28207,3 +28208,115 @@ No CI job ran, by the owner's rule of 0.271.
   Not done: four records narrowed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.61, the reader 223 and the lowering 227.
+
+## 1.6.62 — Value-initialization and list-initialization apart, an aggregate's reference member, a union's and a virtual base's default constructor, and a class's constexpr member
+
+**1.6.62: at the user's word "Do each time over 10 related tasks from not done list": Not done's records of 1.6.55 (what
+its default constructors and destructors leave) and of 1.6.50 (what its const object of a class leaves), and what their
+probes found beside them -- 41 forms that clang++ refuses and that built or met LLVM's parser, and a braced new that
+took the wrong constructor. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. THE READER WRITES `T{}` AND `new T{args}` APART FROM `T()` AND `new T(args)` (reader 224; `ccl_braced_temp/4`,
+   `ccl_new_expr//1`): `braced_temp(call(F, []))` and `new_brace(T, As)`, where both were the parenthesized forms. The
+   desugaring takes `T{}` by the call road as before, an array's by its compound literal, and `new_brace/2` where it
+   took `new/2` (`cpp_new_valued/3`, `cpp_new_form/1`, `cpp_new_node_type/3`, `cpp_rt_node/1`, `ccl_type_of/2`); a
+   global's `P g = P{};` is `ctor([])` as before (`cpp_prvalue_init/3`).
+2. A PARENTHESIZED `T()` VALUE-INITIALIZES WHATEVER THE CLASS ([dcl.init]/9, [expr.type.conv]/2, [dcl.fct.default]/5;
+   `cpp_paren_value_fault/2` before the call road, `cpp_default_init_form/3`'s `paren`, `cpp_new_fault/2`,
+   `cpp_default_arg_check/2`): C++17's aggregate `struct X { X() = delete; int a; }` is `call to deleted constructor of
+   'X'` for `X x = X();` and `new X()`; a plain struct with a const or a reference member `call to implicitly-deleted
+   default constructor of 'P'` for `P p = P();`, `return P().d;`, `new P()`, `new Y()` and a template's `T()` over it;
+   `A3()` of an array type `array types cannot be value-initialized`, and `A3 a = A3();` was LLVM's parser's `invalid
+   cast opcode for cast from 'ptr' to '[3 x i32]'`; a default argument `int f(X x = X())` at the function's line,
+   whether a call takes it or not, a definition's and a prototype's. Each built over 1.6.61. `X{}`, `new X{}`, `P{}`,
+   `new P{}` and `A3{}` build as before.
+3. A BRACED LIST THAT GIVES AN AGGREGATE'S REFERENCE MEMBER NO ITEM IS REFUSED ([dcl.init.aggr]/5, /11;
+   `cpp_agg_ref_fault/3`, `cpp_agg_ref_walk/4`, a clause of `cpp_default_ctor_fault/3` and of the return's
+   `cpp_stmt_/3`): `Y y{};`, `Y y = {};`, a global's `Y g{};`, `new Y{}`, `return Y{};`, `return {};`, a nested
+   aggregate's `Z z{1}`, `Z z{1, {}}`, `Z z{}` and `new Z{1}`, and an array's `Y a[2] = {};` are clang++'s `reference
+   member of type 'int &' uninitialized`. Each built, the reference's slot zero.
+4. A UNION'S DEFAULT CONSTRUCTOR AND DESTRUCTOR BY ITS VARIANT MEMBERS ([class.default.ctor]/2, [class.dtor]/7;
+   `cpp_union_default_gone/1`, `cpp_union_dtor_gone/1`, `cpp_part_union/2`, a plain union in `cpp_object_class/4`, and
+   clauses of `cpp_default_fault/2`, `cpp_dtor_fault/2`, `cpp_default_gone/2` and `cpp_part_default_gone/3`): `U u;`,
+   `new U()` and `new U` over a variant member with a constructor and no default member initializer, a union class's, a
+   named union's in a struct, an anonymous union's in a class, a union of const members, and a struct that holds a union
+   whose destructor is not there, `call to implicitly-deleted default constructor of 'U'`; a union over a variant member
+   with a destructor, a class with such an anonymous union, and a struct's braces over such a union `attempt to use a
+   deleted function`, and a struct's braces over a named one, a plain struct and a class alike. Each built: no union was
+   asked.
+5. AN INDIRECT VIRTUAL BASE'S DEFAULT CONSTRUCTOR IS THE COMPLETE OBJECT'S ([class.default.ctor]/2, [special]/7;
+   `cpp_default_gone/2`, `cpp_implicit_ctor_needed/1`): `C c;` and `new C()` over `struct C : B`, `struct B : virtual
+   A`, `A(int)` alone, are `call to implicitly-deleted default constructor of 'C'` at their line, where they were `not
+   lowered yet: base_constructor('A')` at the class's. AND AN ABSTRACT CLASS'S VIRTUAL BASE IS NO PART IT CONSTRUCTS
+   ([class.abstract]/3; `cpp_abstract_vbase/2` in `cpp_default_gone/2` and `cpp_implicit_ctor_needed/1`, a clause of
+   `cpp_first_base_call/5` and of `cpp_vb_calls/5`): `C2() : A2(15) {}` over `struct B2 : virtual A2 { virtual int f() =
+   0; }` and `A2(int)` alone was 1.6.55's `call to implicitly-deleted default constructor of 'B2'`, which the step's
+   fixture of the forms kept found: the first form of its rule took 1.6.61's road, and the complete constructor of the
+   abstract class, which never runs, refused the virtual base, `base_constructor('A2')`; it leaves it to the derived
+   object now, and the class's default member initializers are set by its base variant.
+6. A CLASS'S CONSTEXPR DATA MEMBER IS STATIC AND HAS ITS INITIALIZER ([dcl.constexpr]/1, /10; the reader's
+   `ccl_constexpr_members/4`): `static constexpr int x;` is `constexpr variable 'x' must be initialized by a constant
+   expression`, and `constexpr int x = 3;` `non-static data member cannot be constexpr; did you intend to make it
+   static?`. Each built.
+7. A BRACED NEW OF A CLASS WITH AN INITIALIZER-LIST CONSTRUCTOR TAKES THE LIST FIRST ([dcl.init.list]/3.7; a clause of
+   `cpp_new_expr/5` over `cpp_il_braced/3`): `new std::vector<int>{4, 5, 6}` was `not lowered yet:
+   no_constructor('vector.int.allocator.int', 3)`, and `new L{7, 8}` took `L(int, int)` beside
+   `L(std::initializer_list<int>)`.
+
+The C++ gate's loop of the 42 refusals, `test/cpp/valueinit_*.cpp`, `refmember_*.cpp`, `uniondefault_*.cpp`,
+`uniondtor_*.cpp`, `vbasedefault_*.cpp` and `constexprmember_*.cpp`, each at clang++'s line;
+`test/cpp/run/valueinits.cpp`, what the rules keep, and `newlists.cpp`, the braced new's lists, run as clang++'s.
+
+THE PROBES. 69 forms against clang++ 23 and against 1.6.61's tree; each gives clang++'s first error and its line, or its
+run's lines. Not done keeps what they found and this step does not do: a qualified name's and a template-id's `T()`,
+`n::P()` and `B<int>()`; a member function's default argument; a braced default member initializer at C++20, `struct W {
+X x{}; };` over `X() = delete`; a braced list handed to a parameter, `h({})` over a reference member; the words of a
+base's inherited constructor, which counts as the class's; and a typedef of an unnamed const struct, whose `(aka 'const
+struct (unnamed at FILE:1:15)')` clang gives in C as well.
+
+THE NETS. Over wt42, LLVM 23 and a fresh HOME each, the step's first form: the flow gate GREEN in 462 s (61 ok, 0
+findings), the reader gate GREEN in 4 s (174 ok), the compile gate GREEN in 31 s (489 ok), the driver gate GREEN in 264
+s (220 ok), the library read GREEN in 182 s (24 ok), the C++ gate GREEN in 1284 s (1481 ok, 0 FAIL) and the ccllib gate
+GREEN in 1178 s (625 ok). Over the step's form, after the abstract class's virtual bases and three union fixtures: the
+flow gate GREEN in 467 s (61 ok, 0 findings) and the C++ gate GREEN in 1288 s (1484 ok, 0 FAIL). The reader, compile,
+driver, library-read and ccllib gates did not run again: what changed between the two forms is the desugaring of a class
+with a virtual base and the removal of two clauses that no program reaches -- a C++ struct that holds anything but data
+members is a class as the reader writes it (`ccl_make_class/5`), so a plain struct holds no anonymous union. The objects
+and cross gates read none of the step's forms. The last three fixtures, `refmember_nestedbraces.cpp`,
+`uniondtor_heldclassbrace.cpp` and `valueinit_defargproto.cpp`, and the run fixture's last forms came after the second
+C++ gate, with no change of the library; the judge of the copies runs them over the tree as it is (IA0).
+
+THE BROKEN COPIES. 51 copies, each one edit of the tree (IA0 none: the judge over the tree as it is), judged by the C++
+gate's loops of 1.6.55, 1.6.56 and 1.6.62 and the builds and runs of `valueinits.cpp`, `newlists.cpp`,
+`defaultctors.cpp`, `defaultctors17.cpp`, `uniondefaults.cpp`, `aggconstructs.cpp`, `arrayprvalues.cpp` and
+`overloadfits.cpp`, in 539 s. Each was caught but IA0 and seven: the reader's forms (IA1 to IA4), the parenthesized form
+and its fault (IA5, IA6, IA17 to IA19, IA22, IA24, IA26, IA27), the union's and the reference walk's (IA7 to IA11, IA13,
+IA15, IA16, IA21, IA23, IA28 to IA34, IA39, IA40, IA42, IA43), the virtual bases' (IA35 to IA37, IA48, IA50, IA51), the
+braced new's list (IA25) and the words (IA44, IA45). Five were caught by nothing, and fixtures hold them since, each
+caught in 95 s: a member's own braces (IA12, `refmember_nestedbraces.cpp`), a local that hides a type's name (IA20) and
+an abstract class's default member initializer (IA49), both in `valueinits.cpp`, a class's union member's destructor
+(IA41, `uniondtor_heldclassbrace.cpp`) and a prototype's default argument (IA47, `valueinit_defargproto.cpp`). Two tests
+hold nothing that a program reaches, and they stay: the end of the walk at an elided brace (IA14), which only a fault
+that the walk does not ask would follow; and the abstract class in `cpp_abstract_vbase/2` (IA52), since a concrete
+class's own constructor that names no virtual base is 1.6.55's `must explicitly initialize the base class` first, and
+its implicit one is not made. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the
+owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_braced_temp/4`, `ccl_new_expr//1`, `ccl_member_decl//2`, `ccl_constexpr_members/4`, the
+  reader 224); `library/ccl_cpp.pl` (`cpp_default_ctor_fault/3`, `cpp_object_class/4`, `cpp_object_dtor_gone/1`,
+  `cpp_default_init_form/3`, `cpp_default_arg_check/2`, `cpp_value_form_in/2`, `cpp_agg_ref_fault/3`, `cpp_agg_parts/3`,
+  `cpp_agg_ref_walk/4`, `cpp_item/2`); `library/ccl_cpp_overload.pl` (`cpp_default_fault/2`, `cpp_default_gone/2`,
+  `cpp_struct_default_gone/1`, `cpp_struct_dtor_gone/1`, `cpp_part_union/2`, `cpp_union_default_gone/1`,
+  `cpp_variant_default_gone/1`, `cpp_const_part/1`, `cpp_union_dtor_gone/1`, `cpp_variant_dtor_kept/1`,
+  `cpp_part_default_gone/3`, `cpp_abstract_vbase/2`, `cpp_dtor_fault/2`, `cpp_dtor_fault_/2`,
+  `cpp_implicit_ctor_needed/1`); `library/ccl_cpp_expr.pl` (`cpp_expr/3`, `cpp_call_expr/4`, `cpp_paren_value_fault/2`,
+  `cpp_value_called_type/2`, `cpp_new_form/1`, `cpp_new_expr/5`, `cpp_new_fault/2`, `cpp_new_placed/4`,
+  `cpp_new_node_type/3`, `cpp_new_valued/3`); `library/ccl_cpp_stmt.pl` (`cpp_stmt_/3`'s return);
+  `library/ccl_cpp_init.pl` (`cpp_rt_node/1`, `cpp_prvalue_init/3`, `cpp_first_base_call/5`, `cpp_vb_calls/5`);
+  `library/ccl_cpp_deduce.pl` (`cpp_subst/3`); `library/ccl_infer.pl` (`ccl_type_of/2`); `library/ccl_ir.pl` (the
+  lowering 228); `library/ccl_driver.pl` (the words); the fixtures above; `test/cpp.sh` (the loop of 1.6.62); the
+  module's version.
+- RULES.md (nine rules in the C++ reader's and the Classes topics, five new and four edited; Not done: two records
+  narrowed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.62, the reader 224 and the lowering 228.

@@ -147,6 +147,8 @@ cpp_deleted_ctor_check(_, _).
 %% or `C() = default', whose default constructor is defined as deleted, W the part that deletes it (cpp_default_gone/2). Asked
 %% of the program's classes alone, never a union or a closure: a library class's part is taken as it was
 cpp_default_fault(C, F) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), \+ cpp_closure_class(C), catch(cpp_default_fault_(C, F), error(not_lowered(_), _), fail), !.
+cpp_default_fault(C, implicit(variant)) :- atom(C), '$cpp_union'(C), \+ cpp_lib_class(C), ( '$cpp_default_ctor'(C) -> true ; \+ '$cpp_udecl_ctor'(C) ),   % ... AND A UNION'S OF THE PROGRAM (1.6.62), its variant members by their rules
+    catch(( cpp_class(C, cls(_, Data, _, _, Defaults, _)), findall(default_init(N, I), member(N-I, Defaults), Ds), append(Data, Ds, Ms), cpp_union_default_gone(Ms) ), error(not_lowered(_), _), fail), !.
 cpp_default_fault_(C, F) :-
     (   '$cpp_default_ctor'(C) -> cpp_default_gone(C, W), F = implicit(W)
     ;   cpp_default_live(C) -> fail
@@ -162,32 +164,63 @@ cpp_default_live(C) :- '$cpp_mt'(C, ctor, _, ctor(_, _, Ps, _, _)), cpp_params_n
 %% one -- whose default constructor is not there, `member(N)'; and a data member of a class whose destructor is not there,
 %% `member(N)' too. A union's own rules, its variant members', are not asked here: no union is
 cpp_default_gone(C, W) :- cpp_class(C, cls(_, Data, _, _, Defaults, _)),
-    (   cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_default_fault(B, _) -> true ; cpp_dtor_fault(B, _) ) -> W = base(B)
+    (   cpp_direct_bases(C, Bs), member(B, Bs), atom(B), \+ cpp_abstract_vbase(C, B), ( cpp_default_fault(B, _) -> true ; cpp_dtor_fault(B, _) ) -> W = base(B)
+    ;   \+ cpp_abstract_class(C), cpp_vbases_of(C, Vs), member(V, Vs), atom(V), ( cpp_default_fault(V, _) -> true ; cpp_dtor_fault(V, _) ) -> W = base(V)   % AN INDIRECT VIRTUAL BASE TOO ([class.default.ctor]/2, [special]/7; 1.6.62): the complete object constructs each, an abstract class none
+    ;   member(member(MT, N, _), Data), atom(N), sub_atom(N, 0, 1, _, '$'), MT = base(_, [union(anon, Ns)]), is_list(Ns), cpp_union_default_gone(Ns) -> W = member(N)   % AN ANONYMOUS UNION'S VARIANT MEMBERS by a union's rules (1.6.62)
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ memberchk(N-_, Defaults), cpp_part_default_gone(MT, N, W0) -> W = W0
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = member(N) ), !.
+%% A VIRTUAL BASE OF AN ABSTRACT CLASS IS NO SUBOBJECT IT CONSTRUCTS ([special]/7, [class.default.ctor]/2; 1.6.62): the complete
+%% object's class does -- `struct B2 : virtual A2 { virtual int f() = 0; }' over `A2(int)' alone has a default constructor,
+%% which `C2() : A2(15) {}' runs; 1.6.55's rule refused it, `call to implicitly-deleted default constructor of 'B2''
+cpp_abstract_vbase(C, B) :- cpp_abstract_class(C), cpp_bases_written(C, BKs), memberchk(B-virtual, BKs), !.
 cpp_part_default_gone(MT, N, ref(N)) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.
 cpp_part_default_gone(MT, N, const(N)) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ),
     (   cpp_const_scalar(E) -> true
     ;   E = base(Q, _), memberchk(const, Q), cpp_class_of_type(E, _), \+ catch(cpp_const_constructible(E), error(not_lowered(_), _), true) ), !.
 cpp_part_default_gone(MT, N, member(N)) :- cpp_part_class(MT, MC), cpp_default_fault(MC, _), !.
 cpp_part_default_gone(MT, N, member(N)) :- cpp_part_struct(MT, Ms), cpp_struct_default_gone(Ms), !.
+cpp_part_default_gone(MT, N, member(N)) :- cpp_part_union(MT, Ms), ( cpp_union_default_gone(Ms) -> true ; cpp_union_dtor_gone(Ms) ), !.   % ... and of a plain union (1.6.62)
 %% ... AND A PLAIN STRUCT'S, no class of the registry (cpp_const_constructible/1's road): its data members by their default
 %% member initializers, `default_init(N, I)' among its members
 cpp_struct_default_gone(Ms) :- member(member(MT, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), cpp_part_default_gone(MT, N, _), !.
 cpp_struct_default_gone(Ms) :- cpp_struct_dtor_gone(Ms).
-cpp_struct_dtor_gone(Ms) :- member(member(MT, N, _), Ms), atom(N), ( cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> true ; cpp_part_struct(MT, Ms1), cpp_struct_dtor_gone(Ms1) ), !.
+cpp_struct_dtor_gone(Ms) :- member(member(MT, N, _), Ms), atom(N), ( cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> true ; cpp_part_struct(MT, Ms1), cpp_struct_dtor_gone(Ms1) -> true ; cpp_part_union(MT, Ns), cpp_union_dtor_gone(Ns) ), !.
 cpp_part_struct(MT, Ms) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ),
     \+ catch(cpp_class_of_type(E, _), error(not_lowered(_), _), fail), E = base(_, S), member(struct(_, Ms), S), is_list(Ms), !.
+%% ... and of a plain union, no class of the registry (1.6.62)
+cpp_part_union(MT, Ms) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ),
+    \+ catch(cpp_class_of_type(E, _), error(not_lowered(_), _), fail), E = base(_, S), member(union(_, Ms), S), is_list(Ms), !.
+%% A UNION'S DEFAULT CONSTRUCTOR AND DESTRUCTOR THAT ARE NOT THERE ([class.default.ctor]/2.1, /2.2, /2.5, /2.6, /2.7, [class.dtor]/7.1;
+%% 1.6.62), Ms its members and their default member initializers, `default_init(N, I)': where none has one, a variant member of
+%% a class -- or an array of one -- whose default constructor is not trivial or is not there, or a plain struct that has a
+%% default member initializer or such a member; where every variant member is const; and a variant member whose destructor is
+%% not trivial, which deletes the destructor of the union and of a class that holds it as an anonymous union. A union of the
+%% program, a plain one and a registered class alike, an anonymous one in a class -- a struct that holds one is a class, as
+%% the reader writes it (ccl_make_class/5) --, and a named one as a member of a class or of a plain struct. Each built where clang++ says `call to implicitly-deleted default constructor of 'U'' or, of the destructor,
+%% `attempt to use a deleted function'
+cpp_union_default_gone(Ms) :- \+ memberchk(default_init(_, _), Ms), member(member(MT, N, _), Ms), atom(N), cpp_variant_default_gone(MT), !.
+cpp_union_default_gone(Ms) :- findall(MT, ( member(member(MT, N, _), Ms), atom(N) ), Ts), Ts \== [], forall(member(MT, Ts), cpp_const_part(MT)), !.
+cpp_variant_default_gone(MT) :- cpp_part_class(MT, MC), ( \+ cpp_trivial_default(MC) -> true ; cpp_default_fault(MC, _) ), !.
+cpp_variant_default_gone(MT) :- cpp_part_struct(MT, Ms), ( memberchk(default_init(_, _), Ms) -> true ; member(member(T, N, _), Ms), atom(N), cpp_variant_default_gone(T) ), !.
+cpp_const_part(MT) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ), ( E = base(Q, _) ; E = ptr(Q, _) ), memberchk(const, Q), !.
+cpp_union_dtor_gone(Ms) :- member(member(MT, N, _), Ms), atom(N), cpp_variant_dtor_kept(MT), !.
+cpp_variant_dtor_kept(MT) :- cpp_part_class(MT, MC), ( cpp_dtor(MC, _) -> true ; cpp_dtor_fault(MC, _) ), !.
+cpp_variant_dtor_kept(MT) :- cpp_part_struct(MT, Ms), member(member(T, N, _), Ms), atom(N), cpp_variant_dtor_kept(T), !.
 %% the class of a data member, or of an array member's element
 cpp_part_class(MT, MC) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ), catch(cpp_class_of_type(E, MC), error(not_lowered(_), _), fail), atom(MC).
 %% THE DESTRUCTOR OF THE PROGRAM'S CLASS THAT IS NOT THERE (1.6.55; [class.dtor]/7, [dcl.fct.def.delete]/2): declared deleted, or
 %% implicit or defaulted where a base or a data member of class type has none; the record drops `~X() = delete', and the object was
 %% destroyed as one with nothing to destroy
 cpp_dtor_fault(C, F) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), catch(cpp_dtor_fault_(C, F), error(not_lowered(_), _), fail), !.
+cpp_dtor_fault(C, F) :- atom(C), '$cpp_union'(C), \+ cpp_lib_class(C),   % ... AND A UNION'S OF THE PROGRAM (1.6.62): declared deleted, or implicit or defaulted over a variant member whose destructor is not trivial
+    (   '$cpp_sdecl'(C, dtor, none, delete) -> F = deleted
+    ;   \+ ( '$cpp_sdecl'(C, dtor, none, K), K \== default ), catch(( cpp_class(C, cls(_, Data, _, _, _, _)), cpp_union_dtor_gone(Data) ), error(not_lowered(_), _), fail) -> F = implicit ), !.
 cpp_dtor_fault_(C, deleted) :- '$cpp_sdecl'(C, dtor, none, delete), !.
 cpp_dtor_fault_(C, implicit) :- \+ ( '$cpp_sdecl'(C, dtor, none, K), K \== default ), cpp_class(C, cls(_, Data, _, _, _, _)),
     (   cpp_direct_bases(C, Bs), member(B, Bs), atom(B), cpp_dtor_fault(B, _) -> true
-    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) ), !.
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _)
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_union(MT, Ns), cpp_union_dtor_gone(Ns)   % a plain union's member, and an anonymous union's variant members (1.6.62)
+    ;   member(member(MT, N, _), Data), atom(N), sub_atom(N, 0, 1, _, '$'), MT = base(_, [union(anon, Ns)]), is_list(Ns), cpp_union_dtor_gone(Ns) ), !.
 %% A VOID ARGUMENT FITS NO CONSTRUCTOR (1.6.14; [over.match.ctor]): `M a(f())', `M a{f()}' and `new M(f())' are `no matching
 %% constructor for initialization of 'M'', clang++'s words (cpp_void_value/1), at the constructor's line for a member's
 cpp_void_ctor_check(C, Args) :- cpp_void_ctor_check(C, Args, prog).
@@ -622,7 +655,8 @@ cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Da
 cpp_implicit_ctor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, Defaults, _)), ( memberchk(ctor(_, _, _, _, _), Ms) -> '$cpp_default_ctor'(C) ; '$cpp_mt'(C, ctor, _, _) -> '$cpp_default_ctor'(C) ; true ), \+ cpp_closure_class(C),   % ... AND A CONSTRUCTOR TEMPLATE IS A USER-DECLARED CONSTRUCTOR ([class.default.ctor]/1): it suppresses the implicit default constructor as a written one does. libc++ 18's `__compressed_pair' has ONLY templates -- `template <bool _Dummy = true, class = __enable_if_t<...>> explicit __compressed_pair() : _Base1(__value_init_tag()), _Base2(__value_init_tag()) {}' -- and the implicit one made beside it took the SAME NAME (`C.C.0'), was emitted first, and constructed neither base: the tree's end node was garbage and `std::map' walked it   % `C() = default' BESIDE OTHER CONSTRUCTORS is the implicit default constructor too ([class.default.ctor]): it constructs the base and the members -- optional's chain ends in a storage whose default constructor nulls the pointer, and `std::optional<int &> none;' was left as garbage, `has_value()' true   % a CLOSURE has no default constructor: it is built from its captures (the compound literal), and libc++'s `[this, __p]' captures an iterator BY VALUE, a class with constructors
     ( Defaults \== [] ; B \== none, cpp_has_ctors(B) ; cpp_has_table(C) ; '$cpp_vb_holder'(C, _) ; member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_has_ctors(MC) ; member(member(base(_, [union(anon, Ns)]), _, _), Data), memberchk(default_init(_, _), Ns) ), !,   % ... an anonymous union's default member initializer among them (1.6.55)
     cpp_members_default(Data, Defaults),
-    \+ ( B \== none, cpp_no_default_ctor(B) ).                                               % ... and a BASE with no default constructor deletes it too ([class.default.ctor]/2): made, its body would refuse the base (0.112)
+    \+ ( B \== none, \+ cpp_abstract_vbase(C, B), cpp_no_default_ctor(B) ),                     % ... and a BASE with no default constructor deletes it too ([class.default.ctor]/2): made, its body would refuse the base (0.112)
+    \+ ( \+ cpp_abstract_class(C), cpp_vbases_of(C, Vs), member(V, Vs), atom(V), V \== B, cpp_no_default_ctor(V) ).   % ... and so does a VIRTUAL BASE, an indirect one too, which the complete object constructs (1.6.62): made, its body refused it, `base_constructor('A')' at the class's line
 %% ... unless C++ DELETES it: a member whose class has no default constructor leaves its holder without one too, and
 %% the class stays the AGGREGATE it was written as -- libc++'s `__in_out_result' holds an `ostreambuf_iterator',
 %% which takes a stream, and is built `return { a, b }'; making the implicit constructor refused the whole class

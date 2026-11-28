@@ -122,6 +122,7 @@ cpp_internal_const_(arr(_, E)) :- cpp_internal_const_(E).
 %% constructor, and a copy of a temporary where it has one. `globalprvalue.cpp'.
 cpp_prvalue_init(base(_, [typedef(X)]), call(id(X), As), ctor(As)).
 cpp_prvalue_init(base(_, [typedef(X)]), ccast(functional, base(_, [typedef(X)]), A), ctor(As)) :- ( A == none -> As = [] ; As = [A] ).
+cpp_prvalue_init(base(_, [typedef(X)]), braced_temp(call(id(X), [])), ctor([])) :- !.   % `P g = P{};' as the reader wrote it before its version 224 (1.6.62)
 cpp_prvalue_init(base(_, [typedef(X)]), braced_temp(call(id(X), Vs)), init(Items)) :- findall(item([], V), member(V, Vs), Items).
 %% A FILE-SCOPE SCALAR WHOSE INITIALIZER NEEDS THE RUN TIME IS INITIALIZED DYNAMICALLY TOO ([basic.start.dynamic]; 0.117):
 %% `int g = f() * 2;', `static int n = h + 4;', `int A::v = A::compute() * 2;' were refused by the lowering as
@@ -181,6 +182,7 @@ cpp_rt_node(predec(_)) :- !.
 cpp_rt_node(postinc(_)) :- !.
 cpp_rt_node(postdec(_)) :- !.
 cpp_rt_node(new(_, _)) :- !.
+cpp_rt_node(new_brace(_, _)) :- !.
 cpp_rt_node(new_default(_)) :- !.
 cpp_rt_node(new_array(_, _)) :- !.
 cpp_rt_node(stmt_expr(_)) :- !.
@@ -555,6 +557,7 @@ cpp_first_base_call(L, C, B, Inits, FirstCall) :-
     ( memberchk(init(B, BArgs), Inits) -> true ; cpp_alias_base_init(C, B, Inits, BArgs) -> true ; BArgs = [] ),   % the base named through an ALIAS: `using __base = __optional_iterator_base<_Tp>; ... : __base(in_place, ...)' -- dropped, the base was default-constructed and the optional never engaged
     ( cpp_base_ctor(B, BArgs, BName0) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), FirstCall = [expr(L, call(id(BName), CArgs))]
     ; BArgs == [], \+ cpp_no_default_ctor(B) -> FirstCall = []
+    ; BArgs == [], cpp_abstract_vbase(C, B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build
     ; cpp_refuse(L, base_constructor(B)) ).
 %% THE VIRTUAL BASES IN THE ORDER THE STANDARD BUILDS THEM, the class's virtual first base among them (0.175): a nearly empty primary
 %% written after another virtual base -- `XJ2 : virtual K, virtual I' -- is built after K and destroyed before it, though it lies first
@@ -581,6 +584,7 @@ cpp_vb_calls([V|Vs], L, C, Inits, Calls) :- cpp_vb_place(C, V, VPl),
         ( cpp_vb_nv(V) -> atom_concat(VName0, '.nv', VName), cpp_vtt_vpass(C, V, VName, [VPl|VArgs1], CArgs) ; VName = VName0, CArgs = [VPl|VArgs1] ),   % one with virtual bases of its own by its base variant and its part of the VTT (0.173)
         Call = [expr(L, call(id(VName), CArgs))]
     ;   VArgs == [], \+ cpp_no_default_ctor(V) -> Call = []
+    ;   VArgs == [], cpp_abstract_class(C) -> Call = []   % ... nor does any held one's (1.6.62)
     ;   cpp_refuse(L, base_constructor(V)) ),
     cpp_vb_calls(Vs, L, C, Inits, Calls0), append(Call, Calls0, Calls).
 %% where a held virtual base lies in the complete object: its member, an empty one the object's own address (0.172) -- by a cast

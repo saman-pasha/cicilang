@@ -4109,10 +4109,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `T` are dropped (`ccl_dtor_targs`). (0.40, 0.93)
 - `x.*pm` and `p->*pm` ([expr.mptr.oper]) are `memptr_get/2` and `memptr_arrow/2`, read from `.`, `->` and `*`. Neither
   lexer changes, so `k84` holds. (0.88)
-- `new T(...)` and `new T{...}` are `new(T, As)`; `new T[n]` is `new_array(T, N)`; `new T[n](...)` and `new T[n]{...}`
-  are `new_array_init(T, N, Items)`. Placement arguments are kept, `new_at(Ps, New)` (`ccl_new_node/3`). `new T` and `new
-  (p) T` with no initializer are `new_default(T)`, default-initialization, apart from `new T()` and `new T{}`, `new(T,
-  [])`, value-initialization (reader 122; the Constructors topic says what each does). (0.61, 0.71, 0.86, 0.127)
+- `new T(...)` is `new(T, As)` and `new T{...}` `new_brace(T, As)` (reader 224); `new T[n]` is `new_array(T, N)`; `new
+  T[n](...)` and `new T[n]{...}` are `new_array_init(T, N, Items)`. Placement arguments are kept, `new_at(Ps, New)`
+  (`ccl_new_node/3`). `new T` and `new (p) T` with no initializer are `new_default(T)`, default-initialization, apart
+  from `new T()`, `new(T, [])`, value-initialization, and `new T{}`, `new_brace(T, [])`, list-initialization (reader
+  122, 224; the Constructors topic says what each does). (0.61, 0.71, 0.86, 0.127, 1.6.62)
 - A braced list stands as an argument (`ccl_args`), an assignment's right side ([expr.ass]/9; `ccl_assign_right`), a
   default argument (`ccl_param_default`), a subscript `a[{1, 2}]`, a designator's value `.b{2}` (`ccl_init_item`) and
   `return {a, b}`. (0.79, 0.84, 0.88, 0.93)
@@ -4121,12 +4122,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   designator `[k]` with a braced value, the list failed, and `std::vector<std::function<int()>> vf{[] { return 1; },
   [k] { return k; }}` stopped the read. `initlistobj.cpp`.
 - `T{args}` after a type's name, a template-id or a qualified name is `braced_temp(call(T, Values))`, the call a
-  temporary is made from, marked as braced (the EMPTY list stays `call(T, [])`, value-initialization): a class with an
+  temporary is made from, marked as braced -- the EMPTY list too, `braced_temp(call(T, []))`, list-initialization, where
+  `T()` is `call(T, [])`, value-initialization (reader 224; the Classes topic says what each asks): a class with an
   `initializer_list` constructor takes the list through it first (the Aggregates section). `ccl_type_of/2` types it as
   the call. A DESIGNATED list, `T{.a = 1, .b{2}}`, is `compound_lit(base([], [typedef(T)]), init(Items))` with its
   designators, which only an aggregate takes ([dcl.init.aggr]/3.1; `ccl_braced_temp`). `desiganon.cpp`. Else the
   designators were dropped: libc++'s `__parsed_specifications{.__std_ = ...}` (`std::format`) stored its first item into
-  the anonymous union whole. (0.112, 0.117)
+  the anonymous union whole. (0.112, 0.117, 1.6.62)
+- A CLASS'S CONSTEXPR DATA MEMBER IS STATIC AND HAS ITS INITIALIZER ([dcl.constexpr]/1, /10, [class.static.data]/3;
+  `ccl_constexpr_members/4` in the data member's clause of `ccl_member_decl//2`, reader 224): `static constexpr int x;`
+  is clang++'s `constexpr variable 'x' must be initialized by a constant expression`, the first such member of the
+  declaration, and `constexpr int x = 3;` its `non-static data member cannot be constexpr; did you intend to make it
+  static?`, at the member's line, of the program's code alone. Each built: the reader reads the word as `const` beside
+  `static`, and no walk of the class saw it. `test/cpp/constexprmember_*.cpp`, four forms. (1.6.62)
 - A lambda is `lambda(Caps, Params, Ret | none, Body)`. Its captures (`ccl_lambda_cap`) are `cap(val, N)`, `cap(ref,
   N)`, `cap(default, '=' | '&')`, `cap(this)`, `cap(star_this)`, `cap(pack, N)`, `cap(init, N, E)` for `[n = e]`,
   `cap(init_ref, N, E)` for `[&n = e]`, and `cap(init_pack, N, E)` and `cap(init_ref_pack, N, E)` for `[...xs = e]` and
@@ -5391,13 +5399,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   one -- `int k = int();`, `std::string s(3, char());`, libc++'s `wstring_convert::to_bytes` -- a defect older than
   0.200; a bound parameter's `T()` was `cpp_type_called/3`'s. `castzero.cpp`, `hdrrest.cpp`.
 - **AN ARRAY'S PRVALUE BY ITS TYPE'S NAME** (1.6.56; [expr.type.conv]/2, [dcl.init.list]/3.4; `cpp_array_named/2`, the
-  braced temporary's clause of `cpp_expr/3` and `A3{}`'s, which the reader writes as `A3()`; the lowering's
-  `ir_ref_of/2`): `A3{1, 2, 3}` over `using A3 = int[3]` is a compound literal of the array, its elements from the items
-  as an aggregate's, the rest zero, a bound of `int[]` the items' count (`cpp_size_by_init/3`). It was `not lowered yet:
+  braced temporary's clause of `cpp_expr/3` and `A3{}`'s, the reader's `braced_temp(call(A3, []))` since its version
+  224, where `A3()` is clang++'s `array types cannot be value-initialized` (1.6.62); the lowering's `ir_ref_of/2`):
+  `A3{1, 2, 3}` over `using A3 = int[3]` is a compound literal of the array, its elements from the items as an
+  aggregate's, the rest zero, a bound of `int[]` the items' count (`cpp_size_by_init/3`). It was `not lowered yet:
   phase(desugaring)`. A reference binds the compound literal's storage: its value is its first element's address, which
   the lowering's last clause stored into a temporary of its own, and `auto &&r = A3{4, 5, 6}; r[1]` read the temporary's
   bytes. A range-for, a const reference to the array, a parameter `const int (&)[3]` and `sizeof` take it as clang++
-  does. `test/cpp/run/arrayprvalues.cpp`. (1.6.56, lowering 222)
+  does. `test/cpp/run/arrayprvalues.cpp`. (1.6.56, lowering 222, 1.6.62)
 - `Guard<A, I>(a, i)` is a temporary of the instance (`cpp_call`'s `tmpl` clause) only where every argument is settled
   (`cpp_targs_settled/1`); an unfolded argument would name an instance by its spelling. (0.47)
 - A MEMBER CLASS TEMPLATE'S INSTANCE NAMED THROUGH ITS HOLDER AND CALLED, `O<int>::I<double>()`, is a temporary of it
@@ -5721,6 +5730,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   covered: `new T{a, b}` and a bound type parameter called with braces (`_Tp{x}`), which keep the parenthesized meaning.
   `tempinitlist.cpp`. Why: `total(std::vector<std::string>{"a", "b"})` took the iterator-range constructor, and
   `std::vector<int>{5}` had five elements. (0.117)
+- A BRACED NEW `new T{a, b}` (the reader's `new_brace/2`, reader 224) OF A CLASS WITH AN `initializer_list` CONSTRUCTOR
+  takes the list through it first, as a braced temporary does ([dcl.init.list]/3.7; `cpp_il_braced/3` in a clause of
+  `cpp_new_expr/5`): `new std::vector<int>{4, 5, 6}` is three elements and `new std::vector<int>{3}` one, and a class's
+  `new L{7, 8}` takes `L(std::initializer_list<int>)` beside `L(int, int)`. The reader wrote `new T{args}` as `new
+  T(args)`: the vector's was `not lowered yet: no_constructor('vector.int.allocator.int', 3)`, and the class's took the
+  constructor of two. Any other braced new is the parenthesized form's road. `test/cpp/run/newlists.cpp`. (1.6.62)
 - A braced scalar is its one item, an empty list the type's zero, only for a scalar type (`cpp_plain_init`,
   `cpp_braced_scalar_type`, the resolver's first answer): `S s = {7}` is the aggregate; `int a[9] = {}`, `int k[3]{}`
   and `S s{}` value-initialize. A type without constructors direct-initialized (`_Tp __t(std::move(__x))`, `int n{}`)
@@ -6010,17 +6025,24 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_note_specials/2`: a deleted or a defaulted one among them, an inherited one the base's) and none takes no
   argument, a constructor template's pack among what takes none (`cpp_default_live/1`) --, or `implicit(W)` -- the class
   declares none, or `C() = default`, and a part deletes its default constructor (`cpp_default_gone/2`): a base whose
-  default constructor or destructor is not there; a data member with no default member initializer of reference type, of
-  a const type that is not const-default-constructible (`cpp_const_constructible/1`, 1.6.50), or of a class, or an array
-  of one, whose default constructor is not there; a data member of a class whose destructor is not there; a plain struct
-  by its members alone (`cpp_struct_default_gone/1`). Asked of the program's classes in the program's code alone, never
-  a union, a closure or a library's class. The forms: a declaration with no initializer at the file, in a namespace and
-  in a block, static or not, an array's elements among them, and `X x{}` of a class that is no aggregate at the level --
-  from C++20 one that declares a constructor is none -- and has no initializer-list constructor
-  (`cpp_default_objects/4`, `cpp_decl_pieces/6`, each before 1.6.50's words, as clang++ asks them); `new X`, `new X()`
-  and `new X[n]` (`cpp_new_fault/2`); a temporary `X()` (`cpp_temp_fault/4`). The reader writes `X()` and `X{}` as one
-  form, and `new X()` and `new X{}`, so a value-initialization of a class that is an aggregate at the level is not
-  asked: it may be braces. clang++'s words, the type as it names it (`cpp_object_words/4`), an array's by its bound and
+  default constructor or destructor is not there, a virtual one among them, an indirect one too, of a class that is not
+  abstract ([special]/7; 1.6.62: `C c;` over `struct C : B`, `struct B : virtual A`, with `A(int)` alone, was `not
+  lowered yet: base_constructor('A')` at the class's line, and the implicit constructor is made no more there,
+  `cpp_implicit_ctor_needed/1`; an abstract class's virtual base is no part it constructs, `cpp_abstract_vbase/2`:
+  `struct B2 : virtual A2 { virtual int f() = 0; }` over `A2(int)` alone was `call to implicitly-deleted default
+  constructor of 'B2'` for `C2() : A2(15) {}`, and its complete constructor, which never runs ([class.abstract]/3),
+  leaves the virtual base to the derived object, `cpp_first_base_call/5`, `cpp_vb_calls/5`); a data member with no
+  default member initializer of reference type, of a const type that is not const-default-constructible
+  (`cpp_const_constructible/1`, 1.6.50), or of a class, or an array of one, whose default constructor is not there; a
+  data member of a class whose destructor is not there; a plain struct by its members alone
+  (`cpp_struct_default_gone/1`). Asked of the program's classes in the program's code alone, never a closure or a
+  library's class; a union by its own rules (1.6.62, below). The forms: a declaration with no initializer at the file,
+  in a namespace and in a block, static or not, an array's elements among them, and `X x{}` of a class that is no
+  aggregate at the level -- from C++20 one that declares a constructor is none -- and has no initializer-list
+  constructor (`cpp_default_objects/4`, `cpp_decl_pieces/6`, each before 1.6.50's words, as clang++ asks them); `new X`,
+  `new X()` and `new X[n]` (`cpp_new_fault/2`); a temporary `X()` (`cpp_temp_fault/4`). `X()` and `new X()`
+  value-initialize whatever the class, and `X{}` and `new X{}` of an aggregate at the level initialize it member by
+  member (1.6.62, below). clang++'s words, the type as it names it (`cpp_object_words/4`), an array's by its bound and
   `X[]` where the bound is no constant: `call to deleted constructor of 'const X'`, `no matching constructor for
   initialization of 'X[2]'` -- which was `not lowered yet: no_constructor('Y',0)` where the record holds a constructor
   -- and `call to implicitly-deleted default constructor of 'W<X>'`. Each built where clang++ refuses it, the object as
@@ -6028,8 +6050,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   library's static assertion that the instance's registration meets is the program's error -- caught with every other
   error, `std::optional<int &> o;` and `std::variant<int, void> v;` built, the instance left half made
   (`libassert2.cpp`, `libassert3.cpp`; the C++ gate over the step's copy found it). `test/cpp/defctor_*.cpp` (refused),
-  `test/cpp/run/defaultctors.cpp` and `defaultctors17.cpp` (the forms that build, C++17's aggregates among them).
-  (1.6.55)
+  `test/cpp/run/defaultctors.cpp` and `defaultctors17.cpp` (the forms that build, C++17's aggregates among them),
+  `test/cpp/vbasedefault_*.cpp`. (1.6.55, 1.6.62)
 - **... AND ONE WHOSE DESTRUCTOR IS NOT THERE** (1.6.55; [class.dtor]/7, /15, [expr.delete]/10, [expr.new]/22;
   `cpp_dtor_fault/2`): declared deleted (`'$cpp_sdecl'(C, dtor, none, delete)`), or implicit or defaulted where a base
   or a data member of class type has none; the record drops `~X() = delete`, and the object was destroyed as one with
@@ -6037,6 +6059,42 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   --, a temporary, a returned one among them, a delete, and an array's new, whose elements are destroyed where a later
   one's construction throws, are clang++'s `attempt to use a deleted function`; a single object's new is not refused.
   `test/cpp/dtor_*.cpp`. (1.6.55)
+- **A PARENTHESIZED `T()` VALUE-INITIALIZES, A BRACED LIST LIST-INITIALIZES** (1.6.62, reader 224, lowering 228;
+  [dcl.init]/9, [dcl.init.list]/3.4, [expr.type.conv]/2, [dcl.fct.default]/5; `cpp_paren_value_fault/2` in a clause of
+  `cpp_expr/3` before the call road, `cpp_default_init_form/3`'s `paren`, `cpp_new_fault/2`, `cpp_default_arg_check/2`):
+  `T()` and `new T()` of the program's type T run its default constructor whatever its braces would do, a plain struct's
+  by its members (`cpp_struct_default_gone/1`) -- C++17's aggregate `struct X { X() = delete; int a; }` is `call to
+  deleted constructor of 'X'` for `X x = X();` and `new X()`, and a plain struct with a const or a reference member
+  `call to implicitly-deleted default constructor of 'P'` for `P()`, `return P().d;`, `new P()` and a template's `T()`
+  over it --, and an array type is none, `array types cannot be value-initialized`; `T{}` and `new T{}` of an aggregate
+  at the level build, its members from the empty list. A default argument's `X()` or `X{}` is asked where a free
+  function's definition or a file's prototype declares it, at its line, whether a call takes it or not. Each built, the
+  reader's `T()` and `T{}` one form until its version 224, and `A3()` a compound literal or, `A3 a = A3();`, LLVM's
+  parser's `invalid cast opcode`. A name of a type is a plain name that no local hides, a typedef's, a class's or a
+  plain struct's tag (`cpp_value_called_type/2`). The program's code alone. `test/cpp/valueinit_*.cpp`, eleven forms;
+  `test/cpp/run/valueinits.cpp`, what the rules keep. (1.6.62)
+- **A BRACED LIST THAT GIVES AN AGGREGATE'S REFERENCE MEMBER NO ITEM IS REFUSED** (1.6.62; [dcl.init.aggr]/5, /11;
+  `cpp_agg_ref_fault/3` in `cpp_default_ctor_fault/3`'s second clause, `cpp_agg_ref_walk/4`): a member with no item and
+  no default member initializer is initialized from the empty list, and no list initializes a reference of nothing -- `Y
+  y{};`, `Y y = {};`, a global's `Y g{};`, `Y{}`, `new Y{}`, `return Y{};` and `return {};` over `struct Y { int &r; }`,
+  `Z z{1}`, `Z z{1, {}}`, `Z z{}` and `new Z{1}` over `struct Z { int a; Y y; }`, and `Y a[2] = {};`, an array's
+  elements past its items, are clang++'s `reference member of type 'int &' uninitialized`, the type as it names it. The
+  walk takes a plain struct and a registered aggregate class at the level with no base, a member's own braces, and a
+  member that is an aggregate of no item as its empty list; a list with a designator is not asked, and an aggregate
+  member that takes an item with no braces ends the walk, whose elided braces it does not follow. Each built, the
+  reference's slot zero. `test/cpp/refmember_*.cpp`, eleven forms. (1.6.62)
+- **A UNION'S DEFAULT CONSTRUCTOR AND DESTRUCTOR THAT ARE NOT THERE** (1.6.62; [class.default.ctor]/2, [class.dtor]/7;
+  `cpp_union_default_gone/1`, `cpp_union_dtor_gone/1`, a plain union in `cpp_object_class/4`, a clause of
+  `cpp_default_fault/2` and of `cpp_dtor_fault/2` for a registered one): a union's default constructor is deleted where
+  no variant member has a default member initializer and one is of a class -- or an array of one -- whose default
+  constructor is not trivial or is not there, or of a plain struct that has a default member initializer or such a
+  member, and where every variant member is const; its destructor where a variant member's is not trivial. A class or a
+  plain struct that holds such a union, named or anonymous, has no default constructor or destructor by it. `U u;`, `new
+  U()` and `new U` over `union U { M m; int i; }` with `M() {}`, a union class's, a named union's in a struct and an
+  anonymous union's in a class are `call to implicitly-deleted default constructor of 'U'`, and a union's with `~M() {}`
+  and a class's that holds it, as an anonymous union or by braces over a named one, `attempt to use a deleted function`.
+  Each built: no union was asked. A union with a default member initializer, its own constructor and destructor, or a
+  variant member that is not const builds as before. `test/cpp/uniondefault_*.cpp`, `test/cpp/uniondtor_*.cpp`. (1.6.62)
 - **A CALL WHOSE RESULT IS AN OBJECT OF A CLASS WHOSE DESTRUCTOR IS NOT THERE** (1.6.56; [class.dtor]/15,
   [class.temporary]/1; `cpp_result_dtor_check/1` in `cpp_expr/3`'s call): clang++ binds a call's class prvalue to a
   temporary that its destructor ends, wherever the result goes -- thrown away, cast to void, an argument by value or by
@@ -17808,22 +17866,25 @@ Declarations topic of the C++ reader).
   lambda in a header or in a macro's expansion is spelled at a line of that file.
 - C++: WHAT 1.6.50'S CONST OBJECT OF A CLASS LEAVES (found at 1.6.43; the C reader's topic; narrowed at 1.6.55, which
   gives a class whose default constructor is not there clang++'s words and makes a union with a default member
-  initializer a class): a typedef of an unnamed const struct is named `'CP'`, where clang++ adds `(aka 'const struct
-  (unnamed at cc28.cpp:1:15)')`. A static data member declared `static constexpr int x;` in its class, clang++'s
-  `constexpr variable 'x' must be initialized by a constant expression`, is the class's, which no walk asks: it builds,
-  and the reader gives such a member `const` for `constexpr` (found at 1.6.51), so that a walk would not see the word.
+  initializer a class, and at 1.6.62, which refuses a class's constexpr member with no initializer in the reader): a
+  typedef of an unnamed const struct is named `'CP'`, where clang++ adds `(aka 'const struct (unnamed at
+  cc28.cpp:1:15)')`, and clang says the same of C's (found at 1.6.62): a tag's column is in no read, and C's store
+  serves a unit's read with no fact beside it.
 - C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, which asks an
-  aggregate's member with no item, a call's result, and found that clang++ refuses `new X(X())` too): the reader writes
-  `T()` and `T{}` as one form, and `new T()` and `new T{}`, so a value-initialization of an aggregate at the level is
-  not asked -- `X()` over C++17's aggregate `struct X { X() = delete; }` builds, where clang++ says `call to deleted
-  constructor of 'X'`, and so do a plain struct's `P()` and `new P()` with a const member, `new Y()` of a reference
-  member, and `A3()` of an array type, clang++'s `array types cannot be value-initialized`; a plain aggregate's
-  reference member with no item, nested in another aggregate, builds (`Z z{1}` over `struct Q { int &r; }; struct Z {
-  int a; Q q; }`, clang++'s `reference member of type 'int &' uninitialized`), and so does a braced default member
-  initializer at C++20 (`X x{};` over `X() = delete`). A library class's default constructor and destructor are not
-  asked, nor an indirect virtual base's, a named union's nested in a class, or a union's own rules of its variant
-  members ([class.default.ctor]/2.4, /2.5); a base's inherited constructor that takes no argument counts as the class's,
-  and a typedef's name in the words is its own spelling where `ir_type_aka/2` gives one.
+  aggregate's member with no item, a call's result, and found that clang++ refuses `new X(X())` too, and at 1.6.62,
+  which writes `T{}` and `new T{}` apart, and asks a parenthesized `T()`, a braced list's reference members, a union's
+  and an indirect virtual base's default constructor): `T()` of a qualified name or a template-id is not asked --
+  `n::P()` and `B<int>()` over a const member build, where clang++ says `call to implicitly-deleted default constructor
+  of 'n::P'` --, nor a member function's default argument, `int m(X x = X())`, nor a braced default member initializer
+  at C++20, `struct W { X x{}; };` over `X() = delete` (clang++'s `call to deleted constructor of 'X'` at the member's
+  line), nor a braced list handed to a parameter, `h({})` over a reference member (clang++'s `no matching function for
+  call to 'h'`). A library class's default constructor and destructor are not asked, and the walk of a braced list's
+  reference members ends at an aggregate member that takes an item with no braces, whose elided braces it does not
+  follow. A base's inherited constructor counts as the class's: `B b;` over `using A::A;` with `A(int = 0)` and a
+  reference member is `constructor for 'B' must explicitly initialize the reference member 'r'` at the class's line,
+  where clang++ says `call to implicitly-deleted default constructor of 'B'` at the object's, and `B b(3);` with a const
+  member `... the const member 'c'`, where clang++ says `constructor inherited by 'B' from base class 'A' is implicitly
+  deleted`.
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   THAT THE RUN DID NOT RUN IS DESUGARED STILL: a header of the program's own whose guard the file defined first,
   `#define G_H` before `#include "g.h"`, is LLVM's `invalid redefinition of function 'gf'` where the file defines the

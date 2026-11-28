@@ -283,18 +283,30 @@ cpp_default_object_fault(dtor, T0, _, deleted_use) :- cpp_object_class(T0, _, _,
 %% the constructor's fault, which a new-expression asks alone (cpp_new_fault/2): its object is destroyed by a delete, if ever
 cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, R, K, Cls),
     (   Cls = class(C) -> cpp_default_init_form(K, I, C), cpp_default_fault(C, F), cpp_object_words(T0, R, C, A), cpp_default_fault_words(F, A, W)
-    ;   Cls = struct(SN, Ms), I == none, cpp_struct_default_gone(Ms), cpp_object_words(T0, R, SN, A), W = deleted_call(implicit_default, A, none) ).   % a plain struct: an aggregate, which braces initialize member by member
+    ;   Cls = struct(SN, Ms), ( I == none ; I == paren ), cpp_struct_default_gone(Ms), cpp_object_words(T0, R, SN, A), W = deleted_call(implicit_default, A, none)   % a plain struct: an aggregate, which braces initialize member by member
+    ;   Cls = union(SN, Ms), ( I == none ; I == paren ), cpp_union_default_gone(Ms), cpp_object_words(T0, R, SN, A), W = deleted_call(implicit_default, A, none) ), !.   % ... and a plain union (1.6.62)
+%% ... AND A BRACED LIST OF AN AGGREGATE WHOSE REFERENCE MEMBER IT GIVES NO ITEM ([dcl.init.aggr]/5, /11; 1.6.62): such a
+%% member has no default member initializer, and no list initializes a reference of nothing -- `Y y{};', `Y{}', `new Y{}' and
+%% `Z z{1}' over `struct Z { int a; Y y; }', a nested aggregate's member from its empty list, are clang++'s `reference member
+%% of type 'int &' uninitialized', the type as it names it. Each built, the reference's slot zero
+cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ref_fault(T0, Items, W).
 %% the class of an object of type T0, or of its array's element: a registered class, or a plain struct by its members
 cpp_object_class(T0, R, K, Cls) :- nonvar(T0), catch(once(ccl_resolve_type(T0, R)), _, fail), R \= ref(_, _), R \= rref(_, _), R \= ptr(_, _), R \= fn(_, _, _),
     ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail), K = array ; E = R, K = object ),
-    ( catch(cpp_class_of_type(E, C), error(not_lowered(_), _), fail), atom(C) -> Cls = class(C) ; E = base(_, S), member(struct(SN, Ms), S), is_list(Ms), atom(SN) -> Cls = struct(SN, Ms) ).
+    ( catch(cpp_class_of_type(E, C), error(not_lowered(_), _), fail), atom(C) -> Cls = class(C) ; E = base(_, S), member(struct(SN, Ms), S), is_list(Ms), atom(SN) -> Cls = struct(SN, Ms)
+    ; E = base(_, S), member(union(SN, Ms), S), is_list(Ms), atom(SN) -> Cls = union(SN, Ms) ).   % a plain union by its members (1.6.62)
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _).
 cpp_object_dtor_gone(struct(_, Ms)) :- cpp_struct_dtor_gone(Ms).
-%% the forms that run the default constructor: none, default-initialization; `value', `T()' and `new T()' ([dcl.init]/9: a class
-%% whose default constructor is deleted, implicitly or as declared, is default-initialized) of a class that is no aggregate at the
-%% level, since the reader writes `T{}' and `new T{}' as they are; `{}' of a declaration likewise
+cpp_object_dtor_gone(union(_, Ms)) :- cpp_union_dtor_gone(Ms).
+%% the forms that run the default constructor: none, default-initialization; `paren', `T()' and `new T()', which
+%% VALUE-INITIALIZE whatever the class ([dcl.init]/9: a class whose default constructor is deleted, implicitly or as declared,
+%% or is not there, is default-initialized; 1.6.62: the reader writes `T{}' and `new T{}' apart since its version 224, and
+%% C++17's aggregate `struct X { X() = delete; }' built `X()'); `value', a temporary's empty braces that reach the call road,
+%% of a class that is no aggregate at the level; `{}' of a declaration and of `new T{}' likewise, where no initializer-list
+%% constructor takes the list
 cpp_default_init_form(_, none, _).
-cpp_default_init_form(_, value, C) :- \+ cpp_agg_at_level(C).   % the reader writes `T()' and `T{}' as one form: an aggregate's may be its braces
+cpp_default_init_form(_, paren, _).
+cpp_default_init_form(_, value, C) :- \+ cpp_agg_at_level(C).   % an aggregate's empty braces initialize it member by member
 cpp_default_init_form(object, init([]), C) :- \+ cpp_agg_at_level(C), \+ cpp_il_ctor(C, _).
 cpp_agg_at_level(C) :- cpp_aggregate_class(C), ( ccl_std_at_least(20) -> \+ '$cpp_udecl_ctor'(C) ; true ).
 cpp_default_fault_words(deleted(Why), A, deleted_call(ctor, A, Why)).
@@ -308,6 +320,31 @@ cpp_object_words(_, R, C, A) :- dr_class_spelled(C, S0), ( R = arr(N, E) -> true
 cpp_bound_text(N, N) :- integer(N), !.
 cpp_bound_text(int(N), N) :- integer(N), !.
 cpp_bound_text(none, '').
+%% the walk of a braced list over an aggregate's members (cpp_default_ctor_fault/3's second clause): a plain struct, or a
+%% registered aggregate class at the level with no base; a list with a designator is not asked. A member with an item is
+%% asked of that item's braces where it has them, and a member that is an aggregate and takes an item with no braces ends
+%% the walk -- the braces are elided there ([dcl.init.aggr]/16), which this walk does not follow; a member with no item is
+%% its default member initializer's, else asked of the empty list, and a reference's fault
+%% A DEFAULT ARGUMENT'S TEMPORARY IS ASKED WHERE THE FUNCTION DECLARES IT ([dcl.fct.default]/5; 1.6.62): `int f(X x = X())'
+%% over a class whose `X()' or `X{}' has no constructor to run is clang++'s words at the declaration's line, whether a call
+%% takes the default or not -- each call that took it was refused, and one that gave its argument built. A free function's
+%% definition and a file's prototype, of the program's code
+cpp_default_arg_check(L, Ps) :- ( nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), D \== none, cpp_value_form_in(D, W) -> cpp_refuse(L, W) ; true ).
+cpp_value_form_in(call(F, []), W) :- cpp_paren_value_fault(F, W), !.
+cpp_value_form_in(braced_temp(call(F, Vs)), W) :- !, ( cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W) -> true ; member(V, Vs), cpp_value_form_in(V, W) ), !.   % braces are no parenthesized `T()'
+cpp_value_form_in(X, W) :- compound(X), X =.. [_|As], member(A, As), compound(A), cpp_value_form_in(A, W), !.
+cpp_agg_ref_fault(T0, Items, W) :- \+ ( member(item(Ds, _), Items), Ds \== [], Ds \== none ), cpp_object_class(T0, R, K, Cls),
+    (   K == object -> cpp_agg_parts(Cls, Data, Defs), findall(V, member(item(_, V), Items), Vs), cpp_agg_ref_walk(Data, Defs, Vs, W)
+    ;   R = arr(N, E), cpp_bound_text(N, B), integer(B), length(Items, NI),   % AN ARRAY'S ELEMENTS, each by its item's braces, and those past the items by the empty list
+        ( member(item(_, init(Sub)), Items), cpp_agg_ref_fault(E, Sub, W) -> true ; NI < B, cpp_agg_ref_fault(E, [], W) ) ), !.
+cpp_agg_parts(struct(_, Ms), Data, Defs) :- findall(member(T, N, X), ( member(member(T, N, X), Ms), atom(N) ), Data), findall(N-I, member(default_init(N, I), Ms), Defs).
+cpp_agg_parts(class(C), Data, Defs) :- \+ cpp_lib_class(C), cpp_agg_at_level(C), cpp_direct_bases(C, []), cpp_class(C, cls(_, Data, _, _, Defs, _)).
+cpp_agg_ref_walk([member(MT, N, _)|Ds], Defs, Vs0, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'),
+    (   Vs0 = [V|Vs] -> ( V = init(Sub) -> ( cpp_agg_ref_fault(MT, Sub, W) -> true ; cpp_agg_ref_walk(Ds, Defs, Vs, W) ) ; \+ cpp_object_class(MT, _, object, _), cpp_agg_ref_walk(Ds, Defs, Vs, W) )
+    ;   memberchk(N-_, Defs) -> cpp_agg_ref_walk(Ds, Defs, [], W)
+    ;   catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) -> ir_type_aka(MT, A), W = ref_member_uninit(A)
+    ;   cpp_agg_ref_fault(MT, [], W) -> true
+    ;   cpp_agg_ref_walk(Ds, Defs, [], W) ).
 %% a class, a struct or a union that a const object of it with no initializer may be (E, resolved): a registered class by its
 %% constructors, its bases and its members; a plain struct by its members alone; a union where one variant member exactly
 %% has a default member initializer, or none is there
@@ -653,7 +690,7 @@ cpp_item(function(L, Sto, Ret0, operator(Op), Ps, V, Body), [function(L, Sto, Re
     cpp_fsig_marks(Sto, operator(Op), FMs), cpp_with_fsig(fsig(free, none, operator(Op), Ret0, Ps, V, FMs, none), cpp_with_fn(operator(Op), cpp_method_body(none, Ret, Ps1, Body, Body1))),
     cpp_own_fns([function(L, Sto, Ret, Name, Ps1, V, Body1)]), cpp_note_nce_free(L, operator(Op), Name).
 cpp_item(function(_, _, _, N, Ps, _, _), []) :- atom(N), cpp_auto_params(Ps, 0, _, TPs), TPs \== [], !.   % an abbreviated template: instantiated on use
-cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !,
+cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !, cpp_default_arg_check(L, Ps),
     cpp_nx_def_take(NxD),                                                                          % its conditional noexcept (0.199), from the clause above
     cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name),                                  % an overloaded name's definition carries its parameters' keys, and an ellipsis's (1.6.38)
     cpp_fsig_marks(Sto, N, FMs), cpp_fsig_own(N, fsig(free, none, N, Ret0, Ps, V, FMs, none), Sig),   % what its own name says (0.166): an instance's, its pattern's; inline, static, C's linkage for its local names (0.236)
@@ -666,7 +703,7 @@ cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted
 cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N), cpp_class_l(N, _), cpp_union_class_decl(Ms), !, cpp_item(declare(L, base(Q, [class(union, N, [], Ms)])), Items).   % a union class (cpp_register_): its struct, its members as functions
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !,       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
-cpp_item(declaration(L, Sto, B, Vs), [declaration(L, Sto1, B, Vs3)]) :- !, cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_item(declaration(L, Sto, B, Vs), [declaration(L, Sto1, B, Vs3)]) :- !, forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
 cpp_item(typedef(L, Vs), [typedef(L, Vs1)]) :- !, cpp_vars(none, Vs, Vs1), ccl_note_typedefs(Vs1).   % the table learns the instance's name at once

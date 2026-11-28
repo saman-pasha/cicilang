@@ -133,6 +133,12 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% list through it FIRST ([over.match.list]/1): `std::vector<int>{5}' is one element and `std::vector<std::string>{"a", "b"}' two
 %% strings, never the (size, value) or (first, last) constructors the items would fit as arguments. Any other class, a scalar, a bound
 %% type parameter: the call it was, where the braces and the parentheses mean one thing.
+%% AN EMPTY BRACED TEMPORARY, `T{}' (reader 224): an array's of no item, each element zero, and any other the call road's,
+%% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
+%% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
+%% over a reference member, 1.6.62), of the braces with items too
+cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W), !, cpp_refuse_stmt(W).
+cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_class(F, T, C), findall(item([], V), member(V, Vs), Items), cpp_il_braced(C, Items, ET), !,
@@ -145,8 +151,15 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
-cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T), !, cpp_expr(Ctx, compound_lit(T, init([])), E).   % ... AND `A3{}', which the reader writes as `A3()' (1.6.56): the array of no item, each element zero
-cpp_expr(Ctx, call(F, As), E) :- !, cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_consteval_fold(E1, E).
+%% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
+%% whatever its braces would do -- C++17's aggregate `struct X { X() = delete; int a; }' is `call to deleted constructor of
+%% 'X'' for `X()', and a plain struct with a const or a reference member `call to implicitly-deleted default constructor of
+%% 'P''; and an array type is none, `array types cannot be value-initialized'. Each built, the reader's `T()' and `T{}' one
+%% form until its version 224, and `A3()' a compound literal or LLVM's parser's error. The program's code alone; the library's
+%% `A3()' stays the array of no item
+cpp_expr(_, call(F, []), _) :- nb_getval('$cpp_in_lib', no), cpp_paren_value_fault(F, W), !, cpp_refuse_stmt(W).
+cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T), !, cpp_expr(Ctx, compound_lit(T, init([])), E).   % ... AND `A3{}', which the reader wrote as `A3()' (1.6.56): the array of no item, each element zero
+cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f
 %% over that sub-object and never virtually, which is 0.73's rule for a qualified call inside a class, through an
@@ -284,6 +297,12 @@ cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
 %% literal is an lvalue of its block, and its address C's (ck_va_value/1); an array's that decays and a member's value stay
 cpp_expr(Ctx, addr(X), E) :- X = compound_lit(T, _), \+ nb_current('$cpp_in_lib', yes), catch(cpp_complit_addr_words(T, W), _, fail), !, cpp_expr(Ctx, X, X1), cpp_refuse_stmt(W), E = addr(X1).
 cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
+%% the call road: its arguments, their checks, the call by its kind, the copies and the result's
+cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_consteval_fold(E1, E).
+%% the fault of a parenthesized `T()' of the program's type T (cpp_default_ctor_fault/3's `paren'), and the type that a callee
+%% names: a plain name that no local hides, a typedef's or a class's
+cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
+cpp_value_called_type(id(N), base([], [typedef(N)])) :- atom(N), \+ cpp_local(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(cpp_class_l(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % a plain struct's or union's tag, which C++ names as its type
 cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W) -> cpp_refuse_stmt(W) ; true ).
 cpp_complit_addr_words(T, W) :- once(ccl_resolve_type(T, R)),
     (   ( R = arr(_, _) ; cpp_record_type(R) ) -> ( cpp_written_tag(T) -> ck_c_type_text(T, B) ; ir_type_aka(T, B) ), W = address_of_temporary(B)
@@ -2484,7 +2503,7 @@ cpp_destroy(P, _, DName, call(id(DName), [P])).
 %% deallocation -- which the check reads as the allocation and the free they are.
 cpp_alloc_op(new).  cpp_alloc_op('new[]').  cpp_alloc_op(delete).  cpp_alloc_op('delete[]').
 cpp_dealloc_kind(new, delete).  cpp_dealloc_kind('new[]', 'delete[]').
-cpp_new_form(new(_, _)).  cpp_new_form(new_default(_)).  cpp_new_form(new_array(_, _)).  cpp_new_form(new_array_init(_, _, _)).
+cpp_new_form(new(_, _)).  cpp_new_form(new_brace(_, _)).  cpp_new_form(new_default(_)).  cpp_new_form(new_array(_, _)).  cpp_new_form(new_array_init(_, _, _)).
 cpp_new_form(new_at(_, _)).  cpp_new_form(delete(_)).  cpp_new_form(delete_array(_)).
 %% the replaceable forms by their parameters' kinds ([new.delete.single], [new.delete.array]), and their symbols; then the reserved
 %% placement forms, which libc++ defines inline ([new.delete.placement])
@@ -2587,8 +2606,13 @@ cpp_align_value(A, cast(base([], [typedef(align_val_t)]), ulong(A))).
 %% elements are destroyed where a later one's construction throws ([expr.new]/22), a single object never by its new-expression.
 %% clang++'s words, an array's type by its bound, `X[]' where the bound is no constant
 cpp_new_expr(_, _, _, N0, _) :- nb_getval('$cpp_in_lib', no), cpp_new_fault(N0, W), !, cpp_refuse_stmt(W).
-cpp_new_expr(_, _, _, N, _) :- ( N = new(T0, _) ; N = new_default(T0) ), cpp_new_incomplete(T0), !.   % a class that the program declares and does not define (1.6.61, cpp_new_incomplete/1)
-cpp_new_expr(Ctx, G, Ps, new(T0, As), E) :- !, cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
+cpp_new_expr(_, _, _, N, _) :- ( cpp_new_valued(N, T0, _) ; N = new_default(T0) ), cpp_new_incomplete(T0), !.   % a class that the program declares and does not define (1.6.61, cpp_new_incomplete/1)
+%% A BRACED NEW OF A CLASS WITH AN INITIALIZER-LIST CONSTRUCTOR takes the list through it FIRST ([dcl.init.list]/3.7, [over.match.list]/1;
+%% 1.6.62), as a braced temporary does (cpp_il_braced/3): `new std::vector<int>{4, 5, 6}' is three elements, where the reader's
+%% `new T{args}' was `new T(args)' and the vector's constructors of three arguments were asked, `no_constructor(..., 3)'
+cpp_new_expr(Ctx, G, Ps, new_brace(T0, As), E) :- As \== [], cpp_type(T0, T), cpp_class_of_type(T, C), findall(item([], V), member(V, As), Items), cpp_il_braced(C, Items, ET), !,
+    cpp_check_access(Ctx, C, '$ctor'), cpp_init_list(Ctx, ET, Items, IL), cpp_new(aspec(new, G, Ps), T, [IL], E).
+cpp_new_expr(Ctx, G, Ps, N, E) :- cpp_new_valued(N, T0, As), !, cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
 cpp_new_expr(Ctx, G, Ps, new_default(T0), E) :- !, cpp_type(T0, T), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new_default(aspec(new, G, Ps), T, E).   % `new T' with no initializer (0.127)
 %% `new T[n]' of a class that constructs or destroys, or that keeps a cookie (cpp_new_objects); `new T[n]()' AND `new T[n]{}'
 %% VALUE-INITIALIZE every element ([expr.new]/24), which for a scalar and for a class with nothing to run is its zero bytes
@@ -2605,14 +2629,15 @@ cpp_new_expr(Ctx, G, [], new_at(Ps, N0), E) :- !, cpp_exprs(Ctx, Ps, Ps1),
 cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_check_access(Ctx, DC, '$dtor') ; true ), cpp_delete(G, X1, E).   % ... and where one is deleted (0.127)
 cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_delete_array(G, X1, E).
 cpp_new_fault(new_default(T0), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, none, W).
-cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, value, W).
+cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, paren, W).   % `new T()' value-initializes, `new T{}' list-initializes (1.6.62)
+cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_default_ctor_fault(T, init(Items), W).
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
 cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).
 %% ... AND A DELETE OF AN OBJECT WHOSE DESTRUCTOR IS NOT THERE (1.6.55): `attempt to use a deleted function', where it freed the block
 cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_refuse_stmt(deleted_use) ; true ).
 cpp_new_placed(Ctx, Ps1, N0, E) :-
-    (   N0 = new(T0, As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), cpp_new_at(Ps1, T, As1, E)
+    (   cpp_new_valued(N0, T0, As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), cpp_new_at(Ps1, T, As1, E)
     ;   N0 = new_default(T0) -> cpp_type(T0, T), cpp_new_at(default, Ps1, T, [], E)   % `new (p) T' (0.127)
     ;   N0 = new_array(T0, N), Ps1 = [P1] -> cpp_new_at_array(Ctx, P1, T0, N, none, E)
     ;   N0 = new_array_init(T0, N, Items), Ps1 = [P1] -> cpp_new_at_array(Ctx, P1, T0, N, Items, E)
@@ -2620,7 +2645,10 @@ cpp_new_placed(Ctx, Ps1, N0, E) :-
 cpp_reserved_placement(G, [P], N0) :- cpp_arg_kind(P, ptr),
     \+ ( G == no, cpp_new_node_type(N0, K, T0), catch(cpp_type(T0, T), _, fail), cpp_alloc_class_of(T, C), cpp_alloc_owner(C, K, _), cpp_class_alloc(C, K, T, sizeof_type(T), [P], _, _, _) ),
     \+ cpp_global_placement(N0, P).
-cpp_new_node_type(new(T, _), new, T).  cpp_new_node_type(new_default(T), new, T).  cpp_new_node_type(new_array(T, _), 'new[]', T).  cpp_new_node_type(new_array_init(T, _, _), 'new[]', T).
+cpp_new_node_type(new(T, _), new, T).  cpp_new_node_type(new_brace(T, _), new, T).  cpp_new_node_type(new_default(T), new, T).  cpp_new_node_type(new_array(T, _), 'new[]', T).  cpp_new_node_type(new_array_init(T, _, _), 'new[]', T).
+%% a new-expression of one object with its initializer: parenthesized, `new(T, As)', or braced, the reader's `new_brace(T, As)' (1.6.62)
+cpp_new_valued(new(T, As), T, As).
+cpp_new_valued(new_brace(T, As), T, As).
 %% ... NOR WHERE A GLOBAL PLACEMENT ALLOCATION FUNCTION OF THE PROGRAM'S TAKES THE POINTER TO AN OBJECT ([expr.new]/19, [over.match.best]:
 %% the pointer exact, or converted to a base, beats the reserved form's conversion to `void *'; 0.203): `void *operator new(std::size_t,
 %% Arena *)' and `new (&ar) S' were read as the reserved placement new, a silent wrong answer. A `void *' is the reserved form's

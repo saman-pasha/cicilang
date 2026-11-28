@@ -855,7 +855,7 @@ cpp_subst(sizeof(id(P)), B, sizeof_type(A)) :- memberchk(P-A, B), cpp_is_type(A)
 %% ...)', which is how libc++'s tuple_cat builds its answer, was taken for the one-argument functional cast and
 %% its pattern substituted whole, refusing pack_unexpanded. One predicate for the three shapes (the owner's rule),
 %% where three clauses each matched an arity of the RAW list.
-cpp_subst(braced_temp(call(id(P), Args0)), B, compound_lit(T, init(Items))) :- memberchk(P-A, B), cpp_is_type(A), ccl_resolve_type(A, T), T = base(_, [vec(_, _, _)]), !,   % `_VecT{__iter[_Indices]...}' over a vector (0.162): its lanes
+cpp_subst(braced_temp(call(id(P), Args0)), B, compound_lit(T, init(Items))) :- Args0 \== [], memberchk(P-A, B), cpp_is_type(A), ccl_resolve_type(A, T), T = base(_, [vec(_, _, _)]), !,   % `_VecT{__iter[_Indices]...}' over a vector (0.162): its lanes
     cpp_subst_elems(Args0, B, Args), findall(item([], V), member(V, Args), Items).
 cpp_subst(call(id(P), Args0), B, E) :- memberchk(P-A, B), cpp_is_type(A), cpp_subst_elems(Args0, B, Args), cpp_type_called(A, Args, E), !.
 cpp_subst(id(P), B, V) :- memberchk(P-V0, B), !, ( V0 == '$later' -> V = id(P) ; cpp_pack_list(V0, _) -> cpp_refuse(0, pack_unexpanded(P)) ; V = V0 ).
