@@ -2387,6 +2387,12 @@ cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, ( As ==
 cpp_new(Spec, T, [], E) :- !, cpp_new_zeroed(Spec, T, E).
 cpp_new(Spec, T, [A], E) :- !, cpp_void_init_check(new_value, T, A), cpp_plain_copy_check(T, A), ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', deref(id(P)), A))], E).   % `new T(v)' of a type with no constructor: v stored
 cpp_new(_, T, _, _) :- cpp_refuse(0, new_with_constructor(T)).
+%% ... OF A CLASS THAT THE PROGRAM DECLARES AND DOES NOT DEFINE (1.6.61; [expr.new]/1): clang++'s `allocation of incomplete type
+%% 'Fwd'', where it was the lowering's `sizeof' words of the size it allocates, the class's names noted before the
+%% desugaring (ir_cpp_note_tags/1). A plain aggregate, which the desugaring registers as no class, has its members in the
+%% tag table: the rule's first form refused `new P(7, 8)' of a defined one. The program's code alone
+cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)]), atom(N), ir_cpp_class_spelled(N), \+ cpp_class_of_type(T, _), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(ccl_tag(N, _), _, fail), !,
+    cpp_refuse_prog(incomplete_new(N)).
 %% `new T()' and `new T{}' VALUE-INITIALIZE (0.127; [expr.new]/24, [dcl.init]/8): a scalar is its zero and a type with nothing to
 %% construct every byte zero (the zeroed block, whose own fields the check takes as null), a class whose default constructor is not
 %% user-provided zeroed BEFORE that constructor runs. `new T' alone, the reader's `new_default(T)', default-initializes: the
@@ -2581,6 +2587,7 @@ cpp_align_value(A, cast(base([], [typedef(align_val_t)]), ulong(A))).
 %% elements are destroyed where a later one's construction throws ([expr.new]/22), a single object never by its new-expression.
 %% clang++'s words, an array's type by its bound, `X[]' where the bound is no constant
 cpp_new_expr(_, _, _, N0, _) :- nb_getval('$cpp_in_lib', no), cpp_new_fault(N0, W), !, cpp_refuse_stmt(W).
+cpp_new_expr(_, _, _, N, _) :- ( N = new(T0, _) ; N = new_default(T0) ), cpp_new_incomplete(T0), !.   % a class that the program declares and does not define (1.6.61, cpp_new_incomplete/1)
 cpp_new_expr(Ctx, G, Ps, new(T0, As), E) :- !, cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
 cpp_new_expr(Ctx, G, Ps, new_default(T0), E) :- !, cpp_type(T0, T), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new_default(aspec(new, G, Ps), T, E).   % `new T' with no initializer (0.127)
 %% `new T[n]' of a class that constructs or destroys, or that keeps a cookie (cpp_new_objects); `new T[n]()' AND `new T[n]{}'

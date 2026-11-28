@@ -377,6 +377,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.58 | GCC's alias of the program's Itanium names and of nothing, an object's call given a void value, and lambdas with an ellipsis | in C++ an alias of a mangled name names the program's function, object or static, an alias's function type is the signature's types alone and its target one that the unit defines, else clang's words, an object's call given a void value is clang++'s words, and a lambda's ellipsis is its call operator's; each LLVM's error or refused by name before (reader 223, lowering 224) |
 | 1.6.59 | -fsyntax-only as clang's, and C++'s value of no conversion, a record's cast and a scalar for a class in clang++'s words | -fsyntax-only asks not an alias's target or GCC's error attribute's call, code generation's, and the IR cache's key holds the mode; C++'s value of no conversion is clang++'s words of its site, a class's value cast to what is no class its cast's, and a scalar for a class with no constructor of it no fit, where three reference forms built and read past the int (lowering 225) |
 | 1.6.60 | C++'s unknown type name, a class for another class's parameter, and a member's reference words at their line | a plain type name of the program's that nothing declares is clang++'s unknown type name at its declaration's line, where a pointer to one built; a class of another tag for a class with no constructor of it is no fit, where a reference bound its bytes; the member words of 1.6.51 have the call's line (lowering 226) |
+| 1.6.61 | Two overloads of one rank, the objects of an incomplete type, and a typedef's name in C++'s words | two of the program's overloads whose arithmetic conversions of an argument are of one rank are ambiguous, where the first declared won; an object, a parameter, a result, sizeof and new of an incomplete type are clang's words in C and in C++, where each was not lowered yet, a global's, a parameter's and a result's at no line; C++'s site and cast words name a typedef with its (aka ...) (lowering 227) |
 
 ## M5 — the C++ mode
 
@@ -28112,3 +28113,97 @@ toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
   record out, one narrowed, one new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.60, the reader 223 and the lowering 226.
+
+## 1.6.61 — Two overloads of one rank, the objects of an incomplete type, and a typedef's name in C++'s words
+
+**1.6.61: at the user's word "Next many from not done list": Not done's records of 1.6.44 (two conversions of one rank),
+of 1.6.60 (a parameter and a result of a class declared and not defined), of 1.6.26 (a typedef's name in a message) and
+of 0.302 (a block's prototype's count words), and what their probes found beside them -- thirteen calls that clang++
+refuses as ambiguous built and took the first declared overload, and C's objects of an incomplete struct were `not
+lowered yet`. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. TWO OF THE PROGRAM'S OVERLOADS WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT ANOTHER
+   ARGUMENT, ARE AMBIGUOUS ([over.match.best]/2, [over.ics.rank]/4: an integral, a floating, a floating-integral and a
+   boolean conversion are of one rank, which a promotion is better than; `cpp_rank_ambiguous/4` in `cpp_fn_best/4`,
+   `cpp_arith_cmps/4`, `cpp_member_rank_ambiguous/5` in `cpp_method/5`'s first road): `f(3)` of `f(long)` beside
+   `f(unsigned long)`, of `f(float)` beside `f(double)`, of `f(bool)` beside `f(long)`, of `f(char)` beside `f(long)`
+   and of `f(long)` beside `f(const unsigned long &)`, `f(3.5)` of `f(float)` beside `f(long)`, an enumerator beside
+   `f(long)` and `f(unsigned)`, `f(3, 4)` of `f(long, int)` beside `f(unsigned long, int)` and beside `f(int, long)`,
+   `f(3)` of `f(long, int = 0)` beside `f(unsigned long)`, `f(S{1}, 3)` beside a class's parameter, a namespace's, a
+   member's and a static member's: clang++'s `call to 'f' is ambiguous`, of a member `call to member function 'm' is
+   ambiguous`, of a static one `call to 'm' is ambiguous`. Over 1.6.60 each built and took the first declared or the
+   higher of the coarse scores' sums. The best overload of the scores is asked beside each other candidate whose
+   arguments are each of one core type in both, by value or by a const lvalue reference, or arithmetic in both over an
+   arithmetic argument, by the scores of each argument: it is to be better at one and worse at none. An argument of a
+   class is not asked, so a class with `operator int()` keeps the first declared, where clang++ says it is ambiguous
+   (Not done). `test/cpp/ambigrank_*.cpp`, fourteen forms; `test/cpp/run/tieskept.cpp`, what the rule keeps -- a
+   promotion beside a conversion, an exact match, a pointer to void beside a bool, a fixed enumeration's underlying
+   type, a class beside a number, a cross whose one side is better at each argument, defaults that do not tie, members,
+   statics and a namespace's -- run as clang++'s over 1.6.60 and over the step's tree.
+2. AN OBJECT OF AN INCOMPLETE TYPE -- A CLASS OR A TAG THAT THE PROGRAM DECLARES AND DOES NOT DEFINE -- IS CLANG'S WORDS
+   AT ITS DECLARATION'S LINE, IN C AND IN C++ (C17 6.7/7, 6.9.1/3, 6.9.2/3, 6.5.3.4/1; [basic.def]/5,
+   [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type in
+   `ir_incomplete_vars/3`, `ir_incomplete_sig/2` and `ir_sizeof_refuse/1`; `cpp_new_incomplete/1` in the desugaring's
+   `cpp_new_expr/5`, which makes the allocation): a local `variable has incomplete type 'Fwd'`, `'struct Fwd'` in C and
+   of an elaborated name; a global the same in C++ and in C, static or not, `tentative definition has type 'struct Fwd'
+   that is never completed`; a parameter of a function's definition `variable has incomplete type` and its result
+   `incomplete result type 'Fwd' in function definition`, at the function's line; `sizeof` of one `invalid application
+   of 'sizeof' to an incomplete type`; and C++'s `new` of one `allocation of incomplete type 'Fwd'`. Over 1.6.60 each
+   was `not lowered yet`, `struct('Fwd')`, `typedef('Fwd')` or `sizeof_type(...)`, a global's, a parameter's and a
+   result's at no line, and `new` of a class the `sizeof_type(...)` of the size that it allocates. An `extern` object, a
+   prototype's parameter and result, and a pointer build as before. 1.6.60's words of C++'s variables are this rule's
+   now, and its clause in `ir_base/2` is out. THE STEP'S FIRST FORM REFUSED A CLASS THAT IS DEFINED: `S s{1};` names `S`
+   as written, and `S` is a name that the program spells; the name is asked now to resolve to no class
+   (`ir_cpp_incomplete_name/1`), as `ir_base/2` asked it. And the first form of `new`'s test refused a plain aggregate
+   that is defined, which the desugaring registers as no class -- `new H()`, `new P(7, 8)` and a template's `new T()`,
+   three programs of the C++ gate: the tag table holds such a class's members, and it is asked too.
+   `test/cpp/incomplete_param.cpp`, `incomplete_ret.cpp`, `incomplete_sizeof.cpp`, `incomplete_new.cpp` and
+   `incomplete_elab.cpp`; `test/c/incomplete_*.c`, seven files, the driver gate's check against clang.
+3. C++'S SITE AND CAST WORDS NAME A TYPEDEF WITH ITS `(aka ...)` (`ir_type_aka/2` in `ir_cpp_type_words/2` and
+   `ir_cpp_record_cast/3`): `no viable conversion from 'S' to 'IP' (aka 'int *')`, the return's, `reinterpret_cast from
+   'S' to 'IP' (aka 'int *') is not allowed` and `cannot convert 'S' to 'L' (aka 'long') without a conversion operator`,
+   where they named the typedef alone, `'IP'`. A block's typedef is the desugaring's resolved type still, and an
+   assignment's place its target (Not done). `test/cpp/typedefaka_*.cpp`, four forms.
+4. A BLOCK'S PROTOTYPE OF NO PARAMETER'S NAME HAS CLANG'S COUNT WORDS, before a definition and after one, too many and
+   too few: Not done's record of 0.302 had it otherwise, and the step's probes found the words clang's already.
+   `test/c/blkproto_many.c`, `blkproto_few.c` and `blkproto_later.c`, in the driver gate's check of item 2.
+
+The C++ gate's loop of the 23 refusals, each at clang++'s line.
+
+THE PROBES. Some 45 forms against clang 23 and clang++ 23, and against 1.6.60's tree; each gives clang's first error and
+its line, or its run's lines. Not done keeps what they found and this step does not do: two conversions of one rank
+after a class's conversion function; C++'s `new` of a class declared and not defined whose pointer the program never
+deletes is the safe part's `plain pointer not consumed` first; an assignment to a place of a typedef's type names the
+place's target in C++'s words, and a block's typedef is its target.
+
+THE NETS. Over wt41, LLVM 23 and a fresh HOME each, the step's first form: the flow gate GREEN in 458 s (61 ok, 0
+findings), the reader gate GREEN in 4 s (174 ok), the compile gate GREEN in 32 s (489 ok), the driver gate GREEN in 268
+s (220 ok), the library read GREEN in 183 s (24 ok), the C++ gate RED in 1294 s (1439 ok, 3 FAIL) and the ccllib gate
+GREEN in 1216 s (625 ok). The three failures were `new`'s first test (item 2). Over the step's form: the flow gate GREEN
+in 459 s (61 ok, 0 findings), the three programs built and run as their expect, and the C++ gate GREEN in 1325 s (1443
+ok, 0 FAIL). The reader, compile, driver, library-read and ccllib gates did not run again: what changed between the two
+forms is the desugaring's test of C++'s `new`, which takes fewer programs than the first form refused. The objects and
+cross gates read none of the step's forms.
+
+THE BROKEN COPIES. 25 copies, each one edit of the tree (HA0 none: the judge over the tree as it is), judged by the C++
+gate's loops of 1.6.60 and 1.6.61, the driver gate's check of C's incomplete structs, and the builds and runs of
+`tieskept.cpp`, `typeskept.cpp`, `classkept.cpp` and `convkept.cpp`, in 138 s. Each was caught but HA0 and three: the
+ties' rule and its member's (HA1, HA2), a cross (HA3), one core type at a position (HA4, caught since by
+`ambigrank_class.cpp`, which the first run of the copies lacked), the order of the scores (HA5), the incomplete type's
+two kinds, its name, its places, its words and its call points (HA9 to HA24). Three tests hold nothing that a program
+reaches, and they stay: a score of 0 (HA6), which no viable candidate has; the argument's arithmetic (HA7), which keeps
+a class's argument out of the rule, its conversion function's rank not the scores'; and the program's own overload set
+(HA8), which keeps the library's sets as they were. Over the work tree after the port: the toolchain check strict GREEN.
+No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_library.pl` (`cpp_fn_best/4`, `cpp_rank_ambiguous/4`, `cpp_arith_cmps/4`);
+  `library/ccl_cpp_overload.pl` (`cpp_method/5`, `cpp_member_rank_ambiguous/5`); `library/ccl_cpp_expr.pl`
+  (`cpp_new_expr/5`, `cpp_new_incomplete/1`); `library/ccl_ir.pl` (`ir_incomplete_type/2`, `ir_cpp_incomplete_name/1`,
+  `ir_incomplete_vars/3`, `ir_incomplete_sig/2`, `ir_sizeof_refuse/1`, `ir_base/2`, `ir_function/7`, `ir_item/1`'s
+  global, `ir_stmt_/1`'s local, `ir_expr_/4`'s `sizeof`, `ir_cpp_type_words/2`, `ir_cpp_record_cast/3`, the lowering
+  227); `library/ccl_driver.pl` (the words of an incomplete type); the fixtures above; `test/cpp.sh` (the loop of
+  1.6.61); `test/driver.sh` (the check of C's incomplete structs and a block's prototype); the module's version.
+- RULES.md (three rules in the overload resolution's, the C reader's and the lowering's topics, two new and one edited;
+  Not done: four records narrowed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.61, the reader 223 and the lowering 227.

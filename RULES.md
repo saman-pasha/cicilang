@@ -2790,13 +2790,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   global's, a parameter's and a result's at no line. A name of the implementation's, `_` first, is not asked. Only the
   words change: a walk of each declaration's types through pointers too refused ten programs of the C++ gate, whose
   class aliases, a namespace's types and an instance's `type` the desugaring leaves as written in a declaration's base
-  and behind a reference, where the lowering never asks them; a pointer to an unknown type builds (Not done). A VARIABLE
-  OF A CLASS THAT THE PROGRAM DECLARES AND DOES NOT DEFINE, `struct Fwd; Fwd f;`, a local or a global, is clang++'s
-  `variable has incomplete type 'Fwd'` ([basic.def]/5; `ir_cpp_class_spelled/1`, `ir_cpp_var_place/0`;
-  `ir_cpp_note_tags/1` before the desugaring, which registers no class of it, notes the names of the classes that the
-  program's own items spell, its own headers' among them). `test/cpp/unknowntype_*.cpp`, `incomplete_local.cpp` and
-  `incomplete_global.cpp`, the C++ gate's loop of 1.6.60, and `test/cpp/run/typeskept.cpp`, the names that the rule
-  keeps. Lowering 226. (1.6.60)
+  and behind a reference, where the lowering never asks them; a pointer to an unknown type builds (Not done). A class
+  that the program declares and does not define is no unknown name: its objects are the incomplete type's (below).
+  `test/cpp/unknowntype_*.cpp`, `incomplete_local.cpp` and `incomplete_global.cpp`, the C++ gate's loop of 1.6.60, and
+  `test/cpp/run/typeskept.cpp`, the names that the rule keeps. Lowering 226, 227. (1.6.60, 1.6.61)
+- AN OBJECT OF AN INCOMPLETE TYPE -- A CLASS OR A TAG THAT THE PROGRAM DECLARES AND DOES NOT DEFINE -- IS CLANG'S WORDS
+  AT ITS DECLARATION'S LINE (1.6.60 of C++'s variables, 1.6.61; C17 6.7/7, 6.9.1/3, 6.9.2/3, 6.5.3.4/1; [basic.def]/5,
+  [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type, which no alias
+  can be, in `ir_incomplete_vars/3`, `ir_incomplete_sig/2` and `ir_sizeof_refuse/1`; `cpp_new_incomplete/1` in the
+  desugaring's `cpp_new_expr/5`, a plain aggregate's tag in the table not one): a local `variable has incomplete type
+  'Fwd'`, in C and for an elaborated name `'struct Fwd'`; a global the same in C++, and in C, static or not, `tentative
+  definition has type 'struct Fwd' that is never completed`; a parameter of a function's definition `variable has
+  incomplete type`, and its result `incomplete result type 'Fwd' in function definition`, at the function's line;
+  `sizeof` of one `invalid application of 'sizeof' to an incomplete type`; and C++'s `new` of one `allocation of
+  incomplete type 'Fwd'`. Each was `not lowered yet: struct('Fwd')`, `typedef('Fwd')` or `sizeof_type(...)`, a global's,
+  a parameter's and a result's at no line. An `extern` object, a prototype's parameter and result, and a pointer build
+  as before. C++'s class has no tag in the table that the lowering builds from the desugaring's output, and the
+  desugaring registers no class of it: `ir_cpp_note_tags/1` notes, before the desugaring, the names of the classes that
+  the program's own items spell, its own headers' among them, and a name of them that resolves to no class is the
+  incomplete one (`ir_cpp_incomplete_name/1`). `test/cpp/incomplete_*.cpp`, the C++ gate's loops of 1.6.60 and 1.6.61;
+  `test/c/incomplete_*.c`, the driver gate's check against clang. Lowering 227. (1.6.60, 1.6.61)
 - A tag or an enum declared in a block joins the unit's one table (`ccl_collect_item(function)` through
   `ccl_stmt_typedefs`, by statement shape) -- in C a block's enumerators after the file's (1.6.30,
   `ccl_collect_block_type/5`): the reader gives a use in its block its value, but not in the initializer of the
@@ -7625,6 +7638,23 @@ is in `test/cpp/run/`.
   S, took the first declared. The program's code alone, each overload of the name the program's; an overload of more
   parameters with no default is no exact one. `test/cpp/ambig_*.cpp`; `test/cpp/run/overloadfits.cpp` holds what they
   keep. (1.6.56)
+- **TWO OF THE PROGRAM'S OVERLOADS WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT
+  ANOTHER ARGUMENT, ARE AMBIGUOUS** (1.6.61; [over.match.best]/2, [over.ics.rank]/4: an integral, a floating, a
+  floating-integral and a boolean conversion are of one rank, which a promotion is better than; `cpp_rank_ambiguous/4`
+  in `cpp_fn_best/4`, `cpp_arith_cmps/4`; for a member `cpp_member_rank_ambiguous/5` in `cpp_method/5`'s first road).
+  `f(3)` of `f(long)` beside `f(unsigned long)`, of `f(float)` beside `f(double)`, of `f(bool)` beside `f(long)`, of
+  `f(char)` beside `f(long)` and of `f(long)` beside `f(const unsigned long &)`, `f(3.5)` of `f(float)` beside
+  `f(long)`, `f(b)` of an enumerator beside `f(long)` and `f(unsigned)`, `f(3, 4)` of `f(long, int)` beside `f(unsigned
+  long, int)` and beside `f(int, long)`, `f(3)` of `f(long, int = 0)` beside `f(unsigned long)`, `f(S{1}, 3)` beside a
+  class's parameter, a namespace's, a member's and a static member's took the first declared or the higher sum, where
+  clang++ says `call to 'f' is ambiguous`, of a member `call to member function 'm' is ambiguous`, of a static member
+  `call to 'm' is ambiguous`. The best overload of the coarse scores is asked beside each other candidate whose
+  arguments are each of one core type in both, by value or by a const lvalue reference, or arithmetic in both over an
+  arithmetic argument; it is to be better at one argument and worse at none. A promotion beside a conversion, an exact
+  match, a pointer to void beside a bool, a fixed enumeration's underlying type, a class beside a number and a cross
+  whose one side is better at each argument build as before. Each overload of the name the program's, a member's of the
+  program's class and of one qualification, the program's code alone. `test/cpp/ambigrank_*.cpp`, fourteen forms, the
+  C++ gate's loop of 1.6.61; `test/cpp/run/tieskept.cpp`. An argument of a class is not asked (Not done). (1.6.61)
 - A template that holds and whose body refuses makes the call refuse, `instance_refused(Name, W)`; no plain overload
   stands in. Why: C's `getline(char **, size_t *, FILE *)` took a stream by arity. (0.76)
 - Among the function templates that hold: the fewest conversions (below), then a definition before a declaration
@@ -14011,9 +14041,10 @@ in the first topic (The ccllib gate).
   keeps its words. IN C++ EACH SITE IS CLANG++'S WORDS (1.6.59; [dcl.init]/17.6.3, [expr.ass]/3, [stmt.return]/2; a
   clause of `ir_no_conversion/2` over the same `ir_site/3`): an initialization `no viable conversion from 'S' to
   'int *'`, an assignment `assigning to 'int *' from incompatible type 'S'` and over a class `no viable overloaded '='`,
-  a return `no viable conversion from returned value of type 'S' to function return type 'int *'`, and a closure is
-  named as clang++ names it, `'(lambda at f.cpp:2:12)'` (`ir_cpp_type_words/2`), where each was `no conversion from` and
-  a closure its own name, `'lambda.1_y54j2g'`; an argument keeps that, where the overload resolution has not refused the
+  a return `no viable conversion from returned value of type 'S' to function return type 'int *'`, a closure is named as
+  clang++ names it, `'(lambda at f.cpp:2:12)'` (`ir_cpp_type_words/2`), and a typedef's name with its `(aka ...)` since
+  1.6.61, `'IP' (aka 'int *')` (`ir_type_aka/2`), its cast's words too, where each was `no conversion from` and a
+  closure its own name, `'lambda.1_y54j2g'`; an argument keeps that, where the overload resolution has not refused the
   call. A CLASS'S VALUE CAST TO WHAT IS NO CLASS (1.6.59; [expr.cast]/4, [expr.static.cast]/4,
   [expr.reinterpret.cast]/1, [expr.const.cast]/1; `ir_cpp_record_cast_check/3` at a named cast and a clause of the
   C-style cast's, `ir_cpp_record_cast/3`) is `reinterpret_cast from 'S' to 'int *' is not allowed` and const_cast's
@@ -14021,8 +14052,8 @@ in the first topic (The ccllib gate).
   scalar `cannot convert 'S' to 'long' without a conversion operator`; a cast to a reference or to void, and a class's
   conversion function, build as before. `test/cpp/noconv_*.cpp` and `reccast_*.cpp`, the C++ gate's loop of 1.6.59, and
   `test/cpp/run/convkept.cpp`. The driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib
-  gate's seven C refusals, whose C++ words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225. (0.286,
-  0.288, 0.291, 1.6.26, 1.6.59)
+  gate's seven C refusals, whose C++ words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225, 227.
+  (0.286, 0.288, 0.291, 1.6.26, 1.6.59, 1.6.61)
 - C++: A FLOATING VALUE CAST TO A POINTER, AND A POINTER CAST TO A FLOATING TYPE, ARE REFUSED IN CLANG++'S WORDS BY THE
   CAST'S SPELLING (1.6.26; [expr.cast]/4, [expr.static.cast], [expr.reinterpret.cast], [expr.const.cast];
   `cpp_fp_ptr_cast_check/3`, beside `cpp_void_cast_check/3` at a C-style cast, a named cast, a functional cast and a
@@ -17671,10 +17702,10 @@ Declarations topic of the C++ reader).
   called with arguments is taken (undefined behaviour, C17 6.5.2.2/6; clang warns, `too many arguments in call to 'f'`):
   the mark of no prototype does not tell its definition from a declaration. The type a call reads is the table's last of
   the name, so a call before a later definition with a prototype is held to it (undefined behaviour that clang does not
-  name), and a block's declaration of an unnamed parameter gives place to a later definition's named one in the words,
-  `expected single argument 'a'` for clang's `expected 1, have 2`. WHERE THE SAFE PART REFUSES FIRST its words come
-  first: `char *q = 5; return q == 0;` is `plain pointer not consumed: 'q'`. A qualified C++ call of one function,
-  `std::printf()`, has clang++'s count words since 1.6.26 (the overloads' topic).
+  name). A block's prototype of no parameter's name before a definition and after one has clang's count words, `expected
+  1, have 2` (the driver gate's check of 1.6.61). WHERE THE SAFE PART REFUSES FIRST its words come first: `char *q = 5;
+  return q == 0;` is `plain pointer not consumed: 'q'`. A qualified C++ call of one function, `std::printf()`, has
+  clang++'s count words since 1.6.26 (the overloads' topic).
 
 - AN `#include` INSIDE AN ITEM, AND A TABLE'S BOUND (0.310; the Preprocessor's topic of the user's file, the C reader's
   of initializers): what is left. A REFUSAL OF A LIST LONGER THAN ITS OBJECT NAMES THE DECLARATION'S LINE, where clang
@@ -17760,20 +17791,21 @@ Declarations topic of the C++ reader).
   member's, a `const volatile` reference's rvalue and an lvalue of another type or of more qualifiers, at 1.6.52, whose
   rule ranks the program's exact overloads, at 1.6.53, whose rule leaves out a candidate that misfits, and at 1.6.56,
   whose rules ask a class's reference, an object's call and a template's references, rank an overload of defaults and
-  two twins, and make an array's prvalue, and at 1.6.60, which gives a member's words of 1.6.51 the call's line). A
-  USING-DECLARATION'S OVERLOAD, `using N::f;` beside `f(int &)`, is another name to the road -- the program's own
-  namespaces are renamed before the walk (0.139's `cpp_using_map/4`), so the two are never one set -- and `f(a)` takes
-  `N::f`, where clang++ says `call to 'f' is ambiguous`. TWO CONVERSIONS OF ONE RANK of overloads that are no twins,
-  `f(long)` beside `f(unsigned long)` over an `int`, take the plain overloads' road, a sum of coarse scores that asks no
-  tie, and the first declared wins, where clang++ says it is ambiguous. A CALL OF A FUNCTION THAT THE PROGRAM DECLARES
-  `noexcept` AND DEFINES IN NO UNIT OF THE BUILD is an invoke where a destructor waits, where clang++ makes it a plain
-  call `nounwind` (`'$cpp_nxfns'` holds the functions emitted noexcept): GCC's `error` on such a function is refused by
-  clang++ and builds here. A LIBRARY CLASS AS A PARAMETER is spelled `?` in GCC's `error` words, where clang++ names the
-  template's instance, `std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>&`. A
-  REFUSAL IN THE BODY OF AN INSTANCE OF THE PROGRAM'S TEMPLATE is `not lowered yet: instance_refused('f.const_int',
-  const_var(x, 'const int &'))`, where clang++ gives the body's words at the template's line, `cannot assign to variable
-  'x' with const-qualified type 'const int &'` (found at 1.6.56). A CLOSURE'S PLACE is read in the text of the file that
-  the compiler was given: a lambda in a header or in a macro's expansion is spelled at a line of that file.
+  two twins, and make an array's prvalue, at 1.6.60, which gives a member's words of 1.6.51 the call's line, and at
+  1.6.61, which ranks two conversions of one rank). A USING-DECLARATION'S OVERLOAD, `using N::f;` beside `f(int &)`, is
+  another name to the road -- the program's own namespaces are renamed before the walk (0.139's `cpp_using_map/4`), so
+  the two are never one set -- and `f(a)` takes `N::f`, where clang++ says `call to 'f' is ambiguous`. TWO CONVERSIONS
+  OF ONE RANK AFTER A CLASS'S CONVERSION FUNCTION, `f(c)` of `f(long)` beside `f(unsigned long)` over a class with
+  `operator int()`, take the first declared, where clang++ says it is ambiguous: 1.6.61's rule asks an arithmetic
+  argument alone. A CALL OF A FUNCTION THAT THE PROGRAM DECLARES `noexcept` AND DEFINES IN NO UNIT OF THE BUILD is an
+  invoke where a destructor waits, where clang++ makes it a plain call `nounwind` (`'$cpp_nxfns'` holds the functions
+  emitted noexcept): GCC's `error` on such a function is refused by clang++ and builds here. A LIBRARY CLASS AS A
+  PARAMETER is spelled `?` in GCC's `error` words, where clang++ names the template's instance,
+  `std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>&`. A REFUSAL IN THE BODY OF AN
+  INSTANCE OF THE PROGRAM'S TEMPLATE is `not lowered yet: instance_refused('f.const_int', const_var(x, 'const int &'))`,
+  where clang++ gives the body's words at the template's line, `cannot assign to variable 'x' with const-qualified type
+  'const int &'` (found at 1.6.56). A CLOSURE'S PLACE is read in the text of the file that the compiler was given: a
+  lambda in a header or in a macro's expansion is spelled at a line of that file.
 - C++: WHAT 1.6.50'S CONST OBJECT OF A CLASS LEAVES (found at 1.6.43; the C reader's topic; narrowed at 1.6.55, which
   gives a class whose default constructor is not there clang++'s words and makes a union with a default member
   initializer a class): a typedef of an unnamed const struct is named `'CP'`, where clang++ adds `(aka 'const struct
@@ -17975,20 +18007,22 @@ Declarations topic of the C++ reader).
 - C++: AN UNKNOWN TYPE NAME, WHAT 1.6.60 LEAVES (found at 1.6.59; a local's, a parameter's, a result's, a global's and a
   cast's are clang++'s words since 1.6.60, the C reader's topic): a pointer to one, `U *p = 0;` and `(U *) &a`, builds,
   since the lowering asks no type behind a pointer, and a class's alias that the desugaring leaves as written stands
-  there too; a member of a class that nothing uses, `struct S { U m; };`, builds; a parameter or a result of a class
-  declared and not defined is `not lowered yet: typedef('Fwd')`, where clang++ says `variable has incomplete type 'Fwd'`
-  and `incomplete result type 'Fwd' in function definition`; `new U` and `static_cast<U>(3)` are the reader's `syntax
-  error: could not read this item`; `n::U u;` is `unknown type name 'U'`, the desugaring's flat name, where clang++ says
-  `no type named 'U' in namespace 'n'`; and a template's argument, `B<U> b;`, builds, where clang++ says `use of
-  undeclared identifier 'U'`.
+  there too; a member of a class that nothing uses, `struct S { U m; };`, builds; C++'s `new` of a class declared and
+  not defined, `Fwd *p = new Fwd;`, whose pointer the program never deletes, is the safe part's `plain pointer not
+  consumed`, where clang++ says `allocation of incomplete type 'Fwd'` (1.6.61); `new U` and `static_cast<U>(3)` are the
+  reader's `syntax error: could not read this item`; `n::U u;` is `unknown type name 'U'`, the desugaring's flat name,
+  where clang++ says `no type named 'U' in namespace 'n'`; and a template's argument, `B<U> b;`, builds, where clang++
+  says `use of undeclared identifier 'U'`.
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.26 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
-  are clang's, and 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer): a
-  typedef or an alias that a C++ BLOCK declares is spelled as its target, `'int *'` for clang++'s `'IP' (aka 'int *')`,
-  since the desugaring resolves it; a functional cast of a typedef, `I(f())`, names its target alone, `'int'` for `'I'
-  (aka 'int')`, and a cast through a class's typedef, a scoped one, a `decltype` and a `typename` names its target
-  alone, `'double'` for `'D' (aka 'double')` (the driver gate holds one, 1.6.27). A class named with its scope is
-  spelled by its own: `::M(f())` is `'M'`, where clang++ refuses `::M` as `no member named 'M' in the global namespace`,
-  and a nested class named bare in its class `'O::N'` for clang++'s `'N'`.
+  are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
+  1.6.61 C++'s sites and casts of a class's value): a typedef or an alias that a C++ BLOCK declares is spelled as its
+  target, `'int *'` for clang++'s `'IP' (aka 'int *')`, since the desugaring resolves it, and C++'s assignment to a
+  place of a typedef's type names the place's target, `assigning to 'int *'` for clang++'s `'IP' (aka 'int *')`; a
+  functional cast of a typedef, `I(f())`, names its target alone, `'int'` for `'I' (aka 'int')`, and a cast through a
+  class's typedef, a scoped one, a `decltype` and a `typename` names its target alone, `'double'` for `'D' (aka
+  'double')` (the driver gate holds one, 1.6.27). A class named with its scope is spelled by its own: `::M(f())` is
+  `'M'`, where clang++ refuses `::M` as `no member named 'M' in the global namespace`, and a nested class named bare in
+  its class `'O::N'` for clang++'s `'N'`.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a built-in operator over a
   plain struct, `*` over an integer, `->` over no pointer and a condition over a plain struct are clang++'s words since
   1.6.22 (`cpp_builtin_op_words/4`, `cpp_cond_bool/2`, the topic of C++'s operators), and a cast of a floating value to

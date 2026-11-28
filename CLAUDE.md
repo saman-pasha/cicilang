@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.60 the versions are: the module 1.6.60 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 226 (`ccl_lowering_version/1`,
+At 1.6.61 the versions are: the module 1.6.61 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 227 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -561,7 +561,10 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             bitint_wide.c and bitint_arm.c, a _BitInt's width past its limits, each refused at its line,
                             the last for arm64 alone (1.6.57); alias_missing.c and alias_declonly.c, GCC's alias of
                             nothing that the unit defines, for the driver gate (1.6.58); errattr_call.c, a call of what
-                            GCC's error attribute marks, for the driver gate's -fsyntax-only (1.6.59)
+                            GCC's error attribute marks, for the driver gate's -fsyntax-only (1.6.59); incomplete_*.c,
+                            an object, a parameter, a result and sizeof of an incomplete struct and an extern one, and
+                            blkproto_many.c, blkproto_few.c and blkproto_later.c, a block's prototype's count words, for
+                            the driver gate (1.6.61)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -767,7 +770,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             type name that nothing declares, classarg_*.cpp, a class for a parameter of another class
                             that no constructor of it takes, incomplete_local.cpp and incomplete_global.cpp, a variable
                             of a class declared and not defined, and memberref_line.cpp, a member's reference words at
-                            the call's line, each refused in clang++'s words (1.6.60)
+                            the call's line, each refused in clang++'s words (1.6.60); ambigrank_*.cpp, two overloads
+                            whose arithmetic conversions of an argument are of one rank, incomplete_param.cpp,
+                            incomplete_ret.cpp, incomplete_sizeof.cpp, incomplete_new.cpp and incomplete_elab.cpp, an
+                            incomplete type's parameter, result, sizeof, new and elaborated name, and typedefaka_*.cpp,
+                            a typedef's name with its (aka ...), each refused in clang++'s words (1.6.61)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -834,7 +841,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             statics, and variadiclambdas.cpp, lambdas with an ellipsis (1.6.58); convkept.cpp, what the
                             rules of a value of no conversion, of a class's cast and of a scalar for a class keep
                             (1.6.59); typeskept.cpp, the type names that the rule of an unknown type name keeps, and
-                            classkept.cpp, what the rule of a class for another class's parameter keeps (1.6.60)
+                            classkept.cpp, what the rule of a class for another class's parameter keeps (1.6.60);
+                            tieskept.cpp, what the rule of two conversions of one rank keeps (1.6.61)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

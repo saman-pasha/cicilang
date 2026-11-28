@@ -75,7 +75,7 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
     findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
-    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
+    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
 %% TWO OF THE PROGRAM'S OVERLOADS WHOSE PARAMETERS DIFFER ONLY BY A VALUE AND A CONST LVALUE REFERENCE OF ONE TYPE RANK ALIKE
 %% (1.6.56; [over.ics.rank]/3.2.3 and /3.2.6 compare two reference bindings alone, and a reference bound to a temporary of
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an
@@ -90,6 +90,25 @@ cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, c
 cpp_twin_core(T, K) :- catch(once(ccl_resolve_type(T, R)), _, fail),
     (   R = ref(_, X0) -> catch(once(ccl_resolve_type(X0, X)), _, fail), cpp_cv_quals(X, Qs), Qs == [const], cpp_param_core(X, K)
     ;   R \= rref(_, _), cpp_param_core(R, K) ).
+%% ... AND TWO WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT ANOTHER ARGUMENT, RANK ALIKE TOO
+%% (1.6.61; [over.match.best]/2, [over.ics.rank]/4: an integral, a floating, a floating-integral and a boolean conversion are
+%% of one rank, which a promotion is better than): `f(3)' of `f(long)' beside `f(unsigned long)', of `f(float)' beside
+%% `f(double)' and of `f(bool)' beside `f(long)', `f(3.5)' of `f(float)' beside `f(long)', and `f(3, 4)' of `f(long, int)'
+%% beside `f(int, long)', took the first declared or the higher sum, where clang++ says `call to 'f' is ambiguous'. Asked of
+%% the best one and each other candidate whose arguments are each of one core type in both, by value or by a const lvalue
+%% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
+%% Each overload of the name the program's, the program's code alone
+cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
+    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
+    cpp_refuse_prog(ambiguous_call(F)).
+cpp_rank_ambiguous(_, _, _, _).
+cpp_arith_cmps(_, _, [], []) :- !.
+cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
+    cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ),
+    (   KP == KQ -> R = same
+    ;   ccl_is_arith(KP), ccl_is_arith(KQ), catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT), ccl_is_arith(AT), cpp_arg_fit(PT, A, SP), cpp_arg_fit(QT, A, SQ), SP > 0, SQ > 0
+    ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
+    cpp_arith_cmps(Ps, Qs, As, Rs).
 %% A CANDIDATE THAT AN ARGUMENT MISFITS IS NO CANDIDATE (1.6.53; [over.match.viable]/3): its fit of 0 tied with an
 %% ellipsis's, whose extra arguments score 0, and the first declared won -- `f(a)' of `f(double &)' beside `f(...)' over an
 %% `int a', `f(0)' of `f(int &)' beside it, where clang++ takes the ellipsis. The misfits are cpp_no_overload_fits/2's,
