@@ -724,6 +724,7 @@ dr_value_text(cpp_no_conversion(initializing, A, B), ['no viable conversion from
 dr_value_text(cpp_no_conversion(assigning, A, B), ['assigning to ''', B, ''' from incompatible type ''', A, '''']).
 dr_value_text(cpp_no_conversion(returning, A, B), ['no viable conversion from returned value of type ''', A, ''' to function return type ''', B, '''']).
 dr_value_text(no_viable_assign, ['no viable overloaded ''=''']).
+dr_value_text(incomplete_var(N), ['variable has incomplete type ''', N, '''']).   % C++: a variable of a class declared and not defined (1.6.60, ir_base/2)
 dr_value_text(named_cast_not_allowed(K, A, B), [K, '_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++: a class's value cast (1.6.59, ir_cpp_record_cast/3)
 dr_value_text(record_to_pointer_cast(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).
 dr_value_text(record_no_conversion_operator(A, B), ['cannot convert ''', A, ''' to ''', B, ''' without a conversion operator']).

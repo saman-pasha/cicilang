@@ -1,1 +1,1 @@
-no conversion from 'bitset_12' to 'bitset_8'
+no matching function for call to 'bitset_8_and'

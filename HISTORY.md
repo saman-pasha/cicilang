@@ -376,6 +376,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.57 | A _BitInt across a call as clang passes it, its width's limits, static members' values and a function designator's value | a _BitInt past 32 bits crosses a call on x86-64 in clang's classes, a width past its limits is refused in clang's words, a static member function with an ellipsis is its own value, a static pointer to a function or to a member is a static and its qualified definition reads, a base's statics are named through the derived class, and `(*p)(3)` calls p; each refused, a crash or a wrong value between two compilers' code before (cocolog 3.78.22; reader 222, lowering 223) |
 | 1.6.58 | GCC's alias of the program's Itanium names and of nothing, an object's call given a void value, and lambdas with an ellipsis | in C++ an alias of a mangled name names the program's function, object or static, an alias's function type is the signature's types alone and its target one that the unit defines, else clang's words, an object's call given a void value is clang++'s words, and a lambda's ellipsis is its call operator's; each LLVM's error or refused by name before (reader 223, lowering 224) |
 | 1.6.59 | -fsyntax-only as clang's, and C++'s value of no conversion, a record's cast and a scalar for a class in clang++'s words | -fsyntax-only asks not an alias's target or GCC's error attribute's call, code generation's, and the IR cache's key holds the mode; C++'s value of no conversion is clang++'s words of its site, a class's value cast to what is no class its cast's, and a scalar for a class with no constructor of it no fit, where three reference forms built and read past the int (lowering 225) |
+| 1.6.60 | C++'s unknown type name, a class for another class's parameter, and a member's reference words at their line | a plain type name of the program's that nothing declares is clang++'s unknown type name at its declaration's line, where a pointer to one built; a class of another tag for a class with no constructor of it is no fit, where a reference bound its bytes; the member words of 1.6.51 have the call's line (lowering 226) |
 
 ## M5 — the C++ mode
 
@@ -28027,3 +28028,87 @@ work tree after the port: the toolchain check strict GREEN. No CI job ran, by th
   edited; Not done: one record out, one narrowed, one new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.59, the reader 223 and the lowering 225.
+
+## 1.6.60 — C++'s unknown type name, a class for another class's parameter, and a member's reference words at their line
+
+**1.6.60: at the user's word "Do the not done list": Not done's records of 1.6.59 -- an unknown type name in a C++ body
+and a class handed to a parameter of another class -- and of 1.6.44, a member's words of 1.6.51 with no line, and what
+their probes found beside them: `f(t)` of `int f(const S &)` over a `T t` built, where clang++ refuses it. cocolog's
+master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. IN C++ A PLAIN TYPE NAME OF THE PROGRAM'S THAT NOTHING DECLARES IS CLANG++'S `unknown type name 'U'` AT ITS
+   DECLARATION'S LINE, WHERE THE LOWERING ASKS THE TYPE ([dcl.type.simple]/2, [basic.lookup]/1; `ir_cpp_unknown_name/1`
+   in a clause of `ir_base/2`, `ir_type_refuse/1`): a local's at its own line, a parameter's and a result's at the
+   function's, a global's at its own, a named cast's, and a C-style cast's `use of undeclared identifier 'U'`, which
+   clang++ reads as an expression in parentheses. Over 1.6.59 each was `not lowered yet: typedef('U')`, a global's, a
+   parameter's and a result's at no line. A name of the implementation's, `_` first, is not asked. ONLY THE WORDS
+   CHANGE: the step's first form walked each declaration's types through pointers too, and refused `U *p = 0;`, which
+   built -- and ten programs of the C++ gate, whose class aliases, a namespace's types and an instance's `type` the
+   desugaring leaves as written in a declaration's base and behind a reference, where the lowering never asks them:
+   `using Num = long;` in a class, `sys_seconds` through `using namespace`, `using Fn = int (*)(int, int);`. A pointer
+   to an unknown type builds as before (Not done). A VARIABLE OF A CLASS THAT THE PROGRAM DECLARES AND DOES NOT DEFINE,
+   `struct Fwd; Fwd f;`, a local or a global, is clang++'s `variable has incomplete type 'Fwd'` ([basic.def]/5;
+   `ir_cpp_class_spelled/1`, `ir_cpp_note_tags/1` before the desugaring, which registers no class of it: the names of
+   the classes that the program's own items spell, its own headers' among them), where it was `not lowered yet:
+   typedef('Fwd')`; a parameter's and a result's keep that (Not done). `test/cpp/unknowntype_*.cpp`, eight forms, and
+   `incomplete_local.cpp` and `incomplete_global.cpp`, one of `struct` and one of `class`; `test/cpp/run/typeskept.cpp`,
+   the names that the rule keeps: a block's typedef and alias, a local class and enumeration, a class declared with
+   `struct` and with `class` and not defined, behind a pointer, an elaborated name, a template's parameter in its
+   instances, a member typedef, a nested class, a namespace's types, `decltype`, a typedef of a pointer to a function in
+   a cast.
+2. A CLASS OF ANOTHER TAG FOR A CLASS WITH NO CONSTRUCTOR OF IT IS NO FIT ([over.best.ics]/6, [dcl.init]/17.6;
+   `cpp_class_for_plain_class/2` under `cpp_value_for_plain_class/2`, which 1.6.59's misfits ask where they asked a
+   scalar): one that does not derive from the class, has no conversion function and is no library class -- `f(t)` of
+   `int f(S)` over a `T t` is `no matching function for call to 'f'`, and so is a union's; a member's of one candidate
+   `no viable conversion from 'T' to 'S'`, and for its reference `... to 'const S'`, which clang++ says of a class where
+   a scalar has the reference's words (`cpp_plain_class_words/3`); a constructor's `no matching constructor for
+   initialization of 'K'` and a functional cast's `no matching conversion for functional-style cast from 'T' to 'K'`.
+   Over 1.6.59 each was the lowering's `no conversion from 'T' to 'S'`, and `f(t)` of `int f(const S &)` built, the T's
+   bytes bound as an S. `test/cpp/classarg_*.cpp`, eight forms; `test/cpp/run/classkept.cpp`, what the rule keeps: a
+   derived class and its derived class for the base, a class with a conversion function and one whose base has it, a
+   library class's (`std::reference_wrapper<S>`), the class through a typedef and a const, a union of its own type, a
+   class with a converting constructor for the parameter, and the overload that fits. Two refusals of ccllib built as
+   C++, `bitset_sizes.c` and `span_to_const_arg.c`, hold clang++'s words of the call that the type macro writes, `no
+   matching function for call to 'bitset_8_and'` and `... 'count'` (their `.expect.cpp`).
+3. A MEMBER'S REFERENCE WORDS OF 1.6.51 HAVE THE CALL'S LINE (`cpp_member_lref_check/4`, `cpp_refuse_prog/1`):
+   `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int'` came with no line.
+   `test/cpp/memberref_line.cpp`.
+
+The C++ gate's loop of the 19 refusals, each at clang++'s line.
+
+THE PROBES. Some 30 forms against clang++ 23 and against 1.6.59's tree; each gives clang++'s first error and its line,
+or its run's lines. Not done keeps what they found and this step does not do: a pointer to an unknown type, `U *p = 0;`
+and `(U *) &a`, and a member of a class that nothing uses, `struct S { U m; };`, build; `new U` and `static_cast<U>(3)`
+are the reader's syntax error; `n::U` is `unknown type name 'U'`, where clang++ names the namespace; a template's
+argument `B<U>` builds; and a parameter or a result of a class declared and not defined keeps `typedef('Fwd')`.
+
+THE NETS. Over wt40, LLVM 23 and a fresh HOME each, the step's first form: the flow gate GREEN in 470 s (61 ok, 0
+findings), the reader gate GREEN in 3 s (174 ok), the compile gate GREEN in 33 s (489 ok), the driver gate GREEN in 279
+s (219 ok), the library read GREEN in 195 s (24 ok), the C++ gate RED in 1287 s (1409 ok, 10 FAIL) and the ccllib gate
+GREEN in 1230 s (625 ok). The ten failures were the first form's walk (item 1). Over the step's form: the flow gate
+GREEN in 477 s (61 ok, 0 findings), the ten programs built and run as their expect, the C++ gate GREEN in 1267 s (1419
+ok, 0 FAIL), the driver gate GREEN in 261 s (219 ok) and the ccllib gate GREEN in 1212 s (625 ok). The reader, compile
+and library-read gates did not run again: what changed between the two forms is C++'s lowering alone, which C's builds
+and the library's read do not reach. The objects and cross gates read none of the step's forms.
+
+THE BROKEN COPIES. 20 copies, each one edit of the tree (GA0 none: the judge over the tree as it is), judged by the C++
+gate's loop of the 19 refusals and the builds and runs of `classkept.cpp` and `typeskept.cpp`, in 64 s. Each was caught
+but GA0 and four: the member words' line (GA1), the unknown name and its lines (GA2, GA6, GA7), the C-style cast (GA8),
+the incomplete class, its place, its note, its spellings and its words (GA3, GA5, GA9 to GA11), and the class of another
+tag, its derivation, its conversion, its words and the misfits that ask it (GA15, GA17, GA18, GA21, GA22). Four tests
+hold nothing that a program reaches, and they stay: a name's `_` (GA4), since only the desugaring leaves such a name;
+two tags (GA16), since a class derives from itself, which the derivation's test asks; a library class (GA19), whose
+conversion function the test of conversions finds, `std::reference_wrapper<S>`'s; and a constructor of the parameter's
+class (GA20), whose call the desugaring converts by it before a misfit is asked. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_ir.pl` (`ir_cpp_unknown_name/1`, `ir_cpp_class_spelled/1`, `ir_cpp_var_place/0`, `ir_type_refuse/1`,
+  `ir_cpp_note_tags/1`, `ir_cpp_tag_spelled/2`, `ir_base/2`, `ir_expr_/4`'s C-style cast, `ccl_ir_units/2`, the lowering
+  226); `library/ccl_driver.pl` (the words of an incomplete type); `library/ccl_cpp_expr.pl` (`cpp_misfit_kinds/3`,
+  `cpp_value_for_plain_class/2`, `cpp_class_for_plain_class/2`, `cpp_plain_class_misfit/4`, `cpp_plain_class_words/3`,
+  `cpp_member_lref_check/4`); the fixtures above; `test/cpp.sh` (the loop of 1.6.60); two
+  `test/ccllib/safe/*.expect.cpp`; the module's version.
+- RULES.md (two rules in the C reader's and the overload resolution's topics, one new and one edited; Not done: one
+  record out, one narrowed, one new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.60, the reader 223 and the lowering 226.

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.59 the versions are: the module 1.6.59 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 225 (`ccl_lowering_version/1`,
+At 1.6.60 the versions are: the module 1.6.60 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 223 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 226 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -763,7 +763,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             ellipsis converted to a pointer, refused (1.6.58); errattr_call.cpp, the same call in C++,
                             for the driver gate, and noconv_*.cpp, reccast_*.cpp and plainclass_*.cpp, a value of no
                             conversion by its site, a class's value cast to what is no class, and a scalar for a class
-                            with no constructor of it, each refused in clang++'s words (1.6.59)
+                            with no constructor of it, each refused in clang++'s words (1.6.59); unknowntype_*.cpp, a
+                            type name that nothing declares, classarg_*.cpp, a class for a parameter of another class
+                            that no constructor of it takes, incomplete_local.cpp and incomplete_global.cpp, a variable
+                            of a class declared and not defined, and memberref_line.cpp, a member's reference words at
+                            the call's line, each refused in clang++'s words (1.6.60)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -829,7 +833,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             aliasmangled.cpp, GCC's alias of the Itanium names of the program's functions, objects and
                             statics, and variadiclambdas.cpp, lambdas with an ellipsis (1.6.58); convkept.cpp, what the
                             rules of a value of no conversion, of a class's cast and of a scalar for a class keep
-                            (1.6.59)
+                            (1.6.59); typeskept.cpp, the type names that the rule of an unknown type name keeps, and
+                            classkept.cpp, what the rule of a class for another class's parameter keeps (1.6.60)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

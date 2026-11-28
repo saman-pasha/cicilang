@@ -1364,7 +1364,7 @@ cpp_misfit_kinds(ptr(_, _), RA, _) :- ccl_is_float(RA), !.
 cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ), !.
 cpp_misfit_kinds(ptr(_, P0), RA, _) :- ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_pointees_misfit(P, A1), !.
 cpp_misfit_kinds(RT, RA, _) :- cpp_enum_type(RT, E), ( cpp_enum_type(RA, E1) -> E1 \== E ; ccl_is_integer(RA) ), !.
-cpp_misfit_kinds(RT, RA, _) :- cpp_scalar_for_plain_class(RT, RA), !.   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59, cpp_scalar_for_plain_class/2)
+cpp_misfit_kinds(RT, RA, _) :- cpp_value_for_plain_class(RT, RA), !.   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59, cpp_scalar_for_plain_class/2), OR ANOTHER CLASS (1.6.60)
 cpp_scalar_kind(R) :- ( R = ptr(_, _) -> true ; R = base(_, S), ( ccl_is_integer(R) ; ccl_is_float(R) ; memberchk(bool, S) ) ), !.
 %% A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR, by value or by reference, an aggregate's or a plain struct's parameter (1.6.59;
 %% [dcl.init.general]/16.6.3, [dcl.init.ref]/5.4: no conversion makes one of the other): `h(3)' of `void h(S)' was the lowering's
@@ -1376,6 +1376,15 @@ cpp_scalar_kind(R) :- ( R = ptr(_, _) -> true ; R = base(_, S), ( ccl_is_integer
 cpp_functional_misfit_check(C, [A]) :- cpp_plain_ctors_misfit(C, [A]), !, cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
     cpp_refuse_prog(class_cast_no_ctor(functional, AS, B)).
 cpp_functional_misfit_check(_, _).
+cpp_value_for_plain_class(RT, RA) :- cpp_scalar_for_plain_class(RT, RA), !.
+%% ... AND A CLASS OF ANOTHER TAG FOR IT (1.6.60): one that does not derive from it, has no conversion function and is no
+%% library class -- `f(t)' of `int f(S)' over a `T t', clang++'s `no matching function for call to 'f'', where it was the
+%% lowering's `no conversion from 'T' to 'S''
+cpp_value_for_plain_class(RT, RA) :- cpp_class_for_plain_class(RT, RA).
+cpp_class_for_plain_class(RT0, RA0) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) -> catch(ccl_resolve_type(X, RT), _, fail) ; RT = RT0 ), RT = base(_, [S]), ( S = struct(T1, _) ; S = union(T1, _) ),
+    ( ( RA0 = ref(_, Y) ; RA0 = rref(_, Y) ) -> catch(ccl_resolve_type(Y, RA), _, fail) ; RA = RA0 ), RA = base(_, [S2]), ( S2 = struct(T2, _) ; S2 = union(T2, _) ), T1 \== T2,
+    \+ ( cpp_class_of_type(RT, C), ( cpp_has_ctors(C) ; cpp_lib_class(C) ) ),
+    \+ ( cpp_class_of_type(RA, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ; cpp_class_of_type(RT, CT), cpp_derives(CA, CT) ) ).
 cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) -> catch(ccl_resolve_type(X, RT), _, fail) ; RT = RT0 ), RT = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ),
     cpp_scalar_kind(RA), \+ ( cpp_class_of_type(RT, C), ( cpp_has_ctors(C) ; cpp_lib_class(C) ) ).
 %% ... AND AN RVALUE FOR A NON-CONST LVALUE REFERENCE (1.6.49; [dcl.init.ref]/5: an lvalue reference to a type that is not const,
@@ -1428,7 +1437,7 @@ cpp_cv_quals(T, Qs) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ) -> findall(X, ( memb
 cpp_member_lref_check(C, M, Name, As) :-
     (   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_lref_misfit(Ps, As, K, RT, AT)
     ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
-        ;   catch(ir_type_aka(RT, RS), _, fail), catch(ir_type_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W), cpp_refuse(0, W)
+        ;   catch(ir_type_aka(RT, RS), _, fail), catch(ir_type_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W), cpp_refuse_prog(W)
         ;   cpp_refuse_prog(no_matching_member(M)) )
     ;   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_plain_class_misfit(Ps, As, PT, A)   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59): clang++'s words of the argument, where one candidate stands
     ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
@@ -1436,11 +1445,11 @@ cpp_member_lref_check(C, M, Name, As) :-
         ;   cpp_refuse_prog(no_matching_member(M)) )
     ;   true ).
 cpp_plain_class_misfit([P|Ps], [A|As], PT, AA) :-
-    (   cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), catch(ccl_resolve_type(PT1, RT), _, fail), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail), cpp_scalar_for_plain_class(RT, RA)
+    (   cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), catch(ccl_resolve_type(PT1, RT), _, fail), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail), cpp_value_for_plain_class(RT, RA)
     ->  PT = RT, AA = A
     ;   cpp_plain_class_misfit(Ps, As, PT, AA) ).
 cpp_plain_class_words(RT, A, W) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS),
-    (   ( RT = ref(_, X) ; RT = rref(_, X) ) -> ir_type_aka(X, RS), ( cpp_lvalue(A) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) )
+    (   ( RT = ref(_, X) ; RT = rref(_, X) ) -> ir_type_aka(X, RS), ( cpp_record_type(AT) -> W = cpp_no_conversion(initializing, AS, RS) ; cpp_lvalue(A) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) )   % a class's, which a conversion could have made, clang++'s `no viable conversion' (1.6.60)
     ;   ir_type_aka(RT, RS), W = cpp_no_conversion(initializing, AS, RS) ).
 cpp_lref_misfit([P|Ps], [A|As], K, RT, AT) :-
     (   cpp_param_type_of(P, PT0), ( catch(cpp_rvalue_lref_pair(PT0, A), _, fail) -> K = temporary ; catch(cpp_lvalue_lref_kind(PT0, A, K), _, fail) )
