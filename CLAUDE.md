@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.65 the versions are: the module 1.6.65 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 227 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 231 (`ccl_lowering_version/1`,
+At 1.6.66 the versions are: the module 1.6.66 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 227 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 232 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -795,7 +795,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             by its qualified name or its template-id, a member's, a static's and a constructor's default
                             argument, a default member initializer at its line, a braced list for a parameter, elided
                             braces, an inherited constructor that a part deletes, and a construction that no constructor
-                            takes, each refused in clang++'s words (1.6.65)
+                            takes, each refused in clang++'s words (1.6.65); classcast_*.cpp, a class's value cast to
+                            another class that nothing converts, by a functional, a static and a C-style cast, its name
+                            bare, qualified, global and nested, castname_*.cpp, a class's value cast to a scalar through
+                            a typedef, a class's typedef, a namespace's, a decltype, and a floating value to a class's
+                            typedef of a pointer, fnptr_*.cpp, a void pointer for a pointer to a function and a function
+                            for a void pointer, and a function with no noexcept for a pointer to one, at an initializer,
+                            an assignment, a return and a call, and tmplptr_*.cpp, a template's pointer parameter that
+                            its argument does not fit, free and member, each refused in clang++'s words (1.6.66)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -878,7 +885,11 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             name that names no type keeps (1.6.64); defaultkept.cpp, what the rules of 1.6.65 keep:
                             qualified classes and template-ids, a C++17 aggregate given braces, members' default
                             arguments, default member initializers, braced lists for a parameter, elided braces,
-                            inherited constructors and a library class's constructor (1.6.65)
+                            inherited constructors and a library class's constructor (1.6.65); castkept.cpp, what the
+                            rules of 1.6.66 keep: casts of a class's value that convert, casts to a base that constructs
+                            nothing, the class's own value, casts through a typedef, a scoped name and a decltype, the
+                            conversions of a pointer to a function, a template's pointer parameters that their arguments
+                            fit, and an inherited constructor that takes no argument (1.6.66)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

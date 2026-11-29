@@ -157,12 +157,17 @@ cpp_default_fault_(C, F) :-
     (   '$cpp_default_ctor'(C) -> cpp_default_gone(C, W), F = implicit(W)
     ;   cpp_default_live(C) -> fail
     ;   '$cpp_mem_del'(C, '$ctor', _, Ps, Why), cpp_arity_fits(Ps, 0) -> F = deleted(Why)
-    ;   '$cpp_udecl_ctor'(C), cpp_own_ctor_declared(C) -> F = none
+    ;   '$cpp_udecl_ctor'(C), cpp_own_ctor_declared(C) -> \+ cpp_inherited_default(C), F = none   % ... an inherited one that may take no argument is the call's (1.6.66)
     ;   cpp_default_gone(C, W), F = implicit(W) ).
 %% a constructor that the class declares, its own and no inherited one (1.6.65, cpp_mark_inherited/3)
 cpp_own_ctor_declared(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, _, I, _), Ms), I \= memberwise(_, _), \+ memberchk(inherited, Qs), !.
 cpp_own_ctor_declared(C) :- '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \+ memberchk(inherited, Qs), !.
 cpp_own_ctor_declared(C) :- ( '$cpp_dctor'(C, _) ; '$cpp_sdecl'(C, ctor, _, _) ), !.   % one that the record drops, deleted, or keeps as the implicit one, defaulted (cpp_note_specials/2)
+%% AN INHERITED CONSTRUCTOR THAT MAY TAKE NO ARGUMENT DEFAULT-CONSTRUCTS A CLASS THAT DECLARES ITS OWN (1.6.66; [namespace.udecl]/16,
+%% [over.match.ctor], [over.match.best]/2.7): the class has no implicit default constructor then, and the inherited one is the only
+%% candidate -- `D d;' over `using B::B;', `B(int = 4)' and `D(double)' was refused, `no matching constructor for initialization of
+%% 'D''. Where the class declares none, its implicit one is the better candidate, a constructor of its own (1.6.65)
+cpp_inherited_default(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, I, _), Ms), memberchk(inherited, Qs), I \= memberwise(_, _), cpp_params_no_args(Ps), !.
 %% a live constructor of the class that may take no argument, written in it or a template -- a template's pack among what takes none
 cpp_default_live(C) :- '$cpp_udecl_ctor'(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, I, _), Ms), I \= memberwise(_, _), \+ memberchk(inherited, Qs), cpp_params_no_args(Ps), !.
 cpp_default_live(C) :- '$cpp_mt'(C, ctor, _, ctor(_, _, Ps, _, _)), cpp_params_no_args(Ps), !.

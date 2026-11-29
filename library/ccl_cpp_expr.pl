@@ -151,6 +151,7 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 %% cast's (cpp_call/4). The reader refused it, `syntax error: could not read this item'
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).
+cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
 %% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
 %% whatever its braces would do -- C++17's aggregate `struct X { X() = delete; int a; }' is `call to deleted constructor of
@@ -160,6 +161,7 @@ cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
 %% `A3()' stays the array of no item
 cpp_expr(_, call(F, []), _) :- nb_getval('$cpp_in_lib', no), cpp_paren_value_fault(F, W), !, cpp_refuse_stmt(W).
 cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T), !, cpp_expr(Ctx, compound_lit(T, init([])), E).   % ... AND `A3{}', which the reader wrote as `A3()' (1.6.56): the array of no item, each element zero
+cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_cast_value_words(functional, F, T, A, W), _, fail), !, cpp_refuse_stmt(W).   % A CLASS'S VALUE CAST (1.6.66): `M(f())', `::M(f())', `I(s)'
 cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f
@@ -251,7 +253,8 @@ cpp_expr(_, coro_size, coro_size) :- !.                               % a corout
 cpp_expr(_, coro_mem, coro_mem) :- !.
 cpp_expr(_, alloc(M, T, C), alloc(M, T, C)) :- !.                    % the allocation and the deallocation the desugaring makes, whole where it makes them (0.202)
 cpp_expr(_, dealloc(D, F, X), dealloc(D, F, X)) :- !.
-cpp_expr(Ctx, cast(T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(cstyle, T, X1), cpp_fp_ptr_cast_check(cstyle, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = cast(T, X2) ).   % `(long) pos': a class value through its conversion operator, an explicit one too
+cpp_expr(_, cast(T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(cstyle, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `(M)s' (1.6.66)
+cpp_expr(Ctx, cast(T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(cstyle, T, X1), cpp_fp_ptr_cast_check(cstyle, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = cast(T, X2) ).   % `(long) pos': a class value through its conversion operator, an explicit one too
 cpp_expr(_, tmpl(N, Args0), E) :- atom(N), cpp_variable_template(N), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).   % A VARIABLE TEMPLATE'S ID AS A BARE EXPRESSION, `__is_tuple_v<_Tuple1>' in a conjunction (0.50 had the form read as a type): unevaluated it kept the whole `&&' from folding, and the enable_if behind libc++'s piecewise key extraction came out false for every string key
 cpp_expr(_, ccast(functional, base(_, [void]), none), cast(base([], [void]), int(0))) :- !.   % `void()', which the reader gives as a functional cast of nothing: the void value
 cpp_expr(_, ccast(functional, T0, none), ccast(functional, T, Z)) :- \+ T0 = base(_, [typedef(_)]), !, cpp_type(T0, T), cpp_zero_of(T, Z).   % `int()', `char{}' WRITTEN, value-initialization ([expr.type.conv]/2, [dcl.init]/8): the type's zero (0.201) -- the reader gives a functional cast of nothing, which reached the lowering (`expr(none)') wherever the program wrote one: `int k = int();', `std::string s(3, char());', libc++'s wstring_convert::to_bytes; a bound template parameter's `T()' was cpp_type_called/3's
@@ -271,7 +274,8 @@ cpp_expr(Ctx, ccast(functional, T0, X), E) :- cpp_type(T0, T), ( cpp_class_of_ty
     ( cpp_class_l(C, _) -> cpp_aggregate_class(C) ; true ),
     cpp_expr(Ctx, X, X1), cpp_class_of_type_of(X1, XC), XC \== C, !, cpp_expr(Ctx, compound_lit(T, init([item([], '$cpp_walked'(X1))])), E).
 cpp_expr(Ctx, ccast(functional, base(Q, [typedef(C)]), X), E) :- cpp_class_l(C, _), !, cpp_expr(Ctx, X, X1), cpp_void_cast_check(functional, base(Q, [typedef(C)]), X1), cpp_temporary(base(Q, [typedef(C)]), C, [X1], E).
-cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
+cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
+cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     (   ccl_type_of(X1, T), T \== unknown, ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
@@ -380,11 +384,15 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_int_ptr_term(Site, ptr, int_ptr, TA, B, TB, W)
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_pointees_misfit(PA, PB)   % ... A POINTER TO ANOTHER TYPE (1.6.28; [conv.ptr])
     ->  ( cpp_similar_pointees(PA, PB) -> K = nested ; K = ptrptr ), cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
+    ;   RA = ptr(_, PA0), catch(once(ccl_resolve_type(PA0, PA)), _, fail), cpp_fnptr_misfit(PA, RB, B, K)   % ... A VOID POINTER AND A FUNCTION, AND A FUNCTION WITH NO noexcept FOR A POINTER TO ONE (1.6.66)
+    ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), B \= str(_), \+ cpp_void_null(B), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_strict_misfit(PA, PB, K)   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64); a string literal is clang++'s warning alone
     ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
     ;   RA = ptr(_, _), ccl_is_float(RB)   % ... AND A FLOATING VALUE (1.6.28): `p = d' was the lowering's `no conversion from 'double' to 'int *''
     ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W) ).
 %% ... the words: an lvalue's address that would be the place's type is named, `; take the address with &', as clang++ does
+cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
+cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
 cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB),
     ( Dir == int_ptr, cpp_lvalue(B), catch(ccl_type_canon(ptr([], TB), K1), _, fail), catch(ccl_type_canon(TA, K2), _, fail), K1 == K2 -> W = int_conversion_amp(Dir, assigning, SB, SA) ; W = int_conversion(Dir, assigning, SB, SA) ).
 cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).
@@ -1072,6 +1080,7 @@ cpp_call(Ctx, member(X0, M), As, E) :- !,
     ;   atom(M), cpp_class_of_type_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % A STATIC POINTER TO A FUNCTION CALLED THROUGH AN OBJECT, `m.pick(5)' (1.6.57; [expr.ref]/6.1): the static's own value, as `M::pick(5)'; it was no_member(pick, M)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; E = call(F0, As) )
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64): it was `no_member(g, O)'
+    ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_tmpl_misfit(C, M, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER TEMPLATE THAT AN ARGUMENT MISFITS (1.6.66): it was `no_member(g, A)'
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
         ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, _, _, _, _) -> cpp_refuse(0, non_const_member_on_const(M, XC0))   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_refuse(0, no_member(M, XT))   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
@@ -1210,7 +1219,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_a
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY: C++ prefers such a non-template to any template
+cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
     (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), _), ( nb_setval('$cpp_fn_refusal', W), fail ))
@@ -1230,6 +1239,9 @@ cpp_call(_, id(N), As, E) :- \+ cpp_local(N), \+ ccl_declared(N, fn(_, _, _)), c
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26)
 cpp_call(_, id(K), As, E) :- atom(K), \+ cpp_local(K), cpp_hdr_keyed_typedef(K, T0),   % ... AND A HEADER'S KEYED ONE (0.201, cpp_ns_typedef_quals/4), its bare uses in its namespace gone to the key: a cast, a temporary or the type's zero
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
+cpp_call(_, id(C), [X], E) :- atom(C), \+ cpp_local(C), ( catch(cpp_class_l(C, _), _, fail) ; catch(ccl_tag(C, _), _, fail) ), \+ catch(cpp_ret_constructs(C), _, fail), cpp_class_of_type_of(X, D),   % A FUNCTIONAL CAST OF AN LVALUE TO A BASE THAT
+    (   D == C -> catch(cpp_trivial_copy_init(C, [X]), _, fail), E = X                                                                                    % CONSTRUCTS NOTHING IS ITS SUB-OBJECT, AND OF THE CLASS'S OWN VALUE
+    ;   catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(X), cpp_hops(X, Hops, E) ), !.                                           % THAT COPIES AS C DOES ITS COPY (1.6.66), as a static_cast's are; `M(m)' was M's aggregate where a class derives from M
 cpp_call(_, id(C), As, E) :- cpp_class_l(C, _), cpp_class_takes(C, As), !, cpp_functional_misfit_check(C, As), cpp_temporary(base([], [typedef(C)]), C, As, E).
 cpp_call(_, id(T), As, E) :- ccl_tag(T, Ms), cpp_tag_takes(Ms, As), !,
     (   ( Ms == [] ; ccl_is_enum_tag(Ms) ), As = [X] -> E = cast(base([], [typedef(T)]), X)   % an ENUM's name: `__element_count(n)', `Color(2)' -- a cast, never a literal of members
@@ -1379,6 +1391,38 @@ cpp_void_cast_check(K, T, X) :- ( cpp_void_value(X), \+ ccl_void_typed(T) -> ir_
 %% named as a value, its qualifiers dropped, and the target as written, with its (aka ...). They were the lowering's `no
 %% conversion from 'double' to 'int *'', which tells no cast from an implicit conversion
 cpp_fp_ptr_cast_check(K, T, X) :- ( \+ nb_current('$cpp_in_lib', yes), catch(cpp_fp_ptr_cast_word(K, T, X, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
+cpp_fp_ptr_cast_check(K, T0, T, X) :- ( \+ nb_current('$cpp_in_lib', yes), catch(cpp_fp_ptr_cast_word(K, T, X, W0), _, fail) -> ( catch(cpp_written_words(T0, T, B), _, fail) -> cpp_word_target(W0, B, W) ; W = W0 ), cpp_refuse_stmt(W) ; true ).   % ... the target as written (1.6.66)
+cpp_word_target(fp_to_pointer(A, _), B, fp_to_pointer(A, B)).
+cpp_word_target(fp_ptr_cast(K, A, _), B, fp_ptr_cast(K, A, B)).
+%% A CLASS'S VALUE CAST TO WHAT NOTHING CONVERTS IT TO, NAMED AS WRITTEN (1.6.66; [expr.type.conv]/2, [expr.static.cast]/4, [expr.cast]/4):
+%% to another class that has no constructor, does not derive from it and has no conversion function from it (1.6.60's
+%% cpp_class_for_plain_class/2) -- `M(f())', `::M(f())', `n::M(f())', `static_cast<M>(s)', `(M)s' and `static_cast<N>(s)' over O's
+%% nested N in O's member are clang++'s `no matching conversion for functional-style cast from 'S' to '::M'' and kin, the class as
+%% the program names it, where they were the aggregate's `no viable conversion from 'S' to 'int'' and the lowering's `no conversion
+%% from 'S' to 'O::N''; and to a scalar through a typedef, a scoped name or a decltype, `cannot convert 'S' to 'C::D' (aka 'double')
+%% without a conversion operator', which named the target alone, `'double'' (1.6.59's words, ir_cpp_record_cast_word/5). Wr is the
+%% callee or the type as written; a type that the words spell as the lowering does is the lowering's still
+cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
+    ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
+    (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
+    ->  ir_type_aka(AT, AS), cpp_written_class_words(Wr, RT, B), W = class_cast_no_ctor(K, AS, B)
+    ;   cpp_scalar_kind(RT), \+ ccl_void_typed(T), \+ ( cpp_class_of_type(AT, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ) ),
+        cpp_written_words(Wr, T, B), ir_cpp_type_words(AT, A1), ir_cpp_record_cast_word(K, T, A1, B, W) ).
+%% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
+%% a class by its own name has none
+cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,
+    char_code(M, 1), atomic_list_concat([Text, ''' (aka ''', Canon, M], B).
+cpp_written_class_words(Wr, RT, B) :- cpp_written_text(Wr, Text), RT = base(_, [S]), compound(S), arg(1, S, Tag), atom(Tag),
+    ( catch(dr_class_spelled(Tag, CS0), _, fail), atom(CS0) -> CS = CS0 ; CS = Tag ), cpp_last_name(Text, L1), cpp_last_name(CS, L2),
+    ( L1 == L2 -> B = Text ; char_code(M, 1), atomic_list_concat([Text, ''' (aka ''', CS, M], B) ).
+cpp_written_text(id(N), N) :- atom(N), !.
+cpp_written_text(scoped(P, N), Text) :- atom(N), is_list(P), cpp_path_text(P, PT), !, atom_concat(PT, N, Text).
+cpp_written_text(base([], [typedef(X)]), Text) :- !, ( atom(X) -> Text = X ; cpp_written_text(X, Text) ).
+cpp_written_text(base([], [decltype(E)]), Text) :- catch(ccl_spell_operand(E, ES), _, fail), atomic_list_concat(['decltype(', ES, ')'], Text).
+cpp_path_text([], '').
+cpp_path_text([global|P], T) :- !, cpp_path_text(P, T0), atom_concat('::', T0, T).
+cpp_path_text([X|P], T) :- atom(X), cpp_path_text(P, T0), atomic_list_concat([X, '::', T0], T).
+cpp_last_name(A, L) :- atomic_list_concat(Ps, '::', A), last(Ps, L0), ( sub_atom(L0, B, _, _, '.') -> sub_atom(L0, 0, B, _, L) ; L = L0 ).
 cpp_fp_ptr_cast_word(K, T, X, W) :- ccl_type_of(X, XT), XT \== unknown, once(ccl_resolve_type(T, RT)),
     (   RT = ptr(_, _), ccl_is_float(XT) -> ir_rvalue_text(XT, A), ir_type_aka(T, B), ( memberchk(K, [reinterpret, const]) -> W = fp_ptr_cast(K, A, B) ; W = fp_to_pointer(A, B) )
     ;   ccl_is_float(T), once(ccl_resolve_type(XT, RX)), RX = ptr(_, _) -> ir_rvalue_text(XT, A), ir_type_aka(T, B), W = fp_ptr_cast(K, A, B) ).
@@ -1407,6 +1451,8 @@ cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, RT)
 cpp_type_misfit_pair(PT0, A) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), _).   % A BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT TAKE (1.6.65): `h({})' of `int h(R)' over a reference member, `no matching function for call to 'h''
 cpp_type_misfit_pair(PT0, A) :- A \= str(_), \+ cpp_void_null(A), cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
     ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_strict_misfit(P, A1, _), !.
+cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1),   % ... A VOID POINTER AND A FUNCTION, AND NO noexcept (1.6.66):
+    ccl_resolve_type(AT1, RA), ccl_resolve_type(P0, P), cpp_fnptr_misfit(P, RA, A, _), !.                                                  % `h(v)' of `int h(void (*)())'
 cpp_misfit_kinds(RT, RA, AT) :- cpp_scalar_kind(RT), cpp_record_type(AT), \+ ( cpp_class_of_type(AT, C), cpp_converts_out(C) ), !.
 cpp_misfit_kinds(ptr(_, _), RA, _) :- ccl_is_float(RA), !.
 cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ), !.
@@ -1572,6 +1618,19 @@ cpp_ctext_fn_now :- nb_current('$cpp_cur_fn', N), atom(N), cpp_ctext_name(N).
 %% `__null' is read so (`int *p = NULL;', `p = NULL', `f(NULL)'); a written `(void *)0', which clang++ refuses, is taken with it
 cpp_void_null(E) :- compound(E), E = cast(T, X), compound(T), T = ptr(_, V), compound(V), V = base(_, [void]), cpp_zero_literal(X), !.
 cpp_zero_literal(X) :- compound(X), ( X =.. [F, Z], memberchk(F, [int, long, llong, uint, ulong, ullong]), Z == 0 -> true ; X = cast(_, Y), cpp_zero_literal(Y) ).
+%% C++'S CONVERSIONS OF A POINTER TO A FUNCTION (1.6.66; [conv.ptr]/2, [conv.fctptr], [expr.static.cast]/5): a void pointer converts
+%% to no pointer to a function, K voidfn, nor a function or a pointer to one to a void pointer, K other, and a function that is
+%% not noexcept to no pointer to a noexcept one, K nx -- `void (*f)() = v;', `v = g;' and `void (*p)() noexcept = g;' built. P is the
+%% target pointer's pointee, RB the source's type, resolved, B the source; a function declared noexcept is noted by its name
+%% (ccl_nothrow/1), its type the plain one. In the program's C++ alone (cpp_cxx_strict/0), a null pointer constant aside
+cpp_fnptr_misfit(P, RB, B, K) :- cpp_cxx_strict, ( RB = fn(_, _, _) -> PB = RB ; RB = ptr(_, PB0), catch(once(ccl_resolve_type(PB0, PB)), _, fail) ),
+    (   P = fn(_, _, _), PB = base(_, [void]), \+ cpp_void_null(B) -> K = voidfn
+    ;   P = base(_, [void]), PB = fn(_, _, _) -> K = other
+    ;   P = fn(_, _, VP), PB = fn(_, _, VB), cpp_fn_nx(VP), \+ cpp_fn_nx(VB), \+ cpp_nx_source(B) -> K = nx ), !.
+cpp_fn_nx(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
+cpp_nx_source(B) :- ( B = id(N) ; B = addr(id(N)) ), atom(N), ccl_nothrow(N), !.
+%% ... AND AN ARGUMENT THAT A POINTER PARAMETER DOES NOT TAKE (1.6.66): 1.6.28's, 1.6.64's and these rules, for a template's parameter
+cpp_ptr_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), cpp_type_misfit_pair(PT0, A), !.
 cpp_enum_type(base(_, S), E) :- member(X, S), compound(X), X = enum(E, _), !.
 cpp_converts_out(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, operator(conv(_)), _, _, _) ; M = template(_, _, method(_, _, _, operator(conv(_)), _, _, _)) ), !.
 cpp_converts_out(C) :- cpp_base_scope(C, B), cpp_converts_out(B), !.
@@ -1661,6 +1720,9 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
 %% `no viable conversion from 'N' to 'int *'' in O's member, where the spelling is `O::N'
 cpp_ctx_short(S0, S) :- nb_current('$cpp_class_ctx', C), atom(C), C \== none, catch(dr_class_spelled(C, CS), _, fail), atom_concat(CS, '::', Pre), atom_concat(Pre, S1, S0), S1 \== '', !, S = S1.
 cpp_ctx_short(S, S).
+%% a member template of the program's class whose candidates an argument misfits, and none took the call (1.6.66): clang++'s `no
+%% matching member function for call to 'g'' (cpp_note_mt_misfit/3)
+cpp_member_tmpl_misfit(C, M, no_matching_member(M)) :- nb_current('$cpp_mt_misfit', C1-M1), C1 == C, M1 == M, !.
 %% AN ARGUMENT THAT NAMES NOTHING (1.6.27), in the program's code, is clang++'s `use of undeclared identifier 'nowhere'' before
 %% the call's roads meet it: a template's deduction refused `cannot_deduce('T')' at no line, where the lowering words a plain
 %% call's argument so (ir_undeclared/1). A name of the implementation's, `_', or of the desugaring's, `.', is none of them

@@ -615,10 +615,12 @@ dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
 dr_diag(F, not_lowered(assign_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers']).   % C++: a pointer that drops a qualifier (1.6.64)
 dr_diag(F, not_lowered(assign_nested_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers in nested pointer types']).   % ... at a nested level (1.6.64)
-dr_diag(F, not_lowered(incompatible_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from incompatible type ''', B, '''']).   % C++: an array or a function for an integer (1.6.24)
-dr_diag(F, not_lowered(init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_error(F, L, ['cannot initialize a variable of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
-dr_diag(F, not_lowered(member_init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_error(F, L, ['cannot initialize a member subobject of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).   % C++ (1.6.29)
-dr_diag(F, not_lowered(return_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_error(F, L, ['cannot initialize return object of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
+dr_diag(F, not_lowered(incompatible_assign(A, B)), where(_, line(L))) :- !, dr_site_head(assigning, A, _, B, P), dr_error(F, L, P).   % C++: an array or a function for an integer (1.6.24)
+dr_diag(F, not_lowered(init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(initializing, A, Cat, B, P), dr_error(F, L, P).
+dr_diag(F, not_lowered(member_init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(member_init, A, Cat, B, P), dr_error(F, L, P).   % C++ (1.6.29)
+dr_diag(F, not_lowered(return_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(returning, A, Cat, B, P), dr_error(F, L, P).
+dr_diag(F, not_lowered(nx_mismatch(S, A, Cat, B)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), append(P0, [': different exception specifications'], P), dr_error(F, L, P).   % C++: a function with no noexcept for a pointer to one (1.6.66)
+dr_diag(F, not_lowered(assign_void_fn(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' converts between void pointer and function pointer']).   % C++: a void pointer for a pointer to a function (1.6.66)
 dr_diag(F, not_lowered(int_conversion_amp(Dir, Site, A, B)), where(_, line(L))) :- !,   % C++: an lvalue whose address is the place's type, named (1.6.24)
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_int_conv_site(Site, A, B, Ps), append([K|Ps], ['; take the address with &'], Ps1), dr_error(F, L, Ps1).
@@ -635,6 +637,12 @@ dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not 
 dr_diag(F, cocolog_error(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).            % the embedded LLVM's refusal
 dr_diag(F, link_failed(Msg), _) :- !, dr_link_lines(Msg, Ls), ( Ls = [L1|Rest] -> true ; L1 = Msg, Rest = [] ), dr_error(F, 0, ['link: ', L1]), dr_link_notes(F, Rest).
 dr_diag(F, E, W) :- dr_error(F, 0, [E, ' ', W]).
+%% the head of the words of a site where a value does not convert, written once (1.6.66): an assignment's, an initializer's, a
+%% member's initializer's and a return's, which the words of a function with no noexcept for a pointer to one extend
+dr_site_head(assigning, A, _, B, ['assigning to ''', A, ''' from incompatible type ''', B, '''']).
+dr_site_head(initializing, A, Cat, B, ['cannot initialize a variable of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
+dr_site_head(member_init, A, Cat, B, ['cannot initialize a member subobject of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
+dr_site_head(returning, A, Cat, B, ['cannot initialize return object of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
 %% the refusal inside an instance's (1.6.22): `template <class T0> T0 mk() { return T0(f()); }' called as `mk<M>()' was `not lowered
 %% yet: instance_refused('mk.M', void_cast_class(functional, 'M'))', where clang++ gives the body's words, `no matching conversion for
 %% functional-style cast from 'void' to 'M'', at the template's line, which the refusal names already

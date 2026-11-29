@@ -382,6 +382,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.63 | A type name that nothing declares wherever the program writes a type, and the names of a member defined out of its class | a type name that nothing declares is clang++'s words behind a pointer, a reference, a signature, a member, a typedef, a cast, a new-expression, a template's argument, a scope and a lambda's parameter, where each built or was the reader's syntax error (reader 225); a member defined out of its class takes its result, its parameters and its body in the class's names, where its nested class and alias were refused (lowering 229) |
 | 1.6.64 | C++'s own pointer conversions, a member function's argument by its type, and a name that names no type where only a type can stand | a void pointer for another and a pointer that drops a qualifier are clang++'s words at each site of the program's C++, an aggregate's braced member among them, where they built, a C file built as C++ and a macro file's C text keeping C's rule; a qualification conversion at a nested level builds, which 1.6.28 refused; a member function's argument that its parameter does not take by its type is clang++'s words; an object's name where only a type can stand is clang++'s `unknown type name`, and a block's alias is asked (reader 226, lowering 230) |
 | 1.6.65 | What the default constructors' rules leave: qualified and template names, members' default arguments, a default member initializer's line, braced lists for a parameter, elided braces, inherited constructors | a class by its qualified name or its template-id, a member's, a static's and a constructor's default argument, a braced list for a parameter, elided braces and an inherited constructor that a part deletes are clang++'s words, where each built or had others; a default member initializer's refusal is at its line (reader 227), and a construction that no constructor takes is clang++'s words (lowering 231) |
+| 1.6.66 | The casts' words as written, a cast to a base that constructs nothing, a function's pointer by its noexcept and a void pointer, a template's pointer parameter, an inherited default constructor | a class's value cast to what nothing converts it to names the target as written, a typedef, a scoped name and a decltype with their aka and another class as the program names it; a cast to a base that constructs nothing is its sub-object; a void pointer and a function, and a function with no noexcept for a pointer to one, are clang++'s refusals; a template's pointer parameter takes no misfit, a member template's call is clang++'s words; an inherited constructor that takes no argument default-constructs a class that declares its own (lowering 232) |
 
 ## M5 — the C++ mode
 
@@ -28637,3 +28638,100 @@ keeps them. Over the work tree after the port: the toolchain check strict GREEN.
   CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.65, the reader 227 and the lowering 231.
+
+## 1.6.66 — The casts' words as written, a cast to a base that constructs nothing, a function's pointer by its noexcept and a void pointer, a template's pointer parameter, an inherited default constructor
+
+**1.6.66: at the user's word "Next", after "Do each time over 10 related tasks from not done list": Not done's records
+of a typedef's name in a message (1.6.14, 1.6.26) and of what 1.6.64's pointer conversions leave, and what 1.6.65's
+broken copy KA15 found -- 57 probes against clang++ 23, of which 1.6.65's tree took 46 otherwise than clang++ does; the
+step takes 36 of them. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. A CLASS'S VALUE CAST TO WHAT NOTHING CONVERTS IT TO NAMES THE TARGET AS WRITTEN ([expr.type.conv]/2,
+   [expr.static.cast]/4, [expr.cast]/4; `cpp_cast_value_words/5` in the desugaring, at a functional cast that the reader
+   gives as a call of the type's name, a named cast and a C-style cast; `cpp_written_words/3`,
+   `cpp_written_class_words/3`, `cpp_written_text/2`, `cpp_path_text/2`, `cpp_last_name/2`; the lowering's choice of
+   words written once, `ir_cpp_record_cast_word/5`). To a scalar through a typedef called by its name, a class's
+   typedef, a namespace's and a decltype, `I(f())`, `static_cast<C::D>(s)`, `static_cast<n::D>(s)` and
+   `static_cast<decltype(d)>(s)` are `cannot convert 'S' to 'C::D' (aka 'double') without a conversion operator` and
+   kin, which named the target alone, `'double'`, or the flattened `'D' (aka 'double')`; a floating value's cast to a
+   class's typedef of a pointer is `cannot cast from type 'double' to pointer type 'C::P' (aka 'int *')`
+   (`cpp_fp_ptr_cast_check/4`). To another class that has no constructor, does not derive from it and has no conversion
+   function from it (1.6.60's `cpp_class_for_plain_class/2`): `M(f())`, `::M(f())`, `n::M(f())` -- as a declaration's
+   initializer and as an argument --, `static_cast<M>(s)`, `(M)s`, `static_cast<n::M>(s)` and `static_cast<N>(s)` over
+   O's nested N in O's member are `no matching conversion for functional-style cast from 'S' to '::M'`, a static_cast's
+   and a C-style cast's alike, the class as the program names it, where they were the aggregate's `no viable conversion
+   from 'S' to 'int'`, the lowering's `no conversion from 'S' to 'O::N'` and `'M'` for `'::M'`. A braced `M{f()}` keeps
+   the aggregate's words, clang++'s: the braced call takes the call road past the check.
+2. AN LVALUE'S CAST TO A BASE THAT CONSTRUCTS NOTHING IS ITS SUB-OBJECT, AND A FUNCTIONAL CAST OF THE CLASS'S OWN VALUE
+   THAT COPIES AS C COPIES IS THAT VALUE ([expr.static.cast]/4, [expr.type.conv]/2; a clause of `cpp_cast_to/3` and of
+   `cpp_call/4` over `cpp_base_hops/3` and `cpp_trivial_copy_init/2`): `static_cast<M>(d)`, `(M)d` and `M(d)` over
+   `struct D : M`, a second base's too, were the lowering's `no conversion from 'D' to 'M'` and the aggregate's words,
+   and so was `M(m)` where a class derives from M. clang++ builds each; the kept fixture found the forms beside item 1.
+3. A POINTER TO A FUNCTION CONVERTS AS C++ CONVERTS IT ([conv.ptr]/2, [conv.fctptr]; `cpp_fnptr_misfit/4` at the three
+   sites of 1.6.24 and in `cpp_type_misfit_pair/2`; `cpp_fn_nx/1`, `cpp_nx_source/1`): a void pointer to no pointer to a
+   function and a function or a pointer to one to no void pointer -- `void (*f)() = v;`, `f = v` `assigning to 'void
+   (*)()' from 'void *' converts between void pointer and function pointer`, `return v;`, `v = g`, `void *v = g;`,
+   `h(v)` of `int h(void (*)())` --, and a function that is not noexcept to no pointer to a noexcept one -- `void (*p)()
+   noexcept = g;` `cannot initialize a variable of type 'void (*)() noexcept' with an lvalue of type 'void ()':
+   different exception specifications`, an assignment, a pointer's copy and a call. Each built. The words of a site are
+   one table (`dr_site_head/5`), which `nx_mismatch/4` extends; a noexcept function type is spelled `void (*)()
+   noexcept` (`ck_c_nx/1`); a call that the overload that fits exactly had taken is asked by the misfits first
+   (`cpp_fn_exact/4` beside `cpp_no_overload_fits/2`).
+4. A TEMPLATE'S POINTER PARAMETER TAKES NO ARGUMENT THAT THE PLAIN OVERLOADS' RULES REFUSE ([over.match.viable]/4,
+   [conv.ptr], [conv.qual]; `cpp_ptr_misfit_prog/2` beside 1.6.56's `cpp_lref_misfit_prog/2`, over
+   `cpp_ptr_misfit_pair/2`): `g(&x, &l)` of `template <class T> int g(T *, int *)` over a `long l`, a void pointer and a
+   pointer that drops a qualifier built; they are `no matching function for call to 'g'`. A MEMBER TEMPLATE OF THE
+   PROGRAM'S CLASS IS THE PROGRAM'S OWN (`cpp_own_mt_sig/3`, by the member's name while its signature is held), and a
+   call that no candidate takes because an argument misfits is `no matching member function for call to 'g'`
+   (`cpp_note_mt_misfit/3`, `cpp_member_tmpl_misfit/3`), where it was `not lowered yet: no_member(g, A)`.
+5. AN INHERITED CONSTRUCTOR THAT MAY TAKE NO ARGUMENT DEFAULT-CONSTRUCTS A CLASS THAT DECLARES ITS OWN
+   ([over.match.ctor], [over.match.best]/2.7; `cpp_inherited_default/1` in `cpp_default_fault_/2`): `D d;` over `using
+   B::B;`, `B(int = 4)` and `D(double)`, and over `B()`, was refused, `no matching constructor for initialization of
+   'D'`, where clang++ calls the inherited one -- 1.6.65's broken copy KA15, which counted it, was caught by nothing,
+   and its probe found the fault. Where the class declares none, its implicit one is the better candidate, as 1.6.65 has
+   it.
+
+The C++ gate's loop of the 29 refusals, `test/cpp/classcast_*.cpp`, `castname_*.cpp`, `fnptr_*.cpp` and `tmplptr_*.cpp`,
+each at clang++'s line, the braced `classcast_braced.cpp` among them with the aggregate's words;
+`test/cpp/run/castkept.cpp`, what the rules keep -- casts of a class's value that convert, casts to a base that
+constructs nothing, a class's own value, casts through a typedef, a scoped name and a decltype, a function's pointer
+converted as C++ converts it, `NULL` and `&g` among them, a template's pointer parameters that their arguments fit, and
+the inherited constructors that take no argument -- built and run as clang++'s.
+
+THE PROBES. 57 forms against clang++ 23 and against 1.6.65's tree; each gives clang++'s first error and its line, or its
+build and run. Over 1.6.65's tree 11 were clang++'s, over the copy 47. Not done keeps the ten that the step does not do:
+a block's typedef, `typedef int *IP;` and `using IP = int *;` in a function, is substituted into the statements after it
+(0.121's rule for libc++'s `_ValueType`), so its initializer's, its assignment's and its casts' words name the target,
+`'int *'` for `'IP' (aka 'int *')`; the reader keeps no `typename`, so `static_cast<typename T::D>(s)` names `'C::D'
+(aka 'double')` for clang++'s `'typename C::D' (aka 'double')`; a block's `typedef U *P;` of a name that nothing
+declares and `B<x *>` over an object are the reader's syntax error, a written `(void *)0` is taken as `NULL`, and a
+class two levels in, `O::P::N` in O's member, is spelled whole, where clang++ writes `'P::N'` (1.6.64's record).
+
+THE NETS. Over the copy, one gate at a time over a fresh HOME: the flow gate GREEN in 606 s (0 findings, all of them
+`test/flow.expect`'s), the C++ gate GREEN in 1781 s (1614 ok, 0 FAIL), the reader gate GREEN in 5 s (174 ok), the
+compile gate GREEN in 48 s (489 ok), the driver gate GREEN in 381 s (220 ok), the library read GREEN in 259 s (24 ok)
+and the ccllib gate GREEN in 1756 s (625 ok: 36 programs in three runs, 189 refused, 21 alone).
+
+THE BROKEN COPIES. 35 copies of the step's rules, each one edit of the copy (`broken66.py`), asked the C++ gate's loops
+of 1.6.59, 1.6.64, 1.6.65 and 1.6.66 and ten run fixtures of the casts, the conversions and the default constructions:
+33 caught. LA0 is the control, its edit no change, and is not caught. LA25, which gives a class named by its own name an
+`(aka ...)` of that name, `'M' (aka 'M')`, is not caught: the loop holds a refusal's words as a part of its line, and
+the words end at the class's name; Not done keeps it, and 1.6.67 holds the loop's words to the line's end. Over the work
+tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_expr.pl` (`cpp_expr/3`'s braced call, call, C-style and named casts, `cpp_fp_ptr_cast_check/4`,
+  `cpp_word_target/3`, `cpp_cast_value_words/5`, `cpp_written_words/3`, `cpp_written_class_words/3`,
+  `cpp_written_text/2`, `cpp_path_text/2`, `cpp_last_name/2`, `cpp_int_ptr_words/4`, `cpp_int_ptr_term/7`,
+  `cpp_type_misfit_pair/2`, `cpp_fnptr_misfit/4`, `cpp_fn_nx/1`, `cpp_nx_source/1`, `cpp_ptr_misfit_pair/2`,
+  `cpp_call/4`'s exact overload and functional cast to a base, the member call's chain, `cpp_member_tmpl_misfit/3`);
+  `library/ccl_cpp_deduce.pl` (`cpp_params_accept/3`, `cpp_ptr_misfit_prog/2`, `cpp_own_accept/2`,
+  `cpp_member_holding/5`, `cpp_own_mt_sig/3`, `cpp_note_mt_misfit/3`, `cpp_member_template_call_/5`);
+  `library/ccl_cpp_stmt.pl` (`cpp_cast_to/3`); `library/ccl_cpp_overload.pl` (`cpp_default_fault_/2`,
+  `cpp_inherited_default/1`); `library/ccl_check.pl` (`ck_c_decl_text/4`, `ck_c_nx/1`); `library/ccl_driver.pl` (the
+  sites' words over `dr_site_head/5`, `nx_mismatch/4`, `assign_void_fn/2`); `library/ccl_ir.pl`
+  (`ir_cpp_record_cast_word/5`, the lowering 232); the fixtures above; `test/cpp.sh` (the loop of 1.6.66); the module's
+  version.
+- RULES.md (five rules in the Classes, the overloads' and the lowering's topics, each edited; Not done: two records
+  narrowed, one sentence out), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.66, the reader 227 and the lowering 232.

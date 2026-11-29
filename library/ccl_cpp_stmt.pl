@@ -541,6 +541,7 @@ cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_class_of_type_of(E, C),
 %% the cast was the value itself: libc++'s _LIBCPP_AUTO_CAST over an argument pack copied a move-only value, and `R t = static_cast<R>(
 %% std::move(s));' was refused `move of a non-owner'. A prvalue of the class stays itself, the result object initialized from it.
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), cpp_ret_constructs(C), cpp_class_of_type_of(E, D), ( D == C -> true ; cpp_derives(D, C) ), cpp_glvalue_arg(E), !, cpp_temporary(T, C, [E], E1).
+cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_ret_constructs(C), cpp_class_of_type_of(E, D), D \== C, catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(E), !, cpp_hops(E, Hops, E1).   % ... AND AN LVALUE'S CAST TO A BASE THAT CONSTRUCTS NOTHING IS ITS SUB-OBJECT (1.6.66): `static_cast<M>(d)' and `(M)d' were the lowering's `no conversion from 'D' to 'M''
 cpp_cast_to(E, T, E1) :- cpp_conv_to(explicit, E, T, E1).
 cpp_glvalue_arg(move(_)) :- !.
 cpp_glvalue_arg(E) :- cpp_xvalue_object(E), !.

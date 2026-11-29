@@ -5235,7 +5235,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `B b(3);` over `using A::A;` with `A(int)` and a const member is clang++'s `constructor inherited by 'B' from base
   class 'A' is implicitly deleted` at the object's line, and `B b;` with `A(int = 0)` and a reference member `call to
   implicitly-deleted default constructor of 'B'`, where each was 1.6.55's `constructor for 'B' must explicitly
-  initialize ...` at the class's line. `test/cpp/defpart_inh*.cpp`, `defpart_copydef.cpp`. (0.79, 0.82, 0.100, 1.6.65)
+  initialize ...` at the class's line. `test/cpp/defpart_inh*.cpp`, `defpart_copydef.cpp`. WHERE THE CLASS DECLARES ITS
+  OWN CONSTRUCTORS, AND SO HAS NO IMPLICIT DEFAULT ONE, AN INHERITED CONSTRUCTOR THAT MAY TAKE NO ARGUMENT
+  DEFAULT-CONSTRUCTS IT (1.6.66; [over.match.ctor], [over.match.best]/2.7; `cpp_inherited_default/1` in
+  `cpp_default_fault_/2`): `D d;` over `using B::B;`, `B(int = 4)` and `D(double)`, and over `B()`, was refused, `no
+  matching constructor for initialization of 'D'`, where clang++ calls the inherited one; where the class declares none,
+  its implicit one is the better candidate, a constructor of its own. Found by 1.6.65's broken copy KA15, which counted
+  it and was caught by nothing. `test/cpp/run/castkept.cpp`. (0.79, 0.82, 0.100, 1.6.65, 1.6.66)
 - The constructor road (`cpp_ctor/3`) chooses in the class's words (`cpp_as_callee`). The class's own value takes its
   copy or move constructor, written or implicit, never another taking a class ([over.best.ics]; `cpp_own_value`). Then
   the written constructors whose arguments fit, a constructor template (never for the class's own value), the implicit
@@ -8315,7 +8321,15 @@ is in `test/cpp/run/`.
   `'$cpp_own_sig'` of `cpp_own_accept/2`), each parameter as resolved in its class: a library template that a program's
   requirement asks is asked with `'$cpp_in_lib'` `no` too, and the first net found `std::random_access_iterator<const
   char *>` false and every view over an array refused, 21 fixtures of the C++ gate; and as substituted, span's
-  `type_identity_t<element_type> (&)[_Sz]` was no type the inference knows. `test/cpp/tmplref_*.cpp`. (1.6.56)
+  `type_identity_t<element_type> (&)[_Sz]` was no type the inference knows. `test/cpp/tmplref_*.cpp`. AND A POINTER
+  PARAMETER TAKES NO ARGUMENT THAT THE PLAIN OVERLOADS' RULES REFUSE (1.6.66; [over.match.viable]/4, [conv.ptr],
+  [conv.qual], [conv.fctptr]; `cpp_ptr_misfit_prog/2` beside `cpp_lref_misfit_prog/2`, over `cpp_ptr_misfit_pair/2`):
+  `g(&x, &l)` of `template <class T> int g(T *, int *)` over a `long l` built, and so did a void pointer and one that
+  drops a qualifier -- `no matching function for call to 'g'`. A MEMBER TEMPLATE OF THE PROGRAM'S CLASS IS THE PROGRAM'S
+  OWN (`cpp_own_mt_sig/3`, by the member's name while its signature is held), and a call that no candidate takes because
+  an argument misfits is `no matching member function for call to 'g'` (`cpp_note_mt_misfit/3`,
+  `cpp_member_tmpl_misfit/3`), where it was `not lowered yet: no_member(g, A)`. `test/cpp/tmplptr_*.cpp`. (1.6.56,
+  1.6.66)
 - A class parameter accepts its class, a class derived through first bases (`cpp_class_fits/2`), a class with a
   conversion operator to it (`cpp_conv_result/3`), or a class its constructor takes ([over.ics.user];
   `cpp_class_converts/2`, in `cpp_type_accepts/2`). A non-explicit constructor TEMPLATE over a template-id that the
@@ -14207,9 +14221,26 @@ in the first topic (The ccllib gate).
   alike, by a static or a C-style cast to a pointer `cannot cast from type 'S' to pointer type 'int *'`, and to another
   scalar `cannot convert 'S' to 'long' without a conversion operator`; a cast to a reference or to void, and a class's
   conversion function, build as before. `test/cpp/noconv_*.cpp` and `reccast_*.cpp`, the C++ gate's loop of 1.6.59, and
-  `test/cpp/run/convkept.cpp`. The driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib
-  gate's seven C refusals, whose C++ words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225, 227.
-  (0.286, 0.288, 0.291, 1.6.26, 1.6.59, 1.6.61)
+  `test/cpp/run/convkept.cpp`. THE TARGET IS NAMED AS WRITTEN (1.6.66; `cpp_cast_value_words/5` in the desugaring, at a
+  functional cast that the reader gives as a call of the type's name, a named cast and a C-style cast;
+  `cpp_written_words/3`, `cpp_written_text/2`, `ir_cpp_record_cast_word/5` the lowering's words shared): through a
+  typedef, a class's typedef, a namespace's and a decltype, `cannot convert 'S' to 'C::D' (aka 'double') without a
+  conversion operator`, which named the target alone, `'double'`; a type that the words spell as the lowering does is
+  the lowering's still. A CLASS'S VALUE CAST TO ANOTHER CLASS that has no constructor, does not derive from it and has
+  no conversion function from it (1.6.60's `cpp_class_for_plain_class/2`) is `no matching conversion for
+  functional-style cast from 'S' to '::M'` and a static_cast's and a C-style cast's alike, the class as the program
+  names it, an `(aka ...)` where a typedef names it -- `M(f())`, `::M(f())`, `n::M(f())` as a declaration's initializer
+  and as an argument, `static_cast<M>(s)`, `(M)s` and `static_cast<N>(s)` over O's nested N in O's member -- where they
+  were the aggregate's `no viable conversion from 'S' to 'int'` and the lowering's `no conversion from 'S' to 'O::N'`; a
+  braced `M{f()}` keeps the aggregate's words, clang++'s, the braced call taking the call road past the check. AN
+  LVALUE'S CAST TO A BASE THAT CONSTRUCTS NOTHING IS ITS SUB-OBJECT, AND A FUNCTIONAL CAST OF THE CLASS'S OWN VALUE THAT
+  COPIES AS C COPIES IS THAT VALUE (1.6.66; [expr.static.cast]/4, [expr.type.conv]/2; a clause of `cpp_cast_to/3` and of
+  `cpp_call/4`, `cpp_base_hops/3`, `cpp_trivial_copy_init/2`): `static_cast<M>(d)`, `(M)d` and `M(d)` over `struct D :
+  M`, a second base's too, were the lowering's `no conversion from 'D' to 'M'` and the aggregate's words, and so was
+  `M(m)` where a class derives from M. `test/cpp/classcast_*.cpp`, `castname_*.cpp`, `test/cpp/run/castkept.cpp`. The
+  driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib gate's seven C refusals, whose C++
+  words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225, 227, 232. (0.286, 0.288, 0.291, 1.6.26,
+  1.6.59, 1.6.61, 1.6.66)
 - C++: A FLOATING VALUE CAST TO A POINTER, AND A POINTER CAST TO A FLOATING TYPE, ARE REFUSED IN CLANG++'S WORDS BY THE
   CAST'S SPELLING (1.6.26; [expr.cast]/4, [expr.static.cast], [expr.reinterpret.cast], [expr.const.cast];
   `cpp_fp_ptr_cast_check/3`, beside `cpp_void_cast_check/3` at a C-style cast, a named cast, a functional cast and a
@@ -14219,7 +14250,9 @@ in the first topic (The ccllib gate).
   a value, its qualifiers dropped, and the target as written, a typedef or an alias with its `(aka ...)`. They were the
   lowering's `no conversion from 'double' to 'int *'`, which tells no cast from an implicit conversion; a library's body
   keeps its road. The driver gate's sixteen bodies against clang++ 23; `test/cpp/run/castcalls.cpp` holds the casts that
-  C++ takes. (1.6.26)
+  C++ takes. The target is named as written, a class's typedef, a namespace's and a decltype among them (1.6.66,
+  `cpp_fp_ptr_cast_check/4`): `static_cast<C::P>(d)` is `cannot cast from type 'double' to pointer type 'C::P' (aka
+  'int *')`, which named `'int *'`; `test/cpp/castname_fpptr.cpp`. (1.6.26, 1.6.66)
 - **A CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS** (0.302; C17 6.5.2.2/2, a constraint; `ir_arg_count/4` in
   `ir_call/4`): as many as the parameters, or at least as many where an ellipsis ends them, refused in clang's words
   (Sema's `ConvertArgumentsForCall`, `ir_arg_words/6`, `dr_call_text/2`): `too many arguments to function call, expected
@@ -14591,12 +14624,23 @@ in the first topic (The ccllib gate).
   ccllib's programs and C's fixtures (`cpp_c_built_as_cpp/0`); the functions that a C text makes
   (`ccl_ctext_note_fns/1`, `cpp_ctext_fn_now/0`), whose bodies give malloc's result to a typed pointer; and a call of
   one (`cpp_callee_rule/2`), `visit<show>(*v)` over a const variant handing the variant's address to the text's
-  function. `test/cpp/ptrconv_*.cpp`, `test/cpp/run/ptrconvkept.cpp` and `ctextcpp.cpp`. AN ENUMERATION IS AN INTEGER
-  FOR A POINTER (1.6.29): `E e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words now. A SCALAR
-  MEMBER'S INITIALIZER IS AN INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)` that the
-  desugaring's assignment carries, `cpp_assign_int_ptr/3`): `S(int a) : p(a)` is clang++'s `cannot initialize a member
-  subobject of type 'int *' with an lvalue of type 'int'`, where it had an assignment's words. The driver gate's eleven
-  bodies, seven and fifteen. Lowering 230. (1.6.24, 1.6.28, 1.6.29, 1.6.64)
+  function. `test/cpp/ptrconv_*.cpp`, `test/cpp/run/ptrconvkept.cpp` and `ctextcpp.cpp`. A POINTER TO A FUNCTION
+  CONVERTS AS C++ CONVERTS IT (1.6.66; [conv.ptr]/2, [conv.fctptr], [expr.static.cast]/5; `cpp_fnptr_misfit/4` at the
+  three sites and in `cpp_type_misfit_pair/2`): a void pointer converts to no pointer to a function and a function or a
+  pointer to one to no void pointer, `void (*f)() = v;` `cannot initialize a variable of type 'void (*)()' with an
+  lvalue of type 'void *'`, `f = v` `assigning to 'void (*)()' from 'void *' converts between void pointer and function
+  pointer`, `v = g` `assigning to 'void *' from incompatible type 'void ()'`; and a function that is not noexcept to no
+  pointer to a noexcept one, `void (*p)() noexcept = g;` `cannot initialize a variable of type 'void (*)() noexcept'
+  with an lvalue of type 'void ()': different exception specifications`, an assignment's alike (`nx_mismatch/4`, over
+  the sites' heads written once, `dr_site_head/5`). A function declared noexcept is noted by its name (`ccl_nothrow/1`),
+  its type the plain one; a noexcept function type is spelled `void (*)() noexcept` (`ck_c_nx/1`). A call is `no
+  matching function for call to 'h'`, where the overload that fits exactly had taken it (`cpp_fn_exact/4`, guarded by
+  `cpp_no_overload_fits/2`). Each built. `test/cpp/fnptr_*.cpp`. AN ENUMERATION IS AN INTEGER FOR A POINTER (1.6.29): `E
+  e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words now. A SCALAR MEMBER'S INITIALIZER IS AN
+  INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)` that the desugaring's assignment carries,
+  `cpp_assign_int_ptr/3`): `S(int a) : p(a)` is clang++'s `cannot initialize a member subobject of type 'int *' with an
+  lvalue of type 'int'`, where it had an assignment's words. The driver gate's eleven bodies, seven and fifteen.
+  Lowering 230, 232. (1.6.24, 1.6.28, 1.6.29, 1.6.64, 1.6.66)
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -17994,13 +18038,10 @@ Declarations topic of the C++ reader).
   taken by the member whole, never elided into its members; and the safe part's walk of a braced list takes no elided
   braces -- `O o = { 1, &i, 2 };` over `struct O { R a; int z; }` and `struct R { int k; int *p; }` is refused, `no
   owner behind: 'o.a' in init(int(1))`, where clang++ builds it (found at 1.6.65, as old as the check's walk of a list).
-  AN INHERITED CONSTRUCTOR THAT MAY TAKE NO ARGUMENT IS NO DEFAULT CONSTRUCTOR where the class declares one of its own
-  and so has no implicit one: `D d;` over `using B::B;`, `B(int = 4)` and `D(double)`, and over `B()`, is refused, `no
-  matching constructor for initialization of 'D'`, where clang++ calls the inherited one (found by 1.6.65's broken copy
-  KA15, which counted it and was caught by nothing). THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES (found by
-  1.6.65's broken copies KA16, KA19 and KA25): the test of a constructor of the class's own where it declared one, the
-  library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that the
-  record drops -- `defpart_copydef.cpp` is refused over the last copy too.
+  THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES (found by 1.6.65's broken copies KA16, KA19 and KA25): the
+  test of a constructor of the class's own where it declared one, the library's guard of an inherited constructor that a
+  part deletes, and a defaulted constructor among those that the record drops -- `defpart_copydef.cpp` is refused over
+  the last copy too.
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   THAT THE RUN DID NOT RUN IS DESUGARED STILL: a header of the program's own whose guard the file defined first,
   `#define G_H` before `#include "g.h"`, is LLVM's `invalid redefinition of function 'gf'` where the file defines the
@@ -18183,35 +18224,35 @@ Declarations topic of the C++ reader).
   operands keeps the plain words (`ccl_spell_operand/2`).
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.26 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
-  1.6.61 C++'s sites and casts of a class's value): a typedef or an alias that a C++ BLOCK declares is spelled as its
-  target, `'int *'` for clang++'s `'IP' (aka 'int *')`, since the desugaring resolves it, and C++'s assignment to a
-  place of a typedef's type names the place's target, `assigning to 'int *'` for clang++'s `'IP' (aka 'int *')`; a
-  functional cast of a typedef, `I(f())`, names its target alone, `'int'` for `'I' (aka 'int')`, and a cast through a
-  class's typedef, a scoped one, a `decltype` and a `typename` names its target alone, `'double'` for `'D' (aka
-  'double')` (the driver gate holds one, 1.6.27). A class named with its scope is spelled by its own: `::M(f())` is
-  `'M'`, where clang++ refuses `::M` as `no member named 'M' in the global namespace`, and a nested class named bare in
-  its class `'O::N'` for clang++'s `'N'`.
+  1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a class's
+  typedef, a namespace's and a decltype, and a class named with its scope): a typedef or an alias that a C++ BLOCK
+  declares is spelled as its target, `'int *'` for clang++'s `'IP' (aka 'int *')`, since the desugaring resolves it, and
+  C++'s assignment to a place of a typedef's type names the place's target, `assigning to 'int *'` for clang++'s `'IP'
+  (aka 'int *')`, and so are a functional and a C-style cast through a block's typedef, `I(s)` and `(L)s`, `'int'` for
+  `'I' (aka 'int')`; a cast through `typename C::D` names `'C::D' (aka 'double')`, where clang++ writes `'typename C::D'
+  (aka 'double')`: the reader keeps no `typename`. THE C++ GATE'S LOOP OF 1.6.66 HOLDS A REFUSAL'S WORDS AS A PART OF
+  ITS LINE (found by 1.6.66's broken copy LA25, which no test caught): a class named by its own name given an `(aka
+  ...)` of that name, `no matching conversion for static_cast from 'S' to 'M' (aka 'M')`, passes it, since the words end
+  at the class's name.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a built-in operator over a
   plain struct, `*` over an integer, `->` over no pointer and a condition over a plain struct are clang++'s words since
   1.6.22 (`cpp_builtin_op_words/4`, `cpp_cond_bool/2`, the topic of C++'s operators), and a cast of a floating value to
   a pointer and back since 1.6.26 (the lowering's topic of a record for another type); a library's body keeps the terms
   its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads' topic):
-  a void pointer for a pointer to a function, and a function's pointer that drops its `noexcept`, are not asked; a
-  member function's argument is asked of the class's own members of the name, not of a base's that the class does not
-  declare again, nor of a member template; a nested class's name is shortened by the class whose member the call stands
-  in alone, so a class two levels in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program
-  wrote it so. The list of a C text's functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture
-  holds: each gate's build is a process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by
-  1.6.64's broken copies JB36, JB44, JB46 and JB47): where the call found its member, the tests of a library class and
-  of a member template, the test that no member of the class's own of the name takes the call, and the found member's
-  own parameters for the class's first member of the name -- 1.6.53's choice already leaves out a member that an
-  argument misfits, so the found member fits wherever another does. A written `(void *)0` in the program's C++ is taken
-  as `NULL` is, where clang++ says `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`: the
-  compiler's `<stddef.h>` gives C++'s `NULL` as `((void *)0)`, where clang's gives `__null`, an integer. A block's
-  `typedef U *P;` of a name that nothing declares is the reader's syntax error, where clang++ says `unknown type name
-  'U'`, and a template argument `B<x *>` over an object the reader's syntax error, where clang++ says `expected
-  expression`.
+  a member function's argument of a pointer to a function is asked by 1.6.64's words alone (`cpp_arg_misfit_word/3` asks
+  no rule of 1.6.66); a nested class's name is shortened by the class whose member the call stands in alone, so a class
+  two levels in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so. The list of
+  a C text's functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture holds: each gate's build
+  is a process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by 1.6.64's broken copies JB36,
+  JB44, JB46 and JB47): where the call found its member, the tests of a library class and of a member template, the test
+  that no member of the class's own of the name takes the call, and the found member's own parameters for the class's
+  first member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member
+  fits wherever another does. A written `(void *)0` in the program's C++ is taken as `NULL` is, where clang++ says
+  `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`: the compiler's `<stddef.h>` gives
+  C++'s `NULL` as `((void *)0)`, where clang's gives `__null`, an integer. A block's `typedef U *P;` of a name that
+  nothing declares is the reader's syntax error, where clang++ says `unknown type name 'U'`, and a template argument
+  `B<x *>` over an object the reader's syntax error, where clang++ says `expected expression`.
 - C++: A LAMBDA THAT CAPTURED NO `this`, WHAT 1.6.29 LEAVES (the lambdas' topic): a generic lambda's refusal is `not
   lowered yet: auto_result(...)`, the deduction's; and a lambda made in another lambda is not asked, its member's use
   the words of before.
