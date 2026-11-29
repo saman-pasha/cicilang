@@ -380,6 +380,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.61 | Two overloads of one rank, the objects of an incomplete type, and a typedef's name in C++'s words | two of the program's overloads whose arithmetic conversions of an argument are of one rank are ambiguous, where the first declared won; an object, a parameter, a result, sizeof and new of an incomplete type are clang's words in C and in C++, where each was not lowered yet, a global's, a parameter's and a result's at no line; C++'s site and cast words name a typedef with its (aka ...) (lowering 227) |
 | 1.6.62 | Value-initialization and list-initialization apart, an aggregate's reference member, a union's and a virtual base's default constructor, and a class's constexpr member | the reader writes `T{}` and `new T{args}` apart from `T()` and `new T(args)` (reader 224); a parenthesized `T()` value-initializes, a braced list that gives a reference member no item, a union's and an indirect virtual base's default constructor that is not there, and a class's constexpr member with no initializer are clang++'s words, where each built; a braced new takes an initializer-list constructor first (lowering 228) |
 | 1.6.63 | A type name that nothing declares wherever the program writes a type, and the names of a member defined out of its class | a type name that nothing declares is clang++'s words behind a pointer, a reference, a signature, a member, a typedef, a cast, a new-expression, a template's argument, a scope and a lambda's parameter, where each built or was the reader's syntax error (reader 225); a member defined out of its class takes its result, its parameters and its body in the class's names, where its nested class and alias were refused (lowering 229) |
+| 1.6.64 | C++'s own pointer conversions, a member function's argument by its type, and a name that names no type where only a type can stand | a void pointer for another and a pointer that drops a qualifier are clang++'s words at each site of the program's C++, an aggregate's braced member among them, where they built, a C file built as C++ and a macro file's C text keeping C's rule; a qualification conversion at a nested level builds, which 1.6.28 refused; a member function's argument that its parameter does not take by its type is clang++'s words; an object's name where only a type can stand is clang++'s `unknown type name`, and a block's alias is asked (reader 226, lowering 230) |
 
 ## M5 — the C++ mode
 
@@ -28411,3 +28412,128 @@ toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
   widened, one in), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.63, the reader 225 and the lowering 229.
+
+## 1.6.64 — C++'s own pointer conversions, a member function's argument by its type, and a name that names no type where only a type can stand
+
+**1.6.64: at the user's word "Next", after "Do each time over 10 related tasks from not done list": Not done's record of
+1.6.28 (a void pointer for another and a pointer that drops a qualifier build in C++), as 1.6.63 widened it with a
+member function's call of another pointer type and a class's value for a member's pointer parameter -- 37 forms that
+clang++ refuses and that built or had other words, and one valid program that 1.6.28 refused; and what 1.6.63's broken
+copy JA6 found, nine forms of a name that names no type where only a type can stand. cocolog's master is 3.78.22
+(5105f74) still. The chain did not run; the nets did (below).**
+
+1. A VOID POINTER FOR ANOTHER AND A POINTER THAT DROPS A QUALIFIER ARE REFUSED IN THE PROGRAM'S C++ ([conv.ptr]/2,
+   [conv.qual]; `cpp_strict_misfit/3` in `cpp_int_ptr_words/4`, in a second clause of `cpp_type_misfit_pair/2` and in
+   `cpp_arg_misfit_word/3`): `int *p = malloc(4);`, `int *p = v;`, `p = v`, `s.m = v`, `return v;`, a constructor's
+   `m(v)`, `f(v)` and `o.g(v)` over a `void *`, and `int *p = &c;`, `p = &c`, `return q;`, `m(q)`, `f(&c)` and `o.g(&c)`
+   over a `const int` -- a `volatile int`'s, a `const char *` for a `char *` and a `const int *` for a `void *` too --
+   are clang++'s words of each site: `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`,
+   `assigning to 'int *' from incompatible type 'void *'`, `assigning to 'int *' from 'const int *' discards
+   qualifiers`, `cannot initialize return object of type ...`, `cannot initialize a member subobject of type ...`, `no
+   matching function for call to 'f'` and `cannot initialize a parameter of type ...`. Each built. A string literal for
+   a `char *` is clang++'s warning alone, and builds, and a null pointer constant `(void *)0` is no void pointer
+   (`cpp_void_null/1`, `cpp_zero_literal/1`): the compiler's `<stddef.h>` gives C++'s `NULL` so, and `__null` is read
+   so. At a nested level, `q = &p` of a `const int **` over an `int *` is `... discards qualifiers in nested pointer
+   types` (`cpp_similar_pointees/2`), where it had the words of a pointer of another type.
+2. A C FILE BUILT AS C++ AND A MACRO FILE'S C TEXT KEEP C'S RULE (`cpp_cxx_strict/0`): cicilang++ over NAME.c, as the
+   gates build ccllib's programs and C's fixtures (`cpp_c_built_as_cpp/0`, the file's own language); a C text's
+   functions, whose names the reader notes as it reads the text in C++ (`ccl_ctext_note_fns/1`, `'$ccl_ctext_fns'`, made
+   afresh at a file's read) and whose bodies give malloc's result to a typed pointer (`cpp_ctext_fn_now/0`); and a call
+   of one (`cpp_callee_rule/2` in `cpp_no_overload_fits/2`): `visit<show>(*v)` over a const variant hands the variant's
+   address to the text's function. Seven ccllib programs built as `.cpp` files print their lines; `unique_ptr.c` as a
+   `.cpp` is refused at its own `own point *s = malloc(sizeof *s);`, C++'s rule for C written in a C++ file.
+3. A QUALIFICATION CONVERSION FITS ([conv.qual]/3; `cpp_qual_conv/2`, `cpp_qual_walk/4`, `cpp_level_cv/2` in
+   `cpp_pointees_misfit/2`): `const int *const *cpp = pp;` over `int **pp`, and `const char *const *` of a `char **`,
+   were refused since 1.6.28, `cannot initialize a variable of type 'const int *const *' with an lvalue of type 'int
+   **'`, which clang++ takes. From the second level on the target holds each of the source's qualifiers, and where a
+   level's differ, the target is const at every level before it: `const int **` of an `int **` and `int *const *` of a
+   `const int **` stay refused.
+4. AN AGGREGATE'S BRACED POINTER MEMBER OF ANOTHER POINTER ([dcl.init.aggr]/4.2; `cpp_agg_ptr_fault/3`,
+   `cpp_agg_ptr_walk/3`, `cpp_item_ptr_misfit/3` under `cpp_default_ctor_fault/3`): `S s = { &l };` of `struct S { int
+   *m; }` over a long, `S s = { v };` over a void pointer, and a nested list's member, `T t = { { &l }, 1 };`, are
+   `cannot initialize a member subobject of type 'int *' with an rvalue of type 'long *'`; each built.
+5. A MEMBER FUNCTION'S ARGUMENT THAT ITS PARAMETER DOES NOT TAKE BY ITS TYPE ([over.match.viable]/4,
+   [dcl.init.general]/16.6; `cpp_member_type_misfit/5`, `cpp_member_ptr_check/4` at the four roads that find a member, a
+   fallback after the object's, the pointer's and the member's own road, `cpp_member_misfit/5`'s qualified call,
+   `cpp_arg_misfit_words/3`, `cpp_count_takes/3`): of the one member of the name, the argument's words -- `g(n)` of
+   `g(int *)` over a `struct N`, through an object, through a pointer, bare in a member, qualified, in a nested class's
+   holder and in a member defined out of the class, `no viable conversion from 'N' to 'int *'`, where it was `use of
+   undeclared identifier 'g'`, `not lowered yet: no_member(g, O)` or `not lowered yet: argument_mismatch`; `g(&l)` over
+   a long `cannot initialize a parameter of type 'int *' with an rvalue of type 'long *'`, which built --; of several
+   that none takes, `no matching member function for call to 'g'` with an object at hand, `no matching function for call
+   to 'g'` with none. A nested class of the class that the call stands in is named by its own name, `N` where the
+   spelling is `O::N` (`cpp_ctx_short/2`). WHERE THE CALL FOUND ITS MEMBER, that member is asked by its own parameters
+   (`cpp_found_type_misfit/6` under `cpp_member_ptr_check/5`), and the call is refused only where no member of the
+   class's own of the name takes it: a base's overload that a using-declaration brings in, and an own overload that fits
+   beside one that does not, are taken; the step's first form asked the class's own list alone. Where the call found
+   none, one member of another count is its count's words, `too many arguments to function call, expected single
+   argument 'p', have 2 arguments`, where it was `no_member(g, O)`.
+6. WHERE ONLY A TYPE CAN STAND, A NAME THAT NAMES NO TYPE IS NONE (reader 226; `ccl_cpp_unknown_type//2` by its site,
+   `type` or `either`; `cpp_names_no_type/1` asks no local): after `new`, in a named cast and on an alias's right side,
+   an object's, a local's, a function's or a member's name -- `new x`, `static_cast<x>(2)`, `using A = x;`, `new f`,
+   `static_cast<m>(2)` -- is clang++'s `unknown type name 'x'`, where it was the reader's syntax error: 1.6.63's reader
+   took there only a name that nothing declared (its broken copy JA6, which drops the test of a declared name, was
+   caught by no fixture, and its probe found clang++'s words where the test was not). The desugaring's test of a local
+   in `cpp_names_no_type/1` is out: 1.6.63's copy JA24, which drops it, was caught by no fixture, since a block's
+   typedef is put in place before the walk and the reader takes no local's name for a declaration's type, and where only
+   a type can stand it was wrong. A template argument, where an expression may stand, takes no object's name still. A
+   BLOCK'S TYPEDEF AND ALIAS ARE ASKED (`cpp_stmts/3`'s typedef): `using A = U;` in a block was substituted into the
+   statements after it unasked, and built where nothing named A.
+7. A MEMBER TEMPLATE OF THE NAME IS ANOTHER CANDIDATE where an argument misfits each plain member
+   ([over.match.viable]/3; `cpp_viable_mcands/6`, `cpp_mt_named/2`): `o.g(&l)` over a `long` of `template <class T> int
+   g(T *)` beside `int g(int *)` called the second with the long's address and printed 102, where clang++ deduces the
+   template and prints 2; found by the step's kept fixture, and as old as 1.6.53's rule, which left a misfit member out
+   only where another plain member or an ellipsis member was left.
+
+The C++ gate's loop of the 40 refusals, `test/cpp/ptrconv_*.cpp`, and its loop of the nine of item 6,
+`test/cpp/unknownname_obj*.cpp`, `unknownname_local*.cpp`, `unknownname_fnnew.cpp`, `unknownname_memberscast.cpp` and
+`unknownname_blockalias.cpp`, each at clang++'s line; `test/cpp/run/ptrconvkept.cpp`, what the rules keep,
+`ctextcpp.cpp`, a macro file's C text in a C++ program, and `typeonlykept.cpp`, the types that item 6 keeps, run as
+clang++'s and as their expects.
+
+THE PROBES. 67 forms against clang++ 23 and against 1.6.63's tree; each gives clang++'s first error and its line, or
+that it builds. Not done keeps what they found beside the step and it does not do: a void pointer for a pointer to a
+function, a written `(void *)0` (taken as `NULL` is), a base's member that the class does not declare again, a member
+template, a class two levels in, a block's `typedef U *P;` (the reader's syntax error) and a template argument `B<x *>`
+over an object (clang++'s `expected expression`).
+
+THE NETS. Over the copy, one gate at a time over a fresh HOME: the flow gate GREEN in 1095 s (0 findings, beside the
+broken copies of 1.6.63), the C++ gate GREEN in 1273 s (1558 ok, 0 FAIL), the reader gate GREEN in 4 s (174 ok), the
+compile gate GREEN in 30 s (489 ok), the driver gate RED in 250 s (219 ok, 1 FAIL), the library read GREEN in 180 s (24
+ok) and the ccllib gate GREEN in 1140 s (625 ok: 36 programs in three runs, 189 refused, 21 alone). The driver gate's
+failure was 1.6.24's body `p = NULL;`, which built and was refused: the compiler's `<stddef.h>` gives C++'s `NULL` as
+`((void *)0)`, which the rule took for a void pointer (item 1's null pointer constant, the mend). The mend takes
+programs that the rule refused and refuses none more; after it, the flow gate GREEN in 468 s (0 findings) and the driver
+gate GREEN in 269 s (220 ok). After the mends that the broken copies' first round asked for -- the found member asked by
+its own parameters, a member's count words, and item 7 --, the flow gate GREEN in 443 s (0 findings), the C++ gate GREEN
+in 1277 s (1561 ok, 0 FAIL) and the driver gate GREEN in 257 s (220 ok). The reader, compile, library and ccllib gates
+did not run again after the first round: the later mends change the desugaring of C++'s member calls and of a null
+pointer constant alone.
+
+THE BROKEN COPIES. 46 copies of the step's rules, each one edit of the copy (`broken64.py`), asked the C++ gate's two
+loops of 1.6.64, 14 run fixtures and two C files built as C++ (`judge64.sh`): 42 caught. The first round, over the
+step's first form, left JB21, JB33 and JB37 not caught, a qualified call of two members that a class's value misfits, a
+qualification conversion of another base type and a member of another count, and three fixtures hold them now
+(`ptrconv_msqualrec.cpp`, `ptrconv_cqbase.cpp`, `ptrconv_mscount.cpp`); its kept fixture's member template found item 7.
+Four are not caught: JB36 and JB44, the tests of a library class and of a member template where the call found its
+member, JB46, the test that no member of the class's own takes the call, and JB47, the found member's own parameters for
+the class's first member of the name. 1.6.53's choice already leaves out a member that an argument misfits, so the found
+member fits wherever another does; Not done keeps them. Over the work tree after the port: the toolchain check strict
+GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_expr.pl` (`cpp_int_ptr_words/4`, `cpp_int_ptr_term/7`, `cpp_similar_pointees/2`,
+  `cpp_type_misfit_pair/2`, `cpp_no_overload_fits/2`, `cpp_callee_rule/2`, `cpp_ctext_name/1`, `cpp_pointees_misfit/2`,
+  `cpp_qual_conv/2`, `cpp_qual_walk/4`, `cpp_level_cv/2`, `cpp_strict_misfit/3`, `cpp_cxx_strict/0`,
+  `cpp_c_built_as_cpp/0`, `cpp_ctext_fn_now/0`, `cpp_void_null/1`, `cpp_zero_literal/1`, `cpp_call/4`'s member roads,
+  `cpp_member_misfit/5`, `cpp_count_takes/3`, `cpp_member_ptr_check/5`, `cpp_found_type_misfit/6`,
+  `cpp_member_type_misfit/5`, `cpp_arg_misfit_words/3`, `cpp_arg_misfit_word/3`, `cpp_ctx_short/2`);
+  `library/ccl_cpp_overload.pl` (`cpp_viable_mcands/6`, `cpp_mt_named/2`); `library/ccl_cpp.pl`
+  (`cpp_default_ctor_fault/3`, `cpp_agg_ptr_fault/3`, `cpp_agg_ptr_walk/3`, `cpp_item_ptr_misfit/3`,
+  `cpp_names_no_type/1`); `library/ccl_cpp_stmt.pl` (`cpp_stmts/3`'s typedef); `library/ccl_syntax.pl`
+  (`ccl_ctext_nx/3`, `ccl_ctext_note_fns/1`, `ccl_cpp_unknown_type//2` and its callers, the reader 226);
+  `library/ccl_include.pl` (`ccl_read_file/3`); `library/ccl_driver.pl` (the words of a qualifier dropped);
+  `library/ccl_ir.pl` (the lowering 230); the fixtures above; `test/cpp.sh` (the loop of 1.6.64); the module's version.
+- RULES.md (four rules in the lowering's, the overloads' and the C reader's topics, three edited and one new; Not done:
+  one record out, one in), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.64, the reader 226 and the lowering 230.

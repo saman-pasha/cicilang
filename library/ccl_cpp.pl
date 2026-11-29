@@ -290,6 +290,7 @@ cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, R, K, Cls),
 %% `Z z{1}' over `struct Z { int a; Y y; }', a nested aggregate's member from its empty list, are clang++'s `reference member
 %% of type 'int &' uninitialized', the type as it names it. Each built, the reference's slot zero
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ref_fault(T0, Items, W).
+cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ptr_fault(T0, Items, W).   % ... and its pointer member's item of another pointer (1.6.64), below
 %% the class of an object of type T0, or of its array's element: a registered class, or a plain struct by its members
 cpp_object_class(T0, R, K, Cls) :- nonvar(T0), catch(once(ccl_resolve_type(T0, R)), _, fail), R \= ref(_, _), R \= rref(_, _), R \= ptr(_, _), R \= fn(_, _, _),
     ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail), K = array ; E = R, K = object ),
@@ -345,6 +346,20 @@ cpp_agg_ref_walk([member(MT, N, _)|Ds], Defs, Vs0, W) :- atom(N), \+ sub_atom(N,
     ;   catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) -> ir_type_aka(MT, A), W = ref_member_uninit(A)
     ;   cpp_agg_ref_fault(MT, [], W) -> true
     ;   cpp_agg_ref_walk(Ds, Defs, [], W) ).
+%% A BRACED LIST'S ITEM FOR A POINTER MEMBER, OF ANOTHER POINTER (1.6.64; [dcl.init.aggr]/4.2, [conv.ptr], [conv.qual]): an
+%% aggregate's member is copy-initialized from its item, so `S s = { &l };' of `struct S { int *m; }' over a long, and `S s =
+%% { v };' over a void pointer in the program's C++, are clang++'s `cannot initialize a member subobject of type 'int *' with an
+%% rvalue of type 'long *''; each built. An item of its own braces is its member's list; a designator stops the walk
+cpp_agg_ptr_fault(T0, Items, W) :- \+ ( member(item(Ds, _), Items), Ds \== [], Ds \== none ), cpp_object_class(T0, _, object, Cls), cpp_agg_parts(Cls, Data, _),
+    findall(V, member(item(_, V), Items), Vs), cpp_agg_ptr_walk(Data, Vs, W), !.
+cpp_agg_ptr_walk([member(MT, N, _)|Ds], [V|Vs], W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'),
+    (   V = init(Sub) -> ( cpp_agg_ptr_fault(MT, Sub, W) -> true ; cpp_agg_ptr_walk(Ds, Vs, W) )
+    ;   cpp_item_ptr_misfit(MT, V, W) -> true
+    ;   cpp_agg_ptr_walk(Ds, Vs, W) ).
+cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- V \= str(_), \+ cpp_void_null(V), catch(once(ccl_resolve_type(MT, ptr(_, P0))), _, fail),
+    catch(cpp_arg_type(V, TB0), _, fail), TB0 \== unknown, ccl_unref(TB0, TB), catch(once(ccl_resolve_type(TB, RB)), _, fail), ( RB = ptr(_, B0) ; RB = arr(_, B0) ),
+    ccl_resolve_type(P0, P), ccl_resolve_type(B0, B), ( cpp_pointees_misfit(P, B) -> true ; cpp_strict_misfit(P, B, _) ),
+    ir_type_aka(MT, SA), ir_type_aka(TB, SB), ( cpp_lvalue(V) -> Cat = lvalue ; Cat = rvalue ).
 %% C++: A TYPE NAME THAT NOTHING DECLARES, WHEREVER THE PROGRAM WRITES A TYPE (1.6.63; [dcl.type.simple]/2, [basic.lookup]/1,
 %% [namespace.qual]/1, [temp.arg]/1): behind a pointer, a reference or an array, in a function's signature, a class's member, a
 %% typedef or an alias, a cast, a new-expression and a lambda's parameter, as the program wrote it -- `U *p = 0;', `int f(U *p)',
@@ -381,7 +396,7 @@ cpp_targ_unknown(id(N), Ex, N) :- atom(N), \+ memberchk(N, Ex), cpp_names_nothin
 cpp_targ_unknown(T, Ex, N) :- compound(T), cpp_type_unknown_(T, Ex, unknown_type(N)), !.
 %% a name that names no type, and no object, enumerator or namespace either
 cpp_names_nothing(N) :- cpp_names_no_type(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_enum_value(N, _), _, fail), \+ ( catch('$cpp_ns_names'(NsL), _, fail), memberchk(N, NsL) ), N \== std.
-cpp_names_no_type(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), \+ cpp_local(N), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
+cpp_names_no_type(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
     \+ catch(ccl_tag(N, _), _, fail), \+ ir_cpp_class_spelled(N), \+ catch('$cpp_ctype'(_, N, _), _, fail), \+ catch(cpp_template(N, _, _), _, fail),
     \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_ns_libname'(N, _), _, fail), \+ cpp_resolves_as(N).
 %% a name that the desugaring's own resolution makes a type of, here: an alias of a library's namespace, `fs::path' over

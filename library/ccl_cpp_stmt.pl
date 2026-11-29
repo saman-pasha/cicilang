@@ -635,6 +635,7 @@ cpp_stmts(_, [], []).
 %% own parameter is free: `__libcpp_is_trivially_relocatable<_ValueType>' was then keyed by the unresolved NAME.
 %% Substituted away, the name is gone and every later use is the concrete type this instance resolved it to.
 cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
+    ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
     cpp_block_typedefs(Vs1, B), ( B == [] -> Ss1 = Ss ; cpp_subst(Ss, B, Ss1) ),
     cpp_scoped_typedefs(Vs1, cpp_stmts(Ctx, Ss1, Ts)).

@@ -2814,12 +2814,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   over `namespace fs = std::filesystem;`, is resolved after the walk of its items, and `::std::__decay_t<...>` begins
   with the global scope's mark, no name -- the step's first form refused 32 programs of the C++ gate by them, the ranges
   views among them, whose library casts the program's code instantiates. The program's code alone. The reader takes an
-  unknown name where only a type can stand (`ccl_cpp_unknown_type//1`): after `new`, in a named cast's `<...>`, on an
+  unknown name where only a type can stand (`ccl_cpp_unknown_type//2`): after `new`, in a named cast's `<...>`, on an
   alias's right side, as a template argument that no expression reads, and a block's `name & name =`
   (`ccl_ref_decl_ahead/2`). `test/cpp/unknownname_*.cpp`, the C++ gate's loop of 1.6.63, and
   `test/cpp/run/typeskept2.cpp`, the names that the rule keeps: class aliases and nested classes behind pointers, a
   namespace's types through `using namespace`, classes declared and not defined, a template's parameters, library types,
-  a constant and an enumerator as template arguments. (1.6.63)
+  a constant and an enumerator as template arguments. WHERE ONLY A TYPE CAN STAND, A NAME THAT NAMES NO TYPE IS NONE
+  (1.6.64, reader 226; the reader's site `type`; `cpp_names_no_type/1` asks no local, which a declaration's type never
+  names): after `new`, in a named cast and on an alias's right side, an object's, a local's, a function's or a member's
+  name -- `new x`, `static_cast<x>(2)`, `using A = x;` -- is clang++'s `unknown type name 'x'`, where it was the
+  reader's syntax error; a template argument, where an expression may stand, takes no object's name. A BLOCK'S TYPEDEF
+  AND ALIAS ARE ASKED (`cpp_stmts/3`'s typedef): `using A = U;` in a block was substituted away unasked, and built where
+  nothing named A. `test/cpp/unknownname_obj*.cpp`, `unknownname_local*.cpp`, `unknownname_fnnew.cpp`,
+  `unknownname_memberscast.cpp` and `unknownname_blockalias.cpp`, the C++ gate's second loop of 1.6.64, and
+  `test/cpp/run/typeonlykept.cpp`. (1.6.63, 1.6.64)
 - AN OBJECT OF AN INCOMPLETE TYPE -- A CLASS OR A TAG THAT THE PROGRAM DECLARES AND DOES NOT DEFINE -- IS CLANG'S WORDS
   AT ITS DECLARATION'S LINE (1.6.60 of C++'s variables, 1.6.61; C17 6.7/7, 6.9.1/3, 6.9.2/3, 6.5.3.4/1; [basic.def]/5,
   [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type, which no alias
@@ -7716,7 +7724,10 @@ is in `test/cpp/run/`.
   tied with an ellipsis's, whose extra arguments score 0, and the first declared won: `f(a)` of `f(double &)` beside
   `f(...)` over an `int a`, `f(0)` of `f(int &)` and `f(5)` of `f(int *)` beside it, `f(0)` of `f(int &)` beside
   `f(long)`, and `s.m(a)` of `m(double &)` beside `m(...)`, which 1.6.51's rule refused. Where each candidate misfits,
-  the set is as it was, for the refusals' words. The program's code alone; the driver gate's two checks. (1.6.53)
+  the set is as it was, for the refusals' words. The program's code alone; the driver gate's two checks. A MEMBER
+  TEMPLATE OF THE NAME IS ANOTHER CANDIDATE (1.6.64; `cpp_mt_named/2`): `o.g(&l)` over a `long` of `template <class T>
+  int g(T *)` beside `int g(int *)` called the second with the long's address, where clang++ deduces the template; found
+  by 1.6.64's `test/cpp/run/ptrconvkept.cpp`. (1.6.53, 1.6.64)
 - **AN OVERLOAD WHOSE ARGUMENTS PAST THE CALL'S ARE ALL DEFAULTS IS ONE OF THE EXACT OVERLOADS, AND TWO OVERLOADS THAT
   DIFFER ONLY BY A VALUE AND A CONST REFERENCE OF ONE TYPE RANK ALIKE** (1.6.56; [over.match.viable]/2.3,
   [over.ics.rank]/3.2.3, /3.2.6, [over.ics.ref]/2; `cpp_exact_count/4` in `cpp_fn_exact/4`; `cpp_twin_ambiguous/4`,
@@ -8119,6 +8130,24 @@ is in `test/cpp/run/`.
   alike: a class's static member and a namespace's function of the name stay theirs, and a closure's capture of the
   local stands beside `::k`. The driver gate's twenty-four bodies against clang++ 23; `test/cpp/run/castcalls.cpp` holds
   the counts, the defaults and the ellipses that C++ takes. (0.302, 1.6.26, 1.6.27, 1.6.28, 1.6.34)
+- A MEMBER FUNCTION'S ARGUMENT THAT ITS PARAMETER DOES NOT TAKE BY ITS TYPE (1.6.64; [over.match.viable]/4,
+  [dcl.init.general]/16.6; `cpp_found_type_misfit/6` under `cpp_member_ptr_check/5` where the call found its member,
+  `cpp_member_type_misfit/5` where it found none, `cpp_arg_misfit_words/3`, and `cpp_member_misfit/5`'s qualified call):
+  of the one member of the name, the argument's own words, as clang++ converts it -- `no viable conversion from 'N' to
+  'int *'` for a class's value with no conversion, `cannot initialize a parameter of type 'int *' with an rvalue of type
+  'long *'` for a pointer of another type, a void pointer or one that drops a qualifier --, and of several, none of
+  which takes the call, `no matching member function for call to 'g'` where an object is at hand and `no matching
+  function for call to 'g'` where none is, a static member function's own call and a static's qualified call from
+  outside its class. Through an object, a pointer and `this`, a member's own call and a static's qualified call, in the
+  class and in a member defined out of it; a nested class of the class whose member the call stands in by its own name,
+  `N` where the spelling is `O::N` (`cpp_ctx_short/2`). Where the call found its member, that member is asked by its own
+  parameters, and the call is refused only where no member of the class's own of the name takes it: a base's overload
+  that a using-declaration brings in, and an own overload that fits beside one that does not, are taken. Where it found
+  none, one member of another count is its count's words, `too many arguments to function call, expected single argument
+  'p', have 2 arguments`. They were `use of undeclared identifier 'g'`, `not lowered yet: no_member(g, O)` and `not
+  lowered yet: argument_mismatch`, and a pointer of another type built over its bits. The program's code alone, over the
+  class's own members of the name and no member template. `test/cpp/ptrconv_tn*.cpp`, `ptrconv_ta*.cpp` and
+  `ptrconv_ms*.cpp`, `test/cpp/run/ptrconvkept.cpp`. (1.6.64)
 
 ### Constness, value category and reference binding
 
@@ -14507,13 +14536,31 @@ in the first topic (The ccllib gate).
   ANOTHER TYPE AND A FLOATING VALUE FOR A POINTER (1.6.28; [conv.ptr]; `cpp_pointees_misfit/2`) are the rule's too, at
   the three sites: `cannot initialize a variable of type 'int *' with an lvalue of type 'char[4]'`, `incompatible
   pointer types assigning to 'int *' from 'char *'`, `assigning to 'int *' from incompatible type 'double'`; each built,
-  the last the lowering's `no conversion from`. A void pointee on either side, a base class's and the qualifiers fit: a
-  void pointer for another and a pointer that drops a qualifier are C's, which ccllib's programs and texts are, built as
-  C++ too (Not done). AN ENUMERATION IS AN INTEGER FOR A POINTER (1.6.29): `E e = &x;`, `e = &x`, `return p;` of an `E`,
-  built, and are an integer's words now. A SCALAR MEMBER'S INITIALIZER IS AN INITIALIZATION (1.6.29;
-  [class.base.init]/7; the mark `'$member_init'(E)` that the desugaring's assignment carries, `cpp_assign_int_ptr/3`):
-  `S(int a) : p(a)` is clang++'s `cannot initialize a member subobject of type 'int *' with an lvalue of type 'int'`,
-  where it had an assignment's words. The driver gate's eleven bodies, seven and fifteen. (1.6.24, 1.6.28, 1.6.29)
+  the last the lowering's `no conversion from`. A void pointee on either side, a base class's and the qualifiers fit
+  there, and so does A QUALIFICATION CONVERSION (1.6.64; [conv.qual]/3; `cpp_qual_conv/2`): from the second level on,
+  the target holds each of the source's qualifiers, and where a level's differ, the target is const at every level
+  before it -- `const int *const *cpp = pp;` over `int **pp` was refused, `cannot initialize a variable of type 'const
+  int *const *' with an lvalue of type 'int **'`. A VOID POINTER FOR ANOTHER AND A POINTER THAT DROPS A QUALIFIER ARE
+  REFUSED IN THE PROGRAM'S C++ (1.6.64; [conv.ptr]/2, [conv.qual]; `cpp_strict_misfit/3` at the three sites, in
+  `cpp_type_misfit_pair/2` and in an aggregate's braced list, `cpp_agg_ptr_fault/3`): `int *p = malloc(4);` is `cannot
+  initialize a variable of type 'int *' with an rvalue of type 'void *'`, `p = v` `assigning to 'int *' from
+  incompatible type 'void *'`, `p = &c` over a `const int` `assigning to 'int *' from 'const int *' discards
+  qualifiers`, `q = &p` of a `const int **` over an `int *` `... discards qualifiers in nested pointer types`, `f(v)` of
+  `int f(int *)` `no matching function for call to 'f'`, a return's object and a member's initializer their own words,
+  and `S s = { &l };` of `struct S { int *m; }` over a long, a pointer of another type, `cannot initialize a member
+  subobject of type 'int *' with an rvalue of type 'long *'`, its nested list's member too. Each built. A string literal
+  for a `char *` is clang++'s warning alone, and builds, and a null pointer constant `(void *)0`, which the compiler's
+  `<stddef.h>` gives as C++'s `NULL` and as which `__null` is read, is no void pointer (`cpp_void_null/1`). A C FILE
+  BUILT AS C++ AND A MACRO FILE'S C TEXT KEEP C'S RULE (`cpp_cxx_strict/0`): cicilang++ over NAME.c, as the gates build
+  ccllib's programs and C's fixtures (`cpp_c_built_as_cpp/0`); the functions that a C text makes
+  (`ccl_ctext_note_fns/1`, `cpp_ctext_fn_now/0`), whose bodies give malloc's result to a typed pointer; and a call of
+  one (`cpp_callee_rule/2`), `visit<show>(*v)` over a const variant handing the variant's address to the text's
+  function. `test/cpp/ptrconv_*.cpp`, `test/cpp/run/ptrconvkept.cpp` and `ctextcpp.cpp`. AN ENUMERATION IS AN INTEGER
+  FOR A POINTER (1.6.29): `E e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words now. A SCALAR
+  MEMBER'S INITIALIZER IS AN INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)` that the
+  desugaring's assignment carries, `cpp_assign_int_ptr/3`): `S(int a) : p(a)` is clang++'s `cannot initialize a member
+  subobject of type 'int *' with an lvalue of type 'int'`, where it had an assignment's words. The driver gate's eleven
+  bodies, seven and fifteen. Lowering 230. (1.6.24, 1.6.28, 1.6.29, 1.6.64)
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -18113,21 +18160,25 @@ Declarations topic of the C++ reader).
   1.6.22 (`cpp_builtin_op_words/4`, `cpp_cond_bool/2`, the topic of C++'s operators), and a cast of a floating value to
   a pointer and back since 1.6.26 (the lowering's topic of a record for another type); a library's body keeps the terms
   its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
+- C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads' topic):
+  a void pointer for a pointer to a function, and a function's pointer that drops its `noexcept`, are not asked; a
+  member function's argument is asked of the class's own members of the name, not of a base's that the class does not
+  declare again, nor of a member template; a nested class's name is shortened by the class whose member the call stands
+  in alone, so a class two levels in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program
+  wrote it so. The list of a C text's functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture
+  holds: each gate's build is a process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by
+  1.6.64's broken copies JB36, JB44, JB46 and JB47): where the call found its member, the tests of a library class and
+  of a member template, the test that no member of the class's own of the name takes the call, and the found member's
+  own parameters for the class's first member of the name -- 1.6.53's choice already leaves out a member that an
+  argument misfits, so the found member fits wherever another does. A written `(void *)0` in the program's C++ is taken
+  as `NULL` is, where clang++ says `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`: the
+  compiler's `<stddef.h>` gives C++'s `NULL` as `((void *)0)`, where clang's gives `__null`, an integer. A block's
+  `typedef U *P;` of a name that nothing declares is the reader's syntax error, where clang++ says `unknown type name
+  'U'`, and a template argument `B<x *>` over an object the reader's syntax error, where clang++ says `expected
+  expression`.
 - C++: A LAMBDA THAT CAPTURED NO `this`, WHAT 1.6.29 LEAVES (the lambdas' topic): a generic lambda's refusal is `not
   lowered yet: auto_result(...)`, the deduction's; and a lambda made in another lambda is not asked, its member's use
   the words of before.
-- C++: A VOID POINTER FOR ANOTHER AND A POINTER THAT DROPS A QUALIFIER BUILD (found at 1.6.28): `int *p = malloc(4);`,
-  `f(&cx)` of `int f(int *)` over a `const int`, where clang++ says `cannot initialize a variable of type 'int *' with
-  an rvalue of type 'void *'` and `no matching function for call to 'f'`. They are C's, and ccllib's programs, C, are
-  built as C++ too, its modules' texts among them -- 1.6.28's first form refused `visit<show>(*v)` over a const variant
-  and `shared_ptr`'s text, which gives malloc's result to a typed pointer. A rule of C++'s own would tell the program's
-  C++ from a C file built as C++. A member function's call of another pointer type builds too (found at 1.6.63): `g(&l)`
-  of `static int g(int *)` over a `long`, where clang++ says `cannot initialize a parameter of type 'int *' with an
-  rvalue of type 'long *'`, and of an overload set `no matching function for call to 'g'`. AND A CLASS'S VALUE FOR A
-  MEMBER'S PARAMETER OF NO CLASS, `g(n)` of `g(int *)` over a `struct N`, is clang++'s `no viable conversion from 'N' to
-  'int *'` where the member is the one of its name, through an object, through `this`, qualified and bare, in the class
-  or defined out of it; here it is `use of undeclared identifier 'g'`, `not lowered yet: no_member(...)` or `not lowered
-  yet: argument_mismatch` (1.6.26's `cpp_member_misfit/5` asks a count, not a class's value).
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints

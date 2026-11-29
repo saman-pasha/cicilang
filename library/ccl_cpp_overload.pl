@@ -61,13 +61,17 @@ cpp_member_va_ambiguous(_, _, _).
 %% ... AND A MEMBER THAT AN ARGUMENT MISFITS IS NO CANDIDATE WHERE AN ELLIPSIS MEMBER OF THE NAME TAKES THE CALL, or where
 %% another candidate is left (1.6.53, cpp_viable_cands/3): `s.m(a)' of `m(double &)' beside `m(...)' over an `int a' took the
 %% first, and 1.6.51's rule refused it, `no matching member function for call to 'm'', where clang++ takes the ellipsis. Where
-%% no other candidate is there, the set is as it was, for 1.6.51's words. The program's code alone
+%% no other candidate is there, the set is as it was, for 1.6.51's words. The program's code alone. A MEMBER TEMPLATE OF THE NAME
+%% IS ANOTHER CANDIDATE TOO (1.6.64): `o.g(&l)' over a `long' of `template <class T> int g(T *)' beside `int g(int *)' called
+%% the second with the long's address, where clang++ deduces the template
 cpp_viable_mcands(M, Ms, N, Cs, Args, Vs) :-
     (   nb_getval('$cpp_in_lib', no), exclude(cpp_qcand_misfits(Args), Cs, Vs0),
-        ( Vs0 \== [] -> true ; member(method(_, _, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N )
+        ( Vs0 \== [] -> true ; member(method(_, _, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N -> true ; member(template(_, _, TM), Ms), cpp_mt_named(TM, M) )
     ->  Vs = Vs0
     ;   Vs = Cs ).
 cpp_qcand_misfits(Args, _-Ps) :- catch(cpp_int_ptr_misfit(Ps, Args), _, fail).
+cpp_mt_named(method(_, _, _, M, _, _, _), M) :- !.
+cpp_mt_named(template(_, _, X), M) :- cpp_mt_named(X, M).
 %% ... AND OF THE PROGRAM'S OWN CLASS'S MEMBERS OF ONE QUALIFICATION THAT TAKE THE ARGUMENTS EXACTLY, THE BEST BY
 %% [over.ics.rank]/3.2 OR NONE (1.6.52, cpp_exact_ranked/4): `s.m(a)' beside `int m(int)' and `int m(int &)' took the first,
 %% where clang++ says `call to member function 'm' is ambiguous' (`call to 'm' is ambiguous' of a static one), and `m(const
