@@ -3032,6 +3032,7 @@ ck_c_params_text(Ps, V, T) :- findall(PT, ( member(P, Ps), ( P = param(X, _) -> 
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
 ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
+ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
 ck_c_spec_text([typedef(N)], N) :- atom(N), !.
 ck_c_spec_text([struct(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('struct ', Tag, T).
@@ -3039,6 +3040,8 @@ ck_c_spec_text([union(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('u
 ck_c_spec_text([enum(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('enum ', Tag, T).   % `enum e', as clang spells it (0.302): its words were the raw term
 ck_c_spec_text(S, T) :- ck_all_atoms(S), ck_int_spelling(S, T), !.
 ck_c_spec_text(S, T) :- ck_all_atoms(S), atomic_list_concat(S, ' ', T).
+%% a C++ block's typedef, the unit's under a name of its own (1.6.67, cpp_blktd_named/3): the name its block wrote
+ck_blktd_name(K, N) :- sub_atom(K, B, _, _, '.blktd_'), !, sub_atom(K, 0, B, _, N).
 %% AN INTEGER TYPE AS CLANG SPELLS IT (1.6.23): its canonical words whatever the order and the words written --
 %% `unsigned' is `unsigned int', `long int' `long', `short unsigned int' `unsigned short', `signed' `int', `char signed'
 %% `signed char' --, where the words were joined as written, `'unsigned **'' for clang's `'unsigned int **''

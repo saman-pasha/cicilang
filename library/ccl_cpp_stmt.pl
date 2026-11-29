@@ -638,7 +638,7 @@ cpp_stmts(_, [], []).
 cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
-    cpp_block_typedefs(Vs1, B), ( B == [] -> Ss1 = Ss ; cpp_subst(Ss, B, Ss1) ),
+    cpp_block_typedefs(Vs1, B0), cpp_blktd_named(L, B0, B), ( B == [] -> Ss1 = Ss ; cpp_td_subst(Ss, B, Ss1) ),
     cpp_scoped_typedefs(Vs1, cpp_stmts(Ctx, Ss1, Ts)).
 %% A USING-DECLARATION IN A BLOCK that names a class of a namespace whose items were indexed apart (cpp_ns_key) is that class under the short name for the
 %% statements that follow (0.121), as a block typedef is: libc++ 18's std::visit opens with `using __variant_detail::__visitation::__variant;' and calls
@@ -692,6 +692,57 @@ cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, 
 cpp_block_typedefs([], []).
 cpp_block_typedefs([var(N, T, _)|Vs], [N-T|B]) :- atom(N), !, cpp_block_typedefs(Vs, B).
 cpp_block_typedefs([_|Vs], B) :- cpp_block_typedefs(Vs, B).
+%% A BLOCK'S TYPEDEF AND ALIAS OF THE PROGRAM'S KEEP THEIR NAMES IN THE WORDS (1.6.67; [dcl.typedef]/1-2, [basic.scope.block]/1):
+%% clang++ spells a type that a block's typedef names by that name, `cannot initialize a variable of type 'IP' (aka 'int *')',
+%% where the substitution above left its target alone, `'int *''. In the program's code each such name is a typedef of the
+%% unit under a name of its own, `IP.blktd_7', made once per text, place and function as a local class is (cpp_local_key/2),
+%% and the statements after it name that typedef: the words spell it as the block wrote it (ck_blktd_name/2) and its (aka ...)
+%% by its target. A target that names what the unit cannot name -- a decltype, a local's bound, a struct defined in it -- is
+%% substituted still, and so is every typedef of a library's code. A TARGET THAT HOLDS A TEMPLATE'S INSTANCE OR A LIBRARY'S
+%% CLASS IS SUBSTITUTED TOO (cpp_blktd_held/1): an instance is found by its own name (cpp_instance_of/3), and a key in its
+%% place hid it -- `using V = std::variant<char, long, double>; std::variant_size_v<V>', `using C =
+%% std::common_type_t<...>; C(2s + 5ms)' and libc++'s `std::forward<D>' of `using D = decltype(x)' over `Wrap<S> &&'. A
+%% CLASS'S NAME IS ASKED AS A CLASS FIRST, and a file's typedef's by its own target: a library's class is registered at its
+%% first use (cpp_class/2 loads it), so `typedef std::runtime_error RE; throw RE("re");' named a tag that no class held
+%% yet, and its functional cast found no constructor, `no conversion from 'char *' to 'RE''. A tag that is no class -- the
+%% program's plain struct, a C header's -- has no constructor to lose
+cpp_blktd_named(_, B, B) :- \+ nb_getval('$cpp_in_lib', no), !.
+cpp_blktd_named(_, [], []) :- !.
+cpp_blktd_named(L, [N-T|B0], [N-X|B]) :- ( cpp_blktd_closed(T), cpp_blktd_key(L, N, T, K) -> X = base([], [typedef(K)]) ; X = T ), cpp_blktd_named(L, B0, B).
+cpp_blktd_key(L, N, T, K) :- cpp_local_key(L, LK), '$cpp_blktd'(LK-N-T1, K0), T1 == T, !, K = K0.
+cpp_blktd_key(L, N, T, K) :- ccl_gensym(blktd, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), atomic_list_concat([N, '.', G], K),
+    ccl_note_typedef(K, T), cpp_add_instance_items([typedef(L, [var(K, T, none)])]), cpp_local_key(L, LK), assertz('$cpp_blktd'(LK-N-T, K)).
+cpp_blktd_closed(T) :- ground(T), cpp_blktd_type(T).
+cpp_blktd_type(base(Q, S)) :- !, is_list(Q), forall(member(X, Q), atom(X)), is_list(S), S \== [], forall(member(X, S), cpp_blktd_spec(X)).
+cpp_blktd_type(ptr(Q, T)) :- !, is_list(Q), cpp_blktd_type(T).
+cpp_blktd_type(ref(_, T)) :- !, cpp_blktd_type(T).
+cpp_blktd_type(rref(_, T)) :- !, cpp_blktd_type(T).
+cpp_blktd_type(arr(N, T)) :- !, ( integer(N) -> true ; N = int(I), integer(I) ), cpp_blktd_type(T).
+cpp_blktd_type(fn(R, Ps, _)) :- is_list(Ps), cpp_blktd_type(R), forall(member(P, Ps), cpp_blktd_param(P)).
+cpp_blktd_param(param(T, _)) :- !, cpp_blktd_type(T).
+cpp_blktd_param(param(T, _, _)) :- !, cpp_blktd_type(T).
+cpp_blktd_param(P) :- atom(P).
+cpp_blktd_spec(X) :- atom(X), !.
+cpp_blktd_spec(typedef(X)) :- atom(X),
+    (   catch(cpp_class(X, _), _, fail) -> \+ cpp_blktd_held(X)
+    ;   catch(ccl_typedef_of(X, T), _, fail) -> \+ cpp_blktd_held(X), cpp_blktd_type(T)
+    ;   catch(ccl_tag(X, _), _, fail) ).
+cpp_blktd_held(X) :- '$cpp_inst'(X, _), !.
+cpp_blktd_held(X) :- catch(cpp_lib_class(X), _, fail), !.
+cpp_blktd_held(X) :- catch(ccl_typedef_of(X, T), _, fail), ck_sub_term(typedef(Y), T), atom(Y), Y \== X, cpp_blktd_held(Y), !.
+%% ... AND AN INNER BLOCK'S TYPEDEF OF THE NAME HIDES IT TO THAT BLOCK'S END ([basic.scope.block]/1, [basic.lookup]/1; 1.6.67):
+%% `typedef int *IP; { typedef double *IP; IP p = 3; }' gave the inner p the outer type, `'int *'', and a kept program's
+%% `IP d = 1.5;' was refused. The substitution stops at a later typedef of the name in the statements it walks -- the
+%% typedef's own types take the outer one -- and enters a statement that holds such a typedef by its parts
+cpp_td_subst([], _, []) :- !.
+cpp_td_subst([S|Ss], B, [S1|Ss1]) :- S = typedef(_, Vs), is_list(Vs), !, cpp_subst(S, B, S1), cpp_td_unbind(B, Vs, B1), ( B1 == [] -> Ss1 = Ss ; cpp_td_subst(Ss, B1, Ss1) ).
+cpp_td_subst([S|Ss], B, [S1|Ss1]) :- cpp_td_subst_part(S, B, S1), cpp_td_subst(Ss, B, Ss1).
+cpp_td_subst_part(X, B, Y) :- cpp_td_hides(X, B), !, ( is_list(X) -> cpp_td_subst(X, B, Y) ; X =.. [F|As], cpp_td_subst_parts(As, B, Bs), Y =.. [F|Bs] ).
+cpp_td_subst_part(X, B, Y) :- cpp_subst(X, B, Y).
+cpp_td_subst_parts([], _, []).
+cpp_td_subst_parts([A|As], B, [C|Cs]) :- cpp_td_subst_part(A, B, C), cpp_td_subst_parts(As, B, Cs).
+cpp_td_hides(X, B) :- compound(X), ck_sub_term(typedef(_, Vs), X), is_list(Vs), member(var(N, _, _), Vs), atom(N), memberchk(N-_, B), !.
+cpp_td_unbind(B, Vs, B1) :- findall(N-T, ( member(N-T, B), \+ memberchk(var(N, _, _), Vs) ), B1).
 %% ... NOTED FOR THE STATEMENTS OF ITS BLOCK AND TAKEN BACK AT ITS END (0.127): the note was the unit's for the rest of the walk, and
 %% every later function met `_Tp' as a known type
 cpp_scoped_typedefs(Vs, Goal) :- ccl_note_typedefs(Vs), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns),
@@ -1192,11 +1243,15 @@ cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R 
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
     ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !, cpp_init_convs_(MTs, Items, Items1).
 cpp_init_convs(_, I, I).
-cpp_init_convs_([MT|MTs], [item(D, V)|Is], [item(D, V1)|Is1]) :- !, once(cpp_init_conv(MT, V, V1)), cpp_init_convs_(MTs, Is, Is1).
+cpp_init_convs_([MT|MTs], [item(D, V)|Is], [item(D, V1)|Is1]) :- !, cpp_item_int_ptr(MT, V), once(cpp_init_conv(MT, V, V1)), cpp_init_convs_(MTs, Is, Is1).
 cpp_init_convs_(_, Is, Is).
 cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
 cpp_init_conv(MT, V, V1) :- \+ cpp_class_of_type(MT, _), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).
 cpp_init_conv(_, V, V).
+%% ... AND AN ITEM OF A POINTER FOR A SCALAR MEMBER, OR OF A SCALAR FOR A POINTER MEMBER, IS clang++'S WORDS OF A MEMBER
+%% SUBOBJECT (1.6.67; [dcl.init.aggr]/4.2, [conv.ptr]; cpp_int_ptr_check/3's site of a member's initializer): `S s{d};'
+%% over `struct S { int *m; }' and a double d was the lowering's `no viable conversion from 'double' to 'int *''
+cpp_item_int_ptr(MT, V) :- ( V \= init(_), \+ MT = ref(_, _), \+ MT = rref(_, _), \+ cpp_class_of_type(MT, _) -> cpp_int_ptr_check(member_init, MT, V) ; true ).
 %% A CAPTURELESS LAMBDA'S CONVERSION TO A POINTER TO FUNCTION is the address of its static invoker `lambda.K.fn', which
 %% its conversion function returns (cpp_lambda_'s `Conv'): a constant, so an aggregate's item that is one calls nothing
 %% at run time, and a global that holds one is constant-initialized, as clang has it (0.168)

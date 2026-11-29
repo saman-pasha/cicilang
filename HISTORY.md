@@ -383,6 +383,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.64 | C++'s own pointer conversions, a member function's argument by its type, and a name that names no type where only a type can stand | a void pointer for another and a pointer that drops a qualifier are clang++'s words at each site of the program's C++, an aggregate's braced member among them, where they built, a C file built as C++ and a macro file's C text keeping C's rule; a qualification conversion at a nested level builds, which 1.6.28 refused; a member function's argument that its parameter does not take by its type is clang++'s words; an object's name where only a type can stand is clang++'s `unknown type name`, and a block's alias is asked (reader 226, lowering 230) |
 | 1.6.65 | What the default constructors' rules leave: qualified and template names, members' default arguments, a default member initializer's line, braced lists for a parameter, elided braces, inherited constructors | a class by its qualified name or its template-id, a member's, a static's and a constructor's default argument, a braced list for a parameter, elided braces and an inherited constructor that a part deletes are clang++'s words, where each built or had others; a default member initializer's refusal is at its line (reader 227), and a construction that no constructor takes is clang++'s words (lowering 231) |
 | 1.6.66 | The casts' words as written, a cast to a base that constructs nothing, a function's pointer by its noexcept and a void pointer, a template's pointer parameter, an inherited default constructor | a class's value cast to what nothing converts it to names the target as written, a typedef, a scoped name and a decltype with their aka and another class as the program names it; a cast to a base that constructs nothing is its sub-object; a void pointer and a function, and a function with no noexcept for a pointer to one, are clang++'s refusals; a template's pointer parameter takes no misfit, a member template's call is clang++'s words; an inherited constructor that takes no argument default-constructs a class that declares its own (lowering 232) |
+| 1.6.67 | A C++ block's typedef and alias by their names, an inner block's typedef of the name, a pointer for a floating place, an aggregate's item, an object's call, a site's words in a template's instance | a block's typedef and alias of the program's are the unit's typedefs under names of their own and the words spell them as written, with their aka; an inner block's typedef of the name hides the outer one; a typedef of void and of an incomplete type is its name, in C and in C++; a block's typedef whose target holds a template's instance or a library's class is substituted still; a pointer, an array or a function for a floating place, an aggregate's item of a pointer for a scalar member and the reverse, and a local object's call that no operator() takes are clang++'s refusals; a site's words in a template's instance are the body's, at its line; the loops' words to the end of their lines (lowering 233) |
 
 ## M5 — the C++ mode
 
@@ -28735,3 +28736,140 @@ tree after the port: the toolchain check strict GREEN. No CI job ran, by the own
   narrowed, one sentence out), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.66, the reader 227 and the lowering 232.
+
+## 1.6.67 — A C++ block's typedef and alias by their names, an inner block's typedef of the name, a pointer for a floating place, an aggregate's item, an object's call, a site's words in a template's instance
+
+**1.6.67: at the user's word "Next", after "Do each time over 10 related tasks from not done list": Not done's record of
+a typedef's name in a message (1.6.14, 1.6.26, 1.6.66), what 1.6.66's broken copy LA25 found, and the faults that the
+record's probes found beside it -- 49 probes against clang++ 23 and clang 23, of which 1.6.66's tree took 44 otherwise
+than they do; the step takes 41 of them. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets
+did (below).**
+
+1. A C++ BLOCK'S TYPEDEF AND ALIAS OF THE PROGRAM'S KEEP THEIR NAMES ([dcl.typedef]/1-2, [basic.scope.block]/1;
+   `cpp_blktd_named/3`, `cpp_blktd_key/4`, `cpp_blktd_closed/1` in `cpp_stmts/3`'s typedef; `ck_blktd_name/2` in
+   `ck_c_spec_text/2` and in the casts' `cpp_written_text/2`). 0.60 substitutes a block's typedef into the statements
+   after it, since the typedef table is one per unit and libc++ declares `_ValueType` in six functions; the words then
+   named the target alone. In the program's code the name is a typedef of the unit under a name of its own,
+   `IP.blktd_7`, made once per text, place and function as a local class is, its item among the unit's: `IP p = 2.5;`
+   over `typedef int *IP;` or `using IP = int *;` is `cannot initialize a variable of type 'IP' (aka 'int *') with an
+   rvalue of type 'double'`, where it was `'int *'`, and so are an assignment, `I(s)`, `static_cast<I>(s)` and `(L)s`
+   (`cannot convert 'S' to 'I' (aka 'int') without a conversion operator`), `const IP p;` (`'const IP' (aka 'int
+   *const')`), a const place's assignment, a class's `no viable conversion from 'int' to 'SS' (aka 'S')` and a local
+   class's, a source's `with an lvalue of type 'IP' (aka 'int *')`, a chain's `'IPP' (aka 'int **')`, a lambda body's, a
+   return's source, a pointer to a function's `'F' (aka 'void (*)()')` and a function template instance's `'TP' (aka
+   'int *')`. A target whose parts the unit cannot name keeps the old road, and so does every typedef of a library's
+   code. A TARGET THAT HOLDS A TEMPLATE'S INSTANCE OR A LIBRARY'S CLASS KEEPS IT TOO (`cpp_blktd_held/1`), since an
+   instance is found by its own name (`cpp_instance_of/3`) and a key in its place hid it: the nets' first C++ gate
+   failed three run fixtures so -- `using V = std::variant<char, long, double>; std::variant_size_v<V>`
+   (`stdvariant2.cpp`, `variable_template_not_constant(variant_size_v)`), `using C =
+   std::common_type_t<std::chrono::seconds, std::chrono::milliseconds>; C(2s + 5ms)` (`stdchrono.cpp`) and `using D =
+   decltype(x);` over `Wrap<S> &&` in a function template's instance (`fwdmember.cpp`, `no_member(value, ...)`). A
+   CLASS'S NAME IS ASKED AS A CLASS FIRST (`cpp_class/2`, which loads a header's class at its first use): a probe of the
+   broken copy MA32 found `typedef std::runtime_error RE; throw RE("re");` refused, `no conversion from 'char *' to
+   'RE'`, since the class was a tag that no class held yet when the typedef was walked; a file's typedef's name is asked
+   by its own target, and a tag that is no class -- the program's plain struct, a C header's -- keeps the key, having no
+   constructor to lose.
+2. AN INNER BLOCK'S TYPEDEF OF THE NAME HIDES IT TO THAT BLOCK'S END ([basic.scope.block]/1; `cpp_td_subst/3`,
+   `cpp_td_hides/2`, `cpp_td_unbind/3`): the substitution entered every statement after the typedef, so `typedef int
+   *IP; { typedef double *IP; IP p = 3; }` gave the inner p the outer type, `'int *'`, and the kept program's `{ typedef
+   double IP; IP e = 1.25; }` was refused -- a fault older than the step, which 1.6.66's tree has too. The substitution
+   stops at a later typedef of the name and enters a statement that holds one by its parts.
+3. A TYPEDEF OF VOID AND OF AN INCOMPLETE TYPE IS ITS NAME, IN C AND IN C++ (`ir_void_typedef_words/2`, a clause of
+   `ir_incomplete_type/2`): `typedef void V; V x;` is `variable has incomplete type 'V' (aka 'void')`, at file scope and
+   in a block, and `typedef C IC; IC c;` at file scope `'IC' (aka 'C')`, where they named `'void'` and `'C'`; C's
+   `typedef struct S SS; SS s;` and `sizeof(SS)` over a struct declared only are `variable has incomplete type 'SS' (aka
+   'struct S')` and `invalid application of 'sizeof' to an incomplete type 'SS' (aka 'struct S')`, where they were `not
+   lowered yet: struct('S')` and `not lowered yet: sizeof_type(...)`.
+4. A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE ([conv.fpint], [conv.ptr]; a branch of `cpp_int_ptr_words/4`):
+   `double d = p;`, `double d = a;` over `int a[3]`, `float d = f;` and `return p;` from a function of `double` built,
+   the check's `plain pointer not consumed` after them; they are clang++'s `cannot initialize a variable of type
+   'double' with an lvalue of type 'int *'` and kin. An assignment's was refused already.
+5. AN AGGREGATE'S ITEM OF A POINTER FOR A SCALAR MEMBER, OR OF A SCALAR FOR A POINTER MEMBER, IS A MEMBER SUBOBJECT'S
+   WORDS ([dcl.init.aggr]/4.2; `cpp_item_int_ptr/2` in `cpp_init_convs_/3`): `S s{d};` over `struct S { int *m; }` was
+   the lowering's `no viable conversion from 'double' to 'int *'`, and `S s{&x};` over a `long m` and `S s = {1, l};`
+   over an `int *m` built; they are `cannot initialize a member subobject of type 'int *' with an lvalue of type 'D'
+   (aka 'double')` and kin.
+6. A LOCAL OBJECT'S CALL THAT NO `operator()` OF ITS CLASS TAKES ([over.call.object]/1; `cpp_local_object_call/2` in
+   `cpp_call/4`'s last bare clause): `f(2.5)` of a closure over `[](int *p)`, `f(&x, x)` of `[](int a, int *p)` and
+   `f(2.5)` of a class with `int operator()(int *) const` reached the lowering as a call of the object, `not lowered
+   yet: call(id(f))`; they are `no matching function for call to object of type '(lambda at FILE:3:12)'` and `'F'`. AND
+   A CLASS THAT HAS NO `operator()` IS CALLED BY NONE ([over.call.object]/1-2; `cpp_object_callable/1`,
+   `cpp_local_object_class/2`): `s(2)` over `struct S { int v; }`, and through a reference to one, is `type 'S' does not
+   provide a call operator`, where it was `not lowered yet: call(id(s))` -- the broken copy MA18's probe found it. A
+   class that converts to a pointer to a function, a member template's `operator()` and a base's are callable.
+7. A SITE'S WORDS IN A FUNCTION TEMPLATE'S INSTANCE ARE THE BODY'S, AT ITS LINE (`dr_site_word/1` in
+   `dr_inner_worded/2`, `cpp_site_refused/2` in `cpp_call/4`'s deduced road): `TP p = 2.5;` in `f<int>()`'s body was
+   `not lowered yet: instance_refused('f.int', init_mismatch(...))`, and `return a;` of `template <class T> T *g(T a)`
+   called `g(1)` that term at no line, since the deduced road refused at line 0; they are clang++'s words at the body's
+   line. The desugaring asks a site's words only in the program's code, so their line is the program's.
+8. THE C++ GATE'S LOOPS OF 1.6.66 AND 1.6.67 HOLD A REFUSAL'S WORDS TO THE END OF ITS LINE (`ccl_words_end` in
+   `test/cpp.sh`): 1.6.66's broken copy LA25, which gives a class named by its own name an `(aka ...)` of that name,
+   passed the loop, whose words were a part of the output.
+
+The C++ gate's loop of the 36 refusals, `test/cpp/blktd_*.cpp`, `blktd_arr.cpp`, an array's typedef, among them,
+`ptrfp_*.cpp`, `aggitem_*.cpp`, `objcall_*.cpp` and `tmplsite_*.cpp`, each at clang++'s line and to the end of it,
+`ptrfp_assign.cpp` among them, which 1.6.66 refused so already; `test/cpp/run/typedefkept.cpp`, what the rules keep -- a
+block's typedef and alias used as a type, in a cast, in sizeof, in new, as a template's argument beside its target, in a
+lambda's parameter and body, in a template's instances, of a local class and of a pointer to a function, an inner
+block's typedef of the name, a decltype's, a library's class's and a template instance's, a program class's functional
+cast through one, and the calls of objects through a base's `operator()`, a member template's and a generic closure's --
+built and run as clang++'s; and the driver gate's check of `test/c/tdaka_*.c`, the four C forms of item 3, against
+clang.
+
+THE PROBES. 45 C++ forms against clang++ 23 and four C forms against clang 23, and against 1.6.66's tree; each gives the
+first error and its line, or its build and run. Over 1.6.66's tree 5 were clang++'s and none clang's, over the copy 46.
+Not done keeps the three that the step does not do: the reader keeps no `typename`, so `static_cast<typename T::D>(s)`
+and `typename T::P p = 2.5;` name `'C::D' (aka 'int')` and `'int *'` for clang++'s `'typename C::D' (aka 'int')` and
+`'typename C::P' (aka 'int *')`; and a block's typedef of a class that the program declares and does not define keeps
+the old road, `variable has incomplete type 'C'` for `'IC' (aka 'C')`. Three records are new, of forms that the broken
+copies' probes met and 1.6.66's tree does alike: a file's alias of an instance as a variable template's argument, `using
+VS = std::variant<int, long>; std::variant_size_v<VS>`, `not lowered yet:
+variable_template_not_constant(variant_size_v)`; a call of an object through its conversion to a pointer to a function,
+`not lowered yet: call(id(p))`, and libc++'s `std::runtime_error` and `std::logic_error`, laid in 8 bytes where clang++
+lays 16, whose local object overruns its slot -- the program dies of SIGSEGV.
+
+THE NETS. Over the copy, one gate at a time over a fresh HOME: the flow gate GREEN in 619 s (0 findings, all of them
+`test/flow.expect`'s), the C++ gate RED in 1814 s (1645 ok, 3 FAIL: `fwdmember.cpp`, `stdchrono.cpp` and
+`stdvariant2.cpp`, item 1's targets that hold an instance), the reader gate GREEN in 6 s (174 ok), the compile gate
+GREEN in 45 s (489 ok), the driver gate GREEN in 387 s (220 ok), the library read GREEN in 266 s (24 ok) and the ccllib
+gate GREEN in 1651 s (625 ok: 36 programs in three runs, 189 refused, 21 alone). After item 1's `cpp_blktd_held/1` and
+item 3's C fixtures: the flow gate GREEN in 638 s, the three fixtures and `typedefkept.cpp` built and ran as clang++'s,
+the loop of 1.6.67 33 ok, the C++ gate GREEN in 1771 s (1648 ok, 0 FAIL) and the driver gate GREEN in 373 s (221 ok).
+After the class names asked first and the call of an object whose class has no `operator()`, with their three refusals
+and the kept fixture's new lines: the flow gate GREEN in 638 s, the C++ gate GREEN in 1792 s (1651 ok, 0 FAIL), the
+driver gate GREEN in 421 s (221 ok) and the ccllib gate GREEN in 1696 s (625 ok). The reader gate, the compile gate and
+the library read ran over the first form alone: the later changes are the C++ desugaring's of a block's typedef and of a
+local object's call, which no C and no header's read reaches.
+
+THE BROKEN COPIES. 41 copies of the step's rules, each one edit of the copy (`broken67.py`), asked the C++ gate's loops
+of 1.6.59, 1.6.64, 1.6.65, 1.6.66 and 1.6.67 and 13 run fixtures of the typedefs, the casts, the conversions and the
+default constructions, `fwdmember.cpp`, `stdvariant2.cpp` and `stdchrono.cpp` among them: 30 caught. MA0 is the control,
+its edit no change, and is not caught. A first round of 33 copies over the first form of the rules left MA8, MA18, MA21
+and MA32 not caught, and the probes of their forms found what the step then did: an array's typedef, `blktd_arr.cpp`; a
+call of an object whose class has no `operator()`, `not lowered yet` (item 6); and the block's typedef of a library's
+class whose functional cast found no constructor (item 1). Not caught over the last form: MA32 and MA33, the library
+class's test and the order of the tests, which a probe catches that builds `throw RE("re")` over `typedef
+std::runtime_error RE;` and no fixture holds -- the program that runs it dies of the layout fault of Not done; MA36, a
+conversion's test of a callable class, whose call through the conversion is Not done; and seven tests that no program
+reaches, which Not done records: MA2, the typedefs of a library's code named too, whose walk reads their targets either
+way; MA3, a key's reuse, whose loss makes a second typedef of one target; MA7 and MA34, a file typedef's and a tag's
+tests and a file typedef's target, for which no probe found a form; MA21, an instance's refusal inside another's, which
+the deduced road refuses at the inner instance (`return a;` of g called from h's body is clang++'s words at g's line,
+either way); MA37 and MA38, a base's and a member template's `operator()`, whose calls an earlier road takes. Over the
+work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_stmt.pl` (`cpp_stmts/3`'s typedef, `cpp_blktd_named/3`, `cpp_blktd_key/4`, `cpp_blktd_closed/1`,
+  `cpp_blktd_type/1`, `cpp_blktd_param/1`, `cpp_blktd_spec/1`, `cpp_blktd_held/1`, `cpp_td_subst/3`,
+  `cpp_td_subst_part/3`, `cpp_td_subst_parts/3`, `cpp_td_hides/2`, `cpp_td_unbind/3`, `cpp_init_convs_/3`,
+  `cpp_item_int_ptr/2`); `library/ccl_cpp.pl` (the table `'$cpp_blktd'/2` reset per unit); `library/ccl_cpp_expr.pl`
+  (`cpp_int_ptr_words/4`, `cpp_call/4`'s deduced road and last bare clause, `cpp_site_refused/2`,
+  `cpp_local_object_call/2`, `cpp_object_callable/1`, `cpp_local_object_class/2`, `cpp_written_text/2`);
+  `library/ccl_check.pl` (`ck_c_spec_text/2`, `ck_blktd_name/2`); `library/ccl_driver.pl` (`dr_inner_worded/2`,
+  `dr_site_word/1`, the words of `no_call_operator/1`); `library/ccl_ir.pl` (`ir_incomplete_type/2`,
+  `ir_void_typedef_words/2`, the lowering 233); the fixtures above; `test/cpp.sh` (`ccl_words_end`, the loop of 1.6.66
+  to the end of its lines, the loop of 1.6.67); `test/driver.sh` (the check of `test/c/tdaka_*.c`); the module's
+  version.
+- RULES.md (seven rules in the C++ gate's, the Classes, the Templates, the lambdas' and the lowering's topics, one new
+  and six edited; Not done: one record narrowed, four new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.67, the reader 227 and the lowering 233.

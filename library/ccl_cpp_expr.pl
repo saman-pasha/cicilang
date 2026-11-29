@@ -389,7 +389,9 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), B \= str(_), \+ cpp_void_null(B), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_strict_misfit(PA, PB, K)   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64); a string literal is clang++'s warning alone
     ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
     ;   RA = ptr(_, _), ccl_is_float(RB)   % ... AND A FLOATING VALUE (1.6.28): `p = d' was the lowering's `no conversion from 'double' to 'int *''
-    ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W) ).
+    ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W)
+    ;   ccl_is_float(RA), ( RB = ptr(_, _) ; RB = arr(_, _) ; RB = fn(_, _, _) )   % ... AND A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint], [conv.ptr]): `double d = p;' built
+    ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
 %% ... the words: an lvalue's address that would be the place's type is named, `; take the address with &', as clang++ does
 cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
 cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
@@ -1222,9 +1224,9 @@ cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targ_values(TArgs, TArgs1), cpp_targs_
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
-    (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), _), ( nb_setval('$cpp_fn_refusal', W), fail ))
+    (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), H), ( nb_setval('$cpp_fn_refusal', W), nb_setval('$cpp_fn_refusal_at', H), fail ))
     ->  cpp_fill_defaults(Name, As, As0), cpp_ref_args(Name, As0, As1), E = call(id(Name), As1)   % THE INSTANCE'S DEFAULTS FILLED (0.93, as at the explicit call above), then THE ARGUMENT PASS RUNS ON A TEMPLATE'S INSTANCE TOO (the free road's since 0.79): a class value where the instance's parameter wants another class goes through its conversion operator, and `std::__concatenate_strings(a.get_allocator(), __lhs, __rhs)' -- whose parameters are `__type_identity_t<basic_string_view<...>>' -- stored a basic_string's bytes into a string_view, which LLVM refused
-    ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> cpp_refuse(0, W0)        % a template HELD and its body refused: no plain overload stands in for it
+    ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
     ;   cpp_fn_best(F, As, Ps, D) -> cpp_free_call(F, Ps, D, As, E)                                % no template held: the plain overloads of the name, ONE overload set with them
     ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> cpp_refuse(0, no_matching_template(F)) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; W1 == argument_mismatch, nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'
@@ -1268,6 +1270,7 @@ cpp_call(_, id(F), As, E) :- !, ( cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload
     ;   cpp_libq_elsewhere(F) -> cpp_refuse(0, no_member_of_std(F))   % ... AND A NAME THAT std DECLARES NOTHING OF HERE (0.221, cpp_object_elsewhere/2)
     ;   cpp_no_overload_fits(F, As) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A FUNCTION THAT NO OVERLOAD OF FITS BY THE COUNT, OR BY AN INTEGER AND A POINTER (0.302, cpp_no_overload_fits/2)
     ;   cpp_callee_count_wrong(id(F), As, W) -> cpp_refuse_prog(W)   % ... and a local pointer to a function, or a C function, called with another count (0.302)
+    ;   cpp_local_object_call(F, W) -> cpp_refuse_prog(W)   % ... AND A LOCAL OBJECT THAT NO operator() OF ITS CLASS TAKES THE ARGUMENTS OF, OR WHOSE CLASS HAS NONE (1.6.67)
     ;   cpp_use_cdecl(F), cpp_fill_defaults(F, As, As1), cpp_ref_args(F, As1, As2), E = call(id(F), As2) ).   % a C function a header declares in C++'s words, its types resolved (0.227, cpp_use_cdecl/1)
 cpp_call(Ctx, ccast(_, R, X0), As, E) :- ( R = ref(_, T) ; R = rref(_, T) ), cpp_this_form(X0, X),   % A CALL THROUGH A CAST TO A REFERENCE CALLS THE OPERAND ([expr.static.cast]: the cast names the object, an lvalue or an xvalue; 0.93): libc++ 18's `__invoke' writes `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(__args)...)', and the callee reached the lowering as the cast itself
     (   cpp_class_of_type(T, C)
@@ -1276,6 +1279,28 @@ cpp_call(Ctx, ccast(_, R, X0), As, E) :- ( R = ref(_, T) ; R = rref(_, T) ), cpp
     ;   cpp_call(Ctx, X, As, E) ), !.
 cpp_call(Ctx, F, As, E) :- ( F = move(X0) -> true ; cpp_std_move_call(F, X0) ), !, cpp_call(Ctx, X0, As, E).   % ... AND THROUGH `std::move' THE OBJECT IT NAMES (0.206): libc++'s `basic_string::resize_and_overwrite' calls `std::move(__op)(data(), __n)', and the call of a `move' reached the lowering
 cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
+%% ... A DEDUCED INSTANCE'S REFUSAL OF A SITE'S WORDS IS SAID AT ITS LINE (1.6.67): `return a;' in `template <class T> T *g(T a)'
+%% called `g(1)' was `cannot initialize return object ...' at no line, where an instance named by its arguments, `g<int>(1)',
+%% had the line of its body's statement; a site's words come from the program's code alone (dr_site_word/1)
+cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; dr_site_word(W), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
+%% A LOCAL OBJECT'S CALL THAT NO operator() OF ITS CLASS TAKES (1.6.67; [over.call.object]/1, [over.match.viable]/4): `f(2.5)'
+%% of a closure over `[](int *p)' reached the lowering as a call of the object, `not lowered yet: call(id(f))'; clang++'s
+%% `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'' (cpp_closure_spelled/2). A class whose
+%% operator() is a template, a generic closure's, is asked by its instance; the program's code alone
+cpp_local_object_call(F, W) :- nb_getval('$cpp_in_lib', no), atom(F), cpp_local(F), cpp_local_object_class(F, C), atom(C), \+ cpp_lib_class(C),
+    ( cpp_closure_spelled(C, S0) -> S = S0 ; dr_class_spelled(C, S) ),
+    (   once(cpp_class_method(C, operator('()'), _, _, _, _)) -> W = no_matching_object_call(S)
+    ;   ( catch(cpp_class(C, _), _, fail) -> \+ cpp_object_callable(C) ; catch(ccl_tag(C, Ms), _, fail), Ms \== none ) -> W = no_call_operator(S) ), !.
+%% ... AND A CLASS THAT HAS NO operator() IS CALLED BY NONE ([over.call.object]/1-2; 1.6.67): `s(2)' over `struct S { int v; }'
+%% is clang++'s `type 'S' does not provide a call operator', where it reached the lowering as a call of the object. A class
+%% that converts to a pointer to a function (a surrogate call), a member template's and a base's operator() are callable; a
+%% plain struct, a tag that is no class, has none
+cpp_object_callable(C) :- once(cpp_class_method(C, operator('()'), _, _, _, _)), !.
+cpp_object_callable(C) :- once(cpp_class_method(C, operator(conv(_)), _, _, _, _)), !.
+cpp_object_callable(C) :- catch('$cpp_mt'(C, _, _, _), _, fail), !.
+cpp_object_callable(C) :- cpp_base_scope(C, B), cpp_object_callable(B), !.
+cpp_local_object_class(F, C) :- catch(cpp_class_of_type_of(id(F), C), _, fail), !.
+cpp_local_object_class(F, C) :- catch(ccl_type_of(id(F), T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [struct(C, Ms)]), atom(C), Ms \== none.
 %% A TEMPLATE CALLED WITH ITS ARGUMENTS GIVEN, `f<long>(a, a)', whose instance's parameter takes not its argument, is
 %% clang++'s `no matching function for call to 'f'' in the program's code (1.6.56), as the deduced road's (cpp_call/4): it was
 %% `not lowered yet: argument_mismatch'
@@ -1417,7 +1442,7 @@ cpp_written_class_words(Wr, RT, B) :- cpp_written_text(Wr, Text), RT = base(_, [
     ( L1 == L2 -> B = Text ; char_code(M, 1), atomic_list_concat([Text, ''' (aka ''', CS, M], B) ).
 cpp_written_text(id(N), N) :- atom(N), !.
 cpp_written_text(scoped(P, N), Text) :- atom(N), is_list(P), cpp_path_text(P, PT), !, atom_concat(PT, N, Text).
-cpp_written_text(base([], [typedef(X)]), Text) :- !, ( atom(X) -> Text = X ; cpp_written_text(X, Text) ).
+cpp_written_text(base([], [typedef(X)]), Text) :- !, ( atom(X), ck_blktd_name(X, X1) -> Text = X1 ; atom(X) -> Text = X ; cpp_written_text(X, Text) ).   % a block's typedef as the block wrote it (1.6.67)
 cpp_written_text(base([], [decltype(E)]), Text) :- catch(ccl_spell_operand(E, ES), _, fail), atomic_list_concat(['decltype(', ES, ')'], Text).
 cpp_path_text([], '').
 cpp_path_text([global|P], T) :- !, cpp_path_text(P, T0), atom_concat('::', T0, T).

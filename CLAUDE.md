@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.66 the versions are: the module 1.6.66 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 227 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 232 (`ccl_lowering_version/1`,
+At 1.6.67 the versions are: the module 1.6.67 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 227 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 233 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -564,7 +564,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             GCC's error attribute marks, for the driver gate's -fsyntax-only (1.6.59); incomplete_*.c,
                             an object, a parameter, a result and sizeof of an incomplete struct and an extern one, and
                             blkproto_many.c, blkproto_few.c and blkproto_later.c, a block's prototype's count words, for
-                            the driver gate (1.6.61)
+                            the driver gate (1.6.61); tdaka_void.c, tdaka_blkvoid.c, tdaka_incomplete.c and
+                            tdaka_sizeof.c, a file's and a block's typedef of void and a typedef of a struct declared
+                            only, in a variable and in sizeof, by the typedef's name, for the driver gate (1.6.67)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -802,7 +804,16 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             typedef of a pointer, fnptr_*.cpp, a void pointer for a pointer to a function and a function
                             for a void pointer, and a function with no noexcept for a pointer to one, at an initializer,
                             an assignment, a return and a call, and tmplptr_*.cpp, a template's pointer parameter that
-                            its argument does not fit, free and member, each refused in clang++'s words (1.6.66)
+                            its argument does not fit, free and member, each refused in clang++'s words (1.6.66);
+                            blktd_*.cpp, a block's typedef and alias by the names they give -- at an initializer, an
+                            assignment, a cast, a const object, a void and a class's variable, a file's typedef of void
+                            and of an incomplete class, a source, a chain of them, a lambda's body, an inner block's
+                            typedef of the name, a return, a pointer to a function, a local class, a function template's
+                            instance and an array --, ptrfp_*.cpp, a pointer, an array and a function for a floating
+                            place, aggitem_*.cpp, an aggregate's item for its member's type, objcall_*.cpp, a call that
+                            no operator() of a closure or a class takes and one of a class that has none, and
+                            tmplsite_*.cpp, a site's words in a deduced function template's instance, each refused in
+                            clang++'s words to the end of its line (1.6.67)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -889,7 +900,13 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             rules of 1.6.66 keep: casts of a class's value that convert, casts to a base that constructs
                             nothing, the class's own value, casts through a typedef, a scoped name and a decltype, the
                             conversions of a pointer to a function, a template's pointer parameters that their arguments
-                            fit, and an inherited constructor that takes no argument (1.6.66)
+                            fit, and an inherited constructor that takes no argument (1.6.66); typedefkept.cpp, what the
+                            rule of a block's typedef keeps: a block's typedef and alias used as a type, in a cast, in
+                            sizeof, in new, as a template's argument beside its target, in a lambda's parameter and
+                            body, in a template's instances, of a local class and of a pointer to a function, an inner
+                            block's typedef of the name, a decltype's, a library's class's and a template instance's, a
+                            functional cast through one, and calls of objects through a base's, a member template's and
+                            a generic closure's operator() (1.6.67)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

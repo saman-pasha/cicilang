@@ -648,6 +648,11 @@ dr_site_head(returning, A, Cat, B, ['cannot initialize return object of type '''
 %% functional-style cast from 'void' to 'M'', at the template's line, which the refusal names already
 dr_inner_worded(instance_refused(_, W), X) :- !, dr_inner_worded(W, X).
 dr_inner_worded(W, W) :- ( dr_call_text(W, _) ; dr_value_text(W, _) ), !.
+dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag/3 words by its own clauses (1.6.67): a function template's instance of the program's
+%% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
+%% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
+%% program's (1.6.67, cpp_call/4's deduced instance)
+dr_site_word(W) :- compound(W), functor(W, N, A), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2]), !.
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -764,6 +769,7 @@ dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
+dr_value_text(no_call_operator(S), ['type ''', S, ''' does not provide a call operator']).   % a local object of a class that has no operator() (1.6.67, cpp_local_object_call/2)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)
