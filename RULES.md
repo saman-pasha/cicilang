@@ -5223,10 +5223,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   the class's own name, the instance's or its template's (`cpp_own_name`, `'$cpp_inst'`). Why: else `__value_func`'s
   delegation was dropped and every `std::function` was empty. (0.79, 0.100)
 - Inheriting constructors, `using Base::Base;` (`cpp_inherit_ctors`), give one constructor per constructor of the one
-  base but the copy, the move and a deleted one: parameters named, defaults and `explicit` kept, initializer
-  `init(Base, Args)`. The base's constructor templates come too (`cpp_named_params_t`, a pack forwarded). The base may
-  be named through the class's alias (`cpp_alias_names_base`) or an alias template's head (`cpp_tmpl_head`): optional's
-  storage chain, bind_front's `__perfect_forward`. (0.79, 0.82, 0.100)
+  base but the copy, the move and a deleted one: parameters named, defaults and `explicit` kept, initializer `init(Base,
+  Args)`. The base's constructor templates come too (`cpp_named_params_t`, a pack forwarded). The base may be named
+  through the class's alias (`cpp_alias_names_base`) or an alias template's head (`cpp_tmpl_head`): optional's storage
+  chain, bind_front's `__perfect_forward`. EACH IS MARKED `inherited` AMONG ITS QUALIFIERS (1.6.65;
+  [namespace.udecl]/16, [class.default.ctor]/1, [class.inhctor.init]/1; `cpp_mark_inherited/3`): it is no constructor
+  that the class declares, so the class keeps its implicit default constructor (`cpp_own_ctor_declared/1` over the
+  class's record and what it declared, since the record drops a deleted constructor and keeps a defaulted copy as the
+  implicit one; `cpp_default_live/1`), and one that a part of the program's class leaves uninitialized is deleted
+  (`cpp_inherited_gone/4`): it is made nowhere, and a call that chooses it is refused (`cpp_inherited_pick_check/3`) --
+  `B b(3);` over `using A::A;` with `A(int)` and a const member is clang++'s `constructor inherited by 'B' from base
+  class 'A' is implicitly deleted` at the object's line, and `B b;` with `A(int = 0)` and a reference member `call to
+  implicitly-deleted default constructor of 'B'`, where each was 1.6.55's `constructor for 'B' must explicitly
+  initialize ...` at the class's line. `test/cpp/defpart_inh*.cpp`, `defpart_copydef.cpp`. (0.79, 0.82, 0.100, 1.6.65)
 - The constructor road (`cpp_ctor/3`) chooses in the class's words (`cpp_as_callee`). The class's own value takes its
   copy or move constructor, written or implicit, never another taking a class ([over.best.ics]; `cpp_own_value`). Then
   the written constructors whose arguments fit, a constructor template (never for the class's own value), the implicit
@@ -6113,17 +6122,44 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   reader's `T()` and `T{}` one form until its version 224, and `A3()` a compound literal or, `A3 a = A3();`, LLVM's
   parser's `invalid cast opcode`. A name of a type is a plain name that no local hides, a typedef's, a class's or a
   plain struct's tag (`cpp_value_called_type/2`). The program's code alone. `test/cpp/valueinit_*.cpp`, eleven forms;
-  `test/cpp/run/valueinits.cpp`, what the rules keep. (1.6.62)
+  `test/cpp/run/valueinits.cpp`, what the rules keep. A QUALIFIED NAME AND A TEMPLATE-ID NAME A TYPE TOO (1.6.65; a
+  clause of `cpp_value_called_type/2`, `cpp_object_resolved/2` in `cpp_object_class/4`, by the desugaring's type of the
+  name): `n::P()`, `n::P p;` and `B<int>()` over a const member are clang++'s `call to implicitly-deleted default
+  constructor of 'n::P'`, where each built. A template-id is a class template's definition's
+  (`cpp_template_class_def/1`), so a call of a function template, `al<int>()`, is no class's value; and a static
+  assertion that the instance made there fails comes out (`cpp_assert_through/1`), as `std::optional<int &> o;`'s does.
+  A MEMBER FUNCTION'S, A STATIC'S AND A CONSTRUCTOR'S DEFAULT ARGUMENT is asked where the class declares it (1.6.65;
+  `cpp_members_defaults_check/1`, `cpp_member_line_params/3` at the class's item), at the member's line: `int m(X x =
+  X())`, `static int m(X x = X())`, `int m(X x = X{})` and `S(X x = X())` over `X() = delete`, `call to deleted
+  constructor of 'X'`. `test/cpp/defpart_*.cpp`, `test/cpp/run/defaultkept.cpp`. (1.6.62, 1.6.65)
 - **A BRACED LIST THAT GIVES AN AGGREGATE'S REFERENCE MEMBER NO ITEM IS REFUSED** (1.6.62; [dcl.init.aggr]/5, /11;
-  `cpp_agg_ref_fault/3` in `cpp_default_ctor_fault/3`'s second clause, `cpp_agg_ref_walk/4`): a member with no item and
-  no default member initializer is initialized from the empty list, and no list initializes a reference of nothing -- `Y
-  y{};`, `Y y = {};`, a global's `Y g{};`, `Y{}`, `new Y{}`, `return Y{};` and `return {};` over `struct Y { int &r; }`,
-  `Z z{1}`, `Z z{1, {}}`, `Z z{}` and `new Z{1}` over `struct Z { int a; Y y; }`, and `Y a[2] = {};`, an array's
-  elements past its items, are clang++'s `reference member of type 'int &' uninitialized`, the type as it names it. The
-  walk takes a plain struct and a registered aggregate class at the level with no base, a member's own braces, and a
-  member that is an aggregate of no item as its empty list; a list with a designator is not asked, and an aggregate
-  member that takes an item with no braces ends the walk, whose elided braces it does not follow. Each built, the
-  reference's slot zero. `test/cpp/refmember_*.cpp`, eleven forms. (1.6.62)
+  `cpp_agg_ref_fault/3` in `cpp_default_ctor_fault/3`'s second clause, `cpp_agg_ref_walk/4` over
+  `cpp_agg_elide_take/5`): a member with no item and no default member initializer is initialized from the empty list,
+  and no list initializes a reference of nothing -- `Y y{};`, `Y y = {};`, a global's `Y g{};`, `Y{}`, `new Y{}`,
+  `return Y{};` and `return {};` over `struct Y { int &r; }`, `Z z{1}`, `Z z{1, {}}`, `Z z{}` and `new Z{1}` over
+  `struct Z { int a; Y y; }`, and `Y a[2] = {};`, an array's elements past its items, are clang++'s `reference member of
+  type 'int &' uninitialized`, the type as it names it. The walk takes a plain struct and a registered aggregate class
+  at the level with no base, a member's own braces, and a member of no item as its empty list, by its whole default
+  construction since 1.6.65; a list with a designator is not asked. ITS ELIDED BRACES ARE FOLLOWED (1.6.65;
+  [dcl.init.aggr]/16; `cpp_elides_into/4`): an aggregate member given an item with no braces of its own, no class's
+  value, takes as many items as its own members take -- `O o = { 1 };` over `struct O { R a; }` and `struct R { int k;
+  int &r; }`, where the walk ended at `a` and it built. A BRACED LIST FOR A PARAMETER is asked so too (1.6.65; a clause
+  of `cpp_type_misfit_pair/2` and of `cpp_arg_misfit_word/3`): `h({})` of `int h(R)` over a reference member or over a
+  member whose default constructor is deleted is clang++'s `no matching function for call to 'h'`, and of a member
+  function the list's own words, `reference member of type 'int &' uninitialized`; each built. Each built, the
+  reference's slot zero. `test/cpp/refmember_*.cpp`, eleven forms; `test/cpp/defpart_brace*.cpp`, `defpart_elided.cpp`.
+  (1.6.62, 1.6.65)
+- **A DEFAULT MEMBER INITIALIZER IS REFUSED AT ITS LINE, AND A CONSTRUCTION THAT NO CONSTRUCTOR TAKES IN CLANG++'S
+  WORDS** (1.6.65, reader 227, lowering 231): the reader keeps a default member initializer's line beside it in the
+  program's code, `dmi_line(N, L)` (`ccl_dmi_items/4`), the class's registration as `'$cpp_dmi_line'/3`, and a member
+  that it initializes is initialized at that line (`cpp_dmi_at/4` in `cpp_member_inits_cl/6`): `X x{};` and `X x = X();`
+  over `X() = delete` are `call to deleted constructor of 'X'` at the member's line, of a one-line class, of one of many
+  lines and under a written constructor, where the words named no line. A construction that no constructor takes,
+  `no_constructor(C, N)` at the statement's line, is `no matching constructor for initialization of 'K'`
+  (`dr_value_text/2`): `K k(1);` over `K(int, int)`, and `std::reference_wrapper<int> w;` and `new
+  std::reference_wrapper<int>()`, a library class whose default constructor the desugaring does not ask, where each was
+  `not lowered yet: no_constructor(...)` at no line. `test/cpp/defpart_nsdmi*.cpp`, `defpart_ctorcount.cpp`,
+  `defpart_lib*.cpp`. (1.6.65)
 - **A UNION'S DEFAULT CONSTRUCTOR AND DESTRUCTOR THAT ARE NOT THERE** (1.6.62; [class.default.ctor]/2, [class.dtor]/7;
   `cpp_union_default_gone/1`, `cpp_union_dtor_gone/1`, a plain union in `cpp_object_class/4`, a clause of
   `cpp_default_fault/2` and of `cpp_dtor_fault/2` for a registered one): a union's default constructor is deleted where
@@ -17950,21 +17986,21 @@ Declarations topic of the C++ reader).
   typedef of an unnamed const struct is named `'CP'`, where clang++ adds `(aka 'const struct (unnamed at
   cc28.cpp:1:15)')`, and clang says the same of C's (found at 1.6.62): a tag's column is in no read, and C's store
   serves a unit's read with no fact beside it.
-- C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, which asks an
-  aggregate's member with no item, a call's result, and found that clang++ refuses `new X(X())` too, and at 1.6.62,
-  which writes `T{}` and `new T{}` apart, and asks a parenthesized `T()`, a braced list's reference members, a union's
-  and an indirect virtual base's default constructor): `T()` of a qualified name or a template-id is not asked --
-  `n::P()` and `B<int>()` over a const member build, where clang++ says `call to implicitly-deleted default constructor
-  of 'n::P'` --, nor a member function's default argument, `int m(X x = X())`, nor a braced default member initializer
-  at C++20, `struct W { X x{}; };` over `X() = delete` (clang++'s `call to deleted constructor of 'X'` at the member's
-  line), nor a braced list handed to a parameter, `h({})` over a reference member (clang++'s `no matching function for
-  call to 'h'`). A library class's default constructor and destructor are not asked, and the walk of a braced list's
-  reference members ends at an aggregate member that takes an item with no braces, whose elided braces it does not
-  follow. A base's inherited constructor counts as the class's: `B b;` over `using A::A;` with `A(int = 0)` and a
-  reference member is `constructor for 'B' must explicitly initialize the reference member 'r'` at the class's line,
-  where clang++ says `call to implicitly-deleted default constructor of 'B'` at the object's, and `B b(3);` with a const
-  member `... the const member 'c'`, where clang++ says `constructor inherited by 'B' from base class 'A' is implicitly
-  deleted`.
+- C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, 1.6.62 and
+  1.6.65, which asks a qualified name and a template-id, a member's, a static's and a constructor's default argument, a
+  default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
+  constructor that a part deletes): a library class's destructor is not asked, nor a library class's default constructor
+  where the class has a constructor that may take no argument; an item of a class's value for an aggregate member is
+  taken by the member whole, never elided into its members; and the safe part's walk of a braced list takes no elided
+  braces -- `O o = { 1, &i, 2 };` over `struct O { R a; int z; }` and `struct R { int k; int *p; }` is refused, `no
+  owner behind: 'o.a' in init(int(1))`, where clang++ builds it (found at 1.6.65, as old as the check's walk of a list).
+  AN INHERITED CONSTRUCTOR THAT MAY TAKE NO ARGUMENT IS NO DEFAULT CONSTRUCTOR where the class declares one of its own
+  and so has no implicit one: `D d;` over `using B::B;`, `B(int = 4)` and `D(double)`, and over `B()`, is refused, `no
+  matching constructor for initialization of 'D'`, where clang++ calls the inherited one (found by 1.6.65's broken copy
+  KA15, which counted it and was caught by nothing). THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES (found by
+  1.6.65's broken copies KA16, KA19 and KA25): the test of a constructor of the class's own where it declared one, the
+  library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that the
+  record drops -- `defpart_copydef.cpp` is refused over the last copy too.
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   THAT THE RUN DID NOT RUN IS DESUGARED STILL: a header of the program's own whose guard the file defined first,
   `#define G_H` before `#include "g.h"`, is LLVM's `invalid redefinition of function 'gf'` where the file defines the

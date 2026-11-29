@@ -157,10 +157,14 @@ cpp_default_fault_(C, F) :-
     (   '$cpp_default_ctor'(C) -> cpp_default_gone(C, W), F = implicit(W)
     ;   cpp_default_live(C) -> fail
     ;   '$cpp_mem_del'(C, '$ctor', _, Ps, Why), cpp_arity_fits(Ps, 0) -> F = deleted(Why)
-    ;   '$cpp_udecl_ctor'(C) -> F = none
+    ;   '$cpp_udecl_ctor'(C), cpp_own_ctor_declared(C) -> F = none
     ;   cpp_default_gone(C, W), F = implicit(W) ).
+%% a constructor that the class declares, its own and no inherited one (1.6.65, cpp_mark_inherited/3)
+cpp_own_ctor_declared(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, _, I, _), Ms), I \= memberwise(_, _), \+ memberchk(inherited, Qs), !.
+cpp_own_ctor_declared(C) :- '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \+ memberchk(inherited, Qs), !.
+cpp_own_ctor_declared(C) :- ( '$cpp_dctor'(C, _) ; '$cpp_sdecl'(C, ctor, _, _) ), !.   % one that the record drops, deleted, or keeps as the implicit one, defaulted (cpp_note_specials/2)
 %% a live constructor of the class that may take no argument, written in it or a template -- a template's pack among what takes none
-cpp_default_live(C) :- '$cpp_udecl_ctor'(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, I, _), Ms), I \= memberwise(_, _), cpp_params_no_args(Ps), !.
+cpp_default_live(C) :- '$cpp_udecl_ctor'(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, I, _), Ms), I \= memberwise(_, _), \+ memberchk(inherited, Qs), cpp_params_no_args(Ps), !.
 cpp_default_live(C) :- '$cpp_mt'(C, ctor, _, ctor(_, _, Ps, _, _)), cpp_params_no_args(Ps), !.
 %% THE PART THAT DELETES AN IMPLICIT OR DEFAULTED DEFAULT CONSTRUCTOR ([class.default.ctor]/2): a base whose default constructor or
 %% destructor is not there, `base(B)'; a data member with no default member initializer of reference type, `ref(N)', of a const
@@ -413,7 +417,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !,   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
-    cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+    cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, Args, Name) :- \+ ( Args = [E], cpp_class_of_type_of(E, C) ), cpp_member_template_ctor(C, Args, Name), !.   % a constructor template, deduced -- never for the class's own value: that is the copy (implicit, or the class's own), as C++ prefers the non-template
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ; E = E0, Kind = copy ), cpp_class_of_type_of(E, C), \+ cpp_written_copy_ctor(C), !,   % THE IMPLICIT COPY (OR MOVE) CONSTRUCTOR, memberwise, made on demand ([class.copy.ctor]): optional's `__optional_iterator_base' inherits its base's constructors, which brings no copy constructor, and the memberwise copy of `optional' asked its base for one
     cpp_implicit_copy_ctor(C, Kind, Name).
@@ -426,8 +430,15 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !,
-    cpp_pick(Cands, Args, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+    cpp_pick(Cands, Args, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name).
+%% AN INHERITED CONSTRUCTOR THAT A PART OF THE CLASS LEAVES UNINITIALIZED IS DELETED (1.6.65; [class.inhctor.init]/1,
+%% [class.default.ctor]/2): `B b(3);' over `using A::A;' with `A(int)' and a const member is clang++'s `constructor inherited by
+%% 'B' from base class 'A' is implicitly deleted' at the object's line, where it was `constructor for 'B' must explicitly
+%% initialize the const member 'c'' at the class's line; such a constructor is made nowhere (cpp_member_fns/5). The program's
+%% classes alone
+cpp_inherited_pick_check(C, Ms, Ps) :- ( member(ctor(_, Qs, Ps1, Inits, _), Ms), Ps1 == Ps, memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, Base, _) -> cpp_refuse_prog(inherited_ctor_deleted(C, Base)) ; true ).
+cpp_inherited_gone(C, Inits, Base, W) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), Inits = [init(Base, _)|_], cpp_class(C, cls(B, _, _, _, _, _)), catch(cpp_ctor_part_fault(C, B, Inits, W), _, fail), !.
 %% the class's own value, and its category: read off the raw form where the inference types it, else off the
 %% DESUGARED one (0.66's rule for a member initialized from a call): pair's piecewise constructor hands
 %% `std::forward<_Args2>(std::get<_I2>(__second_args))' -- a `Val &&' -- to Val's member initializer

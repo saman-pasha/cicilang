@@ -280,7 +280,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
-    cpp_inherit_ctors(L, Bases, Ms00, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
+    cpp_inherit_ctors(L, Bases, Ms00, Ms01i), cpp_mark_inherited(Ms00, Ms01i, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
     ( cpp_norm_members(Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),
     %% `C() = default;' IS the implicit default constructor, and declaring it keeps the class default-constructible
     %% where its other constructors would have suppressed it -- libc++'s `union __rep' writes it beside three others,
@@ -353,6 +353,14 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
+%% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
+%% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4
+cpp_mark_inherited(Ms0, Ms1, Ms) :- append(Ms0, New, Ms1), !, findall(M, ( member(M0, New), cpp_mark_inherited_(M0, M) ), New1), append(Ms0, New1, Ms).
+cpp_mark_inherited(_, Ms, Ms).
+cpp_mark_inherited_(ctor(L, Qs, Ps, I, B), ctor(L, [inherited|Qs], Ps, I, B)) :- !.
+cpp_mark_inherited_(template(L, TPs, ctor(L1, Qs, Ps, I, B)), template(L, TPs, ctor(L1, [inherited|Qs], Ps, I, B))) :- !.
+cpp_mark_inherited_(M, M).
 %% a constructor template's parameters stay as written (its own parameters resolve at the call), a pack forwarded as an expansion
 cpp_named_params_t([], _, [], []).
 cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-

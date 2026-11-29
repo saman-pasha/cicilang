@@ -758,11 +758,13 @@ dr_value_text(no_matching_member(M), ['no matching member function for call to '
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
+dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)
 dr_value_text(deleted_use, ['attempt to use a deleted function']).   % a destructor that is not there (1.6.55, cpp_dtor_fault/2), and a deleted function named alone (cpp_deleted_named/3)
 dr_value_text(ctor_init_base(C, B), ['constructor for ''', S, ''' must explicitly initialize the base class ''', SB, ''' which does not have a default constructor']) :- dr_class_spelled(C, S), dr_class_spelled(B, SB).   % a user-provided constructor's parts (1.6.55, cpp_ctor_parts_check/5)
 dr_value_text(ctor_init_member(C, N), ['constructor for ''', S, ''' must explicitly initialize the member ''', N, ''' which does not have a default constructor']) :- dr_class_spelled(C, S).
 dr_value_text(ctor_init_ref(C, N), ['constructor for ''', S, ''' must explicitly initialize the reference member ''', N, '''']) :- dr_class_spelled(C, S).
 dr_value_text(ctor_init_const(C, N), ['constructor for ''', S, ''' must explicitly initialize the const member ''', N, '''']) :- dr_class_spelled(C, S).
+dr_value_text(inherited_ctor_deleted(C, B), ['constructor inherited by ''', S, ''' from base class ''', SB, ''' is implicitly deleted']) :- dr_class_spelled(C, S), dr_class_spelled(B, SB).   % C++: an inherited constructor that a part deletes (1.6.65)
 dr_value_text(void_auto(N, T), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''void''']).
 dr_value_text(switch_operand(A), ['statement requires expression of integer type (''', A, ''' invalid)']).
 dr_value_text(pointer_operand(indirection, A), ['indirection requires pointer operand (''', A, ''' invalid)']).

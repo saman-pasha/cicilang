@@ -381,6 +381,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.62 | Value-initialization and list-initialization apart, an aggregate's reference member, a union's and a virtual base's default constructor, and a class's constexpr member | the reader writes `T{}` and `new T{args}` apart from `T()` and `new T(args)` (reader 224); a parenthesized `T()` value-initializes, a braced list that gives a reference member no item, a union's and an indirect virtual base's default constructor that is not there, and a class's constexpr member with no initializer are clang++'s words, where each built; a braced new takes an initializer-list constructor first (lowering 228) |
 | 1.6.63 | A type name that nothing declares wherever the program writes a type, and the names of a member defined out of its class | a type name that nothing declares is clang++'s words behind a pointer, a reference, a signature, a member, a typedef, a cast, a new-expression, a template's argument, a scope and a lambda's parameter, where each built or was the reader's syntax error (reader 225); a member defined out of its class takes its result, its parameters and its body in the class's names, where its nested class and alias were refused (lowering 229) |
 | 1.6.64 | C++'s own pointer conversions, a member function's argument by its type, and a name that names no type where only a type can stand | a void pointer for another and a pointer that drops a qualifier are clang++'s words at each site of the program's C++, an aggregate's braced member among them, where they built, a C file built as C++ and a macro file's C text keeping C's rule; a qualification conversion at a nested level builds, which 1.6.28 refused; a member function's argument that its parameter does not take by its type is clang++'s words; an object's name where only a type can stand is clang++'s `unknown type name`, and a block's alias is asked (reader 226, lowering 230) |
+| 1.6.65 | What the default constructors' rules leave: qualified and template names, members' default arguments, a default member initializer's line, braced lists for a parameter, elided braces, inherited constructors | a class by its qualified name or its template-id, a member's, a static's and a constructor's default argument, a braced list for a parameter, elided braces and an inherited constructor that a part deletes are clang++'s words, where each built or had others; a default member initializer's refusal is at its line (reader 227), and a construction that no constructor takes is clang++'s words (lowering 231) |
 
 ## M5 — the C++ mode
 
@@ -28537,3 +28538,102 @@ GREEN. No CI job ran, by the owner's rule of 0.271.
   one record out, one in), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.64, the reader 226 and the lowering 230.
+
+## 1.6.65 — What the default constructors' rules leave: qualified and template names, members' default arguments, a default member initializer's line, braced lists for a parameter, elided braces, inherited constructors
+
+**1.6.65: at the user's word "Next", after "Do each time over 10 related tasks from not done list": Not done's record of
+1.6.55 (what its default constructors and destructors leave), and the forms that its probes found beside it -- 21 forms
+that clang++ refuses and that built, were refused at no line or in other words. cocolog's master is 3.78.22 (5105f74)
+still. The chain did not run; the nets did (below).**
+
+1. A CLASS BY ITS QUALIFIED NAME OR ITS TEMPLATE-ID (a clause of `cpp_value_called_type/2`; `cpp_object_resolved/2` in
+   `cpp_object_class/4`, by the desugaring's type of the name where the inference's tables leave a scoped or a template
+   name): `n::P()` and `n::P p;` over a const member are clang++'s `call to implicitly-deleted default constructor of
+   'n::P'`, and `B<int>()` of 'B<int>'; each built. A template-id is a class template's definition's
+   (`cpp_template_class_def/1`), and a static assertion that the instance made there fails comes out
+   (`cpp_assert_through/1`).
+2. A MEMBER FUNCTION'S, A STATIC'S AND A CONSTRUCTOR'S DEFAULT ARGUMENT ([dcl.fct.default]/5;
+   `cpp_members_defaults_check/1`, `cpp_member_line_params/3` at the class's item, over 1.6.62's
+   `cpp_default_arg_check/2`): `int m(X x = X())`, `int m(X x = X{})`, `static int m(X x = X())` and `S(X x = X())` over
+   `X() = delete` are `call to deleted constructor of 'X'` at the member's line, whether a call takes it or not; each
+   built.
+3. A DEFAULT MEMBER INITIALIZER IS REFUSED AT ITS LINE (reader 227; `ccl_dmi_items/4` beside the reader's
+   `default_init(N, I)`, `'$cpp_dmi_line'/3` at the class's registration, `cpp_dmi_at/4` in `cpp_member_inits_cl/6`): `X
+   x{};` and `X x = X();` over `X() = delete` were clang++'s words at no line, `FILE: error:`; they are at the member's
+   line now, of a one-line class, of a class of many lines and under a written constructor. The mark is the program's
+   alone, so a library's read and its summaries hold no new term.
+4. A BRACED LIST FOR A PARAMETER (a clause of `cpp_type_misfit_pair/2` and of `cpp_arg_misfit_word/3`, over
+   `cpp_default_ctor_fault/3`): `h({})` of `int h(R)` over `struct R { int &r; }` or `struct R { X x; }` is `no matching
+   function for call to 'h'`, and `s.m({})` of a member `reference member of type 'int &' uninitialized`; each built.
+5. ELIDED BRACES ([dcl.init.aggr]/16; `cpp_agg_elide_take/5`, `cpp_elides_into/4`, under 1.6.62's `cpp_agg_ref_walk/4`,
+   which is now a call of it): `O o = { 1 };` over `struct O { R a; }` and `struct R { int k; int &r; }` is `reference
+   member of type 'int &' uninitialized`, where the walk ended at `a` and it built. A member of no item asks its whole
+   default construction, as 1.6.56's declaration does, where it asked its references alone.
+6. AN INHERITED CONSTRUCTOR ([namespace.udecl]/16, [class.default.ctor]/1, [class.inhctor.init]/1;
+   `cpp_mark_inherited/3` marks each `inherited` among its qualifiers, `cpp_own_ctor_declared/1` over the class's record
+   and what it declared, `cpp_default_live/1`, `cpp_inherited_gone/4`, `cpp_inherited_pick_check/3`, a clause of
+   `cpp_member_fns/5`): it is no constructor that the class declares, so `B b;` over `using A::A;` with `A(int = 0)` and
+   a reference member is `call to implicitly-deleted default constructor of 'B'` at the object's line; one that a part
+   leaves uninitialized is deleted, made nowhere and refused where a call chooses it, `B b(3);` with a const member
+   `constructor inherited by 'B' from base class 'A' is implicitly deleted`. Each was 1.6.55's `constructor for 'B' must
+   explicitly initialize ...` at the class's line.
+7. A CONSTRUCTION THAT NO CONSTRUCTOR TAKES (`no_constructor(C, N)` at the statement's line, `cpp_refuse_stmt/1` at four
+   sites of `cpp_expr/3`'s roads, and its words in `dr_value_text/2`): `K k(1);` over `K(int, int)`,
+   `std::reference_wrapper<int> w;` and `new std::reference_wrapper<int>()` are `no matching constructor for
+   initialization of 'K'` and of 'std::reference_wrapper<int>', where each was `not lowered yet: no_constructor(...)` at
+   no line.
+
+The C++ gate's loop of the 22 refusals, `test/cpp/defpart_*.cpp`, each at clang++'s line -- the 22nd,
+`defpart_copydef.cpp`, a class whose one constructor is a defaulted copy, which a draft of the step took as a class that
+declares none; `test/cpp/run/defaultkept.cpp`, what the rules keep -- a qualified class and a template-id valued and
+declared, a C++17 aggregate whose default constructor is deleted given braces, members' and constructors' default
+arguments of a class that constructs, default member initializers, braced lists for a parameter, elided braces,
+inherited constructors, one deleted and never called among them, a namespace's function called by its qualified name,
+and a library class constructed by a constructor it has.
+
+THE PROBES. 29 forms against clang++ 23, and against 1.6.64's tree, where 21 differed. Not done keeps what they found
+beside the step and it does not do: the safe part's walk of a braced list takes no elided braces, so `O o = { 1, &i, 2
+};` over a struct with a pointer member is refused, `no owner behind: 'o.a'`, where clang++ builds it -- as old as the
+check's walk of a list, and the kept fixture's elided form is over integers.
+
+THE NETS. THE FIRST NETS' C++ GATE FAILED 40 FIXTURES AND THE DRIVER GATE ONE CHECK, three causes in the draft. A call
+of a function template, `al<decltype(x)>()`, was a class's value -- item 1's clause asked `cpp_template/3`, which holds
+function templates too, and the type of `al<int>` made an instance of no class, `not lowered yet: undeclared('al.int')`:
+36 run fixtures, `valueinit_template.cpp` and the driver's `tinst.cpp`. `std::optional<int &> o;` and `std::variant<int,
+void> v;` built, `libassert2.cpp` and `libassert3.cpp`: `cpp_object_resolved/2` made the instance inside a catch, which
+swallowed its static assertion, and no later use made it again. `X x;` over `X(int) = delete;` built,
+`defctor_none_deleted.cpp`: `cpp_own_ctor_declared/1` read the class's record, which drops a deleted constructor and
+keeps a defaulted copy as the implicit one; it reads `'$cpp_dctor'/2` and `'$cpp_sdecl'/4` now, as 1.6.55's
+`'$cpp_udecl_ctor'/1` did. Each was mended in the copy, and the 36 fixtures and the five checks were seen to pass before
+the nets ran again. Over the mended copy, one gate at a time over a fresh HOME: the flow gate GREEN in 625 s (0
+findings, all of them `test/flow.expect`'s), the reader gate GREEN in 5 s (174 ok), the compile gate GREEN in 44 s (489
+ok), the driver gate GREEN in 398 s (220 ok), the library read GREEN in 275 s (24 ok), the C++ gate GREEN in 1888 s
+(1584 ok, 0 FAIL) and the ccllib gate GREEN in 1686 s (625 ok: 36 programs in three runs, 189 refused, 21 alone).
+
+THE BROKEN COPIES. 27 copies of the step's rules, each one edit of the copy (`broken65.py`), asked the C++ gate's loops
+of 1.6.55, 1.6.56, 1.6.62 and 1.6.65, 13 run fixtures of a default construction and `libassert2.cpp`'s words: 22 caught.
+KA0 is the control, its edit no change, and is not caught. KA15, which lets an inherited constructor that may take no
+argument be the class's live default constructor, is not caught, and its probe found that the step's rule is wrong where
+the class declares a constructor of its own and so has no implicit one: `D d;` over `using B::B;`, `B(int = 4)` and
+`D(double)`, and over `B()`, is refused, `no matching constructor for initialization of 'D'`, where clang++ calls the
+inherited one -- 1.6.66 takes it. KA16, KA19 and KA25 -- the test of a constructor of the class's own where it declared
+one, the library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that
+the record drops -- are not caught over the judge; `defpart_copydef.cpp` is refused over the last copy too. Not done
+keeps them. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of
+0.271.
+
+- `library/ccl_syntax.pl` (`ccl_member_default//2`, `ccl_dmi_items/4`, the reader 227); `library/ccl_cpp.pl`
+  (`cpp_item/2`'s class, `cpp_object_class/4`, `cpp_object_resolved/2`, `cpp_assert_through/1`,
+  `cpp_members_defaults_check/1`, `cpp_member_line_params/3`, `cpp_agg_ref_walk/4`, `cpp_agg_elide_take/5`,
+  `cpp_elides_into/4`, the reset of `'$cpp_dmi_line'/3`); `library/ccl_cpp_class.pl` (`cpp_register_class__/5`,
+  `cpp_mark_inherited/3`); `library/ccl_cpp_layout.pl` (`cpp_register_class_extras/2`); `library/ccl_cpp_init.pl`
+  (`cpp_member_inits_cl/6`, `cpp_dmi_at/4`, `cpp_member_fns/5`); `library/ccl_cpp_overload.pl` (`cpp_default_fault_/2`,
+  `cpp_default_live/1`, `cpp_own_ctor_declared/1`, `cpp_ctor/3`, `cpp_inherited_pick_check/3`, `cpp_inherited_gone/4`);
+  `library/ccl_cpp_expr.pl` (`cpp_value_called_type/2`, `cpp_type_misfit_pair/2`, `cpp_arg_misfit_word/3`, the four
+  sites of `no_constructor`); `library/ccl_driver.pl` (the words of an inherited constructor deleted and of a
+  construction that no constructor takes); `library/ccl_ir.pl` (the lowering 231); the fixtures above; `test/cpp.sh`
+  (the loop of 1.6.65); the module's version.
+- RULES.md (four rules in the Classes topic, three edited and one new; Not done: a record narrowed), HISTORY.md,
+  CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.65, the reader 227 and the lowering 231.
