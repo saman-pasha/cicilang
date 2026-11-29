@@ -2787,13 +2787,39 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_cpp_unknown_name/1` in a clause of `ir_base/2`, `ir_type_refuse/1`): a local's at its own line, a parameter's and
   a result's at the function's, a global's at its own, a named cast's, and a C-style cast's `use of undeclared
   identifier 'U'`, which clang++ reads as an expression in parentheses. Each was `not lowered yet: typedef('U')`, a
-  global's, a parameter's and a result's at no line. A name of the implementation's, `_` first, is not asked. Only the
-  words change: a walk of each declaration's types through pointers too refused ten programs of the C++ gate, whose
-  class aliases, a namespace's types and an instance's `type` the desugaring leaves as written in a declaration's base
-  and behind a reference, where the lowering never asks them; a pointer to an unknown type builds (Not done). A class
+  global's, a parameter's and a result's at no line. A name of the implementation's, `_` first, is not asked. A walk of
+  each declaration's types through pointers in the lowering refused ten programs of the C++ gate, whose class aliases, a
+  namespace's types and an instance's `type` the desugaring leaves as written in a declaration's base and behind a
+  reference, where the lowering never asks them; the desugaring walks the types as written since 1.6.63 (below). A class
   that the program declares and does not define is no unknown name: its objects are the incomplete type's (below).
   `test/cpp/unknowntype_*.cpp`, `incomplete_local.cpp` and `incomplete_global.cpp`, the C++ gate's loop of 1.6.60, and
-  `test/cpp/run/typeskept.cpp`, the names that the rule keeps. Lowering 226, 227. (1.6.60, 1.6.61)
+  `test/cpp/run/typeskept.cpp`, the names that the rule keeps. Lowering 226, 227. (1.6.60, 1.6.61, 1.6.63)
+- ... AND WHEREVER THE PROGRAM WRITES A TYPE (1.6.63, reader 225, lowering 229; [dcl.type.simple]/2, [basic.lookup]/1,
+  [namespace.qual]/1, [temp.arg]/1; `cpp_type_unknown/2` over the type as written, `cpp_unknown_decl_check/2`,
+  `cpp_unknown_members_check/2`, clauses of `cpp_decl_pieces/6`, `cpp_expr/3` and `cpp_new_expr/5`): behind a pointer, a
+  reference or an array, in a function's signature, a class's data member, member function and constructor, a typedef
+  and an alias, a cast, a new-expression and a lambda's parameter -- `U *p = 0;`, `const U *p`, `U &r = a;`, `U *g;`,
+  `int f(U *p)`, `U *f()`, `struct S { U m; };`, `struct S { int m(U *p); };`, `typedef U *UP;`, `using X = U;`, `new
+  U`, `static_cast<U>(3)`, `reinterpret_cast<U *>(&a)` and `[](U x)` are clang++'s `unknown type name 'U'`, a C-style
+  cast's `(U *) &a` `use of undeclared identifier 'U'`, an expression in parentheses to it, a template's argument and a
+  scope's name, `B<U>`, `B<U *>` and `U::V`, the same, and a namespace of the program's that declares no such name,
+  `n::U`, `no type named 'U' in namespace 'n'`. Each built where the lowering asks no type, was the reader's `syntax
+  error: could not read this item`, an expression, the flat name's `unknown type name`, or a lambda's words at the
+  function's end. A name names nothing where no table holds it (`cpp_names_no_type/1`): no typedef, class, tag,
+  template, member type of any class, namespace's or library's name, local, and the desugaring's type of it here is that
+  name still; a template's argument or a scope's name also no object, enumerator or namespace (`cpp_names_nothing/1`); a
+  class's own nested names and aliases stand beside its members, and a lambda's own template parameters beside its
+  parameters. A scope's name and a namespace's name are asked only where the desugaring's own resolution makes no known
+  type of the whole name (`cpp_resolves_as/1`, `cpp_known_type_name/1`): an alias of a library's namespace, `fs::path`
+  over `namespace fs = std::filesystem;`, is resolved after the walk of its items, and `::std::__decay_t<...>` begins
+  with the global scope's mark, no name -- the step's first form refused 32 programs of the C++ gate by them, the ranges
+  views among them, whose library casts the program's code instantiates. The program's code alone. The reader takes an
+  unknown name where only a type can stand (`ccl_cpp_unknown_type//1`): after `new`, in a named cast's `<...>`, on an
+  alias's right side, as a template argument that no expression reads, and a block's `name & name =`
+  (`ccl_ref_decl_ahead/2`). `test/cpp/unknownname_*.cpp`, the C++ gate's loop of 1.6.63, and
+  `test/cpp/run/typeskept2.cpp`, the names that the rule keeps: class aliases and nested classes behind pointers, a
+  namespace's types through `using namespace`, classes declared and not defined, a template's parameters, library types,
+  a constant and an enumerator as template arguments. (1.6.63)
 - AN OBJECT OF AN INCOMPLETE TYPE -- A CLASS OR A TAG THAT THE PROGRAM DECLARES AND DOES NOT DEFINE -- IS CLANG'S WORDS
   AT ITS DECLARATION'S LINE (1.6.60 of C++'s variables, 1.6.61; C17 6.7/7, 6.9.1/3, 6.9.2/3, 6.5.3.4/1; [basic.def]/5,
   [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type, which no alias
@@ -4813,6 +4839,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_class_item_name/2`). Why: the catch-all clause of `cpp_item` passed the item through raw, the lowering made
   nothing of it, and every call named `P.P.0`, defined nowhere -- a link error, met first by `thisunset.cpp`; no fixture
   had one. `ctorout.cpp`. (0.133)
+- A MEMBER DEFINED OUT OF ITS CLASS LOOKS ITS NAMES UP IN THE CLASS ([basic.lookup.unqual]/8, [dcl.fct]/1; 1.6.63,
+  lowering 229; `cpp_in_class/2` in `cpp_item/2`'s clauses of a member function, a constructor and a destructor defined
+  out of the class): its result, its parameters and its body are desugared in the class's context, as an in-class
+  member's are -- `int O::h() { N n{1}; }` over O's nested `struct N` was `variable has incomplete type 'N'`, `I i = 3;`
+  over O's alias `unknown type name 'I'`, `O::N O::make()` `not lowered yet: typedef(scoped(['O'],'N'))`, and a
+  constructor's and a destructor's bodies alike, where clang++ builds each; the result is the class's
+  `cpp_method_ret/5`'s, as an in-class member's. `test/cpp/run/outofclassnames.cpp`. (1.6.63)
 - A plain library class's member bodies written out of the class (`inline ios_base::fmtflags ios_base::flags() const`)
   are indexed by the class's name, noted before the header's batch registers (`cpp_note_hdr_mdefs`) and merged by
   `cpp_lazy_class` (`cpp_member_defs`). Why: unindexed, they took the mangled road to a symbol libc++ hides. (0.73)
@@ -18065,15 +18098,6 @@ Declarations topic of the C++ reader).
   { ... } fo;`, is spelled `'Fo'`, where clang++ writes the elaborated `'struct Fo'`; a closure's call through a member,
   `s.f(g())`, keeps the parameter's words. An operand of a `typeof` that is no name, literal or call of a name over such
   operands keeps the plain words (`ccl_spell_operand/2`).
-- C++: AN UNKNOWN TYPE NAME, WHAT 1.6.60 LEAVES (found at 1.6.59; a local's, a parameter's, a result's, a global's and a
-  cast's are clang++'s words since 1.6.60, the C reader's topic): a pointer to one, `U *p = 0;` and `(U *) &a`, builds,
-  since the lowering asks no type behind a pointer, and a class's alias that the desugaring leaves as written stands
-  there too; a member of a class that nothing uses, `struct S { U m; };`, builds; C++'s `new` of a class declared and
-  not defined, `Fwd *p = new Fwd;`, whose pointer the program never deletes, is the safe part's `plain pointer not
-  consumed`, where clang++ says `allocation of incomplete type 'Fwd'` (1.6.61); `new U` and `static_cast<U>(3)` are the
-  reader's `syntax error: could not read this item`; `n::U u;` is `unknown type name 'U'`, the desugaring's flat name,
-  where clang++ says `no type named 'U' in namespace 'n'`; and a template's argument, `B<U> b;`, builds, where clang++
-  says `use of undeclared identifier 'U'`.
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.26 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
   1.6.61 C++'s sites and casts of a class's value): a typedef or an alias that a C++ BLOCK declares is spelled as its
@@ -18093,11 +18117,17 @@ Declarations topic of the C++ reader).
   lowered yet: auto_result(...)`, the deduction's; and a lambda made in another lambda is not asked, its member's use
   the words of before.
 - C++: A VOID POINTER FOR ANOTHER AND A POINTER THAT DROPS A QUALIFIER BUILD (found at 1.6.28): `int *p = malloc(4);`,
-  `f(&cx)` of `int f(int *)` over a `const int`, where clang++ says `cannot initialize a variable of type 'int *' with an
-  rvalue of type 'void *'` and `no matching function for call to 'f'`. They are C's, and ccllib's programs, C, are built
-  as C++ too, its modules' texts among them -- 1.6.28's first form refused `visit<show>(*v)` over a const variant and
-  `shared_ptr`'s text, which gives malloc's result to a typed pointer. A rule of C++'s own would tell the program's C++
-  from a C file built as C++.
+  `f(&cx)` of `int f(int *)` over a `const int`, where clang++ says `cannot initialize a variable of type 'int *' with
+  an rvalue of type 'void *'` and `no matching function for call to 'f'`. They are C's, and ccllib's programs, C, are
+  built as C++ too, its modules' texts among them -- 1.6.28's first form refused `visit<show>(*v)` over a const variant
+  and `shared_ptr`'s text, which gives malloc's result to a typed pointer. A rule of C++'s own would tell the program's
+  C++ from a C file built as C++. A member function's call of another pointer type builds too (found at 1.6.63): `g(&l)`
+  of `static int g(int *)` over a `long`, where clang++ says `cannot initialize a parameter of type 'int *' with an
+  rvalue of type 'long *'`, and of an overload set `no matching function for call to 'g'`. AND A CLASS'S VALUE FOR A
+  MEMBER'S PARAMETER OF NO CLASS, `g(n)` of `g(int *)` over a `struct N`, is clang++'s `no viable conversion from 'N' to
+  'int *'` where the member is the one of its name, through an object, through `this`, qualified and bare, in the class
+  or defined out of it; here it is `use of undeclared identifier 'g'`, `not lowered yet: no_member(...)` or `not lowered
+  yet: argument_mismatch` (1.6.26's `cpp_member_misfit/5` asks a count, not a class's value).
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
@@ -18154,6 +18184,15 @@ Declarations topic of the C++ reader).
   quoted include of a system header holds no unit for the kinds' walk, whose test of a system path (`cpp_system_path/1`)
   is reached by none: `#include "stdio.h"` and `int printf;` built, where clang++ says `redefinition of 'printf' as
   different kind of symbol`. Each guards the rule against a false refusal on a road that may reach it.
+- SIX TESTS OF 1.6.63'S NAMES THAT NO PROGRAM REACHES ALONE (found at 1.6.63 by its broken copies JA27, JA28, JA29,
+  JA30, JA40 and JA44; the C reader's topic of a type name that nothing declares): `cpp_names_no_type/1`'s tests of a
+  program's namespace's name and of the desugaring's own resolution of the name, and of a template's name; a class's own
+  names beside its members (`cpp_members_own_names/2`); a scope's head that is the global scope's mark; and `no type
+  named` of a namespace's whole scoped name that the desugaring resolves (`cpp_spec_unknown/3`). A copy without any one
+  of them builds the judge's fixtures and the run fixtures of its theme, 14 to 42 of them (the ranges views, the
+  deduction guides, the namespaces' aliases and using-directives, the classes with member aliases), since the others
+  cover it: the step added them together, after its first nets refused 32 programs of the C++ gate, and which of them a
+  program needs alone is not known.
 - A JOIN OF NEW MEMORY AND A BORROW IS THE BORROW (M3, 0.216; found at 1.6.18; the safe part's topic): the other path's
   new memory is never asked for -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` and `char *p = c ? argv[0] :
   malloc(8);`, each with no free after, are taken; and `if (p == NULL) p = argv[0];` over new memory, refused until

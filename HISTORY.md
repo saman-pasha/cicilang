@@ -379,6 +379,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.60 | C++'s unknown type name, a class for another class's parameter, and a member's reference words at their line | a plain type name of the program's that nothing declares is clang++'s unknown type name at its declaration's line, where a pointer to one built; a class of another tag for a class with no constructor of it is no fit, where a reference bound its bytes; the member words of 1.6.51 have the call's line (lowering 226) |
 | 1.6.61 | Two overloads of one rank, the objects of an incomplete type, and a typedef's name in C++'s words | two of the program's overloads whose arithmetic conversions of an argument are of one rank are ambiguous, where the first declared won; an object, a parameter, a result, sizeof and new of an incomplete type are clang's words in C and in C++, where each was not lowered yet, a global's, a parameter's and a result's at no line; C++'s site and cast words name a typedef with its (aka ...) (lowering 227) |
 | 1.6.62 | Value-initialization and list-initialization apart, an aggregate's reference member, a union's and a virtual base's default constructor, and a class's constexpr member | the reader writes `T{}` and `new T{args}` apart from `T()` and `new T(args)` (reader 224); a parenthesized `T()` value-initializes, a braced list that gives a reference member no item, a union's and an indirect virtual base's default constructor that is not there, and a class's constexpr member with no initializer are clang++'s words, where each built; a braced new takes an initializer-list constructor first (lowering 228) |
+| 1.6.63 | A type name that nothing declares wherever the program writes a type, and the names of a member defined out of its class | a type name that nothing declares is clang++'s words behind a pointer, a reference, a signature, a member, a typedef, a cast, a new-expression, a template's argument, a scope and a lambda's parameter, where each built or was the reader's syntax error (reader 225); a member defined out of its class takes its result, its parameters and its body in the class's names, where its nested class and alias were refused (lowering 229) |
 
 ## M5 — the C++ mode
 
@@ -28320,3 +28321,93 @@ owner's rule of 0.271.
   narrowed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.62, the reader 224 and the lowering 228.
+
+## 1.6.63 — A type name that nothing declares wherever the program writes a type, and the names of a member defined out of its class
+
+**1.6.63: at the user's word "Next", after "Do each time over 10 related tasks from not done list": Not done's record of
+1.6.60 (an unknown type name), and what its probes found beside it -- twenty forms of a type name that nothing declares
+that clang++ refuses and that built or met the reader's syntax error, and six forms of a member defined out of its class
+whose class's names it did not see, valid programs that were refused. cocolog's master is 3.78.22 (5105f74) still. The
+chain did not run; the nets did (below).**
+
+1. A TYPE NAME THAT NOTHING DECLARES IS CLANG++'S WORDS WHEREVER THE PROGRAM WRITES A TYPE ([dcl.type.simple]/2,
+   [basic.lookup]/1, [namespace.qual]/1, [temp.arg]/1; `cpp_type_unknown/2` over the type as written,
+   `cpp_unknown_decl_check/2` at a global's, a typedef's and a function's signature, `cpp_unknown_members_check/2` at a
+   class's and a plain struct's members, clauses of `cpp_decl_pieces/6`, `cpp_expr/3`'s casts and lambdas, and
+   `cpp_new_expr/5`): `U *p = 0;`, `const U *p`, `U &r = a;`, `U *g;`, `int f(U *p)`, `U *f()`, `struct S { U m; };`,
+   `struct S { U *m; };`, `struct S { int m(U *p); };`, `typedef U *UP;`, `using X = U;`, `new U`, `static_cast<U>(3)`,
+   `reinterpret_cast<U *>(&a)` and `[](U x)` are `unknown type name 'U'`; `(U *) &a` `use of undeclared identifier 'U'`,
+   and so are `B<U>`, `B<U *>` and `U::V`; `n::U` of a namespace of the program's `no type named 'U' in namespace 'n'`.
+   Over 1.6.62 eleven built, five were the reader's `syntax error: could not read this item`, `U &r = a;` the lowering's
+   `not lowered yet: lvalue(bin(&, id('U'), id(r)))`, `n::U` and `U::V` the flat name's `unknown type name`, and a
+   lambda's words came at the function's end. A name names nothing where no table holds it (`cpp_names_no_type/1`): no
+   typedef, class, tag, template, member type of any class, namespace's or library's name, local, and the desugaring's
+   type of the name here is that name still; a template's argument and a scope's head also no object, enumerator or
+   namespace (`cpp_names_nothing/1`). A class's own nested names and aliases stand beside its members
+   (`cpp_members_own_names/2`), and a lambda's own template parameters beside its parameters. 1.6.60's walk of the same
+   types in the lowering refused ten programs of the C++ gate, which saw class aliases and a namespace's types as
+   written; the desugaring's tables see them. THE STEP'S FIRST FORM REFUSED 32 PROGRAMS OF THE C++ GATE: a library's
+   cast that the program's code instantiates, `::std::__decay_t<...>` of the ranges views, begins with the global
+   scope's mark, which the rule of a scope's name took for a name; an alias of a library's namespace, `fs::path` over
+   `namespace fs = std::filesystem;`, is resolved after the walk of its items; and `[&]<class M>(M)` names its own
+   template parameter. A scope's name and a namespace's name are asked now only where the desugaring's own resolution
+   makes no known type of the whole name (`cpp_resolves_as/1`, `cpp_known_type_name/1`: its flat name of `n::U`, `U`, is
+   none), and the global mark and a lambda's template parameters are no names.
+2. THE READER TAKES AN UNKNOWN NAME WHERE ONLY A TYPE CAN STAND, IN C++ (reader 225; `ccl_cpp_unknown_type//1` after the
+   reader's own type names fail, `ccl_new_specs//2`, `ccl_cast_type//2`, a clause of `ccl_alias_rhs_//2` and of
+   `ccl_targ//2`, `ccl_ref_decl_ahead/2`): after `new`, in a named cast's `<...>`, on an alias's right side, as a
+   template argument that no expression reads, and a block's `name & name =` and `name && name =`, of a name that is no
+   typedef, no object and no word of GNU's, in the program's code alone.
+3. A MEMBER DEFINED OUT OF ITS CLASS LOOKS ITS NAMES UP IN THE CLASS ([basic.lookup.unqual]/8, [dcl.fct]/1;
+   `cpp_in_class/2` in `cpp_item/2`'s clauses of a member function, a constructor and a destructor defined out of the
+   class; the result by `cpp_method_ret/5`, as an in-class member's): `int O::h() { N n{1}; }` over O's nested `struct
+   N` was `variable has incomplete type 'N'` -- 1.6.60's rule of a class declared and not defined, and `not lowered yet:
+   typedef('N')` before it --, `I i = 3;` over O's alias `unknown type name 'I'`, `O::N O::make()` `not lowered yet:
+   typedef(scoped(['O'],'N'))`, `int O::f(N *p)`, `O::O()` and `O::~O()` over N alike. clang++ builds each.
+
+The C++ gate's loop of the 20 refusals, `test/cpp/unknownname_*.cpp`, each at clang++'s line;
+`test/cpp/run/typeskept2.cpp`, the names that the rule keeps, and `outofclassnames.cpp`, a member's names out of its
+class, run as clang++'s.
+
+THE PROBES. 47 forms against clang++ 23 and against 1.6.62's tree; each gives clang++'s first error and its line, or its
+run's lines. Not done keeps what they found and this step does not do: A CLASS'S VALUE FOR A MEMBER'S PARAMETER OF NO
+CLASS, `g(n)` of `g(int *)` over a `struct N` -- clang++'s `no viable conversion from 'N' to 'int *'` where the member
+is the one of its name, through an object, through `this`, qualified and bare -- is `use of undeclared identifier 'g'`,
+`not lowered yet: no_member(...)` or `not lowered yet: argument_mismatch`; a member's call of another pointer type,
+`g(&l)` of `static int g(int *)` over a `long`, builds; and the typedef words of record 32 stay: a block's typedef is
+substituted away before the lowering's words, and a class's typedef is resolved.
+
+THE NETS. Over the copy, after the mends of the first nets' 32 failures, one gate at a time over a fresh HOME: the flow
+gate GREEN in 447 s (0 findings, all of them `test/flow.expect`'s), the reader gate GREEN in 3 s (174 ok), the compile
+gate GREEN in 29 s (489 ok), the driver gate GREEN in 259 s (220 ok), the library read GREEN in 180 s (24 ok), the C++
+gate GREEN in 1272 s (1508 ok, 0 FAIL) and the ccllib gate GREEN in 1150 s (625 ok: 36 programs in three runs, 189
+refused, 21 alone). The first nets' C++ gate had failed 32 fixtures (item 1). `test/cpp/run/outofclass.cpp`, 0.55's
+fixture, which a draft of this step wrote over, is the repository's again, and `outofclassnames.cpp` is the step's; both
+build and print their expects.
+
+THE BROKEN COPIES. 45 copies of the step's rules, each one edit of the copy (`broken63.py`), asked the C++ gate's loops
+of 1.6.60 and 1.6.63 and 18 run fixtures of a type's names: 36 caught. JA0 is the control, its edit no change, and is
+not caught. JA6, which drops the reader's test of a declared name where only a type can stand, is not caught: its probe
+found that clang++ says `unknown type name 'x'` for an object's, a local's, a function's and a member's name after
+`new`, in a named cast and on an alias's right side, where the test gives the reader's syntax error -- 1.6.64 takes it.
+JA24, which drops the desugaring's test of a local in `cpp_names_no_type/1`, is not caught either, and 1.6.64 takes the
+test out. JA27, JA28, JA29, JA30, JA40 and JA44 -- the tests of a program's namespace's name, of the desugaring's own
+resolution, of a template's name, of a class's own names, of the global scope's mark and of a namespace's whole scoped
+name -- are not caught over the judge, nor over the run fixtures of their themes, 14 to 42 each (the ranges views, the
+deduction guides, the namespaces' aliases and using-directives, the classes with member aliases): each overlaps the
+others, which the step added together after its first nets; Not done keeps them. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_typedef_name//3`, `ccl_ref_decl_ahead/2`, `ccl_cpp_unknown_type//1`, `ccl_new_specs//2`,
+  `ccl_cast_type//2`, `ccl_new_expr//1`, `ccl_primary_//3`'s named cast, `ccl_alias_rhs_//2`, `ccl_targ//2`, the reader
+  225); `library/ccl_cpp.pl` (`cpp_item/2`'s global declaration, typedef, function, class, plain struct and out-of-class
+  member, constructor and destructor, `cpp_unknown_decl_check/2`, `cpp_unknown_members_check/2`, `cpp_member_type/2`,
+  `cpp_members_own_names/2`, `cpp_member_own_name/2`, `cpp_type_unknown/2`, `cpp_type_unknown_/3`, `cpp_spec_unknown/3`,
+  `cpp_targ_unknown/3`, `cpp_names_nothing/1`, `cpp_names_no_type/1`); `library/ccl_cpp_stmt.pl` (`cpp_decl_pieces/6`);
+  `library/ccl_cpp_expr.pl` (`cpp_expr/3`'s casts and lambdas, `cpp_cast_type_of/3`, `cpp_cast_unknown_words/3`,
+  `cpp_new_expr/5`); `library/ccl_ir.pl` (the lowering 229); `library/ccl_driver.pl` (the words of a namespace's name);
+  the fixtures above; `test/cpp.sh` (the loop of 1.6.63); the module's version.
+- RULES.md (three rules in the C reader's and the Classes topics, two new and one edited; Not done: one record out, one
+  widened, one in), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.63, the reader 225 and the lowering 229.

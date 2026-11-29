@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.62 the versions are: the module 1.6.62 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 224 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 228 (`ccl_lowering_version/1`,
+At 1.6.63 the versions are: the module 1.6.63 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 225 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 229 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -780,7 +780,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             aggregate's reference member no item, uniondefault_*.cpp and uniondtor_*.cpp, a union's
                             default constructor and destructor by its variant members, vbasedefault_*.cpp, an indirect
                             virtual base with no default constructor, and constexprmember_*.cpp, a class's constexpr
-                            member with no initializer or not static, each refused in clang++'s words (1.6.62)
+                            member with no initializer or not static, each refused in clang++'s words (1.6.62);
+                            unknownname_*.cpp, a type name that nothing declares behind a pointer, a reference, a
+                            signature, a member, a typedef, a cast, a new-expression, a template's argument, a scope and
+                            a lambda's parameter, each refused in clang++'s words (1.6.63)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -851,7 +854,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             tieskept.cpp, what the rule of two conversions of one rank keeps (1.6.61); valueinits.cpp,
                             what the rules of a value-initialization, of a braced list's reference members, of a union's
                             and of a virtual base's default constructor keep, and newlists.cpp, a braced new of a class
-                            with an initializer-list constructor (1.6.62)
+                            with an initializer-list constructor (1.6.62); typeskept2.cpp, the names that the rule of a
+                            type name that nothing declares keeps where the program writes a type, and
+                            outofclassnames.cpp, the names of members defined out of their class, looked up in it
+                            (1.6.63)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

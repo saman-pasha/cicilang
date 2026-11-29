@@ -729,6 +729,7 @@ dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in func
 dr_value_text(incomplete_sizeof(N), ['invalid application of ''sizeof'' to an incomplete type ''', N, '''']).   % ... sizeof of it (1.6.61)
 dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, ''' that is never completed']).   % ... C's global of it (1.6.61)
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
+dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
 dr_value_text(array_value_init, ['array types cannot be value-initialized']).   % C++'s `A3()' of an array type (1.6.62)
 dr_value_text(ref_member_uninit(A), ['reference member of type ''', A, ''' uninitialized']).   % an aggregate's reference member that a braced list gives no item (1.6.62)
 dr_value_text(named_cast_not_allowed(K, A, B), [K, '_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++: a class's value cast (1.6.59, ir_cpp_record_cast/3)
