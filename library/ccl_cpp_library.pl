@@ -268,12 +268,18 @@ cpp_declare_emitted(Items) :- forall(( member(function(_, _, R, FN, FPs, V, _), 
 %% entry is another overload's.
 cpp_c_decl_current(F, Ps) :-
     (   cpp_header_c_name(F), '$cpp_fn'(F, _, Ps, no, decl(Ret0, V)), cpp_params_key(Ps, K),
-        \+ ( ccl_declared(F, T), T = fn(_, Ps0, _), cpp_params_key(Ps0, K0), K0 == K )
-    ->  cpp_resolved_type(Ret0, Ret), cpp_resolved_params(Ps, Ps1), cpp_params_bare(Ps1, Ps2), ccl_declare(F, fn(Ret, Ps2, V)),   % for this walk, AND FOR EVERY WALK whose table holds the other overload (0.137: the mark kept it to the first, and the chrono formatter's `std::abs(y) % 100' in a later walk was typed by chrono::abs's raw `duration<_Rep, _Period>')
+        \+ ( cpp_c_decl_seen(F, T), T = fn(_, Ps0, _), cpp_params_key(Ps0, K0), K0 == K )
+    ->  cpp_resolved_type(Ret0, Ret), cpp_resolved_params(Ps, Ps1), cpp_params_bare(Ps1, Ps2), cpp_c_decl_put(F, fn(Ret, Ps2, V)),   % for this walk, AND FOR EVERY WALK whose table holds the other overload (0.137: the mark kept it to the first, and the chrono formatter's `std::abs(y) % 100' in a later walk was typed by chrono::abs's raw `duration<_Rep, _Period>')
         atomic_list_concat([F, '.cdecl.', K], Mark),
         (   cpp_instance_done(Mark) -> true
         ;   cpp_instance_note(Mark, cdecl), cpp_as_lib(yes, cpp_add_instance_items([function(0, extern, Ret, F, Ps2, V, none)])) )   % the prototype item once: the passes rebuild the table from the items (the unit's own items come first and shadow the header's)
     ;   true ).
+%% ... BUT A BLOCK'S OBJECT OF ITS NAME KEEPS ITS FRAME (1.6.68; [basic.lookup.qual]): `::puts("two")' beside `int puts = 4;'
+%% put the function into the local's frame over it, and `puts - 4' after the call was arithmetic on a function to the
+%% desugaring's operand rule; the function goes into the file's table then, where the qualified name finds it. A frame's
+%% function of the name -- a block's declaration, an earlier call's -- keeps the frame's road (cpp_block_object/1)
+cpp_c_decl_seen(F, T) :- ( cpp_block_object(F) -> ccl_gdeclared(F, T) ; ccl_declared(F, T) ).
+cpp_c_decl_put(F, T) :- ( cpp_block_object(F) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).
 cpp_register_([template(_, TPs, concept(_, N, E))|Is]) :- !, asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20
 cpp_register_([concept(_, N, E)|Is]) :- !, asserta('$cpp_concept'(N, concept([], E))), cpp_register_(Is).
 %% A FUNCTION TEMPLATE WITH AN `auto' PARAMETER BESIDE ITS WRITTEN HEAD ([dcl.fct]/22: the invented parameters follow
@@ -505,7 +511,20 @@ cpp_lazy_class(L, K, C, Bases, Ms0) :-
     ; asserta('$cpp_lazy_c'(C)),
       cpp_member_defs(C, C, [], Ms0, Ms),                                                 % the members DEFINED out of the class: their bodies, as an instance takes them
       ( cpp_isolated(( cpp_register_class(K, L, C, Bases, Ms), cpp_item(declare(L, base([], [class(K, C, Bases, Ms)])), Items) )) -> true ; cpp_refuse(L, class_not_emitted(C)) ),
-      cpp_add_instance_items(Items) ).
+      cpp_add_instance_items(Items), cpp_load_member_classes(Items) ).
+%% A LAZY CLASS'S MEMBER OF A HEADER'S CLASS LOADS THAT CLASS (1.6.68; [class.mem]/9, a member's type is complete): a header's
+%% class is registered where it is first named (cpp_class/2, cpp_hdr_load/1), and a member's type named it in no walk, so the
+%% layout found no size for it and laid the member nowhere (ccl_members_layout_/8 skips one that has none) -- libc++'s
+%% `std::runtime_error' and `std::logic_error', whose `__imp_' is a `std::__libcpp_refstring', were 8 bytes where clang++ lays
+%% 16, and a local object of one overran its slot: `std::runtime_error r("x");' died of SIGSEGV. The class of each member that
+%% the class's struct lays by value, an array's element too, is asked as a class now, which loads it and emits its struct
+cpp_load_member_classes(Items) :-
+    forall(( member(declare(_, base(_, [struct(_, Ms)])), Items), is_list(Ms), member(member(T, _, _), Ms), cpp_member_class_name(T, X) ),
+           ( catch(cpp_class(X, _), _, true) -> true ; true )).
+cpp_member_class_name(arr(_, T), X) :- !, cpp_member_class_name(T, X).
+cpp_member_class_name(base(_, [typedef(X)]), X) :- atom(X), \+ catch('$cpp_cls'(X, _), _, fail).
+%% ... and so does a type that sizeof or alignof names (cpp_expr/3)
+cpp_load_type_class(T) :- ( cpp_member_class_name(T, X), catch(cpp_class(X, _), _, true) -> true ; true ).
 cpp_is_lazy(C) :- ( '$cpp_lazy_c'(C) ; '$cpp_lazy_p'(C) ), !.
 cpp_lazy_lib(C, Lib) :- ( cpp_lib_class(C) -> Lib = yes ; Lib = no ).   % what a lazy class's member is emitted as: the library's (unchecked) or the program's (checked)
 %% A LIBRARY TEMPLATE'S INSTANCE IS LAZY. A class instance used to emit every member function it has, so

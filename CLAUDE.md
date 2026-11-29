@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.67 the versions are: the module 1.6.67 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 227 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 233 (`ccl_lowering_version/1`,
+At 1.6.68 the versions are: the module 1.6.68 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 228 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 234 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -491,7 +491,8 @@ library/include/            the compiler's own freestanding headers: each COCOLO
   stdatomic.h                 C11 7.17 over the __c11_atomic_* builtins: atomic_* types, memory_order, atomic_flag
   stdbit.h                    C23's bit utilities over the bit builtins, the generic forms by _Generic
   stdckdint.h                 C23's ckd_add, ckd_sub, ckd_mul over the overflow builtins
-  stddef.h                    size_t, ptrdiff_t, NULL, offsetof; nullptr_t and unreachable() at C23 only
+  stddef.h                    size_t, ptrdiff_t, NULL (C++'s `__null`, as clang's, 1.6.68), offsetof; nullptr_t and
+                              unreachable() at C23 only
   tgmath.h                    C17 7.25's type-generic macros over <math.h> and <complex.h>, by _Generic (0.194)
 
 test/config.sh              sourced by every gate: the neighbours, this library first on COCOLOG_LIBRARY, the store
@@ -813,7 +814,16 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             place, aggitem_*.cpp, an aggregate's item for its member's type, objcall_*.cpp, a call that
                             no operator() of a closure or a class takes and one of a class that has none, and
                             tmplsite_*.cpp, a site's words in a deduced function template's instance, each refused in
-                            clang++'s words to the end of its line (1.6.67)
+                            clang++'s words to the end of its line (1.6.67); ptrop_*.cpp, C++'s built-in operators over
+                            a pointer -- two added, one less another of an incompatible type, compared with an integer,
+                            a bool, an enumerator, zero and a distinct pointer, a pointer to void or to a function in
+                            arithmetic, nullptr, a compound assignment, in a member, a parameter, an array, a lambda and
+                            a template's instance --, voidzero_*.cpp, a written (void *)0 for a pointer at an
+                            initializer, a call and a return, blkunknown_*.cpp, a block's typedef of a name that nothing
+                            declares, tmplobj_star.cpp, an object's name and a * as a template's argument,
+                            blktd_incomplete.cpp and blktd_incsizeof.cpp, a block's typedef of a class declared only,
+                            and objcall_convptr.cpp, a call of an object whose conversion is to no pointer to a
+                            function, each refused in clang++'s words to the end of its line (1.6.68)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -906,7 +916,18 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             body, in a template's instances, of a local class and of a pointer to a function, an inner
                             block's typedef of the name, a decltype's, a library's class's and a template instance's, a
                             functional cast through one, and calls of objects through a base's, a member template's and
-                            a generic closure's operator() (1.6.67)
+                            a generic closure's operator() (1.6.67); ptropskept.cpp, what the rule of C++'s operators
+                            over a pointer keeps -- a pointer less one of its type or of another qualification, a
+                            pointer and an integer, a bool or an enumerator, the null pointer constants compared, a
+                            class's and its base's pointers, a void pointer, an array beside a pointer, an auto
+                            difference added to a pointer, a template's and a lambda's pointers --, stdexceptobjs.cpp,
+                            libc++'s exception classes laid whole, on the stack, in an array, as a member, copied,
+                            thrown and caught by a non-const reference, through a block's typedef, and their sizes,
+                            nullkept.cpp, C++'s NULL as __null, for a pointer and for an integer, surrogatecalls.cpp,
+                            calls of objects through their conversion to a pointer to a function, aliaskept.cpp, a
+                            file's alias and typedef of an instance as a template's argument and a block's typedef of a
+                            class declared only behind a pointer, and qualcdecl.cpp, qualified calls of a C function
+                            beside a block's object of its name (1.6.68)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

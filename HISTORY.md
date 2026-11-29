@@ -384,6 +384,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.65 | What the default constructors' rules leave: qualified and template names, members' default arguments, a default member initializer's line, braced lists for a parameter, elided braces, inherited constructors | a class by its qualified name or its template-id, a member's, a static's and a constructor's default argument, a braced list for a parameter, elided braces and an inherited constructor that a part deletes are clang++'s words, where each built or had others; a default member initializer's refusal is at its line (reader 227), and a construction that no constructor takes is clang++'s words (lowering 231) |
 | 1.6.66 | The casts' words as written, a cast to a base that constructs nothing, a function's pointer by its noexcept and a void pointer, a template's pointer parameter, an inherited default constructor | a class's value cast to what nothing converts it to names the target as written, a typedef, a scoped name and a decltype with their aka and another class as the program names it; a cast to a base that constructs nothing is its sub-object; a void pointer and a function, and a function with no noexcept for a pointer to one, are clang++'s refusals; a template's pointer parameter takes no misfit, a member template's call is clang++'s words; an inherited constructor that takes no argument default-constructs a class that declares its own (lowering 232) |
 | 1.6.67 | A C++ block's typedef and alias by their names, an inner block's typedef of the name, a pointer for a floating place, an aggregate's item, an object's call, a site's words in a template's instance | a block's typedef and alias of the program's are the unit's typedefs under names of their own and the words spell them as written, with their aka; an inner block's typedef of the name hides the outer one; a typedef of void and of an incomplete type is its name, in C and in C++; a block's typedef whose target holds a template's instance or a library's class is substituted still; a pointer, an array or a function for a floating place, an aggregate's item of a pointer for a scalar member and the reverse, and a local object's call that no operator() takes are clang++'s refusals; a site's words in a template's instance are the body's, at its line; the loops' words to the end of their lines (lowering 233) |
+| 1.6.68 | libc++'s exception classes laid whole, C++'s built-in operators over a pointer, a written (void *)0, a surrogate call, an alias of an instance, a block's typedef of an unknown name, an object's name in a template's argument | a lazy class's member of a header's class loads that class, so std::runtime_error is laid whole; C++'s operators over a pointer refuse the pairs that C++ refuses, over the program's own types; NULL is __null and a written (void *)0 no null pointer constant; a surrogate call; an alias of an instance is the instance; a block's typedef of an unknown name and of a declared class, and B<x *> over an object, in clang++'s words; a qualified call of a C function leaves a block's object of its name (reader 228, lowering 234) |
 
 ## M5 — the C++ mode
 
@@ -28873,3 +28874,114 @@ work tree after the port: the toolchain check strict GREEN. No CI job ran, by th
   and six edited; Not done: one record narrowed, four new), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.67, the reader 227 and the lowering 233.
+
+## 1.6.68 — libc++'s exception classes laid whole, C++'s built-in operators over a pointer, a written (void *)0, a surrogate call, an alias of an instance, a block's typedef of an unknown name, an object's name in a template's argument
+
+**1.6.68: at the user's word "Next, and do many items from the not done list": Not done's records of the layout of
+libc++'s exception classes, of the surrogate call and of a file's alias of an instance (1.6.67), of the operands of
+C++'s binary operators (1.6.1, 1.6.28), of what 1.6.64's pointer conversions leave and of a block's typedef of a class
+declared only (1.6.67) -- 85 probes, each against clang++ 23: 57 of them differ over 1.6.67's tree, and all 85 are
+clang++'s over this one. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. A LAZY CLASS'S MEMBER OF A HEADER'S CLASS LOADS THAT CLASS ([class.mem]/9; `cpp_load_member_classes/1` in
+   `cpp_lazy_class/5`, `cpp_member_class_name/2`): a header's class is registered where it is first named, and a
+   member's type named it in no walk, so the layout found no size for it and laid the member nowhere
+   (`ccl_members_layout_/8` skips one that has none). libc++'s `std::runtime_error` and `std::logic_error`, whose
+   `__imp_` is a `std::__libcpp_refstring`, were 8 bytes where clang++ lays 16, and a local object of one overran its
+   slot: `std::runtime_error r("x");` and `try { throw std::runtime_error("re"); } catch (std::runtime_error &e) {
+   std::puts(e.what()); }` died of SIGSEGV -- 1.6.67's probe of a block's typedef found it, and 1.6.66's tree does the
+   same. sizeof and alignof of a header's class that nothing else named load it too (`cpp_load_type_class/1`):
+   `sizeof(std::runtime_error)` was `not lowered yet: sizeof_type(...)`.
+2. C++'S BUILT-IN OPERATORS OVER A POINTER TAKE THE PAIRS THAT C++ TAKES ([expr.add]/1-2, [expr.eq]/2-3, [expr.rel]/2,
+   [conv.ptr]/1; `cpp_ptr_operands/3` in `cpp_expr/3`'s binary operator and its `+=`, `cpp_ptr_pair_word/4`,
+   `cpp_ptr_kind/3`, `cpp_ptr_targets_differ/2`): Not done's record since 1.6.1 -- two pointers added, a pointer less
+   one to an incompatible type, a pointer compared with an integer that is no null pointer constant (`false`, a bool and
+   an enumerator among them), an ordered comparison with zero, two pointers to distinct types compared, a floating value
+   compared with a pointer, nullptr in a pointer's arithmetic, and a pointer to void or to a function in arithmetic
+   built over the operands' bits or reached LLVM's parser (`getelementptr inbounds void`); they are clang++'s `invalid
+   operands to binary expression ('int *' and 'int *')`, `'int *' and 'long *' are not pointers to compatible types`,
+   `comparison between pointer and integer ('int *' and 'int')`, `ordered comparison between pointer and zero ('int *'
+   and 'int')`, `comparison of distinct pointer types ('int *' and 'long *')`, `arithmetic on a pointer to void`,
+   `arithmetic on pointers to void` and `arithmetic on a pointer to the function type 'int ()'`, in a function
+   template's instance at the body's line (`dr_site_word/1`, which takes an atom now). `p -= q` over two `int *` is
+   `incompatible integer to pointer conversion assigning to 'int *' from '__ptrdiff_t' (aka 'long')`
+   (`cpp_ptr_minus_assign/2`). ASKED OF THE TYPES THAT THE PROGRAM WROTE (`cpp_sure_operand/1`): a literal, a name, its
+   address, an element, a member and a cast, and no name whose type the reader or the desugaring took from `auto` -- the
+   reader writes its guess of an `auto` into the declaration, `auto d = l - f()` over a function whose result is `auto`
+   a pointer, so it notes each such name now (`ccl_note_auto_name/1`, `cpp_note_auto_local/1`), and libc++ 22's
+   `__to_buffer` adds one to a pointer (`autoptrdiff.cpp`). A class's or a related class's pointers, a void pointer and
+   a qualified one compared, a free operator of an enumeration, and C's text keep their roads.
+3. A WRITTEN `(void *)0` IS NO NULL POINTER CONSTANT IN C++ ([conv.ptr]/1; `cpp_void_null/1`): the compiler's
+   `<stddef.h>` gives C++'s NULL as `__null`, as clang's header does, and the reader reads `__null` a void pointer of a
+   LONG zero (`ccl_primary_//3`), so `int *p = (void *)0;`, a call's argument and a return are clang++'s `cannot
+   initialize a variable of type 'int *' with an rvalue of type 'void *'` and kin, where they were taken as NULL. NULL
+   for an integer is its zero, as clang++ takes it with a warning: `int i = NULL;` was refused, 1.6.67's tree too.
+4. A CALL OF AN OBJECT THROUGH ITS CONVERSION TO A POINTER TO A FUNCTION, A SURROGATE CALL ([over.call.object]/2;
+   `cpp_surrogate_call/3`): `p(3)` over `struct P { operator FP() const; }` was `not lowered yet: call(id(p))`; it calls
+   what the conversion gives, a base's conversion and a const reference's too. 1.6.67's test of a callable class takes a
+   conversion to a pointer to a function alone (`cpp_object_callable/1`): `p(3)` over `operator int *()` is clang++'s
+   `type 'P' does not provide a call operator`.
+5. AN ALIAS OF AN INSTANCE IS THE INSTANCE ([temp.alias]/2, [dcl.typedef]/2; a clause of `cpp_instance_of/3`): a file's
+   `using VS = std::variant<int, long>;` or typedef, and `std::variant_size<VS>::value` matched no specialization, `use
+   of undeclared identifier 'value'`, and `std::variant_size_v<VS>`, `std::tuple_size_v<TS>` and the program's own
+   variable template over one were `variable_template_not_constant`.
+6. A TYPEDEF OF A NAME THAT NOTHING DECLARES IS THAT NAME'S TYPE (`ccl_specs//8`): a block's `typedef U *P;` and
+   `typedef U P;` were the reader's syntax error at the item; they are clang++'s `unknown type name 'U'` at their line
+   (1.6.63's rule). AN OBJECT'S NAME AND A `*` AS A TEMPLATE'S ARGUMENT, `B<x *>` over a local x, is clang++'s `expected
+   expression` (`ccl_targ//2`), where the read gave up. A BLOCK'S TYPEDEF OF A CLASS DECLARED AND NOT DEFINED KEEPS ITS
+   NAME (`cpp_blktd_spec/1` over `ir_cpp_incomplete_name/1`): `typedef C IC; IC c;` and `sizeof(IC)` in a block are
+   `'IC' (aka 'C')`, where they named `'C'` (1.6.67's record).
+7. A QUALIFIED CALL OF A C FUNCTION BESIDE A LOCAL OF ITS NAME LEAVES THE LOCAL'S FRAME AS IT WAS
+   ([basic.lookup.qual]/1; `cpp_c_decl_current/2` over `cpp_c_decl_seen/2`, `cpp_c_decl_put/2`): `::puts("two")` beside
+   `int puts = 4;` declared the C function again in the innermost frame, over the local, so the desugaring typed `puts -
+   4` after the call as the function -- the lowering, which builds its scope again from the items, did not see it, and
+   the operator rule of point 2 did: the nets' C++ gate failed `qualshadow.cpp` (1.6.27) with `arithmetic on a pointer
+   to the function type 'int (const char *)'`. The declaration goes into the file's table where a block's object holds
+   the name (`cpp_block_object/1`); a frame's function of the name, a block's declaration or an earlier call's, keeps
+   the frame's road, so two calls of `std::remove` in one function after `<fstream>` keep 0.117's and 0.137's
+   declaration. `test/cpp/run/qualcdecl.cpp`, as clang++'s.
+
+The C++ gate's loop of the 38 refusals, `test/cpp/ptrop_*.cpp`, `voidzero_*.cpp`, `blkunknown_*.cpp`,
+`tmplobj_star.cpp`, `blktd_incomplete.cpp`, `blktd_incsizeof.cpp` and `objcall_convptr.cpp`, each at clang++'s line and
+to the end of it; and five run fixtures built and run as clang++'s: `test/cpp/run/ptropskept.cpp`, what the operators'
+rule keeps -- a pointer less one of its type or of another qualification, a pointer and an integer, a bool or an
+enumerator, the null pointer constants compared, a class's and its base's pointers, a void pointer, an array beside a
+pointer, an `auto` difference added to a pointer, a template's and a lambda's pointers --, `stdexceptobjs.cpp`, libc++'s
+exception classes on the stack, in an array, as a member, copied, thrown and caught by a non-const reference, through a
+block's typedef, and their sizes, `nullkept.cpp`, NULL's forms, `surrogatecalls.cpp` and `aliaskept.cpp`.
+
+THE PROBES. The 30 operator forms (17 differ over 1.6.67's tree), 21 forms beside them (13), 16 of the Not done records
+(11) and three runs of them (2), six of a file's alias of an instance (5), eight of the exception classes' layout (8:
+one `not lowered yet: sizeof_type(...)`, seven runs that die of SIGSEGV) and the kept fixture's first form (1); over
+this tree each is clang++'s first error at its line, or its run's output. `qualcdecl.cpp` runs as clang++'s over both
+trees: its form is the nets' finding of point 7, which 1.6.67's tree did not meet.
+
+THE NETS. Over wt48 and a fresh HOME each: the flow gate GREEN (0 findings, 622 s), the reader 174 GREEN, the compile
+gate 489 GREEN, the driver 221 GREEN, the library read 24 GREEN, the ccllib gate 625 GREEN (36 programs in three runs,
+189 refused, 21 alone, 1634 s), and the C++ gate RED: 1693 ok and `qualshadow.cpp` (1.6.27) failed, `arithmetic on a
+pointer to the function type 'int (const char *)'` at `return puts - 4;` -- point 7's finding. After point 7's fix: the
+flow gate GREEN (577 s), the C++ gate GREEN (1695 ok, `qualcdecl.cpp` among them, 1810 s) and the driver 221 GREEN (388
+s); the fix reaches only a qualified call of a C function beside a block's object of its name, which the other gates'
+programs hold none of, and they did not run again.
+
+THE BROKEN COPIES. The 42 broken copies, NA0 to NA41 (NA41 point 7's), each a copy of wt48 with one rule's text broken
+and asked the C++ gate's loops of 1.6.59 and 1.6.64 to 1.6.68 and seventeen kept fixtures, run after this commit;
+1.6.69's entry carries their numbers. Over the work tree after the port: the toolchain check strict GREEN. No CI job
+ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_library.pl` (`cpp_lazy_class/5`, `cpp_load_member_classes/1`, `cpp_member_class_name/2`,
+  `cpp_load_type_class/1`, `cpp_c_decl_current/2`, `cpp_c_decl_seen/2`, `cpp_c_decl_put/2`); `library/ccl_cpp_expr.pl`
+  (`cpp_expr/3`'s sizeof, alignof, binary operator and compound assignment, `cpp_ptr_operands/3`, `cpp_ptr_pair_word/4`,
+  `cpp_ptr_pair_word_/8`, `cpp_ptr_arith_word/2`, `cpp_ptr_cmp_word/8`, `cpp_ptr_int_word/5`, `cpp_ptr_kind/3`,
+  `cpp_ptr_target_kind/2`, `cpp_ptr_targets_differ/2`, `cpp_unqual_type/2`, `cpp_enum_operand/1`, `cpp_sure_operand/1`,
+  `cpp_note_auto_local/1`, `cpp_ptr_minus_assign/2`, `cpp_int_ptr_words/4`, `cpp_void_null/1`, `cpp_call/4`'s last bare
+  clause, `cpp_surrogate_call/3`, `cpp_object_callable/1`); `library/ccl_cpp_stmt.pl` (`cpp_decl_pieces/6`'s auto,
+  `cpp_blktd_spec/1`); `library/ccl_cpp_template.pl` (`cpp_instance_of/3`); `library/ccl_cpp.pl` (the table
+  `'$cpp_autov'/1` reset per unit); `library/ccl_syntax.pl` (`ccl_auto_decl/5`, `ccl_note_auto_name/1`,
+  `ccl_primary_//3`'s `__null`, `ccl_specs//8`, `ccl_targ//2`, the reader 228); `library/ccl_driver.pl`
+  (`dr_site_word/1`, the words of the operands' terms); `library/ccl_ir.pl` (the lowering 234);
+  `library/include/stddef.h` (C++'s NULL); the fixtures above; `test/cpp.sh` (the loop of 1.6.68); the module's version.
+- RULES.md (two rules added and eight changed; in Not done four records changed and three removed), HISTORY.md,
+  CLAUDE.md (the versions, the fixtures, `stddef.h`).
+
+The module 1.6.68, the reader 228 and the lowering 234.

@@ -1,0 +1,12 @@
+16 16 16 8
+x y
+a0 a1 32
+held 7 24
+re
+oor
+ovf
+a0
+str 16
+bt
+heap
+exit 0

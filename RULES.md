@@ -585,12 +585,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `test/cpp.sh` runs in this order: `test/cpp.pl` in one `--local` process; four checks of the command; every
   `test/cpp/run/*.cpp` as a pool job (836 at 0.221); `classes.cpp` and `templates.cpp` built and run; the refusals, each
   at the level its `test/cpp/NAME.flags` names, else C++17 (0.164). (0.105, 0.164)
-- THE REFUSALS' WORDS ARE HELD TO THE END OF THEIR LINE in the loops of 1.6.66 and 1.6.67 (1.6.67; `ccl_words_end`, a
-  shell function of `test/cpp.sh`): a loop's words were found as a part of the output, so `no matching conversion for
-  static_cast from 'S' to 'M' (aka 'M')` passed the words `... to 'M'` -- 1.6.66's broken copy LA25, which no test
-  caught. The line that holds a refusal's first part ends where its words end; a mark `@@` in a pair stands for the path
-  that the command prints in a closure's `(lambda at ...)`, as the loops of 1.6.56 have it. The loops before 1.6.66 hold
-  a part still. (1.6.67)
+- THE REFUSALS' WORDS ARE HELD TO THE END OF THEIR LINE in the loops of 1.6.66, 1.6.67 and 1.6.68 (1.6.67;
+  `ccl_words_end`, a shell function of `test/cpp.sh`): a loop's words were found as a part of the output, so `no
+  matching conversion for static_cast from 'S' to 'M' (aka 'M')` passed the words `... to 'M'` -- 1.6.66's broken copy
+  LA25, which no test caught. The line that holds a refusal's first part ends where its words end; a mark `@@` in a pair
+  stands for the path that the command prints in a closure's `(lambda at ...)`, as the loops of 1.6.56 have it. The
+  loops before 1.6.66 hold a part still. (1.6.67, 1.6.68)
 - `test/cpp.pl` runs 49 numbered checks, `c1` to `c49`, then reads Cicili's six C++ files whole (`test/cpp/objects.cpp`,
   `emit_report.cpp`, `specialise.cpp`, `syntax.cpp`, `torch.cpp`, `torch-fragment.cpp`). `c34` checks the Itanium
   mangler on nine symbols, with no class registered. `unit_at(Std, Name, U)` sets `'$ccl_std'` for one read: `c22` to
@@ -2822,8 +2822,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   views among them, whose library casts the program's code instantiates. The program's code alone. The reader takes an
   unknown name where only a type can stand (`ccl_cpp_unknown_type//2`): after `new`, in a named cast's `<...>`, on an
   alias's right side, as a template argument that no expression reads, and a block's `name & name =`
-  (`ccl_ref_decl_ahead/2`). `test/cpp/unknownname_*.cpp`, the C++ gate's loop of 1.6.63, and
-  `test/cpp/run/typeskept2.cpp`, the names that the rule keeps: class aliases and nested classes behind pointers, a
+  (`ccl_ref_decl_ahead/2`), and after `typedef` (1.6.68; `ccl_specs//8`), where a block's `typedef U *P;` and `typedef U
+  P;` were the read's syntax error at the item. AN OBJECT'S NAME AND A `*` AS A TEMPLATE'S ARGUMENT (1.6.68;
+  `ccl_targ//2`), `B<x *>` over a local x, is clang++'s `expected expression`, where the read gave up.
+  `test/cpp/blkunknown_*.cpp`, `test/cpp/tmplobj_star.cpp`. `test/cpp/unknownname_*.cpp`, the C++ gate's loop of 1.6.63,
+  and `test/cpp/run/typeskept2.cpp`, the names that the rule keeps: class aliases and nested classes behind pointers, a
   namespace's types through `using namespace`, classes declared and not defined, a template's parameters, library types,
   a constant and an enumerator as template arguments. WHERE ONLY A TYPE CAN STAND, A NAME THAT NAMES NO TYPE IS NONE
   (1.6.64, reader 226; the reader's site `type`; `cpp_names_no_type/1` asks no local, which a declaration's type never
@@ -4909,8 +4912,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `template <class T> T *g(T a)` called `g(1)` is `cannot initialize return object of type 'int *' with an lvalue of
   type 'int'` at the return's line, where it was `not lowered yet: instance_refused('g.int', return_mismatch(...))` at
   no line, and an instance named by its arguments, `f<int>()`, the term at the body's line. The desugaring asks a site's
-  words only in the program's code, so their line is the program's. `test/cpp/tmplsite_*.cpp`, `blktd_tmpl.cpp`. The
-  driver gate. (1.6.22, 1.6.67)
+  words only in the program's code, so their line is the program's. `test/cpp/tmplsite_*.cpp`, `blktd_tmpl.cpp`. A site
+  word is a term or an atom, and C++'s operands over a pointer are sites too (1.6.68): `p - q` of `template <class T>
+  int f(T *p, long *q)` called `f(&a, &b)` is clang++'s words at the body's line. The driver gate. (1.6.22, 1.6.67,
+  1.6.68)
 - A LOCAL CLASS ([class.local]; 0.121) -- a `struct` or `class` defined in a function body, named or not, with a member
   function, a constructor or a base (a struct of plain data stays C's) -- is a class of the unit under a name of its
   own, `Loc.local_7_<tag>` (`cpp_local_class/6`, from `cpp_stmts`; the unit's tag since 0.192, the Lambdas topic's
@@ -6348,6 +6353,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A nested class known by name alone (`class locale::id;`) loads when its name resolves as a type
   (`cpp_touch_nested`), so its struct exists for the lowering. A nested class of a lazy class is lazy
   (`cpp_lazy_instance`): its members come as they are used. (0.72, 0.73)
+- A LAZY CLASS'S MEMBER OF A HEADER'S CLASS LOADS THAT CLASS (1.6.68; [class.mem]/9; `cpp_load_member_classes/1` in
+  `cpp_lazy_class/5`, `cpp_member_class_name/2`): the class of each member that the struct lays by value, an array's
+  element too, is asked as a class (`cpp_class/2`, which loads a header's class and emits its struct). A header's class
+  is registered where it is first named, and a member's type named it in no walk, so the layout found no size for it and
+  laid the member nowhere (`ccl_members_layout_/8` skips one that has none): libc++'s `std::runtime_error` and
+  `std::logic_error`, whose `__imp_` is a `std::__libcpp_refstring`, were 8 bytes where clang++ lays 16, and a local
+  object of one overran its slot and died of SIGSEGV. A type that sizeof or alignof names loads its class too
+  (`cpp_load_type_class/1`): `sizeof(std::runtime_error)` was `not lowered yet`. `test/cpp/run/stdexceptobjs.cpp`.
+  Lowering 234. (1.6.68)
 - A nested class defined out of its class template is kept by the enclosing class's name (`cpp_mdef_item`'s class
   clause, key `nested(N)` in `cpp_member_shape`) and merged into the instance's forward declaration. Its out-of-class
   members are `in_nested(N, M)`, keyed `nested_member(N, K)`, merged once it is whole (`cpp_nested_defs`,
@@ -6850,12 +6864,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `std::variant_size_v<V>`, from `C(2s + 5ms)` over `using C = std::common_type_t<...>` and from libc++'s
   `std::forward<D>`. A class's name is asked as a class first (`cpp_class/2` loads a header's class at its first use, so
   `typedef std::runtime_error RE; throw RE("re");` found no constructor through a tag), a file's typedef's by its own
-  target, and a tag that is no class -- the program's plain struct, a C header's -- takes the key. AN INNER BLOCK'S
-  TYPEDEF OF THE NAME HIDES IT TO THAT BLOCK'S END (`cpp_td_subst/3`, `cpp_td_hides/2`): `typedef int *IP; { typedef
-  double *IP; IP p = 3; }` gave the inner p the outer type, `'int *'`, and `{ typedef double IP; IP e = 1.25; }` was
-  refused; the substitution stops at a later typedef of the name, whose own types take the outer one, and enters a
-  statement that holds one by its parts. `test/cpp/blktd_*.cpp`, `test/cpp/run/typedefkept.cpp`. Lowering 233. (0.60,
-  1.6.67)
+  target, and a tag that is no class -- the program's plain struct, a C header's -- takes the key, and so does a class
+  that the program declares and does not define (1.6.68; `ir_cpp_incomplete_name/1`): `typedef C IC; IC c;` and
+  `sizeof(IC)` in a block are `'IC' (aka 'C')`, where they named `'C'` (`test/cpp/blktd_incomplete.cpp`,
+  `blktd_incsizeof.cpp`). AN INNER BLOCK'S TYPEDEF OF THE NAME HIDES IT TO THAT BLOCK'S END (`cpp_td_subst/3`,
+  `cpp_td_hides/2`): `typedef int *IP; { typedef double *IP; IP p = 3; }` gave the inner p the outer type, `'int *'`,
+  and `{ typedef double IP; IP e = 1.25; }` was refused; the substitution stops at a later typedef of the name, whose
+  own types take the outer one, and enters a statement that holds one by its parts. `test/cpp/blktd_*.cpp`,
+  `test/cpp/run/typedefkept.cpp`. Lowering 233. (0.60, 1.6.67)
 - An initializer is walked once and handed on as `'$cpp_walked'(I)` (`cpp_decl_pieces`); walked twice, it declared a
   temporary twice and made two closures. (0.60)
 
@@ -6978,7 +6994,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
     (`std::map`), so libc++ 21's `__range_default_formatter<range_format::map, _Rp, _CharT>` never matched
     `format_kind<map<...>>` and `std::format` of a map met the primary, declared and not defined. `fmtrange.cpp`.
   - A template-id matches an instance by its recorded arguments (`cpp_instance_of`, also via its struct spec) and
-    deduces a template template parameter (`cpp_match_tmpl`) (0.46, 0.93).
+    deduces a template template parameter (`cpp_match_tmpl`); AN ALIAS OF AN INSTANCE IS THE INSTANCE (1.6.68;
+    [temp.alias]/2; a clause of `cpp_instance_of/3`): a file's `using VS = std::variant<int, long>;` or typedef, and
+    `std::variant_size<VS>::value` matched no specialization, `use of undeclared identifier 'value'`, and
+    `std::variant_size_v<VS>` and the program's own variable template over one were `variable_template_not_constant`
+    (`test/cpp/run/aliaskept.cpp`) (0.46, 0.93, 1.6.68).
   - A trailing pack takes the rest (`cpp_match_targs`) (0.79).
   - A function type matches result and parameters, a trailing pack the rest, never decayed ([temp.deduct.type]/8;
     `cpp_match_fparams`): `function<_Rp(_ArgTypes...)>` (0.88).
@@ -8847,7 +8867,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   [over.call.object]/1-2; `cpp_object_callable/1`, `cpp_local_object_class/2`): `s(2)` over `struct S { int v; }`, and
   through a reference to one, is `type 'S' does not provide a call operator`, where it reached the lowering as a call of
   the object; a class that converts to a pointer to a function, a member template's `operator()` and a base's are
-  callable. `test/cpp/objcall_*.cpp`. (1.6.56, 1.6.67)
+  callable -- a conversion to another type calls nothing (1.6.68), `operator int *()`'s class is `type 'P' does not
+  provide a call operator`. A CALL OF AN OBJECT THROUGH ITS CONVERSION TO A POINTER TO A FUNCTION, A SURROGATE CALL
+  (1.6.68; [over.call.object]/2; `cpp_surrogate_call/3`), calls what the conversion gives: `p(3)` over `struct P {
+  operator FP() const; }` reached the lowering as a call of the object, `not lowered yet: call(id(p))`; a base's
+  conversion and a const reference's too. `test/cpp/objcall_*.cpp`, `test/cpp/run/surrogatecalls.cpp`. (1.6.56, 1.6.67,
+  1.6.68)
 - The lowering reads a reference member through (`ir_ref_member/4`); the check's `ccl_type_of` unrefs a member's type.
   (0.36)
 
@@ -11372,6 +11397,14 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   overload, the item once (0.136): the mark that keeps the item to one had kept the declaration, which a walk's frame holds,
   to the first walk, and the chrono formatter's `std::abs(year) % 100` in a later walk was typed by chrono::abs's raw
   `duration<_Rep, _Period>`.
+- ... AND A BLOCK'S OBJECT OF ITS NAME KEEPS ITS FRAME (1.6.68; [basic.lookup.qual]/1; `cpp_c_decl_seen/2` and
+  `cpp_c_decl_put/2` in `cpp_c_decl_current/2`): where a block's object holds the name (`cpp_block_object/1`), the
+  declaration goes into the file's table, not the innermost frame. `::puts("two")` beside `int puts = 4;` declared the
+  function over the local, so the desugaring typed `puts - 4` after the call as the function: the lowering builds its
+  scope again from the items and did not see it, and 1.6.68's rule of the operands over a pointer did, `arithmetic on a
+  pointer to the function type 'int (const char *)'`. A frame's function of the name, a block's declaration or an
+  earlier call's, keeps the frame's road, so two calls of `std::remove` in one function after `<fstream>` keep the
+  declaration of 0.117 and 0.137. `test/cpp/run/qualcdecl.cpp`, `qualshadow.cpp`. (1.6.68)
 
 ### Builtins answered
 
@@ -14348,7 +14381,25 @@ in the first topic (The ccllib gate).
   floating value, a pointer and a floating value, an integer less a pointer, which were `type(unknown)`, LLVM's words or
   built, and are clang++'s words in C++ too; the driver gate's twenty-one bodies): a type that C++'s desugaring gives is
   not always the program's (Not done), and libc++ 22's `__to_buffer` adds to a pointer an `auto` that the reader types
-  as one -- asked in C++, the rule refused programs over `<format>` that clang++ builds (`autoptrdiff.cpp`). The unary
+  as one -- asked in C++, the rule refused programs over `<format>` that clang++ builds (`autoptrdiff.cpp`). C++'S
+  DESUGARING ASKS THE OTHER PAIRS OF THE PROGRAM'S OWN TYPES (1.6.68; [expr.add]/1-2, [expr.eq]/2-3, [expr.rel]/2;
+  `cpp_ptr_operands/3` in `cpp_expr/3`'s binary operator and its `+=`, `cpp_ptr_pair_word/4`, `cpp_ptr_kind/3`): two
+  pointers added, a pointer less one to an incompatible type, a pointer compared with an integer that is no null pointer
+  constant (`false`, a bool and an enumerator among them), an ordered comparison with zero, two pointers to distinct
+  types compared (`cpp_ptr_targets_differ/2`: their targets unqualified, neither a pointer, no two classes one of which
+  derives from the other), a floating value compared with a pointer, nullptr in a pointer's arithmetic, and a pointer to
+  void or to a function in arithmetic are clang++'s `invalid operands to binary expression ('int *' and 'int *')`,
+  `'int *' and 'long *' are not pointers to compatible types`, `comparison between pointer and integer ('int *' and
+  'int')`, `ordered comparison between pointer and zero ('int *' and 'int')`, `comparison of distinct pointer types
+  ('int *' and 'long *')`, `arithmetic on a pointer to void`, `arithmetic on pointers to void` and `arithmetic on a
+  pointer to the function type 'int ()'`; they built, or reached LLVM's parser; `p -= q` over two `int *` is
+  `incompatible integer to pointer conversion assigning to 'int *' from '__ptrdiff_t' (aka 'long')`
+  (`cpp_ptr_minus_assign/2`). An operand is asked only where its type is the program's own words (`cpp_sure_operand/1`):
+  a literal, a name, its address, an element, a member and a cast, and no name whose type the reader or the desugaring
+  took from `auto` -- the reader writes its guess of an `auto` into the declaration and notes the name
+  (`ccl_note_auto_name/1`), and the desugaring notes the ones it deduces (`cpp_note_auto_local/1`, `'$cpp_autov'/1`). A
+  free operator of an enumeration keeps its call (`cpp_enum_operand/1`), and C's text its road (`cpp_cxx_strict/0`).
+  `test/cpp/ptrop_*.cpp`, the C++ gate's loop of 1.6.68, and `test/cpp/run/ptropskept.cpp`. Lowering 234. The unary
   rules hold in C++ too, where `+` brings no class and no pointer to the lowering (the Classes topic's operators).
   Through 1.6.0 each form was lowered over the operands' bits with no word: `1 << s` over a `const char *` shifted by
   the pointer, `p * 2` multiplied an address, and `cout << "a" << 1 << endl` -- whose first `<<` gives an int -- shifted
@@ -14672,23 +14723,28 @@ in the first topic (The ccllib gate).
   `int f(int *)` `no matching function for call to 'f'`, a return's object and a member's initializer their own words,
   and `S s = { &l };` of `struct S { int *m; }` over a long, a pointer of another type, `cannot initialize a member
   subobject of type 'int *' with an rvalue of type 'long *'`, its nested list's member too. Each built. A string literal
-  for a `char *` is clang++'s warning alone, and builds, and a null pointer constant `(void *)0`, which the compiler's
-  `<stddef.h>` gives as C++'s `NULL` and as which `__null` is read, is no void pointer (`cpp_void_null/1`). A C FILE
-  BUILT AS C++ AND A MACRO FILE'S C TEXT KEEP C'S RULE (`cpp_cxx_strict/0`): cicilang++ over NAME.c, as the gates build
-  ccllib's programs and C's fixtures (`cpp_c_built_as_cpp/0`); the functions that a C text makes
-  (`ccl_ctext_note_fns/1`, `cpp_ctext_fn_now/0`), whose bodies give malloc's result to a typed pointer; and a call of
-  one (`cpp_callee_rule/2`), `visit<show>(*v)` over a const variant handing the variant's address to the text's
-  function. `test/cpp/ptrconv_*.cpp`, `test/cpp/run/ptrconvkept.cpp` and `ctextcpp.cpp`. A POINTER TO A FUNCTION
-  CONVERTS AS C++ CONVERTS IT (1.6.66; [conv.ptr]/2, [conv.fctptr], [expr.static.cast]/5; `cpp_fnptr_misfit/4` at the
-  three sites and in `cpp_type_misfit_pair/2`): a void pointer converts to no pointer to a function and a function or a
-  pointer to one to no void pointer, `void (*f)() = v;` `cannot initialize a variable of type 'void (*)()' with an
-  lvalue of type 'void *'`, `f = v` `assigning to 'void (*)()' from 'void *' converts between void pointer and function
-  pointer`, `v = g` `assigning to 'void *' from incompatible type 'void ()'`; and a function that is not noexcept to no
-  pointer to a noexcept one, `void (*p)() noexcept = g;` `cannot initialize a variable of type 'void (*)() noexcept'
-  with an lvalue of type 'void ()': different exception specifications`, an assignment's alike (`nx_mismatch/4`, over
-  the sites' heads written once, `dr_site_head/5`). A function declared noexcept is noted by its name (`ccl_nothrow/1`),
-  its type the plain one; a noexcept function type is spelled `void (*)() noexcept` (`ck_c_nx/1`). A call is `no
-  matching function for call to 'h'`, where the overload that fits exactly had taken it (`cpp_fn_exact/4`, guarded by
+  for a `char *` is clang++'s warning alone, and builds, and NULL is no void pointer (`cpp_void_null/1`): THE COMPILER'S
+  `<stddef.h>` GIVES C++'S `NULL` AS `__null` (1.6.68), as clang's header does, which the reader reads a void pointer of
+  a LONG zero (`ccl_primary_//3`), so a written `(void *)0`, which C++ takes for no null pointer constant
+  ([conv.ptr]/1), is a void pointer: `int *p = (void *)0;`, a call's argument and a return are clang++'s `cannot
+  initialize a variable of type 'int *' with an rvalue of type 'void *'` and kin, where they were taken as NULL; and
+  NULL for an integer is its zero (`cpp_int_ptr_words/4`), as clang++ takes it with a warning, where `int i = NULL;` was
+  refused. `test/cpp/voidzero_*.cpp`, `test/cpp/run/nullkept.cpp`. A C FILE BUILT AS C++ AND A MACRO FILE'S C TEXT KEEP
+  C'S RULE (`cpp_cxx_strict/0`): cicilang++ over NAME.c, as the gates build ccllib's programs and C's fixtures
+  (`cpp_c_built_as_cpp/0`); the functions that a C text makes (`ccl_ctext_note_fns/1`, `cpp_ctext_fn_now/0`), whose
+  bodies give malloc's result to a typed pointer; and a call of one (`cpp_callee_rule/2`), `visit<show>(*v)` over a
+  const variant handing the variant's address to the text's function. `test/cpp/ptrconv_*.cpp`,
+  `test/cpp/run/ptrconvkept.cpp` and `ctextcpp.cpp`. A POINTER TO A FUNCTION CONVERTS AS C++ CONVERTS IT (1.6.66;
+  [conv.ptr]/2, [conv.fctptr], [expr.static.cast]/5; `cpp_fnptr_misfit/4` at the three sites and in
+  `cpp_type_misfit_pair/2`): a void pointer converts to no pointer to a function and a function or a pointer to one to
+  no void pointer, `void (*f)() = v;` `cannot initialize a variable of type 'void (*)()' with an lvalue of type
+  'void *'`, `f = v` `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer`, `v =
+  g` `assigning to 'void *' from incompatible type 'void ()'`; and a function that is not noexcept to no pointer to a
+  noexcept one, `void (*p)() noexcept = g;` `cannot initialize a variable of type 'void (*)() noexcept' with an lvalue
+  of type 'void ()': different exception specifications`, an assignment's alike (`nx_mismatch/4`, over the sites' heads
+  written once, `dr_site_head/5`). A function declared noexcept is noted by its name (`ccl_nothrow/1`), its type the
+  plain one; a noexcept function type is spelled `void (*)() noexcept` (`ck_c_nx/1`). A call is `no matching function
+  for call to 'h'`, where the overload that fits exactly had taken it (`cpp_fn_exact/4`, guarded by
   `cpp_no_overload_fits/2`). Each built. `test/cpp/fnptr_*.cpp`. AN ENUMERATION IS AN INTEGER FOR A POINTER (1.6.29): `E
   e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words now. A SCALAR MEMBER'S INITIALIZER IS AN
   INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)` that the desugaring's assignment carries,
@@ -18174,16 +18230,17 @@ Declarations topic of the C++ reader).
   definitions of one name on one line the plain one marks both. A throw caught in a constant evaluation (C++26's P3068)
   and a construction through a VTT (a class with a virtual base, which has no constexpr constructor) are refused in a
   static assertion, as clang++ 22 refuses them: no limit.
-- THE OPERANDS OF C++'S BINARY OPERATORS ARE NOT ALL ASKED (1.6.1, narrowed at 1.6.28, which asks the pairs that no
-  guess makes): two pointers added, two pointers to incompatible types subtracted, and a pointer compared with an
-  integer, which C refuses in clang's words (the lowering's topic), build in C++ over the operands' bits, as through
-  1.6.0, since a type that the desugaring gives is not always the program's. The reader types `auto d = p - f()`, whose
-  f's result is `auto`, as p's pointer -- `ccl_type_of/2` takes `p - x` for a pointer where x's type is not known -- and
-  libc++ 22's `__to_buffer` writes `auto __diff = __r.ptr - std::to_address(__first); return __first + __diff;`: asked,
-  the rule refused programs over `<format>` that 1.6.0 built, and that print clang++'s lines because the lowering adds
-  the second pointer's bits, the difference that they hold. A rule over the inference's type, `p - x` of no known type
-  where x's is not known, did not cure the reduction and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp`
-  holds the form.
+- THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.68 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
+  guess makes, and at 1.6.68, which asks the others over the program's own types): an operand whose type is a call's, a
+  conditional's or another operator's is not asked, so `p + f()` over an `int *f()` builds over the operands' bits, and
+  so is a name that a namespace's `auto` declares; `p -= vp` and the other compound assignments over a pointer to void
+  or to a function keep their roads. The reader types `auto d = p - f()`, whose f's result is `auto`, as p's pointer --
+  `ccl_type_of/2` takes `p - x` for a pointer where x's type is not known -- and libc++ 22's `__to_buffer` writes `auto
+  __diff = __r.ptr - std::to_address(__first); return __first + __diff;`: asked, the rule refused programs over
+  `<format>` that 1.6.0 built, and that print clang++'s lines because the lowering adds the second pointer's bits, the
+  difference that they hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not
+  cure the reduction and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no
+  name whose type the reader took from `auto`.
 
 
 ### libc++ modules
@@ -18280,40 +18337,24 @@ Declarations topic of the C++ reader).
   { ... } fo;`, is spelled `'Fo'`, where clang++ writes the elaborated `'struct Fo'`; a closure's call through a member,
   `s.f(g())`, keeps the parameter's words. An operand of a `typeof` that is no name, literal or call of a name over such
   operands keeps the plain words (`ccl_spell_operand/2`).
-- A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.67 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
+- A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.68 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
   1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a class's
-  typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and alias): the
-  reader keeps no `typename`, so a cast through `typename C::D` names `'C::D' (aka 'int')` and a variable of `typename
-  T::P` its target, `'int *'`, where clang++ writes `'typename C::D' (aka 'int')` and `'typename C::P' (aka 'int *')`;
-  and a C++ block's typedef of a class that the program declares and does not define is substituted still, its target
-  named by no table (`cpp_blktd_closed/1`), so `typedef C IC; IC c;` in a block is `variable has incomplete type 'C'`,
-  where clang++ writes `'IC' (aka 'C')` -- the file's typedef of it is clang++'s words since 1.6.67.
+  typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and alias,
+  1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`, so a cast through `typename C::D`
+  names `'C::D' (aka 'int')` and a variable of `typename T::P` its target, `'int *'`, where clang++ writes `'typename
+  C::D' (aka 'int')` and `'typename C::P' (aka 'int *')`.
 - SEVEN TESTS OF 1.6.67'S BLOCK TYPEDEFS AND OBJECT CALLS THAT NO PROGRAM REACHES (found by its broken copies MA2, MA3,
   MA7, MA21, MA34, MA37 and MA38): a library's code keeps its block typedefs substituted (`cpp_blktd_named/3`'s first
   clause), and its walk reads their targets either way; a typedef walked again takes its first key (`cpp_blktd_key/4`),
   and a second key would be a second typedef of one target; a file typedef's and a tag's tests, and a file typedef's
   target asked (`cpp_blktd_spec/1`), for which no probe found a form; an instance's site refusal inside another
   instance's (`cpp_site_refused/2`'s first branch), which the deduced road refuses at the inner instance; and a base's
-  and a member template's `operator()` (`cpp_object_callable/1`), whose calls an earlier road takes. Two tests more are
-  caught by a probe alone (MA32 and MA33): the held test of a library's class and the order of `cpp_blktd_spec/1`'s
-  tests, which `throw RE("re")` over `typedef std::runtime_error RE;` reaches, built; no fixture holds it, since its run
-  meets the layout fault below. The surrogate call's test (MA36) waits for that call.
-- C++: A FILE'S ALIAS OF AN INSTANCE AS A VARIABLE TEMPLATE'S ARGUMENT (found at 1.6.67; the Templates topic): `using VS
-  = std::variant<int, long>;` at file scope and `std::variant_size_v<VS>` in a function are `not lowered yet:
-  variable_template_not_constant(variant_size_v)`, where a block's alias of the instance builds; 1.6.66's tree does the
-  same.
-- C++: A CALL OF AN OBJECT THROUGH ITS CONVERSION TO A POINTER TO A FUNCTION (a surrogate call, [over.call.object]/2;
-  found at 1.6.67; the overloads' topic): `p(3)` over `struct P { operator FP() const { return tw; } };`, `using FP =
-  int (*)(int);`, is `not lowered yet: call(id(p))`, where clang++ calls `tw`; 1.6.66's tree does the same. 1.6.67's
-  rule of a class with no `operator()` takes such a class for a callable one, and refuses nothing of it.
-- C++: A LIBRARY CLASS'S LAYOUT THAT LOSES A MEMBER (found at 1.6.67 by a probe of a block's typedef; the Object layout
-  topic): libc++'s `std::runtime_error` and `std::logic_error` are laid as `{ %struct.exception }`, 8 bytes, where
-  clang++'s are 16 -- the member `__imp_`, a `std::__libcpp_refstring`, is not in the layout --, and
-  `sizeof(std::runtime_error)` is `not lowered yet: sizeof_type(...)`. A local `std::runtime_error r("x");` overruns its
-  slot, and the program dies of SIGSEGV, as `try { throw std::runtime_error("re"); } catch (std::runtime_error &e) {
-  std::puts(e.what()); }` does, and a local `std::logic_error`; one made by `new`, and a local made of a `std::string`,
-  ran. The gate's fixtures that throw the class and catch it by a const reference pass. 1.6.66's tree does the same.
+  and a member template's `operator()` (`cpp_object_callable/1`), whose calls an earlier road takes. Two tests more
+  (MA32 and MA33), the held test of a library's class and the order of `cpp_blktd_spec/1`'s tests, which `throw
+  RE("re")` over `typedef std::runtime_error RE;` reaches, are reached by `stdexceptobjs.cpp` since 1.6.68, whose run is
+  right since the layout's rule of 1.6.68, and the surrogate call's test (MA36) by `objcall_convptr.cpp`; 1.6.68's
+  broken copies NA37 to NA39, which ran after its commit, ask whether they hold them (HISTORY.md's 1.6.69).
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a built-in operator over a
   plain struct, `*` over an integer, `->` over no pointer and a condition over a plain struct are clang++'s words since
   1.6.22 (`cpp_builtin_op_words/4`, `cpp_cond_bool/2`, the topic of C++'s operators), and a cast of a floating value to
@@ -18328,11 +18369,8 @@ Declarations topic of the C++ reader).
   JB44, JB46 and JB47): where the call found its member, the tests of a library class and of a member template, the test
   that no member of the class's own of the name takes the call, and the found member's own parameters for the class's
   first member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member
-  fits wherever another does. A written `(void *)0` in the program's C++ is taken as `NULL` is, where clang++ says
-  `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`: the compiler's `<stddef.h>` gives
-  C++'s `NULL` as `((void *)0)`, where clang's gives `__null`, an integer. A block's `typedef U *P;` of a name that
-  nothing declares is the reader's syntax error, where clang++ says `unknown type name 'U'`, and a template argument
-  `B<x *>` over an object the reader's syntax error, where clang++ says `expected expression`.
+  fits wherever another does. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void
+  pointer of a long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
 - C++: A LAMBDA THAT CAPTURED NO `this`, WHAT 1.6.29 LEAVES (the lambdas' topic): a generic lambda's refusal is `not
   lowered yet: auto_result(...)`, the deduction's; and a lambda made in another lambda is not asked, its member's use
   the words of before.

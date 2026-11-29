@@ -652,7 +652,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- compound(W), functor(W, N, A), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2]), !.
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1]), !.
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -770,6 +770,12 @@ dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_c
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
 dr_value_text(no_call_operator(S), ['type ''', S, ''' does not provide a call operator']).   % a local object of a class that has no operator() (1.6.67, cpp_local_object_call/2)
+dr_value_text(ptr_int_compare(A, B), ['comparison between pointer and integer (''', A, ''' and ''', B, ''')']).   % C++'s built-in operators over a pointer (1.6.68, cpp_ptr_operands/3)
+dr_value_text(ptr_zero_order(A, B), ['ordered comparison between pointer and zero (''', A, ''' and ''', B, ''')']).
+dr_value_text(distinct_ptr_compare(A, B), ['comparison of distinct pointer types (''', A, ''' and ''', B, ''')']).
+dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
+dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
+dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)

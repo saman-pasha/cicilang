@@ -7,7 +7,11 @@ typedef long ptrdiff_t;
 typedef int wchar_t;
 #endif
 typedef long double max_align_t;
+#ifdef __cplusplus
+#define NULL __null   /* C++'s, as clang's header gives it: no written `(void *)0', which C++ takes for no null pointer constant */
+#else
 #define NULL ((void *)0)
+#endif
 #define offsetof(t, m) __builtin_offsetof(t, m)
 /* C23: nullptr's own type, and unreachable() -- the store keys a C23 read apart from the C17 one */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L

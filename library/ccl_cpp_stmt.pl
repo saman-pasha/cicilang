@@ -726,7 +726,8 @@ cpp_blktd_spec(X) :- atom(X), !.
 cpp_blktd_spec(typedef(X)) :- atom(X),
     (   catch(cpp_class(X, _), _, fail) -> \+ cpp_blktd_held(X)
     ;   catch(ccl_typedef_of(X, T), _, fail) -> \+ cpp_blktd_held(X), cpp_blktd_type(T)
-    ;   catch(ccl_tag(X, _), _, fail) ).
+    ;   catch(ccl_tag(X, _), _, fail) -> true
+    ;   catch(ir_cpp_incomplete_name(X), _, fail) ).   % ... and a class that the program declares and does not define (1.6.68): `typedef C IC; IC c;' in a block is `'IC' (aka 'C')'
 cpp_blktd_held(X) :- '$cpp_inst'(X, _), !.
 cpp_blktd_held(X) :- catch(cpp_lib_class(X), _, fail), !.
 cpp_blktd_held(X) :- catch(ccl_typedef_of(X, T), _, fail), ck_sub_term(typedef(Y), T), atom(Y), Y \== X, cpp_blktd_held(Y), !.
@@ -960,6 +961,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :- Items \
     cpp_temporary(T, C, [id(Arr), int(K)], ILE), ccl_declare(N, T),
     append(P0, [declaration(L, Sto, B, [var(N, T, ILE)])|P1], Pieces), cpp_decl_pieces(Ctx, L, Sto, B, Vs, P1).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- cpp_has_auto(T0), !,      % auto the reader could not infer: a lambda, a call of a method or a template
+    cpp_note_auto_local(N),   % ... its type no operand rule asks (1.6.68, cpp_sure_operand/1)
     cpp_where(auto(N), cpp_expr(Ctx, I0, I)), ( ccl_type_of(I, IT0), IT0 \== unknown -> cpp_nx_init_type(I0, IT0, IT), cpp_trace(auto_type(N, I, IT)), cpp_auto_deduce_or_refuse(L, N, T0, IT, T2), cpp_fwd_auto(T0, I, T2, T) ; cpp_trace(auto_untyped(N, I)), ( I = id(Bi), atom(Bi), ( ccl_trap_builtin(Bi, _, _, _) ; Bi == '__builtin_unreachable' ) -> cpp_refuse(L, builtin_value(Bi)) ; cpp_refuse(L, auto(N)) ) ),   % ... a builtin that is only called, clang++'s words (1.6.29): `auto f = __builtin_trap;' was `auto(f)'   % ANY deduced type, not only a plain one: `auto p = q - n' is a pointer, and required a base before; a noexcept function's name or address a pointer to a noexcept function (0.205, cpp_nx_init_type/3)
     ( cpp_has_auto(T) -> cpp_refuse(L, auto(N)) ; true ),                                  % an initializer whose type is still `auto' -- a call of a function whose result was never deduced -- is refused, where it was asked again without end (0.100)
     cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, '$cpp_walked'(I))|Vs], Pieces).
