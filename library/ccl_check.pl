@@ -2226,7 +2226,7 @@ ck_move_fields(St0, [SK-SS|Ps], P, Key, Form, St) :-
 
 %% an initializer list against its type: every slot is own, tied, or plain;
 %% under a base (a variable's key) an own or tied slot is that field
-ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
+ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; ck_record_elide(T1, Items0, Items) -> true ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
 ck_init_slots_([], _, _, _, St, St).
 ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     ck_slot(T, Ds, I, SlotT, F, I1),
@@ -2235,6 +2235,10 @@ ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     (   F == '$this' -> ck_expr(V, St0, St1)                                            % A CLOSURE'S CAPTURED OBJECT: `[this]' keeps the enclosing this, which outlives the
     ;   ck_init_where(Base, Key, W), ck_init_slot(V, SlotT, Key, Name, W, St0, St1) ),   % closure -- a lambda is scope-bound here, as a reference capture already is
     ck_init_slots_(Is, T, Base, I1, St1, St).
+%% ... AND A RECORD'S MEMBERS THAT ARE RECORDS OR ARRAYS, GIVEN ITEMS THAT ARE NO BRACED LIST (1.6.69; C17 6.7.9/20,
+%% [dcl.init.aggr]/16), braced as the lowering takes them (ccl_elide_record/4): `struct O o = { 1, &i, 2 };' over `struct O {
+%% struct R a; int z; }' and `struct R { int k; int *p; }' was `no owner behind: 'o.a' in init(int(1))', where clang builds it
+ck_record_elide(T, Items0, Items) :- ccl_record_type(T), member(item([], V), Items0), V \= init(_), !, ccl_elide_record(T, Items0, Sub, Rest), append(Sub, Rest, Items).
 ck_slot_label(_, _, Key, Key) :- Key \== none, !.
 ck_slot_label(Base, none, _, Name) :- Base \== none, !, atom_concat(Base, '[]', Name).
 ck_slot_label(_, F, _, F) :- F \== none, !.

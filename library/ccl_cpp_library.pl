@@ -106,9 +106,16 @@ cpp_arith_cmps(_, _, [], []) :- !.
 cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
     cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ),
     (   KP == KQ -> R = same
-    ;   ccl_is_arith(KP), ccl_is_arith(KQ), catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT), ccl_is_arith(AT), cpp_arg_fit(PT, A, SP), cpp_arg_fit(QT, A, SQ), SP > 0, SQ > 0
+    ;   ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% an arithmetic argument, or A CLASS'S OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE as that type (1.6.69; [over.ics.rank]/3.3:
+%% two user-defined conversions of one function rank by their second standard conversions): `f(c)' of `f(long)' beside `f(unsigned
+%% long)' over a class with `operator int()' took the first declared, where clang++ says `call to 'f' is ambiguous'
+cpp_arith_arg(A, A1) :- catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT),
+    (   ccl_is_arith(AT) -> A1 = A
+    ;   catch(cpp_class_of_type(AT, C), _, fail), atom(C), findall(CT, ( catch(cpp_class_method(C, operator(conv(CT)), _, _, _, _), _, fail), catch(ccl_is_arith(CT), _, fail) ), CTs),
+        sort(CTs, [CT]), A1 = cast(CT, A) ).
 %% A CANDIDATE THAT AN ARGUMENT MISFITS IS NO CANDIDATE (1.6.53; [over.match.viable]/3): its fit of 0 tied with an
 %% ellipsis's, whose extra arguments score 0, and the first declared won -- `f(a)' of `f(double &)' beside `f(...)' over an
 %% `int a', `f(0)' of `f(int &)' beside it, where clang++ takes the ellipsis. The misfits are cpp_no_overload_fits/2's,

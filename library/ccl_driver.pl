@@ -652,7 +652,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1]), !.
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -755,6 +755,7 @@ dr_value_text(nonstatic_no_object, ['call to non-static member function without 
 dr_value_text(static_this, ['invalid use of ''this'' outside of a non-static member function']).   % C++ (1.6.28)
 dr_value_text(static_member_use(N), ['invalid use of member ''', N, ''' in static member function']).   % C++ (1.6.28)
 dr_value_text(this_not_captured, ['''this'' cannot be implicitly captured in this context']).
+dr_value_text(this_cannot_capture, ['''this'' cannot be captured in this context']).   % C++: `[this]' in a static member function's lambda (1.6.69)
 dr_value_text(no_subscript(T), ['type ''', T, ''' does not provide a subscript operator']).   % C++'s subscript over a plain struct (1.6.26)
 dr_value_text(no_viable_subscript(T), ['no viable overloaded operator[] for type ''', T, '''']).
 dr_value_text(fp_to_pointer(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).   % C++'s casts of a floating value and a pointer (1.6.26)

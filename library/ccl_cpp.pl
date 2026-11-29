@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_kind_clashes(Units0), cpp_error_attr_units(Units0, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_split_class_objs(Units0, Units0s), cpp_kind_clashes(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_register_units(Units1), cpp_units(Units1, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure.
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
@@ -101,6 +101,20 @@ ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_kind_clashes(Units0), cpp_e
 %% program compiled. A library header's failure is reported only where its throw comes out: what this compiler instantiates beyond
 %% what clang does is no error of the program's.
 cpp_kept_assert_failure :- ( '$cpp_assert_failed'(Err, L) -> throw(error(Err, here(none, L))) ; true ).   % Err: static_assert_failed(Text), or static_assert_unfolded (0.257)
+%% A NAMED CLASS DEFINED IN ITS OBJECT'S DECLARATION AT FILE SCOPE (1.6.69; [dcl.dcl]/1, [class.pre]/1), `struct Gm { int get()
+%% const; } gm, gm2;', in a namespace, an `extern "C"' block or the program's own header too, is the class, then the declaration of
+%% its objects by its name, as a block's is since 1.6.22 (cpp_stmts/3): `gm.get()' was `not lowered yet: no_member(get, ...)' and
+%% `fo(1)' over an `operator()' `class('Fo')', where clang++ builds them
+cpp_split_class_objs([], []).
+cpp_split_class_objs([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_sco_items(Is, Js), cpp_split_class_objs(Us, Vs).
+cpp_split_class_objs([U|Us], [U|Vs]) :- cpp_split_class_objs(Us, Vs).
+cpp_sco_items([], []).
+cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(_, N, _, _), atom(N), N \== anon,
+    is_list(Vs), Vs \== [], !, cpp_subst_term(C, typedef(N), B, B1), cpp_subst_term(C, typedef(N), Vs, Vs1), cpp_sco_items(Is, Js).
+cpp_sco_items([namespace(L, N, Is0)|Is], [namespace(L, N, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
+cpp_sco_items([extern_c(X, Is0)|Is], [extern_c(X, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
+cpp_sco_items([include(L, K, file(F, X, unit(Is0)))|Is], [include(L, K, file(F, X, unit(Js0)))|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
+cpp_sco_items([I|Is], [I|Js]) :- cpp_sco_items(Is, Js).
 %% GCC'S `error("msg")' IN C++ NAMES ITS FUNCTION AS CLANG++ NAMES IT (1.6.44): the mark of a function's result,
 %% `error_attr(M)' (ccl_error_attr_note/1, the reader), is `error_attr(M, S)' before the desugaring names the functions
 %% otherwise, S the function's name after its namespaces and classes and before its parameters' types, `S::n(int)',

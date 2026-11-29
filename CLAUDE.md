@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.68 the versions are: the module 1.6.68 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 228 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 234 (`ccl_lowering_version/1`,
+At 1.6.69 the versions are: the module 1.6.69 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 228 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 235 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -665,7 +665,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             built as C and as C++ (1.6.47); framebuiltins.c, clang's alloca and complex
                             functions, built as C and as C++ (1.6.54); fndesignators.c, calls through `*' of a pointer
                             to a function, built as C and as C++ (1.6.57); aliastypes.c, GCC's alias of narrow integers,
-                            an sret, a static function, an alias and an object (1.6.58)
+                            an sret, a static function, an alias and an object (1.6.58); recelide.c, brace elision into
+                            a member of a struct, a local's, a global's, a static's and a compound literal's (1.6.69)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -823,7 +824,18 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             declares, tmplobj_star.cpp, an object's name and a * as a template's argument,
                             blktd_incomplete.cpp and blktd_incsizeof.cpp, a block's typedef of a class declared only,
                             and objcall_convptr.cpp, a call of an object whose conversion is to no pointer to a
-                            function, each refused in clang++'s words to the end of its line (1.6.68)
+                            function, each refused in clang++'s words to the end of its line (1.6.68); ptrop2_*.cpp,
+                            C++'s operators over a pointer whose operand is a call -- the program's function, a member,
+                            a template's instance, a lambda's, a pointer's, an auto function's, a C function's --, a
+                            conditional, another operator, a unary minus, a namespace's name and a file's, a namespace's
+                            and a block's auto of a name, a typedef's name with its aka, and the steps and compound
+                            assignments of a pointer to void or to a function, lamthis_*.cpp, a lambda that captures
+                            this where there is none -- an inner lambda in an outer one, by name, by *this and by a
+                            default, three levels deep, a generic lambda's member call, a static member function's
+                            lambdas --, tmplconst_*.cpp, a template instance's write of a const and of a read-only
+                            place, convrank_*.cpp, two conversions of one rank after a class's conversion function, and
+                            arrmember_default.cpp, the default construction of a class whose array member's class has no
+                            default constructor, each refused in clang++'s words to the end of its line (1.6.69)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -927,7 +939,17 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             calls of objects through their conversion to a pointer to a function, aliaskept.cpp, a
                             file's alias and typedef of an instance as a template's argument and a block's typedef of a
                             class declared only behind a pointer, and qualcdecl.cpp, qualified calls of a C function
-                            beside a block's object of its name (1.6.68)
+                            beside a block's object of its name (1.6.68); ptropskept2.cpp, what the rule of C++'s
+                            operators over a pointer keeps where an operand is a call, a conditional or another
+                            operator, and the steps and compound assignments of a pointer to an object, lambdathis.cpp,
+                            nested lambdas that capture this by name or by a default in an outer one that did, an inner
+                            one that names no member, generic ones that captured this and call a member, and a static
+                            member function's lambdas, classdecls.cpp over classdecls_h.h, named classes defined in
+                            their objects' declarations at file scope, in a namespace and in the program's own header,
+                            braceelide.cpp, brace elision into a member of a plain struct and of an aggregate class,
+                            rankconvkept.cpp, what the rule of a class's conversion beside two of one rank keeps,
+                            stdexceptsizes.cpp, libc++'s exception classes named by sizeof, alignof and an array member
+                            alone, and arraymembers.cpp, array members of classes with no default constructor (1.6.69)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

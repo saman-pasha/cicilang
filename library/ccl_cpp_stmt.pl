@@ -1243,7 +1243,9 @@ cpp_plain_init(I, _, I).
 %% plain struct or union parameter (cpp_copies_) ask it.
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
-    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !, cpp_init_convs_(MTs, Items, Items1).
+    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !,
+    ( member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
+    cpp_init_convs_(MTs, ItemsE, Items1).
 cpp_init_convs(_, I, I).
 cpp_init_convs_([MT|MTs], [item(D, V)|Is], [item(D, V1)|Is1]) :- !, cpp_item_int_ptr(MT, V), once(cpp_init_conv(MT, V, V1)), cpp_init_convs_(MTs, Is, Is1).
 cpp_init_convs_(_, Is, Is).
@@ -1328,6 +1330,16 @@ cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_
     ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
     cpp_elide_take(K, [E|Es], Take, Rest), findall(item(none, V), member(V, Take), Items),
     cpp_member_from(MT, member(Obj, M), init(Items), L, Inits, Inits1), cpp_agg_inits(Ds, Rest, Defs, Obj, L, Inits1).
+%% ... AND A MEMBER OF AN AGGREGATE CLASS (1.6.69; [dcl.init.aggr]/16): given an item that is no braced list and that is no
+%% value of a class -- a scalar for the class -- it takes the items that its own members need, as C's do (ccl_elide_record/4):
+%% `O o = { 1, &i, 2 };' over `struct O { R a; int z; }' and `struct R { int k; int *p; }' was `cannot initialize a member
+%% subobject of type 'int' with an rvalue of type 'int *'', where clang++ builds it. A list with a hole of a designator keeps
+%% its road
+cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_), E \== '$no_item', E \= '$anon_item'(_, _),
+    \+ ( member(X, Es), ( X == '$no_item' ; X = '$anon_item'(_, _) ) ), ( cpp_class_of_type(MT, MC) -> cpp_aggregate_class(MC) ; true ),   % a class, or the reader's plain struct
+    ccl_record_elided(MT, E), \+ cpp_class_of_type_of(E, _), findall(item([], X), member(X, [E|Es]), Its),
+    catch(ccl_elide_record(MT, Its, Sub, Rest0), _, fail), !, findall(X, member(item(_, X), Rest0), Rest),
+    cpp_member_from(MT, member(Obj, M), init(Sub), L, Inits, Inits1), cpp_agg_inits(Ds, Rest, Defs, Obj, L, Inits1).
 cpp_agg_inits([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- MT = base(_, [union(anon, Ns)]), memberchk(default_init(_, _), Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
     cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1), cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits1).
 cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- cpp_member_from(MT, member(Obj, M), E, L, Inits, Inits1), cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits1).

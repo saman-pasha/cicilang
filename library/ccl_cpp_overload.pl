@@ -683,7 +683,7 @@ cpp_implicit_ctor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, Defaults, _)), (
 %% (member_not_constructed). The test asks no constructor to be emitted: a zero-argument one declared, or none at all.
 cpp_members_default([], _).
 cpp_members_default([member(MT, N, _)|Ds], Defs) :-
-    ( memberchk(N-_, Defs) -> true ; cpp_class_of_type(MT, MC), cpp_has_ctors(MC) -> cpp_default_ctor_exists(MC) ; true ),
+    ( memberchk(N-_, Defs) -> true ; cpp_elem_class(MT, MC), cpp_has_ctors(MC) -> cpp_default_ctor_exists(MC) ; true ),   % an array's element's class too (1.6.69): `struct H { M a[2]; };' over `M(int)' was `member_not_constructed('M', 0)' at its definition, which clang++ takes where nothing default-constructs H
     cpp_members_default(Ds, Defs).
 cpp_default_ctor_exists(C) :- '$cpp_default_ctor'(C), !.   % `C() = default' beside other constructors, dropped at registration and noted (0.108): libc++'s coroutine_handle, `__handle_ = nullptr'
 cpp_default_ctor_exists(C) :- '$cpp_mt'(C, ctor, TPs, ctor(_, Qs, Ps, _, _)), cpp_params_no_args(Ps), cpp_tparams_defaulted(TPs),

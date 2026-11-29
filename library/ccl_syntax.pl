@@ -2119,13 +2119,21 @@ ccl_template_name(_, none).
 %% the symbol table holds a function template under its unsubstituted type) is not deduced yet: only the
 %% instantiation knows it, so `auto' stays and cpp_decl_pieces deduces it there.
 ccl_auto_decl(L, N, E, R, D) :-
-    (   \+ ccl_auto_by_overload(E), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ccl_note_auto_name(N)
+    (   \+ ccl_auto_by_overload(E), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D).
 %% ... AND A NAME WHOSE TYPE THE READER TOOK SO IS NOTED (1.6.68): the type is the reader's guess where a part of the initializer
 %% has none yet -- `auto d = l - f()' over a function whose result is `auto' is a pointer --, so C++'s rule of the operands over
 %% a pointer asks no such name (cpp_sure_operand/1). The AST is the same, and so is what a read keeps
 ccl_note_auto_name(N) :- ( ccl_lang(cpp), atom(N) -> ( nb_current('$ccl_auto_names', L0) -> true ; L0 = [] ), ( memberchk(N, L0) -> true ; nb_setval('$ccl_auto_names', [N|L0]) ) ; true ).
+%% ... BUT NOT ONE WHOSE INITIALIZER'S TYPE THE PROGRAM WROTE (1.6.69): a literal, a cast, a name that the program declares and
+%% that no `auto' declares, its address -- `auto r = q;' at file scope or in a namespace has q's type, so `p - r' over an
+%% `int *' and a `long *' is clang++'s words, where the rule asked no such name
+ccl_auto_sure(E) :- E =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
+ccl_auto_sure(nullptr) :- !.
+ccl_auto_sure(cast(_, _)) :- !.
+ccl_auto_sure(addr(X)) :- !, ccl_auto_sure(X).
+ccl_auto_sure(id(X)) :- atom(X), \+ ( nb_current('$ccl_auto_names', L), memberchk(X, L) ), catch(ccl_declared(X, T), _, fail), T \== unknown, \+ T = base(_, [auto]), \+ ccl_dependent_type(T).
 %% MORE DECLARATORS AFTER THE FIRST (reader version 113): `auto it = v.begin(), end = v.end();' is two declarations, each initialized by an
 %% ASSIGNMENT-expression and each deduced alone -- the initializer was read as an expression, so the comma took the second declarator for a part
 %% of the first's initializer and the declaration named `it' alone, with a comma expression for its value (`auto(q)' not lowered)

@@ -120,8 +120,9 @@ cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs) :-
 cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
     cpp_captures(Ctx, Caps, SelfPs, Body, Captures),
     (   cpp_captures_this(Ctx, Caps, Body, EC)                                                   % `[this]', and a default capture where the body names the enclosing class
-    ->  ( memberchk(cap(star_this), Caps) -> This = star(EC) ; This = yes(EC) )
-    ;   This = no ),
+    ->  ( memberchk(cap(star_this), Caps) -> This0 = star(EC) ; This0 = yes(EC) )
+    ;   This0 = no ),
+    cpp_lambda_this_held(Caps, This0, This),
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items).
 cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
     findall(member(MT, N, none), ( member(N-How, Captures), cpp_cap_member_type(How, MT) ), Ms1),
@@ -224,6 +225,23 @@ cpp_member_named(template(_, _, M), N) :- !, cpp_member_named(M, N).
 cpp_member_named(method(_, _, _, N, _, _, _), N).
 cpp_member_named(member(_, N, _), N).
 cpp_note_closure_this(Name, C) :- nb_getval('$cpp_closure_this', L), nb_setval('$cpp_closure_this', [Name-C|L]).
+%% A LAMBDA THAT CAPTURES `this' WHERE THERE IS NONE TO CAPTURE (1.6.69; [expr.prim.lambda.capture]/8, /10): in a lambda that
+%% captured none, made in a member function, `[] { [this] { ... }; }' and `[*this]' are clang++'s `'this' cannot be implicitly
+%% captured in this context' at the inner lambda, and a default capture whose body names a member too; in a static member
+%% function, or a lambda made in one, `[this]' and `[*this]' are `'this' cannot be captured in this context', and a default
+%% capture captures no `this', so the body's member is `invalid use of member 'm' in static member function'. Each built, the
+%% static one's `this' a null pointer. The function is the walk's: an outer lambda's result is deduced in the enclosing class's
+%% context, its call operator's signature the walk's
+cpp_lambda_this_held(_, no, no) :- !.
+cpp_lambda_this_held(Caps, This0, This) :-
+    (   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_fsig_now(F), cpp_lambda_this_kind(F, K)
+    ->  (   K == member -> cpp_refuse_prog(this_not_captured)
+        ;   ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ) -> cpp_refuse_prog(this_cannot_capture)
+        ;   This = no )
+    ;   This = This0 ).
+cpp_lambda_this_kind(F, K) :- F = fsig(member, C0, _, _, _, _, FQs0, _), atom(C0),
+    (   catch('$cpp_pf_closure'(C0, _, _), _, fail) -> \+ cpp_closure_this(C0, _), cpp_closure_outer(F, 0, _, FQs), ( memberchk(static, FQs) -> K = static ; K = member )
+    ;   memberchk(static, FQs0), K = static ).
 cpp_closure_this(Ctx, C) :- atom(Ctx), nb_getval('$cpp_closure_this', L), memberchk(Ctx-C, L).
 cpp_this_of_closure(arrow(id(this), '$this')).                                           % the enclosing OBJECT, an lvalue through the reference member (the closure's own this is a pointer)
 cpp_closure_member(N, Hops, member(B, N)) :- cpp_this_of_closure(R), cpp_hops(R, Hops, B).
@@ -417,4 +435,7 @@ cpp_first_return_in_([S|Ss], Ctx, E) :-
     (   ( S = declaration(_, _, _, _) ; S = bindings(_, _, _, _) ) -> cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E)
     ;   cpp_first_return_in(Ctx, S, E) -> true
     ;   cpp_first_return_in_(Ss, Ctx, E) ).
-cpp_declare_only(Ctx, S) :- ( catch(cpp_stmt(Ctx, S, _), error(not_lowered(W), _), ( cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
+cpp_declare_only(Ctx, S) :- ( catch(cpp_stmt(Ctx, S, _), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
+%% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
+%% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
+cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object]) -> true ; W = static_member_use(_) ).

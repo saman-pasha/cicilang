@@ -385,6 +385,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.66 | The casts' words as written, a cast to a base that constructs nothing, a function's pointer by its noexcept and a void pointer, a template's pointer parameter, an inherited default constructor | a class's value cast to what nothing converts it to names the target as written, a typedef, a scoped name and a decltype with their aka and another class as the program names it; a cast to a base that constructs nothing is its sub-object; a void pointer and a function, and a function with no noexcept for a pointer to one, are clang++'s refusals; a template's pointer parameter takes no misfit, a member template's call is clang++'s words; an inherited constructor that takes no argument default-constructs a class that declares its own (lowering 232) |
 | 1.6.67 | A C++ block's typedef and alias by their names, an inner block's typedef of the name, a pointer for a floating place, an aggregate's item, an object's call, a site's words in a template's instance | a block's typedef and alias of the program's are the unit's typedefs under names of their own and the words spell them as written, with their aka; an inner block's typedef of the name hides the outer one; a typedef of void and of an incomplete type is its name, in C and in C++; a block's typedef whose target holds a template's instance or a library's class is substituted still; a pointer, an array or a function for a floating place, an aggregate's item of a pointer for a scalar member and the reverse, and a local object's call that no operator() takes are clang++'s refusals; a site's words in a template's instance are the body's, at its line; the loops' words to the end of their lines (lowering 233) |
 | 1.6.68 | libc++'s exception classes laid whole, C++'s built-in operators over a pointer, a written (void *)0, a surrogate call, an alias of an instance, a block's typedef of an unknown name, an object's name in a template's argument | a lazy class's member of a header's class loads that class, so std::runtime_error is laid whole; C++'s operators over a pointer refuse the pairs that C++ refuses, over the program's own types; NULL is __null and a written (void *)0 no null pointer constant; a surrogate call; an alias of an instance is the instance; a block's typedef of an unknown name and of a declared class, and B<x *> over an object, in clang++'s words; a qualified call of a C function leaves a block's object of its name (reader 228, lowering 234) |
+| 1.6.69 | C++'s operators over a pointer whose operand is a call, a conditional, an operator or a namespace's name, the steps of a pointer to void or to a function, and a lambda that captures this where there is none | a call's, a conditional's, an operator's and a namespace's operand asked by C++'s operators over a pointer, a file's and a namespace's auto of a name, a typedef's aka; ++, --, += and -= of a pointer to void or to a function; a lambda made in another lambda asked for its this, and [this], [*this] and a default capture where there is none, in a member function and in a static one, in clang++'s words (lowering 235) |
 
 ## M5 — the C++ mode
 
@@ -28985,3 +28986,139 @@ ran, by the owner's rule of 0.271.
   CLAUDE.md (the versions, the fixtures, `stddef.h`).
 
 The module 1.6.68, the reader 228 and the lowering 234.
+
+## 1.6.69 — C++'s operators over a pointer whose operand is a call, a conditional, an operator or a namespace's name, the steps of a pointer to void or to a function, a lambda that captures `this` where there is none, a class defined in its objects' declaration, brace elision into a member record, an instance's const words, a conversion's rank, an array member of a class with no default constructor
+
+**1.6.69: at the user's word "Next, and do many items from the not done list": Not done's records of the operands of
+C++'s binary operators that 1.6.68 leaves, of a lambda that captured no `this` (1.6.29), of the safe part's walk of
+elided braces (1.6.65), of an instance's refusal (1.6.56) and of two conversions of one rank after a conversion function
+(1.6.61), and two valid programs refused that a probe of a void value and a fixture of 1.6.68's broken copies found --
+84 probes, each against clang++ 23 and clang 23: 69 of them differ over 1.6.68's tree, and 83 are theirs over this one;
+the 84th is Not done's. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. C++'S OPERATORS OVER A POINTER ASK A CALL'S, A CONDITIONAL'S AND AN OPERATOR'S OPERAND ([expr.add]/1-2,
+   [expr.eq]/2-3, [expr.rel]/2; `cpp_sure_operand/1`, `cpp_sure_callee/1`): 1.6.68 asked the types that the program
+   wrote as names, literals, casts, members and elements; a call of a function whose result the program wrote -- the
+   program's function, a member, a function template's instance, a lambda's call operator, a pointer to a function, a C
+   header's function -- is asked now, and so are a conditional whose arms are asked, an arithmetic operator's value over
+   asked operands, and a unary `-`, `+` and `~`. `p + f()` over an `int *f()`, `p - f()` over a `long *f()`, `p == (c ?
+   1 : 2)` and `p - (q + 1)` over a `long *q` built over the operands' bits; they are clang++'s `invalid operands to
+   binary expression ('int *' and 'int *')`, `'int *' and 'long *' are not pointers to compatible types`, `comparison
+   between pointer and integer ('int *' and 'int')` and kin. A library's template or member is not asked, its result a
+   substitution's.
+2. A NAMESPACE'S OBJECT BY ITS QUALIFIED NAME, AND A FILE'S AND A NAMESPACE'S `auto` OF A PLAIN NAME
+   (`cpp_sure_operand/1`'s `scoped/2`, `ccl_auto_sure/1`): the desugaring keeps `n::q` as `scoped([n], q)`, which no
+   clause took, so `p - n::q` over a `long *` built; and the reader notes no `auto` name whose initializer is a literal,
+   a cast, a declared name or its address -- `auto r = q;` has q's type --, where 1.6.68 noted every one, so `p - r` and
+   `p - n::r` built too.
+3. A TYPEDEF'S `(aka ...)` IN THE OPERANDS' WORDS (`cpp_ptr_kind/3` over `ir_type_aka/2`), AND A TYPEDEF OF A `decltype`
+   (`ir_desugar/2`): `p < q` over `typedef int *IP;` is `('IP' (aka 'int *') and 'long *')`, and `p == std::strlen(s)`
+   names libc++'s `size_t`, `decltype(sizeof(int))`, `'size_t' (aka 'unsigned long')`, where the words named it bare.
+4. THE STEPS AND COMPOUND ASSIGNMENTS OF A POINTER TO VOID OR TO A FUNCTION ([expr.pre.incr]/1, [expr.post.incr]/1,
+   [expr.ass]/7; `cpp_ptr_step/1` in `cpp_expr/3`'s four steps, `cpp_ptr_operands/3` for `-=`): `vp++`, `--vp`, `++fp`,
+   `fp--`, `vp -= 1`, `vp -= wp` and `fp -= 2` built; they are clang++'s `arithmetic on a pointer to void`, `arithmetic
+   on pointers to void` and `arithmetic on a pointer to the function type 'int ()'`.
+5. A LAMBDA MADE IN ANOTHER LAMBDA IS ASKED FOR ITS `this` ([expr.prim.lambda.capture]/8; `cpp_closure_outer/4` in
+   `cpp_closure_unthis/3`): the function that the closures are made in is found through each enclosing closure's call
+   operator, so `[this] { [] { return m; }; }` in a member function is clang++'s `'this' cannot be implicitly captured
+   in this context` at the inner lambda's line, where it was `use of undeclared identifier 'm'`, and in a static member
+   function `invalid use of member 'm' in static member function`. A refusal of these words in a lambda that an outer
+   lambda's result deduction makes is said there (`cpp_declare_only/2`, `cpp_unthis_word/1`), where the deduction went
+   on to `not lowered yet: lambda_result_type`.
+6. A LAMBDA THAT CAPTURES `this` WHERE THERE IS NONE TO CAPTURE (`cpp_lambda_this_held/3` in `cpp_lambda_caps/8`,
+   `cpp_lambda_this_kind/2`): `[] { [this] { ... }; }`, `[*this]` and `[&]` whose body names a member, in a member
+   function, are clang++'s `'this' cannot be implicitly captured in this context`; in a static member function, or a
+   lambda made in one, `[this]` and `[*this]` are `'this' cannot be captured in this context` (a word of the driver's
+   own), and a default capture captures no `this`, so its body's member is `invalid use of member 'm' in static member
+   function`. Each built, the static one's `this` a null pointer. A generic lambda's call of a member function in a
+   lambda with no `this` is typed through a null object while its result is deduced, as a member is since 1.6.31
+   (`cpp_call/4`), where it was `not lowered yet: auto_result(...)`.
+7. A NAMED CLASS DEFINED IN ITS OBJECTS' DECLARATION AT FILE SCOPE IS THE CLASS, THEN THE DECLARATION OF ITS OBJECTS
+   ([dcl.dcl]/1, [class.pre]/1; `cpp_split_class_objs/2`, `cpp_sco_items/2`, before the registrations): `struct Gm { int
+   m = 3; int get() const { return m; } } gm, gm2;` was `not lowered yet: no_member(get, ...)` and `fo(1)` over `struct
+   Fo { int operator()(int) const; } fo;` `not lowered yet: class('Fo')`, where clang++ builds them -- a valid program
+   refused; a block's such class was taken since 1.6.22. In a namespace, an `extern "C"` block and the program's own
+   header too. Found by a probe of Not done's record of a void value for a closure, whose `'struct Fo'` stays there.
+8. BRACE ELISION INTO A MEMBER RECORD (C17 6.7.9/20, [dcl.init.aggr]/16): the safe part walks a record's list as the
+   lowering takes it (`ck_record_elide/3` in `ck_init_slots/5`, over `ccl_elide_record/4`), where `struct O o = { 1, &i,
+   2 };` over `struct O { struct R a; int z; }` and `struct R { int k; int *p; }` was `no owner behind: 'o.a' in
+   init(int(1))` -- Not done's record of 1.6.65, a valid C program refused; and C++'s desugaring pairs a plain struct's
+   items with its members after the elision (`cpp_init_convs/3`), takes an aggregate class's member record that a scalar
+   begins by the items it needs (`cpp_agg_inits/6`), and counts a temporary's items after it (`cpp_tag_elided/2`):
+   `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'`, and `O{8, &g, 10}` a call of
+   `O`. `new O{...}` stays refused by the safe part, a borrow of a global stored into new memory, braced or not.
+9. A WRITE OF A CONST IN A TEMPLATE INSTANCE'S BODY HAS THE BODY'S WORDS (`dr_site_word/1`'s `const_var/2` and
+   `read_only/0`): `x = 1;` of `template <class T> void f(const T &x)` called `f(a)`, a const local and `*p = 3` through
+   a `const T *` were `not lowered yet: instance_refused('f.int', const_var(x, 'const int &'))` at no line -- Not done's
+   record of 1.6.56; they are clang++'s `cannot assign to variable 'x' with const-qualified type 'const int &'` and
+   `read-only variable is not assignable` at the body's line.
+10. A CLASS'S ARGUMENT OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE RANKS AS THAT TYPE ([over.ics.rank]/3.3;
+    `cpp_arith_arg/2` in `cpp_arith_cmps/4`): `f(c)` of `f(long)` beside `f(unsigned long)` over a class with `operator
+    int()` took the first declared -- Not done's record of 1.6.61; it is clang++'s `call to 'f' is ambiguous`, and
+    `g(d)` of `g(long)` beside `g(float)` over `operator double()` too. An exact match and a promotion through the
+    conversion still win.
+11. AN ARRAY MEMBER OF A CLASS WITH NO DEFAULT CONSTRUCTOR DELETES ITS HOLDER'S IMPLICIT ONE ([class.default.ctor]/2;
+    `cpp_members_default/2` over `cpp_elem_class/2`): `struct H { M a[2]; int n; };` over `M(int)` was `not lowered yet:
+    member_not_constructed('M', 0)` at its definition -- a valid program refused, found by a fixture of 1.6.68's broken
+    copies NA2 and NA3 (`stdexceptsizes.cpp`, an array member of `std::runtime_error`), whose array the rule read as no
+    class; it is taken until something default-constructs it, `call to implicitly-deleted default constructor of 'H'`
+    (1.6.55's words).
+12. A FREE OPERATOR OVER A POINTER AND AN UNSCOPED ENUMERATION IS CALLED (`cpp_ptr_operands/3`'s guard over
+    `cpp_enum_operator_call/4`): 1.6.68's rule kept such a call by `cpp_free_operator_call/4`, which takes a class
+    operand alone, so `p == e1` beside `bool operator==(int *, E)` was `comparison between pointer and integer ('int *'
+    and 'E')` -- a valid program refused since 1.6.68, found by its broken copy NA19, which no fixture caught: the guard
+    held nothing. `test/cpp/run/ptrenumops.cpp`.
+
+The C++ gate's loop of the 51 refusals, `test/cpp/ptrop2_*.cpp`, `lamthis_*.cpp`, `tmplconst_*.cpp`, `convrank_*.cpp`
+and `arrmember_default.cpp`, each at clang++'s line and to the end of it; and nine run fixtures built and run as
+clang++'s and clang's: `test/cpp/run/ptropskept2.cpp`, what the rule keeps where an operand is a call, a conditional or
+another operator -- a call's integer, pointer and null pointer, a member's, a template's, a lambda's and a pointer's
+call, a C function's result, a conditional of one type or with nullptr, an operator's integer and pointer, the steps and
+compound assignments of a pointer to an object --, `lambdathis.cpp`, nested lambdas that capture `this` by name or by a
+default in an outer one that did, an inner one that names no member, generic ones that captured `this` and call a
+member, and a static member function's lambdas, and `classdecls.cpp` over `classdecls_h.h`, named classes defined in
+their objects' declarations at file scope: a call operator, a const member, two objects, a static one with braces, a
+namespace's, the program's own header's, a constructor and a destructor, a base, a static member, an array and a
+pointer; `braceelide.cpp` and C's `test/c/run/recelide.c`, brace elision into a member record -- a local, a global, a
+static, a temporary, a compound literal, a struct nested twice, an array of structs, an aggregate class;
+`rankconvkept.cpp`, what the rule of a class's conversion beside two of one rank keeps; `stdexceptsizes.cpp`, libc++'s
+exception classes named by sizeof, alignof and an array member alone; `arraymembers.cpp`, array members of classes with
+no default constructor, given their elements in braces, and `ptrenumops.cpp`, free operators over a pointer and an
+enumeration.
+
+THE PROBES. 35 forms of the operands over a pointer (31 differ over 1.6.68's tree), 16 of the lambdas' `this` (15;
+`nestgen.cpp`, a generic lambda's instance that an outer lambda's result deduction makes, differs over both, Not
+done's), 9 refusals of an instance's const words, of two conversions of one rank and of a default construction (6), 17
+runs of brace elision, of array members, of the exception classes' sizes, of a free operator over an enumeration and of
+the conversions' ranks (13), the two runs of a class defined in its objects' declaration (2), two of C's elision (2) and
+three kept fixtures (0); over this tree each is clang++'s or clang's first error at its line, or its run's output.
+
+THE NETS. Over wt49 and a fresh HOME each: the flow gate GREEN (0 findings, 580 s; and once before the nets, 819 s), the
+C++ gate 1754 GREEN (1718 s), the reader 174 GREEN, the compile gate 490 GREEN (`recelide.c` among them, and 0.164's
+`braceelide.c` as before), the driver 221 GREEN, the library read 24 GREEN, the ccllib gate 625 GREEN (36 programs in
+three runs, 189 refused, 21 alone, 1662 s).
+
+THE BROKEN COPIES. 1.6.68's 42 broken copies, which ran after its commit, each a copy of wt48 with one rule's text
+broken and asked the C++ gate's loops of 1.6.59 and 1.6.64 to 1.6.68 and seventeen kept fixtures: 33 caught, 9 not --
+NA0, the control; NA2 and NA3, the loads of a header's class by an array's element and by sizeof, which this step's
+`stdexceptsizes.cpp` reaches (NB2 and NB3 below); NA19, the dead guard of point 12; NA5, NA36, NA40 and NA41, four tests
+that no program reaches, and NA38, the order of 1.6.67's block typedef tests (Not done). This step's 43 copies -- OA0 to
+OA40 and NB2 and NB3, each a copy of wt49 asked the loops of 1.6.68 and 1.6.69, sixteen kept fixtures and C's
+`recelide.c` -- run after this commit; 1.6.70's entry carries their numbers. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_check.pl` (`ck_init_slots/5`, `ck_record_elide/3`); `library/ccl_cpp.pl` (`ccl_cpp_units/2`,
+  `cpp_split_class_objs/2`, `cpp_sco_items/2`); `library/ccl_cpp_expr.pl` (`cpp_sure_operand/1`'s calls, conditionals,
+  operators, unary operators and qualified names, `cpp_sure_callee/1`, `cpp_ptr_step/1`, `cpp_expr/3`'s steps and `-=`,
+  `cpp_ptr_kind/3`'s words, `cpp_closure_unthis/3`, `cpp_closure_outer/4`, `cpp_call/4`'s unevaluated member call,
+  `cpp_tag_takes/2`, `cpp_tag_elided/2`); `library/ccl_cpp_library.pl` (`cpp_arith_cmps/4`, `cpp_arith_arg/2`);
+  `library/ccl_cpp_overload.pl` (`cpp_members_default/2`); `library/ccl_cpp_stmt.pl` (`cpp_init_convs/3`,
+  `cpp_agg_inits/6`); `library/ccl_cpp_lambda.pl` (`cpp_lambda_caps/8`, `cpp_lambda_this_held/3`,
+  `cpp_lambda_this_kind/2`, `cpp_declare_only/2`, `cpp_unthis_word/1`); `library/ccl_syntax.pl` (`ccl_auto_decl/5`,
+  `ccl_auto_sure/1`); `library/ccl_ir.pl` (`ir_desugar/2`'s `decltype`, the lowering 235); `library/ccl_driver.pl`
+  (`this_cannot_capture`, `dr_site_word/1`); the fixtures above; `test/cpp.sh` (the loop of 1.6.69); the module's
+  version.
+- RULES.md (four rules added and five changed; in Not done four records changed), HISTORY.md, CLAUDE.md (the versions,
+  the fixtures).
+
+The module 1.6.69, the reader 228 and the lowering 235.
