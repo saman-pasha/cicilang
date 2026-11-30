@@ -1942,7 +1942,7 @@ ck_new_memory_call(new(_, _)) :- !.
 ck_new_memory_call(new_array(_, _)) :- !.
 ck_new_memory_call(alloc(_, _, call(id(F), _))) :- atom(F), ck_lib_allocation(F).
 ck_allocator(F) :- atom_concat('__builtin_', G, F), !, ck_allocator(G).
-ck_allocator(F) :- memberchk(F, [malloc, calloc, realloc, aligned_alloc, strdup, strndup]).
+ck_allocator(F) :- memberchk(F, [malloc, calloc, realloc, aligned_alloc, strdup, strndup]), \+ ( ccl_lang(c), \+ catch(ccl_declared(F, _), _, fail) ).   % in C ONE THAT SOMETHING DECLARES (1.6.73): `malloc();' that nothing declares was the safe part's `new memory given no owner', where clang names the library function -- the lowering's words come first
 %% C++'s new-expression is new memory where its allocation function is the library's global one ([new.delete.single],
 %% [new.delete.array]): `_Znwm', `_Znam' and their nothrow and aligned forms, the placement forms of a pointer (`...Pv')
 %% apart. The program's own placement function and a class's own operator new give a block that may be its arena's or its

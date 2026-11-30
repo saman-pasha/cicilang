@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.72 the versions are: the module 1.6.72 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 231 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 238 (`ccl_lowering_version/1`,
+At 1.6.73 the versions are: the module 1.6.73 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 232 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 239 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -857,7 +857,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             voidobj_arrow.cpp and voidobj_classmember.cpp, a void value for a namespace's object's and a
                             member's operator(), and lamthis_dauto.cpp, a decltype(auto) lambda's generic lambda that
                             names a member where there is no this, each refused in clang++'s words to the end of its
-                            line (1.6.72)
+                            line (1.6.72); fnptr2_*.cpp, a function of another type for a pointer to a function at each
+                            site and as a member's argument, autodiff_*.cpp, the declarators of one auto that deduce two
+                            types, closures among them, autoinit_*.cpp, an auto with no initializer, in its own
+                            initializer and over a list of two element types, and automember_*.cpp, an auto non-static
+                            member, each refused in clang++'s words to the end of its line (1.6.73)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -986,7 +990,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             would fit better, friendsets.cpp, hidden friends beside free functions of their names,
                             elabnames.cpp, elaborated names where a class's bare name stands, globalcopies.cpp, globals
                             of a class with no constructor and of C's records given a run-time value, and
-                            closuremembers.cpp, members of closure type called through an object and a pointer (1.6.72)
+                            closuremembers.cpp, members of closure type called through an object and a pointer (1.6.72);
+                            fmtmembers.cpp, the format macros over a class's data members in its members' bodies,
+                            nsmacros.cpp, a namespace's names beside the global macros, laterover2.cpp, a template's
+                            call that no argument makes dependent and calls on a statement's later line, fnptrkept.cpp,
+                            pointers to functions that their functions fit, and autokept.cpp, auto declarators that
+                            deduce one type (1.6.73)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

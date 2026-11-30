@@ -389,6 +389,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.70 | a C++ name used before any declaration of it, a format macro's argument that nothing declares yet, and a lambda that captures this in an unevaluated operand | C++'s program file watched as C's: a call, a value, an address, an enumerator and a class's name before a later declaration, in clang++'s words; a class's members in its complete class, a class's and a typedef's name, an init-capture and a template's dependent call known; the format macro's argument in clang++'s words; sizeof([this] { ... }) refused; the fixtures that 1.6.69's copies OA34 and NB2 asked for (reader 229, lowering 236) |
 | 1.6.71 | a generic lambda's instance walked evaluated, C++'s operators over an assignment's, a comma's and an auto call's value, an auto of an overloaded call, a file's object's call, a template's values and dependent calls, and a using-declaration's join | a generic lambda's instance in a deduction walked evaluated and its this words passed on; p - (r = q), p - (a, q) and an auto of a call asked; an auto of an overloaded call the desugaring's; a void value for a file's object in clang++'s words, its class elaborated; a template's values noted, and a dependent call that neither lookup finds refused; a using-declaration beside the scope's overloads one set (reader 230, lowering 237) |
 | 1.6.72 | a program header as the run kept it, the overloads that a call saw, a hidden friend in its name's set, a joined set's ties, a void value for a namespace's and a member's object, C's format macro over a name that nothing declares yet, elaborated names, globals copied before main, and closures as members | a header whose guard the file defined first desugared as the run kept it; a call's later overloads left out, and one that only a later overload takes refused; a hidden friend beside a free function of its name one set; a using-declaration's and an argument's namespace's ties ambiguous; n::fo(g()) and q.fo(g()) in clang++'s words; C's println over a later or an undeclared name in clang's words; class n::Fo, class B<int> and a nested class In named elaborated; P p2 = p1 and H h{e1, 3} copied before main; s.f(1) over a closure member, and a local class's decltype member (reader 231, lowering 238) |
+| 1.6.73 | the format macros over a class's members, a namespace's names beside the macros, what a template's call and a statement's later line saw, 142 library functions and C23's words, an allocator that nothing declares, a function of another type for a pointer to a function, and C++'s and C23's auto declarations | println over a member in its class's body; a namespace's println no longer the file's; a template's non-dependent call and a statement's later line see what they saw; 142 library functions in clang's words, at C23 too; malloc() that nothing declares in clang's words; int (*p)(int) = g over void g(double) refused with clang++'s detail, a member's argument too; auto a = 1, b = 2.0, two closures, an auto with no initializer, in its own initializer, over {1, 2.0} and as a member refused in clang++'s words (reader 232, lowering 239) |
 
 ## M5 — the C++ mode
 
@@ -29399,3 +29400,116 @@ strict GREEN. No CI job ran, by the owner's rule of 0.271.
   the fixtures).
 
 The module 1.6.72, the reader 231 and the lowering 238.
+
+## 1.6.73 — the format macros over a class's members, a namespace's names beside the macros, what a template's call and a statement's later line saw, 142 library functions and C23's words, an allocator that nothing declares, a function of another type for a pointer to a function, and C++'s and C23's auto declarations
+
+**1.6.73: at the user's word "Do all not done and Next": Not done's records of the global macros and C++'s classes
+(1.6.9), of a name used before its declaration (1.1.2, 1.6.72), of a library function that nothing declares (1.6.24,
+1.6.30), of what 1.6.64's pointer conversions leave and of the Itanium mangler's `auto` of two closures, and faults that
+the probes beside them found -- two silent wrong answers, silent builds and refusals by name. 89 probes, each against
+clang++ 23 or clang 23, the macros' against what their text means: 65 of them differ over 1.6.72's tree, and 82 are
+theirs over this one -- two fail at the link under both compilers, a function that nothing defines, and two are the safe
+part's own refusals; the other 7 are Not done's. And the 285 library functions of the driver's table, a call of each at
+C17 and at C23 against clang 23: 562 of the 570 were clang's after the table's 142 new rows, and the 8 left, the four
+allocators, are since point 6. cocolog's master is 3.78.22 (8e5c335) still. The chain ran (below).**
+
+1. THE FORMAT MACROS OVER A CLASS'S DATA MEMBERS ([class.mem]/6; `ccl_cls_types_open/2`, `ccl_cls_note_types/1`,
+   `ccl_cls_member_type/2`, `ccl_fmt_typed/2`): `println("{} {}", n, d)` in a member's body, `this->n`, a member defined
+   out of its class and a base's member were `macro: cannot_format(id(n))` -- the macro asks its argument's type, which
+   no scope of the reader's held. The types of the members read so far stand in a frame while the class's body is read,
+   are kept by the class's bare name for a member defined out of it, and are read by the inference under the macro's
+   flag alone.
+2. A NAME THAT ONLY A NAMESPACE OF THE PROGRAM'S DECLARES BESIDE THE GLOBAL MACROS ([basic.lookup.unqual]/4;
+   `ccl_prog_note/1`, `ccl_ns_body_in/1`, `ccl_prog_using_seen/0`): a namespace's `println` made the file's
+   `println("{}", 7)` the program's call, refused `no matching function for call to 'println'`. Such a name is the
+   program's in a namespace's body and after a using of the program's now, and the macro's at file scope.
+3. A TEMPLATE'S CALL THAT NO ARGUMENT MAKES DEPENDENT ([temp.nondep]/1; `ccl_call_seen/2`): `return later(1);` in a
+   function template's body and a class template's member called the later `later(int)` at the instance, where clang++
+   calls the `later(double)` that the definition saw -- a silent wrong answer that 1.6.72 named.
+4. A CALL ON A LATER LINE OF ITS STATEMENT (`ccl_statement//2`, `ccl_block_items//2`, `ccl_stmt_line_now/1`): `int r =`
+   over `later(1);` on the next line, `return 10 *` over it, a then-statement and a for's body called the later overload
+   -- a silent wrong answer that a probe of 1.6.72's record found, the reader's record being the call's line and the
+   desugaring's the statement's. Each statement and each block item sets its first line, backtrackably, for the record.
+5. 142 LIBRARY FUNCTIONS MORE, AND C23's WORDS (`dr_lib_fn/3`, `ir_call/4`, `ccl_fmt_unknown/1`): of 411 names of the
+   C17 library and of POSIX, clang 23 calls 285 library functions and the table held 143 -- <math.h>'s float and long
+   double forms and the rest of it, <complex.h>'s, `strncat`, `vfork` and <wchar.h>'s `wmem*` had a call's words. At C23
+   a library function's call keeps clang's library words, where it was C23's `use of undeclared identifier 'strlen'` --
+   an older fault, the table's `strlen` among them.
+6. AN ALLOCATOR THAT NOTHING DECLARES (`ck_allocator/1`): `malloc();` with no <stdlib.h> was the safe part's `new memory
+   given no owner`, where clang names the library function; in C an allocator is one that something declares now, and
+   the lowering's words come first.
+7. A FUNCTION OF ANOTHER TYPE FOR A POINTER TO A FUNCTION ([conv.func]/1, [dcl.init.general]/16.9;
+   `cpp_fntype_detail/7`, `cpp_fntype_words/2`, `fn_mismatch/5`): `int (*p)(int) = g;` over `void g(double)`, its
+   assignment, its return and `take(g)` built; they are clang++'s words with its detail, in its order -- the count of
+   the parameters, the first parameter whose type differs, its top-level qualifiers aside, the result -- and none where
+   an ellipsis alone differs, where the source is an overload set, which its target chooses (`cpp_fn_set_src/1`), or
+   where a declaration's attribute alone stands in a result's qualifiers.
+8. A MEMBER FUNCTION'S ARGUMENT OF A FUNCTION FOR A POINTER PARAMETER (`cpp_arg_misfit_word/3`, `dr_site_head/5`'s
+   `passing`): `a.take(g)` built over a pointer to a function of another type and over a noexcept one, and was `not
+   lowered yet: no_member(take, ...)` over a void pointer; each is clang++'s `cannot initialize a parameter of type
+   ...`. Not done's record of 1.6.64.
+9. THE DECLARATORS OF ONE `auto` DEDUCE ONE TYPE ([dcl.spec.auto.general]/7, C23 6.7.10/2; `ccl_auto_same/2`,
+   `ccl_auto_key/5`): `auto a = 1, b = 2.0;` built two objects of two types in C++ and in C23; it is clang's `'auto'
+   deduced as 'int' in declaration of 'a' and deduced as 'double' in declaration of 'b'`.
+10. ... AND TWO CLOSURES OF ONE `auto` (`ccl_auto_lambda/3`, `cpp_lambda_place/6`): `auto c = [] {...}, d = [] {...};`,
+    which the mangler's record of Not done named, is clang++'s words with each closure at its place, by its rank among
+    the declaration's closures of its line -- the reader's mark of a closure is its line and a running number.
+11. AN `auto` WITH NO INITIALIZER ([dcl.spec.auto.general]/4; `cpp_auto_decl_check/3`, `cpp_auto_var_fault/4`): `auto
+    a;`, a global's, the second declarator's, `const auto c;` and `auto *p;` were `not lowered yet: auto(a)`; they are
+    clang++'s `declaration of variable 'a' with deduced type 'auto' requires an initializer`, the type as written.
+12. AN `auto` IN ITS OWN INITIALIZER ([dcl.type.auto.deduct]/2.1): `auto x = x + 1;` was `not lowered yet: auto(x)` and
+    `auto s = sizeof(s);` built, its type the reader's; each is clang++'s `variable 'x' declared with deduced type
+    'auto' cannot appear in its own initializer`, a lambda's body aside, and the reader leaves such an `auto` to the
+    desugaring.
+13. AN `auto` OVER A LIST OF TWO ELEMENT TYPES ([dcl.type.auto.deduct]/4; `cpp_il_conflict/3`): `auto a = {1, 2.0};`
+    built; it is clang++'s `deduced conflicting types ('int' vs 'double') for initializer list element type`, each
+    element's type decayed and unqualified.
+14. AN `auto` NON-STATIC DATA MEMBER ([dcl.spec.auto.general]/5; `cpp_auto_member_check/3`): `struct S { auto m = 1; };`
+    was `not lowered yet: no_member(m, ...)` at the constructor that its default member initializer made; it is
+    clang++'s `'auto' not allowed in non-static struct member` at the member's line, the key as written.
+
+THE CHAIN'S FIRST RUN was RED. The C++ gate failed 3 of 1858 -- `nsvalues.cpp`, `overloadset.cpp` and `varoverload.cpp`,
+each an overload set named as a value for a pointer to a function, which point 7's rule refused by the type of the set's
+first declaration -- and the driver gate 2 of 224 -- `[[clang::unavailable]] int q(int)` for `int (*)(int)`, `different
+return type ('int' vs 'int')`, and GCC's `error` on a function of the unnamed namespace, the attribute's mark riding in
+the result's qualifiers --; and copy SA32, the list's array decay undone, was caught by no fixture. The rule leaves an
+overload set to its target and drops a result's qualifiers that are no `const` or `volatile` before it compares them;
+`autokept.cpp` holds a list of two string literals and one of two arrays of two bounds; copies SA34 and SA35 undo the
+two mends; and the judge asks the three programs and the two attributes' forms. The probe of the driver gate's form
+found that `cicilang++ -fsyntax-only` refuses no call of an unavailable function: C++'s `-fsyntax-only` stops after the
+reader (Not done), and the judge builds its two C++ forms with `-c`. The flow gate, the copies and the C++, driver and
+ccllib gates ran again over the mended tree; the reader, the compile gate and the library read are the first run's,
+which the mend, in the C++ desugaring alone, does not reach.
+
+THE FIXTURES. In `test/cpp/`, 29 refusals -- `fnptr2_*.cpp`, `autodiff_*.cpp`, `autoinit_*.cpp` and `automember_*.cpp`,
+the C++ gate's loop of 1.6.73; in `test/cpp/run/`, `fmtmembers.cpp`, `nsmacros.cpp`, `laterover2.cpp`, `fnptrkept.cpp`
+and `autokept.cpp`, with its lists of 1.6.73's second run; and the driver gate's two checks of 1.6.73: fourteen library
+functions at C17 and at C23, and the four allocators that nothing declares with C23's `auto` of two types. Over this
+tree each is clang's or clang++'s first error at its line, or its run's output -- the macros' fixtures their text's
+meaning.
+
+THE NETS. Over wt53 and a fresh HOME each: the flow gate GREEN, 61 files and no finding (637 s), the reader GREEN, 174
+(5 s, the first run), the C++ gate GREEN, 1858 (2193 s; the first run RED by 3), the driver GREEN, 224 (488 s; the first
+run RED by 2), the compile gate GREEN, 490 (44 s, the first run), the library read GREEN, 24 (259 s, the first run), the
+ccllib gate GREEN, 625 -- 36 programs in three runs, 189 refused, 21 alone (1672 s).
+
+THE BROKEN COPIES. 1.6.72's copies: its entry. This step's 36 copies, SA0 to SA35, each a copy of wt53 with one edit
+undone or broken and asked the C++ gate's loops of 1.6.71 to 1.6.73, eighteen kept fixtures and seven C forms: 35 caught
+and the control SA0 missing nothing -- SA32 by `autokept.cpp`, SA34 by `nsvalues.cpp`, `overloadset.cpp` and
+`varoverload.cpp`, SA35 by the two attributes' forms, and SA17, its text moved by the mend, run again. Over the work
+tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_cls_push/2`, `ccl_cls_leave/1`, `ccl_cls_types_open/2`, `ccl_cls_note_types/1`,
+  `ccl_cls_member_type/2`, `ccl_members//2`, `ccl_prog_named/1`, `ccl_prog_note/1`, `ccl_ns_body_in/1`,
+  `ccl_prog_using_seen/0`, `ccl_call_seen/2`, `ccl_stmt_line_now/1`, `ccl_statement//2`, `ccl_block_items//2`,
+  `ccl_auto_decl/5`, `ccl_auto_more//3`, `ccl_auto_same/2`, `ccl_auto_key/5`, the reader 232); `library/ccl_include.pl`
+  (the read's globals); `library/ccl_infer.pl` (`ccl_type_of/2`); `library/ccl_format.pl` (`ccl_fmt_typed/2`,
+  `ccl_fmt_unknown/1`); `library/ccl_driver.pl` (`dr_lib_fn/3`'s 142 rows, `fn_mismatch`, `passing`, the auto words);
+  `library/ccl_ir.pl` (`ir_call/4`, the lowering 239); `library/ccl_check.pl` (`ck_allocator/1`);
+  `library/ccl_cpp_expr.pl` (`cpp_fnptr_misfit/4`, `cpp_fntype_detail/7`, `cpp_int_ptr_term/7`,
+  `cpp_arg_misfit_word/3`); `library/ccl_cpp.pl` (`cpp_auto_decl_check/3`, `cpp_auto_var_fault/4`, `cpp_il_conflict/3`);
+  `library/ccl_cpp_stmt.pl` (`cpp_decl_pieces/6`); `library/ccl_cpp_class.pl` (`cpp_auto_member_check/3`); the fixtures
+  above; `test/cpp.sh` (the loop of 1.6.73); `test/driver.sh` (the checks of 1.6.73); the module's version.
+- RULES.md (eight rules changed; in Not done five records changed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.73, the reader 232 and the lowering 239.

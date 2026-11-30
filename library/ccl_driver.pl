@@ -379,6 +379,152 @@ dr_lib_fn(wcslen, '''__size_t (const int *)'' (aka ''unsigned long (const int *)
 dr_lib_fn(wcscmp, '''int (const int *, const int *)''', 'wchar.h').
 dr_lib_fn(wcsncmp, '''int (const int *, const int *, __size_t)'' (aka ''int (const int *, const int *, unsigned long)'')', 'wchar.h').
 dr_lib_fn(wcschr, '''int *(const int *, int)''', 'wchar.h').
+%% ... AND 142 MORE (1.6.73): the names of 411 of the C17 library and of POSIX that clang 23 calls a library function, past
+%% the table's 143, each taken from its own words for a call of a name that nothing declares -- <math.h>'s float and long
+%% double forms and the rest of it (94), <complex.h>'s (42), strncat, vfork and <wchar.h>'s wmem* -- where a call had a
+%% call's words; at C23 too, where they were C23's `use of undeclared identifier' (ir_call/4, ccl_fmt_unknown/1)
+dr_lib_fn(cabs, '''double (_Complex double)''', 'complex.h').
+dr_lib_fn(cabsf, '''float (_Complex float)''', 'complex.h').
+dr_lib_fn(cabsl, '''long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(cacos, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(cacosf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(cacosl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(carg, '''double (_Complex double)''', 'complex.h').
+dr_lib_fn(cargf, '''float (_Complex float)''', 'complex.h').
+dr_lib_fn(cargl, '''long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(ccos, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(ccosf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(ccosl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(cexp, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(cexpf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(cexpl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(cimag, '''double (_Complex double)''', 'complex.h').
+dr_lib_fn(cimagf, '''float (_Complex float)''', 'complex.h').
+dr_lib_fn(cimagl, '''long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(clog, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(clogf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(clogl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(conj, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(conjf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(conjl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(cpow, '''_Complex double (_Complex double, _Complex double)''', 'complex.h').
+dr_lib_fn(cpowf, '''_Complex float (_Complex float, _Complex float)''', 'complex.h').
+dr_lib_fn(cpowl, '''_Complex long double (_Complex long double, _Complex long double)''', 'complex.h').
+dr_lib_fn(cproj, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(cprojf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(cprojl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(creal, '''double (_Complex double)''', 'complex.h').
+dr_lib_fn(crealf, '''float (_Complex float)''', 'complex.h').
+dr_lib_fn(creall, '''long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(csin, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(csinf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(csinl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(csqrt, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(csqrtf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(csqrtl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(ctan, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(ctanf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(ctanl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(acosf, '''float (float)''', 'math.h').
+dr_lib_fn(acoshf, '''float (float)''', 'math.h').
+dr_lib_fn(acoshl, '''long double (long double)''', 'math.h').
+dr_lib_fn(acosl, '''long double (long double)''', 'math.h').
+dr_lib_fn(asinf, '''float (float)''', 'math.h').
+dr_lib_fn(asinhf, '''float (float)''', 'math.h').
+dr_lib_fn(asinhl, '''long double (long double)''', 'math.h').
+dr_lib_fn(asinl, '''long double (long double)''', 'math.h').
+dr_lib_fn(atan2l, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(atanf, '''float (float)''', 'math.h').
+dr_lib_fn(atanhf, '''float (float)''', 'math.h').
+dr_lib_fn(atanhl, '''long double (long double)''', 'math.h').
+dr_lib_fn(atanl, '''long double (long double)''', 'math.h').
+dr_lib_fn(cbrtf, '''float (float)''', 'math.h').
+dr_lib_fn(cbrtl, '''long double (long double)''', 'math.h').
+dr_lib_fn(copysignf, '''float (float, float)''', 'math.h').
+dr_lib_fn(copysignl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(coshf, '''float (float)''', 'math.h').
+dr_lib_fn(coshl, '''long double (long double)''', 'math.h').
+dr_lib_fn(erfcf, '''float (float)''', 'math.h').
+dr_lib_fn(erfcl, '''long double (long double)''', 'math.h').
+dr_lib_fn(erff, '''float (float)''', 'math.h').
+dr_lib_fn(erfl, '''long double (long double)''', 'math.h').
+dr_lib_fn(exp2f, '''float (float)''', 'math.h').
+dr_lib_fn(exp2l, '''long double (long double)''', 'math.h').
+dr_lib_fn(expm1f, '''float (float)''', 'math.h').
+dr_lib_fn(expm1l, '''long double (long double)''', 'math.h').
+dr_lib_fn(fdimf, '''float (float, float)''', 'math.h').
+dr_lib_fn(fdiml, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(fmaf, '''float (float, float, float)''', 'math.h').
+dr_lib_fn(fmal, '''long double (long double, long double, long double)''', 'math.h').
+dr_lib_fn(fmaxf, '''float (float, float)''', 'math.h').
+dr_lib_fn(fmaxl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(fminf, '''float (float, float)''', 'math.h').
+dr_lib_fn(fminl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(fmodl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(frexpf, '''float (float, int *)''', 'math.h').
+dr_lib_fn(frexpl, '''long double (long double, int *)''', 'math.h').
+dr_lib_fn(hypotf, '''float (float, float)''', 'math.h').
+dr_lib_fn(hypotl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(ilogbf, '''int (float)''', 'math.h').
+dr_lib_fn(ilogbl, '''int (long double)''', 'math.h').
+dr_lib_fn(ldexpf, '''float (float, int)''', 'math.h').
+dr_lib_fn(ldexpl, '''long double (long double, int)''', 'math.h').
+dr_lib_fn(lgammaf, '''float (float)''', 'math.h').
+dr_lib_fn(lgammal, '''long double (long double)''', 'math.h').
+dr_lib_fn(llrintf, '''long long (float)''', 'math.h').
+dr_lib_fn(llrintl, '''long long (long double)''', 'math.h').
+dr_lib_fn(llroundf, '''long long (float)''', 'math.h').
+dr_lib_fn(llroundl, '''long long (long double)''', 'math.h').
+dr_lib_fn(log10f, '''float (float)''', 'math.h').
+dr_lib_fn(log10l, '''long double (long double)''', 'math.h').
+dr_lib_fn(log1pf, '''float (float)''', 'math.h').
+dr_lib_fn(log1pl, '''long double (long double)''', 'math.h').
+dr_lib_fn(log2f, '''float (float)''', 'math.h').
+dr_lib_fn(log2l, '''long double (long double)''', 'math.h').
+dr_lib_fn(logbf, '''float (float)''', 'math.h').
+dr_lib_fn(logbl, '''long double (long double)''', 'math.h').
+dr_lib_fn(lrintf, '''long (float)''', 'math.h').
+dr_lib_fn(lrintl, '''long (long double)''', 'math.h').
+dr_lib_fn(lroundf, '''long (float)''', 'math.h').
+dr_lib_fn(lroundl, '''long (long double)''', 'math.h').
+dr_lib_fn(modff, '''float (float, float *)''', 'math.h').
+dr_lib_fn(modfl, '''long double (long double, long double *)''', 'math.h').
+dr_lib_fn(nanf, '''float (const char *)''', 'math.h').
+dr_lib_fn(nanl, '''long double (const char *)''', 'math.h').
+dr_lib_fn(nearbyintf, '''float (float)''', 'math.h').
+dr_lib_fn(nearbyintl, '''long double (long double)''', 'math.h').
+dr_lib_fn(nextafter, '''double (double, double)''', 'math.h').
+dr_lib_fn(nextafterf, '''float (float, float)''', 'math.h').
+dr_lib_fn(nextafterl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(nexttoward, '''double (double, long double)''', 'math.h').
+dr_lib_fn(nexttowardf, '''float (float, long double)''', 'math.h').
+dr_lib_fn(nexttowardl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(remainderf, '''float (float, float)''', 'math.h').
+dr_lib_fn(remainderl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(remquof, '''float (float, float, int *)''', 'math.h').
+dr_lib_fn(remquol, '''long double (long double, long double, int *)''', 'math.h').
+dr_lib_fn(rintf, '''float (float)''', 'math.h').
+dr_lib_fn(rintl, '''long double (long double)''', 'math.h').
+dr_lib_fn(roundl, '''long double (long double)''', 'math.h').
+dr_lib_fn(scalblnf, '''float (float, long)''', 'math.h').
+dr_lib_fn(scalblnl, '''long double (long double, long)''', 'math.h').
+dr_lib_fn(scalbnf, '''float (float, int)''', 'math.h').
+dr_lib_fn(scalbnl, '''long double (long double, int)''', 'math.h').
+dr_lib_fn(sinhf, '''float (float)''', 'math.h').
+dr_lib_fn(sinhl, '''long double (long double)''', 'math.h').
+dr_lib_fn(tanhf, '''float (float)''', 'math.h').
+dr_lib_fn(tanhl, '''long double (long double)''', 'math.h').
+dr_lib_fn(tanl, '''long double (long double)''', 'math.h').
+dr_lib_fn(tgammaf, '''float (float)''', 'math.h').
+dr_lib_fn(tgammal, '''long double (long double)''', 'math.h').
+dr_lib_fn(truncf, '''float (float)''', 'math.h').
+dr_lib_fn(truncl, '''long double (long double)''', 'math.h').
+dr_lib_fn(strncat, '''char *(char *, const char *, __size_t)'' (aka ''char *(char *, const char *, unsigned long)'')', 'string.h').
+dr_lib_fn(vfork, '''int (void)''', 'unistd.h').
+dr_lib_fn(wmemchr, '''int *(const int *, int, __size_t)'' (aka ''int *(const int *, int, unsigned long)'')', 'wchar.h').
+dr_lib_fn(wmemcmp, '''int (const int *, const int *, __size_t)'' (aka ''int (const int *, const int *, unsigned long)'')', 'wchar.h').
+dr_lib_fn(wmemcpy, '''int *(int *, const int *, __size_t)'' (aka ''int *(int *, const int *, unsigned long)'')', 'wchar.h').
+dr_lib_fn(wmemmove, '''int *(int *, const int *, __size_t)'' (aka ''int *(int *, const int *, unsigned long)'')', 'wchar.h').
 %% ---- the IR beside the units in the store (M4) ----------------------------------------
 %% A unit's IR is kept under a predicate of its own, '$ccl_ir:<Path>'(Index,
 %% Chunk) -- chunks of 3500 characters, well under the store's clause budget
@@ -620,6 +766,7 @@ dr_diag(F, not_lowered(incompatible_assign(A, B)), where(_, line(L))) :- !, dr_s
 dr_diag(F, not_lowered(init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(initializing, A, Cat, B, P), dr_error(F, L, P).
 dr_diag(F, not_lowered(member_init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(member_init, A, Cat, B, P), dr_error(F, L, P).   % C++ (1.6.29)
 dr_diag(F, not_lowered(return_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(returning, A, Cat, B, P), dr_error(F, L, P).
+dr_diag(F, not_lowered(fn_mismatch(S, A, Cat, B, D)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), ( D == '' -> P = P0 ; append(P0, [': ', D], P) ), dr_error(F, L, P).   % C++: a function of another type for a pointer to a function, its detail (1.6.73)
 dr_diag(F, not_lowered(nx_mismatch(S, A, Cat, B)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), append(P0, [': different exception specifications'], P), dr_error(F, L, P).   % C++: a function with no noexcept for a pointer to one (1.6.66)
 dr_diag(F, not_lowered(assign_void_fn(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' converts between void pointer and function pointer']).   % C++: a void pointer for a pointer to a function (1.6.66)
 dr_diag(F, not_lowered(int_conversion_amp(Dir, Site, A, B)), where(_, line(L))) :- !,   % C++: an lvalue whose address is the place's type, named (1.6.24)
@@ -644,6 +791,7 @@ dr_site_head(assigning, A, _, B, ['assigning to ''', A, ''' from incompatible ty
 dr_site_head(initializing, A, Cat, B, ['cannot initialize a variable of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
 dr_site_head(member_init, A, Cat, B, ['cannot initialize a member subobject of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
 dr_site_head(returning, A, Cat, B, ['cannot initialize return object of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
+dr_site_head(passing, A, Cat, B, ['cannot initialize a parameter of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).   % a member's argument (1.6.73)
 %% the refusal inside an instance's (1.6.22): `template <class T0> T0 mk() { return T0(f()); }' called as `mk<M>()' was `not lowered
 %% yet: instance_refused('mk.M', void_cast_class(functional, 'M'))', where clang++ gives the body's words, `no matching conversion for
 %% functional-style cast from 'void' to 'M'', at the template's line, which the refusal names already
@@ -653,7 +801,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -770,6 +918,10 @@ dr_value_text(bad_dynamic_cast(A, B), ['cannot use dynamic_cast to convert from 
 dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
+dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
+dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced type ''', S, ''' cannot appear in its own initializer']).
+dr_value_text(il_conflict(A, B), ['deduced conflicting types (''', A, ''' vs ''', B, ''') for initializer list element type']).
+dr_value_text(auto_member(K), ['''auto'' not allowed in non-static ', K, ' member']).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
 dr_value_text(dep_unfound(N, _), ['call to function ''', N, ''' that is neither visible in the template definition nor found by argument-dependent lookup']).   % a template's dependent call that a later declaration alone names (1.6.71), said at its own line (dr_diag/3)
 dr_value_text(no_call_operator(S), ['type ''', S, ''' does not provide a call operator']).   % a local object of a class that has no operator() (1.6.67, cpp_local_object_call/2)

@@ -429,6 +429,25 @@ cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- V \= str(_), \+
 %% desugaring makes of it here is that name still; `_' first is the implementation's. The program's code alone, the class's own
 %% nested names and aliases beside its members
 cpp_unknown_decl_check(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(_, T, _), Vs), cpp_type_unknown(T, W) -> cpp_refuse(L, W) ; true ).
+%% A VARIABLE WHOSE TYPE IS DEDUCED BY `auto' ([dcl.spec.auto.general]/4, [dcl.type.auto.deduct]/2.1, /4; 1.6.73): one with no
+%% initializer is clang++'s `declaration of variable 'a' with deduced type 'auto' requires an initializer', one whose initializer
+%% names it, a lambda's body aside, `variable 'x' declared with deduced type 'auto' cannot appear in its own initializer' -- each
+%% was `not lowered yet: auto(a)' --, and a braced list of two element types, `auto a = {1, 2.0};', `deduced conflicting types
+%% ('int' vs 'double') for initializer list element type', where it built; a block's in cpp_decl_pieces/6
+cpp_auto_decl_check(L, Sto, Vs) :- ( Sto \== typedef, nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), cpp_auto_var_fault(N, T, I, W) -> cpp_refuse(L, W) ; true ).
+cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
+    (   I == none -> W = auto_no_init(N, S)
+    ;   cpp_init_names(I, N) -> W = auto_own_init(N, S)
+    ;   I = init(Items), T = base(_, [auto]), cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B) ).
+cpp_auto_spelled(base(Q, [auto]), S) :- !, ( memberchk(const, Q) -> S = 'const auto' ; S = auto ).
+cpp_auto_spelled(ptr(_, base(_, [auto])), 'auto *') :- !.
+cpp_auto_spelled(ref(_, base(Q, [auto])), S) :- !, ( memberchk(const, Q) -> S = 'const auto &' ; S = 'auto &' ).
+cpp_auto_spelled(rref(_, base(_, [auto])), 'auto &&').
+cpp_init_names(id(N), N) :- !.
+cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), I =.. [_|As], member(A, As), ( is_list(A) -> member(X, A), cpp_init_names(X, N) ; cpp_init_names(A, N) ), !.
+cpp_il_conflict(Items, SA, SB) :- findall(T-K, ( member(item(_, E), Items), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, cpp_il_elem(T0, T), catch(ccl_type_canon(T, K), _, fail) ), [TA-KA|Ts]),
+    member(TB-KB, Ts), KB \== KA, catch(ir_type_aka(TA, SA), _, fail), catch(ir_type_aka(TB, SB), _, fail), !.
+cpp_il_elem(T0, T) :- ccl_unref(T0, T1), ( catch(once(ccl_resolve_type(T1, R)), _, fail), R = arr(_, X) -> T = ptr([], X) ; T1 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T = T1 ).
 cpp_unknown_members_check(L, Ms) :- ( nb_getval('$cpp_in_lib', no), is_list(Ms), cpp_members_own_names(Ms, Ex), member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W) -> cpp_refuse(L, W) ; true ).
 cpp_member_type(member(T, _, _), T).
 cpp_member_type(method(_, _, R, _, Ps, V, _), fn(R, Ps, V)).
@@ -826,7 +845,7 @@ cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted
 cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N), cpp_class_l(N, _), cpp_union_class_decl(Ms), !, cpp_item(declare(L, base(Q, [class(union, N, [], Ms)])), Items).   % a union class (cpp_register_): its struct, its members as functions
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
-cpp_item(declaration(L, Sto, B, Vs), [declaration(L, Sto1, B, Vs3)]) :- !, cpp_unknown_decl_check(L, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_item(declaration(L, Sto, B, Vs), [declaration(L, Sto1, B, Vs3)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
 cpp_item(typedef(L, Vs), [typedef(L, Vs1)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_vars(none, Vs, Vs1), ccl_note_typedefs(Vs1).   % the table learns the instance's name at once

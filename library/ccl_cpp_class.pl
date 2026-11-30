@@ -66,9 +66,13 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
     ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), cpp_declare_later(C).
+%% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
+%% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
+%% no_member(m, ...)' at the constructor that its default member initializer made
+cpp_auto_member_check(K, L, Ms) :- ( nb_getval('$cpp_in_lib', no), memberchk(K, [struct, class, union]), member(member(T, M, _), Ms), atom(M), T = base(Q, [auto]), \+ memberchk(static, Q) -> ( memberchk(dmi_line(M, L1), Ms) -> true ; L1 = L ), cpp_refuse(L1, auto_member(K)) ; true ).
 %% A MEMBER WHOSE DEDUCED RESULT NEEDS A HIDDEN FRIEND OF ITS CLASS WAITS FOR THE FRIENDS (0.201; [dcl.spec.auto]/11: the result
 %% is deduced where the function is used, and the friends are the class's): the deduction is asked as the class registers, before
 %% its friends are registered (they name the class), and `*(*this + __n)' of libc++ 21's `__ra_iterator::operator[]', flat_set's

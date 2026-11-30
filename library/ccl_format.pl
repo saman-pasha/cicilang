@@ -76,7 +76,11 @@ ccl_fmt_nth(0, [X|_], X) :- !.
 ccl_fmt_nth(N, [_|T], X) :- N > 0, N1 is N - 1, ccl_fmt_nth(N1, T, X).
 
 %% one argument -> its conversion (codes) and the C arguments it needs
-ccl_fmt_conv(E, C, Args) :- ccl_type_of(E, T), ( T == unknown -> ccl_fmt_unknown(E) ; ccl_fmt_conv_t(E, T, C, Args) ).
+ccl_fmt_conv(E, C, Args) :- ccl_fmt_typed(E, T), ( T == unknown -> ccl_fmt_unknown(E) ; ccl_fmt_conv_t(E, T, C, Args) ).
+%% the argument's type, a class's data member in a member's body among them (1.6.73; ccl_cls_member_type/2, which the flag
+%% '$ccl_fmt_cls' opens to the inference here alone)
+ccl_fmt_typed(E, T) :- ( nb_current('$ccl_fmt_cls', F0) -> true ; F0 = no ), nb_setval('$ccl_fmt_cls', yes),
+    ( catch(ccl_type_of(E, T0), X, ( nb_setval('$ccl_fmt_cls', F0), throw(X) )) -> nb_setval('$ccl_fmt_cls', F0), T = T0 ; nb_setval('$ccl_fmt_cls', F0), T = unknown ).
 %% AN ARGUMENT THAT NAMES WHAT NOTHING DECLARES YET, IN C++ (1.6.70; [basic.lookup.unqual]/4): a value or a call of a name that
 %% no declaration in scope, enumerator, member of the class or type names, outside a template's body, is clang++'s `use of
 %% undeclared identifier 'later'' at its line -- the macro asks its type before the file's end, where a later declaration
@@ -87,7 +91,7 @@ ccl_fmt_unknown(E) :- ccl_lang(cpp), ( E = id(N) ; E = call(id(N), _) ), atom(N)
 %% 'later'; ISO C99 and later do not support implicit function declarations', at C23 `use of undeclared identifier', a library
 %% function's by the driver's table (dr_lib_fn/3), where the macro said `macro: cannot_format(call(id(later),[int(1)]))'
 ccl_fmt_unknown(E) :- ccl_lang(c), ( E = id(N), K = value ; E = call(id(N), _), K = call ), atom(N), \+ sub_atom(N, 0, _, _, '__builtin'), \+ ccl_use_known(N), !,
-    ccl_here(F, L), ( K == call, \+ ccl_c_at_least(23) -> W = undeclared_call(N) ; W = undeclared_use(N) ),
+    ccl_here(F, L), ( K == call, ( \+ ccl_c_at_least(23) ; dr_lib_fn(N, _, _) ) -> W = undeclared_call(N) ; W = undeclared_use(N) ),
     ( W = undeclared_call(_), dr_lib_fn(N, Ty, _) -> Ps = ['call to undeclared library function \'', N, '\' with type ', Ty, '; ISO C99 and later do not support implicit function declarations'] ; dr_call_text(W, Ps) ),
     dr_parts_text(Ps, M), throw(error(refusal(M, here(F, L)), _)).
 ccl_fmt_unknown(E) :- ccl_macro_error(cannot_format(E)).

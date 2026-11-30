@@ -3121,16 +3121,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/cpp/depcall_*.cpp` and `test/cpp/run/depcalls.cpp`, which holds a class's, a pointer's, an enumeration's and a
   namespace's class's. Lowering 237. (1.6.71)
 - ... AND WHAT A C++ CALL SAW (1.6.72; [basic.lookup.unqual]/4, [over.match]/1; `ccl_call_seen/2`, `ccl_uses_keep/0`,
-  `ccl_uses_check/1`, `cpp_seen_cands/3`, `cpp_seen_left/1`): a call of a name that the program declares, outside a
-  template's body, notes the parameter lists of the declarations of the name in the file's scope at the call; at the
-  file's end a call that a later declaration overloads is kept with them and with the file's whole list
-  (`'$ccl_call_sees'`), and at the call's line the desugaring leaves out of the exact overloads (`cpp_fn_exact/4`) and
-  of the best (`cpp_fn_best/4`) those that only a later declaration gives -- a key the reader holds that no registered
-  key matches leaves the record unused. `later(1)` between `int later(double)` and a later `int later(int)` called the
-  second, where clang++ calls the first, a silent wrong answer, and so did `pick2('a')` before a later `pick2(char)`; a
-  call that only a later overload takes is `no matching function for call to 'f'`, where it was called. A hidden friend,
-  which no table of the reader's holds, stays a candidate. `test/cpp/seen_adl.cpp` and `test/cpp/run/laterover.cpp`.
-  Reader 231, lowering 238. (1.6.72)
+  `ccl_uses_check/1`, `cpp_seen_cands/3`, `cpp_seen_left/1`): a call of a name that the program declares, and since
+  1.6.73 a template's call that no argument makes dependent ([temp.nondep]/1, `ccl_use_call/4`), notes the parameter
+  lists of the declarations of the name in the file's scope at the call; at the file's end a call that a later
+  declaration overloads is kept with them and with the file's whole list (`'$ccl_call_sees'`), and at the call's line
+  the desugaring leaves out of the exact overloads (`cpp_fn_exact/4`) and of the best (`cpp_fn_best/4`) those that only
+  a later declaration gives -- a key the reader holds that no registered key matches leaves the record unused.
+  `later(1)` between `int later(double)` and a later `int later(int)` called the second, where clang++ calls the first,
+  a silent wrong answer, and so did `pick2('a')` before a later `pick2(char)`; a call that only a later overload takes
+  is `no matching function for call to 'f'`, where it was called. A hidden friend, which no table of the reader's holds,
+  stays a candidate. THE RECORD IS THE STATEMENT'S LINE since 1.6.73 (`ccl_statement//2`, `ccl_block_items//2`,
+  `ccl_stmt_line_now/1`), as the desugaring asks it: `int r =` over `later(1);` on the next line, `return 10 *` over it,
+  a then-statement on the next line and a for's body called the later overload; a global's initializer over two lines
+  and a mem-initializer keep the call's own line. `test/cpp/seen_adl.cpp`, `test/cpp/run/laterover.cpp` and
+  `laterover2.cpp`. Reader 231, 232, lowering 238. (1.6.72, 1.6.73)
 ### C's language levels
 
 - C's level is its own global, `'$ccl_c_std'` (`ccl_c_std/1`, default 17), since 17 and 23 are both languages'. The
@@ -3325,17 +3329,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   of a member defined out of the class is read (`'$ccl_cls_frame'`, `ccl_cls_enter/2`). `void print(int) const` beside
   `void show() const { print(7); }` was refused `macro 'print' failed`, and a static member `println` that its class's
   static member called printed the macro's line. A class with no member of the name, and each scope outside the class,
-  calls the macro still. C++ and the program's own text alone: a library header's read calls no macro, and C's members
-  are no names in a scope. A CALL OF A MACRO BEFORE THE PROGRAM'S OWN DECLARATION OF ITS NAME is refused in C, in
-  clang's words at its line, as a call of a function that the file defines further down is (1.1.2): `call to undeclared
-  function 'println'; ISO C99 and later do not support implicit function declarations`, at C23 `use of undeclared
-  identifier 'println'`. The macro took the call and the program's `println` below it was not called, with no word;
-  `ccl_use_call/4` notes a macro's call, on the road of a macro that takes an argument unread too (0.264), and
+  calls the macro still. A FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER of the class or of a base in a member's
+  body, by its bare name or through `this`, is formatted by the member's type since 1.6.73 ([class.mem]/6;
+  `ccl_cls_types_open/2`, `ccl_cls_note_types/1`, `ccl_cls_member_type/2`, read by the inference under the macro's flag
+  alone, `ccl_fmt_typed/2`): the types of the members read so far stand in a frame while the body is read and are kept
+  by the class's bare name for a member defined out of it -- `println("{} {}", n, d)` was `macro: cannot_format(id(n))`;
+  a member declared further down is not yet typed (`test/cpp/run/fmtmembers.cpp`). A NAME THAT ONLY A NAMESPACE OF THE
+  PROGRAM'S DECLARES is the program's in a namespace's body and after a using of the program's, and the macro's at file
+  scope outside them (1.6.73; [basic.lookup.unqual]/4; `ccl_prog_note/1`, `ccl_ns_body_in/1`, `'$ccl_prog_nsnames'`): a
+  namespace's `println` made the file's `println("{}", 7)` the program's call, refused `no matching function for call to
+  'println'` (`nsmacros.cpp`). C++ and the program's own text alone: a library header's read calls no macro, and C's
+  members are no names in a scope. A CALL OF A MACRO BEFORE THE PROGRAM'S OWN DECLARATION OF ITS NAME is refused in C,
+  in clang's words at its line, as a call of a function that the file defines further down is (1.1.2): `call to
+  undeclared function 'println'; ISO C99 and later do not support implicit function declarations`, at C23 `use of
+  undeclared identifier 'println'`. The macro took the call and the program's `println` below it was not called, with no
+  word; `ccl_use_call/4` notes a macro's call, on the road of a macro that takes an argument unread too (0.264), and
   `ccl_use_later/2` asks the program's names for it, so that a name that a header of the system declares further on is
   no program's: the global `clone` before glibc's `<sched.h>` is the macro's still. `test/c/run/ownglobal.c` over
   `ownglobal.h`, `test/cpp/run/ownglobalcpp.cpp`, and the driver gate's two checks: a program's own `println`, of its
   file and of a header of its own, at the build that reads the header and at the build that the store serves its read
-  to; and the refusals, at C17 and at C23, beside the system's `clone`. Reader 207. (1.6.9)
+  to; and the refusals, at C17 and at C23, beside the system's `clone`. Reader 207, 232. (1.6.9, 1.6.73)
 - **A MACRO WRITES C TEXT WITH HOLES** (0.260; `CCLLIB.md`'s phase 0.1, the first step of ccllib on the owner's word):
   `ccl_c_items(Text, Holes, Items)` reads the text as file-scope items, `ccl_c_stmts/3` as block items in the call's
   scope, `ccl_c_expr/3` as one expression and `ccl_c_type/3` as a type name (`ccl_ctext/4`, `library/ccl_syntax.pl`).
@@ -4269,8 +4282,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   desugaring's `ranges.begin`), and the call `b(v)` had a `void` result. `parendecl.cpp`. Nor, in C++, FROM A CALL OF A
   NAME THAT TWO DECLARATIONS OF TWO TYPES GIVE (1.6.71; [over.match]): the table keeps each declaration and the reader
   took one overload's result for every call of the name -- `auto q = mk(1);` beside `long *mk()` and `int *mk(int)` was
-  a `long *`, and `int *p = q;` was refused, where clang++ builds it. `autooverloads.cpp`. Reader 230. (0.49, 0.91,
-  0.161, 1.6.71)
+  a `long *`, and `int *p = q;` was refused, where clang++ builds it. `autooverloads.cpp`. Reader 230. Nor where its
+  initializer names the variable (1.6.73): `auto s = sizeof(s);` is the desugaring's to refuse (below). EACH DECLARATOR
+  OF ONE `auto` DEDUCES ONE TYPE (1.6.73; [dcl.spec.auto.general]/7, C23 6.7.10/2; `ccl_auto_same/2`, `ccl_auto_key/5`):
+  `auto a = 1, b = 2.0;` built two objects of two types, where clang++ and clang say `'auto' deduced as 'int' in
+  declaration of 'a' and deduced as 'double' in declaration of 'b'` -- each later declarator held to the first that the
+  reader deduced, a reference's referent its own, at the declaration's line; a closure is a type of its own, `'(lambda
+  at f.cpp:1:23)'`, at its place on its own line (`cpp_lambda_place/6`, by its rank among the declaration's closures of
+  the line); one that the reader leaves to the desugaring is not asked. AN `auto` WITH NO INITIALIZER, IN ITS OWN
+  INITIALIZER, OVER A LIST OF TWO ELEMENT TYPES, AND AS A NON-STATIC MEMBER (1.6.73; [dcl.spec.auto.general]/4, /5,
+  [dcl.type.auto.deduct]/2.1; `cpp_auto_decl_check/3`, `cpp_auto_var_fault/4`, `cpp_auto_member_check/3`): `declaration
+  of variable 'a' with deduced type 'auto' requires an initializer`, `variable 'x' declared with deduced type 'auto'
+  cannot appear in its own initializer` (a lambda's body aside), each `not lowered yet: auto(a)`; `deduced conflicting
+  types ('int' vs 'double') for initializer list element type`, which built; and `'auto' not allowed in non-static
+  struct member` at the member's line, the key as written, which was `not lowered yet: no_member(m, ...)`.
+  `test/cpp/autodiff_*.cpp`, `autoinit_*.cpp`, `automember_*.cpp`, `test/cpp/run/autokept.cpp`, and the driver gate's
+  C23 check. (0.49, 0.91, 1.6.73, 0.161, 1.6.71)
 - `auto x{e}` OF ONE ITEM IS READ AS `auto x = e` ([dcl.type.auto.deduct]/4, C++17; 0.206, reader 156;
   `ccl_var_init_fn//2` over `ccl_auto_placeholder/1`: `auto`, `const auto`, `auto &`, `auto *`, never `decltype(auto)`):
   both braced forms were `init(Items)`, where the direct one deduces from its item and the copy one, `auto x = {e}`,
@@ -13756,9 +13783,11 @@ in the first topic (The ccllib gate).
   promise or noop handle. (0.108)
 - **NEW MEMORY THROWN AWAY IS REFUSED** (0.309; found by the probes of `<memory.pl>`, whose `release(p);` leaked its
   object; `ck_dropped_memory/2`): a call that gives new memory for certain -- an allocator of the C library by its name
-  (`malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup`, `ck_allocator/1`), C++'s new-expression through
-  the library's allocation function (`_Znwm`, `_Znam` and their nothrow and aligned forms, `ck_lib_allocation/1`), a
-  call whose declared result is an own pointer (ccllib's `release`, the program's own function), the clone macro's copy
+  (`malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup`, `ck_allocator/1`) -- in C one that something
+  declares since 1.6.73, so that `malloc();` that nothing declares is clang's `call to undeclared library function
+  'malloc'`, where it was the check's `new memory given no owner` --, C++'s new-expression through the library's
+  allocation function (`_Znwm`, `_Znam` and their nothrow and aligned forms, `ck_lib_allocation/1`), a call whose
+  declared result is an own pointer (ccllib's `release`, the program's own function), the clone macro's copy
   (`ck_new_memory_call/1`) -- whose value an expression statement, a cast to void, a comma's left operand wherever it
   stands, a statement's conditional or a for's first or third clause throws away, leaks its block: refused,
   `dropped_memory`, `new memory given no owner (nothing frees it): 'malloc'`. A statement expression whose value is a
@@ -14734,10 +14763,15 @@ in the first topic (The ccllib gate).
   the call's value, `auto(r)` --, where it was the lowering's `undeclared(nowhere)`. The driver gate holds six forms,
   and thirteen in C++. Lowering 174, 196. A LIBRARY FUNCTION THAT CLANG KNOWS BY NAME has clang's words and its note of
   the header (1.6.24; `dr_lib_fn/3`, forty of them and since 1.6.30 a hundred and three more -- math.h's, ctype.h's,
-  stdlib.h's, string.h's, stdio.h's, setjmp.h's, signal.h's, wchar.h's, time.h's --, each type and header as clang 23
-  gives them): `call to undeclared library function 'printf' with type 'int (const char *, ...)'; ...` and `note:
-  include the header <stdio.h> or explicitly provide a declaration for 'printf'`; `puts`, which clang does not know so,
-  keeps a call's words. The driver gate's four bodies and eight. (1.1.2, 1.6.24, 1.6.30)
+  stdlib.h's, string.h's, stdio.h's, setjmp.h's, signal.h's, wchar.h's, time.h's --, and since 1.6.73 a hundred and
+  forty-two more -- <math.h>'s float and long double forms and the rest of it, <complex.h>'s, `strncat`, `vfork`,
+  <wchar.h>'s `wmem*` --, the names of 411 of the C17 library and of POSIX that clang 23 calls library functions, each
+  type and header as clang 23 gives them, held to clang's words at C17 and at C23 for each of the 285 by this step's
+  count): `call to undeclared library function 'printf' with type 'int (const char *, ...)'; ...` and `note: include the
+  header <stdio.h> or explicitly provide a declaration for 'printf'`; `puts`, which clang does not know so, keeps a
+  call's words. AT C23 a library function's call keeps these words, where it was C23's `use of undeclared identifier`
+  (1.6.73; `ir_call/4`, `ccl_fmt_unknown/1`). The driver gate's four bodies and eight, and fourteen at C17 and C23
+  (1.6.73). (1.1.2, 1.6.24, 1.6.30, 1.6.73)
 ### Control flow and defer
 
 - `defer` is scope-bound and static, with no runtime (owner's rule). `ir_defer_push/1` registers a body in its scope's
@@ -14917,16 +14951,30 @@ in the first topic (The ccllib gate).
   written once, `dr_site_head/5`). A function declared noexcept is noted by its name (`ccl_nothrow/1`), its type the
   plain one; a noexcept function type is spelled `void (*)() noexcept` (`ck_c_nx/1`). A call is `no matching function
   for call to 'h'`, where the overload that fits exactly had taken it (`cpp_fn_exact/4`, guarded by
-  `cpp_no_overload_fits/2`). Each built. `test/cpp/fnptr_*.cpp`. AN ENUMERATION IS AN INTEGER FOR A POINTER (1.6.29): `E
-  e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words now. A SCALAR MEMBER'S INITIALIZER IS AN
-  INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)` that the desugaring's assignment carries,
-  `cpp_assign_int_ptr/3`): `S(int a) : p(a)` is clang++'s `cannot initialize a member subobject of type 'int *' with an
-  lvalue of type 'int'`, where it had an assignment's words. The driver gate's eleven bodies, seven and fifteen. A
-  POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint], [conv.ptr]; a branch of
-  `cpp_int_ptr_words/4`) is the rule's too: `double d = p;` is `cannot initialize a variable of type 'double' with an
-  lvalue of type 'int *'`, of an array `'int[3]'` and of a function `'int ()'`, and a return's `cannot initialize return
-  object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain pointer not consumed` after
-  it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64, 1.6.66, 1.6.67)
+  `cpp_no_overload_fits/2`). Each built. `test/cpp/fnptr_*.cpp`. A FUNCTION OF ANOTHER TYPE FOR A POINTER TO A FUNCTION
+  (1.6.73; [conv.func]/1, [dcl.init.general]/16.9; `cpp_fntype_detail/7`, `fn_mismatch/5`): `int (*p)(int) = g;` over
+  `void g(double)` built, and so did `take(g)`; the words are clang++'s with its detail, in its order -- `different
+  number of parameters (2 vs 1)`, then `type mismatch at 1st parameter ('int' vs 'double')` for the first parameter
+  whose type differs, its top-level qualifiers aside, then `different return type ('void' vs 'int')`, and none where an
+  ellipsis alone differs -- at an initializer, an assignment, a return and a call. An overload set named as the source,
+  bare, qualified or by its address, is its target's to choose ([over.over]; `cpp_fn_set_src/1`), and a declaration's
+  attribute that rides in its result's qualifiers, `unavailable(L, M, N)`, is no difference (`cpp_top_unqual/2`): the
+  chain's first run met both, `int (*pd)(double) = &n::h;` beside `n::h(int)` and `[[clang::unavailable]] int q(int)`'s
+  `different return type ('int' vs 'int')`. A MEMBER FUNCTION'S ARGUMENT that is a function or a pointer to one for its
+  pointer parameter takes 1.6.66's rule and this one too (`cpp_arg_misfit_word/3`, `dr_site_head/5`'s `passing`):
+  `cannot initialize a parameter of type 'int (*)(int)' with an lvalue of type 'void (double)': type mismatch at 1st
+  parameter ('int' vs 'double')`, a noexcept pointer's `different exception specifications`, and a void pointer's, which
+  was `not lowered yet: no_member(take, ...)`. `test/cpp/fnptr2_*.cpp`, `test/cpp/run/fnptrkept.cpp`. AN ENUMERATION IS
+  AN INTEGER FOR A POINTER (1.6.29): `E e = &x;`, `e = &x`, `return p;` of an `E`, built, and are an integer's words
+  now. A SCALAR MEMBER'S INITIALIZER IS AN INITIALIZATION (1.6.29; [class.base.init]/7; the mark `'$member_init'(E)`
+  that the desugaring's assignment carries, `cpp_assign_int_ptr/3`): `S(int a) : p(a)` is clang++'s `cannot initialize a
+  member subobject of type 'int *' with an lvalue of type 'int'`, where it had an assignment's words. The driver gate's
+  eleven bodies, seven and fifteen. A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint],
+  [conv.ptr]; a branch of `cpp_int_ptr_words/4`) is the rule's too: `double d = p;` is `cannot initialize a variable of
+  type 'double' with an lvalue of type 'int *'`, of an array `'int[3]'` and of a function `'int ()'`, and a return's
+  `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
+  pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
+  1.6.66, 1.6.67)
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -18228,31 +18276,30 @@ Declarations topic of the C++ reader).
   nothing declares): what is left. THE PROGRAM'S OWN HEADER is not checked: a function of it that calls one that the
   header defines further down builds, where clang refuses it -- the header is read raw and then preprocessed, alone or
   in its includer's place (the topic of includes), and each read would need its own notes. IN C++ (refused since 1.6.70,
-  the C reader's topic; a later overload left out since 1.6.72) A CALL IN A TEMPLATE'S BODY and one in a statement of
-  more than one line keep a later overload among their candidates, the reader's record and the desugaring's line being
-  the call's and the statement's; and A GLOBAL MACRO'S CALL before the program's own declaration of its name is refused
-  in clang++'s first words alone, `use of undeclared identifier 'println'`, where clang++ adds its correction `; did you
-  mean 'printf'?`. A FORMAT MACRO IN A TEMPLATE'S BODY over a dependent argument, `println("{}", t)`, is refused `macro:
-  cannot_format(id(t))`, where clang++ builds the call of a function template that takes it -- an older behaviour, found
-  at 1.6.70. A LIBRARY FUNCTION THAT NOTHING DECLARES and that the driver's table does not hold has a call's words,
-  where clang names its library type and header (1.6.24 gives forty clang's words, and 1.6.30 a hundred and three more,
-  `log` among them). A LIBRARY FUNCTION'S CALL IN A FORMAT MACRO'S ARGUMENT IN C, which no header declares, has clang's
-  words since 1.6.72 and no note of its header. ONE refusal is given, the first, where clang gives each.
+  the C reader's topic; a later overload left out since 1.6.72, in a template's body and on a statement's later line
+  since 1.6.73) A GLOBAL'S INITIALIZER OVER TWO LINES, a mem-initializer and a do's condition keep a later overload
+  among their candidates, the reader's record and the desugaring's line being the call's and the declaration's; and A
+  GLOBAL MACRO'S CALL before the program's own declaration of its name is refused in clang++'s first words alone, `use
+  of undeclared identifier 'println'`, where clang++ adds its correction `; did you mean 'printf'?`. A FORMAT MACRO IN A
+  TEMPLATE'S BODY over a dependent argument, `println("{}", t)`, is refused `macro: cannot_format(id(t))`, where clang++
+  builds the call of a function template that takes it -- an older behaviour, found at 1.6.70. A LIBRARY FUNCTION THAT
+  NOTHING DECLARES and that the driver's table does not hold has a call's words, where clang names its library type and
+  header (1.6.24 gives forty clang's words, 1.6.30 a hundred and three more and 1.6.73 a hundred and forty-two, the 285
+  of 411 names of C17's library and of POSIX that clang 23 calls library functions; a name past those 411 is not
+  probed). A LIBRARY FUNCTION'S CALL IN A FORMAT MACRO'S ARGUMENT IN C, which no header declares, has clang's words
+  since 1.6.72 and no note of its header. ONE refusal is given, the first, where clang gives each.
 - THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros): a class's names are found by a scan of
   its body's tokens and kept by its bare name, so two classes of one bare name -- in two namespaces, or nested in two
   classes -- give each other's members to their scopes, and a base that the program's text does not define, a library
   class, brings none of its members: a call `print(x)` in a class derived from a library class whose member is `print`
   is the global macro's. A base that depends on a template's parameter brings its members as any base does, where C++
   does not look an unqualified name up in it ([temp.dep]/3) and clang++ refuses the call. An enumerator of an unscoped
-  enumeration in the class is no name of the scan's. A FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER in a member's
-  body, by its bare name or through `this`, is refused `macro: cannot_format(id(n))` and `macro:
-  cannot_format(arrow(this,n))`: the macro asks the argument's type, which the reader does not hold for a member -- an
-  older behaviour, which 1.6.9's probes found beside the class's scope, over 1.6.8 alike; a local copy of the member is
-  formatted. A FUNCTION OF A NAMESPACE is the program's name in the whole file, since the reader keeps no namespace's
-  scope of names: the global macro `format` called outside `namespace app { const char *format(int); }` is the program's
-  call, refused `no matching function for call to 'format'`, where 1.6.8 called the macro; and a call that finds such a
-  function by its arguments' namespaces ([basic.lookup.argdep]) is the program's so, as it has been since 1.6.2 for a
-  macro file's macros.
+  enumeration in the class is no name of the scan's. A FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER declared further
+  down the class than the member's body, or of a base that the program's text does not define, is refused `macro:
+  cannot_format(id(n))` (a member read before it is formatted since 1.6.73). A FUNCTION OF A NAMESPACE is the program's
+  name in any namespace's body and after any using of the program's since 1.6.73 -- the reader keeps the namespaces'
+  depth, not their names --, and a call at file scope that would find such a function by its arguments' namespaces
+  ([basic.lookup.argdep]) is the macro's.
 
 - TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE PROCESS (an older behaviour, found at 1.1.2): a macro file is loaded
   once in a process (`ccl_load_macros/2`, `ensure_loaded/1`), and its predicates are the database's, so where two files
@@ -18478,8 +18525,7 @@ Declarations topic of the C++ reader).
   operator, a closure made in a library's walk. The `$_N` numbers are the order the walk makes the closures, where
   clang's are the order its code generation first names them. Two local classes of one text on one line of one function
   are one class (a local class keeps its line, no place in it). The reader drops `constexpr` on a free function, so a
-  closure there is `$_N` where clang's is `Ul`. `auto c = [] {}, d = [] {};` is not refused, where its two types differ
-  ([dcl.spec.auto]/7).
+  closure there is `$_N` where clang's is `Ul`.
 - On a Mac a C++ program is linked by `c++` against the system's libc++, not the tree whose headers it was read from
   (`ccl_link_libs/1` names no library there; on Linux the tree's own since 0.122, where the two disagreed), its
   experimental archive alone the tree's (0.251). The Mac's C++ job reads libc++ 18 alone, not Homebrew's later trees
@@ -18537,16 +18583,15 @@ Declarations topic of the C++ reader).
   a pointer and back since 1.6.26 (the lowering's topic of a record for another type); a library's body keeps the terms
   its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads' topic):
-  a member function's argument of a pointer to a function is asked by 1.6.64's words alone (`cpp_arg_misfit_word/3` asks
-  no rule of 1.6.66); a nested class's name is shortened by the class whose member the call stands in alone, so a class
-  two levels in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so. The list of
-  a C text's functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture holds: each gate's build
-  is a process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by 1.6.64's broken copies JB36,
-  JB44, JB46 and JB47): where the call found its member, the tests of a library class and of a member template, the test
-  that no member of the class's own of the name takes the call, and the found member's own parameters for the class's
-  first member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member
-  fits wherever another does. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void
-  pointer of a long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
+  a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels in,
+  `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so. The list of a C text's
+  functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture holds: each gate's build is a
+  process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by 1.6.64's broken copies JB36, JB44,
+  JB46 and JB47): where the call found its member, the tests of a library class and of a member template, the test that
+  no member of the class's own of the name takes the call, and the found member's own parameters for the class's first
+  member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member fits
+  wherever another does. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void pointer of
+  a long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
