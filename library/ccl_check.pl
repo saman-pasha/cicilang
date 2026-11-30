@@ -3038,6 +3038,7 @@ ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
 ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
 ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
+ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_member_enum(N, S0), !, S = S0.   % a class's enumeration, `S::E' (1.6.74)
 ck_c_spec_text([typedef(N)], N) :- atom(N), !.
 ck_c_spec_text([struct(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('struct ', Tag, T).
 ck_c_spec_text([union(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('union ', Tag, T).
@@ -3046,6 +3047,10 @@ ck_c_spec_text(S, T) :- ck_all_atoms(S), ck_int_spelling(S, T), !.
 ck_c_spec_text(S, T) :- ck_all_atoms(S), atomic_list_concat(S, ' ', T).
 %% a C++ block's typedef, the unit's under a name of its own (1.6.67, cpp_blktd_named/3): the name its block wrote
 ck_blktd_name(K, N) :- sub_atom(K, B, _, _, '.blktd_'), !, sub_atom(K, 0, B, _, N).
+%% a class's enumeration as clang++ spells it (1.6.74): its key `S.E' is `S::E', the class as its own words spell it
+ck_cpp_member_enum(N, S) :- sub_atom(N, B, 1, A, '.'), \+ ( sub_atom(N, B2, 1, _, '.'), B2 > B ), sub_atom(N, 0, B, _, C), sub_atom(N, _, A, 0, E),
+    catch(cpp_class_l(C, _), _, fail), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [X])), _, fail), compound(X), functor(X, F, _), memberchk(F, [enum, enum_class]),
+    ( ck_cpp_class_text(C, CS) -> true ; CS = C ), atomic_list_concat([CS, '::', E], S), !.
 %% AN INTEGER TYPE AS CLANG SPELLS IT (1.6.23): its canonical words whatever the order and the words written --
 %% `unsigned' is `unsigned int', `long int' `long', `short unsigned int' `unsigned short', `signed' `int', `char signed'
 %% `signed char' --, where the words were joined as written, `'unsigned **'' for clang's `'unsigned int **''

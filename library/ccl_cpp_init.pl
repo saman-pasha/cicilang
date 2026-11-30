@@ -138,6 +138,8 @@ cpp_prvalue_init(base(_, [typedef(X)]), braced_temp(call(id(X), Vs)), init(Items
 %% (cpp_runtime_init): all else stays what it was, a constant the lowering spells or refuses. Never for a `thread_local'
 %% (it needs one initialization per thread), an `extern' declaration, a class, an array, a reference.
 cpp_dynamic_scalars(_, _, _, _, [], [], []).
+cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, none)|Ws]) :- cpp_dyn_array(L, Ctx, Sto, B, R, N, T, I, Ss), !,   % an array's items (1.6.74, cpp_dyn_array/9)
+    cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_array_init(N)), cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
     (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none
     ;   I1 = I ),
@@ -167,6 +169,17 @@ cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -
 cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
 cpp_dyn_record_value(_, X, X).
+%% ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1, [dcl.init.aggr]/4;
+%% 1.6.74): `static int t[2] = { later(1), later(2) };' was `not lowered yet: global_init(call(...))'; the array stays its zero, its
+%% bound where it has none the count of its items that the table took from the reader's, and each item is assigned to its element in the unit's initialization
+%% function, in order. A designator, a nested list and more items than the bound keep the constant road
+cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
+    atom(N), Sto \== extern, I = init(_), \+ ( B = base(Q, _), memberchk(thread_local, Q) ), I0 = init(Raw), Raw \== [],
+    cpp_in_class_if(Ctx, ( ccl_resolve_type(T, arr(Bd, ET)), ( cpp_dyn_scalar_type(ET) -> K = scalar ; cpp_dyn_record_type(ET) -> K = record ) )),
+    cpp_runtime_init(I), forall(member(It, Raw), ( compound(It), It = item([], X), \+ ( K == scalar, compound(X), X = init(_) ) )), length(Raw, Cnt),
+    ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
+    findall(S, ( nth0(Ix, Raw, item([], X0)), ( K == record -> cpp_dyn_record_value(ET, X0, E) ; cpp_unbrace(X0, E) ),
+                 S0 = expr(L, assign('=', index(id(N), int(Ix)), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
 cpp_in_class_if(none, G) :- !, call(G).
 cpp_in_class_if(C, G) :- cpp_in_class(C, G).
 cpp_dyn_scalar_type(T) :- cpp_braced_scalar_type(T), ccl_resolve_type(T, R), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = fn(_, _, _).
@@ -324,7 +337,7 @@ cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0
 cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> ccl_declare(Name, fn(Ret, Ps1, V)) ; true ).
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1), cpp_vars(Ctx, Vs, Ws).   % a reason the C passes never see (0.257)
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_init_int_ptr(N, T1, I10) ), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
 %% AN OVERLOAD SET NAMED BY A NAMESPACE-SCOPE OBJECT'S INITIALIZER IS CHOSEN BY THE OBJECT'S TYPE ([over.over]; 0.181), as
@@ -860,9 +873,9 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     ;   memberchk(N-init([]), Defaults)                                                     % `T cur{};' -- a braced EMPTY default member initializer value-initializes as `m()' does (0.108)
     ->  ( cpp_scalar_member_type(MT) -> cpp_zero_of(MT, Z), Pre = [expr(L, assign('=', arrow(this, N), Z))|Pre1]
         ; cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1) )
-    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> Pre = [expr(L, assign('=', arrow(this, N), E))|Pre1]   % `int n{3};' on a scalar: its one item
+    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> Pre = [expr(L, assign('=', arrow(this, N), '$member_init'(E)))|Pre1]   % `int n{3};' on a scalar: its one item
     ;   memberchk(N-init(Items), Defaults), ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ) -> cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1)   % a plain struct or union from its braced list (0.117), a vector from its lanes (0.162): a compound literal of its type
-    ;   memberchk(N-E, Defaults) -> cpp_void_init_check(member, MT, E, L), Pre = [expr(L, assign('=', arrow(this, N), E))|Pre1]
+    ;   memberchk(N-E, Defaults) -> cpp_void_init_check(member, MT, E, L), ( cpp_scalar_member_type(MT) -> E1 = '$member_init'(E) ; E1 = E ), Pre = [expr(L, assign('=', arrow(this, N), E1))|Pre1]   % a default member initializer marked a member's initializer too (1.6.74)
     ;   ccl_holds_instance(MT) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % A MEMBER THAT HOLDS AN INSTANCE'S OBJECT, named by no initializer, is born zero (0.297, ccl_holds_instance/1), as a block's object is: `H() : n(7) {}' over `vector<int> items;' left its garbage
     ;   Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).

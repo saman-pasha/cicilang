@@ -390,6 +390,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.71 | a generic lambda's instance walked evaluated, C++'s operators over an assignment's, a comma's and an auto call's value, an auto of an overloaded call, a file's object's call, a template's values and dependent calls, and a using-declaration's join | a generic lambda's instance in a deduction walked evaluated and its this words passed on; p - (r = q), p - (a, q) and an auto of a call asked; an auto of an overloaded call the desugaring's; a void value for a file's object in clang++'s words, its class elaborated; a template's values noted, and a dependent call that neither lookup finds refused; a using-declaration beside the scope's overloads one set (reader 230, lowering 237) |
 | 1.6.72 | a program header as the run kept it, the overloads that a call saw, a hidden friend in its name's set, a joined set's ties, a void value for a namespace's and a member's object, C's format macro over a name that nothing declares yet, elaborated names, globals copied before main, and closures as members | a header whose guard the file defined first desugared as the run kept it; a call's later overloads left out, and one that only a later overload takes refused; a hidden friend beside a free function of its name one set; a using-declaration's and an argument's namespace's ties ambiguous; n::fo(g()) and q.fo(g()) in clang++'s words; C's println over a later or an undeclared name in clang's words; class n::Fo, class B<int> and a nested class In named elaborated; P p2 = p1 and H h{e1, 3} copied before main; s.f(1) over a closure member, and a local class's decltype member (reader 231, lowering 238) |
 | 1.6.73 | the format macros over a class's members, a namespace's names beside the macros, what a template's call and a statement's later line saw, 142 library functions and C23's words, an allocator that nothing declares, a function of another type for a pointer to a function, and C++'s and C23's auto declarations | println over a member in its class's body; a namespace's println no longer the file's; a template's non-dependent call and a statement's later line see what they saw; 142 library functions in clang's words, at C23 too; malloc() that nothing declares in clang's words; int (*p)(int) = g over void g(double) refused with clang++'s detail, a member's argument too; auto a = 1, b = 2.0, two closures, an auto with no initializer, in its own initializer, over {1, 2.0} and as a member refused in clang++'s words (reader 232, lowering 239) |
+| 1.6.74 | later overloads at a statement's first line, a do's condition and a member's, arrays initialized dynamically, the calls of what is no function, a global's undeclared name, the macros beside a class's names, a null pointer for no pointer, and a namespace's second definition | int g = over later(1) on the next line, a do's condition and a mem-initializer call what they saw; static int t[2] = {f(), g()} builds; x(2) of an int and int g = undeclared_thing in clang's words; a dependent base, a class's enumerators, a member further down, b::S's out-of-class members and println(n::X{4}) beside the macros; int x = nullptr refused, and nullptr + 1; long a[2] = {1, &v}, int g = &v; two bodies of n::f refused (reader 233, lowering 240) |
 
 ## M5 — the C++ mode
 
@@ -29513,3 +29514,116 @@ tree after the port: the toolchain check strict GREEN. No CI job ran, by the own
 - RULES.md (eight rules changed; in Not done five records changed), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.73, the reader 232 and the lowering 239.
+
+## 1.6.74 — later overloads at a statement's first line, a do's condition and a member's, arrays initialized dynamically, the calls of what is no function, a global's undeclared name, the macros beside a class's names, a null pointer for no pointer, and a namespace's second definition
+
+**1.6.74: at the user's word "Do all not done and Next": Not done's records of a name used before its declaration
+(1.1.2, 1.6.73), of the global macros and C++'s classes (1.6.9, 1.6.73) and of a second definition (1.6.42), and the
+faults that the probes beside them found -- three silent wrong answers, silent builds and refusals by name. 126 probes,
+each against clang++ 23 or clang 23: most of them differ over 1.6.73's tree, and every one is the same over this one, or
+a record of Not done. cocolog's master is 3.78.22 (8e5c335) still. The chain's first C++ gate was stopped: a copy's
+script, run by hand to try its text, wrote the broken copy TA8 into the work copy wt54 for about a minute while the gate
+read it, and the gate's summaries of that minute were kept in its HOME; the text was put back at once and the C++ gate
+ran again over a fresh HOME. The driver gate's first run was RED by 1: the check of 1.1.2 held `not lowered yet:
+call(id('B'))` for an enumerator called, which this step makes clang's `called object type 'int' is not a function or
+function pointer`; its want is mended and the gate ran again. The copy TA18 found the desugaring's rewrite of an array's
+bound unneeded and it was taken out, the flow gate run again over it. The scripts that make the copies now refuse a work
+copy. The second chain's C++ gate was RED by 3, two faults of this step's (16 below); the chain was stopped, its driver
+gate in its first minutes, and the flow, C++ and driver gates ran a third time over the mended tree, after the control
+had found a want with no `exit 0`.**
+
+1. A GLOBAL'S INITIALIZER OVER TWO LINES AND A MEMBER'S CALLS (`ccl_item_line_at/1`, `ccl_members//2`, `cpp_at_line/2`):
+   `int g =` over `later(1);` and `S()` over `: v(later(1))` called the later `later(int)`, where clang++ calls the
+   `later(double)` that each saw -- silent wrong answers. The reader notes a file-scope item's calls at its first line
+   and a member's at the member's, and the desugaring walks a file-scope declaration at its line, where its line was the
+   last statement's that it walked.
+2. A DO'S CONDITION (`ccl_do_line_note/2`, `cpp_do_cond_line/1`): `} while (later(1) == 1 ...);` called the later
+   overload -- a silent wrong answer --, and a refusal in it named the body's last statement's line. The condition is
+   noted and walked at its own line.
+3. AN ARRAY WHOSE ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1; `cpp_dyn_array/9`): `static int t[2] = { later(1),
+   later(2) };`, `int u[] = { gv, gv * 2, 3 };`, an array of C's records and a class's static array were `not lowered
+   yet: global_init(call(...))`; each item is assigned to its element in the unit's initialization function. An array of
+   no bound takes the count of its items that the table took from the reader's; the desugaring's own rewrite of the
+   bound, which the copy TA18 broke unseen and over three more forms, was taken out after the chain.
+4. A GLOBAL'S INITIALIZER THAT NAMES WHAT NOTHING DECLARES, IN C AND IN C++ (`ir_ginit_undeclared/2`): `int g =
+   undeclared_thing;` was `not lowered yet: global_init(id(undeclared_thing))` at no line; it is clang's `use of
+   undeclared identifier` at the global's line.
+5. A CALL OF AN OBJECT THAT IS NO FUNCTION, IN C AND IN C++ (`ir_uncallable/2`, `ck_cpp_member_enum/2`): `x(2)` of a
+   local, a global, a parameter, a pointer, a text, an enumerator and a member was `not lowered yet: call(id(x))`; it is
+   clang's `called object type 'int' is not a function or function pointer`, a class's enumeration `'S::E'`.
+6. A DATA MEMBER CALLED BY ITS BARE NAME (`cpp_call/4`): `m(1)` of `int m` in a member, its own or a base's, was `use of
+   undeclared identifier 'm'`; it is point 5's words.
+7. A DEPENDENT BASE BESIDE THE MACROS ([temp.dep.general]/4; `ccl_dep_base/1`): `print("{}", 5)` in `D : B<T>` was the
+   program's name where `B` declares a `print`; it is the macro's, as C++ looks no unqualified name up in such a base.
+8. AN UNSCOPED ENUMERATION'S ENUMERATORS ([dcl.enum]/11; `ccl_scan_enum/3`): an enumerator `print` in the class let the
+   macro take `print("{}", 1)`; it is the program's name, and the call of an enumerator is point 5's refusal.
+9. TWO CLASSES OF ONE BARE NAME (`ccl_cls_record/3`, `ccl_cls_known_path/4`): a member of `b::S` defined out of its
+   class took `a::S`'s names by the bare name `S`; a class's names are kept by its qualified name too.
+10. A DATA MEMBER DECLARED FURTHER DOWN THE CLASS ([class.mem]/6; `ccl_cls_late_type/3`): `void show() { println("{}",
+    n); } int n = 3;` was `macro: cannot_format(id(n))`; the member's declaration is read from the class's tokens.
+11. A NAMESPACE'S FUNCTION BY ITS ARGUMENT'S NAMESPACE ([basic.lookup.argdep]/2; `ccl_adl_named/2`): `println(n::X{4})`
+    beside `namespace n { void println(X); }` was the macro's, `macro 'println' failed`; it is n's function.
+12. A NULL POINTER FOR NO POINTER ([conv.ptr]/1, [conv.bool]/1; `cpp_nullptr_misfit/1`): `int x = nullptr;`, its
+    assignment, its return, a member's, an element's, a global's, a call's argument and a template's `T x = nullptr;`
+    built, the null pointer's bits the integer's; each is clang++'s words, `std::nullptr_t` the source's type. A bool
+    directly initialized from it is false, as C++ takes it.
+13. A POINTER FOR AN INTEGER AT THREE SITES MORE (`cpp_elem_int_ptr/2`, `cpp_vars/3`, `cpp_member_inits/6`): an array's
+    item built, a global's was LLVM's words and a default member initializer's had an assignment's words; each is
+    clang++'s words of its site.
+14. A NULL POINTER'S OPERANDS ([expr.add]/1, [expr.rel]/2; `cpp_null_operands/3`, `cpp_null_unary/1`): `nullptr + 1`,
+    `nullptr < nullptr` and `-nullptr` are clang++'s `invalid operands` and `invalid argument type` words, where they
+    built or were refused by name.
+15. A NAMESPACE'S SECOND DEFINITION ([basic.def.odr]/1; `cpp_redef_ns/4`): two bodies of `n::f` were LLVM's `invalid
+    redefinition of function`, and two of `n::g` built with the first; each is clang++'s `redefinition of 'f'`.
+16. WHAT THE SECOND CHAIN'S C++ GATE FOUND, RED BY 3 (`cpp_global_object/5`, `cpp_null_overloadable/3`): an edit of this
+    step's copy had taken back 1.6.72's condition that a const or constexpr object of a class with no constructor keeps
+    its fold, so `constexpr P origin = make(7);` over a class with a member function was copied before main, and
+    `static_assert(origin.x == 7)` was `not an integral constant expression` (`constexprfn5.cpp`); the condition is
+    back. And 14's rule refused `os << nullptr` over libc++'s `operator<<(nullptr_t)` (`nullptrtype.cpp`,
+    `stdostream.cpp`): an operand of a class keeps the overloaded operators, and one of an enumeration the operator that
+    the program declares for it ([over.match.oper]/1-3); one with none is clang++'s `invalid operands to binary
+    expression ('S' and 'std::nullptr_t')`, where the lowering said `'S' and 'nullptr_t'`.
+17. A NULL POINTER FOR A MEMBER'S SCALAR PARAMETER ([conv.ptr]/1, [dcl.init.ref]/5; `cpp_arg_misfit_word/3`,
+    `cpp_null_param_word/3`, `cpp_null_aka/2`): `s.add(nullptr)` over `add(int)`, `add(bool)`, `add(E2)` or `add(const
+    int &)` built with a zero, and over `add(double)` was `not lowered yet: nullptr_conversion`; each is clang++'s
+    `cannot initialize a parameter of type 'int' with an rvalue of type 'std::nullptr_t'` or `reference to type 'const
+    int' could not bind to an rvalue of type 'std::nullptr_t'`, a typedef's name with its aka, and over `add(int &)` the
+    words say `std::nullptr_t` where they said `nullptr_t`. A member operator's parameter is a record of Not done.
+
+THE FIXTURES. In `test/cpp/`, 54 refusals -- `callobj_*.cpp`, `nullfor_*.cpp`, `nullop_*.cpp`, `nullarg_*.cpp`,
+`ptrint_*.cpp`, `nsredef_*.cpp`, `doline_*.cpp` and `ginit_undeclared*.cpp`, the C++ gate's loop of 1.6.74; in
+`test/cpp/run/`, `laterover3.cpp`, `nullkept2.cpp`, `nsdefs.cpp`, `macroscope.cpp` and `nullopskept.cpp`; and the driver
+gate's check of 1.6.74: the calls of what is no function and a global's undeclared name in C. Over this tree each is
+clang's or clang++'s first error at its line, or its run's output -- the macros' fixture its text's meaning.
+
+THE CHAIN. Over wt54 and a fresh HOME each: the flow gate GREEN (777 s; again after the rewrite was taken out, 618 s,
+and over the mended tree, 610 s), the reader GREEN (174 checks, 5 s), the C++ gate GREEN on its third run (1917
+fixtures, 1887 s; its second RED by 3, 16 below), the driver GREEN on its third run (225 checks, 402 s), the compile
+gate GREEN (490, 43 s), the library read GREEN (24, 258 s), the ccllib gate GREEN (625, 1657 s; the next step's probes
+ran beside its timed builds, so its costs are not the quiet box's).
+
+THE BROKEN COPIES. This step's 47 copies, TA0 to TA38 and TB1 to TB8, each a copy of wt54 with one edit undone or broken
+and asked the C++ gate's loops of 1.6.71 to 1.6.74, twenty-three kept fixtures and three C forms: 35 caught and the
+control TA0 missing nothing; TA8, its text moved by the class keys, made again and caught by `macroscope.cpp`; TA17 not
+caught -- the line of a refused item's assignment shows only where the item is refused, and that one is named at the
+declaration's line in an assignment's words (a record of Not done); TA18 not caught -- the bound's rewrite that it broke
+changed nothing, over four more forms, and was taken out; over the mended tree TB1 to TB8, the restored fold line, the
+null operand's two keeps and the member's null argument, 8 caught and the control missing nothing. Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_item_line_at/1`, `ccl_members//2`, `ccl_do_line_note/2`, `ccl_statement_//2`,
+  `ccl_dep_base/1`, `ccl_tpnames_push/1`, `ccl_scan_enum/3`, `ccl_cls_record/3`, `ccl_cls_known_path/4`,
+  `ccl_cls_find/4`, `ccl_cls_late_type/3`, `ccl_cls_decl_of/6`, `ccl_adl_named/2`, `ccl_ns_path_in/2`,
+  `ccl_call_or_macro/3`, the reader 233); `library/ccl_include.pl` (the read's globals); `library/ccl_cpp.pl`
+  (`cpp_at_line/2`, `cpp_global_decl/5`, `cpp_redef_ns/4`); `library/ccl_cpp_stmt.pl` (`cpp_do_cond_line/1`,
+  `cpp_elem_int_ptr/2`, `cpp_direct_null_bool/2`); `library/ccl_cpp_init.pl` (`cpp_dyn_array/9`, `cpp_global_object/5`,
+  `cpp_vars/3`, `cpp_member_inits/6`); `library/ccl_cpp_expr.pl` (`cpp_call/4`, `cpp_int_ptr_words/4`,
+  `cpp_nullptr_misfit/1`, `cpp_type_misfit_pair/2`, `cpp_null_operands/3`, `cpp_null_overloadable/3`,
+  `cpp_null_unary/1`, `cpp_arg_misfit_word/3`, `cpp_null_param_word/3`, `cpp_null_aka/2`); `library/ccl_ir.pl`
+  (`ir_uncallable/2`, `ir_ginit_undeclared/2`, the lowering 240); `library/ccl_check.pl` (`ck_cpp_member_enum/2`);
+  `library/ccl_driver.pl` (`not_callable`, `elem_mismatch`, `dr_site_head/5`'s `element`); the fixtures above;
+  `test/cpp.sh` (the loop of 1.6.74); `test/driver.sh` (the check of 1.6.74); the module's version.
+- RULES.md (eight rules added or changed; in Not done three records changed and three added), HISTORY.md, CLAUDE.md (the
+  versions, the fixtures).
+
+The module 1.6.74, the reader 233 and the lowering 240.

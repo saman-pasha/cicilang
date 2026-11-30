@@ -211,11 +211,11 @@ cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_
 cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), ( cpp_class_of_type_of(A1, _) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
 cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), ( cpp_class_of_type_of(A1, _) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
 cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E).
-cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_operator('-', A1, [], neg(A1), E).
-cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
-cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_operator('~', A1, [], bitnot(A1), E).
+cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('-', A1, [], neg(A1), E).
+cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
+cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
-cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
+cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering
@@ -376,6 +376,7 @@ cpp_member_kept(C, [F|Rest], K) :- catch(cpp_class(C, cls(B, _, Ms, _, _, _)), _
 %% initialize a member subobject of type 'int *' with an lvalue of type 'int'', where it had an assignment's words
 cpp_assign_int_ptr(B0, A, B) :- ( B0 = '$member_init'(_) -> Site = member_init ; Site = assigning ), ( catch(ccl_type_of(A, TA0), _, fail), TA0 \== unknown -> cpp_int_ptr_check(Site, TA0, B) ; true ).
 cpp_int_ptr_check(Site, TA0, B) :- ( \+ nb_current('$cpp_in_lib', yes), catch(cpp_int_ptr_words(Site, TA0, B, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
+cpp_int_ptr_words(Site, TA0, nullptr, W) :- !, ccl_unref(TA0, TA), ccl_resolve_type(TA, RA), cpp_nullptr_misfit(RA), cpp_nullptr_words(Site, TA, W).   % ... AND A NULL POINTER FOR NO POINTER (1.6.74)
 cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     cpp_int_ptr_source_type(B, TB0), TB0 \== unknown, ccl_unref(TB0, TB), ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB),
     (   ( cpp_plain_int_type(RA) ; cpp_enum_type(RA, _) ), \+ cpp_void_null(B), ( RB = ptr(_, _) -> K = ptr ; ( RB = arr(_, _) ; RB = fn(_, _, _) ) -> K = other )   % an enumeration too (1.6.29): `E e = &x;' built; NULL, `__null', for an integer is its zero, as clang++ takes it (1.6.68)
@@ -392,6 +393,14 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W)
     ;   ccl_is_float(RA), ( RB = ptr(_, _) ; RB = arr(_, _) ; RB = fn(_, _, _) )   % ... AND A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint], [conv.ptr]): `double d = p;' built
     ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
+%% ... AND `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PLACE ([conv.ptr]/1, [conv.bool]/1, [dcl.init.general]/16.9; 1.6.74): `int
+%% x = nullptr;', `x = nullptr;', `return nullptr;' from an `int' function, a member's, an element's and a global's were built,
+%% the null pointer's bits the integer's, and a double's and a global's were the lowering's and LLVM's words; each is clang++'s,
+%% `std::nullptr_t' the source's type. A bool too, since copy-initialization takes no `nullptr' for it; `bool b(nullptr);',
+%% direct, holds no `nullptr' here, its item a constructor's argument
+cpp_nullptr_misfit(R) :- ( R = base(_, S), is_list(S), ( ccl_is_integer(R) ; ccl_is_float(R) ; memberchk(bool, S) ; cpp_enum_type(R, _) ) ), \+ R = base(_, [nullptr_t]), !.
+cpp_nullptr_words(assigning, TA, incompatible_assign(SA, 'std::nullptr_t')) :- !, ir_type_aka(TA, SA).
+cpp_nullptr_words(Site, TA, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, rvalue, 'std::nullptr_t'), returning-return_mismatch(SA, rvalue, 'std::nullptr_t'), member_init-member_init_mismatch(SA, rvalue, 'std::nullptr_t'), element-elem_mismatch(SA, rvalue, 'std::nullptr_t')]), !, ir_type_aka(TA, SA).
 %% ... the words: an lvalue's address that would be the place's type is named, `; take the address with &', as clang++ does
 cpp_int_ptr_term(Site, fntype(D), _, TA, B, TB, fn_mismatch(Site, SA, Cat, SB, DW)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ), cpp_fntype_words(D, DW).   % `...: type mismatch at 1st parameter ('int' vs 'double')' (1.6.73)
 cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
@@ -402,7 +411,7 @@ cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :-
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
-cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
 cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).
@@ -452,6 +461,21 @@ cpp_ptr_operands(Op, A, B) :-
         catch(cpp_ptr_pair_word(Op, A, B, W), _, fail), \+ ( ( cpp_enum_operand(A) ; cpp_enum_operand(B) ), catch(cpp_enum_operator_call(Op, A, [B], _), _, fail) )
     ->  cpp_refuse_stmt(W)
     ;   true ).
+%% ... AND `nullptr' IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, AN ORDERED COMPARISON OF TWO AND A UNARY `-', `+' OR `~' OVER IT
+%% ([expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; 1.6.74): `nullptr + 1' was the lowering's `not_a_pointer', `nullptr < nullptr'
+%% built; clang++'s `invalid operands to binary expression ('std::nullptr_t' and 'int')' and `invalid argument type
+%% 'std::nullptr_t' to unary expression'. Its equality with a null pointer constant or a pointer stays
+cpp_null_operands(Op, A, B) :- ( ( A == nullptr ; B == nullptr ), \+ nb_current('$cpp_in_lib', yes), \+ cpp_null_overloadable(Op, A, B), cpp_null_op_bad(Op, A, B), cpp_null_side(A, TA), cpp_null_side(B, TB) -> cpp_refuse_stmt(binary_operands(TA, TB)) ; true ).
+cpp_null_op_bad(Op, _, _) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^']), !.
+cpp_null_op_bad(Op, A, B) :- memberchk(Op, ['<', '>', '<=', '>=']), A == nullptr, B == nullptr, !.
+cpp_null_side(X, 'std::nullptr_t') :- X == nullptr, !.
+cpp_null_side(X, T) :- catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T1), catch(ir_type_aka(T1, T), _, fail), !.
+%% ... AND AN OPERAND OF A CLASS KEEPS THE OVERLOADED OPERATORS, AND ONE OF AN ENUMERATION THE OPERATOR THAT THE PROGRAM DECLARES FOR
+%% IT ([over.match.oper]/1-3): `os << nullptr' over libc++'s `operator<<(nullptr_t)' is no built-in operator
+cpp_null_overloadable(_, A, B) :- member(X, [A, B]), cpp_null_typed(X, T), cpp_class_of_type(T, _), !.
+cpp_null_overloadable(Op, A, B) :- member(X, [A, B]), cpp_null_typed(X, T), cpp_enum_type(T), catch(cpp_enum_operator_call(Op, A, [B], _), _, fail), !.
+cpp_null_typed(X, T) :- X \== nullptr, catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T).
+cpp_null_unary(A) :- ( A == nullptr, \+ nb_current('$cpp_in_lib', yes) -> cpp_refuse_stmt(unary_operand('std::nullptr_t')) ; true ).
 cpp_ptr_pair_word(Op, A, B, W) :- cpp_ptr_kind(A, KA, TA), cpp_ptr_kind(B, KB, TB), ( KA = ptr(_) ; KB = ptr(_) ), !, cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W).
 cpp_ptr_pair_word_('+', ptr(_), ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_(Op, ptr(PA), K, _, _, _, _, W) :- memberchk(Op, ['+', '-']), memberchk(K, [int, enum]), cpp_ptr_arith_word(PA, W), !.
@@ -1288,6 +1312,11 @@ cpp_call(Ctx, id(F), As, call(id(Name), [Obj|As2])) :- Ctx \== none, \+ cpp_loca
 %% name was undeclared (`fnptrmember.cpp')
 cpp_call(Ctx, id(F), As, call(X, As)) :- Ctx \== none, atom(Ctx), \+ cpp_local(F), cpp_data_member(Ctx, F, Hops), ( cpp_static_body_now(Ctx) -> cpp_refuse_prog(static_member_use(F)) ; true ),
     cpp_access(id(this), F, Hops, X), catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, ptr(_, FT)), ccl_resolve_type(FT, fn(_, _, _)), !.
+%% ... AND ONE OF ANOTHER TYPE, NO FUNCTION, NO POINTER TO ONE AND NO CLASS, IS CLANG++'S WORDS (1.6.74; [expr.call]/1, ir_uncallable/2):
+%% `m(1)' of `int m' in a member, its own or a base's, was `use of undeclared identifier 'm'', read as a free function
+cpp_call(Ctx, id(F), _, _) :- Ctx \== none, atom(Ctx), atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ cpp_static_body_now(Ctx), cpp_data_member(Ctx, F, Hops),
+    cpp_access(id(this), F, Hops, X), catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
+    \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ cpp_class_of_type(T, _), catch(ir_type_aka(T, B), _, fail), !, cpp_refuse_prog(not_callable(B)).
 %% A NAME A USING OF A HEADER NAMESPACE BROUGHT (0.160; cpp_hdr_using): the key first, then the bare name's own road where the key's
 %% candidates refuse -- a refusal of a body that held is the call's (`instance_refused'), as a keyed qualified call has it
 cpp_call(Ctx, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_using_key(F, K), !,
@@ -1578,6 +1607,7 @@ cpp_int_ptr_pair(PT0, A) :- cpp_param_ref(PT0, PT), \+ cpp_null_to_pointer(PT, A
 %% and of a pointee that is no plain type are reached by no program found (RULES.md's Not done)
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT),
     ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA), cpp_misfit_kinds(RT, RA, AT1), !.
+cpp_type_misfit_pair(PT0, A) :- A == nullptr, cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), cpp_nullptr_misfit(RT), !.   % ... `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PARAMETER (1.6.74, cpp_nullptr_misfit/1): `f(nullptr)' of `int f(int)' built
 cpp_type_misfit_pair(PT0, A) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), _).   % A BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT TAKE (1.6.65): `h({})' of `int h(R)' over a reference member, `no matching function for call to 'h''
 cpp_type_misfit_pair(PT0, A) :- A \= str(_), \+ cpp_void_null(A), cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
     ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_strict_misfit(P, A1, _), !.
@@ -1661,7 +1691,7 @@ cpp_cv_quals(T, Qs) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ) -> findall(X, ( memb
 cpp_member_lref_check(C, M, Name, As) :-
     (   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_lref_misfit(Ps, As, K, RT, AT)
     ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
-        ;   catch(ir_type_aka(RT, RS), _, fail), catch(ir_type_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W), cpp_refuse_prog(W)
+        ;   catch(ir_type_aka(RT, RS), _, fail), catch(cpp_null_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W), cpp_refuse_prog(W)
         ;   cpp_refuse_prog(no_matching_member(M)) )
     ;   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_plain_class_misfit(Ps, As, PT, A)   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59): clang++'s words of the argument, where one candidate stands
     ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_prog(no_matching_member(M))
@@ -1685,6 +1715,8 @@ cpp_lref_words(incompatible, _, R, A, ref_quals_bind(R, A)).
 cpp_lref_words(lvalue, _, R, A, ref_lvalue_bind(R, A)).
 cpp_lref_words(drops(Ds), _, R, A, ref_drops_bind(R, A, Q, N)) :- atomic_list_concat(Ds, ' ', Q), ( Ds = [_] -> N = qualifier ; N = qualifiers ).
 cpp_lref_word(RT, V) :- ( catch(once(ccl_resolve_type(RT, R)), _, fail), cpp_cv_quals(R, Qs), memberchk(volatile, Qs) -> V = 'volatile' ; V = 'non-const' ).   % `volatile' is an operator: quoted
+cpp_null_aka(T, 'std::nullptr_t') :- ccl_nullptr_type(T), !.   % clang++ spells it `std::nullptr_t' (1.6.74)
+cpp_null_aka(T, S) :- ir_type_aka(T, S).
 %% ... AND A CALL THROUGH AN OBJECT'S operator() (1.6.56; [over.call.object]/1, [dcl.init.ref]/5): the operator that the call
 %% chose takes 1.6.49's rvalue and 1.6.51's lvalue of another type or of more qualifiers for its non-const lvalue reference
 %% no more than a function does -- `l(a)' of `[](int &x)' over a long built and wrote the int's bytes into the long, and so
@@ -1863,6 +1895,7 @@ cpp_member_type_misfit(C, M, As, Obj, W) :- nb_getval('$cpp_in_lib', no), atom(M
     (   L = [Ps1-V1] -> ( cpp_count_takes(Ps1, V1, K) -> cpp_arg_misfit_words(Ps1, As, W) ; ( V1 == true -> V = true ; V = false ), cpp_count_words(callee(id(M)), Ps1, V, K, W) )
     ;   \+ ( member(Ps2-V2, L), cpp_count_takes(Ps2, V2, K), \+ cpp_arg_misfit_words(Ps2, As, _) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 cpp_arg_misfit_words([P|Ps], [A|As], W) :- ( cpp_arg_misfit_word(P, A, W0) -> W = W0 ; cpp_arg_misfit_words(Ps, As, W) ).
+cpp_arg_misfit_word(P, A, W) :- A == nullptr, !, cpp_param_type_of(P, PT0), catch(ccl_resolve_type(PT0, RT0), _, fail), cpp_null_param_word(PT0, RT0, W).   % `nullptr' for a scalar (1.6.74), below
 cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), W).   % ... a braced list, the list's own words (1.6.65)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), \+ RT = ref(_, _), \+ RT = rref(_, _),
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail),
@@ -1877,6 +1910,12 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
 %% `no viable conversion from 'N' to 'int *'' in O's member, where the spelling is `O::N'
 cpp_ctx_short(S0, S) :- nb_current('$cpp_class_ctx', C), atom(C), C \== none, catch(dr_class_spelled(C, CS), _, fail), atom_concat(CS, '::', Pre), atom_concat(Pre, S1, S0), S1 \== '', !, S = S1.
 cpp_ctx_short(S, S).
+%% `nullptr' FOR A PARAMETER OF A SCALAR THAT IS NO POINTER, OR FOR A REFERENCE TO A CONST ONE ([conv.ptr]/1, [dcl.init.ref]/5; 1.6.74):
+%% `s.add(nullptr)' over `add(int)' or `add(const int &)' built with a zero; clang++'s `cannot initialize a parameter of type 'int'
+%% with an rvalue of type 'std::nullptr_t'' and `reference to type 'const int' could not bind to an rvalue of type 'std::nullptr_t''
+cpp_null_param_word(_, ref(_, X), ref_rvalue_bind(XS, 'std::nullptr_t')) :- !, catch(ccl_resolve_type(X, RX), _, fail), RX = base(Q, _), memberchk(const, Q), cpp_null_scalar(RX), ir_type_aka(X, XS).
+cpp_null_param_word(PT, RT, param_mismatch(RS, rvalue, 'std::nullptr_t')) :- cpp_null_scalar(RT), ir_type_aka(PT, RS).   % as the program wrote it: an enumeration by its name
+cpp_null_scalar(R) :- R = base(_, S), is_list(S), \+ memberchk(nullptr_t, S), ( ccl_is_integer(R) ; ccl_is_float(R) ; memberchk(bool, S) ; member(X, S), compound(X), ( X = enum(_, _) ; X = enum_class(_, _) ) ), !.
 %% a member template of the program's class whose candidates an argument misfits, and none took the call (1.6.66): clang++'s `no
 %% matching member function for call to 'g'' (cpp_note_mt_misfit/3)
 cpp_member_tmpl_misfit(C, M, no_matching_member(M)) :- nb_current('$cpp_mt_misfit', C1-M1), C1 == C, M1 == M, !.

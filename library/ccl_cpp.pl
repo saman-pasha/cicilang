@@ -248,7 +248,7 @@ cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = 
 %% over (`linkonce'), and a type that does not resolve leaves its function out
 cpp_redef_walk([], S, S).
 cpp_redef_walk([extern_c(_, Js)|Is], S0, S) :- !, cpp_redef_walk(Js, S0, S1), cpp_redef_walk(Is, S1, S).
-cpp_redef_walk([namespace(_, _, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_walk(Is, S0, S).   % a namespace's const objects (1.6.43), below
+cpp_redef_walk([namespace(_, Nm, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_ns(Nm, Js, S0, S1), cpp_redef_walk(Is, S1, S).   % a namespace's const objects (1.6.43), below; its second definitions (1.6.74, cpp_redef_ns/4)
 cpp_redef_walk(['$live_header'(P, Js)|Is], S0, S) :- !, cpp_kind_in(P, cpp_redef_walk(Js, S0, S1)), cpp_redef_walk(Is, S1, S).   % the program's own header as the run kept it (1.6.42)
 cpp_redef_walk([I|Is], S0, S) :- ( cpp_redef_item(I, S0, S1) -> true ; S1 = S0 ), cpp_redef_walk(Is, S1, S).
 cpp_redef_item(function(L, Sto, _, N, Ps, V, block(_)), S0, [fn(N, Sig)|S0]) :- atom(N), Sto \== linkonce, catch(cpp_redef_sig(Ps, V, Sig), _, fail),
@@ -270,6 +270,11 @@ cpp_redef_vars([var(N, T, Init)|Vs], Sto, L, S0, S) :- atom(N), \+ ccl_redef_fn_
     ;   true ),
     cpp_redef_vars(Vs, Sto, L, [ob(N, T, D)|S0], S).
 cpp_redef_vars([_|Vs], Sto, L, S0, S) :- cpp_redef_vars(Vs, Sto, L, S0, S).
+%% ... IN A NAMESPACE TOO (1.6.74; [basic.def.odr]/1, [namespace.def]/2): `namespace n { int f() {...} }' twice was LLVM's `invalid
+%% redefinition of function', and `namespace n { int g = 1; }' twice built with the first; a namespace's items are walked with a
+%% state of their own, kept by its name across its bodies -- an inline one's by its name, the unnamed one's as one
+cpp_redef_ns(Nm, Js, S0, S) :- ( atom(Nm) -> K = Nm ; compound(Nm), Nm = inline(K0) -> K = K0 ; K = '$anon' ),
+    ( select(ns(K, In0), S0, Rest) -> true ; In0 = [], Rest = S0 ), cpp_redef_walk(Js, In0, In), S = [ns(K, In)|Rest].
 %% A CONST OBJECT WITH NO INITIALIZER IS DEFAULT-INITIALIZED, WHICH A CONST SCALAR IS NOT (1.6.43; [dcl.init.general]/7: a
 %% const object of a type that is no class is not default-initialized): an object of the file, of a namespace or of a
 %% block, static or not, whose type is a const scalar, a const pointer, a const enumeration or an array of them, and that
@@ -845,9 +850,7 @@ cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted
 cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N), cpp_class_l(N, _), cpp_union_class_decl(Ms), !, cpp_item(declare(L, base(Q, [class(union, N, [], Ms)])), Items).   % a union class (cpp_register_): its struct, its members as functions
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
-cpp_item(declaration(L, Sto, B, Vs), [declaration(L, Sto1, B, Vs3)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
-    ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
-    cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
+cpp_item(declaration(L, Sto, B, Vs), Out) :- !, cpp_at_line(L, cpp_global_decl(L, Sto, B, Vs, Out)).   % at the declaration's line, as the reader noted the calls it saw (1.6.74, ccl_externals/4)
 cpp_item(typedef(L, Vs), [typedef(L, Vs1)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_vars(none, Vs, Vs1), ccl_note_typedefs(Vs1).   % the table learns the instance's name at once
 cpp_item(template(_, _, _), []) :- !.
 cpp_item(concept(_, _, _), []) :- !.                                                               % C++20: a constraint, checked where a template is instantiated
@@ -863,6 +866,16 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
     cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es].
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+%% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on
+%% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
+%% answer; the desugaring's line was the last statement's that it walked. The program's alone: a library's refusal names the
+%% program's line ('$cpp_prog_line')
+cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+    ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
+    cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
+cpp_at_line(L, G) :- nb_current('$cpp_in_lib', no), integer(L), L > 0, !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),
+    ( catch(G, E, ( nb_setval('$cpp_line', L0), throw(E) )) -> nb_setval('$cpp_line', L0) ; nb_setval('$cpp_line', L0), fail ).
+cpp_at_line(_, G) :- call(G).
 %% THE PROGRAM'S FUNCTIONS WHERE THE EVALUATOR FINDS THEM ('$cpp_ownfn', 0.95, 0.98): a class's members and the functions its tables name,
 %% a free function, and since 0.258 a member and a constructor defined out of the class and a free operator -- `constexpr int S::m5() const
 %% {...}', `constexpr T2::T2(int k) : w(k * 2) {}' and `constexpr bool operator<(const S &, const S &)' had no body to it, and a static

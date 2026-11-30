@@ -764,7 +764,8 @@ dr_diag(F, not_lowered(assign_discards(A, B)), where(_, line(L))) :- !, dr_error
 dr_diag(F, not_lowered(assign_nested_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers in nested pointer types']).   % ... at a nested level (1.6.64)
 dr_diag(F, not_lowered(incompatible_assign(A, B)), where(_, line(L))) :- !, dr_site_head(assigning, A, _, B, P), dr_error(F, L, P).   % C++: an array or a function for an integer (1.6.24)
 dr_diag(F, not_lowered(init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(initializing, A, Cat, B, P), dr_error(F, L, P).
-dr_diag(F, not_lowered(member_init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(member_init, A, Cat, B, P), dr_error(F, L, P).   % C++ (1.6.29)
+dr_diag(F, not_lowered(member_init_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(member_init, A, Cat, B, P), dr_error(F, L, P).
+dr_diag(F, not_lowered(elem_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(element, A, Cat, B, P), dr_error(F, L, P).   % an array's item (1.6.74)   % C++ (1.6.29)
 dr_diag(F, not_lowered(return_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_site_head(returning, A, Cat, B, P), dr_error(F, L, P).
 dr_diag(F, not_lowered(fn_mismatch(S, A, Cat, B, D)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), ( D == '' -> P = P0 ; append(P0, [': ', D], P) ), dr_error(F, L, P).   % C++: a function of another type for a pointer to a function, its detail (1.6.73)
 dr_diag(F, not_lowered(nx_mismatch(S, A, Cat, B)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), append(P0, [': different exception specifications'], P), dr_error(F, L, P).   % C++: a function with no noexcept for a pointer to one (1.6.66)
@@ -791,6 +792,7 @@ dr_site_head(assigning, A, _, B, ['assigning to ''', A, ''' from incompatible ty
 dr_site_head(initializing, A, Cat, B, ['cannot initialize a variable of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
 dr_site_head(member_init, A, Cat, B, ['cannot initialize a member subobject of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
 dr_site_head(returning, A, Cat, B, ['cannot initialize return object of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).
+dr_site_head(element, A, Cat, B, ['cannot initialize an array element of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).   % an array's item (1.6.74)
 dr_site_head(passing, A, Cat, B, ['cannot initialize a parameter of type ''', A, ''' with an ', Cat, ' of type ''', B, '''']).   % a member's argument (1.6.73)
 %% the refusal inside an instance's (1.6.22): `template <class T0> T0 mk() { return T0(f()); }' called as `mk<M>()' was `not lowered
 %% yet: instance_refused('mk.M', void_cast_class(functional, 'M'))', where clang++ gives the body's words, `no matching conversion for
@@ -801,7 +803,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, elem_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -834,6 +836,7 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).
 dr_value_text(void_value(assigning, B), ['assigning to ''', B, ''' from incompatible type ''void''']).
 dr_value_text(void_value(passing, B), ['passing ''void'' to parameter of incompatible type ''', B, '''']).

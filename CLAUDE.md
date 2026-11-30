@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.73 the versions are: the module 1.6.73 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 232 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 239 (`ccl_lowering_version/1`,
+At 1.6.74 the versions are: the module 1.6.74 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 233 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 240 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -861,7 +861,18 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             site and as a member's argument, autodiff_*.cpp, the declarators of one auto that deduce two
                             types, closures among them, autoinit_*.cpp, an auto with no initializer, in its own
                             initializer and over a list of two element types, and automember_*.cpp, an auto non-static
-                            member, each refused in clang++'s words to the end of its line (1.6.73)
+                            member, each refused in clang++'s words to the end of its line (1.6.73); callobj_*.cpp, a
+                            call of an object that is no function -- a local, a global, an enumerator, a class's
+                            enumeration, a member, a base's, a parameter, a pointer, a text and a macro's name beside an
+                            enumerator and a member --, nullfor_*.cpp, a null pointer for no pointer at an initializer,
+                            an assignment, a return, a call, a member, an element and a global, and in a template's
+                            instance, nullop_*.cpp, a null pointer in arithmetic, in an ordered comparison of two, under
+                            a unary operator and beside a class or an enumeration with no operator of its own,
+                            nullarg_*.cpp, a null pointer for a member's scalar parameter, ptrint_*.cpp, a pointer for
+                            an array's element, a global and a default member initializer, nsredef_*.cpp, a namespace's
+                            second definition, doline_*.cpp, a do's condition at its own line, and
+                            ginit_undeclared*.cpp, a global's initializer that names what nothing declares, each refused
+                            in clang++'s words to the end of its line (1.6.74)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -995,7 +1006,13 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             nsmacros.cpp, a namespace's names beside the global macros, laterover2.cpp, a template's
                             call that no argument makes dependent and calls on a statement's later line, fnptrkept.cpp,
                             pointers to functions that their functions fit, and autokept.cpp, auto declarators that
-                            deduce one type (1.6.73)
+                            deduce one type (1.6.73); laterover3.cpp, later overloads beside a global's initializer over
+                            two lines, a do's condition and a mem-initializer, and arrays whose items the run time
+                            makes, nullkept2.cpp, what the null pointer's rules keep, nsdefs.cpp, a namespace's
+                            functions reopened and nested, and macroscope.cpp, the global macros beside two classes of
+                            one bare name, a dependent base, a namespace's function by its argument's namespace and a
+                            member declared further down, and nullopskept.cpp, a class's and an enumeration's own
+                            operators beside nullptr and a constexpr function's class value (1.6.74)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
