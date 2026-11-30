@@ -404,6 +404,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.85 | clang's words of C23's words below C23, a number that is no constant, a literal that no operator takes, a member declared twice, a function defined in a block, a local declared again, the preprocessor's faults | u8, constexpr, typeof and auto at C17; a value that nothing declares before the safe part; pp-numbers by clang's NumericLiteralParser; a ud-suffix with no operator by the literal's kind; duplicate member; a nested function at its `{`; redefinition with a different type; #else, #elif and #endif with no #if, an unterminated conditional or comment, #if of nothing, a macro name missing or no identifier, #foo, #line abc -- six driver checks, 63 forms against clang 23 and clang++ 23 (reader 241, lowering 251) |
 | 1.6.86 | clang's words of an expression missing, a parenthesis unbalanced, two values after return, a bit-field's address, an array of void, a block's array of no size, an integer for a pointer, a string's type | the stop's tokens walked with their parentheses, a return's and a condition's; g(1, ) refused by the reader; address of bit-field requested; array has incomplete element type 'void'; an unsized block array; an integer of any form for a pointer before the safe part; 'char[N]' for a string literal -- four driver checks, 38 forms against clang 23 and clang++ 23 (reader 242, lowering 252) |
 | 1.6.87 | clang's words of a statement's and a definition's missing ';', values side by side in a record and an enumeration, a brace, a ';' that cuts a parenthesis; C's last member with no ';' | the walk's stack of parentheses, brackets and braces by kind, each brace with its declaration's head; a value before a statement's first token by the place; the tokens' end, an extraneous '}', an else first, an if with no '(', '(;'; expected ';' after struct at the reader; C's last member taken -- four driver checks, 42 forms against clang 23 and clang++ 23 (reader 243) |
+| 1.6.88 | clang's words of an anonymous member that redeclares the record's, a member's name's line, a do's, a case's, a default's, a declaration's and a condition's stops; GCC's nand and weak aliases; C++'s raw and template literal operators; an override over a template-id's base | member of anonymous union redeclares; duplicate member at the name's line; expected ';' after do/while statement, expected ':' after 'case', expected unqualified-id, expected ')' before '{'; atomicrmw nand; weak alias; operator""_r("42") and operator""_t<'1', '2'>(); cpp_base_known -- two driver checks of 25 forms and three run fixtures against clang 23 and clang++ 23 (reader 244, lowering 253) |
 
 ## M5 — the C++ mode
 
@@ -30553,3 +30554,52 @@ THE BROKEN COPIES. 42 copies of the work copy, each with one of the step's rules
 step's checks: 40 caught in this step's chain and the control AI0 missing nothing; AI16 caught by the C++ check's new
 form; AI23 not caught -- a test that no program reaches (above). Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.88 — clang's words of an anonymous member that redeclares the record's, a member's name's line, a do's, a case's, a default's, a declaration's and a condition's stops; GCC's nand builtins and weak aliases; C++'s raw and template literal operators and an override over a template-id's base
+
+**1.6.88: at the user's word "Do all not done and Next", the records that 1.6.84, 1.6.85 and 1.6.87 left: forty probes
+beside clang 23 and clang++ 23 -- an anonymous member's names, a member's line, the walk's stops that 1.6.87 left, GCC's
+nand and weak pragmas, C++'s literal operators and an override over a template-id's base -- found twenty-three that
+cicilang took, said at another line or as a syntax error, or failed to build or to link. Its 46 probe files, run again
+beside 1.6.90's chain: 43 give clang's first error over this step's tree, 43 over 1.6.90's; 1.6.90's entry sorts those
+that differ. cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.90's, over a tree that holds 1.6.75 to
+1.6.90.**
+
+1. A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT REDECLARES THE RECORD'S (the reader 244; `ccl_member_anon_dups/5`): at
+   any depth, `member of anonymous union redeclares 'a'`, in C and C++; it was taken.
+2. A MEMBER DECLARED TWICE AT ITS NAME'S LINE (`ccl_member_line/3`): `double b,\n a;` is said at `a`'s line.
+3. THE WALK'S STOPS (`dr_syn_side_at/7`, `dr_syn_cond_end/4`, the `do` mark): `expected ';' after do/while statement`,
+   `expected ':' after 'case'` and `after 'default'`, `expected identifier or '('` and C++'s `expected unqualified-id`
+   for `int = 3;`, `expected ')'` before a condition's `{`, and a literal before a name on one line.
+4. GCC'S NAND (the lowering 253; `ccl_sync_builtin/3`, `ir_atomic_rmw/3`): `__sync_fetch_and_nand`,
+   `__sync_nand_and_fetch` and the `__atomic` builtins of nand, `~(*p & v)`.
+5. A WEAK ALIAS (`pp_weak_words/2`, `ccl_weak_take/3`, `ir_alias_def/4`): `#pragma weak h = g` beside `h`'s declaration
+   is `weak alias`, and `_Pragma("weak X")` and its alias form are the pragma's token; each met the link.
+6. A RAW LITERAL OPERATOR AND A NUMERIC LITERAL OPERATOR TEMPLATE (`cpp_udl_raw/3`): where the suffix has no cooked
+   operator, `operator""_r("42")` and `operator""_t<'1', '2', '3'>()`.
+7. AN OVERRIDE OVER A TEMPLATE-ID'S BASE (`cpp_base_known/2`): `struct D : B<int>`'s `int g() override` over a `B` with
+   no virtual `g` is refused, and over one with it built.
+
+THE FIXTURES. Two checks of the driver gate, 25 forms written by `printf` in the gate and held to clang 23's and clang++
+23's first error -- the forms beside them that clang takes among them: a named member's members, a functional cast's
+braces in a condition, an uninstantiated template's override over a dependent base, an override of a template-id's
+virtual. Three run fixtures held to clang's and clang++'s outputs: `syncnand.c`, `weakalias.c` and `literalops.cpp`, a
+cooked operator beside a raw one among them.
+
+THE RECORD OF NOT DONE. `GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES` keeps a weak alias of no declaration and
+GNU's `__float128`; `CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES` gains a raw operator's text of a hexadecimal integer;
+`CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE` loses the do's and the lost name's stops.
+
+THE VERSIONS. The module 1.6.88, the reader 244 (an anonymous member's names, a member's line, the weak pragmas), the
+lowering 253 (nand, a weak alias, the literal operators' calls, an override's base).
+
+THE NETS. The flow gate over this step's tree RED by 1 -- a helper between the clauses of `pp_directive_/8`, moved after
+them -- and GREEN (1437 s). 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the flow gate GREEN (668 s;
+over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s), two faults of 1.6.89
+and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s), the driver GREEN (258, 560 s; over
+the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s), the ccllib gate
+GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 36 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks and its three run fixtures: 36 caught in 1.6.90's chain and the control AJ0 missing nothing. Over the work
+tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

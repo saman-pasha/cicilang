@@ -13,6 +13,36 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT REDECLARES THE RECORD'S, A MEMBER DECLARED TWICE AT ITS NAME'S LINE,
+# A DO'S, A CASE'S, A DEFAULT'S, A DECLARATION'S AND A CONDITION'S STOPS, AND AN OVERRIDE OVER A TEMPLATE-ID'S BASE, IN CLANG'S
+# WORDS (1.6.88; ccl_member_anon_dups/5, ccl_member_line/3, dr_syn_side_at/7, dr_syn_cond_end/4, cpp_base_known/2): each was
+# taken, named at the declaration's first line or a syntax error; an uninstantiated template's override over a dependent base,
+# a functional cast's braces in a condition and an override of a template-id's virtual build
+check "C: a member of an anonymous struct or union that redeclares the record's, a member declared twice at its name's line, and a do's, a case's, a default's, a declaration's and a condition's stops, in clang's words (1.6.88)" "$(for nb in 'y88_1:struct S { int a; struct { int a; }; };\nint main(void) { return 0; }\n' 'y88_2:struct S { int a;\n  double b,\n    a;\n};\nint main(void) { return 0; }\n' 'y88_3:struct S { int a; union { int a; }; };\nint main(void) { return 0; }\n' 'y88_4:struct S { int b; struct { int c; struct { int b; }; }; };\nint main(void) { return 0; }\n' 'y88_5:struct S { struct { int a; }; int a; };\nint main(void) { return 0; }\n' 'y88_6:struct S {\n  int a;\n  union {\n    int b;\n    int a;\n  };\n};\nint main(void) { return 0; }\n' 'y88_7:struct S { int a; struct { int b; } in; struct { int a; } in2; };\nint main(void) { return 0; }\n' 'y88_8:int main(void) {\n  int x = 1;\n  do { x--; } while (x)\n  return x;\n}\n' 'y88_9:int main(void) {\n  int x = 1, y = 2;\n  x = 1 y = 2;\n  return x + y;\n}\n' 'y88_10:int main(void) {\n  int = 3;\n  return 0;\n}\n' 'y88_11:int main(void) {\n  int x = 1;\n  switch (x) { case 1 x = 2; break; }\n  return x;\n}\n' 'y88_12:int main(void) {\n  int x = 1;\n  switch (x) { default x = 2; }\n  return x;\n}\n' 'y88_13:int main(void) {\n  int x = 1;\n  if (x {\n    x = 2;\n  }\n  return x;\n}\n' 'y88_14:int main(void) {\n  int x = 3;\n  while (x {\n    x--;\n  }\n  for (int i = 0; i < 3 {\n  }\n  return x;\n}\n' 'y88_15:int main(void) {\n  int x = 2;\n  do x = x - 1\n  while (x);\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x88.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "y88_1.c:1: error: member of anonymous struct redeclares 'a'
+y88_2.c:3: error: duplicate member 'a'
+y88_3.c:1: error: member of anonymous union redeclares 'a'
+y88_4.c:1: error: member of anonymous struct redeclares 'b'
+y88_5.c:1: error: duplicate member 'a'
+y88_6.c:5: error: member of anonymous union redeclares 'a'
+y88_7.c: builds
+y88_8.c:3: error: expected ';' after do/while statement
+y88_9.c:3: error: expected ';' after expression
+y88_10.c:2: error: expected identifier or '('
+y88_11.c:3: error: expected ':' after 'case'
+y88_12.c:3: error: expected ':' after 'default'
+y88_13.c:3: error: expected ')'
+y88_14.c:3: error: expected ')'
+y88_15.c:3: error: expected ';' after expression"
+check "C++: an anonymous union's member, a declaration's lost name, a do's and a condition's stops, and an override over a template-id's base, in clang++'s words, and the forms beside them that clang++ takes (1.6.88)" "$(for nb in 'z88_1:struct S { int a; union { int a; }; };\nint main() { return 0; }\n' 'z88_2:int main() {\n  int = 3;\n  return 0;\n}\n' 'z88_3:int main() {\n  int x = 1;\n  do { x--; } while (x)\n  return x;\n}\n' 'z88_4:int main() {\n  int x = 1;\n  if (x {\n    x = 2;\n  }\n  return x;\n}\n' 'z88_5:struct S { int v; bool ok() const { return v > 0; } };\nint main() {\n  int x = 1;\n  if (S{1}.ok()) { x = 2; }\n  while (S{0}.ok()) { x = 3; }\n  x = x +;\n  return x;\n}\n' 'z88_6:template <class T> struct B { T t{}; };\nstruct D : B<int> { int g() override { return 1; } };\nint main() { return 0; }\n' 'z88_7:template <class T> struct B { T t{}; virtual int g() { return 1; } };\nstruct D : B<int> { int g() override { return 2; } };\nint main() { D d; B<int> &b = d; return b.g() - 2; }\n' 'z88_8:template <class T> struct B { T t{}; };\ntemplate <class U> struct E : B<U> { int h() override { return 1; } };\nint main() { return 0; }\n' 'z88_9:extern "C" int f(int x) {\n  return x +;\n}\nint main() { return 0; }\n' 'z88_10:int f(int a) { return a; }\nint main() {\n  int x = 1;\n  if (f(x) {\n    x = 2;\n  }\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x88.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "z88_1.cpp:1: error: member of anonymous union redeclares 'a'
+z88_2.cpp:2: error: expected unqualified-id
+z88_3.cpp:3: error: expected ';' after do/while statement
+z88_4.cpp:3: error: expected ')'
+z88_5.cpp:6: error: expected expression
+z88_6.cpp:2: error: only virtual member functions can be marked 'override'
+z88_7.cpp: builds
+z88_8.cpp: builds
+z88_9.cpp:2: error: expected expression
+z88_10.cpp:4: error: expected ')'"
 # A STATEMENT'S AND A DEFINITION'S MISSING `;', VALUES SIDE BY SIDE IN A RECORD AND AN ENUMERATION, A `;' THAT CUTS A
 # PARENTHESIS, IN CLANG'S WORDS (1.6.87; dr_syn_side/7, dr_syn_brace_kind/4, ccl_after_def/4, ccl_member_end//0): each was
 # a syntax error, `expected '}'' or `expected ')'', or the program built; and the braced lists, the lambdas, the compound

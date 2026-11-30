@@ -487,8 +487,11 @@ cpp_base_key(B0, B) :- ( catch(cpp_class_item_name(B0, B1), _, fail) -> B = B1 ;
 %% ... a base's virtual of the name is in its table or in a table of a base of it, a secondary and a virtual base's among them
 %% (1.6.77, mended after its chain: `int c() override' in `struct D : virtual V' over `struct V : P, Q', Q's `c', was refused
 %% `only virtual member functions can be marked 'override'', and so were std::streambuf's overriders); a base that names no
-%% class known here -- a template-id, a dependent base -- is taken
-cpp_base_virtual(Bs, M) :- member(base(_, B0), Bs), ( atom(B0), cpp_base_key(B0, B), catch(cpp_class_l(B, _), _, fail) -> cpp_virtual_slot(B, M, _, []) ; true ), !.
+%% class known here -- a dependent base -- is taken; a template-id is its instance's (1.6.88: `struct D : B<int>' over a B with
+%% no virtual `g' took `int g() override', where clang++ refuses it)
+cpp_base_virtual(Bs, M) :- member(base(_, B0), Bs), ( cpp_base_known(B0, B) -> cpp_virtual_slot(B, M, _, []) ; true ), !.
+cpp_base_known(B0, B) :- atom(B0), !, cpp_base_key(B0, B), catch(cpp_class_l(B, _), _, fail).
+cpp_base_known(B0, B) :- compound(B0), catch(cpp_base_name(B0, B), _, fail), atom(B), catch(cpp_class_l(B, _), _, fail).
 cpp_virtual_slot(B, M, SPs, Seen) :- \+ memberchk(B, Seen), catch(cpp_class_l(B, cls(_, _, _, _, Slots)), _, fail),
     ( is_list(Slots), member(slot(M, _, _, SPs, _), Slots) ; catch(cpp_direct_bases(B, As), _, fail), member(A, As), atom(A), cpp_virtual_slot(A, M, SPs, [B|Seen]) ).
 %% `register' (1.6.77; [diff.cpp14.dcl.dcl]/1, C++17 removed it): clang++'s `ISO C++17 does not allow 'register' storage class

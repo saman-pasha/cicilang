@@ -690,7 +690,7 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
-    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> Out0 = [tok(pragma, pack(As), L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
+    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ) -> pp_poison_use(L)   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
@@ -756,6 +756,7 @@ pp_sfx_piece(C, [B|R], int, no, U, I, R, s(yes, U, I)) :- \+ ccl_lang(cpp), ( C 
 %% ... a ud-suffix of C++ ([lex.ext]/1, [over.literal]/1; clang's isValidUDSuffix)
 pp_ud_suffix(S) :- ccl_lang(cpp), ( S = [0'_|T], \+ T = [0'_|_] -> true ; atom_codes(A, S), ( memberchk(A, [h, min, s, ms, us, ns, il, i, if]) -> true ; memberchk(A, [d, y]), ccl_std_at_least(20) ) ), !.
 pp_pragma_pack_str([X1, X2, X3|_], As) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_ws(Cs, C1), pp_word(C1, W, R), atom_codes(pack, W), pp_pack_args(R, As).
+pp_pragma_weak_str([X1, X2, X3|_], Wk) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_weak_words(Cs, Wk).   % `_Pragma("weak X")', GCC's weak pragma's token (1.6.88), where it was dropped
 pp_pragma_str_codes(tok(str, Cs, _), Cs) :- !.
 pp_pragma_str_codes(tok(lit, A, _), Cs) :- atom(A), atom_codes(A, [0'"|Cs0]), append(Cs, [0'"], Cs0).   % a text line's literal as written
 %% a name that is a macro: its expansion, hidden from itself, pushed back for the rescan; the name's mark of white space
@@ -1069,7 +1070,7 @@ pp_directive_(pragma, Rest, B, L, Ls, Ls1, Out0, Out) :- pp_ws(Rest, R1), pp_wor
     pp_directive_(error, Cs, B, L, Ls, Ls1, Out0, Out).
 pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(poison, W2), !,   % GCC'S `#pragma GCC poison' (1.6.84): its names, which a later line of the text may not use (pp_toks/6)
     pp_poison_names(R4, Ns), nb_getval('$pp_poison', P0), append(P0, Ns, P), nb_setval('$pp_poison', P).
-pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(weak, W), pp_ws(R2, R3), pp_word(R3, NW, R4), NW \== [], pp_ws(R4, []), !, atom_codes(N, NW), Out0 = [tok(pragma, weak(N), L)|Out].   % GCC'S `#pragma weak NAME' (1.6.84), a token of its own that the reader takes (ccl_weak_pass/3): the name's declarations and definition weak
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_weak_words(Rest, Wk), !, Out0 = [tok(pragma, Wk, L)|Out].   % GCC'S `#pragma weak NAME' (1.6.84) and `#pragma weak NAME = TARGET' (1.6.88), a token of its own that the reader takes (ccl_weak_pass/3): the name's declarations and definition weak, and an alias of the target's
 pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- !, pp_ws(Rest, R1), pp_word(R1, W, _), ( atom_codes(once, W) -> pp_current_file(F), nb_getval('$pp_once', O), nb_setval('$pp_once', [F|O]) ; true ).
 %% IN THE USER'S FILE `#error' IS A DIAGNOSTIC (before, it was listed in '$pp_errors' and nobody read the list, so a
 %% program's own #error compiled to `cicilang: ok') and `#warning' is printed after the read, `file:line: warning: ...',
@@ -1084,6 +1085,9 @@ pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line([C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]).   % the file stops here
 pp_directive_(D, _, _, L, Ls, Ls, Out, Out) :- ( atom(D), D \== '', \+ memberchk(D, [warning, ident, sccs, assert, unassert, import, cocolog, error, embed]) -> pp_dir_refuse(L, ['invalid preprocessing directive']) ; true ).   % warning, ident, an empty #: nothing; another word, clang's words (1.6.85)
+%% GCC's weak pragma's words, `weak NAME' and `weak NAME = TARGET' (1.6.84, 1.6.88), the directive's and _Pragma's
+pp_weak_words(Cs, Wk) :- pp_ws(Cs, C1), pp_word(C1, W, R), atom_codes(weak, W), pp_ws(R, R3), pp_word(R3, NW, R4), NW \== [], pp_ws(R4, R5), atom_codes(N, NW),
+    ( R5 == [] -> Wk = weak(N) ; R5 = [0'=|R6], pp_ws(R6, R7), pp_word(R7, TW, R8), TW \== [], pp_ws(R8, []), atom_codes(Tg, TW), Wk = weak(N, Tg) ).
 %% a pragma's operand `("N")' and a quoted text's codes, and the stack of push_macro: N-def(Ps, Cs) or N-undef, the last first
 pp_pragma_string(Cs0, Cs) :- pp_ws(Cs0, [0'(|Cs1]), pp_ws(Cs1, Cs2), pp_pragma_quoted(Cs2, Cs), !.
 pp_pragma_quoted([0'"|Cs0], Cs) :- append(Cs, [0'"|_], Cs0), \+ memberchk(0'", Cs), !.
@@ -2449,7 +2453,8 @@ ccl_pp_spell_tok(pp, A, [35|Out], Rest) :- !, atom_codes(A, Cs), append(Cs, Rest
 ccl_pp_spell_tok(other, C, [C|Rest], Rest) :- !.   % a character that begins no token (0.210)
 ccl_pp_spell_tok(num, Cs, Out, Rest) :- !, append(Cs, Rest, Out).   % a number as written, -E's (0.228, pp_norm_toks/2)
 ccl_pp_spell_tok(pragma, pack(As), Out, Rest) :- !, atomic_list_concat(As, ', ', A), atomic_list_concat(['#pragma pack(', A, ')'], P), atom_codes(P, Cs), append(Cs, Rest, Out).   % GCC's #pragma pack, a token of its own (1.6.82)
-ccl_pp_spell_tok(pragma, weak(N), Out, Rest) :- !, atom_concat('#pragma weak ', N, P), atom_codes(P, Cs), append(Cs, Rest, Out).   % GCC's #pragma weak (1.6.84)
+ccl_pp_spell_tok(pragma, weak(N), Out, Rest) :- !, atom_concat('#pragma weak ', N, P), atom_codes(P, Cs), append(Cs, Rest, Out).
+ccl_pp_spell_tok(pragma, weak(N, Tg), Out, Rest) :- !, atomic_list_concat(['#pragma weak ', N, ' = ', Tg], P), atom_codes(P, Cs), append(Cs, Rest, Out).   % ... and its alias (1.6.88)   % GCC's #pragma weak (1.6.84)
 ccl_pp_spell_tok(cocolog, A, Out, Rest) :- !, atom_codes('#cocolog', H), atom_codes(A, Cs), atom_codes('#end', E), append(H, [10|Cs], O1), append(O1, [10|E], O2), append(O2, Rest, Out).
 ccl_pp_spell_tok(imag, F, Out, Rest) :- !, number_codes(F, Cs), append(Cs, [0'i|Rest], Out).                   % the imaginary literal spelled back, `2.0i' (0.101)
 ccl_pp_spell_tok(imagf, F, Out, Rest) :- !, number_codes(F, Cs), append(Cs, [0'i, 0'f|Rest], Out).

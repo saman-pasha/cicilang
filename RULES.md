@@ -1367,6 +1367,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   call `expected expression` (a for's `(;` is taken); and a unary operator, or a `*` or a `&` that no declarator takes,
   before a `;` or a `}` `expected expression` (`using S::operator!;` is taken). Each was `syntax error: could not read
   this item`, `expected '}'` or `expected ')'`.
+- A DO'S `while` WITH NO `;`, A CASE'S AND A DEFAULT'S `:`, A DECLARATION'S LOST NAME, A CONDITION'S `)` BEFORE ITS `{`
+  AND A LITERAL AND A NAME ON ONE LINE, AT A STOP, IN CLANG'S WORDS (1.6.88; C17 6.8.1/1, 6.8.5/1, 6.7.6/1,
+  [stmt.label], [stmt.iter], [dcl.decl]; `dr_syn_side_at/7`, `dr_syn_cond_end/4`, the walk's `do` mark): the walk marks
+  a `do` on its stack and gives its `while`'s parentheses the kind `dowhile`, whose `)` before anything but `;` is
+  `expected ';' after do/while statement`, a do's statement that no block holds read as its block's; a case's value
+  before a value's, a keyword's or a `}`'s first token with no `:` or `...` is `expected ':' after 'case'`, and
+  `default` in a block before what is no `:` (C++'s `= default;` and `_Generic`'s `default:` are taken) `expected ':'
+  after 'default'`; a basic type's word and at once `=` outside a parenthesis and a template's head is C's `expected
+  identifier or '('` and C++'s `expected unqualified-id` (C++'s unnamed parameter `int = 3` and `template <int = 0>` are
+  taken); a condition's or a for's value before its block's `{` with no `)` is `expected ')'`: in C a literal or a name,
+  in C++ a literal, a call's `)`, or a name whose block's first token stands on a later line (a functional cast's
+  braces, `if (S{1}.ok())`, are taken); and a literal before a name on one line, `x = 1 y = 2;`, ends its statement as
+  one before a later line's name. A string after `extern` or `operator` is no value (`extern "C" int f(...)`). Each was
+  `syntax error: could not read this item`.
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -1825,13 +1839,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   error pragma and of `-E`'s text. (1.6.82)
 - GCC'S `#pragma weak NAME` AND `#pragma GCC poison` (1.6.84; GCC's manual, Weak Pragmas and Diagnostic Pragmas, which
   clang reads): `#pragma weak NAME` is a token of the preprocessor's (`tok(pragma, weak(N), L)`, which `-E` spells
-  back), which the reader takes out before its read (`ccl_weak_pass/3`) and whose name's every declarator it marks weak
-  (`ccl_weak_take/3`, `gattr(weak)`), before the declaration or after it: a declaration that the unit does not define is
-  `extern_weak`, a definition `define weak`, which a strong one in another unit replaces at the link. The pragma was
-  dropped, and a call of a weak declaration that nothing defines met the link. `#pragma GCC poison A B ...` names what
-  the text after it may not use: a use is clang's `attempt to use a poisoned identifier` at its line
-  (`pp_poison_use/1`); a macro defined before the pragma still expands to the name, as GCC has it. It was dropped.
-  `gnusync.c`; the driver gate's check of 1.6.84. (1.6.84)
+  back), and so are `#pragma weak NAME = TARGET` (`weak(N, Tg)`, 1.6.88) and both as `_Pragma("weak ...")`
+  (`pp_weak_words/2`, 1.6.88), which the reader takes out before its read (`ccl_weak_pass/3`) and whose name's every
+  declarator it marks weak (`ccl_weak_take/3`, `gattr(weak)`), before the declaration or after it: a declaration that
+  the unit does not define is `extern_weak`, a definition `define weak`, which a strong one in another unit replaces at
+  the link; a name of an alias pragma is marked weak and an alias of its target (`gattr(alias(Tg))`), which the lowering
+  spells `weak alias` (`ir_alias_def/4`, 1.6.88) -- `h()` over `#pragma weak h = g` and `int h(void);` met the link as
+  an undefined `h`, and so did `_Pragma("weak w")`'s `w`. The pragma was dropped, and a call of a weak declaration that
+  nothing defines met the link. `#pragma GCC poison A B ...` names what the text after it may not use: a use is clang's
+  `attempt to use a poisoned identifier` at its line (`pp_poison_use/1`); a macro defined before the pragma still
+  expands to the name, as GCC has it. It was dropped. `gnusync.c`; the driver gate's check of 1.6.84. (1.6.84)
 - A NUMBER THAT IS NO CONSTANT IS REFUSED IN CLANG'S WORDS (1.6.85; C17 6.4.4.1/1, 6.4.4.2/1, [lex.icon]/1,
   [lex.fcon]/1; the steps of clang's NumericLiteralParser; `pp_num_fault/2`, `pp_num_common/3`, `pp_num_hex/2`,
   `pp_num_suffix/3`, `pp_ud_suffix/1` in `pp_toks/6`): a pp-number of the text, not one that `#` spells nor one of a
@@ -3334,9 +3351,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Wimplicit-int]`; each was a syntax error with no word of why, or a u8 character read.
 - A DATA MEMBER DECLARED TWICE IS REFUSED (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5; reader 241;
   `ccl_member_dups/4` in `ccl_members_//3`): `struct S { int a; double b, a; };`, a union's, a bit-field's and a block's
-  struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the declaration's line, in C and
-  C++. The names of a record's data members are kept beside its members as they are read, each body its own; an unnamed
-  member's are not (see the record).
+  struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the line of the second's name
+  (1.6.88, `ccl_member_line/3`: it was the declaration's first line), in C and C++. The names of a record's data members
+  are kept beside its members as they are read, each body its own. AND A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT
+  REDECLARES ONE OF THE RECORD'S (1.6.88; C17 6.7.2.1/13, [class.union.anon]/1; reader 244; `ccl_member_anon_dups/5`):
+  an anonymous member's members, at any depth, are the record's, so `struct S { int a; union { int a; }; };` is clang's
+  `member of anonymous union redeclares 'a'` (the innermost's key) at its line, where it was taken; a later member of
+  the record's own of an anonymous member's name is `duplicate member 'a'`; a named member's members are its own.
 - A RECORD'S OR AN ENUMERATION'S DEFINITION THAT NO `;` ENDS IS REFUSED (1.6.87; C17 6.7/1, [dcl.dcl]/1, clang's
   `Parser::isValidAfterTypeSpecifier`; reader 243; `ccl_after_def/4` in `ccl_specs//8`): a basic type's word after its
   `}`, or a qualifier's, a storage class's or a function specifier's word and then one, is the next declaration's --
@@ -8843,8 +8864,12 @@ is in `test/cpp/run/`.
   ([over.literal]): an integer literal as an `unsigned long long`, a floating one as a `long double`, from its text
   (0.160), a string as its pointer and its length (a `size_t`; the wide kinds count code points, `u"..."` units), a
   character as it is. The overloads (`operator""_m(long double)` beside `operator""_m(unsigned long long)`) are chosen
-  by those types, in a namespace the program opened or a header's inline one. A raw literal operator (`const char *`
-  alone) and the template form are not asked. `userliteral.cpp`, `stdliterals.cpp`, `udlfloat.cpp`. (0.117, 0.160)
+  by those types, in a namespace the program opened or a header's inline one. A NUMERIC LITERAL WHOSE SUFFIX HAS NO
+  COOKED OPERATOR (1.6.88; [lex.ext]/3, /4; `cpp_udl_raw/3`) -- none of an `unsigned long long` for an integer, none of
+  a `long double` for a floating one -- is the RAW operator's call over its text, `operator""_r("42")`, and else the
+  NUMERIC LITERAL OPERATOR TEMPLATE's over its characters, `operator""_t<'1', '2', '3'>()`, keyed as a free operator of
+  no parameter; each was `not lowered yet` or `no matching function`; a cooked operator beside a raw one is chosen.
+  `userliteral.cpp`, `stdliterals.cpp`, `udlfloat.cpp`, `literalops.cpp`. (0.117, 0.160, 1.6.88)
 - C++: A LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8, [over.literal]; `cpp_udl_check/2`,
   `cpp_udl_taken/2`, `dr_udl_tail/2`): in the program's code, a literal whose suffix, `_` and a name, names no operator
   of the program or of a namespace (`'$cpp_fn'`) nor a literal operator template (`'$cpp_tmpl'`), and a floating literal
@@ -15469,11 +15494,12 @@ in the first topic (The ccllib gate).
 - AN OVERRIDE FINDS ITS VIRTUAL IN ANY BASE (1.6.77, mended after its chain; [class.virtual]/2; `cpp_virtual_slot/4` in
   `cpp_base_virtual/2` and `cpp_override_hides/3`): a base's virtual of the name is in its own table or in the table of
   a base of it, a secondary and a virtual base's among them, walked by `cpp_direct_bases/2`; a base that names no class
-  known here -- a template-id, a dependent base -- is taken. `int c() override` in `struct D : virtual V` over `struct V
-  : P, Q`, Q's `c`, an overrider of `std::streambuf`'s `overflow` and `sync`, and a class template's overrider over
-  `X<T>` were refused `only virtual member functions can be marked 'override'` (seventeen run fixtures of the C++ gate
-  of chain80: `vcallnv.cpp`, `thunkdeep.cpp`, `stdtie.cpp`, `streamderived.cpp`, `staticvirtout.cpp` and twelve more);
-  `final`, a pure specifier and the hiding test read the same walk.
+  known here -- a dependent base -- is taken, and a template-id is its instance's (1.6.88, `cpp_base_known/2`: `struct D
+  : B<int> { int g() override; };` over a `B` with no virtual `g` built). `int c() override` in `struct D : virtual V`
+  over `struct V : P, Q`, Q's `c`, an overrider of `std::streambuf`'s `overflow` and `sync`, and a class template's
+  overrider over `X<T>` were refused `only virtual member functions can be marked 'override'` (seventeen run fixtures of
+  the C++ gate of chain80: `vcallnv.cpp`, `thunkdeep.cpp`, `stdtie.cpp`, `streamderived.cpp`, `staticvirtout.cpp` and
+  twelve more); `final`, a pure specifier and the hiding test read the same walk.
 - C++: A CONST OBJECT'S NON-CONST MEMBER, AN ABSTRACT CLASS'S OBJECT, A DELETE OF WHAT IS NO POINTER, A STEP OF A BOOL
   AND AN AUTO RESULT DEDUCED TWICE ARE REFUSED IN CLANG++'S WORDS (1.6.76; [over.match.funcs]/5, [class.abstract]/3,
   [expr.delete]/1, [expr.pre.incr]/1, [dcl.spec.auto.general]/11; `cpp_const_this_refuse/2`,
@@ -15994,11 +16020,12 @@ in the first topic (The ccllib gate).
   `fence`, the signal fence a `fence syncscope("singlethread")`. libc++'s `shared_ptr` counts its owners so. (0.86)
 - GCC'S LEGACY `__sync_*` BUILTINS (1.6.84; GCC's manual, Legacy __sync Built-in Functions, which clang reads;
   `ccl_sync_builtin/3`, which the type rules and the lowering read): `__sync_fetch_and_<op>` and `__sync_<op>_and_fetch`
-  for add, sub, and, or and xor are the `__atomic_*` builtin of the operation at `__ATOMIC_SEQ_CST`,
-  `__sync_lock_test_and_set` the exchange at acquire, `__sync_lock_release` a store of zero at release,
-  `__sync_synchronize` a fence; `__sync_val_compare_and_swap` and `__sync_bool_compare_and_swap` are one `cmpxchg`, the
-  old value or whether it held the expected one. Each answers its pointer's element type, the boolean one a bool. Each
-  was `call to undeclared function`. `gnusync.c`. (1.6.84)
+  for add, sub, and, or, xor and nand (1.6.88: GCC 4.4's `~(*p & v)`, as clang gives it; `__atomic_fetch_nand` and
+  `__atomic_nand_fetch`, LLVM's `atomicrmw nand` and its value after) are the `__atomic_*` builtin of the operation at
+  `__ATOMIC_SEQ_CST`, `__sync_lock_test_and_set` the exchange at acquire, `__sync_lock_release` a store of zero at
+  release, `__sync_synchronize` a fence; `__sync_val_compare_and_swap` and `__sync_bool_compare_and_swap` are one
+  `cmpxchg`, the old value or whether it held the expected one. Each answers its pointer's element type, the boolean one
+  a bool. Each was `call to undeclared function`. `gnusync.c`, `syncnand.c`. (1.6.84, 1.6.88)
 - GCC'S GENERIC ATOMIC BUILTINS (0.194): `__atomic_load(p, ret, mo)`, `__atomic_store(p, val, mo)`,
   `__atomic_exchange(p, val, ret, mo)` and `__atomic_compare_exchange(p, expected, desired, weak, success, failure)`
   move an object of any type through pointers, where the `_n` forms take and give values; libc++ 21's atomic_ref is
@@ -19080,9 +19107,7 @@ Declarations topic of the C++ reader).
   scope in its step since 1.6.79, of any type since 1.6.80.) A class template's instance whose own specifiers clang++
   refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is
   refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration was
-  caught (found at 1.6.80). An override over a base named by a template-id of no dependent argument, `struct D : B<int>
-  { int g() override; };` over a `B` with no virtual `g`, builds, where clang++ refuses `only virtual member functions
-  can be marked 'override'`: a template-id's base is taken (found at 1.6.87).
+  caught (found at 1.6.80). (An override over a template-id's base is asked since 1.6.88.)
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): (A mem-initializer's braces and a basic type's functional cast are
   asked since 1.6.79, a type's name's and a decltype's since 1.6.80.) A FLOATING CONSTANT THAT NAMES A VARIABLE, a
   `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where
@@ -19380,27 +19405,25 @@ Declarations topic of the C++ reader).
   `pop` in the includer leave the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the
   cap.
 - GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES (the Preprocessor's, the C reader's and the Builtins topics):
-  `#pragma weak A = B`, a weak alias, is dropped, and so is `#pragma weak` in the program's own header, read raw, and
-  `_Pragma("weak X")`; a `#pragma GCC poison` in a header that the store serves poisons nothing in the includer, its
-  read kept without the state; `__sync_fetch_and_nand` and `__sync_nand_and_fetch` are `call to undeclared function`;
-  GNU's `__float128` and `_Float128` are no type, `use of undeclared identifier`, where clang lays an `fp128`.
+  `#pragma weak A = B` whose name the unit does not declare is dropped, where clang emits the alias (1.6.88 takes it
+  beside a declaration), and so is `#pragma weak` in the program's own header, read raw; a `#pragma GCC poison` in a
+  header that the store serves poisons nothing in the includer, its read kept without the state; GNU's `__float128` is
+  no type, `use of undeclared identifier`, where clang lays an `fp128` (C17's `_Float128` clang refuses as well, probed
+  at 1.6.88).
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a digit
   separator in C17, `1'000`, is read as C23's, where clang warns of a character literal's missing `'` and stops at a
-  `;`; a member of an anonymous struct that redeclares the record's own, `struct S { int a; struct { int a; }; };`, is
-  taken, where clang says `member of anonymous struct redeclares 'a'`; a member declared twice and a nested function are
-  named at their declaration's first line, not the name's; a number in an `#if` condition, an `#elif` of no expression
-  and a `#line` of no positive number in a skipped evaluation are asked nothing; C++'s literal operator template,
-  `template <char... Cs> int operator""_t()`, and a raw literal operator, `int operator""_r(const char *)`, are not
-  built (`not lowered yet: undeclared('op.literal__t.1')`, `no matching function for call to '1'`); and C's `excess
-  elements in array initializer` stays an error, where clang warns.
+  `;`; a number in an `#if` condition, an `#elif` of no expression and a `#line` of no positive number in a skipped
+  evaluation are asked nothing; a raw literal operator's text of a hexadecimal, an octal or a binary integer is its
+  value's decimal digits (1.6.88), where clang++ hands the spelling; and C's `excess elements in array initializer`
+  stays an error, where clang warns.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE (the driver's topic): the stop's words are those of the forms
-  that the walk knows (a statement's missing `;` and the braces since 1.6.87); another fault of the stopped item -- a
-  declaration's lost name, a do's condition and an else's statement with no `;`, two values side by side on one line, a
-  C++ braced list's fault, a value's end at file scope before a `)` -- is still `syntax error: could not read this
-  item`; C++'s braces after a name are taken for a list's, so a stop in a function's body after `-> T` is not said; a
-  struct member's array of void is named at the struct's line, a member's own line not kept; and clang's warnings that
-  this compiler makes errors stay errors: an initializer-string for a char array too long, `char c[2] = "abc";`, besides
-  C's excess elements.
+  that the walk knows (a statement's missing `;` and the braces since 1.6.87); another fault of the stopped item -- an
+  else's statement with no `;`, two names or a name and a literal side by side on one line, a C++ braced list's fault, a
+  value's end at file scope before a `)` (a do's `while` and a declaration's lost name since 1.6.88) -- is still `syntax
+  error: could not read this item`; C++'s braces after a name are taken for a list's, so a stop in a function's body
+  after `-> T` is not said; a struct member's array of void is named at the struct's line, a member's own line not kept;
+  and clang's warnings that this compiler makes errors stay errors: an initializer-string for a char array too long,
+  `char c[2] = "abc";`, besides C's excess elements.
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.

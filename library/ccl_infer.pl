@@ -874,6 +874,7 @@ ccl_sync_builtin('__sync_fetch_and_sub', '__atomic_fetch_sub', 5).   ccl_sync_bu
 ccl_sync_builtin('__sync_fetch_and_and', '__atomic_fetch_and', 5).   ccl_sync_builtin('__sync_and_and_fetch', '__atomic_and_fetch', 5).
 ccl_sync_builtin('__sync_fetch_and_or', '__atomic_fetch_or', 5).     ccl_sync_builtin('__sync_or_and_fetch', '__atomic_or_fetch', 5).
 ccl_sync_builtin('__sync_fetch_and_xor', '__atomic_fetch_xor', 5).   ccl_sync_builtin('__sync_xor_and_fetch', '__atomic_xor_fetch', 5).
+ccl_sync_builtin('__sync_fetch_and_nand', '__atomic_fetch_nand', 5). ccl_sync_builtin('__sync_nand_and_fetch', '__atomic_nand_fetch', 5).   % GCC 4.4's nand, ~(*p & v), as clang gives it (1.6.88)
 ccl_sync_builtin('__sync_lock_test_and_set', '__atomic_exchange_n', 2).
 %% THE COUNT OF A BUILTIN'S ARGUMENTS (1.6.81), its least and its most, and the words of a call of fewer -- `exact', clang's
 %% `expected N', or `at_least' where its prototype is variadic: a call of another count is refused in clang's words, `too few

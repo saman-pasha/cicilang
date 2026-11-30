@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)
+ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
+%% ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)
 %% ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
 %% ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
 %% ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
@@ -634,11 +635,12 @@ ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
-ccl_weak_pass(Ts0, Ts, Ns) :- ( memberchk(tok(pragma, weak(_), _), Ts0) -> ccl_weak_walk(Ts0, Ts, Ns) ; Ts = Ts0, Ns = [] ).
+ccl_weak_pass(Ts0, Ts, Ns) :- ( member(tok(pragma, Wk, _), Ts0), functor(Wk, weak, _) -> ccl_weak_walk(Ts0, Ts, Ns) ; Ts = Ts0, Ns = [] ).
 ccl_weak_walk([], [], []).
 ccl_weak_walk([tok(pragma, weak(N), _)|Ts0], Ts, [N|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).
+ccl_weak_walk([tok(pragma, weak(N, Tg), _)|Ts0], Ts, [N=Tg|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).   % a weak alias of the target (1.6.88)
 ccl_weak_walk([T|Ts0], [T|Ts], Ns) :- ccl_weak_walk(Ts0, Ts, Ns).
-ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], memberchk(N, Ns), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattr(weak, T0, T).
+ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], ( memberchk(N=Tg, Ns) -> Gs = [weak, alias(Tg)] ; memberchk(N, Ns) -> Gs = [weak] ), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattrs(Gs, T0, T).
 ccl_weak_take(_, T, T).
 ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L), tok(id, '__ccl_pack__', L), tok(p, '(', L), tok(int, N, L), tok(p, ')', L), tok(p, ')', L), tok(p, ')', L)]).
 %% A HEADER READ IN ITS INCLUDER'S SCOPE (0.293): the program's own header, where the unit has an instance when it
@@ -3713,14 +3715,32 @@ ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
 ccl_members(Env, Ms) --> ccl_members_(Env, [], Ms).   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4)
 ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
 ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
-ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_dups(M, L0, Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
+ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
 ccl_members_(_, _, []) --> [].
 %% A DATA MEMBER DECLARED TWICE (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5): `struct S { int a; int a; };' was taken, one
-%% member hiding the other; clang's `duplicate member 'a'' at the second's declaration, in C and in C++
+%% member hiding the other; clang's `duplicate member 'a'' at the second's name's line (1.6.88: it was the declaration's
+%% first line), in C and in C++. AND A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT REDECLARES ONE OF THE RECORD'S (1.6.88;
+%% C17 6.7.2.1/13: an anonymous member's members are the record's): `struct S { int a; union { int a; }; };', at any depth
+%% of anonymous members, was taken; clang's `member of anonymous union redeclares 'a'' (the innermost's key) at its line
 ccl_member_dups([], _, Sn, Sn).
-ccl_member_dups([member(_, N, _)|Ms], L, Sn0, Sn) :- atom(N), \+ memberchk(N, [anon, none, '', '$vptr', '$base']), !,
-    ( memberchk(N, Sn0) -> ccl_here(F, _), ccl_refuse_at(F, L, ['duplicate member \'', N, '\'']) ; ccl_member_dups(Ms, L, [N|Sn0], Sn) ).
-ccl_member_dups([_|Ms], L, Sn0, Sn) :- ccl_member_dups(Ms, L, Sn0, Sn).
+ccl_member_dups([M|Ms], Sp, Sn0, Sn) :- ccl_member_anon(M, K, As), !, ccl_member_anon_dups(As, K, Sp, Sn0, Sn1), ccl_member_dups(Ms, Sp, Sn1, Sn).
+ccl_member_dups([member(_, N, _)|Ms], Sp, Sn0, Sn) :- atom(N), \+ memberchk(N, [anon, none, '', '$vptr', '$base']), !,
+    ( memberchk(N, Sn0) -> ccl_member_line(Sp, N, L), ccl_here(F, _), ccl_refuse_at(F, L, ['duplicate member \'', N, '\'']) ; ccl_member_dups(Ms, Sp, [N|Sn0], Sn) ).
+ccl_member_dups([_|Ms], Sp, Sn0, Sn) :- ccl_member_dups(Ms, Sp, Sn0, Sn).
+%% ... an anonymous member: C's, named `$anon<k>', and C++'s nested one
+ccl_member_anon(member(base(_, [S]), A, none), K, As) :- atom(A), sub_atom(A, 0, _, _, '$anon'), !, ccl_member_anon_body(S, K, As).
+ccl_member_anon(nested(base(_, [S])), K, As) :- ccl_member_anon_body(S, K, As).
+ccl_member_anon_body(S, K, As) :- compound(S), S =.. [K, anon, As], memberchk(K, [struct, union]), is_list(As), !.
+ccl_member_anon_dups([], _, _, Sn, Sn).
+ccl_member_anon_dups([M|Ms], K, Sp, Sn0, Sn) :- ccl_member_anon(M, K1, As), !, ccl_member_anon_dups(As, K1, Sp, Sn0, Sn1), ccl_member_anon_dups(Ms, K, Sp, Sn1, Sn).
+ccl_member_anon_dups([member(_, N, _)|Ms], K, Sp, Sn0, Sn) :- atom(N), \+ memberchk(N, [anon, none, '', '$vptr', '$base']), !,
+    ( memberchk(N, Sn0) -> ccl_member_line(Sp, N, L), ccl_here(F, _), ccl_refuse_at(F, L, ['member of anonymous ', K, ' redeclares \'', N, '\'']) ; ccl_member_anon_dups(Ms, K, Sp, [N|Sn0], Sn) ).
+ccl_member_anon_dups([_|Ms], K, Sp, Sn0, Sn) :- ccl_member_anon_dups(Ms, K, Sp, Sn0, Sn).
+%% ... the line of the member's name: its first token in the member's declaration, else the declaration's first line
+ccl_member_line(s(L0, R0, R1), N, L) :- ccl_member_line_(R0, R1, N, L0, L).
+ccl_member_line_(R, R1, _, L0, L0) :- ( R == R1 ; R == [] ), !.
+ccl_member_line_([tok(id, N, L)|_], _, N, _, L) :- !.
+ccl_member_line_([_|R], R1, N, L0, L) :- ccl_member_line_(R, R1, N, L0, L).
 %% C++ members: an access label; a friend or using declaration (skipped to
 %% its `;'); a member template; a constructor (the class's own name, then `('),
 %% with its initializers; a destructor; a method -- a function declarator with

@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
+ccl_lowering_version(253).   % 253 (1.6.88): GCC's nand builtins, a weak alias, a raw literal operator's and a literal operator template's calls, an override over a template-id's base
+%% ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
 %% ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)
 %% ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
 %% ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
@@ -3952,7 +3953,9 @@ ir_call(id(B), [P, X, MO], V, ET) :- ir_atomic_rmw(B, Op0, After0), memberchk(Op
 ir_call(id(B), [P, X, MO], V, ET) :- ir_atomic_rmw(B, Op0, After0), !,
     ir_atomic_place(B, P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, ET, EL, XV), ir_atomic_order(MO, Ord), ir_rmw_fp(EL, Op0, Op), ir_rmw_fp(EL, After0, After),
     ir_fresh(R), ir_ins([R, ' = atomicrmw ', Op, ' ptr ', PV, ', ', EL, ' ', XV, ' ', Ord]),
-    ( After == none -> V = R ; ir_fresh(V), ir_ins([V, ' = ', After, ' ', EL, ' ', R, ', ', XV]) ).
+    (   After == none -> V = R
+    ;   After == nand -> ir_fresh(A1), ir_ins([A1, ' = and ', EL, ' ', R, ', ', XV]), ir_fresh(V), ir_ins([V, ' = xor ', EL, ' ', A1, ', -1'])   % nand's value after (1.6.88)
+    ;   ir_fresh(V), ir_ins([V, ' = ', After, ' ', EL, ' ', R, ', ', XV]) ).
 ir_call(id('__atomic_load_n'), [P, MO], V, ET) :- !,
     ir_atomic_place('__atomic_load_n', P, PV, ET, EL), ir_atomic_order(MO, Ord), ir_atomic_align(ET, A),
     (   ir_atomic_scalar_ll(EL) -> ir_fresh(V), ir_ins([V, ' = load atomic ', EL, ', ptr ', PV, ' ', Ord, ', align ', A])
@@ -4422,6 +4425,7 @@ ir_atomic_rmw('__atomic_sub_fetch', sub, sub).     ir_atomic_rmw('__atomic_fetch
 ir_atomic_rmw('__atomic_and_fetch', and, and).     ir_atomic_rmw('__atomic_fetch_and', and, none).
 ir_atomic_rmw('__atomic_or_fetch', or, or).        ir_atomic_rmw('__atomic_fetch_or', or, none).
 ir_atomic_rmw('__atomic_xor_fetch', xor, xor).     ir_atomic_rmw('__atomic_fetch_xor', xor, none).
+ir_atomic_rmw('__atomic_nand_fetch', nand, nand).   ir_atomic_rmw('__atomic_fetch_nand', nand, none).   % ~(old & v) after (1.6.88)
 ir_atomic_rmw('__atomic_exchange_n', xchg, none).
 ir_atomic_place(B, P, PV, ET, EL) :-
     ir_expr(P, PV, PT, _), ccl_resolve_type(PT, PT1),
@@ -6107,7 +6111,8 @@ ir_alias_def(N, T, T1, Tg) :- ir_gname(N, T, GS), ir_sym_text(Tg, TS),
     (   T1 = fn(RT, Ps, Var) -> ir_fn_sig(RT, Ps, Var, RL, _, PLs0), ir_lls_bare(PLs0, PLs), ir_join(PLs, ', ', PL),
         atomic_list_concat([RL, ' (', PL, ')'], LT)
     ;   ir_type(T, LT) ),
-    atomic_list_concat(['@', GS, ' = alias ', LT, ', ptr @', TS], Def),
+    ( ccl_gattr_of(T1, weak) -> K = ' = weak alias ' ; K = ' = alias ' ),   % `#pragma weak A = B' and GCC's weak with alias (1.6.88)
+    atomic_list_concat(['@', GS, K, LT, ', ptr @', TS], Def),
     nb_getval('$ir_gdefs', Gs), nb_setval('$ir_gdefs', [Def|Gs]), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [GS|Ds]),
     nb_getval('$ir_gline', GL), nb_getval('$ir_aliases', As), nb_setval('$ir_aliases', [alias(Tg, GL)|As]).
 ir_lls_bare([], []).

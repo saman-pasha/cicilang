@@ -34,8 +34,13 @@ cpp_expr(Ctx, '$narrow_checked'(T, X), X1) :- !, cpp_expr(Ctx, X, X1), cpp_narro
 %% over -- an integer literal as an `unsigned long long', a floating one as a `long double', a string as its pointer and its length,
 %% a character as itself. The operator is a free operator, `op.literal_<suffix>.<arity>', the program's own or a header's
 %% (cpp_index_name), chosen among its overloads by the argument types: libc++'s `operator""s(const char *, size_t)', `operator""ms(
-%% unsigned long long)' beside `operator""ms(long double)'. A raw literal operator (`const char *') and the template form are not asked.
+%% unsigned long long)' beside `operator""ms(long double)'. A NUMERIC LITERAL WHOSE SUFFIX HAS NO COOKED OPERATOR (1.6.88; [lex.ext]/3,
+%% /4) -- none of an `unsigned long long' for an integer, none of a `long double' for a floating one -- is the RAW operator's call
+%% over its text, `operator""_r("42")', and else the NUMERIC LITERAL OPERATOR TEMPLATE's over its characters, `operator""_t<'1',
+%% '2', '3'>()' (cpp_udl_raw/3): each was `not lowered yet' or `no matching function'. An integer's text is its value's decimal
+%% digits, which a hexadecimal, an octal or a binary literal's spelling is not.
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- memberchk(Sfx, [i, if, il]), \+ cpp_cplxlit_visible(Sfx), !, cpp_udl_imag(Sfx, Lit, G), cpp_expr(Ctx, G, E).   % `3i', `2.0i': GNU's imaginary literal where no literal operator of <complex> is visible (0.179, cpp_cplxlit_visible/1)
+cpp_expr(Ctx, udl(Sfx, Lit), E) :- cpp_udl_raw(Sfx, Lit, G), !, cpp_expr(Ctx, G, E).
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), cpp_udl_check(Sfx, Lit), cpp_expr(Ctx, call(id(Name), As), E).
 cpp_expr(Ctx, this, _) :- cpp_static_body_now(Ctx), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
@@ -595,12 +600,24 @@ cpp_udl_args(Lit, [Lit]).
 cpp_udl_check(Sfx, Lit) :- nb_getval('$cpp_in_lib', no), sub_atom(Sfx, 0, 1, _, '_'), functor(Lit, F, 1), cpp_udl_kind(F, K), \+ cpp_udl_taken(Sfx, K), !, cpp_refuse_stmt(udl_none(Sfx, K)).
 cpp_udl_check(_, _).
 cpp_udl_taken(Sfx, _) :- catch('$cpp_tmpl'(_, _, Item), _, fail), ck_sub_term(X, Item), X == literal(Sfx), !.
-cpp_udl_taken(Sfx, K) :- atomic_list_concat(['op.literal_', Sfx, '.'], W), catch('$cpp_fn'(N, _, Ps, _, _), _, fail), atom(N), sub_atom(N, B, _, _, W), ( B == 0 -> true ; B1 is B - 1, sub_atom(N, B1, 1, _, '.') ),
+cpp_udl_taken(Sfx, K) :- cpp_udl_fn(Sfx, Ps),
     \+ ( K == float, Ps = [P|_], ( P = param(PT, _) ; P = param(PT, _, _) ), catch(ccl_is_integer(PT), _, fail) ), !.   % an integer's parameter, which `long double' is not (1.6.85, mended after chain87: udlfloat.cpp)
 cpp_udl_kind(F, int) :- memberchk(F, [int, uint, long, ulong]), !.
 cpp_udl_kind(F, float) :- memberchk(F, [float, ldbl]), !.
 cpp_udl_kind(str, str).
 cpp_udl_kind(chr, chr).
+%% ... the suffix's operators, the program's and the headers' (`op.literal_<suffix>.<arity>' under any namespace's key)
+cpp_udl_fn(Sfx, Ps) :- atomic_list_concat(['op.literal_', Sfx, '.'], W), catch('$cpp_fn'(N, _, Ps, _, _), _, fail), atom(N), sub_atom(N, B, _, _, W), ( B == 0 -> true ; B1 is B - 1, sub_atom(N, B1, 1, _, '.') ).
+%% ... a numeric literal of no cooked operator: the raw one's call over its text, or the template's over its characters
+cpp_udl_raw(Sfx, Lit, G) :- functor(Lit, F, 1), cpp_udl_kind(F, K), memberchk(K, [int, float]), \+ ( cpp_udl_fn(Sfx, Ps), cpp_udl_param(Ps, K) ), cpp_udl_text(Lit, Cs),
+    (   cpp_udl_fn(Sfx, Ps1), cpp_udl_param(Ps1, raw) -> cpp_free_operator(literal(Sfx), [_], Name), G = call(id(Name), [str(Cs)])
+    ;   cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail) -> findall(chr(C), member(C, Cs), Ts), G = call(tmpl(TN, Ts), []) ), !.   % the template keyed as a free operator of no parameter (cpp_template_name/2)
+cpp_udl_param([P], K) :- ( P = param(PT, _) ; P = param(PT, _, _) ), catch(ccl_resolve_type(PT, RT), _, fail),
+    (   RT = ptr(_, CT) -> K = raw, catch(ccl_resolve_type(CT, base(_, [char])), _, fail)
+    ;   RT = base(_, Ws), ( memberchk(double, Ws) ; memberchk(float, Ws) ) -> K = float
+    ;   RT = base(_, [W|_]), memberchk(W, [unsigned, int, long, short, char, signed, bool]) -> K = int ), !.
+cpp_udl_text(ldbl(A), Cs) :- !, atom(A), atom_codes(A, Cs).
+cpp_udl_text(Lit, Cs) :- arg(1, Lit, N), integer(N), number_codes(N, Cs).
 cpp_lazy_fn_value(N, Name) :- \+ cpp_local(N), findall(Ps, '$cpp_fn'(N, _, Ps, yes, lazy(_)), [Ps]), cpp_fn_name(N, Ps, yes, Name), cpp_use_fn(N, Ps, Name).   % one definition: the value has one type; an overload set needs its target (not done)
 cpp_lazy_fn_value(N, Name) :- \+ cpp_local(N), \+ '$cpp_fn'(N, _, _, yes, _), findall(Ps, '$cpp_fn'(N, _, Ps, no, decl(_, _)), [Ps]), cpp_fn_name(N, Ps, no, Name), Name \== N, cpp_use_mangled(N, Ps, Name).   % ... and one a header only DECLARES, the shipped library's (0.201): its Itanium symbol, declared -- <barrier> hands `&__destroy_barrier_algorithm_base' to a unique_ptr as its deleter, and the plain name was an undefined symbol at the link
 %% A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE IS ITS THUNK (0.126): `fn = prep;' in a member's body, or `Buf{16, prep}' in a base's initializer,
