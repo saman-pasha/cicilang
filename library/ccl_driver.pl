@@ -713,8 +713,37 @@ dr_fd_close([tok(p, ')', _)|Ts], D, R) :- !, D1 is D - 1, dr_fd_close(Ts, D1, R)
 dr_fd_close([tok(p, '(', _)|Ts], D, R) :- !, D1 is D + 1, dr_fd_close(Ts, D1, R).
 dr_fd_close([tok(p, P, _)|_], _, _) :- memberchk(P, [';', '{', '}']), !, fail.
 dr_fd_close([_|Ts], D, R) :- dr_fd_close(Ts, D, R).
+%% AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED AND TWO VALUES AFTER return, AT A STOP, IN CLANG'S WORDS (1.6.86; C17 6.5,
+%% 6.8.6.4/1, [expr.pre]): the stopped read's tokens are walked in order with the open parentheses -- a for's, any other's --
+%% and braces; the first fault met before the stop is said at its token's line: a binary or an assignment operator followed by
+%% `;', `)', `]', `}' or `,', `expected expression'; a `;' inside an open parenthesis that is not a for's, `expected ')''; a
+%% `)' with none open followed by `;', `extraneous ')' before ';'', and after an if's, a while's or a switch's condition
+%% `extraneous ')' after condition, expected a statement'; `return' and two values side by side, or a `)' with none open in a
+%% return statement, `expected ';' after return statement'. Each was `syntax error: could not read this item'
+dr_syn_stop(Ts, N, L, Ps) :- dr_syn_walk(Ts, none, [], no, N, L, Ps).
+dr_syn_walk([tok(_, _, L0)|_], _, _, _, N, _, _) :- integer(L0), L0 > N, !, fail.
+dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- memberchk(C, [';', ')', ']', '}', ',']), dr_syn_binop(Op), \+ ( ccl_lang(cpp), Op == '=', memberchk(C, [']', ',']) ), !.   % C++'s `[=]' and `[=, x]' are captures
+dr_syn_walk([tok(kw, return, _), P1, tok(K2, V2, L)|_], _, _, _, _, L, ['expected '';'' after return statement']) :- dr_syn_value(P1), dr_syn_value(tok(K2, V2, L)), !.
+dr_syn_walk([tok(p, ';', L)|_], _, [p(K)|_], _, _, L, ['expected '')''']) :- K \== for, !.
+dr_syn_walk([tok(p, ')', _), tok(p, ')', L)|_], _, [p(cond)|St], _, _, L, ['extraneous '')'' after condition, expected a statement']) :- dr_syn_open_none(St), !.
+dr_syn_walk([tok(p, ')', L)|_], _, St, yes, _, L, ['expected '';'' after return statement']) :- dr_syn_open_none(St), !.
+dr_syn_walk([tok(p, ')', L), tok(p, ';', _)|_], _, St, no, _, L, ['extraneous '')'' before '';''']) :- dr_syn_open_none(St), !.
+dr_syn_walk([T|Ts], Prev, St, R, N, L, Ps) :- dr_syn_stack(T, Prev, St, St1), ( T = tok(kw, return, _) -> R1 = yes ; T = tok(p, P, _), memberchk(P, [';', '{', '}']) -> R1 = no ; R1 = R ), dr_syn_walk(Ts, T, St1, R1, N, L, Ps).
+dr_syn_open_none(St) :- \+ member(p(_), St).
+dr_syn_pop_brace([b|St], St) :- !.
+dr_syn_pop_brace([_|St0], St) :- !, dr_syn_pop_brace(St0, St).
+dr_syn_pop_brace([], []).
+dr_syn_stack(tok(p, '(', _), Prev, St, [p(K)|St]) :- !, ( Prev = tok(kw, for, _) -> K = for ; Prev = tok(kw, W, _), memberchk(W, [if, while, switch]) -> K = cond ; K = other ).
+dr_syn_stack(tok(p, ')', _), _, St, St1) :- !, ( St = [p(_)|St1] -> true ; St1 = St ).
+dr_syn_stack(tok(p, '{', _), _, St, [b|St]) :- !.
+dr_syn_stack(tok(p, '}', _), _, St, St1) :- !, dr_syn_pop_brace(St, St1).
+dr_syn_stack(_, _, St, St).
+dr_syn_binop(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '+', '-', '/', '%', '|', '^', '&&', '||', '==', '!=', '<=', '>=', '<<']), !.
+dr_syn_binop(Op) :- \+ ccl_lang(cpp), memberchk(Op, ['<', '>', '>>']), !.
+dr_syn_value(tok(K, V, _)) :- ( memberchk(K, [int, uint, long, ulong, float, double, chr, str]) -> true ; K == id, atom(V) ), !.
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- !, dr_error(File, L, ['lexical error']).
 %% A CHARACTER PAST ASCII THAT BEGINS NO TOKEN (0.221), named as clang names it: one that may follow in an identifier at the
@@ -754,6 +783,8 @@ dr_diag(F, ownership(register_addr, _, _), where(_, line(L))) :- !, dr_error(F, 
 dr_diag(F, ownership(fn_array(A), N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as array of functions of type ''', A, '''']).
 dr_diag(F, ownership(fn_ret_array, A, _), where(_, line(L))) :- !, dr_error(F, L, ['function cannot return array type ''', A, '''']).
 dr_diag(F, ownership(neg_array, N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).
+dr_diag(F, ownership(void_array, _, _), where(_, line(L))) :- !, ( nb_current('$ck_void_elem', A) -> true ; A = void ), dr_error(F, L, ['array has incomplete element type ''', A, '''']).   % its element's type as written (1.6.86)
+dr_diag(F, ownership(unsized_local, _, _), where(_, line(L))) :- !, dr_error(F, L, ['definition of variable with array type needs an explicit size or an initializer']).   % (1.6.86)
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
@@ -1065,6 +1096,7 @@ dr_value_text(pointer_operand(subscript, _), ['subscripted value is not an array
 dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A, ''' is not a pointer; did you mean to use ''.''?']).   % `->' over a struct (1.6.22, ir_arrow_operand/1)
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
+dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
 %% ... the tail of its words by the literal's kind (1.6.85)
 dr_udl_tail(int, ' with argument of type ''unsigned long long'' or ''const char *'', and no matching literal operator template').
 dr_udl_tail(float, ' with argument of type ''long double'' or ''const char *'', and no matching literal operator template').

@@ -13,6 +13,51 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return, A BIT-FIELD'S ADDRESS, AN ARRAY OF VOID, A BLOCK'S
+# ARRAY OF NO SIZE, AN INTEGER FOR A POINTER AND A STRING FOR AN INTEGER, IN CLANG'S WORDS (1.6.86; dr_syn_stop/4,
+# ccl_args_next//1, ck_void_fault_item/3, ck_decl_fault/3, ck_int_valued/1, ir_str_arr_text/2): each was a syntax error, `not
+# lowered yet', LLVM's parser, the safe part's words or a decayed type's
+check "C: an expression missing, a parenthesis unbalanced and two values after return, in clang's words, and the forms beside them that clang takes (1.6.86)" "$(for nb in 's86_1:int main(void) {\n  int x;\n  x = ;\n  return 0;\n}\n' 's86_2:int main(void) {\n  int x = 1;\n  x = x + ;\n  return x;\n}\n' 's86_3:int g(int a, int b) { return a + b; }\nint main(void) {\n  return g(1, );\n}\n' 's86_4:int main(void) {\n  int y = (1;\n  return y;\n}\n' 's86_5:int main(void) {\n  int k = 1;\n  if (k) {\n    k = (k + 2;\n  }\n  return 0;\n}\n' 's86_6:int main(void) {\n  int y = 1);\n  return y;\n}\n' 's86_7:void g(int);\nint main(void) {\n  g(1));\n  return 0;\n}\n' 's86_8:int main(void) {\n  int x = 0;\n  while (x)) x--;\n  return 0;\n}\n' 's86_9:int main(void) {\n  int x = 0;\n  if (x)) x--;\n  return 0;\n}\n' 's86_10:int main(void) {\n  return 1 2;\n}\n' 's86_11:int main(void) {\n  int k = 3;\n  return k);\n}\n' 's86_12:int main(void) {\n  int a[3] = {1, 2, };\n  int k = (a[0] + a[1]) * 2;\n  for (int i = 0; i < 3; i++) { k += a[i]; }\n  return k - 9;\n}\n' 's86_13:int main(void) {\n  int k = 0;\n  for (int i = 0; i < 3; i++) k += i;\n  k = k + ;\n  return k;\n}\n' 's86_14:int main(void) {\n  if (1) return 0;\n  int y = 1);\n  return y;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x86.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "s86_1.c:3: error: expected expression
+s86_2.c:3: error: expected expression
+s86_3.c:3: error: expected expression
+s86_4.c:2: error: expected ')'
+s86_5.c:4: error: expected ')'
+s86_6.c:2: error: extraneous ')' before ';'
+s86_7.c:3: error: extraneous ')' before ';'
+s86_8.c:3: error: extraneous ')' after condition, expected a statement
+s86_9.c:3: error: extraneous ')' after condition, expected a statement
+s86_10.c:2: error: expected ';' after return statement
+s86_11.c:3: error: expected ';' after return statement
+s86_12.c: builds
+s86_13.c:4: error: expected expression
+s86_14.c:3: error: extraneous ')' before ';'"
+check "C++: an expression missing and a parenthesis unbalanced, in clang++'s words, and captures and lists beside them (1.6.86)" "$(for nb in 't86_1:int main() {\n  int x;\n  x = ;\n  return 0;\n}\n' 't86_2:int g(int a, int b) { return a + b; }\nint main() {\n  return g(1, );\n}\n' 't86_3:int main() {\n  int x = 3;\n  return x);\n}\n' 't86_4:int main() {\n  int x = 1, y = 2;\n  auto f = [=]() { return x + y; };\n  auto g = [=, &y]() { y++; return x; };\n  return f() + g() - 4;\n}\n' 't86_5:struct S { int v[2]; S() : v{1, 2,} {} };\nint main() {\n  S s;\n  int a[] = {1, 2, };\n  return s.v[1] - 2 + a[1] - 2;\n}\n' 't86_6:int main() {\n  int x = 1;\n  auto f = [=]() { return x; };\n  auto g = [=, &x]() { return x; };\n  return 1 2;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x86.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "t86_1.cpp:3: error: expected expression
+t86_2.cpp:3: error: expected expression
+t86_3.cpp:3: error: expected ';' after return statement
+t86_4.cpp: builds
+t86_5.cpp: builds
+t86_6.cpp:5: error: expected ';' after return statement"
+check "C: a bit-field's address, an array of void and a block's array of no size, in clang's words, and the arrays that clang takes (1.6.86)" "$(for nb in 'u86_1:struct B { int f : 3; } b;\nint main(void) {\n  int *p = &b.f;\n  return p == 0;\n}\n' 'u86_2:int main(void) {\n  void a[3];\n  return 0;\n}\n' 'u86_3:void g[2];\nint main(void) { return 0; }\n' 'u86_4:typedef void V3[3];\nint main(void) { return 0; }\n' 'u86_5:int f(void p[]) { return 0; }\nint main(void) { return 0; }\n' 'u86_6:int main(void) {\n  void (*p)[3] = 0;\n  return p == 0;\n}\n' 'u86_7:typedef void V;\nint main(void) {\n  V a[2];\n  return 0;\n}\n' 'u86_8:int main(void) {\n  int z[];\n  return 0;\n}\n' 'u86_9:int main(void) {\n  static int z[];\n  return 0;\n}\n' 'u86_10:int z[];\nint main(void) { return z[0]; }\n' 'u86_11:int main(void) {\n  int z[] = {1, 2};\n  extern int w[];\n  return z[1] - 2;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x86.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "u86_1.c:3: error: address of bit-field requested
+u86_2.c:2: error: array has incomplete element type 'void'
+u86_3.c:1: error: array has incomplete element type 'void'
+u86_4.c:1: error: array has incomplete element type 'void'
+u86_5.c:1: error: array has incomplete element type 'void'
+u86_6.c:2: error: array has incomplete element type 'void'
+u86_7.c:3: error: array has incomplete element type 'V' (aka 'void')
+u86_8.c:2: error: definition of variable with array type needs an explicit size or an initializer
+u86_9.c:2: error: definition of variable with array type needs an explicit size or an initializer
+u86_10.c: builds
+u86_11.c: builds"
+check "C: an integer or a character for a pointer and a string for an integer, in clang's words, before the safe part (1.6.86)" "$(for nb in 'v86_1:int main(void) {\n  char *s = \047a\047;\n  return s == 0;\n}\n' 'v86_2:int main(void) {\n  int *p = 5;\n  return p == 0;\n}\n' 'v86_3:int main(void) {\n  char *s = (char) 65;\n  return s == 0;\n}\n' 'v86_4:int main(void) {\n  int k = 3;\n  int *p = k;\n  return p == 0;\n}\n' 'v86_5:int main(void) {\n  int a = "str";\n  return a;\n}\n' 'v86_6:int main(void) {\n  int a;\n  a = "xy";\n  return a;\n}\n' 'v86_7:void g(int);\nint main(void) {\n  g("xyz");\n  return 0;\n}\n' 'v86_8:int main(void) {\n  char c = "ab";\n  return c;\n}\n' 'v86_10:int g(void) { return 1; }\nint main(void) {\n  int *p = g();\n  return p == 0;\n}\n' 'v86_9:#include <stdlib.h>\nint main(void) {\n  int *q = malloc(4);\n  int *p = q;\n  free(p);\n  long n = 2;\n  char *s = (char *) n;\n  return s == 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x86.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "v86_1.c:2: error: incompatible integer to pointer conversion initializing 'char *' with an expression of type 'int' [-Wint-conversion]
+v86_2.c:2: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int' [-Wint-conversion]
+v86_3.c:2: error: incompatible integer to pointer conversion initializing 'char *' with an expression of type 'char' [-Wint-conversion]
+v86_4.c:3: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int'; take the address with & [-Wint-conversion]
+v86_5.c:2: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'char[4]' [-Wint-conversion]
+v86_6.c:3: error: incompatible pointer to integer conversion assigning to 'int' from 'char[3]' [-Wint-conversion]
+v86_7.c:3: error: incompatible pointer to integer conversion passing 'char[4]' to parameter of type 'int' [-Wint-conversion]
+v86_8.c:2: error: incompatible pointer to integer conversion initializing 'char' with an expression of type 'char[3]' [-Wint-conversion]
+v86_10.c:3: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int' [-Wint-conversion]
+v86_9.c: builds"
 # C23'S WORDS BELOW C23, A NUMBER THAT IS NO CONSTANT, A LITERAL THAT NO OPERATOR TAKES, A MEMBER DECLARED TWICE, A FUNCTION
 # DEFINED IN A BLOCK, A LOCAL DECLARED AGAIN WITH ANOTHER TYPE AND THE PREPROCESSOR'S FAULTS, IN CLANG'S WORDS (1.6.85;
 # dr_c23_stop/4, ck_plain_value/3, pp_num_fault/2, cpp_udl_check/2, ccl_member_dups/4, dr_fndef_stop/3, ck_redef_kind/4,

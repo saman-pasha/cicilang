@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)
+ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
+%% ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)
 %% ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
 %% ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
 %% ccl_lowering_version(248).   % 248 (1.6.82): GCC's #pragma pack's layout (ccl_member_align/4, a bitfield's test against its type's size), C++'s -fsyntax-only through the lowering
@@ -1979,7 +1980,7 @@ ir_rvalue_text(T, Text) :- ( ir_unqual(T, U) -> true ; U = T ), ir_type_text(U, 
 %% are the desugaring's
 ir_int_ptr_check(_, _, _, _) :- ccl_lang(cpp), !.
 ir_int_ptr_check(Site, E, ET, T) :-
-    (   ir_int_ptr_clash(E, ET, T, Dir) -> ( catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
+    (   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
     ;   ir_ptr_clash(E, ET, T, K) -> ( catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A) ; ir_type_aka(ET, A) ), ir_type_aka(T, B), ir_fail(ptr_conversion(K, Site, A, B))   % an array by its own type, `'char[4]''
     ;   true ).
 %% C'S WORDS OF AN INTEGER FOR A POINTER AND OF A POINTER FOR AN INTEGER (1.6.77) are clang's whole: `... with an expression of
@@ -1988,6 +1989,8 @@ ir_int_ptr_check(Site, E, ET, T) :-
 ir_int_conv_hint(ptr_int, _, ET, T, deref) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(int_ptr, E, ET, T, addr) :- ir_c_lvalue(E), catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(_, _, _, _, none).
+%% ... a string literal by its array's type, `'char[4]'' for "str", as clang names it (1.6.86): it was `'char *''
+ir_str_arr_text(str(Cs), A) :- is_list(Cs), length(Cs, N), N1 is N + 1, atomic_list_concat(['char[', N1, ']'], A).
 ir_c_lvalue(id(N)) :- atom(N), \+ catch(ccl_enum_value(N, _), _, fail), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), \+ ( compound(T), T = fn(_, _, _) ), !.
 ir_c_lvalue(deref(_)).
 ir_c_lvalue(member(_, _)).

@@ -1328,6 +1328,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the braces' kinds: after a `;`, a `{` or a `}` in a block -- not in a class's, an enumeration's, a namespace's or a
   linkage's braces, nor an initializer's --, type words and a name, a parenthesized list and a `{`; a local class's
   member functions are taken.
+- AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED AND TWO VALUES AFTER `return`, AT A STOP, IN CLANG'S WORDS (1.6.86;
+  C17 6.5, 6.8.6.4/1, [expr.pre]; `dr_syn_stop/4`, `dr_syn_walk/7`): the stopped read's tokens are walked in order with
+  the open parentheses -- a for's, a condition's of `if`, `while` and `switch`, any other's -- the braces and whether a
+  `return` leads the statement, and the first fault met before the stop is said at its token's line: a binary or an
+  assignment operator followed by `;`, `)`, `]`, `}` or `,`, `expected expression` (C++'s `[=]` and `[=, x]` are
+  captures; `<`, `>` and `>>` are asked in C alone); a `;` inside an open parenthesis that is not a for's, `expected
+  ')'`; a `)` with none open followed by `;`, `extraneous ')' before ';'`, after an if's, a while's or a switch's
+  condition `extraneous ')' after condition, expected a statement`, and in a return statement, or `return` and two
+  values side by side, `expected ';' after return statement`. Each was `syntax error: could not read this item`. AND AN
+  ARGUMENT LIST'S COMMA BEFORE ITS `)` (the reader 242; `ccl_args_next//1`): `g(1, )` was read as `g(1)`, its words the
+  count's; clang's `expected expression` at the `)` -- a braced list's last comma, `v{1, 2,}`, is taken.
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -14922,6 +14933,14 @@ in the first topic (The ccllib gate).
   1.6.76 said `redefinition of 'q'` alone; the types are compared as the file scope's are (`ccl_redef_obj_compat/2`) and
   spelled by `ccl_redef_words/2`, a parameter's type among them (`void f(int a) { char a; }`); one type is `redefinition
   of 'q'` still.
+- **AN ARRAY OF VOID AND A BLOCK'S ARRAY OF NO SIZE** (1.6.86; C17 6.7.6.2/1, 6.7/7, [dcl.array]/1, [dcl.init]/12;
+  `ck_void_fault_item/3`, `ck_void_arr/2` and the unsized clause of `ck_decl_fault/3`, by `ck_neg_arrays/1`'s walk):
+  `void a[3];` -- a local's, a global's, a typedef's, a parameter's and a pointer to one -- is clang's `array has
+  incomplete element type 'void'`, a typedef's element by its name, `'V' (aka 'void')`; the lowering's alloca of `[3 x
+  void]` met LLVM's parser. A block's `int z[];` and `static int z[];` with no initializer are `definition of variable
+  with array type needs an explicit size or an initializer` -- `not lowered yet: expr(none)`; a file's `int z[];` is a
+  tentative definition and a block's `extern int w[];` a declaration, which clang takes. AND A BIT-FIELD'S ADDRESS
+  (`dr_value_text/2`): `&b.f` is `address of bit-field requested`, where it was `not lowered yet: address_of_bitfield`.
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -15131,6 +15150,15 @@ in the first topic (The ccllib gate).
   declares -- `void *p = nullptr;` below C23, `int x = undeclared_thing + 1;` -- held no memory to the check, which
   refused it `plain pointer not consumed` or `untied` before the lowering's `use of undeclared identifier` could come;
   it is a null now, and clang's words come.
+- **AN INTEGER FOR A POINTER BEFORE THE SAFE PART** (1.6.86; `ck_int_valued/1` in `ck_plain_value/3`): in C a value of
+  an integer type -- a literal, a character constant, a cast to an integer type, a local -- holds no memory to the
+  check, so `char *s = 'a';`, `int *p = 5;` and `int *p = k;` reach the lowering's `incompatible integer to pointer
+  conversion` in clang's words, where the check refused them `plain pointer not consumed`; a null pointer constant, `0`
+  or C's `NULL`, `(void *)0`, which clang takes, is no such integer and the check follows it as before (mended after
+  chain87's compile gate: twelve fixtures of the safe part, `loop_pass_leak.c` among them, changed their words). And A
+  STRING LITERAL IS NAMED BY ITS ARRAY'S TYPE (`ir_str_arr_text/2` in `ir_int_ptr_check/4`): `int a = "str";` is `...
+  with an expression of type 'char[4]'` at an initializer, an assignment, an argument and a char's initializer, where it
+  was `'char *'`.
 - A CALL OF AN OBJECT THAT IS NO FUNCTION AND NO POINTER TO ONE IS CLANG'S WORDS, IN C AND IN C++ (1.6.74; C17
   6.5.2.2/1, [expr.call]/1; `ir_uncallable/2`, `not_callable/1`): `x(2)` of a local, a global, a parameter, a pointer to
   an object, a text and an enumerator, and `s.m(1)` and `q->m(1)` of an `int` member, were `not lowered yet:
@@ -19325,6 +19353,15 @@ Declarations topic of the C++ reader).
   `template <char... Cs> int operator""_t()`, and a raw literal operator, `int operator""_r(const char *)`, are not
   built (`not lowered yet: undeclared('op.literal__t.1')`, `no matching function for call to '1'`); and C's `excess
   elements in array initializer` stays an error, where clang warns.
+- CLANG'S WORDS OF A STOP, WHAT 1.6.86 LEAVES (the driver's topic): the stop's words are those of the forms that the
+  walk knows; another fault of the stopped item -- a missing `;` between two statements, a declaration's lost name, an
+  unbalanced brace -- is still `syntax error: could not read this item`; a struct member's array of void is named at the
+  struct's line, a member's own line not kept; and clang's warnings that this compiler makes errors stay errors: an
+  initializer-string for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
+- TWO TESTS OF 1.6.86 THAT NO PROGRAM REACHES (found at chain87 by its broken copies AH20 and AH23; the lowering's topic
+  of arrays, the safe part's): a block's array of no bound is refused only where it has no initializer, and `int z[] =
+  {1, 2};` reaches the test with the bound that its items gave it already; and a character constant among
+  `ck_int_valued/1`'s literal kinds, which its test by the type takes as well.
 - THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
   refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
   one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the

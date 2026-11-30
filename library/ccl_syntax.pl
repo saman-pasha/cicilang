@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
+ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
+%% ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
 %% ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
 %% ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
 %% ccl_reader_version(238).   % 238 (1.6.82): GCC's #pragma pack's marks after a struct's key (ccl_pack_pass/2), the struct's pack(N) marker, C23's attributes on a statement
@@ -4979,9 +4980,13 @@ ccl_member_qseg(tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl
 ccl_member_qseg(N) --> ccl_id(N).
 ccl_member_qrest([A|P], N) --> ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).
 ccl_member_qrest([], N) --> ccl_id(N).
-ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
-ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args(As) ; { As = [] } ).                             % f(args...): the pack expanded
+ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
+ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).                             % f(args...): the pack expanded
 ccl_args([]) --> [].
+%% ... AN ARGUMENT AFTER A COMMA (1.6.86; C17 6.5.2/1, [expr.post.general]): `g(1, )' was read as `g(1)', and its words were the
+%% count's; clang's `expected expression' at the `)'
+ccl_args_next(_) --> [tok(p, ')', L)], !, { ccl_far(L), ccl_refuse(['expected expression']) }.
+ccl_args_next(As) --> ccl_args(As).
 ccl_item_values([], []).
 ccl_item_values([item(_, V)|Is], [V|Vs]) :- ccl_item_values(Is, Vs).
 %% A DESIGNATED LIST NAMES AN AGGREGATE'S MEMBERS (C++20, [dcl.init.aggr]/3.1; 0.112): `T{.a = 1, .b{2}}' is a

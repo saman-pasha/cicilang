@@ -402,6 +402,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.83 | GCC's __thread and transparent unions, the C library's places, own storage and closers, C++'s const objects by a typedef, a const member and in an instance | __thread is _Thread_local; a transparent union takes a member's argument; the check's table of a result's argument, the library's records and closedir, pclose, dlclose and freelocale; a typedef's const, a const member and an instance's line in C++; two dead branches out; (reader 239, lowering 249) |
 | 1.6.84 | GCC's __sync builtins and pragmas, clang's __builtin_assume, C23's forms under C17, a namespace's constant, an undeclared call's flag | the __sync family over the __atomic one; llvm.assume; #pragma weak marks a name's declarators; #pragma GCC poison refuses a later use; an enum's fixed type, [[...]] and __typeof_unqual__ at every level of C; __has_include in a text line in clang's words; n::lo folds by its key; [-Wimplicit-function-declaration]; (reader 240, lowering 250) |
 | 1.6.85 | clang's words of C23's words below C23, a number that is no constant, a literal that no operator takes, a member declared twice, a function defined in a block, a local declared again, the preprocessor's faults | u8, constexpr, typeof and auto at C17; a value that nothing declares before the safe part; pp-numbers by clang's NumericLiteralParser; a ud-suffix with no operator by the literal's kind; duplicate member; a nested function at its `{`; redefinition with a different type; #else, #elif and #endif with no #if, an unterminated conditional or comment, #if of nothing, a macro name missing or no identifier, #foo, #line abc -- six driver checks, 63 forms against clang 23 and clang++ 23 (reader 241, lowering 251) |
+| 1.6.86 | clang's words of an expression missing, a parenthesis unbalanced, two values after return, a bit-field's address, an array of void, a block's array of no size, an integer for a pointer, a string's type | the stop's tokens walked with their parentheses, a return's and a condition's; g(1, ) refused by the reader; address of bit-field requested; array has incomplete element type 'void'; an unsized block array; an integer of any form for a pointer before the safe part; 'char[N]' for a string literal -- four driver checks, 38 forms against clang 23 and clang++ 23 (reader 242, lowering 252) |
 
 ## M5 — the C++ mode
 
@@ -30432,3 +30433,62 @@ the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
 THE BROKEN COPIES. 35 copies of the work copy, each with one of the step's rules undone or broken, run against the
 step's checks: 34 caught in 1.6.87's chain and the control AG0 missing nothing; AG21 caught by the C++ check's new form
 (above). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.86 — clang's words of an expression missing, a parenthesis unbalanced, two values after return, a bit-field's address, an array of void, a block's array of no size, an integer for a pointer and a string for an integer
+
+**1.6.86: at the user's word "Do all not done and Next": thirty probes of a C program's faults beside clang 23 found
+thirteen that cicilang said with no word of why -- `syntax error: could not read this item`, `not lowered yet`, LLVM's
+parser -- or in other words than clang's, the safe part's before the lowering's. Its 80 probe files, run again beside
+1.6.90's chain: 76 give clang's first error over this step's tree, 78 over 1.6.90's; 1.6.90's entry sorts those that
+differ. cocolog's master is 3.78.22 (8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold 1.6.75
+to 1.6.87 and to 1.6.90.**
+
+1. AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED AND TWO VALUES AFTER `return` (`dr_syn_stop/4`): the stopped read's
+   tokens walked with their parentheses and braces -- `x = ;`, `x + ;`, `(1;`, `1);`, `g(1));`, `while (x))`, `if (x))`,
+   `return 1 2;` and `return k);`, in C and C++.
+2. AN ARGUMENT LIST'S COMMA BEFORE ITS `)` (the reader 242; `ccl_args_next//1`): `g(1, )` was read as `g(1)`.
+3. A BIT-FIELD'S ADDRESS (`dr_value_text/2`): `address of bit-field requested`.
+4. AN ARRAY OF VOID (the lowering 252; `ck_void_fault_item/3`): a local's, a global's, a typedef's, a parameter's and a
+   pointer to one, a typedef's element by its name.
+5. A BLOCK'S ARRAY OF NO SIZE (`ck_decl_fault/3`): `int z[];` and `static int z[];` in a block.
+6. AN INTEGER FOR A POINTER BEFORE THE SAFE PART (`ck_int_valued/1`): a literal, a character, a cast and a local of an
+   integer type for a pointer reach clang's `incompatible integer to pointer conversion`.
+7. A STRING LITERAL BY ITS ARRAY'S TYPE (`ir_str_arr_text/2`): `'char[4]'` for `"str"` at each site of the conversion.
+
+MENDED AFTER CHAIN87. Five broken copies of chain87 were caught by no check: AH8, a for's parentheses taken for a
+condition's, and AH9, a return's mark kept past its statement, by no stop after a for loop or after a return statement
+-- the C check holds both now (`s86_13`, `s86_14`); AH24, an integer's test by its type gone, by no value of an integer
+type that is no literal and no local -- a call's int result for a pointer is a form of its check (`v86_10`); and AH20
+and AH23 are tests that no program reaches (a record of Not done). The four checks hold 41 forms. The compile gate of
+chain87 found twelve fixtures of the safe part whose words this step changed: the rule of an integer for a pointer took
+a null pointer constant too -- `0`, and the `0` of C's `NULL`, `(void *)0`, through the cast's clause -- and made it a
+null that the check had not followed, so `loop_pass_leak.c`, `freedagain.c` and ten more were refused in other words or
+built; the rule takes an integer that is no null pointer constant now (`ccl_const_eval/2` of 0), which clang takes, in
+this step's tree and every later one, and the step's checks hold as before.
+
+THE FIXTURES. Four checks of the driver gate, 41 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error, the forms beside them that clang takes -- C++'s captures `[=]` and `[=, &y]` beside a stop,
+braced lists' last comma, a file's tentative `int z[];`, a block's `extern int w[];`, a cast of an integer to a pointer
+-- built.
+
+THE RECORD OF NOT DONE. `CLANG'S WORDS OF A STOP, WHAT 1.6.86 LEAVES`: the stops that the walk does not know, a struct
+member's line, and a char array's too long initializer, an error here and a warning in clang.
+
+THE VERSIONS. The module 1.6.86, the reader 242 (an argument list's comma before its `)`), the lowering 252 (an array of
+void, a block's array of no size, an integer for a pointer, a string literal's type).
+
+THE NETS. The flow gate over this step's tree GREEN (656 s). 1.6.87's chain over its tree wt67, which holds 1.6.75 to
+1.6.87: the flow gate GREEN (640 s); the reader RED by 1 (173, 6 s), a fault of 1.6.85 (its entry), and GREEN over the
+mended tree (174, 6 s); the C++ gate RED by 6 (2106, 2589 s), faults of 1.6.83, 1.6.84 and 1.6.85 (their entries); the
+driver GREEN (246, 487 s); the compile gate RED by 13 (504, 52 s), twelve of this step's (above) and a fault of 1.6.81
+(its entry); the library read GREEN (24, 285 s); the ccllib gate GREEN (625, 1812 s). Each fault was mended in the tree
+of the step that made it and in every later one. 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the
+flow gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s),
+two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s), the driver GREEN
+(258, 560 s; over the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s),
+the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 26 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks: 21 caught in 1.6.87's chain and the control AH0 missing nothing; AH8, AH9 and AH24 caught by the checks'
+new forms; AH20 and AH23 not caught -- tests that no program reaches (above). Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

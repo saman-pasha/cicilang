@@ -177,6 +177,9 @@ ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R
 %% 'int[2]'', a declaration's, a typedef's and a function definition's, by the same walk
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
+ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
+ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
+    member(var(N, T, I), Vs), atom(N), I == none, compound(T), T = arr(B, _), B == none.
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
 ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
 ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
@@ -187,6 +190,19 @@ ck_ret_array(R, fn_ret_array(A)) :- compound(R), catch(ccl_resolve_type(R, arr(_
 ck_decl_fail(neg_array(N)) :- ck_fail(neg_array, N, N).
 ck_decl_fail(fn_array(N, A)) :- ck_fail(fn_array(A), N, N).
 ck_decl_fail(fn_ret_array(A)) :- ck_fail(fn_ret_array, A, A).
+ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> true ; A = void ), nb_setval('$ck_void_elem', A), ck_fail(void_array, void, void).
+ck_decl_fail(unsized_local(N)) :- ck_fail(unsized_local, N, N).
+%% AN ARRAY OF VOID AND A BLOCK'S ARRAY OF NO SIZE (1.6.86; C17 6.7.6.2/1, 6.7/7, [dcl.array]/1, [dcl.init]/12): `void a[3];', a
+%% typedef's, a parameter's, a record member's and a pointer to one, clang's `array has incomplete element type 'void'' -- the
+%% lowering's alloca of `[3 x void]' met LLVM's parser --, and a block's `int z[];' with no initializer, `definition of variable
+%% with array type needs an explicit size or an initializer' -- `not lowered yet: expr(none)'; a file's `int z[];' is a
+%% tentative definition, which clang takes
+ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_library_fn(Name), ( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_void_arr(T, E), L = Ln ; ck_sub_term(D, Body), compound(D), D \= function(_, _, _, _, _, _, _), ck_void_fault_item(D, L, E) ), !.
+ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( member(var(_, T, _), Vs), ck_void_arr(T, E) ; ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) ), !.
+ck_void_fault_item(typedef(Ln, Vs), Ln, E) :- member(var(_, T, _), Vs), ck_void_arr(T, E), !.
+ck_void_fault_item(declare(Ln, Ty), Ln, E) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E), !.
+ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
+ck_void_arr(ptr(_, X), V) :- ck_void_arr(X, V).
 ck_neg_bound(arr(B, E)) :- !, ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; ck_neg_bound(E) ).   % the declarator's own types, no record's members
 ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
 %% THE PROGRAM'S OWN GLOBAL OBJECTS (1.6.31, for ck_global_slot/1): the names that a file-scope declaration of the units
@@ -2259,6 +2275,7 @@ ck_plain_copy(St, P, How) :- atom(P), ( ck_state(St, P, S) -> ( memberchk(S, [nu
 %% an owner, of a loose pointer or of a borrow is not this one: each is a borrow of what it holds (ck_borrows_from/3),
 %% and a pointer that a free left `none' stays as it was
 ck_plain_value(_, id(N), null) :- atom(N), ccl_lang(c), ck_undeclared_name(N), !.   % A NAME THAT NOTHING DECLARES (1.6.85) holds no memory to the check: the lowering's `use of undeclared identifier' comes first, as clang's does -- `void *p = foo;' was `plain pointer not consumed: 'p''
+ck_plain_value(_, E, null) :- ccl_lang(c), ck_int_valued(E), \+ catch(ccl_const_eval(E, 0), _, fail), !.   % AN INTEGER FOR A POINTER (1.6.86) holds no memory to the check: the lowering's clang words, `incompatible integer to pointer conversion', come -- `char *s = 'a';' and `int *p = 5;' were `plain pointer not consumed'
 ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
@@ -2268,6 +2285,10 @@ ck_plain_value(St, call(id(F), As), How) :- atom(F), ck_library_place(F, As, A),
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
 ck_undeclared_name(N) :- \+ ck_local_type(N, _), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_enum_value(N, _).   % (1.6.85, ck_plain_value/3)
+%% ... no null pointer constant, `0' or C's NULL, `(void *)0', which clang takes and the check follows as before 1.6.86 (mended after
+%% chain87's compile gate: twelve fixtures of the safe part, loop_pass_leak.c among them, changed their words)
+ck_int_valued(E) :- compound(E), functor(E, F, 1), memberchk(F, [int, uint, long, ulong, chr]), !.
+ck_int_valued(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_is_integer(T) ), _, fail), !.
 ck_addr_operand(E) :- ck_pointer_operand(E), !.
 ck_addr_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail).   % an array, which decays
 ck_pointer_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_is_pointer_type(T).
