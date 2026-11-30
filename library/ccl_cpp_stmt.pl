@@ -1346,7 +1346,7 @@ cpp_fp_fold(X, F) :- compound(X), X =.. [K, V], memberchk(K, [int, long, llong, 
 cpp_fp_fold(neg(X), F) :- !, cpp_fp_fold(X, F0), F is -F0.
 cpp_fp_fold(pos(X), F) :- !, cpp_fp_fold(X, F).
 cpp_fp_fold(bin(Op, A, B), F) :- memberchk(Op, ['+', '-', '*', '/']), !, cpp_fp_fold(A, FA), cpp_fp_fold(B, FB), FA1 is float(FA), FB1 is float(FB), ( Op == '+' -> F is FA1 + FB1 ; Op == '-' -> F is FA1 - FB1 ; Op == '*' -> F is FA1 * FB1 ; FB1 =\= 0.0, F is FA1 / FB1 ).
-cpp_fp_fold(cast(T, X), F) :- catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = base(_, S), is_list(S), ( memberchk(double, S) ; memberchk(float, S) ) ), !, cpp_fp_fold(X, F).   % `long double' too, which ccl_is_float/1 does not name
+cpp_fp_fold(cast(T, X), F) :- catch(ccl_resolve_type(T, R), _, fail), ccl_is_float(R), !, cpp_fp_fold(X, F).   % `long double' too, which ccl_is_float/1 names (1.6.83: a second test of double and float, beside it, changed nothing)
 cpp_fp_fits(F, ST) :- ( F =\= F -> true ; A is abs(F), ( A =:= inf -> true ; ST =:= 4 -> A =< 3.4028234663852886e38 ; A =< 1.7976931348623157e308 ) ).
 %% A CAPTURELESS LAMBDA'S CONVERSION TO A POINTER TO FUNCTION is the address of its static invoker `lambda.K.fn', which
 %% its conversion function returns (cpp_lambda_'s `Conv'): a constant, so an aggregate's item that is one calls nothing

@@ -399,6 +399,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.80 | GNU's forms beside 1.6.79's, a for's step over a class's condition variable, and braced and null residues | a range designator, __auto_type, local labels and __builtin_choose_expr read; a label difference table and void pointer arithmetic lowered; 2 + p a borrow in the safe part; a for's condition variable of any type in its step; a dead if's label walked; a braced cast through a type's name or a decltype, and a member operator's parameter for nullptr, in clang++'s words (reader 237, lowering 246) |
 | 1.6.81 | clang's builtins of hints, sizes, bits, overflow, carries, floating classes, alignment and elementwise math, and their words | 113 builtins that C refused as undeclared lowered as clang emits them, C++'s constant test and prefetch the lowering's, a null pointer's class -1; a count, an operand's kind and type, an overflow's operand and result, an alignment and a mask refused in clang's words; the alignment builtins a place to the safe part (reader 237, lowering 247) |
 | 1.6.82 | C++'s -fsyntax-only through the check, GCC's #pragma pack and its kin, clang's macro stack, C23's statement attributes | cicilang++ -fsyntax-only desugars, checks and lowers; #pragma pack's cap and stack, in a header, by _Pragma and over C++'s classes, a bitfield tested against its type's size; push_macro and pop_macro; #pragma GCC error an #error; __has_feature of C's features; __INCLUDE_LEVEL__ and __BASE_FILE__; C23's [[fallthrough]]; (reader 238, lowering 248) |
+| 1.6.83 | GCC's __thread and transparent unions, the C library's places, own storage and closers, C++'s const objects by a typedef, a const member and in an instance | __thread is _Thread_local; a transparent union takes a member's argument; the check's table of a result's argument, the library's records and closedir, pclose, dlclose and freelocale; a typedef's const, a const member and an instance's line in C++; two dead branches out; (reader 239, lowering 249) |
 
 ## M5 — the C++ mode
 
@@ -30210,3 +30211,86 @@ THE BROKEN COPIES. 23 copies of the work copy, each with one of the step's rules
 step's fixtures and checks: 22 caught in this step's chain and the control AD0 missing nothing; AD21 not caught -- its
 finding is above. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule
 of 0.271).
+
+## 1.6.83 — GCC's __thread and transparent unions, the C library's places, own storage and closers, a C++ const object's non-const member by a typedef, a const member and in an instance
+
+**1.6.83: at the user's word "Do all not done and Next": probes of GCC's spellings beside 1.6.82's pragmas, and of C
+programs over POSIX's and glibc's library, found `__thread` a syntax error, a transparent union refused as no union, and
+more than seventy library functions whose results are no new memory taken for new memory by the check -- a search's
+place in its array, a tokenizer's in its string, a caller's buffer, the library's own records -- each plain local that
+took one `plain pointer not consumed`, and `closedir`, `pclose`, `dlclose` and `freelocale` no consumers, so each handle
+of a directory, a pipe, a shared object or a locale was refused though closed. Probes made for two of 1.6.75's and
+1.6.76's broken copies, which no fixture caught, found the branches they broke dead, and three faults of C++'s const
+objects beside them. Its 162 probe files, run again beside 1.6.90's chain: 129 give clang's first error over this step's
+tree, 138 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's master is 3.78.22 (8e5c335) still. Its chains
+are 1.6.87's and 1.6.90's, over trees that hold 1.6.75 to 1.6.87 and to 1.6.90.**
+
+1. GCC'S `__thread` (the reader 239; `ccl_specs//8`): C11's `_Thread_local`, at file scope, static and in a block.
+2. GCC'S TRANSPARENT UNION (the reader 239, the lowering 249; `ccl_layout_scan/1`, `ir_transparent_union/1`): a union
+   with the attribute after its brace, and a typedef of a union with it after its name -- glibc's `__SOCKADDR_ARG` under
+   `_GNU_SOURCE` --, takes an argument of any member's type as the union.
+3. THE C LIBRARY'S PLACES (the lowering 249; `ck_library_place/3`, `ck_lib_place_arg/3`, `ck_deref_place/2`): the table
+   of a result's argument, used by `ck_borrows_from/3`, `ck_static_value/1` and `ck_plain_value/3` where the first
+   argument's table alone stood: `basename`, `dirname`, `fgets`, `index`, `rindex`, `memmem`, `strcasestr`, `strfry`,
+   `memfrob` in the first; `bsearch`, `lfind`, `lsearch`, the `_r` time functions and `strerror_r` in the second; `gcvt`
+   in the third; `getcwd` and `realpath` new memory at a null buffer; `strtok`, `tmpnam`, `ctermid` and `cuserid` the
+   library's storage at a null; `strtok_r`, `wcstok` and `strsep` a place in what a pointer argument points to.
+4. THE LIBRARY'S OWN STORAGE (`ck_library_static/1`): `readdir`, the `getpw*` and `getgr*` records, the network lookups,
+   `inet_ntoa`, `strsignal`, `nl_langinfo`, `ttyname`, `dlerror`, `dlsym`, `tsearch`'s nodes, `__errno_location` and the
+   rest of item 4 of the rules.
+5. THE CLOSERS (`ck_lib_closer/1` in `ck_consumes/2` and `ck_args_/5`): `closedir`, `pclose`, `dlclose`, `freelocale`,
+   `iconv_close` and `endmntent` free what their openers gave, as `fclose` does.
+6. A C++ CONST OBJECT BY A TYPEDEF'S NAME (`cpp_type_const/1`, `cpp_const_this_refuse/3`): `using CS = const S; CS s{};
+   s.get()` took the non-const `get`; clang++'s `'CS' (aka 'const S')` in the words.
+7. A CONST DATA MEMBER IS CONST IN ANY OBJECT (`cpp_member_own_const_/3`): `t.m.get()` over `const S m;`, a class
+   template's and the library's `pair<const S, int>`'s `first` among them.
+8. AN INSTANCE'S CONST-THIS WORDS AT THE BODY'S LINE (`dr_site_word/1`): a function template's instance refused at no
+   line, its candidate's refusal kept without its place.
+9. TWO DEAD BRANCHES OUT: `cpp_fp_fold/2`'s second test of `double` and `float` beside `ccl_is_float/1`, which takes
+   `long double` (1.6.75's copy UA13), and the const test of the object's type beside `cpp_obj_const/2` in a member's
+   call (1.6.76's copy VA21): neither copy changed a probe of eight and fifteen forms over a tree with its break.
+
+MENDED AFTER CHAIN87. The broken copies of chain87 found three rules of this step that its judge held not. AE33's copy,
+which dropped the test of a typedef's own const, gave clang++'s words where the step's rule did not -- `const T c;
+c.f();` over `typedef S T;` was `'const S'`, clang++'s `'const T' (aka 'const S')` --: the rule is now the copy's, in
+this step's tree and every later one, and `constthis_consttd.cpp` and `constthis_tmplct.cpp` hold it, the second in a
+deduced template's instance. AE35's, the site word of a typedef's name in a deduced instance, which lost the body's
+line, is held by `constthis_tmplcs.cpp`. AE9's, the address form of an out-writer's place, `&save` naming `save`, is a
+test that no program reaches: the general form, a place through the pointer, leads the check to `save` as well (a record
+of Not done). The C++ gate's block of the const objects holds ten fixtures. The C++ gate of chain87 found one more: the
+copy's rule took a lambda's by-value capture, whose type is no const, `[c]() { c.bump(); }` over `Counter c`, for the
+typedef's words, `'Counter'`, where clang++ says `'const Counter'` (`lambda_method.cpp`): the clause takes a type that
+is const by its own const or by its typedef's, the step's case and the copy's beside it.
+
+THE FIXTURES. In `test/c/run/`, `libplaces.c` (glibc's: `libplaces.needs`), the places, the library's storage and the
+closers, and `gnuspell.c`, `__thread`, the transparent unions through C's socket calls over a UNIX socket pair, and the
+spellings beside them; in `test/c/safe/`, fourteen `lib_*.c`, what the rules refuse still; in `test/cpp/`,
+`closedir_twice.cpp`, `dlclose_twice.cpp` and seven `constthis_*.cpp`, each refused in clang++'s words; in
+`test/cpp/run/`, `libplacescpp.cpp`, the places and the closers in C++, and `constkept.cpp`, the const overloads that
+such objects choose. For 1.6.79's copies that its judge did not catch: `caserangescpp.cpp` (YA6), GNU's case ranges in
+C++ whose bounds the desugaring folds, `narrowfolds.cpp` (YA31), braced casts of a scalar type in constant expressions,
+and `test/c/safe/igoto_leak.c` (YA12), new memory that one road of a computed goto leaves. Each was seen against clang
+23 or clang++ 23 before it went in.
+
+THE RECORD OF NOT DONE. `THE C LIBRARY'S RESULTS, WHAT 1.6.83 LEAVES`: `iconv_open`'s failure value, `dirname`'s and
+`basename`'s ".", `strerror_r`'s text, the handles given through an out-parameter, and the C++ rules in the program's
+code alone.
+
+THE VERSIONS. The module 1.6.83, the reader 239 (the spellings and the union's marks in a kept unit), the lowering 249
+(the argument of a transparent union, the check's tables, the const objects' words).
+
+THE NETS. The flow gate over this step's tree GREEN (1361 s). 1.6.87's chain over its tree wt67, which holds 1.6.75 to
+1.6.87: the flow gate GREEN (640 s); the reader RED by 1 (173, 6 s), a fault of 1.6.85 (its entry), and GREEN over the
+mended tree (174, 6 s); the C++ gate RED by 6 (2106, 2589 s), one of this step's (above) and faults of 1.6.84 and 1.6.85
+(their entries); the driver GREEN (246, 487 s); the compile gate RED by 13 (504, 52 s), faults of 1.6.81 and 1.6.86
+(their entries); the library read GREEN (24, 285 s); the ccllib gate GREEN (625, 1812 s). Each fault was mended in the
+tree of the step that made it and in every later one. 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90:
+the flow gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028
+s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s), the driver
+GREEN (258, 560 s; over the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read GREEN (24,
+384 s), the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 35 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's fixtures and checks: 32 caught in 1.6.87's chain and the control AE0 missing nothing; AE33 and AE35 caught after
+the mends above; AE9 not caught -- a test that no program reaches (above). Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

@@ -1223,7 +1223,7 @@ cpp_call(Ctx, member(X0, M), As, E) :- !,
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64): it was `no_member(g, O)'
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_tmpl_misfit(C, M, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER TEMPLATE THAT AN ARGUMENT MISFITS (1.6.66): it was `no_member(g, A)'
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
-        ( XT \== unknown, cpp_class_of_type(XT, XC0), ( cpp_obj_const(X, const) -> true ; XT = base(XQ, _), memberchk(const, XQ) ), cpp_class_method(XC0, M, _, _, _, _) -> cpp_const_this_refuse(M, XC0)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
+        ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, _, _, _, _) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
         ; cpp_scalar_object(XT) -> cpp_no_member(M, XT)                       % ... and a SCALAR has no member at all (0.127): `decltype(c.size(), 0)' over an int held, and the lowering refused the body
         ; cpp_callee_count_wrong(member(X, M), As, W) -> cpp_refuse_prog(W)               % ... and one called with another count of arguments than its type's (0.302)
@@ -2380,6 +2380,10 @@ cpp_scalar_arrow(X, XT) :- ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, 
 %% statement's line
 cpp_const_this_refuse(M, C) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse_stmt(const_this(M, C)).
 cpp_const_this_refuse(M, C) :- cpp_refuse(0, non_const_member_on_const(M, C)).
+%% ... THE OBJECT'S TYPE BY ITS TYPEDEF'S NAME, AND WHAT IT NAMES (1.6.83): `has type 'CS' (aka 'const S')'
+cpp_const_this_refuse(M, _, T) :- nb_getval('$cpp_in_lib', no), T = base(Q, [typedef(_)]), ( memberchk(const, Q) -> true ; cpp_type_const(T) ),   % a const of its own beside the name kept, `const T' (aka 'const S') (1.6.83, mended after chain87: it was 'const S'); a type that is no const, a lambda's capture's, is the object's own words (mended after chain87's C++ gate: lambda_method.cpp)
+    catch(ir_type_aka(T, A), _, fail), atom(A), \+ sub_atom(A, _, _, _, '.'), !, cpp_refuse_stmt(const_this_as(M, A)).
+cpp_const_this_refuse(M, C, _) :- cpp_const_this_refuse(M, C).
 %% AN ARRAY ASSIGNED (1.6.76): clang++'s `array type 'int[2]' is not assignable', the lowering's ir_arr_target/2, in the
 %% program's code; the desugaring had made it a copy of the right operand's elements, or of a scalar
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_type_text(T, A), atom(A), !, cpp_refuse_stmt(arr_assign(A)).

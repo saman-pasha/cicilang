@@ -821,7 +821,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, elem_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0]), !.
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, elem_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0, const_this/2, const_this_as/2]), !.   % a const object's non-const member at its line in a function template's instance (1.6.83)
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -881,6 +881,7 @@ dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of ty
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).
 dr_value_text(delete_nonptr(A), ['cannot delete expression of type ''', A, '''']).   % a delete of what is no pointer (1.6.76)
 dr_value_text(const_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''const ', S, ''', but function is not marked const']) :- dr_class_spelled(C, S).   % a non-const member on a const object (1.6.76)
+dr_value_text(const_this_as(M, A), ['''this'' argument to member function ''', M, ''' has type ''', A, ''', but function is not marked const']).   % ... by its typedef's name (1.6.83)
 dr_value_text(abstract_var(C), ['variable type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % an object of an abstract class (1.6.76)
 dr_value_text(abstract_array(C), ['array of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(abstract_field(C), ['field type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).

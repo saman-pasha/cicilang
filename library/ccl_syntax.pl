@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(238).   % 238 (1.6.82): GCC's #pragma pack's marks after a struct's key (ccl_pack_pass/2), the struct's pack(N) marker, C23's attributes on a statement
+ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
+%% ccl_reader_version(238).   % 238 (1.6.82): GCC's #pragma pack's marks after a struct's key (ccl_pack_pass/2), the struct's pack(N) marker, C23's attributes on a statement
 %% ccl_reader_version(237).   % 237 (1.6.80): a for's step that names its condition variable stands at the end of the body's block, behind a label (ccl_cont_goto/3)
 %% ccl_reader_version(236).   % 236 (1.6.79): GNU's case range, `case A ... B:', read as case(L, gnu_range(A, B), S); a label's address, `&&L', label_addr(Line, L), and `goto *E;', igoto(Line, E)
 %% ccl_reader_version(235).   % 235 (1.6.78): a while's condition declaration made and tested in each pass, and its name declared again in the body's own block refused (ccl_cond_redef/2). 234 (1.6.77): a function declared again with another type, `conflicting types for 'f'' (ccl_redef_fn_check/6). 233 (1.6.74): a file-scope item's and a class member's calls noted at their first line, a do's condition at its own (ccl_item_line_at/1, ccl_do_line_note/2), a dependent base brings no names and an unscoped enumeration's enumerators are a class's (ccl_dep_base/1, ccl_scan_enum/3), a later member's type read from its declaration's tokens (ccl_cls_late_type/3), a namespace's function by its argument's namespace (ccl_adl_named/2)
@@ -1637,7 +1638,7 @@ ccl_ctext_put(Name, Paste, Q, Hs, Codes, Used) :-
     ;   ( V = type(_) ; V = expr(_) ; V = stmt(_) ; V = unread(_) ) -> atomic_list_concat([ccl_hole_, Q, '_', Name], H), atom_codes(H, Codes), Used = [H-V]
     ;   atomic_list_concat(['C text: the hole @', Name, ' is bound to none of type(T), expr(E), stmt(S), name(A), unread(Tokens)'], M3), ccl_ctext_error(M3) ).
 %% the globals of the item that the reader reads now, which a read inside it changes
-ccl_ctext_keys(['$ccl_item', '$ccl_vec', '$ccl_envlog', '$ccl_envlog_n', '$ccl_packed', '$ccl_packn', '$ccl_galign', '$ccl_abitag', '$ccl_far',
+ccl_ctext_keys(['$ccl_item', '$ccl_vec', '$ccl_envlog', '$ccl_envlog_n', '$ccl_packed', '$ccl_packn', '$ccl_transparent', '$ccl_galign', '$ccl_abitag', '$ccl_far',
     '$ccl_targ', '$ccl_hidden', '$ccl_hidden_lead', '$ccl_class', '$ccl_nx', '$ccl_nxc', '$ccl_alias_rhs', '$ccl_tt_pending',
     '$ccl_tt_frames', '$ccl_vhead', '$ccl_tmpl_depth', '$ccl_ptreq', '$ccl_nua', '$ccl_asm']).
 ccl_ctext_save([], []).
@@ -2423,6 +2424,7 @@ ccl_specs(Env, Sc, St0, Q0, [], St, Q, S, T0, T) :- T0 = [tok(id, V, _)|_], \+ c
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> ccl_cpp, ccl_kw(auto), !, ccl_specs(Env, Sc, St0, Q0, [auto], St, Q, S).   % C++: auto is a type to deduce (C's storage class it is not)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_cpp, ccl_kw(constexpr), !, ccl_specs(Env, Sc, St0, [const, constexpr|Q0], S0, St, Q, S).   % ... AND THE MARKER beside the const (0.95): a FUNCTION's constexpr is no const on its result, and the declarator's fold (ccl_constexpr_fold) takes the const back where the declarator makes a function   % IN C++ TOO (0.79; BEFORE the qualifier clause below, which would take the word): a constexpr OBJECT is a const one; read as a qualifier of its own, `inline constexpr piecewise_construct_t piecewise_construct' carried `constexpr' in its TYPE, and `is_same<__remove_const_ref_t<decltype(piecewise_construct)>, piecewise_construct_t>' was false -- libc++'s key extraction for a map's piecewise emplace fell to its fallback
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw('_Thread_local'), !, ccl_specs(Env, Sc, St0, [thread_local|Q0], S0, St, Q, S).          % C11's spelling
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('__thread'), !, ccl_specs(Env, Sc, St0, [thread_local|Q0], S0, St, Q, S).               % ... and GCC's (1.6.83), which was a syntax error
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_cpp, ccl_kw(thread_local), !, ccl_specs(Env, Sc, St0, [thread_local|Q0], S0, St, Q, S).   % C++11's
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw(auto), !, ccl_specs(Env, Sc, [auto|St0], Q0, S0, St, Q, S).   % C's storage word (C, or after a type in C++); the other storage words take the one look (ccl_spec_fast/2)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw('_Atomic'), ccl_p('('), ccl_type_name(Env, T), ccl_p(')'), !,   % C11's `_Atomic(T)' (6.7.2.4): the type's specifiers under the qualifier (0.99; <stdatomic.h>'s typedefs are written so)
@@ -2460,7 +2462,7 @@ ccl_specs_done_(p, V, _, _) :- !, V \== '::', V \== '['.
 ccl_specs_done_(id, V, L, S0) :- !, S0 \== [], \+ ccl_spec_word(V), ccl_far(L).
 ccl_specs_done_(kw, V, L, S0) :- !, S0 \== [], \+ ccl_spec_kw(V), ccl_far(L).
 ccl_specs_done_(_, _, _, _).                                                                     % a literal, a directive: no specifier
-ccl_spec_word(V) :- ( memberchk(V, [own, bool, constexpr, thread_local, '_BitInt', '_Alignas', alignas]) -> true ; ccl_typeof_word(V) -> true ; ccl_gnu_word(V, _) -> true ; ccl_attr_word(V) ).
+ccl_spec_word(V) :- ( memberchk(V, [own, bool, constexpr, thread_local, '__thread', '_BitInt', '_Alignas', alignas]) -> true ; ccl_typeof_word(V) -> true ; ccl_gnu_word(V, _) -> true ; ccl_attr_word(V) ).
 ccl_spec_kw(V) :- ( ccl_storage(V) -> true ; ccl_qualifier(V) -> true ; ccl_basic_type(V) -> true ; memberchk(V, [constexpr, '_Thread_local', thread_local, '_Atomic', struct, union, class, enum, alignas]) ).
 %% A QUALIFIED NAME OF ONE IDENTIFIER (0.187): an identifier that neither `<' nor `::' follows is the whole name, an
 %% atom, which is no compound name and no concept before `auto'; the two clauses that read a name only to test it
@@ -3053,7 +3055,7 @@ ccl_cast_type(Env, T) --> ccl_type_name(Env, T).
 ccl_cast_type(Env, T) --> ccl_cpp_unknown_type(type, N), ccl_abstract_or_declarator(Env, base([], [typedef(N)]), Name, T), { Name == anon }.
 %% the GNU words that are never a type name; other __names (__builtin_va_list,
 %% __int128, __darwin_size_t) are typedefs and types like any other
-ccl_gnu_word(W) :- memberchk(W, ['__attribute__', '__attribute', '__extension__', '__inline__', '__inline',
+ccl_gnu_word(W) :- memberchk(W, ['__attribute__', '__attribute', '__extension__', '__inline__', '__inline', '__thread',
     '__restrict', '__restrict__', '__volatile__', '__const', '__asm', '__asm__', '__typeof__', '__typeof',
     '_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable', '__null_unspecified',
     '__real__', '__imag__']).   % GNU's component operators: `__real__ z = 5.0' is a statement, never `name x' (0.101)
@@ -3230,6 +3232,7 @@ ccl_layout_scan([tok(p, ')', _)|_]) :- !.
 ccl_layout_scan([tok(p, ',', _)|R]) :- !, ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_packed', yes), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
+ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, nb_setval('$ccl_galign', E), ccl_layout_scan(R1).
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_aligned_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_galign', int(16)), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_abi_tag_word(W), phrase(ccl_abi_tags(Ts), R, [tok(p, ')', _)|R1]), !, ccl_abi_tag_note(Ts), ccl_layout_scan(R1).
@@ -3328,7 +3331,7 @@ ccl_abi_tag_word('__abi_tag__').
 ccl_abi_tags([T|Ts]) --> [tok(str, Cs, _)], !, { atom_codes(T, Cs) }, ( ccl_p(',') -> ccl_abi_tags(Ts) ; { Ts = [] } ).
 ccl_abi_tags([]) --> [].
 ccl_abi_tag_note(Ts) :- ( nb_current('$ccl_abitag', T0), is_list(T0) -> true ; T0 = [] ), append(T0, Ts, T1), nb_setval('$ccl_abitag', T1).
-ccl_layout_clear :- nb_setval('$ccl_packed', no), nb_setval('$ccl_galign', none), nb_setval('$ccl_abitag', []), nb_setval('$ccl_packn', none).
+ccl_layout_clear :- nb_setval('$ccl_packed', no), nb_setval('$ccl_galign', none), nb_setval('$ccl_abitag', []), nb_setval('$ccl_packn', none), nb_setval('$ccl_transparent', no).
 %% AN ATTRIBUTE BEFORE A STRUCT'S, A UNION'S OR AN ENUM'S KEY IS THE DECLARATION'S, NOT THE TYPE'S (0.203; clang: `attribute ignored,
 %% place it after "struct"'): the note is set aside at the key and put back after the specifier, for the declarators -- a member's
 %% `__attribute__((packed)) struct I { ... } m;' is a packed member of a struct I of its natural layout. It packed the struct
@@ -3339,12 +3342,14 @@ ccl_layout_put(note(P, G, T, R)) :- nb_setval('$ccl_packed', P), nb_setval('$ccl
 ccl_layout_grab(A0, Ms) :- ( A0 = align(E) -> M0 = [align_as(E)] ; M0 = [] ),
     ( nb_current('$ccl_galign', E1), E1 \== none -> M1 = [align_as(E1)|M0] ; M1 = M0 ),
     ( nb_current('$ccl_abitag', T1), T1 = [_|_] -> sort(T1, Ts), M2 = [abi_tag(Ts)|M1] ; M2 = M1 ),   % its ABI tags (0.236)
-    ( nb_current('$ccl_packed', yes) -> Ms = [packed(1)|M2] ; nb_current('$ccl_packn', K), integer(K) -> Ms = [pack(K)|M2] ; Ms = M2 ), ccl_layout_clear.   % ... and #pragma pack's cap (1.6.82)
+    ( nb_current('$ccl_packed', yes) -> M3 = [packed(1)|M2] ; nb_current('$ccl_packn', K), integer(K) -> M3 = [pack(K)|M2] ; M3 = M2 ),   % ... and #pragma pack's cap (1.6.82)
+    ( nb_current('$ccl_transparent', yes) -> Ms = [transparent|M3] ; Ms = M3 ), ccl_layout_clear.   % ... and GCC's transparent_union after a union's brace (1.6.83)
 %% a member's: `packed' and `aligned(E)' on its type, where its alignment is read (through an array to its element)
 ccl_layout_take(T0, T) :- ( nb_current('$ccl_packed', yes) -> ccl_add_layout_q(packed, T0, T1) ; T1 = T0 ),
     ( nb_current('$ccl_galign', E), E \== none -> ccl_add_layout_q(aligned(E), T1, T) ; T = T1 ), ccl_layout_clear.
 %% a variable's and a typedef's: `aligned(E)' (`packed' means nothing there, and a function's alignment is its code's)
-ccl_galign_take(T0, T) :- ( nb_current('$ccl_galign', E), E \== none, T0 \= fn(_, _, _) -> ccl_add_layout_q(aligned(E), T0, T) ; T = T0 ), ccl_layout_clear.
+ccl_galign_take(T0, T) :- ( nb_current('$ccl_galign', E), E \== none, T0 \= fn(_, _, _) -> ccl_add_layout_q(aligned(E), T0, T1) ; T1 = T0 ),
+    ( nb_current('$ccl_transparent', yes), T1 = base(_, [union(_, _)]) -> ccl_add_layout_q(transparent_union, T1, T) ; T = T1 ), ccl_layout_clear.   % GCC's transparent_union after a typedef's name, glibc's __SOCKADDR_ARG (1.6.83)
 %% A TYPEDEF'S OWN `aligned' IS THE ALIGNMENT OF THE TYPE IT NAMES (GCC's manual: on a typedef it may decrease the alignment as well as
 %% increase it; clang lays it so): the qualifier `taligned(E)', which replaces the natural alignment, where an object's and a member's
 %% `aligned(E)' only raises it, and which a packed struct's member does not keep -- `typedef int I2 __attribute__((aligned(2)))' is aligned

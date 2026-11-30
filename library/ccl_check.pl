@@ -793,7 +793,8 @@ ck_static_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_value(
 ck_static_value(cond(_, A, B)) :- !, ck_static_value(A), ck_static_value(B).
 ck_static_value(comma(_, B)) :- !, ck_static_value(B).
 ck_static_value(call(id(F), _)) :- atom(F), ck_library_static(F), !.   % the C library's own static storage, and a source-location builtin's literal (0.201, ck_library_static/1)
-ck_static_value(call(id(F), [A|_])) :- atom(F), ck_library_borrow(F), !, ck_static_value(A).   % a place in its first argument's object (0.206, ck_library_borrow/1): static where that is
+ck_static_value(call(id(F), As)) :- atom(F), ck_lib_place_arg(F, I, static), ccl_nth(I, As, A), ck_null(A), !.   % the library's own storage where that argument is null (1.6.83, ck_lib_place_arg/3): `strtok(NULL, d)', `tmpnam(NULL)'
+ck_static_value(call(id(F), As)) :- atom(F), ck_library_place(F, As, A), !, ck_static_value(A).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3): static where that is
 ck_static_value(call(id(F), _)) :- atom(F), nb_current('$ck_static_fns', Fs), Fs \== [], memberchk(F, Fs), !.
 ck_static_value(call(id(F), As)) :- ccl_lang(cpp), atom(F), cpp_library_function(F),   % A POINTER TO CONST THAT A C++ LIBRARY FUNCTION RETURNS FROM NO POINTER ARGUMENT is the library's storage (0.138): libc++'s `locate_zone' answers a zone of the database it keeps for the whole run; a pointer to const cannot be freed, and what the function does is the library's discipline (its functions are not checked)
     catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
@@ -827,7 +828,17 @@ ck_array_typed(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl
 %% keeps for the whole run, which a later call may overwrite and the program never frees, as a string literal is; and
 %% clang's `__builtin_FILE()', `__builtin_FILE_NAME()' and `__builtin_FUNCTION()' answer a literal (the lowering's
 %% ir_call/4). Each was fresh memory to the check, `plain pointer not consumed'. `cwrap.c', `srcbuiltins.c'.
-ck_library_static(F) :- memberchk(F, [getenv, setlocale, localeconv, strerror, asctime, ctime, gmtime, localtime, '__builtin_FILE', '__builtin_FILE_NAME', '__builtin_FUNCTION']).
+ck_library_static(F) :- memberchk(F, [getenv, setlocale, localeconv, strerror, asctime, ctime, gmtime, localtime, '__builtin_FILE', '__builtin_FILE_NAME', '__builtin_FUNCTION']), !.
+%% ... AND POSIX'S AND GLIBC'S FUNCTIONS THAT ANSWER THEIR OWN STORAGE (1.6.83; POSIX's readdir, getpwuid, getgrgid, inet_ntoa,
+%% strsignal, nl_langinfo, ttyname, gethostbyname, dlerror, dlsym, getlogin, gai_strerror, tsearch and kin; glibc's
+%% `__errno_location', `sigdescr_np', `strerrorname_np' and kin): an entry the library keeps -- a directory's record until
+%% the next readdir, a node of the tree that tsearch builds, errno's thread's slot, a symbol's address -- which the
+%% program never frees. Each was new memory to the check, and the plain local that took it `plain pointer not consumed'
+ck_library_static(F) :- memberchk(F, [readdir, readdir64, getpwuid, getpwnam, getpwent, getgrgid, getgrnam, getgrent, getlogin, inet_ntoa, strsignal,
+    nl_langinfo, nl_langinfo_l, ttyname, gethostbyname, gethostbyname2, gethostbyaddr, gethostent, getservbyname, getservbyport, getservent,
+    getprotobyname, getprotobynumber, getprotoent, getnetbyname, getnetbyaddr, getnetent, dlerror, dlsym, dlvsym, gai_strerror, hstrerror,
+    strerror_l, sigdescr_np, sigabbrev_np, strerrorname_np, strerrordesc_np, l64a, ecvt, fcvt, secure_getenv, tsearch, tfind, tdelete,
+    '__errno_location', getmntent, ptsname, crypt, getusershell, getpass, ether_ntoa]).
 %% A FUNCTION OF THE PROGRAM WHOSE EVERY RETURN IS STATIC STORAGE ANSWERS NO NEW MEMORY (0.294): a pointer into a static
 %% table (`return table + i', `return &table[i]'), a string literal, a global's or a static local's address, a pointer
 %% that a global's plain slot holds, a null, a conditional of two such, or a call of another such function. Its call was
@@ -1362,7 +1373,7 @@ ck_borrows_from(call(id(F), Args), St, P) :- ccl_lang(cpp), atom(F), cpp_library
 %% The deleter's pointer was fresh memory, `plain pointer not consumed', and a returned `std::ref' of a local compiled
 ck_borrows_from(call(id(F), Args), St, P) :- ccl_lang(cpp), atom(F), cpp_library_function(F), catch(ccl_declared(F, fn(_, Ps, _)), _, fail),
     ck_ref_object(Args, Ps, E), ck_path_root(E, R), \+ ( catch(ccl_type_of(E, ET), _, fail), ET \== unknown, ( ck_carries_type(ET) ; ck_value_like(ET) ) ), !, ck_borrow_of(R, St, P).
-ck_borrows_from(call(id(F), [A|_]), St, P) :- atom(F), ck_library_borrow(F), !, ck_borrows_from(A, St, P).   % a place in its first argument's object (0.206, ck_library_borrow/1)
+ck_borrows_from(call(id(F), As), St, P) :- atom(F), ck_library_place(F, As, A), !, ck_borrows_from(A, St, P).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3)
 ck_borrows_from(call(F, Args), St, P) :- ck_callee_sig(F, fn(R, _, _)), \+ ck_own_type(R), ck_call_tie(call(F, Args), St, P0), !, ck_tied_own(call(F, Args), St, P0, P).
 %% A STATEMENT EXPRESSION OF DECLARATIONS ALONE, THEN ITS VALUE, GIVES THAT VALUE WITH EACH LOCAL'S INITIALIZER IN ITS PLACE
 %% (1.6.22): nothing in the block changes a local after its declaration, so `({ const char *t = pick(1); t ? t : "none"; })'
@@ -1408,7 +1419,35 @@ ck_library_borrow(F) :- memberchk(F, ['__builtin_assume_aligned', '__builtin_ali
 ck_library_borrow(F) :- atom_concat('__builtin_', G, F), !, ck_library_borrow(G).
 ck_library_borrow(F) :- memberchk(F, [memcpy, memmove, memset, memccpy, memchr, strcpy, strncpy, strcat, strncat, strchr, strrchr, strpbrk, strstr,
     wmemcpy, wmemmove, wmemset, wmemchr, wcscpy, wcsncpy, wcscat, wcsncat, wcschr, wcsrchr, wcspbrk, wcsstr,
-    stpcpy, stpncpy, wcpcpy, wcpncpy, mempcpy, wmempcpy, memrchr, rawmemchr, strchrnul]).
+    stpcpy, stpncpy, wcpcpy, wcpncpy, mempcpy, wmempcpy, memrchr, rawmemchr, strchrnul]), !.
+%% ... AND THE OTHER SEARCHES AND EDITS IN PLACE THAT ANSWER A PLACE IN THEIR FIRST ARGUMENT (1.6.83): POSIX's `basename' and
+%% `dirname' (the last component, or the path cut short in place), `fgets' (its buffer, or null), BSD's `index' and
+%% `rindex', glibc's `memmem', `strcasestr', `strfry' and `memfrob'. Each was new memory to the check, `plain pointer not
+%% consumed'
+ck_library_borrow(F) :- memberchk(F, [basename, dirname, '__xpg_basename', fgets, fgets_unlocked, fgetws, index, rindex, memmem, strcasestr, strfry, memfrob]).
+%% A C LIBRARY CALL'S POINTER RESULT IS A PLACE IN THE OBJECT OF THE ARGUMENT THAT THIS NAMES (1.6.83), or fails where it
+%% is none: the first argument's for ck_library_borrow/1's functions, as before; the second's for `bsearch', `lfind' and
+%% `lsearch' (the array searched) and for `gmtime_r', `localtime_r', `asctime_r', `ctime_r' and GNU's `strerror_r' (the
+%% caller's buffer, or the library's text for strerror_r, a borrow either way), the third's for `gcvt'; `realpath' and
+%% `getcwd' answer their buffer, or new memory where it is null; `strtok', `tmpnam', `ctermid' and `cuserid' their
+%% first argument, or the library's storage where it is null (ck_static_value/1); `strtok_r' and `wcstok' their first
+%% argument, or where it is null a place in what their save pointer points into; `strsep' a place in what its first
+%% argument points to. Each was new memory to the check: `int *f = bsearch(&key, keys, 5, sizeof(int), cmp);' and
+%% `char *t = strtok_r(s, ",", &save);' were `plain pointer not consumed'
+ck_library_place(F, [A|_], A) :- ck_library_borrow(F), !.
+ck_library_place(strsep, [D|_], A) :- !, ck_deref_place(D, A).
+ck_library_place(F, As, A) :- ck_lib_place_arg(F, I, N), ccl_nth(I, As, A0), !, ( \+ ck_null(A0) -> A = A0 ; N = deref(J), ccl_nth(J, As, D), ck_deref_place(D, A) ).
+%% the argument that holds the place, and what a null there gives: new memory (fresh), no memory -- the library's storage,
+%% or a null result where the array searched is null (static) --, or a place in what another argument points to (deref(J))
+ck_lib_place_arg(F, 2, static) :- memberchk(F, [bsearch, lfind, lsearch, gmtime_r, localtime_r, gmtime64_r, localtime64_r, asctime_r, ctime_r, strerror_r]), !.
+ck_lib_place_arg(gcvt, 3, static) :- !.
+ck_lib_place_arg(realpath, 2, fresh) :- !.
+ck_lib_place_arg(getcwd, 1, fresh) :- !.
+ck_lib_place_arg(F, 1, static) :- memberchk(F, [strtok, tmpnam, ctermid, cuserid]), !.
+ck_lib_place_arg(F, 1, deref(3)) :- memberchk(F, [strtok_r, '__strtok_r', wcstok]).
+%% the object that a pointer argument points to: `&save' names save itself
+ck_deref_place(addr(E), E) :- !.
+ck_deref_place(D, deref(D)).
 ck_ref_object([A|_], [param(T, _)|_], A) :- catch(ccl_resolve_type(T, ref(_, _)), _, fail), !.
 ck_ref_object([_|As], [_|Ps], E) :- ck_ref_object(As, Ps, E).
 ck_borrow_of(R, St, P) :- ck_state(St, R, S), !, ( ck_borrow_source(R, S, P) -> true ; P = R ).
@@ -2218,7 +2257,7 @@ ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
 ck_plain_value(St, ccast(_, _, E), How) :- ck_plain_value(St, E, How).
-ck_plain_value(St, call(id(F), [A|_]), How) :- atom(F), ck_library_borrow(F), ck_plain_value(St, A, How).   % a place in its first argument's object, as plain as that argument (1.6.81)
+ck_plain_value(St, call(id(F), As), How) :- atom(F), ck_library_place(F, As, A), ck_plain_value(St, A, How).   % a place in an argument's object, as plain as that argument (1.6.81, 1.6.83)
 %% AN INTEGER PLUS A POINTER IS THE POINTER MOVED (C17 6.5.6/8; 1.6.80): `p = 2 + p' was `plain pointer not consumed', the rules taking
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
@@ -3270,7 +3309,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
     ( ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK) -> ck_fail(own_array_by_value, AK, call(Callee, [A|As])) ; true ),
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
     (   ck_consumes(Callee, I)
-    ->  ( Callee = id(F), ( memberchk(F, [free, fclose]) ; ck_lib_deallocate(F, _) ) -> How = free ; How = move ),
+    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ) -> How = free ; How = move ),
         ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ),
         ck_strip_move(A, A1),
         (   ck_owner_path(St0, A1, K)
@@ -3331,11 +3370,15 @@ ck_this_handed_unset(A, Callee, I, St, F) :- ck_arg_base(A, K), atom(K), ( K == 
     catch(ccl_declared(this, TT), _, fail), ck_this_marker(TT, fresh),
     ck_own_under(St, K, Fs), member(F, Fs), ck_state(St, F, unset), !.
 ck_consumes(id(free), 1) :- !.
-ck_consumes(id(fclose), 1) :- !.
+ck_consumes(id(F), 1) :- atom(F), ck_lib_closer(F), !.   % fclose, and the other closers (1.6.83, ck_lib_closer/1)
 ck_consumes(id(realloc), 1) :- !.                                    % the old block goes; the result is the new owner
 ck_consumes(id(F), I) :- ccl_lang(cpp), ck_lib_deallocate(F, J), !, I == J.   % an allocator's block given back (0.238)
 ck_consumes(id(F), I) :- ccl_declared(F, T), ck_fn_params(T, Ps), ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
+%% A C LIBRARY FUNCTION THAT CLOSES WHAT ITS FIRST ARGUMENT HOLDS FREES IT (C17 7.21.5.1; POSIX's closedir, pclose, dlclose,
+%% freelocale and iconv_close; 1.6.83): `fclose' alone did, and `DIR *d = opendir("."); ... closedir(d);' was `plain
+%% pointer not consumed: 'd'', as was each handle that dlopen, popen, newlocale and iconv_open answer and its closer took
+ck_lib_closer(F) :- memberchk(F, [fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent]).
 %% ---- THE DEFER RULE (0.237; the owner's decision, from 0.221's record) -----------------------------------------------
 %% In C++ an owner live where a call that may throw is made, outside every `try' of its function, is freed by a defer
 %% that the unwinding runs, or the program is refused, `owner_across_throw': the unwinding leaves the function through

@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(248).   % 248 (1.6.82): GCC's #pragma pack's layout (ccl_member_align/4, a bitfield's test against its type's size), C++'s -fsyntax-only through the lowering
+ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
+%% ccl_lowering_version(248).   % 248 (1.6.82): GCC's #pragma pack's layout (ccl_member_align/4, a bitfield's test against its type's size), C++'s -fsyntax-only through the lowering
 %% ccl_lowering_version(247).   % 247 (1.6.81): clang's builtins of hints, sizes, bits, overflow, carries, floating classes, quiet comparisons, alignment and elementwise math, and their count's and operands' words (ccl_builtin_count/4)
 %% ccl_lowering_version(246).   % 246 (1.6.80): a static table of the differences of labels' addresses (ir_gconst/3), a member operator's parameter for nullptr
 %% ccl_lowering_version(245).   % 245 (1.6.79): GNU's case range lowered, its overlaps refused in clang's words (ir_case_ranges/2); a label's address and a computed goto (ir_addr_labels/1)
@@ -4574,6 +4575,7 @@ ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ir_param_abi(PT0, PT, A
 ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- !,
     ir_param_abi(PT0, PT, Abi, R0, R1), ir_expr(A, V0, T0, L0), ir_void_check(passing, T0, PT),
     (   ( Abi == scalar ; ir_bitint_type(PT) ) -> ir_type(PT, PL), ir_int_ptr_check(passing, A, T0, PT), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
+    ;   ir_transparent_union(PT), ir_type(PT, PL), L0 \== PL -> ir_tmp(PL, Tmp), ir_ins(['store ', L0, ' ', V0, ', ptr ', Tmp]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', Tmp])   % GCC'S TRANSPARENT UNION (1.6.83): an argument of a member's type is the union of it, passed as the first member, as its bytes lie
     ;   ir_ref_value_type(T0, RV) -> ir_type(PT, PL), ir_convert(V0, RV, L0, PT, PL, V)   % A REFERENCE HANDED TO A BY-VALUE AGGREGATE PARAMETER IS READ THROUGH (0.112): its value is the address, and `std::invoke' of a generic lambda forwards `_Args &&' to an `auto' parameter -- stored as the struct, LLVM refused `store %struct.monostate ptr'
     ;   ir_type(PT, PL), ir_record_mismatch(L0, PL) -> ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text
     ;   V = V0 ),
@@ -4585,6 +4587,8 @@ ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- !,
 ir_args_([A|As], [], R0, Parts, []) :-
     ir_expr(A, V0, T0), ir_void_vararg(A, T0), ir_promote_arg(V0, T0, V, T), ir_abi(T, Abi0), ir_regs_take(R0, T, Abi0, Abi, R1),
     ir_arg_parts(Abi, T, V, P1, _), ir_args_(As, [], R1, P2, _), append(P1, P2, Parts).
+%% a parameter of GCC's transparent union (1.6.83): the union's own `transparent' marker, or its typedef's qualifier
+ir_transparent_union(T) :- catch(ccl_resolve_type(T, R), _, fail), R = base(Q, [union(_, Ms)]), ( memberchk(transparent_union, Q) ; is_list(Ms), memberchk(transparent, Ms) ), !.
 ir_arg_parts(scalar, T, V, [Part], [AL]) :- ir_type(T, LL), ir_scalar_abi_ll(T, AL), ir_to_abi(LL, AL, V, VA), ir_ext(T, AL, E), ir_ext_param(E, AL, ALA), atomic_list_concat([ALA, ' ', VA], Part).
 ir_arg_parts(direct(Pcs), T, V, Parts, LLs) :- ir_type(T, LL), ir_cover_ll(T, LL, Pcs, TL), ir_tmp(TL, Tmp), ir_ins(['store ', LL, ' ', V, ', ptr ', Tmp]), ir_piece_loads(Pcs, Tmp, Parts, LLs).
 ir_arg_parts(memory(LL, A), T, V, [Part], [ptr]) :- ( ir_type(T, VL) -> true ; VL = LL ), ir_tmp(LL, Tmp), ir_ins(['store ', VL, ' ', V, ', ptr ', Tmp]),   % the value's own type: a _BitInt past 128 bits is `byval' of its storage's bytes (1.6.57)

@@ -2650,9 +2650,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read and dropped, bare or with
   an argument list (`ccl_gnu_attr`). Why: glibc's `__nonnull(params)` arrives as `_Nonnull ( ( 1 ) )`; read bare, it
   stopped `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87)
-- `__signed`, `__const`, `__volatile`, `__restrict`, `__inline` and their `__x__` forms ARE the words. A fact per
+- `__signed`, `__const`, `__volatile`, `__restrict`, `__inline` and their `__x__` forms ARE the words, and GCC's
+  `__thread` is C11's `_Thread_local` (1.6.83; `ccl_specs//8`: `__thread int tv = 5;`, `static __thread int n;` and a
+  block's `static __thread int local` were a syntax error, where clang builds each as thread-local storage). A fact per
   spelling (`ccl_gnu_word/2`) and one rule (`ccl_gnu_spec`) route each as a type, a qualifier or a storage word. The
   grammar reads them, not the lexers. (0.71)
+- GCC'S TRANSPARENT UNION (1.6.83; GCC's manual, Common Type Attributes, which clang reads; `ccl_layout_scan/1`,
+  `ccl_layout_grab/2`, `ir_transparent_union/1` in `ir_args_/5`): `union TU { int *ip; long *lp; }
+  __attribute__((transparent_union));` and a typedef of a union with the attribute after its name -- glibc's
+  `__SOCKADDR_ARG` and `__CONST_SOCKADDR_ARG` under `_GNU_SOURCE` -- take, as a parameter, an argument of any member's
+  type, passed as the union is, its first member's way: the union carries the marker `transparent` among its members, a
+  typedef the qualifier `transparent_union`. `take(&x)` over `int x` and `take(&y)` over `long y` were refused as no
+  union, and `bind(fd, (struct sockaddr *)&a, sizeof a)` under `_GNU_SOURCE` too. `gnuspell.c`. (1.6.83)
 - `_BitInt(N)` is the specifier `bitint(N)` in C and C++, half a rank below the standard type of its width
   (`ccl_bitint_rank`), never promoted (`ccl_promote`; C23 6.3.1.1/2). (0.93)
 - The usual arithmetic conversions answer an unqualified value (`ccl_usual/3` over `ccl_usual_/3`): an operand's
@@ -13094,9 +13103,14 @@ in the first topic (The ccllib gate).
 - An owner is a pointer qualified `own`. C's grammar puts the qualifier on the pointee (`own char *p` is `ptr([],
   base([own], [char]))`), so `ck_own_type/1` looks in both places. `move(E)` is a node. (M3)
 - An owner is linear: every path consumes it exactly once. `free`, `fclose` and `realloc` consume their first argument
-  (`ck_consumes/2`). So does a callee whose i-th parameter is `own`, named or read off a function pointer's type as
-  `params(Ps)` (`ck_fn_params/2`). `move(p)`, `return p` and a `defer` that frees `p` consume it too. A consumed owner
-  may own again by assignment. `test/c/run/owners.c`, `own_struct.c`. (M3)
+  (`ck_consumes/2`), and so do POSIX's `closedir`, `pclose`, `dlclose`, `freelocale` and `iconv_close` and glibc's
+  `endmntent`, each a free of what its opener gave (1.6.83, `ck_lib_closer/1`): `DIR *d = opendir("."); ...
+  closedir(d);` was `plain pointer not consumed: 'd'`, and so was each handle that `dlopen`, `popen`, `newlocale` and
+  `iconv_open` answer; a second close is `use after free` (`lib_closed_twice.c`, `lib_dlclose_twice.c`,
+  `lib_closed_read.c`, `lib_popen_leak.c`; `closedir_twice.cpp` and `dlclose_twice.cpp` in C++). So does a callee whose
+  i-th parameter is `own`, named or read off a function pointer's type as `params(Ps)` (`ck_fn_params/2`). `move(p)`,
+  `return p` and a `defer` that frees `p` consume it too. A consumed owner may own again by assignment.
+  `test/c/run/owners.c`, `own_struct.c`, `libplaces.c`. (M3, 1.6.83)
 - The state is `st(Frames)`, innermost first, and a frame is `fr([Key-State ...], Defers)`. `ck_stmt/3` threads it;
   `dead` marks a path that ended. An owner is `live`, `null` (free, move and overwrite are fine), `unset` (no value
   yet, or a field of a struct from malloc), `moved` or `partial`. Other keys hold `borrow(P)`, `dangling(P)`,
@@ -13526,7 +13540,14 @@ in the first topic (The ccllib gate).
   7.27.3; 0.201; `ck_library_static/1`): `getenv`, `setlocale`, `localeconv`, `strerror`, `asctime`, `ctime`, `gmtime`
   and `localtime` answer an object the library keeps for the whole run, which a later call may overwrite and the program
   never frees, and clang's `__builtin_FILE()`, `__builtin_FILE_NAME()` and `__builtin_FUNCTION()` a literal. Each was
-  fresh memory, `plain pointer not consumed`. `cwrap.c`, `srcbuiltins.c`. (0.34, 0.93, 0.201)
+  fresh memory, `plain pointer not consumed`. So are POSIX's and glibc's functions that answer their own storage
+  (1.6.83; `ck_library_static/1`): `readdir`, `getpwuid`, `getpwnam`, `getgrgid`, `getgrnam`, `getlogin`, `inet_ntoa`,
+  `strsignal`, `nl_langinfo`, `ttyname`, the `gethostby*`, `getservby*`, `getprotoby*` and `getnetby*` lookups,
+  `dlerror`, `dlsym`, `gai_strerror`, `hstrerror`, `l64a`, `ecvt`, `fcvt`, `secure_getenv`, `tsearch`, `tfind` and
+  `tdelete` (a node of the tree the library keeps), `__errno_location` (the thread's errno), `getmntent`, `ptsname`,
+  `crypt`, `sigdescr_np`, `sigabbrev_np`, `strerrorname_np`, `strerrordesc_np` and kin -- each was new memory, the plain
+  local that took it `plain pointer not consumed`, and a free of one is `a borrow consumed` (`lib_static_freed.c`,
+  `lib_tsearch_freed.c`). `cwrap.c`, `srcbuiltins.c`, `libplaces.c`. (0.34, 0.93, 0.201, 1.6.83)
 - A FUNCTION OF THE PROGRAM WHOSE EVERY RETURN IS STATIC STORAGE ANSWERS NO NEW MEMORY (0.294; the Ambitious session's
   finding 15; `ck_static_results/1`, before the walk, and `ck_static_value/1`): a pointer into a static table (`return
   table + i`, `return &table[i]`), a string literal, a global's or a static local's address, a pointer that a global's
@@ -13615,15 +13636,29 @@ in the first topic (The ccllib gate).
   finding 15, `const unsigned char *row = table[argc & 1]; return row[0];`, refused on 0.284, was built on 0.296 through
   that rule. `test/c/run/staticrows.c`, as C and as C++; `test/c/safe/static_row_free.c`, `static_row_own.c` and
   `static_member_free.c`, as C and as C++. (0.297)
-- A C LIBRARY FUNCTION WHOSE POINTER RESULT LIES IN ITS FIRST ARGUMENT'S OBJECT is a borrow of what that argument
-  borrows, static where it is (C17 7.24.2, 7.24.3, 7.24.5, 7.24.6.1, 7.29.4; C23 7.26.2.2; `ck_library_borrow/1` in
-  `ck_borrows_from/3` and `ck_static_value/1`): the copies, the concatenations and `memset` answer the destination, the
-  searches (`memchr`, `strchr`, `strrchr`, `strpbrk`, `strstr` and their wide forms) a place in the object searched or
-  null, `memccpy` one in the destination; POSIX's `stpcpy` and `stpncpy` and glibc's `mempcpy`, `memrchr`, `rawmemchr`
-  and `strchrnul` too, and clang's `__builtin_` spelling of each. Each was fresh memory: `char *e = memccpy(buf, s, ',',
-  n)` was `plain pointer not consumed`. `stdc23.c`. AND A PLACE IN A PLAIN POINTER'S OBJECT IS AS PLAIN AS IT (1.6.81;
-  `ck_plain_value/3`): `p = __builtin_assume_aligned(p, 8)` and `p = __builtin_align_up(p, 8)` of a null p were `plain
-  pointer not consumed`; clang's builtins that answer their first operand are in the table since 1.6.81. (0.206, 1.6.81)
+- A C LIBRARY FUNCTION WHOSE POINTER RESULT LIES IN AN ARGUMENT'S OBJECT is a borrow of what that argument borrows,
+  static where it is (C17 7.24.2, 7.24.3, 7.24.5, 7.24.6.1, 7.29.4; C23 7.26.2.2; `ck_library_borrow/1`,
+  `ck_library_place/3` in `ck_borrows_from/3`, `ck_static_value/1` and `ck_plain_value/3`): the copies, the
+  concatenations and `memset` answer the destination, the searches (`memchr`, `strchr`, `strrchr`, `strpbrk`, `strstr`
+  and their wide forms) a place in the object searched or null, `memccpy` one in the destination; POSIX's `stpcpy` and
+  `stpncpy` and glibc's `mempcpy`, `memrchr`, `rawmemchr` and `strchrnul` too, and clang's `__builtin_` spelling of
+  each. Each was fresh memory: `char *e = memccpy(buf, s, ',', n)` was `plain pointer not consumed`. `stdc23.c`. AND A
+  PLACE IN A PLAIN POINTER'S OBJECT IS AS PLAIN AS IT (1.6.81; `ck_plain_value/3`): `p = __builtin_assume_aligned(p, 8)`
+  and `p = __builtin_align_up(p, 8)` of a null p were `plain pointer not consumed`; clang's builtins that answer their
+  first operand are in the table since 1.6.81. AND THE OTHERS THAT ANSWER A PLACE IN AN ARGUMENT (1.6.83;
+  `ck_lib_place_arg/3`): in the first, POSIX's `basename` and `dirname` (glibc's `__xpg_basename` under `<libgen.h>`),
+  `fgets`, BSD's `index` and `rindex`, glibc's `memmem`, `strcasestr`, `strfry` and `memfrob`; in the second, `bsearch`,
+  `lfind` and `lsearch` (the array searched), `gmtime_r`, `localtime_r`, `asctime_r` and `ctime_r` (the caller's buffer)
+  and GNU's `strerror_r` (its buffer, or the library's text: a borrow of the buffer either way); in the third, `gcvt`'s
+  buffer. Where that argument is null: `getcwd` and `realpath` answer new memory, which must be freed (`lib_cwd_leak.c`,
+  `lib_realpath_leak.c`); `strtok`, `tmpnam`, `ctermid` and `cuserid` the library's storage, and a search of a null
+  array a null; `strtok_r` and `wcstok` a place in what their save pointer points into, and `strsep` always one in what
+  its first argument points to (`ck_deref_place/2`: `&save` names save). Each was new memory: `int *f = bsearch(&key,
+  keys, 5, sizeof(int), cmp);` and `char *w = strtok_r(NULL, ";", &save);` were `plain pointer not consumed`; a free of
+  one is `a borrow consumed`, its return out of the array's function `a borrow leaves the function`, and its read after
+  its string is freed `use of a borrow after its owner was consumed` (`lib_place_freed.c`, `lib_place_returned.c`,
+  `lib_token_freed.c`, `lib_strtok_r_dangles.c`, `lib_basename_dangles.c`, `lib_token_after_free.c`). `libplaces.c`,
+  `libplacescpp.cpp`. (0.206, 1.6.81, 1.6.83)
 - A function pointer and a pointer to member are code, which the check never follows (`ck_is_pointer_type/1`,
   `ck_carries_/1`). Else `int (*f)(int) = c ? a : b` was a loose pointer. (0.100)
 - **`&a[i]` OVER A POINTER IS `a + i`** (0.265; `CCLLIB.md`'s phase 0.8; C17 6.5.2.1/2, 6.5.3.2/3): a place in what the
@@ -15294,17 +15329,27 @@ in the first topic (The ccllib gate).
   [expr.delete]/1, [expr.pre.incr]/1, [dcl.spec.auto.general]/11; `cpp_const_this_refuse/2`,
   `cpp_abstract_decl_check/3`, `cpp_abstract_members_check/2`, `cpp_not_abstract/1`, `cpp_delete_nonptr/2`,
   `cpp_bool_step/2`, `cpp_auto_fn_now/1`), in the program's code: `'this' argument to member function 'f' has type
-  'const S', but function is not marked const` through a const object, a reference and a pointer to one; `variable type
-  'A' is an abstract class` at a variable's declaration, a file's or a block's, `array of abstract class type 'A'` at an
-  array's, `field type 'A' is an abstract class` at a record's line, `allocating an object of abstract class type 'A'`
-  for a temporary and a `new`; `cannot delete expression of type 'int'` of a scalar, an enumeration and a class with no
-  conversion function; `ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]` and `cannot
-  decrement expression of type bool`; `'auto' in return type deduced as 'double' here but deduced as 'int' in earlier
-  return statement` where a free function's later return deduces another type than its first, each deduced as the first
-  was. Until 1.6.76 the const object and the abstract class were `not lowered yet: non_const_member_on_const(...)` and
-  `pure_virtual(...)` at no line, the delete LLVM's parser's error, and the bool's step and the second deduction built.
-  `constthis_*.cpp`, `abstract_*.cpp`, `delete_*.cpp`, `boolstep_*.cpp`, `autotwice_*.cpp`; `stmtkept.cpp` keeps the
-  forms beside them. (1.6.76)
+  'const S', but function is not marked const` through a const object, a reference and a pointer to one, and since
+  1.6.83 by a typedef's or an alias's name -- `'CS' (aka 'const S')`, and with a const of its own `'const T' (aka 'const
+  S')` (mended after chain87, found by its broken copy AE33: it was `'const S'`; a type that is no const, a lambda's
+  by-value capture const by its call operator alone, keeps the object's own words, `'const Counter'`, mended after
+  chain87's C++ gate: `lambda_method.cpp`), `cpp_type_const/1` reading the typedef's const and `cpp_const_this_refuse/3`
+  its words --, through a class's const data member in an object that is no const ([dcl.type.cv];
+  `cpp_member_own_const_/3`), a class template's and the library's `pair<const S, int>`'s `first` among them, and in a
+  function template's instance at the body's line (`dr_site_word/1`), each of which was built or refused at no line, the
+  instance's line lost where its candidate's refusal is kept (`constthis_alias.cpp`, `constthis_typedef.cpp`,
+  `constthis_member.cpp`, `constthis_tmpl.cpp`, `constthis_tmpllocal.cpp`, `constthis_tmplmember.cpp`,
+  `constthis_pair.cpp`; `constkept.cpp` keeps the const overloads that such objects choose, in the program's code alone,
+  as 1.6.51's mutable member); `variable type 'A' is an abstract class` at a variable's declaration, a file's or a
+  block's, `array of abstract class type 'A'` at an array's, `field type 'A' is an abstract class` at a record's line,
+  `allocating an object of abstract class type 'A'` for a temporary and a `new`; `cannot delete expression of type
+  'int'` of a scalar, an enumeration and a class with no conversion function; `ISO C++17 does not allow incrementing
+  expression of type bool [-Wincrement-bool]` and `cannot decrement expression of type bool`; `'auto' in return type
+  deduced as 'double' here but deduced as 'int' in earlier return statement` where a free function's later return
+  deduces another type than its first, each deduced as the first was. Until 1.6.76 the const object and the abstract
+  class were `not lowered yet: non_const_member_on_const(...)` and `pure_virtual(...)` at no line, the delete LLVM's
+  parser's error, and the bool's step and the second deduction built. `constthis_*.cpp`, `abstract_*.cpp`,
+  `delete_*.cpp`, `boolstep_*.cpp`, `autotwice_*.cpp`; `stmtkept.cpp` keeps the forms beside them. (1.6.76)
 - AN ABSTRACT CLASS'S TEST LETS A STATIC ASSERTION OUT (1.6.76, mended after its chain; [temp.inst]/3;
   `cpp_assert_through/1` in `cpp_abstract_var/2`): the test of a variable's, a member's and a parameter's class made the
   class's instance under a catch that failed at any error, so a library class's static assertion that fails as its
@@ -15341,13 +15386,15 @@ in the first topic (The ccllib gate).
   bits), a floating value out of a narrower floating type's range (`1.000000e+300`, printed by `~6e`) --; and
   `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list` otherwise. An integer's
   constant is `ccl_const_eval/2`'s, a const integer's and an enumerator's among them; a floating one is a fold of
-  literals and the four operators (`cpp_fp_fold/2`), a `long double` literal's text read as a number. A braced list
-  assigned to a scalar is its one item or its zero ([expr.assign]/8), where `x = {4}` was `not lowered yet:
-  expr(init(...))`, and a scalar's braced new is the parenthesized one, its item asked. The sites: a variable's braced
-  initializer and its copy-list form (`cpp_braced_narrow/3`), a global's (`cpp_vars/3`), an array's and an aggregate's
-  items (`cpp_narrow_item/2` in `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter
-  (`cpp_copies_/3`), a default member initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The
-  program's C++ alone (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
+  literals and the four operators (`cpp_fp_fold/2`), a `long double` literal's text read as a number, and a cast to a
+  floating type that `ccl_is_float/1` names, `long double` among them (1.6.83: a second test of `double` and `float`
+  beside it, which 1.6.75 wrote, changed nothing and is taken out). A braced list assigned to a scalar is its one item
+  or its zero ([expr.assign]/8), where `x = {4}` was `not lowered yet: expr(init(...))`, and a scalar's braced new is
+  the parenthesized one, its item asked. The sites: a variable's braced initializer and its copy-list form
+  (`cpp_braced_narrow/3`), a global's (`cpp_vars/3`), an array's and an aggregate's items (`cpp_narrow_item/2` in
+  `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter (`cpp_copies_/3`), a default member
+  initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The program's C++ alone
+  (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
 - ... IN A BRACED MEM-INITIALIZER AND A BRACED FUNCTIONAL CAST (1.6.79; [class.base.init]/7, [expr.type.conv]/2; the
   reader's `'$braced'(X)` and `'$narrow_checked'(T, X)`, `cpp_braced_args/3`): `S() : m{2.5} {}` over `int m`, and
   `int{d}`, built, the reader keeping each as its parenthesized form, in which narrowing is allowed. The reader marks
@@ -19090,6 +19137,18 @@ Declarations topic of the C++ reader).
   table's road of a qualified call's C declaration beside a block's object (`cpp_c_decl_put/2`): its test
   `cpp_c_decl_seen/2` finds the header's declaration in the file's table first, and a second overload under the name,
   the 0.117 case beside a block's object, is in no fixture.
+- TWO TESTS OF 1.6.77 AND 1.6.78 THAT NO PROGRAM REACHES (found at 1.6.83 by their broken copies WA30 and XA15, which
+  ran in 1.6.80's chain): the catch around the lowering's names of a C++ switch's labels (`cpp_switch_dups/3`) matters
+  only where a label is no constant to the lowering, and the one such label that probes found, a namespace's constant,
+  is refused with or without it; and `cpp_abstract_params_check/3`'s test of a body, since a declaration with an
+  abstract parameter is a declaration item, not a function item, and a function item with no body comes only from the
+  library's instances, where the check is off -- seven forms of a prototype, a namespace's, a friend's, a static
+  member's, a template's and a pointer to a function, built with and without the test.
+- A TEST OF 1.6.83 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AE9; the safe part's topic of the C
+  library's results): `ck_deref_place/2`'s clause for an address, `strsep(&p, ...)`'s and `strtok_r(NULL, ..., &save)`'s
+  place named as `p` and `save` themselves, gives what its general clause gives, a place through the pointer, which the
+  check follows to the same object; no program of the gates tells the two apart, and the clause stays as the place's
+  plain form.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a built-in operator over a
   plain struct, `*` over an integer, `->` over no pointer and a condition over a plain struct are clang++'s words since
   1.6.22 (`cpp_builtin_op_words/4`, `cpp_cond_bool/2`, the topic of C++'s operators), and a cast of a floating value to
@@ -19292,6 +19351,15 @@ Declarations topic of the C++ reader).
   the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so
   is a decision of the language: refused as neither, the owner's. (A POINTER READ OUT OF A PLAIN SLOT of the program's
   global object, freed, is refused since 1.6.31; one through a pointer is not followed.)
+- THE C LIBRARY'S RESULTS, WHAT 1.6.83 LEAVES (the safe part's topic): `iconv_open`'s failure is `(iconv_t)-1`, no null,
+  so a test of it leaves the handle live on that road and a program that returns there is refused, `plain pointer not
+  consumed`; `dirname` and POSIX's `basename` answer the library's "." for a path with no slash, and GNU's `strerror_r`
+  the library's text, each taken as a borrow of the argument, so its return out of the argument's function is refused
+  where it may not dangle; the handles that `getaddrinfo`, `getifaddrs`, `scandir`, `glob` and `regcomp` give through an
+  out-parameter, and their closers `freeaddrinfo`, `freeifaddrs`, `globfree` and `regfree`, are not followed, as
+  getline's memory is not (the record above); a library function the tables do not name answers new memory still. In C++
+  the const of a typedef's name and of a class's const member are the program's code's alone (`cpp_type_const/1`,
+  `cpp_member_own_const_/3`), as 1.6.51's mutable member is: a library template's body keeps its old reading.
 - MEMORY THAT A LIBRARY FUNCTION WRITES THROUGH AN OUT-PARAMETER IS NOT FOLLOWED (probed at 0.299, as on 0.298):
   `getline(&line, &n, f)` gives new memory through the address of a plain local, which is an anchor
   (`ck_anchor_addrs/3`), and a program that never frees `line` is built. Until 0.299 a copy of such a pointer into a

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.82 the versions are: the module 1.6.82 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 238 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 248 (`ccl_lowering_version/1`,
+At 1.6.83 the versions are: the module 1.6.83 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 239 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 249 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -678,7 +678,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             overflow, carries, alignment and copies, and builtinfloats.c, of floating classes, quiet
                             comparisons and elementwise math (1.6.81); pragmapack.c over pragmapack_h.h, GCC's #pragma
                             pack and its kin, clang's macro stack and C's features, and c23stmtattrs.c, C23's attributes
-                            on a statement (1.6.82)
+                            on a statement (1.6.82); libplaces.c, the C library's results that are no new memory -- a
+                            place in an argument, the library's own storage -- and the handles that closedir, pclose,
+                            dlclose and freelocale consume, and gnuspell.c, GCC's __thread and transparent unions
+                            (1.6.83)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -735,7 +738,12 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             stmt_static_free.c and stmt_static_copy_free.c, a statement expression's static local
                             freed (1.6.36); complit_block_dead.c, complit_pass_dead.c and complit_copy_dead.c, a
                             compound literal read after its block (1.6.37); alloca_returned.c, alloca_freed.c
-                            and alloca_stored.c, alloca's memory returned, freed and stored into a global (1.6.54)
+                            and alloca_stored.c, alloca's memory returned, freed and stored into a global (1.6.54);
+                            lib_*.c, what the C library's places, own storage and closers refuse still: a place freed,
+                            returned or read after its string's free, the library's storage freed, getcwd's and
+                            realpath's new memory and popen's stream leaked, a directory and a handle closed twice or
+                            read after the close, and igoto_leak.c, new memory that one road of a computed goto leaves
+                            (1.6.83)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -914,7 +922,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             builtin_count.cpp, builtin_param.cpp, builtin_record.cpp, builtin_fpclass.cpp,
                             builtin_compare.cpp, builtin_overflow.cpp, builtin_align.cpp and builtin_elemtypes.cpp,
                             clang's builtins called with another count or misfit operands, each refused in clang++'s
-                            words to the end of its line (1.6.81)
+                            words to the end of its line (1.6.81); closedir_twice.cpp and dlclose_twice.cpp, a directory
+                            and a handle closed twice, and constthis_*.cpp, a const object's non-const member by an
+                            alias's and a typedef's name, through a const member, a class template's and the library's
+                            pair's, and in a function template's instance at the body's line, each refused in clang++'s
+                            words to the end of its line (1.6.83)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1064,7 +1076,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             the step and destroyed after it, and bracednames.cpp, braced casts through a type's name and
                             a free operator that takes nullptr (1.6.80); builtinscpp.cpp, clang's builtins in C++, the
                             constant test and a prefetch the lowering's (1.6.81); pragmapackcpp.cpp, GCC's #pragma pack
-                            over classes (1.6.82)
+                            over classes (1.6.82); libplacescpp.cpp, the C library's places and closers in C++,
+                            constkept.cpp, the const overloads that a typedef's const object and a const member choose,
+                            caserangescpp.cpp, GNU's case ranges whose bounds the desugaring folds, and narrowfolds.cpp,
+                            braced casts of a scalar type in constant expressions (1.6.83)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
