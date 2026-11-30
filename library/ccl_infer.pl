@@ -108,6 +108,7 @@ ccl_named_constant(N, V) :- nb_current('$ccl_consts', L), memberchk(N-V0, L), !,
 %% save and restore of the table carries the two kinds of entry without a word, and a summary's `enum/2' lines too
 ccl_enumerator_tag(N, L, Tag) :- atom(N), memberchk('$t'(N)-Tag0, L), !, Tag = Tag0.
 ccl_scoped_enum(Tag) :- atom(Tag), nb_getval('$ccl_enums', L), memberchk('$s'(Tag)-_, L), !.
+ccl_scoped_enumerator(N) :- atom(N), nb_getval('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag), ccl_scoped_enum(Tag).   % an enumerator of a scoped enumeration, by its bare name (1.6.84, mended)
 %% an integer constant expression, as C folds it
 ccl_const_eval(int(big(A)), big(A)) :- !.     % A LITERAL PAST 2^60 (big(Atom), the lexers' term; 0.94) IS ITS OWN VALUE: the 64-bit arithmetic below takes it
 ccl_const_eval(uint(big(A)), big(A)) :- !.
@@ -128,6 +129,7 @@ ccl_const_eval(bool(true), 1) :- !.                                            %
 ccl_const_eval(comma(A, B), V) :- !, ( ccl_const_eval(A, _) -> true ; A = cast(base(_, [void]), _) ), ccl_const_eval(B, V).   % THE COMMA OPERATOR IS A CONSTANT EXPRESSION (C++11, [expr.const]): the right operand's value, the left one a constant or a `(void)' cast of anything. libc++ writes its conjunction as `_IsSame<__all_dummy<_Preds...>, __all_dummy<((void)_Preds, true)...>>', and unfolded the second instance was keyed by the term's spelling, so `__all<true, true, true>' was FALSE and every tuple constructed from another tuple lost its converting constructor (0.93)
 ccl_const_eval(bool(false), 0) :- !.
 ccl_const_eval(chr(C), C) :- !.
+ccl_const_eval(scoped(P, N), V) :- is_list(P), atom(N), ( ccl_lang(cpp), catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), \+ ccl_scoped_enumerator(K), !, ccl_const_eval(id(K), V).   % a bare key that a scoped enumeration's enumerator holds is left to the desugaring's road (1.6.84, mended after chain87: `n::y' beside `enum class A { y }' was A::y)   % A NAMESPACE'S CONSTANT (1.6.84), by its key where two namespaces declare the name (cpp_ns_key/3): `case n::lo:' and `enum { X = n::hi };' were no constant
 ccl_const_eval(id(N), V) :- !, ccl_locals(Ls),   % a name is a constant only where no PLAIN local shadows it (0.94; the locals, ccl_frame_constant/3)
     ( ccl_frame_with(Ls, N, F) -> ccl_frame_constant(F, N, V) ; ccl_body_constant(N, V0) -> V = V0 ; ccl_named_constant(N, V0) -> V = V0 ; ccl_enum_value(N, V) ).
 %% ---- 64-BIT CONSTANT ARITHMETIC (0.94) ------------------------------------------------------------------
@@ -476,6 +478,10 @@ ccl_mag_dec_([], Acc, Acc) :- !.
 ccl_mag_dec_(M, Acc, Ds) :- ccl_mag_divmod_small(M, 10, Q, R), D is 0'0 + R, ccl_mag_dec_(Q, [D|Acc], Ds).
 
 ccl_here(File, Line) :- ccl_ensure_globals, nb_getval('$ccl_file', File), nb_getval('$ccl_far', Line).
+%% THE TAIL OF CLANG'S WORDS OF A CALL THAT NOTHING DECLARES, its flag among them (1.6.84): clang 23 names the warning that it
+%% makes an error, `[-Wimplicit-function-declaration]', after a library function's words and any other's; the four places that
+%% say the words read it
+ccl_implicit_tail('; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]').
 ccl_gensym(Prefix, Atom) :-
     ccl_ensure_globals, nb_getval('$ccl_gensym', N0), N is N0 + 1, nb_setval('$ccl_gensym', N),
     atomic_list_concat([Prefix, '_', N], Atom).
@@ -859,6 +865,16 @@ ccl_elementwise_(clzg, ctlz, 1, int).  ccl_elementwise_(ctzg, cttz, 1, int).   %
 %% difference, and whether either step carried (the lowering's ir_call/4 reads this table: LLVM's `llvm.uadd.with.overflow')
 ccl_carry_builtin(B, Op, T) :- atom(B), ( atom_concat('__builtin_addc', Sz, B) -> Op = uadd ; atom_concat('__builtin_subc', Sz, B) -> Op = usub ),
     memberchk(Sz-Ws, [b-[char], s-[short], ''-[int], l-[long], ll-[long, long]]), T = base([], [unsigned|Ws]), !.
+%% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84; GCC's manual, Legacy __sync Built-in Functions, which clang reads): each the
+%% `__atomic_*' builtin of its operation at the order that follows it -- a full barrier, __ATOMIC_SEQ_CST (5), but the lock's
+%% acquire (2) -- and of its pointer's element type (the lowering's ir_call/4 reads this table). Each was `call to undeclared
+%% function'
+ccl_sync_builtin('__sync_fetch_and_add', '__atomic_fetch_add', 5).   ccl_sync_builtin('__sync_add_and_fetch', '__atomic_add_fetch', 5).
+ccl_sync_builtin('__sync_fetch_and_sub', '__atomic_fetch_sub', 5).   ccl_sync_builtin('__sync_sub_and_fetch', '__atomic_sub_fetch', 5).
+ccl_sync_builtin('__sync_fetch_and_and', '__atomic_fetch_and', 5).   ccl_sync_builtin('__sync_and_and_fetch', '__atomic_and_fetch', 5).
+ccl_sync_builtin('__sync_fetch_and_or', '__atomic_fetch_or', 5).     ccl_sync_builtin('__sync_or_and_fetch', '__atomic_or_fetch', 5).
+ccl_sync_builtin('__sync_fetch_and_xor', '__atomic_fetch_xor', 5).   ccl_sync_builtin('__sync_xor_and_fetch', '__atomic_xor_fetch', 5).
+ccl_sync_builtin('__sync_lock_test_and_set', '__atomic_exchange_n', 2).
 %% THE COUNT OF A BUILTIN'S ARGUMENTS (1.6.81), its least and its most, and the words of a call of fewer -- `exact', clang's
 %% `expected N', or `at_least' where its prototype is variadic: a call of another count is refused in clang's words, `too few
 %% arguments to function call, expected N, have M', `... expected at most N' (the lowering's ir_call/4 reads this table); such
@@ -984,6 +1000,11 @@ ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; 
 ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
 ccl_type_of(call(id('__atomic_compare_exchange'), _), base([], [bool])) :- !.
+ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__sync_lock_release', '__sync_synchronize']), !.   % GCC's legacy builtins (1.6.84, ccl_sync_builtin/3)
+ccl_type_of(call(id('__sync_bool_compare_and_swap'), _), base([], [bool])) :- !.
+ccl_type_of(call(id('__builtin_assume'), [_]), base([], [void])) :- !.   % clang's assumption (1.6.84)
+ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ( ccl_sync_builtin(B, _, _) ; B == '__sync_val_compare_and_swap' ), !,   % ... the others answer the pointer's element
+    ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), T = T0.
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- atom(B), ccl_trap_builtin(B, _, _, _), !.   % the traps, of no value (1.6.10): `c ? (void)0 : __builtin_verbose_trap(...)'
 ccl_type_of(call(id('__builtin_constant_p'), [_]), base([], [int])) :- !.   % clang's hints and sizes (1.6.81), ir_call/4's
@@ -1210,7 +1231,7 @@ ccl_unsettled_type(T) :- T \== unknown, ccl_resolve_type(T, base(_, [typedef(X)]
 %% an enumerator's type: its enum in C++ where the table names a named enum still in the tag table, else an int
 %% (C's, and an unnamed enum's)
 ccl_enumerator_type(N, L, T) :- ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms \== none, !, T = base([], [typedef(Tag)]).
-ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_c_at_least(23), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ), !, T = base([], [enum(Tag, Ms)]).   % C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4
+ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ), !, T = base([], [enum(Tag, Ms)]).   % C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
 ccl_enumerator_type(N, L, T) :- memberchk(N-V, L), ccl_wide_enum_value(V), !, ( V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it
 ccl_enumerator_type(_, _, base([], [int])).
 ccl_wide_enum_value(V) :- ( V = big(_) -> true ; integer(V), ( V > 2147483647 ; V < -2147483648 ) ).

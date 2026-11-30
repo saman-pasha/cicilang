@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
+ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
+%% ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
 %% ccl_lowering_version(248).   % 248 (1.6.82): GCC's #pragma pack's layout (ccl_member_align/4, a bitfield's test against its type's size), C++'s -fsyntax-only through the lowering
 %% ccl_lowering_version(247).   % 247 (1.6.81): clang's builtins of hints, sizes, bits, overflow, carries, floating classes, quiet comparisons, alignment and elementwise math, and their count's and operands' words (ccl_builtin_count/4)
 %% ccl_lowering_version(246).   % 246 (1.6.80): a static table of the differences of labels' addresses (ir_gconst/3), a member operator's parameter for nullptr
@@ -3988,6 +3989,20 @@ ir_call(id('__atomic_compare_exchange'), [P, E, D, W, SO, FO], V, base([], [bool
     ir_atomic_place('__atomic_compare_exchange', P, PV, ET, _), ir_expr(E, EV, _, _), ir_expr(D, DV, _, _), ir_atomic_cas_mem(ET, PV, EV, DV, W, SO, FO, Ok),
     ir_fresh(V), ir_ins([V, ' = zext i1 ', Ok, ' to i8']).
 ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atomic_order(MO, Ord), ir_ins(['fence ', Ord]).
+%% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84, ccl_sync_builtin/3): the `__atomic_*' builtin with the order as its last operand;
+%% the lock's release a store of zero, the barrier a fence, and the two compare-and-swaps one cmpxchg, which answers the old
+%% value or whether it held the expected one
+ir_call(id(B), As, V, ET) :- atom(B), ccl_sync_builtin(B, A, O), !, append(As, [int(O)], As1), ir_call(id(A), As1, V, ET).
+ir_call(id('__builtin_assume'), [E], none, base([], [void])) :- !,   % CLANG'S `__builtin_assume(e)' (1.6.84), told to LLVM as C++23's [[assume(e)]] is; an operand with an effect -- a call, an assignment, a step -- is dropped, as clang drops it. It was `call to undeclared function'
+    ( ir_assume_effects(E) -> true ; ir_cond(E, C), ir_note_extern('llvm.assume', raw('declare void @llvm.assume(i1)')), ir_ins(['call void @llvm.assume(i1 ', C, ')']) ).
+ir_call(id('__sync_lock_release'), [P], V, ET) :- !, ir_call(id('__atomic_store_n'), [P, int(0), int(3)], V, ET).
+ir_call(id('__sync_synchronize'), [], V, ET) :- !, ir_call(id('__atomic_thread_fence'), [int(5)], V, ET).
+ir_call(id(B), [P, O, N], V, T) :- memberchk(B, ['__sync_val_compare_and_swap', '__sync_bool_compare_and_swap']), !,
+    ir_atomic_place(B, P, PV, ET, EL), ir_expr(O, OV0, OT, OL), ir_convert(OV0, OT, OL, ET, EL, OV), ir_expr(N, NV0, NT, NL), ir_convert(NV0, NT, NL, ET, EL, NV),
+    ( ir_cas_ll(EL, EL) -> true ; ir_fail(atomic_builtin(B)) ),
+    ir_fresh(R), ir_ins([R, ' = cmpxchg ptr ', PV, ', ', EL, ' ', OV, ', ', EL, ' ', NV, ' seq_cst seq_cst']),
+    (   B == '__sync_val_compare_and_swap' -> ir_fresh(V), ir_ins([V, ' = extractvalue { ', EL, ', i1 } ', R, ', 0']), T = ET
+    ;   ir_fresh(K), ir_ins([K, ' = extractvalue { ', EL, ', i1 } ', R, ', 1']), ir_fresh(V), ir_ins([V, ' = zext i1 ', K, ' to i8']), T = base([], [bool]) ).
 %% THE C11 BUILTINS (0.99): what <stdatomic.h> -- the compiler's own, library/include -- and libc++'s <atomic> under
 %% `__has_extension(c_atomic)' are written on: the same instructions as the `__atomic_*' family's, and cmpxchg
 ir_call(id(B), [P, X, MO], V, ET) :- ir_c11_rmw(B, Op0), memberchk(Op0, [add, sub]), ir_atomic_ptr_place(P), !, ir_atomic_ptr_rmw(B, P, X, MO, yes, Op0, none, V, ET).   % a pointer's (0.208)
@@ -4410,6 +4425,9 @@ ir_atomic_place(B, P, PV, ET, EL) :-
     ir_atomic_plain(ET0, ET), ir_type(ET, EL).                             % `volatile _Tp *' is the same object to the instruction
 ir_atomic_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), ( X = taligned(_) ; X = aligned(_) ; X == '_Atomic' ) ), Q1).   % its alignment kept (0.205): a TYPEDEF's, libc++ 21's atomic_ref `_Aligned_Tp'; an `_Atomic' type's (0.206, ccl_size_align/3)
 ir_atomic_plain(T, T).
+%% an operand of `__builtin_assume' that does something (1.6.84): a call, an assignment or a step anywhere in it
+ir_assume_effects(E) :- compound(E), ( E = call(_, _) ; E = assign(_, _, _) ; memberchk(E, [preinc(_), predec(_), postinc(_), postdec(_)]) ), !.
+ir_assume_effects(E) :- compound(E), E =.. [_|As], member(A, As), ir_assume_effects(A), !.
 ir_atomic_align(T, A) :- ccl_resolve_type(T, T1), ( ccl_size_align(T1, _, A0) -> A = A0 ; A = 8 ).
 %% the LLVM types an atomic load and store take as they are: an integer, a floating type of a power-of-two size, a pointer (0.206);
 %% x86's `x86_fp80' is 80 bits, which LLVM's atomic instructions refuse, and moves through libatomic as clang's does (ir_load_slot/4)

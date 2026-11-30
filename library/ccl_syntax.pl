@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
+ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
+%% ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
 %% ccl_reader_version(238).   % 238 (1.6.82): GCC's #pragma pack's marks after a struct's key (ccl_pack_pass/2), the struct's pack(N) marker, C23's attributes on a statement
 %% ccl_reader_version(237).   % 237 (1.6.80): a for's step that names its condition variable stands at the end of the body's block, behind a label (ccl_cont_goto/3)
 %% ccl_reader_version(236).   % 236 (1.6.79): GNU's case range, `case A ... B:', read as case(L, gnu_range(A, B), S); a label's address, `&&L', label_addr(Line, L), and `goto *E;', igoto(Line, E)
@@ -601,7 +602,7 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 ccl_unit(Tokens, unit(Items), Rest) :-
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
     ( ccl_global('$ccl_lib_unit', yes, no) -> true ; ccl_standard_macros ), ccl_unit_scope,   % a library header's read has no global macros (ccl_lib_unit, 0.99)
-    ccl_pack_pass(Tokens, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), ccl_unhole_items(Q0, Items0, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
+    ccl_weak_pass(Tokens, Tokens0, Ws), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), ccl_unhole_items(Q0, Items0, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
     nb_getval('$ccl_expansions', Es0),
     ( Es0 == [] -> Items = Items1 ; reverse(Es0, Es), append(Items1, ['$expansions'(Es)], Items) ).
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas): the state that the pragmas leave, a cap of 1, 2, 4, 8
@@ -626,6 +627,16 @@ ccl_pack_set(_, Cur, St, Cur, St).
 ccl_pack_defines([tok(p, '{', _)|_]) :- !.
 ccl_pack_defines([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, ['{', ':']), !.
 ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
+%% GCC'S `#pragma weak NAME' (1.6.84; GCC's manual, Weak Pragmas, which clang reads): each such token taken out before the read,
+%% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
+%% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
+%% call of a weak declaration that nothing defines met the link
+ccl_weak_pass(Ts0, Ts, Ns) :- ( memberchk(tok(pragma, weak(_), _), Ts0) -> ccl_weak_walk(Ts0, Ts, Ns) ; Ts = Ts0, Ns = [] ).
+ccl_weak_walk([], [], []).
+ccl_weak_walk([tok(pragma, weak(N), _)|Ts0], Ts, [N|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).
+ccl_weak_walk([T|Ts0], [T|Ts], Ns) :- ccl_weak_walk(Ts0, Ts, Ns).
+ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], memberchk(N, Ns), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattr(weak, T0, T).
+ccl_weak_take(_, T, T).
 ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L), tok(id, '__ccl_pack__', L), tok(p, '(', L), tok(int, N, L), tok(p, ')', L), tok(p, ')', L), tok(p, ')', L)]).
 %% A HEADER READ IN ITS INCLUDER'S SCOPE (0.293): the program's own header, where the unit has an instance when it
 %% includes it (ccl_inst_context/1, '$ccl_inscope'), is read as C reads an #include -- its text in the includer's place,
@@ -1046,7 +1057,7 @@ ccl_enum_ids_in_l([A|As], Sofar, [B|Bs]) :- ccl_enum_ids_in(A, Sofar, B), ccl_en
 %% enum's enumerator is of the enum's type ([dcl.enum]/5), an unnamed one's an int as in C
 ccl_collect_enum_tags(Tag, Es, E0, E) :- ( ccl_enum_typed(Tag, Es) -> ccl_enum_tag_entries(Es, Tag, E0, E) ; E0 = E ).
 %% ... and in C23 a named enum's with a FIXED underlying type, whose enumerators are of the enum's type (6.7.2.2/15; 0.194)
-ccl_enum_typed(Tag, Es) :- atom(Tag), Tag \== anon, ( ccl_lang(cpp) -> true ; Es = [enum_base(B)|_], \+ ccl_packed_enum_base(B), ccl_c_at_least(23) ), !.   % a packed enum's base is no fixed one (0.203)
+ccl_enum_typed(Tag, Es) :- atom(Tag), Tag \== anon, ( ccl_lang(cpp) -> true ; Es = [enum_base(B)|_], \+ ccl_packed_enum_base(B) ), !.   % at every level of C since 1.6.84, as clang has it   % a packed enum's base is no fixed one (0.203)
 ccl_enum_tag_entries([], _, E, E).
 ccl_enum_tag_entries([enumerator(N, _)|Es], Tag, ['$t'(N)-Tag|E0], E) :- !, ccl_enum_tag_entries(Es, Tag, E0, E).
 ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E).
@@ -1326,7 +1337,7 @@ ccl_use_later(macro, N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns
 ccl_use_later(_, N) :- ccl_tab_find('$ccl_gscope', N, _), !.
 ccl_use_later(_, N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es).
 ccl_use_later(_, N) :- nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds), !.   % a block's enumerator used after its block (1.6.30): clang's `use of undeclared identifier'
-ccl_uses_words(K, N, M) :- K \== value, \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, atomic_list_concat(['call to undeclared function \'', N, '\'; ISO C99 and later do not support implicit function declarations'], M).
+ccl_uses_words(K, N, M) :- K \== value, \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], M).
 ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \'', N, '\''], M).
 %% A SECOND DEFINITION AT FILE SCOPE IS REFUSED IN C (1.6.7; C17 6.9/3 and /5, 6.9.2/1, 6.7/3, 6.7.2.3/1, 6.7.2.2/3;
 %% C23 6.7.2.3/1, a tag defined again with the same content), in clang's words, at the second one's line: a function's
@@ -2305,7 +2316,7 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto1) :- ( memberchk(const, MQs) -> Sto1 = const(Sto) ; Sto1 = Sto ).
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_declarator(Env, Base, Name, Type00), { Type00 = fn(_, _, _) }, ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_declarator(Env, Base, Name, Type00), { Type00 = fn(_, _, _) }, ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
@@ -3064,7 +3075,7 @@ ccl_gnu_word(asm) :- ccl_asm_keyword.
 
 %% GNU's typeof(expr) or typeof(type), a type specifier; Cicili's `let' emits it
 ccl_typeof(typeof(X)) --> ccl_id(T), { ccl_typeof_word(T) }, ccl_p('('),   % C23 standardized typeof; typeof_unqual DROPS the qualifiers (its operand wrapped `unqual(X)', which the resolution reads)
-    ( ccl_type_name([], X0), ccl_peek(p, ')'), { ccl_typeof_type(X0) }, ! ; ccl_expr(E0), { ccl_typeof_here(E0, X0) } ), ccl_p(')'), { ( T == typeof_unqual -> X = unqual(X0) ; X = X0 ) }.
+    ( ccl_type_name([], X0), ccl_peek(p, ')'), { ccl_typeof_type(X0) }, ! ; ccl_expr(E0), { ccl_typeof_here(E0, X0) } ), ccl_p(')'), { ( memberchk(T, [typeof_unqual, '__typeof_unqual__', '__typeof_unqual']) -> X = unqual(X0) ; X = X0 ) }.
 %% A typeof OF AN EXPRESSION IS ITS TYPE WHERE IT STANDS (1.6.2; C23 6.7.3.6/4, GNU's typeof; the forms beside the review's
 %% ninth item): the reader resolves the operand's type in the scope that it reads, and the specifier holds that type --
 %% typeof(base([], [int])), no name of a block's object that a later pass asks out of its block. A statement
@@ -3082,7 +3093,7 @@ ccl_typeof_type(X) :- \+ ( X = base(_, [typedef(N)]), atom(N), \+ ccl_typedef_of
 %% THE typeof WORDS BY THE LANGUAGE, ITS LEVEL AND ITS MODE (0.214), as clang has them: `typeof' a keyword in C23 and in
 %% a GNU mode (gnu17, gnu++20, no -std), a name of the program's under -std=c17 and -std=c++20; `typeof_unqual' C23's
 %% alone; `__typeof__' and `__typeof' always. Both were keywords everywhere, and `int typeof = 1;' was refused
-ccl_typeof_word(W) :- memberchk(W, ['__typeof__', '__typeof']), !.
+ccl_typeof_word(W) :- memberchk(W, ['__typeof__', '__typeof', '__typeof_unqual__', '__typeof_unqual']), !.   % GNU's spelling of typeof_unqual at every level, as clang reads it (1.6.84): `__typeof_unqual__(c) m;' under -std=c17 was a syntax error
 ccl_typeof_word(typeof) :- !, ( ccl_c23_ -> true ; \+ nb_current('$ccl_iso', yes) ).
 ccl_typeof_word(typeof_unqual) :- ccl_c23_.
 
@@ -3147,7 +3158,7 @@ ccl_asm_labels([]) --> [].
 %% C's reader makes `_Alignas'. Dropped, `alignas(8) char c;' was a member of alignment 1 and `alignas(32) char g[3];' a
 %% global of alignment 1 -- libc++'s `std::array<T, 0>', libc++ 21's `make_shared' block and atomic_ref's aligner among them
 ccl_not_alignas(S, S) :- \+ S = [tok(kw, alignas, _)|_].
-ccl_gnu_attr_ --> ccl_c_or_cpp, ccl_p('['), ccl_p('['), !, ccl_skip_attr.                      % C23 took C++'s [[nodiscard]] and kin
+ccl_gnu_attr_ --> ccl_p('['), ccl_p('['), !, ccl_skip_attr.                      % C23 took C++'s [[nodiscard]] and kin, which clang reads at every level of C (1.6.84)
 ccl_gnu_attr_ --> ccl_c23, ccl_id(alignas), !, ccl_p('('), ccl_balanced, ccl_p(')').
 ccl_gnu_attr_ --> ccl_id('_Alignas'), !, ccl_p('('), ccl_balanced, ccl_p(')').                        % C11's _Alignas on a declaration: read and dropped, as C23's alignas is
 ccl_gnu_attr_ --> ccl_cpp, ccl_kw(alignas), !, ccl_p('('), ccl_balanced, ccl_p(')').           % alignas(T), alignas(16): dropped, as the attributes are                         % C++'s [[nodiscard]] and kin, dropped
@@ -3880,7 +3891,8 @@ ccl_enum_spec(enum_class(N, Es)) --> ccl_cpp, ccl_kw(enum), ( ccl_kw(class), ! ;
     ccl_enum_base(B), ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), { ccl_scoped_base(B, B1), ccl_enum_members(B1, Es0, Es) } ; { Es = none } ).
 ccl_enum_spec(enum(N, Es)) --> ccl_kw(enum), { ccl_layout_saved(Sv) }, ( ccl_enum_c(N, Es) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
 ccl_enum_c(N, Es) --> ccl_attrs, { ccl_layout_grab(none, H) }, ( ccl_id(N), { ccl_own_not(N), ( ccl_lang(cpp) -> ccl_add_env(N) ; true ) }, ! ; { N = anon } ),
-    ( ccl_c_or_cpp, ccl_enum_base(B), ! ; { B = none } ), ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, Tl), ccl_fix_enumerators(Es0, Es1), ccl_packed_enum(H, Tl, B, Es1, B1), ccl_enum_members(B1, Es1, Es) } ; { Es = none } ).   % C23: `enum E : unsigned char'; GCC's packed enum (0.203)
+    ( ccl_enum_base(B), ! ; { B = none } ),   % C23's fixed type, which clang reads at every level of C as an extension (1.6.84): `enum E : long { ... };' under -std=c17 was a syntax error
+    ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, Tl), ccl_fix_enumerators(Es0, Es1), ccl_packed_enum(H, Tl, B, Es1, B1), ccl_enum_members(B1, Es1, Es) } ; { Es = none } ).   % C23: `enum E : unsigned char'; GCC's packed enum (0.203)
 ccl_enum_base(T) --> ccl_p(':'), !, { Env = genv }, ccl_type_name(Env, T).   % `enum E : size_t': the UNDERLYING type, which decides the enum's size and its LLVM type
 ccl_enum_base(none) --> [].
 ccl_scoped_base(none, base([], [int])) :- !.                                % a scoped enum without one is an int, and is marked all the same
@@ -3917,7 +3929,7 @@ ccl_fix_enumerators_(Es, _, _, Es).
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
 ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_fn(T0, Init0), { ccl_braced_string(T1, Init0, Init), ccl_prior_bound(N0, T1, T1p), ccl_sized_by_init(T1p, Init, T), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_fn(T0, Init0), { ccl_braced_string(T1, Init0, Init), ccl_prior_bound(N0, T1, T1p), ccl_sized_by_init(T1p, Init, T), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% A STRING LITERAL IN BRACES FOR AN ARRAY OF A CHARACTER TYPE IS THE LITERAL (1.6.39, reader 219; C17 6.7.9/14, [dcl.init.string]/1:
 %% "optionally enclosed in braces"): `static const char b[] = { "braced" };' was one item, a bound of 1, and `initializer-string
 %% for char array is too long', where clang reads the string; an array of pointers, `const char *a[] = { "x" }', keeps its items
@@ -4139,7 +4151,7 @@ ccl_arr_bound(N) --> ccl_cond_expr(N).
 %% `[[' begins an attribute where the language has them, C++ and C from C23 ([dcl.attr.grammar]/7, C23 6.7.12.1), and
 %% never an array's declarator (0.269): read as one, `int *data() [[clang::lifetimebound]]' took the attribute's inner
 %% `[clang::lifetimebound]' for the array's bound, a list literal, where a lambda's introducer had failed there
-ccl_no_attr_ahead(S, S) :- \+ ( S = [tok(p, '[', _), tok(p, '[', _)|_], ( ccl_c23_ -> true ; ccl_lang(cpp) ) ).
+ccl_no_attr_ahead(S, S) :- \+ S = [tok(p, '[', _), tok(p, '[', _)|_].   % an attribute after a declarator's name, `int y [[maybe_unused]] = 4;', at every level of C, as clang reads it (1.6.84): before C23 it was an array
 %% a function type's exception specification, `void (*)(int) noexcept': dropped (const and the ref-qualifiers stay for the method rule)
 %% ... and NOTED (0.110): the last function suffix read sets `'$ccl_nx'' to yes or no, so the rule that has just read a
 %% function's declarator knows whether THAT function is noexcept (its own suffix is read after its parameters'): a
@@ -4424,7 +4436,7 @@ ccl_statement_(Env, S) --> ccl_compound(Env, S), !.
 ccl_statement_(_, S) --> ccl_gnu_asm_stmt(S), !.
 ccl_statement_(_, static_assert(L, E, M)) --> ccl_cpp, ccl_line(L), ccl_word(static_assert), !, ccl_static_assert(L, E, M).
 ccl_statement_(_, assume(L, E)) --> ccl_cpp, ccl_line(L), ccl_p('['), ccl_p('['), ccl_id(assume), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_p(']'), ccl_p(']'), ccl_p(';').   % C++23: [[assume(e)]]; is a statement of its own, told to LLVM
-ccl_statement_(Env, S) --> ccl_c_or_cpp, ccl_p('['), ccl_p('['), !, ccl_skip_attr, ccl_statement(Env, S).               % C++20: [[likely]] on a statement, dropped; and C23's [[fallthrough]] (1.6.82), which was a list literal
+ccl_statement_(Env, S) --> ccl_p('['), ccl_p('['), !, ccl_skip_attr, ccl_statement(Env, S).               % C++20: [[likely]] on a statement, dropped; and C23's [[fallthrough]] (1.6.82), which was a list literal
 ccl_statement_(_, if(L, not(E), expr(L, contract_violation(assert, none, L)), none)) --> ccl_cpp, ccl_line(L), ccl_id(contract_assert), ccl_p('('), !, ccl_expr(E), ccl_p(')'), ccl_p(';').   % C++26's contract_assert(e); enforced (0.108)
 ccl_statement_(_, co_return(L, none)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), ccl_p(';'), !.                            % coroutines: read, refused later
 ccl_statement_(_, co_return(L, E)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), !, ccl_expr(E), ccl_p(';').
@@ -5036,6 +5048,7 @@ ccl_primary_(u16chr, C, u16chr(C)) --> !, [_].
 ccl_primary_(u32chr, C, u32chr(C)) --> !, [_].
 %% C++ primaries: this, true, false, nullptr, the casts, a functional cast of
 %% a basic type, a lambda, and a qualified or template name
+ccl_primary_(id, N, _) --> { memberchk(N, ['__has_include', '__has_include_next']) }, [tok(id, N, L)], ccl_peek(p, '('), !, { ccl_far(L), ccl_refuse(['\'', N, '\' must be used within a preprocessing directive']) }.   % CLANG'S WORDS OF AN INCLUDE'S QUESTION IN A TEXT LINE (1.6.84): `printf("%d", __has_include(<stdio.h>))' was a syntax error
 ccl_primary_(id, true, bool(true)) --> ccl_c23, !, [_].                                      % C23: the predefined constants, keywords there and identifiers to this lexer
 ccl_primary_(id, false, bool(false)) --> ccl_c23, !, [_].
 ccl_primary_(id, nullptr, nullptr) --> ccl_c23, !, [_].

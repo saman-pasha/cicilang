@@ -92,7 +92,7 @@ ccl_fmt_unknown(E) :- ccl_lang(cpp), ( E = id(N) ; E = call(id(N), _) ), atom(N)
 %% function's by the driver's table (dr_lib_fn/3), where the macro said `macro: cannot_format(call(id(later),[int(1)]))'
 ccl_fmt_unknown(E) :- ccl_lang(c), ( E = id(N), K = value ; E = call(id(N), _), K = call ), atom(N), \+ sub_atom(N, 0, _, _, '__builtin'), \+ ccl_use_known(N), !,
     ccl_here(F, L), ( K == call, ( \+ ccl_c_at_least(23) ; dr_lib_fn(N, _, _) ) -> W = undeclared_call(N) ; W = undeclared_use(N) ),
-    ( W = undeclared_call(_), dr_lib_fn(N, Ty, _) -> Ps = ['call to undeclared library function \'', N, '\' with type ', Ty, '; ISO C99 and later do not support implicit function declarations'] ; dr_call_text(W, Ps) ),
+    ( W = undeclared_call(_), dr_lib_fn(N, Ty, _) -> ccl_implicit_tail(Tl), Ps = ['call to undeclared library function \'', N, '\' with type ', Ty, Tl] ; dr_call_text(W, Ps) ),
     dr_parts_text(Ps, M), throw(error(refusal(M, here(F, L)), _)).
 ccl_fmt_unknown(E) :- ccl_macro_error(cannot_format(E)).
 ccl_fmt_conv_t(E, T, "%s", [E]) :- ccl_fmt_string(T), !.

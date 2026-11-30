@@ -1778,6 +1778,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   layout, a macro redefined between the push and the pop kept its new body, and the error pragma built.
   `test/c/run/pragmapack.c` over `pragmapack_h.h`, `test/cpp/run/pragmapackcpp.cpp`; the driver gate's check of the
   error pragma and of `-E`'s text. (1.6.82)
+- GCC'S `#pragma weak NAME` AND `#pragma GCC poison` (1.6.84; GCC's manual, Weak Pragmas and Diagnostic Pragmas, which
+  clang reads): `#pragma weak NAME` is a token of the preprocessor's (`tok(pragma, weak(N), L)`, which `-E` spells
+  back), which the reader takes out before its read (`ccl_weak_pass/3`) and whose name's every declarator it marks weak
+  (`ccl_weak_take/3`, `gattr(weak)`), before the declaration or after it: a declaration that the unit does not define is
+  `extern_weak`, a definition `define weak`, which a strong one in another unit replaces at the link. The pragma was
+  dropped, and a call of a weak declaration that nothing defines met the link. `#pragma GCC poison A B ...` names what
+  the text after it may not use: a use is clang's `attempt to use a poisoned identifier` at its line
+  (`pp_poison_use/1`); a macro defined before the pragma still expands to the name, as GCC has it. It was dropped.
+  `gnusync.c`; the driver gate's check of 1.6.84. (1.6.84)
 - A COMPUTED `#include` (C17 6.10.2/4, [cpp.include]/7; 0.211): the directive's tokens are lexed marked, macro-replaced
   and spelled with a space only where white space stood (`pp_computed_codes/2` over `pp_expand_marked/2` and
   `pp_spell_marked/2`), and the header's name is read from that text, as clang and gcc join `<` NAME `>`; `#embed` takes
@@ -1879,23 +1888,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   INT_MAX (the Integer literals topic) is signed in `#if` (`pp_normalize/2`), as clang evaluates `#if 0x80000000 > -1`.
   `pp_norm/2` puts the lexer's mode back before its answer meets the caller's: a bound answer that did not unify left
   the mode `line` behind it. `littype.c`. (M5, 0.128, 0.201)
-- Built-ins (`pp_builtin_answer/3`): `__has_include(_next)` resolve for real (`ccl_resolve_include/3`), their operand
-  and `__has_embed`'s macro-replaced where it begins with no header name (C23 6.10.1/4's second form, [cpp.cond]/4;
-  `pp_has_args/2`, 0.211: `__has_include(INC)` was 0); `__has_builtin` and `__is_identifier` 1 (libc++'s other branch is
-  an `#error`), but `__has_builtin(__builtin_common_type)` 0 (`pp_no_builtin/1`, a table of the builtins this compiler
-  does not model: libc++ 21 then flattens `common_type` on its own specializations, the ones libc++ 18 has, and not on
-  clang's builtin class template; reader 118; 0.126), and `__has_builtin(__builtin_clear_padding)` 0 (0.194), GCC's,
-  which no clang of 18, 21 and 22 has: libc++ 21's atomic_ref then clears no padding and compares the whole object, the
-  branch clang++'s build takes; `__has_embed` 1 found, 2 empty, 0 nowhere; `__has_c_attribute` (C only) the standard
-  attributes' dates (`pp_c_attribute/2`), and `__has_cpp_attribute` (C++ only) its standard attributes' values, clang
-  21's at every level (`pp_cpp_attribute/2`, 0.198: `nodiscard` 201907, `no_unique_address` 201803 ...), a scoped one 0
-  -- it was 0 for every attribute, and libc++ 18 laid out its algorithm results, its views, `shared_ptr`'s array control
-  blocks and its format buffers without `[[no_unique_address]]`: `sizeof(std::ranges::in_in_result<E, int>)` 8 where
-  clang++'s build has 4 (`nualayout.cpp`; the Object layout topic's empty data member is the rest of it); these
-  questions and `__has_builtin`, `__has_feature` and kin are answered in a text line too (`pp_text_builtin/1`, 0.198),
-  as clang answers them (`hascppattr.cpp`: the name was undeclared); `__is_target_arch`, `_vendor`, `_os`,
-  `_environment` per host; every other `__has_*` 0, the plainest path, the one the reader reads best. (0.93, 0.198,
-  0.211)
+- Built-ins (`pp_builtin_answer/3`): `__has_include(_next)` resolve for real (`ccl_resolve_include/3`) -- in a text line
+  each is clang's `'__has_include' must be used within a preprocessing directive` at its line (1.6.84,
+  `ccl_primary_//3`; a syntax error before) --, their operand and `__has_embed`'s macro-replaced where it begins with no
+  header name (C23 6.10.1/4's second form, [cpp.cond]/4; `pp_has_args/2`, 0.211: `__has_include(INC)` was 0);
+  `__has_builtin` and `__is_identifier` 1 (libc++'s other branch is an `#error`), but
+  `__has_builtin(__builtin_common_type)` 0 (`pp_no_builtin/1`, a table of the builtins this compiler does not model:
+  libc++ 21 then flattens `common_type` on its own specializations, the ones libc++ 18 has, and not on clang's builtin
+  class template; reader 118; 0.126), and `__has_builtin(__builtin_clear_padding)` 0 (0.194), GCC's, which no clang of
+  18, 21 and 22 has: libc++ 21's atomic_ref then clears no padding and compares the whole object, the branch clang++'s
+  build takes; `__has_embed` 1 found, 2 empty, 0 nowhere; `__has_c_attribute` (C only) the standard attributes' dates
+  (`pp_c_attribute/2`), and `__has_cpp_attribute` (C++ only) its standard attributes' values, clang 21's at every level
+  (`pp_cpp_attribute/2`, 0.198: `nodiscard` 201907, `no_unique_address` 201803 ...), a scoped one 0 -- it was 0 for
+  every attribute, and libc++ 18 laid out its algorithm results, its views, `shared_ptr`'s array control blocks and its
+  format buffers without `[[no_unique_address]]`: `sizeof(std::ranges::in_in_result<E, int>)` 8 where clang++'s build
+  has 4 (`nualayout.cpp`; the Object layout topic's empty data member is the rest of it); these questions and
+  `__has_builtin`, `__has_feature` and kin are answered in a text line too (`pp_text_builtin/1`, 0.198), as clang
+  answers them (`hascppattr.cpp`: the name was undeclared); `__is_target_arch`, `_vendor`, `_os`, `_environment` per
+  host; every other `__has_*` 0, the plainest path, the one the reader reads best. (0.93, 0.198, 0.211)
 - A SCOPED ATTRIBUTE IS ANSWERED BY ITS VENDOR'S LIST (0.205; `pp_cpp_attr_value/2`, `pp_attr_vendor/2`,
   `pp_vendor_attribute/2`): `__has_cpp_attribute(gnu::N)` and `__has_cpp_attribute(clang::N)` -- `__gnu__::` and
   `_Clang::` too, the spellings libc++ writes, the name with or without its underscores, and `__has_c_attribute(gnu::N)`
@@ -2638,15 +2648,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_refuse/1` at the farthest line it reached, `ccl_refuse_line/2` at a line of the file that it reads; 1.6.7's walk
   wrote the pattern again, `ccl_redef_refuse/3`, which is this one now. (1.6.8)
 - `__attribute__((...))` and every other `__asm("...")` are read and dropped (`ccl_gnu_attr`), but for the attributes
-  that the bullets above keep or refuse. `__typeof__` and
-  `__typeof` are type specifiers at every level, `typeof` in C23 and in a GNU mode, and `typeof_unqual` in C23 alone, as
-  clang has them (`ccl_typeof//1` over `ccl_typeof_word/1`, 0.214: under `-std=c17` and `-std=c++20` `typeof` is a name
-  of the program's, and in C17 and C++ `typeof_unqual` is; both were keywords everywhere, and `int typeof = 1;` was
-  refused; `strictansi.c`, `strictansi.cpp`); `typeof_unqual(X)` is `typeof(unqual(X))`. `(^b)` is `block(Q, T)`. (0.93)
-  `__extension__` before an expression is the expression (`ccl_unary_`), and before a block's alias declaration it is
-  dropped (C++ only; reader 127, 0.136): libc++ 21's linear_congruential_engine writes `__extension__ using __calc_type
-  = unsigned __int128;` in a function body, the read of `<random>` stopped there -- silently, a partial read -- and
-  `mt19937` was no type (`stdrandom.cpp` over libc++ 21).
+  that the bullets above keep or refuse. `__typeof__` and `__typeof` are type specifiers at every level, `typeof` in C23
+  and in a GNU mode, and `typeof_unqual` in C23 alone -- GNU's `__typeof_unqual__` and `__typeof_unqual` at every level,
+  in C and C++ (1.6.84; a syntax error before) --, as clang has them (`ccl_typeof//1` over `ccl_typeof_word/1`, 0.214:
+  under `-std=c17` and `-std=c++20` `typeof` is a name of the program's, and in C17 and C++ `typeof_unqual` is; both
+  were keywords everywhere, and `int typeof = 1;` was refused; `strictansi.c`, `strictansi.cpp`); `typeof_unqual(X)` is
+  `typeof(unqual(X))`. `(^b)` is `block(Q, T)`. (0.93) `__extension__` before an expression is the expression
+  (`ccl_unary_`), and before a block's alias declaration it is dropped (C++ only; reader 127, 0.136): libc++ 21's
+  linear_congruential_engine writes `__extension__ using __calc_type = unsigned __int128;` in a function body, the read
+  of `<random>` stopped there -- silently, a partial read -- and `mt19937` was no type (`stdrandom.cpp` over libc++ 21).
 - A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read and dropped, bare or with
   an argument list (`ccl_gnu_attr`). Why: glibc's `__nonnull(params)` arrives as `_Nonnull ( ( 1 ) )`; read bare, it
   stopped `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87)
@@ -3237,11 +3247,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   them, as clang folds a C17 one (GNU's folding; gcc refuses it): an array's bound, an enumerator, a bit-field's width,
   `_Static_assert`, a case label. A C23 `constexpr` object in a BLOCK is a constant of its block alone. The Constant
   evaluation topic has the tables. Reader `k87`. `fileconst.c`, `fileconst23.c`. (0.57, 0.195)
-- From C23, C reads C++'s forms: `[[attributes]]` dropped, before a declaration and before a statement --
-  `[[fallthrough]];` in a switch was a list literal, `not lowered yet: list_literal_with_no_type_given` (1.6.82;
-  `ccl_statement_//2`, `test/c/run/c23stmtattrs.c`) --; `enum E : unsigned char` (`ccl_enum_base//1`, `enum_base(T)` the
-  first member); `auto x = e` deduced (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a block.
-  `_Static_assert` is read in every C. (0.57)
+- C reads C++'s forms: at every level, as clang reads them as an extension (1.6.84), `[[attributes]]` dropped, before a
+  declaration, after a declarator's name (`int y [[maybe_unused]] = 2;`, an array until 1.6.84, `ccl_no_attr_ahead//0`)
+  and before a statement -- `[[fallthrough]];` in a switch was a list literal, `not lowered yet:
+  list_literal_with_no_type_given` (1.6.82; `ccl_statement_//2`, `test/c/run/c23stmtattrs.c`) --; and `enum E : unsigned
+  char` (`ccl_enum_base//1`, `enum_base(T)` the first member), its enumerators of its type (`ccl_enum_typed/2`,
+  `ccl_enumerator_type/3`; each a syntax error under -std=c17 until 1.6.84, `gnusync.c`); from C23, `auto x = e` deduced
+  (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a block. `_Static_assert` is read in every C.
+  (0.57, 1.6.84)
 - AN ENUM WITH A FIXED UNDERLYING TYPE IS ITS BASE'S SIZE AND ITS ENUMERATORS ARE OF ITS TYPE (C23 6.7.2.2/5, /15;
   [dcl.enum]; 0.194): in C23 a named enum with a written base is noted as C++'s are (`ccl_enum_typed/2` in the bulk
   noter's `ccl_collect_enum_tags/4` and the parser's `ccl_declare_enumerators/2`), its enumerators typed `enum(Tag, Ms)`
@@ -9218,6 +9231,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   constant whatever it held, so `void g(const int K) { int a[K]; }` had the file-scope K's 8 elements where `g(2)` has 2,
   and a C++ local constant stayed in the enumerators' table after its body -- `int b[K];` after `void f() { const int K =
   3; }` had 3 (0.195). (0.94, 0.195)
+- C++: A NAMESPACE'S CONSTANT FOLDS (1.6.84; `ccl_const_eval(scoped(P, N))` in `ccl_const_eval/2`'s table): `n::lo`,
+  `n::m::z` and a namespace's enumerator are the constant that the namespace declares, by its key where another
+  namespace or the file declares the name (`cpp_ns_key/3`), as the lowering names the object (a bare key that a scoped
+  enumeration's enumerator holds is left to the desugaring's road, `ccl_scoped_enumerator/1`, mended after chain87's C++
+  gate: `n::y` beside `enum class A { y = 2 }` folded `A::y`, `enumqualns.cpp`): `case n::lo:` was `case value is not a
+  constant expression` (`not lowered yet: case(scoped([n],lo))` until 1.6.77), a GNU case range's bound too, and `enum {
+  X = n::hi };` `enumerator_not_constant`. `nsconsts.cpp`. (1.6.84)
 - THE PROGRAM'S NAMED CONSTANTS (0.195; [expr.const]/4, C23 6.6/7): a file-scope `const` object of integral or enumeration
   type, not volatile, whose initializer folds, its value converted to its type, in a table of their own (`'$ccl_consts'`,
   newest first; `ccl_note_own_constants/1`): an object is no enumerator to what asks one (an enumerator is a prvalue, an
@@ -15016,9 +15036,11 @@ in the first topic (The ccllib gate).
   line, and under -g the statement's instructions after the call took that line. The C++ gate's body after `S s;`.
   Lowering 183. (1.6.14)
 
-- **A NAME THAT NOTHING DECLARES IS REFUSED IN CLANG'S WORDS IN C** (1.1.2; C17 6.5.1/2; `ir_undeclared/1`, the clause
-  of `ir_call/4` for a name that no lookup finds, `dr_call_text/2`): a call is `call to undeclared function 'nowhere';
-  ISO C99 and later do not support implicit function declarations` (`use of undeclared identifier 'nowhere'` at C23), a
+- **A NAME THAT NOTHING DECLARES IS REFUSED IN CLANG'S WORDS IN C**, each call's words and a library function's ending
+  in clang 23's flag, `[-Wimplicit-function-declaration]`, which the four places that say them read (1.6.84,
+  `ccl_implicit_tail/1`; the driver gate's 51 wants carry it) (1.1.2; C17 6.5.1/2; `ir_undeclared/1`, the clause of
+  `ir_call/4` for a name that no lookup finds, `dr_call_text/2`): a call is `call to undeclared function 'nowhere'; ISO
+  C99 and later do not support implicit function declarations` (`use of undeclared identifier 'nowhere'` at C23), a
   value and the left side of an assignment `use of undeclared identifier 'nothing'`, where each was `not lowered yet:
   undeclared(nowhere)`, the words of a form that is not done, for the program's own error. A builtin is lowered before
   its name is looked up, and an enumerator is a value of its own: a call of one keeps the words of a call of no
@@ -15842,6 +15864,13 @@ in the first topic (The ccllib gate).
   `atomicrmw` followed by the op on the old value; `__atomic_fetch_<op>` answers the old value; `__atomic_exchange_n`
   is `xchg`. `__atomic_load_n` and `__atomic_store_n` carry the order and the type's alignment. The thread fence is a
   `fence`, the signal fence a `fence syncscope("singlethread")`. libc++'s `shared_ptr` counts its owners so. (0.86)
+- GCC'S LEGACY `__sync_*` BUILTINS (1.6.84; GCC's manual, Legacy __sync Built-in Functions, which clang reads;
+  `ccl_sync_builtin/3`, which the type rules and the lowering read): `__sync_fetch_and_<op>` and `__sync_<op>_and_fetch`
+  for add, sub, and, or and xor are the `__atomic_*` builtin of the operation at `__ATOMIC_SEQ_CST`,
+  `__sync_lock_test_and_set` the exchange at acquire, `__sync_lock_release` a store of zero at release,
+  `__sync_synchronize` a fence; `__sync_val_compare_and_swap` and `__sync_bool_compare_and_swap` are one `cmpxchg`, the
+  old value or whether it held the expected one. Each answers its pointer's element type, the boolean one a bool. Each
+  was `call to undeclared function`. `gnusync.c`. (1.6.84)
 - GCC'S GENERIC ATOMIC BUILTINS (0.194): `__atomic_load(p, ret, mo)`, `__atomic_store(p, val, mo)`,
   `__atomic_exchange(p, val, ret, mo)` and `__atomic_compare_exchange(p, expected, desired, weak, success, failure)`
   move an object of any type through pointers, where the `_n` forms take and give values; libc++ 21's atomic_ref is
@@ -16047,6 +16076,8 @@ in the first topic (The ccllib gate).
   0, and libc++'s stays 0. `__builtin_prefetch(p, rw, locality)` is `llvm.prefetch`, rw 0 and locality 3 where they are
   left out, the program's in C++ too; `__builtin_object_size(p, type)` and `__builtin_dynamic_object_size` are
   `llvm.objectsize`, the least size for a type of 2 or 3; `__builtin_assume_aligned(p, a)` is p, a `void *`;
+  `__builtin_assume(e)` in C is `llvm.assume` of e, as C++23's `[[assume(e)]]` is, an operand that calls, assigns or
+  steps dropped, as clang drops it (1.6.84, `ir_assume_effects/1`; it was `call to undeclared function`);
   `__builtin_frame_address(n)` and `__builtin_return_address(n)` are `llvm.frameaddress` and `llvm.returnaddress`, and
   `__builtin_extract_return_addr(p)` p, code or a frame's address that nothing frees (`ck_static_value/1`);
   `__builtin_unpredictable(e)` is e as a long; `__builtin_readcyclecounter()` `llvm.readcyclecounter`;
@@ -19207,17 +19238,22 @@ Declarations topic of the C++ reader).
   In C++ a C library function that the program declares with no `extern "C"`, `int printf(const char *, ...);`, is
   linked by its C name, where clang++ mangles it and the link fails.
 - CLANG'S BUILTINS, WHAT 1.6.81 LEAVES (the Builtins topic): `__builtin_cpu_init()`, `__builtin_cpu_supports("sse2")`
-  and `__builtin_cpu_is(...)` are `call to undeclared function`, where clang reads the C runtime's `__cpu_model`; in C++
-  an operand declared by its elaborated name, `struct S s;`, is `'S'` in a builtin's words, where clang++ keeps `'struct
-  S'` as written; in C++ an unqualified `isgreater(a, b)` with `<cmath>` alone builds, where clang++ says `use of
-  undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`; and to the safe part a place call over a
-  conditional, `q = strchr(q ? q : g, 'y')`, is `plain pointer not consumed`, where `ck_plain_value/3` asks a
-  conditional's arms not.
-- GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): `#pragma GCC poison X` is
-  dropped, where clang refuses a later use of X, `attempt to use a poisoned identifier`; in the program's own header,
-  read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where clang answers 1 and the file
-  compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave
-  the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the cap.
+  and `__builtin_cpu_is(...)` are `call to undeclared function`, where clang reads the C runtime's `__cpu_model` -- its
+  tables of the x86 features and of aarch64's, which 1.6.84 leaves --; in C++ an operand declared by its elaborated
+  name, `struct S s;`, is `'S'` in a builtin's words, where clang++ keeps `'struct S'` as written; in C++ an unqualified
+  `isgreater(a, b)` with `<cmath>` alone builds, where clang++ says `use of undeclared identifier 'isgreater'; did you
+  mean 'std::isgreater'?`; and to the safe part a place call over a conditional, `q = strchr(q ? q : g, 'y')`, is `plain
+  pointer not consumed`, where `ck_plain_value/3` asks a conditional's arms not.
+- GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
+  read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
+  clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
+  `pop` in the includer leave the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the
+  cap.
+- GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES (the Preprocessor's, the C reader's and the Builtins topics):
+  `#pragma weak A = B`, a weak alias, is dropped, and so is `#pragma weak` in the program's own header, read raw, and
+  `_Pragma("weak X")`; a `#pragma GCC poison` in a header that the store serves poisons nothing in the includer, its
+  read kept without the state; `__sync_fetch_and_nand` and `__sync_nand_and_fetch` are `call to undeclared function`;
+  GNU's `__float128` and `_Float128` are no type, `use of undeclared identifier`, where clang lays an `fp128`.
 - THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
   refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
   one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the

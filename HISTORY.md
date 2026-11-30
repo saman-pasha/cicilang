@@ -400,6 +400,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.81 | clang's builtins of hints, sizes, bits, overflow, carries, floating classes, alignment and elementwise math, and their words | 113 builtins that C refused as undeclared lowered as clang emits them, C++'s constant test and prefetch the lowering's, a null pointer's class -1; a count, an operand's kind and type, an overflow's operand and result, an alignment and a mask refused in clang's words; the alignment builtins a place to the safe part (reader 237, lowering 247) |
 | 1.6.82 | C++'s -fsyntax-only through the check, GCC's #pragma pack and its kin, clang's macro stack, C23's statement attributes | cicilang++ -fsyntax-only desugars, checks and lowers; #pragma pack's cap and stack, in a header, by _Pragma and over C++'s classes, a bitfield tested against its type's size; push_macro and pop_macro; #pragma GCC error an #error; __has_feature of C's features; __INCLUDE_LEVEL__ and __BASE_FILE__; C23's [[fallthrough]]; (reader 238, lowering 248) |
 | 1.6.83 | GCC's __thread and transparent unions, the C library's places, own storage and closers, C++'s const objects by a typedef, a const member and in an instance | __thread is _Thread_local; a transparent union takes a member's argument; the check's table of a result's argument, the library's records and closedir, pclose, dlclose and freelocale; a typedef's const, a const member and an instance's line in C++; two dead branches out; (reader 239, lowering 249) |
+| 1.6.84 | GCC's __sync builtins and pragmas, clang's __builtin_assume, C23's forms under C17, a namespace's constant, an undeclared call's flag | the __sync family over the __atomic one; llvm.assume; #pragma weak marks a name's declarators; #pragma GCC poison refuses a later use; an enum's fixed type, [[...]] and __typeof_unqual__ at every level of C; __has_include in a text line in clang's words; n::lo folds by its key; [-Wimplicit-function-declaration]; (reader 240, lowering 250) |
 
 ## M5 — the C++ mode
 
@@ -30294,3 +30295,73 @@ THE BROKEN COPIES. 35 copies of the work copy, each with one of the step's rules
 step's fixtures and checks: 32 caught in 1.6.87's chain and the control AE0 missing nothing; AE33 and AE35 caught after
 the mends above; AE9 not caught -- a test that no program reaches (above). Over the work tree after the port: the
 toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.84 — GCC's __sync builtins and pragmas, clang's __builtin_assume, C23's forms under C17, a namespace's constant, an undeclared call's flag
+
+**1.6.84: at the user's word "Do all not done and Next": probes of GNU C and of C23's forms under the old levels, and of
+the records that 1.6.81 and 1.6.82 left, found GCC's `__sync_*` builtins and clang's `__builtin_assume` undeclared,
+`#pragma weak` and `#pragma GCC poison` dropped, an enum's fixed type, `[[...]]` and GNU's `__typeof_unqual__` a syntax
+error under -std=c17, where clang 23 reads each at every level of C, `__has_include` in a text line a syntax error, and
+clang 23's flag after the words of an undeclared call missing; and, by the probes for 1.6.79's copy YA6, a namespace's
+constant no constant in a case label and an enumerator's value. Its 65 probe files, run again beside 1.6.90's chain: 61
+give clang's first error over this step's tree, 61 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's
+master is 3.78.22 (8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold 1.6.75 to 1.6.87 and to
+1.6.90.**
+
+1. A NAMESPACE'S CONSTANT FOLDS (the lowering 250; `ccl_const_eval(scoped(P, N))`): by its key where two scopes declare
+   the name (`cpp_ns_key/3`): `case n::lo:` and `enum { X = n::hi };`.
+2. GCC'S `__sync_*` BUILTINS (`ccl_sync_builtin/3`): the `__atomic_*` builtin of each operation at its order, the lock's
+   release a store, the barrier a fence, the compare-and-swaps one `cmpxchg`.
+3. CLANG'S `__builtin_assume` IN C (`ir_assume_effects/1`): `llvm.assume`, an operand that calls, assigns or steps
+   dropped.
+4. GCC'S `#pragma weak NAME` (the reader 240; `ccl_weak_pass/3`, `ccl_weak_take/3`): a token that the reader takes, its
+   name's declarators marked weak; `-E` spells it back.
+5. GCC'S `#pragma GCC poison` (`pp_poison_use/1`): a later use refused in clang's words, a macro's of earlier taken.
+6. AN ENUM'S FIXED TYPE AND `[[...]]` AT EVERY LEVEL OF C (`ccl_enum_base//1`, `ccl_enum_typed/2`,
+   `ccl_enumerator_type/3`, `ccl_gnu_attr_//0`, `ccl_statement_//2`, `ccl_no_attr_ahead//0`): before a declaration,
+   after a declarator's name and before a statement.
+7. GNU'S `__typeof_unqual__` AND `__typeof_unqual` (`ccl_typeof_word/1`), in C and C++.
+8. AN INCLUDE'S QUESTION IN A TEXT LINE (`ccl_primary_//3`): clang's `'__has_include' must be used within a
+   preprocessing directive`.
+9. THE FLAG OF AN UNDECLARED CALL (`ccl_implicit_tail/1`): `[-Wimplicit-function-declaration]` after a call's words and
+   a library function's, as clang 23 writes them; the four places that said the words read the tail, and the driver
+   gate's 51 wants carry it.
+
+MENDED AFTER CHAIN87. The broken copies of chain87 found three rules of this step that its checks held not: AF4,
+`__sync_lock_test_and_set` lowered as an addition, and AF9, the bool compare-and-swap typed `long` -- `gnusync.c` now
+prints the value between the exchange and the release and the size of the bool result, beside clang's --, and AF29, a
+poison pragma's names cut at the first -- the driver gate's form uses the pragma's second name. Each is held in this
+step's tree and in every later one. The C++ gate of chain87 found a wrong value: a namespace's enumerator by a bare key
+that a scoped enumeration's enumerator also holds, `enum C { c = n::y + 1 };` beside `enum class A { y = 2 }`, folded
+`A::y` and printed 3, where clang++ prints 11 (`enumqualns.cpp`); such a key is left to the desugaring's road
+(`ccl_scoped_enumerator/1`), in this step's tree and every later one.
+
+THE FIXTURES. In `test/c/run/`, `gnusync.c`, the builtins, the pragma, the fixed enum, the attributes and the type
+operator under -std=c17; in `test/cpp/run/`, `nsconsts.cpp`, a namespace's constants beside a global and another
+namespace of one name; and the driver gate's check of 1.6.84, an include's question in a text line in C and C++, a
+poisoned name's use, an undeclared call's flag and `-E`'s spelling of `#pragma weak`. Each was seen against clang 23 or
+clang++ 23 before it went in.
+
+THE RECORD OF NOT DONE. `GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES`: a weak alias, the pragma in a raw header and
+in `_Pragma`, a served header's poison, the nand builtins and `__float128`. `GCC'S PRAGMAS, WHAT 1.6.82 LEAVES` loses
+poison; `CLANG'S BUILTINS, WHAT 1.6.81 LEAVES` names the CPU tables.
+
+THE VERSIONS. The module 1.6.84, the reader 240 (the weak marks, the levels of the C23 forms, the type operator, the
+include's question), the lowering 250 (the builtins, the namespace's constant, the words).
+
+THE NETS. 1.6.87's chain over its tree wt67, which holds 1.6.75 to 1.6.87: the flow gate GREEN (640 s); the reader RED
+by 1 (173, 6 s), a fault of 1.6.85 (its entry), and GREEN over the mended tree (174, 6 s); the C++ gate RED by 6 (2106,
+2589 s), one of this step's (above) and faults of 1.6.83 and 1.6.85 (their entries); the driver GREEN (246, 487 s); the
+compile gate RED by 13 (504, 52 s), faults of 1.6.81 and 1.6.86 (their entries); the library read GREEN (24, 285 s); the
+ccllib gate GREEN (625, 1812 s). Each fault was mended in the tree of the step that made it and in every later one.
+1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the flow gate GREEN (668 s; over the mended tree, 655
+s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their
+entries), and GREEN over the mended tree (2115, 2071 s), the driver GREEN (258, 560 s; over the mended tree, 258, 567
+s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s; over the
+mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 31 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's fixtures, its driver check's commands and a weak definition linked beside a strong one: 28 caught in 1.6.87's
+chain and the control AF0 missing nothing; AF4 and AF9 caught by `gnusync.c` after its mend, and AF29 by the driver
+gate's form after its mend (above). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran
+(the owner's rule of 0.271).

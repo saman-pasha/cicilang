@@ -762,7 +762,7 @@ dr_diag(F, not_lowered(designator_negative(K)), where(_, line(L))) :- !, dr_erro
 dr_diag(F, not_lowered(instance_refused(I, W0)), Where) :- atom(I), dr_inner_worded(W0, W), !, dr_diag(F, not_lowered(W), Where).   % AN INSTANCE'S REFUSAL IN THE BODY'S WORDS (1.6.22), where the body's refusal has words of its own
 dr_diag(F, not_lowered(dep_unfound(N, L)), _) :- integer(L), L > 0, dr_value_text(dep_unfound(N, L), Ps), !, dr_error(F, L, Ps).   % ... a template's dependent call at its own line (1.6.71)
 dr_diag(F, not_lowered(undeclared_call(N)), where(_, line(L))) :- atom(N), dr_lib_fn(N, Ty, H), !,   % A LIBRARY FUNCTION THAT NOTHING DECLARES, in clang's words and its note of the header (1.6.24, dr_lib_fn/3)
-    dr_error(F, L, ['call to undeclared library function ''', N, ''' with type ', Ty, '; ISO C99 and later do not support implicit function declarations']),
+    ccl_implicit_tail(Tl), dr_error(F, L, ['call to undeclared library function ''', N, ''' with type ', Ty, Tl]),
     write(F), write(':'), write(L), write(': note: include the header <'), write(H), write('> or explicitly provide a declaration for '''), write(N), write(''''), nl.
 dr_diag(F, not_lowered(error_attr_call(N, M)), where(_, line(L))) :- !, dr_error(F, L, ['call to ''', N, ''' declared with ''error'' attribute: ', M]).   % GCC's error (1.6.29)
 dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a call of a function marked unavailable, in clang's words (1.6.25)
@@ -846,7 +846,7 @@ dr_call_text(knr_arg_count(many, Fn), ['too many arguments in call to ''', Fn, '
 dr_call_text(knr_arg_count(few, Fn), ['too few arguments in call to ''', Fn, '''']).
 dr_call_text(no_matching_call(Fn), ['no matching function for call to ''', S, '''']) :- dr_short_name(Fn, S).
 dr_call_text(ambiguous_call(Fn), ['call to ''', S, ''' is ambiguous']) :- dr_short_name(Fn, S).   % two overloads of one key, the ellipsis's and the other's (1.6.38, cpp_free_call_/5)
-dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''; ISO C99 and later do not support implicit function declarations']).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
+dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''', Tl]) :- ccl_implicit_tail(Tl).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
 dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
 dr_call_text(cleanup_not_single(F), ['''cleanup'' argument ''', F, ''' is not a single function']).   % C++'s overloads named by a cleanup (1.6.8, cpp_cleanup_single/2)
 dr_call_text(builtin_value(_), ['builtin functions must be directly called']).   % a trap or __builtin_unreachable taken as a value (1.6.10, ir_undeclared/1)
