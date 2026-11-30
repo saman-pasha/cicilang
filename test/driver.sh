@@ -13,6 +13,25 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# GNU'S CASE RANGES AND LABELS AS VALUES, AND A JUMP INTO A CLEANUP'S OR A VARIABLE-LENGTH ARRAY'S SCOPE, IN CLANG'S WORDS (1.6.79):
+# a range's overlaps and its bound of no integer type, a label that the function does not declare, a computed goto's operand,
+# its jump out of a cleanup's scope and into an array's, a goto into an array's scope and over a cleanup, and no label's address
+check "C: GNU's case ranges and labels as values, and jumps into a cleanup's or an array's scope, in clang's words (1.6.79)" "$(n=0; for body in 'int f(int x) {\n  switch (x) {\n  case 1 ... 3: return 1;\n  case 2: return 2;\n  }\n  return 0;\n}' 'int f(int x) {\n  switch (x) {\n  case 1 ... 3: return 1;\n  case 3 ... 9: return 2;\n  }\n  return 0;\n}' 'int f(int x) {\n  switch (x) {\n  case 4: return 2;\n  case 1 ... 9: return 1;\n  }\n  return 0;\n}' 'int f(double d) {\n  switch (1) {\n  case 1 ... d: return 1;\n  }\n  return 0;\n}' 'enum { A = 1, B = 5 };\nint f(int x) {\n  switch (x) {\n  case A ... B: return 1;\n  case 3: return 2;\n  }\n  return 0;\n}' 'int main(void) {\n  void *p = &&nowhere;\n  return p != 0;\n}' 'int main(void) {\n  int i = 0;\n  goto *i;\nL: return 0;\n}' 'void done(int *p) { (void)p; }\nint main(void) {\n  void *t = &&out;\n  {\n    int v __attribute__((cleanup(done))) = 1;\n    goto *t;\n  }\nout:\n  return 0;\n}' 'int main(void) {\n  int n = 3;\n  void *t = &&in;\n  goto *t;\n  {\n    int a[n];\n  in:\n    a[0] = 1;\n    return a[0];\n  }\n}' 'int main(void) {\n  int n = 3;\n  goto in;\n  {\n    int a[n];\n  in:\n    a[0] = 1;\n    return a[0];\n  }\n}' 'int main(void) {\n  double d = 0;\n  goto *d;\nL: return 0;\n}' 'int main(void) {\n  long i = 0;\n  goto *i;\n}' 'void done(int *p) { (void)p; }\nint main(void) {\n  goto out;\n  int v __attribute__((cleanup(done))) = 1;\nout:\n  return 0;\n}' 'int main(void) {\n  struct S { int v; } s = {0};\n  goto *s;\n}' 'int main(void) {\n  int a[2];\n  goto *a;\n}'; do n=$((n + 1)); printf '%b\n' "$body" > gnu79_$n.c; "$CICILI" -std=c17 -fsyntax-only gnu79_$n.c 2>&1 | grep -m1 error; done)" "gnu79_1.c:3: error: duplicate case value '2'
+gnu79_2.c:4: error: duplicate case value '3'
+gnu79_3.c:4: error: duplicate case value '4'
+gnu79_4.c:3: error: integer constant expression must have integer type, not 'double'
+gnu79_5.c:4: error: duplicate case value '3'
+gnu79_6.c:2: error: use of undeclared label 'nowhere'
+gnu79_7.c:3: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'const void *' [-Wint-conversion]
+gnu79_8.c:6: error: cannot jump from this indirect goto statement to one of its possible targets
+gnu79_9.c:4: error: cannot jump from this indirect goto statement to one of its possible targets
+gnu79_10.c:3: error: cannot jump from this goto statement to its label
+gnu79_11.c:3: error: passing 'double' to parameter of incompatible type 'const void *'
+gnu79_12.c:3: error: incompatible integer to pointer conversion passing 'long' to parameter of type 'const void *' [-Wint-conversion]
+gnu79_13.c:3: error: cannot jump from this goto statement to its label
+gnu79_14.c:3: error: passing 'struct S' to parameter of incompatible type 'const void *'
+gnu79_15.c:3: error: indirect goto in function with no address-of-label expressions"
+
 check "--version names cicilang, its version's three numbers (1.1.0), cocolog's and LLVM's" "$("$CICILI" --version | sed 's/^cicilang [0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]* (cocolog [0-9][0-9.]*; LLVM [0-9.]*)$/shape ok/')" "shape ok"
 s0=$(date +%s); first=$("$CICILI" "$R/run/hello.c" -o hello && ./hello); t_first=$(( $(date +%s) - s0 ))
 check "cicilang hello.c -o hello: a binary that runs" "$first" "hello, cicilang"

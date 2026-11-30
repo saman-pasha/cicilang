@@ -735,8 +735,18 @@ cpp_union_inits(Ds, Inits, Defaults, Ds1) :-
     findall(member(T, N, I), ( member(member(T, N, I), Ds), ( memberchk(init(N, _), Inits) ; memberchk(N-_, Defaults) ) ), Ds1).
 %% an initializer naming a base by its template-id names the instance
 cpp_norm_inits([], []).
-cpp_norm_inits([init(N0, As)|Is], [init(N, As)|Js]) :- ( atom(N0) -> N = N0 ; cpp_base_name(N0, N) ), cpp_norm_inits(Is, Js).
+cpp_norm_inits([init(N0, As0)|Is], [init(N, As)|Js]) :- ( atom(N0) -> N = N0 ; cpp_base_name(N0, N) ), cpp_braced_args(N, As0, As), cpp_norm_inits(Is, Js).
 cpp_norm_inits([I|Is], [I|Js]) :- cpp_norm_inits(Is, Js).
+%% A BRACED MEM-INITIALIZER OF A SCALAR MEMBER NARROWS NOT ([dcl.init.list]/7, [class.base.init]/7; 1.6.79): `S() : m{2.5} {}'
+%% over `int m' built, the reader keeping it as `m(2.5)'; the reader marks `m{x}' (`'$braced'(X)') and its item is asked as a
+%% braced scalar's is, clang++'s `type 'double' cannot be narrowed to 'int' in initializer list'. A base's or a class
+%% member's braces keep their road, the mark taken off
+cpp_braced_args(N, ['$braced'(X)], [A]) :- !, ( nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT) -> A = '$narrow_checked'(MT, X) ; A = X ).
+cpp_braced_args(_, As, As).
+%% ... an array, a reference and a function are no scalars of one braced item (1.6.79, mended after its chain): `first_{0}'
+%% zeroes the array (arraybrace.cpp, libc++'s __bitset), `r{x}' binds the reference; and a pack's expansion, `__vals{xs...}', is
+%% not marked (the reader), its count known only once it expands (libc++'s mdspan)
+cpp_braced_unscalar(MT) :- catch(( cpp_type(MT, T), ccl_resolve_type(T, R) ), _, fail), ( R = arr(_, _) ; R = ref(_, _) ; R = rref(_, _) ; R = fn(_, _, _) ), !.
 %% ... AND ONE NAMING A BASE BY ITS TEMPLATE'S NAME, the injected-class-name that a base which is a template's instance declares
 %% ([temp.local]/1, /3; 1.6.55): `D() : B(5)' over `struct D : B<int>' was `unknown_initializer(D, B)', where clang++ takes it --
 %% a name that is no member, no class and no typedef of the class, and the template of one direct base alone

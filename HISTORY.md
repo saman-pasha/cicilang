@@ -395,6 +395,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.76 | a statement's faults, in clang's words | the address of an rvalue, a return against its function's result, a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice, an array of a negative size, a member that its object's type does not have and an array assigned, in C and C++; a const object's non-const member, an abstract class's object, a delete of no pointer, a bool's step and an auto result deduced twice, in C++; each in clang's words (lowering 242) |
 | 1.6.77 | declarations' and labels' faults, in clang's words | a case or a default with no switch, a second default, a label twice, a case of no constant, an array of functions, a function that returns an array, a block's extern with an initializer, a register's address, a function declared again with another type, an integer for a pointer with clang's flag and hints; C++'s final, virtual, override, static, const, explicit, mutable, pure, a constructor's value and register, each in clang's words (reader 234, lowering 243) |
 | 1.6.78 | a condition's declaration made in each pass, and the residues of 1.6.76 and 1.6.77 | while (int x = f()) tests each pass's value, a silent wrong answer before; a for's and a switch's condition declarations read; a condition's or an init-statement's name declared again in its body, a member's auto deduced twice, an abstract class's parameter and functions that differ in their result alone, in clang++'s words (reader 235, lowering 244) |
+| 1.6.79 | GNU's case ranges and labels as values, jumps by their scopes, a for's step over its condition variable, and braced narrowing | case A ... B, &&L and goto *p read and lowered in C and C++, their faults clang's words; a goto into an array's scope at the goto's line; a block that only a goto reaches walked by the check, and a C++ jump past an initialization in it refused; a for's condition variable in its step; a braced mem-initializer's and functional cast's narrowing refused in clang++'s words (reader 236, lowering 245) |
 
 ## M5 — the C++ mode
 
@@ -29929,3 +29930,83 @@ owner's rule of 0.271.
   fixtures).
 
 The module 1.6.78, the reader 235 and the lowering 244.
+
+## 1.6.79 — GNU's case ranges and labels as values, jumps by their scopes, a for's step over its condition variable, and braced narrowing
+
+**1.6.79: at the user's word "Do all not done and Next": Not done's records of what 1.6.75 to 1.6.78 leave -- GNU's case
+range and a label's address not read, a for's condition variable out of its step's scope, a braced mem-initializer and a
+braced functional cast that narrowed -- and the forms beside them. A probe beside the label's address found two faults
+of the check's own: a label in a block that only a goto reaches was `not_checked` where clang builds it, and a C++ goto
+past an initialization in such code built where clang++ refuses it. Its 58 probe files, run again beside 1.6.90's chain:
+51 give clang's first error over this step's tree, 58 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's
+master is 3.78.22 (8e5c335) still. Its chain is 1.6.80's, over a tree that holds 1.6.75 to 1.6.80; each fault that it
+found was mended in the tree of the step that made it, and the chains of 1.6.87 and 1.6.90, over trees that hold this
+step whole, ran the gates again.**
+
+1. GNU'S CASE RANGE (the reader 236; `ir_case_ranges/2`, `ir_case_overlap/5`, `ir_case_range_jumps/4`,
+   `cpp_case_bound/3`): `case 1 ... 3:` was `syntax error: could not read this item`. Its bounds are converted to the
+   promoted condition's type; an empty range takes nothing; an overlap is clang's `duplicate case value 'V'` at the
+   range's label, in the order of clang's Sema; a range of fewer than 65 values is its values' lines of the switch, a
+   longer one a compare before the switch.
+2. GNU'S LABELS AS VALUES (the reader 236; `ir_addr_labels/1`, `ir_label_addr_text/2`, `ir_igoto_operand/2`,
+   `ir_igoto_scope/1`, `ir_addr_label_check/1`): `&&L` is `blockaddress`, a `void *`, in a static table too, and `goto
+   *p;` is `indirectbr` to the function's labels whose addresses it takes. Its operand, a function with no label's
+   address, an undeclared label and a jump that leaves or enters a scope with something to run are clang's words.
+3. A GOTO INTO A VARIABLE-LENGTH ARRAY'S SCOPE (`ir_fwd_check/4`): `cannot jump from this goto statement to its label`
+   at the goto's line, where it was `not lowered yet: goto_into_vla(in)` at the array's.
+4. A DEAD BLOCK THAT HOLDS A LABEL (`ck_block_label/1`): the check did not walk a block that only a goto reaches, and
+   its label's goto was `not_checked`; such a block is walked, its label taking the goto's edge.
+5. A JUMP BY THE SCOPES (`ck_goto_bypass/3`, `ck_gs/2`, `ck_gs_in/4`): 1.6.25's rule compares the state that falls
+   through to the label with the goto's, and dead code has none, so `goto in; int a = 4; in:` built in C++, and a
+   cleanup's local skipped so built in C. A goto, or a computed goto, whose label stands in the scope of an
+   initialization or a cleanup that the goto is not in is refused at the goto's line, before the walk.
+6. A FOR'S CONDITION VARIABLE IN ITS STEP (`ccl_cond_hoist/5`): `for (; int x = next(); s += x)` was `use of undeclared
+   identifier 'x'`; a scalar that the step names is declared before the loop and given its value at the head of each
+   pass, so a `continue` reaches the step with it.
+7. NARROWING IN A BRACED MEM-INITIALIZER AND A BRACED FUNCTIONAL CAST (`cpp_braced_args/3`, `'$braced'`,
+   `'$narrow_checked'`): `S() : m{2.5} {}` and `int{d}` built; each item is asked as a braced scalar's is, in clang++'s
+   words.
+
+MENDED AFTER THE CHAIN. The C++ gate of chain80 found five run fixtures broken by this step's braced mark: an array
+member's `first_{0}` taken as a scalar's item (`arraybrace.cpp`, `specmember.cpp`, `stdbitset.cpp`) and a pack's
+`__vals{xs...}` marked as one item (`ftm26b.cpp`, `stdmdspan.cpp`). The mark skips a pack and the narrowing an array, a
+reference and a function (`cpp_braced_unscalar/1`); five probes beside clang++ 23 agree but two, recorded. Mended in
+this step's tree and in every later one.
+
+THE FIXTURES. In `test/cpp/`, 22 refusals -- `caserange_*.cpp`, `igoto_*.cpp`, `goto_vla.cpp`, `jumpinit_*.cpp` and
+`narrowbrace_*.cpp`, the C++ gate's loop of 1.6.79; in `test/cpp/run/`, `gnulabelscpp.cpp`, `forcondstep.cpp` and
+`bracedkept.cpp`; in `test/c/run/`, `caseranges.c` and `labeladdrs.c`; and the driver gate's check of 1.6.79, 15 C
+forms. Over this tree each is clang's or clang++'s first error at its line, or its run's output.
+
+THE CHAIN. One chain over wt60, 1.6.80's copy, which holds 1.6.75 to this step whole, carries the six steps' numbers, by
+the owner's word to run fewer chains. Over a fresh HOME each: the flow gate GREEN (644 s; over the mended tree, 687 s);
+the reader RED by 1 (173, 5 s), a fault of 1.6.77 (its entry), and GREEN over the mended tree (174, 7 s); the C++ gate
+RED by 28 (2056, 2372 s), five of this step's (above) and faults of 1.6.75, 1.6.76 and 1.6.77 (their entries), each
+mended in the tree of the step that made it and in every later one; over 1.6.87's tree RED by 6, faults of 1.6.83,
+1.6.84 and 1.6.85 (their entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their
+entries), and GREEN over the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), faults of 1.6.77 and 1.6.78
+(their entries); over 1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended tree, 258, 567 s);
+the compile gate RED by 3 (492, 48 s), three faults of 1.6.77 (its entry), and GREEN over the mended tree (495, 59 s)
+and over 1.6.90's (521, 58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the ccllib gate RED by
+1 (624, 1797 s), `streamchain.c`, a fault of 1.6.76 (its entry); over 1.6.87's tree GREEN (625, 1812 s) and over
+1.6.90's (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 33 copies, YA0 to YA32, each a copy of wt59 with one edit of this step undone or broken
+and asked the C++ gate's loop of 1.6.79, eight kept C++ fixtures and eight C ones, those with a goto among them, and the
+driver gate's check of 1.6.79: 29 caught and the control YA0 missing nothing; YA6, YA12 and YA31 not caught by this
+step's checks, and caught over 1.6.83's tree by its fixtures `caserangescpp.cpp`, `igoto_leak.c` and `narrowfolds.cpp`.
+Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_statement_//2`'s case and computed goto, `ccl_unary_//3`'s `&&`, `ccl_for_rest//3`,
+  `ccl_cond_hoist/5`, `ccl_names_id/2`, `ccl_init_list//2`, `ccl_primary_//3`'s braced functional cast, the reader 236);
+  `library/ccl_infer.pl` (`ccl_type_of/2` and `ccl_const_eval/2`); `library/ccl_ir.pl` (the case ranges, the labels as
+  values, `ir_fwd_note/2`, `ir_fwd_check/4`, the lowering 245); `library/ccl_check.pl` (`ck_stmt/3`'s computed goto,
+  `ck_block_label/1`, `ck_push/2`, `ck_goto_bypass/3`, `ck_gs/2`, `ck_static_value/1`, `ck_expr/3`,
+  `ck_undeclared_label/1`, `ck_walk_body/3`); `library/ccl_cpp_stmt.pl` (`cpp_stmt_/3`'s case range and computed goto,
+  `cpp_case_bound/3`); `library/ccl_cpp_init.pl` (`cpp_norm_inits/2`, `cpp_braced_args/3`); `library/ccl_driver.pl` (the
+  words); the fixtures above; `test/cpp.sh` (the loop of 1.6.79); `test/driver.sh` (the check of 1.6.79); the module's
+  version.
+- RULES.md (five rules added; in Not done three records changed and one added), HISTORY.md, CLAUDE.md (the versions, the
+  fixtures).
+
+The module 1.6.79, the reader 236 and the lowering 245.

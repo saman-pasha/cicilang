@@ -242,7 +242,8 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-label_twice(N), ck_label_twice(Body, Ln, N), E4),
     findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
-    append([E0, E1, E2, E3, E4, E5, E6], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
+    findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
+    append([E0, E1, E2, E3, E4, E5, E6, E7], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
@@ -254,6 +255,32 @@ ck_form_fail(multi_default) :- ck_fail(multi_default, default, default).
 ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
 ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
+ck_form_fail(bypass(K)) :- nb_getval('$ck_line', L), ck_jump_bypass_fail(K, L).
+%% A JUMP INTO THE SCOPE OF A C++ INITIALIZATION OR OF A CLEANUP, BY THE SCOPES (1.6.79; [stmt.dcl]/3, GCC's cleanup; clang's
+%% JumpScopeChecker): the walk's own rule (ck_jump_bypass/3) compares the state that falls through to the label with the
+%% goto's, and where the code before the label is dead there is none -- `goto in; int a = 4; in:' in C++ built. A goto, and
+%% a computed goto for each label whose address the function takes, whose label stands in the scope of such a declaration
+%% or defer -- its block encloses the label and it comes first -- where the goto does not, is clang's `cannot jump from this
+%% goto statement to its label' or `cannot jump from this indirect goto statement to one of its possible targets' at the
+%% goto's line. Each statement is numbered in the order of the text, each block given a number of its own
+ck_goto_bypass(Body, Ln, K) :- nb_setval('$ck_gs', []), nb_setval('$ck_gs_n', 0), nb_setval('$ck_gs_id', 0), ck_gs(Body, []), nb_getval('$ck_gs', Ns),
+    findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), As),
+    (   member(goto(N, PG, Ln)-KG, Ns), K = goto, member(label(N, PL)-KL, Ns)
+    ;   member(igoto(PG, Ln)-KG, Ns), K = igoto, member(N, As), member(label(N, PL)-KL, Ns) ),
+    member(decl(PD)-KD, Ns), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG).
+ck_gs(X, _) :- var(X), !.
+ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), ck_gs_args(Is, [I|P]).
+ck_gs(label(_, N, S), P) :- atom(N), !, ck_gs_note(label(N, P)), ck_gs(S, P).
+ck_gs(goto(Ln, N), P) :- atom(N), !, ck_gs_note(goto(N, P, Ln)).
+ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
+ck_gs(declaration(_, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> ck_gs_note(decl(P)) ; true ).
+ck_gs(defer(_, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ck_gs_note(decl(P)) ; true ).
+ck_gs(S, P) :- compound(S), !, S =.. [_|As], ck_gs_args(As, P).
+ck_gs(_, _).
+ck_gs_args([], _).
+ck_gs_args([A|As], P) :- ck_gs(A, P), ck_gs_args(As, P).
+ck_gs_note(X) :- nb_getval('$ck_gs_n', K0), K is K0 + 1, nb_setval('$ck_gs_n', K), nb_getval('$ck_gs', L), nb_setval('$ck_gs', [X-K|L]).
+ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items([I|Is], Seen, E) :-
     ( I = declaration(Ln, Sto, _, Vs), Sto \== extern -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
@@ -744,6 +771,7 @@ ck_static_value(wstr(_)) :- !.
 ck_static_value(u16str(_)) :- !.
 ck_static_value(u32str(_)) :- !.
 ck_static_value(u8str(_)) :- !.   % C23's and C++20's u8 literal (0.196)
+ck_static_value(label_addr(_, _)) :- !.   % GNU's address of a label: code, which lives as long as the program (1.6.79)
 ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain slot of the program's global object (1.6.31, ck_global_slot/1)
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
@@ -951,6 +979,7 @@ ck_declare(st([fr(Os0, Ds)|Frs]), N, S, st([fr([N-S|Os], Ds)|Frs])) :- ck_unmask
 ck_declare_all(St, [], St).
 ck_declare_all(St0, [K-S|Ps], St) :- ck_declare(St0, K, S, St1), ck_declare_all(St1, Ps, St).
 ck_push(st(Frs), st([fr([], [])|Frs])).
+ck_push(dead, dead).   % a dead block walked for its label (1.6.79, ck_block_label/1)
 ck_declare_borrow(st([fr(Os0, Ds)|Frs]), N, P, st([fr([N-borrow(P)|Os], Ds)|Frs])) :- ck_unmask(Os0, N, Os).
 %% A COMPOUND LITERAL THAT A POINTER BORROWS IS A KEY OF THE BLOCK IT STANDS IN (1.6.37; C17 6.5.2.5/5: its storage is
 %% automatic, associated with the enclosing block): `int *p; { p = &(int){ 1 }; } return *p;' read a dead object and was
@@ -1829,7 +1858,7 @@ ck_merge_state(null, unset, unset) :- !.
 ck_merge_state(_, _, partial).
 
 %% ---- statements: ck_stmt(+S, +St0, -St), St dead when the path ends here --------------
-ck_stmt(S, dead, dead) :- S \= label(_, _, _), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133)
+ck_stmt(S, dead, dead) :- S \= label(_, _, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
 ck_stmt(declaration(L, Sto, Base, Vs), St0, St) :- !, ck_line(L), ( memberchk(Sto, [static, extern]) -> ck_note_statics(Vs) ; true ), ck_decls(Vs, St0, St1), ccl_note_block_constants(Base, Vs),
@@ -1891,6 +1920,7 @@ ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_dropped_assign(E, St0, ret
 ck_stmt(break(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, break).
 ck_stmt(continue(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, continue).
 ck_stmt(goto(Ln, L), St, dead) :- !, ck_line(Ln), ck_goto(L, Ln, St).
+ck_stmt(igoto(Ln, E), St0, dead) :- !, ck_line(Ln), ck_expr(E, St0, St), nb_getval('$ck_addr_labels', Ls), ck_asm_gotos(Ls, Ln, St).   % GNU's computed goto (1.6.79): an edge to each label whose address the function takes, as `asm goto' makes
 ck_stmt(label(Ln, L, S), St0, St) :- !, ck_label_in(L, Ln, St0, StL), ck_stmt(S, StL, St).
 ck_stmt(switch(L, E, S), St0, St) :- !, ck_line(L),
     ck_cond_expr(E, St0, St1),
@@ -1910,6 +1940,9 @@ ck_stmt(gnu_asm(L, basic(_)), St, St) :- !, ck_line(L).
 ck_stmt(gnu_asm(L, ext(_, _, Os, Is, _, Ls)), St0, St) :- !, ck_line(L), ck_asm_ops(Is, St0, St1), ck_asm_outs(Os), ck_asm_ops(Os, St1, St),
     ck_asm_gotos(Ls, L, St).   % `asm goto' (0.231): an edge to each of its labels, as a `goto' makes, and the state falls through too
 ck_stmt(S, _, _) :- functor(S, F, _), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(F), where(Fn, line(L)))).   % a form of C++'s later steps
+%% A BLOCK THAT HOLDS A LABEL IS WALKED IN DEAD CODE (1.6.79): `goto in; { int a = 4; in: r = 2; }' was `not_checked', the block
+%% that only the goto reaches never walked; its label takes the goto's edge, as one at the function's own level does
+ck_block_label(block(Is)) :- is_list(Is), ck_sub_term(X, Is), nonvar(X), X = label(_, _, _), !.
 %% A JUMP OVER A CLEANUP'S OR A C++ DESTRUCTOR'S DEFER IS CLANG'S WORDS (1.6.25; C17 6.8.6.1 and GCC's cleanup, [stmt.dcl]/3):
 %% such a defer is marked where the frame keeps it, `'$jumpless'(Body)', and a forward goto past one, or a case label
 %% after one, is `cannot jump from this goto statement to its label' at the goto's line and `cannot jump from switch
@@ -2534,7 +2567,7 @@ ck_skipped_frames([fr(OE, DE)|Fs], [fr(O0, _)|F0s], L, [fr(OE2, DE)|Fs2]) :-
     ck_skipped_frames(Fs, F0s, L, Fs2).
 ck_skipped_owner(S0, K, L) :- ( memberchk(S0, [loose, array]) -> ck_fail(goto_with_owners, K, goto(L)) ; ck_owner_state(S0) ).
 %% the walk of a function's body, again while a back edge changes a label's state
-ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), nb_setval('$ck_seed', []), ck_walk_iter(Body, St0, Snap, 1, St).
+ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), nb_setval('$ck_seed', []), findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_addr_labels', Ns), ck_walk_iter(Body, St0, Snap, 1, St).
 ck_walk_iter(Body, St0, Snap, I, St) :-
     ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_labels', []), nb_setval('$ck_fwd', []), nb_setval('$ck_back', []), nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_seq', 0), nb_setval('$ck_sj_writes', []), nb_setval('$ck_sj_walking', []),
     ck_stmt(Body, St0, St1),
@@ -2577,7 +2610,8 @@ ck_register_items([I|Is], R0, Ln) :-
 %% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
 %% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
 %% walk did not reach, in dead code, stays the check's own `not_checked'
-ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), G = goto(Ln, PL), integer(Ln), atom(PL), \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
+ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL),   % a label's address too (1.6.79)
+    \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
 ck_seed_merge([], S, S).
 ck_seed_merge([L-St|Bs], S0, S) :- ( select(L-Old, S0, S1) -> ck_merge(Old, St, New), ck_seed_put(S1, L, New, Old, S0, S2) ; S2 = [L-St|S0] ), ck_seed_merge(Bs, S2, S).
@@ -2754,6 +2788,7 @@ ck_expr(imagl(_), St, St) :- !.
 ck_expr(imagi(_, _), St, St) :- !.
 ck_expr(chr(_), St, St) :- !.
 ck_expr(str(_), St, St) :- !.
+ck_expr(label_addr(_, _), St, St) :- !.   % GNU's address of a label (1.6.79)
 ck_expr(member(E, F), St0, St) :- ck_path(member(E, F), K), ck_state(St0, K, S), !, ck_base_read(E, St0, St), ck_read(K, S), ck_held_read(St, K).
 ck_expr(member(E, F), St0, St) :- !, ck_base_read(E, St0, St), ( ck_path(member(E, F), K) -> ck_held_read(St, K) ; true ).   % a member reads what it holds, not its siblings (0.217)
 ck_expr(arrow(E, F), St0, St) :- ck_path(arrow(E, F), K), ck_state(St0, K, S), !, ck_expr(E, St0, St), ck_read(K, S).

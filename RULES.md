@@ -4313,6 +4313,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   scope, so a declaration of the name there, a label's or a case's statement included, is clang++'s `redefinition of
   'x'` at its line; an inner block's declaration hides it. Each built. `redef_*cond.cpp`, `redef_ifinit.cpp`,
   `redef_ifelse.cpp`, `redef_rangefor.cpp`; `test/cpp/run/condkept.cpp` keeps the forms beside them. (1.6.78)
+- A FOR'S CONDITION VARIABLE THAT ITS STEP NAMES (1.6.79; [stmt.for]/1, [stmt.pre]/2; `ccl_cond_hoist/5`,
+  `ccl_names_id/2`): `for (; int x = next(); s += x)` was `use of undeclared identifier 'x'`, the step standing outside
+  the body's block that declares x. A scalar that the step names, not const and given a plain value, is declared ahead
+  of the loop and given its value at the head of each pass, so that a `continue` reaches the step with it; a pointer's
+  own const is the pointer's. `test/cpp/run/forcondstep.cpp`. (1.6.79)
 - The range of a range-for may be a braced list ([stmt.ranged]; `ccl_range_expr//1`, `ccl_range_stmt/5`):
   `for (int v : {4, 9, 1, 7})`. The list is the backing array of the `initializer_list` it would make, a local array
   of the first item's type (decayed, unqualified as `:=` has it) in a block of its own, iterated as any array is. An
@@ -13321,6 +13326,18 @@ in the first topic (The ccllib gate).
   to label`, a C++ initialization's jump was built, and the language's own `defer` and an object's drop keep the rule's
   words; a local that the desugaring names, `$...`, is its own, and C takes a jump past a plain initialization. Lowering
   194. The driver gate's five C bodies, eight C++ ones and two of the language's own `defer`. (1.6.25)
+- ... BY THE SCOPES, WHERE THE CODE BEFORE THE LABEL IS DEAD (1.6.79; clang's JumpScopeChecker; `ck_goto_bypass/3`,
+  `ck_gs/2`, `ck_gs_in/4`, in `ck_form_errors/4`): the rule above compares the state that falls through to the label
+  with the goto's, and dead code has none -- `goto in; int a = 4; in:` in C++ built, and a cleanup's local skipped so in
+  C. A goto, and a computed goto for each label whose address the function takes, whose label stands in the scope of
+  such a declaration or defer -- its block encloses the label and it comes first in the text -- where the goto does not,
+  is refused in the rule's words at the goto's line, before the walk; a computed goto's are `cannot jump from this
+  indirect goto statement to one of its possible targets`. A DEAD BLOCK THAT HOLDS A LABEL IS WALKED
+  (`ck_block_label/1`, `ck_push/2` of a dead state): `goto in; { int a = 4; in: r = 2; }` was `not_checked`, the block
+  that only the goto reaches never walked; its label takes the goto's edge, as one at the function's own level does. A
+  COMPUTED GOTO is an edge to each label whose address the function takes, as `asm goto` makes (`'$ck_addr_labels'`),
+  and a label's address is static storage (`ck_static_value/1`). `test/cpp/jumpinit_*.cpp`, `test/cpp/igoto_init.cpp`,
+  `test/c/run/labeladdrs.c`. (1.6.79)
 - `ck_consume/6` consumes by its `How`. `free` needs the own fields consumed first (`owner_leaked` names the field).
   `move` needs them live or null (`owner_unset`, `use_after_move`) and moves them along. Then the owner's borrows
   dangle (`ck_dangle/3`). (M3)
@@ -14709,6 +14726,17 @@ in the first topic (The ccllib gate).
   C++'s desugaring asks the labels as written, whose names the words give, and as folded, whose values it compares.
   Until 1.6.76 LLVM's parser met it, `duplicate case value in switch`. `dupcase_*.cpp`, the driver gate's check of
   1.6.76. (1.6.76)
+- **GNU'S CASE RANGE** (1.6.79; GCC's manual, Case Ranges; clang's Sema ActOnFinishSwitchStmt; the reader's `case(L,
+  gnu_range(A, B), S)`, `ir_case_ranges/2`, `ir_case_overlap/5`, `ir_case_range_jumps/4`, `cpp_case_bound/3`): `case 1
+  ... 3:` was the reader's `syntax error: could not read this item`, in C and in C++. Its bounds are integer constants
+  converted to the promoted condition's type -- a floating one is C's `integer constant expression must have integer
+  type, not 'double'` and C++'s `conversion from 'double' to 'int' is not allowed in a converted constant expression`
+  --, and a range whose high bound is below its low one is empty. A range that overlaps a single value or the range
+  before it, in the order of their low bounds, is clang's `duplicate case value 'V'` at the range's label: V the earlier
+  range's high bound, else the largest single value in it, after the single values' own duplicates. A range of fewer
+  than 65 values is its values' lines of the switch, a longer one a compare of the operand less the low bound with the
+  span before the switch, as clang's code generation emits them. `test/c/run/caseranges.c`,
+  `test/cpp/run/gnulabelscpp.cpp`, `test/cpp/caserange_*.cpp`, the driver gate's check of 1.6.79. (1.6.79)
 - **A STATEMENT'S FAULTS BY THE FUNCTION'S FORM, IN CLANG'S WORDS** (1.6.76; C17 6.7/3, 6.8.6.1/1, 6.8.6.2/1, 6.8.6.3/1,
   [basic.scope.block]/2, [stmt.goto]/1, [stmt.cont]/1, [stmt.break]/1; `ck_form_errors/4`, `ck_jump_unmet/5`,
   `ck_undeclared_label/1`): before the check walks a function of the program, its form is asked, the first fault by its
@@ -14963,6 +14991,23 @@ in the first topic (The ccllib gate).
   defer in code only a goto skips), and a jump into the scope of a VLA `goto_into_vla(L)` (C 6.8.6.1/1, as clang
   refuses it: the array's size was never computed; `ir_skip_check/5`). A backward goto into a block runs the defers its
   shared frame gained since the label, as one in the label's own frame does. (0.138)
+- **GNU'S LABELS AS VALUES** (1.6.79; GCC's manual, Labels as Values; the reader's `label_addr(Line, L)` and
+  `igoto(Line, E)`; `ir_addr_labels/1`, `ir_label_addr_text/2`, `ir_igoto_operand/2`, `ir_igoto_scope/1`,
+  `ir_addr_label_check/1`): `&&L` and `goto *p;` were the reader's `syntax error: could not read this item`. The address
+  is LLVM's `blockaddress(@f, %L.L)`, a `void *`, in a static local's table too (`ir_gconst/3`); the goto is
+  `indirectbr` to every label of the function whose address it takes. Its operand converts to `const void *` as clang's
+  Sema converts it: an integer is C's `incompatible integer to pointer conversion passing 'int' to parameter of type
+  'const void *' [-Wint-conversion]` and C++'s `... assigning to 'const void *' from 'int'`, another type C's `passing
+  'double' to parameter of incompatible type 'const void *'` and C++'s `assigning to 'const void *' from incompatible
+  type 'double'`. A function that takes no label's address is `indirect goto in function with no address-of-label
+  expressions`, a label that it does not declare `use of undeclared label 'x'` (the check's `ck_undeclared_label/1`). A
+  goto that leaves a scope whose defers, drops or destructors are pending, and a label taken so that stands where some
+  are or in a variable-length array's scope, are `cannot jump from this indirect goto statement to one of its possible
+  targets` at the goto's line: the jump cannot run them. A GOTO INTO A VARIABLE-LENGTH ARRAY'S SCOPE is clang's `cannot
+  jump from this goto statement to its label` at the goto's line, where it was `not lowered yet: goto_into_vla(L)` at
+  the array's: each forward goto keeps its line (`'$ir_fwdk'`, `ir_fwd_check/4`). `test/c/run/labeladdrs.c`,
+  `test/cpp/run/gnulabelscpp.cpp`, `test/cpp/igoto_*.cpp`, `test/cpp/goto_vla.cpp`, the driver gate's check of 1.6.79.
+  (1.6.79)
 - A conditional is a `phi` of its arms in their usual type -- in C++ the arms' own type where both are of ONE arithmetic
   type (`ccl_cond_arith/3`, 0.127) -- and void arms have no phi ([expr.cond]/2; `ir_expr(cond)`'s first clause, which
   tests the first arm). Else LLVM refused `phi void` in libc++ 18's string algorithms. `test/cpp/run/voidcond.cpp`.
@@ -15236,6 +15281,21 @@ in the first topic (The ccllib gate).
   items (`cpp_narrow_item/2` in `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter
   (`cpp_copies_/3`), a default member initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The
   program's C++ alone (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
+- ... IN A BRACED MEM-INITIALIZER AND A BRACED FUNCTIONAL CAST (1.6.79; [class.base.init]/7, [expr.type.conv]/2; the
+  reader's `'$braced'(X)` and `'$narrow_checked'(T, X)`, `cpp_braced_args/3`): `S() : m{2.5} {}` over `int m`, and
+  `int{d}`, built, the reader keeping each as its parenthesized form, in which narrowing is allowed. The reader marks
+  `m{x}` of one item and a basic type's `int{x}`, and each item is asked as a braced scalar's is: clang++'s `type
+  'double' cannot be narrowed to 'int' in initializer list`, `non-constant-expression cannot be narrowed from type
+  'long' to 'double' in initializer list` and `constant expression evaluates to 300 which cannot be narrowed to type
+  'char'`, in a template's instance too. A base's, a class member's and a delegating constructor's braces keep their
+  road, the mark taken off; `int{3}` folds as a constant. `test/cpp/narrowbrace_*.cpp`, `test/cpp/run/bracedkept.cpp`.
+  (1.6.79)
+- A BRACED MEM-INITIALIZER OF AN ARRAY, A REFERENCE AND A PACK (1.6.79, mended after its chain; `cpp_braced_unscalar/1`
+  in `cpp_braced_args/3`, the reader's mark): an array, a reference and a function are no scalars of one braced item, so
+  `first_{0}` zeroes the array and `r{x}` binds the reference, where both were `not lowered yet: lvalue(int(0))`
+  (`arraybrace.cpp`, `specmember.cpp`, `stdbitset.cpp`: libc++'s `__bitset`); and the reader does not mark a pack's
+  expansion, `__vals{xs...}`, whose count is known only once it expands (`ftm26b.cpp`, `stdmdspan.cpp`: libc++'s
+  `mdspan`, `pack_unexpanded('__vals')` and a static assertion of its count), each found by the C++ gate of chain80.
 - C++20'S PARENTHESIZED AGGREGATE NARROWS NOT (1.6.75, mended after its chain; [dcl.init.general]/16.6.2.2: each element
   is copy-initialized from its value, no list-initialization; `cpp_paren_items/3`, `cpp_paren_elem_types/3`,
   `cpp_paren_arith/2` in `cpp_paren_agg_vars/2` and `cpp_decl_pieces/6`): an arithmetic value for an arithmetic element
@@ -18648,28 +18708,37 @@ Declarations topic of the C++ reader).
   `cpp_null_overloadable/3`): `s + nullptr` over `int operator+(int)` of the class builds with a zero, where clang++
   says `invalid operands to binary expression ('S' and 'std::nullptr_t')`; the operator's own parameter is not asked. A
   free operator's, and a member function's called by name, are refused.
+- GNU'S LABELS AS VALUES, WHAT 1.6.79 LEAVES (the lowering's topic of a goto, the safe part's): a computed goto is
+  refused wherever a defer, a drop or a destructor is pending at it, or at a label whose address the function takes,
+  where only a jump out of such a scope or into one is unsafe; a label in another statement than a block that only a
+  goto reaches -- `goto in; if (r) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is
+  walked since 1.6.79).
 - C++'S `-fsyntax-only` STOPS AFTER THE READER (M5's rule of the driver, `dr_c/5`; found again at 1.6.73): no
   desugaring, check or lowering runs, so `cicilang++ -fsyntax-only` refuses no call of an unavailable function, no
   misfit and no call of what is no function, where clang++ -fsyntax-only does and a build does. The gates ask such
   refusals with `-c`; the library read's warm builds and the reader's probes ask `-fsyntax-only` for the read alone.
 - A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): a record's member of an
   abstract class type and of a negative size are named at the record's first line, a member's own line not kept (`struct
-  M {` then `A a;` on a later line); GNU's case range (`case 1 ... 3:`) and the address of a label (`&&L`) are not read
-  at all, in C or in C++ (`syntax error: could not read this item`; found at 1.6.78), so a duplicate value through a
-  range and an undeclared label's address are not asked either.
+  M {` then `A a;` on a later line). GNU's case range and the address of a label, found at 1.6.78 not read at all, are
+  read since 1.6.79.
 - DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): a `mutable const` member is
-  named at its class's line where it has no initializer, a member's own line not kept; a for's condition variable is not
-  in scope in its step, `for (; int x = f(); x++)`, the step standing outside the body's block that declares it
-  (1.6.78). A class template's instance whose own specifiers clang++ refuses -- `int z() override` in `template <class
-  B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is refused as `not lowered yet: typedef('T.P')` at the
-  use's line, the instance's words lost where its registration was caught (found at 1.6.80).
-- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A MEM-INITIALIZER IN BRACES, `S() : m{2.5} {}`, and A FUNCTIONAL
-  CAST IN BRACES, `int{2.5}`, build: the reader keeps each as its parenthesized form, `init(m, [X])` and
-  `ccast(functional, T, X)`, in which narrowing is allowed. A FLOATING CONSTANT THAT NAMES A VARIABLE, a `constexpr
-  double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where clang++
-  builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by its
-  declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3, {4.5,
-  5});` over an aggregate class, builds, where clang++ refuses its narrowing (found at 1.6.80).
+  named at its class's line where it has no initializer, a member's own line not kept; a for's condition variable of a
+  class type, or a const one, is not in scope in its step, `for (; C c = f(); u += c.v)`, the step standing outside the
+  body's block that declares it (1.6.78; a scalar's since 1.6.79). A class template's instance whose own specifiers
+  clang++ refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z`
+  -- is refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration
+  was caught (found at 1.6.80).
+- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A FUNCTIONAL CAST IN BRACES OF A TYPEDEF'S NAME, `I{d}` over `using
+  I = int;`, builds, where clang++ says `type 'double' cannot be narrowed to 'I' (aka 'int') in initializer list`: the
+  reader marks a basic type's keyword alone (a mem-initializer's braces and a basic type's since 1.6.79). A FLOATING
+  CONSTANT THAT NAMES A VARIABLE, a `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr
+  double cd = 1.5;` is refused where clang++ builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its
+  width fits the target, is asked by its declared type. A LIBRARY'S BODY is not asked. A braced list nested in a
+  parenthesized aggregate's value, `Q q(3, {4.5, 5});` over an aggregate class, builds, where clang++ refuses its
+  narrowing (found at 1.6.80). A pack's expansion in a braced mem-initializer of a scalar, `a{t...}` made over one
+  double, builds, where clang++ refuses its narrowing in the instance; and a reference member bound to a temporary in a
+  mem-initializer, `c{7}` over `const int &c`, builds, where clang++ refuses `reference member 'c' binds to a temporary
+  object whose lifetime would be shorter than the lifetime of the constructed object` (found at 1.6.80).
 ### C++ language
 
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only

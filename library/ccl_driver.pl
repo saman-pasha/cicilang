@@ -728,6 +728,7 @@ dr_diag(F, not_lowered(deleted_call(K, N, Why)), where(_, line(L))) :- !, dr_del
 dr_diag(F, not_lowered(no_conversion(From, To)), where(_, line(L))) :- !, dr_error(F, L, ['no conversion from ''', From, ''' to ''', To, '''']).   % A RECORD WHERE ANOTHER TYPE IS NEEDED (0.286, ir_no_conversion/2): the program's error, no form that is not done
 dr_diag(F, not_lowered(jump_bypass(goto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this goto statement to its label']).   % a jump over a cleanup's or a destructor's scope (1.6.25)
 dr_diag(F, not_lowered(jump_bypass(switch)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from switch statement to this case label']).
+dr_diag(F, not_lowered(jump_bypass(igoto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this indirect goto statement to one of its possible targets']).   % GNU's computed goto (1.6.79)
 dr_diag(F, not_lowered(unknown_type(N)), where(_, line(L))) :- !, dr_error(F, L, ['unknown type name ''', N, '''']).   % a type name that nothing declares (1.6.36, ir_unknown_types/1)
 dr_diag(F, not_lowered(redefinition(N)), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).   % C++: a second definition at file scope (1.6.24)
 dr_diag(F, not_lowered(redef_type(K, N, A, B)), where(_, line(L))) :- !, dr_error(F, L, [K, ' of ''', N, ''' with a different type: ''', A, ''' vs ''', B, '''']).
@@ -867,6 +868,11 @@ dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not o
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).
 dr_value_text(overrides_final(M), ['declaration of ''', M, ''' overrides a ''final'' function']).
 dr_value_text(mutable_const, ['''mutable'' and ''const'' cannot be mixed']).
+dr_value_text(igoto_scope, ['cannot jump from this indirect goto statement to one of its possible targets']).   % GNU's computed goto (1.6.79)
+dr_value_text(goto_into_vla(_), ['cannot jump from this goto statement to its label']).   % a goto into a variable-length array's scope, at the goto's line (1.6.79)
+dr_value_text(igoto_nolabels, ['indirect goto in function with no address-of-label expressions']).   % a computed goto's words (1.6.79)
+dr_value_text(igoto_pass(A), ['passing ''', A, ''' to parameter of incompatible type ''const void *''']).
+dr_value_text(igoto_assign(A), ['assigning to ''const void *'' from incompatible type ''', A, '''']).
 dr_value_text(xtor_returns(ctor, C), ['constructor ''', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(xtor_returns(dtor, C), ['destructor ''~', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage class specifier [-Wregister]']).
