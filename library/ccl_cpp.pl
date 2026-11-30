@@ -448,6 +448,50 @@ cpp_abstract_decl_check(_, _, _).
 %% ... and a record's member, `field type 'A' is an abstract class', at the record's line: a member's own line is not kept
 cpp_abstract_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), cpp_abstract_var(T, W0), !, ( W0 = abstract_var(C) -> W = abstract_field(C) ; W = W0 ), cpp_refuse(L, W).
 cpp_abstract_members_check(_, _).
+%% A CLASS'S BASES' AND MEMBERS' SPECIFIERS (1.6.77; [class.final]/1, [class.static.mfct]/2, [dcl.fct.spec]/2-/3,
+%% [class.virtual]/5-/6, [class.abstract]/2, [dcl.stc]/10, [class.ctor.general]/6, [class.dtor]/14), in the program's code,
+%% clang++'s words at the first fault by its line: a base marked `final', `base 'B' is marked 'final''; a static member
+%% function's `const' and `virtual'; `explicit' on what is no constructor or conversion; a pure or an `override' member that
+%% is not virtual, nor a base's virtual of its name; `virtual ... override' that overrides nothing; `final' on what is not
+%% virtual; a declaration of a name that a base declared `final'; a `mutable' const member, at its initializer's line where
+%% it has one, else the class's; a value returned from a constructor or a destructor. Each built
+cpp_member_specs_check(L, C0, Bs, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), is_list(Bs), ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ),
+    findall(Lx-W, cpp_member_spec_fault(L, C, Bs, Ms, Lx, W), Fs), keysort(Fs, [Lx-W|_]), !, cpp_refuse(Lx, W).
+cpp_member_specs_check(_, _, _, _).
+cpp_member_spec_fault(L, _, Bs, _, L, final_base(B)) :- member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), '$cpp_final'(B).
+cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, Body), Ms), atom(M), integer(Lm), cpp_method_spec_fault(Bs, Sp, M, Body, W).
+cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Ps),
+    ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_hides ).
+cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
+cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), ck_sub_term(R, Body), nonvar(R), R = return(Lr, E), integer(Lr), E \== none.
+cpp_method_spec_fault(_, Sp, _, _, static_const) :- memberchk(static, Sp), memberchk(const, Sp).
+cpp_method_spec_fault(_, Sp, _, _, virtual_place) :- memberchk(virtual, Sp), memberchk(static, Sp).
+cpp_method_spec_fault(_, Sp, _, _, explicit_place) :- memberchk(explicit, Sp).
+cpp_method_spec_fault(Bs, Sp, M, pure, pure_nonvirtual(M)) :- \+ memberchk(virtual, Sp), \+ cpp_base_virtual(Bs, M).
+cpp_method_spec_fault(Bs, Sp, M, _, W) :- memberchk(override, Sp), \+ cpp_base_virtual(Bs, M), ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_nonvirtual ).
+cpp_method_spec_fault(Bs, Sp, M, _, final_nonvirtual) :- memberchk(final, Sp), \+ memberchk(virtual, Sp), \+ memberchk(override, Sp), \+ cpp_base_virtual(Bs, M).
+cpp_method_spec_fault(Bs, _, M, _, overrides_final(M)) :- member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), '$cpp_final_fn'(A, M), cpp_derives(B, A), !.
+%% ... an `override' whose bases' virtuals of the name all take other parameters: clang++'s `non-virtual member function
+%% marked 'override' hides virtual member function'; parameters that do not resolve are not compared
+cpp_override_hides(Bs, M, Ps) :- catch(cpp_plain_params(Ps, Ps1), _, fail),
+    findall(SPs, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), cpp_virtual_slot(B, M, SPs, []) ), L),
+    L \== [], forall(member(SPs, L), \+ cpp_params_agree(Ps1, SPs)).
+cpp_base_key(B0, B) :- ( catch(cpp_class_item_name(B0, B1), _, fail) -> B = B1 ; B = B0 ).
+%% ... a base's virtual of the name is in its table or in a table of a base of it, a secondary and a virtual base's among them
+%% (1.6.77, mended after its chain: `int c() override' in `struct D : virtual V' over `struct V : P, Q', Q's `c', was refused
+%% `only virtual member functions can be marked 'override'', and so were std::streambuf's overriders); a base that names no
+%% class known here -- a template-id, a dependent base -- is taken
+cpp_base_virtual(Bs, M) :- member(base(_, B0), Bs), ( atom(B0), cpp_base_key(B0, B), catch(cpp_class_l(B, _), _, fail) -> cpp_virtual_slot(B, M, _, []) ; true ), !.
+cpp_virtual_slot(B, M, SPs, Seen) :- \+ memberchk(B, Seen), catch(cpp_class_l(B, cls(_, _, _, _, Slots)), _, fail),
+    ( is_list(Slots), member(slot(M, _, _, SPs, _), Slots) ; catch(cpp_direct_bases(B, As), _, fail), member(A, As), atom(A), cpp_virtual_slot(A, M, SPs, [B|Seen]) ).
+%% `register' (1.6.77; [diff.cpp14.dcl.dcl]/1, C++17 removed it): clang++'s `ISO C++17 does not allow 'register' storage class
+%% specifier [-Wregister]' at the declaration's line in the program's code; C++17 is the lowest level cicilang++ takes
+cpp_register_check(L, register) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse(L, register_cpp17).
+cpp_register_check(_, _).
+%% A FREE FUNCTION'S MEMBER SPECIFIERS (1.6.77; [dcl.fct]/6, [dcl.fct.spec]/2): `int f() const' is `non-member function
+%% cannot have 'const' qualifier', `virtual void f()' `'virtual' can only appear on non-static member functions'
+cpp_free_specs_check(L, Sto) :- nb_getval('$cpp_in_lib', no), ( compound(Sto), Sto = const(_) -> W = nonmember_const ; Sto == virtual -> W = virtual_place ), !, cpp_refuse(L, W).
+cpp_free_specs_check(_, _).
 cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_assert_through(E1)), ( T1 = arr(_, ET) -> K = array, T2 = ET ; K = var, T2 = T1 ),   % a static assertion of the instance comes out (cpp_assert_through/1: libassert2.cpp, 1.6.76 mended after its chain)
     catch(ccl_resolve_type(T2, base(_, _)), E2, cpp_assert_through(E2)), catch(cpp_class_of_type(T2, C), E3, cpp_assert_through(E3)), atom(C), cpp_abstract_class(C), ( K == array -> W = abstract_array(C) ; W = abstract_var(C) ).
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
@@ -642,7 +686,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
@@ -777,7 +821,7 @@ cpp_items([I|Is], Out) :- ( compound(I), arg(1, I, IL), integer(IL) -> nb_setval
 cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item_name(C0, C) -> true ; C = C0 ), '$cpp_friends'(C, Fs), Fs \== [], !,   % the program's hidden friends, emitted with their class
     retract('$cpp_friends'(C, Fs)), assertz('$cpp_friends'(C, [])),
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0), cpp_in_class(C, cpp_friend_items(Fs, FItems)), append(Items0, FItems, Items).   % their bodies walked in the class (0.115)
-cpp_item(declare(L, base(Q, [class(_, C0, _, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_members_defaults_check(Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
+cpp_item(declare(L, base(Q, [class(_, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1),
     (   cpp_is_lazy(C) -> Fns0 = []                                                                  % a LAZY class's statics come as they are named (cpp_use_static, 0.112)
@@ -847,7 +891,7 @@ cpp_item(function(L, Sto, Ret0, operator(Op), Ps, V, Body), [function(L, Sto, Re
     cpp_fsig_marks(Sto, operator(Op), FMs), cpp_with_fsig(fsig(free, none, operator(Op), Ret0, Ps, V, FMs, none), cpp_with_fn(operator(Op), cpp_method_body(none, Ret, Ps1, Body, Body1))),
     cpp_own_fns([function(L, Sto, Ret, Name, Ps1, V, Body1)]), cpp_note_nce_free(L, operator(Op), Name).
 cpp_item(function(_, _, _, N, Ps, _, _), []) :- atom(N), cpp_auto_params(Ps, 0, _, TPs), TPs \== [], !.   % an abbreviated template: instantiated on use
-cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !, cpp_unknown_decl_check(L, [var(N, fn(Ret0, Ps, V), none)]), cpp_default_arg_check(L, Ps),
+cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !, cpp_free_specs_check(L, Sto), cpp_unknown_decl_check(L, [var(N, fn(Ret0, Ps, V), none)]), cpp_default_arg_check(L, Ps),
     cpp_nx_def_take(NxD),                                                                          % its conditional noexcept (0.199), from the clause above
     cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name),                                  % an overloaded name's definition carries its parameters' keys, and an ellipsis's (1.6.38)
     cpp_fsig_marks(Sto, N, FMs), cpp_fsig_own(N, fsig(free, none, N, Ret0, Ps, V, FMs, none), Sig),   % what its own name says (0.166): an instance's, its pattern's; inline, static, C's linkage for its local names (0.236)
@@ -880,7 +924,7 @@ cpp_item(I, [I]).
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
 %% answer; the desugaring's line was the last statement's that it walked. The program's alone: a library's refusal names the
 %% program's line ('$cpp_prog_line')
-cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
 cpp_at_line(L, G) :- nb_current('$cpp_in_lib', no), integer(L), L > 0, !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),

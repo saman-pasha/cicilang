@@ -393,6 +393,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.74 | later overloads at a statement's first line, a do's condition and a member's, arrays initialized dynamically, the calls of what is no function, a global's undeclared name, the macros beside a class's names, a null pointer for no pointer, and a namespace's second definition | int g = over later(1) on the next line, a do's condition and a mem-initializer call what they saw; static int t[2] = {f(), g()} builds; x(2) of an int and int g = undeclared_thing in clang's words; a dependent base, a class's enumerators, a member further down, b::S's out-of-class members and println(n::X{4}) beside the macros; int x = nullptr refused, and nullptr + 1; long a[2] = {1, &v}, int g = &v; two bodies of n::f refused (reader 233, lowering 240) |
 | 1.6.75 | a narrowing conversion in a braced list, in clang++'s words | int x{2.5}, char c{300}, unsigned u{-1}, float f{16777217}, int x{l} over a long, float f{d} over a double, bool b{p}, at a variable, a global, a member, an element, an argument, a result, an assignment, a new and a default member initializer, refused in clang++'s words; x = {4} over an int builds (lowering 241) |
 | 1.6.76 | a statement's faults, in clang's words | the address of an rvalue, a return against its function's result, a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice, an array of a negative size, a member that its object's type does not have and an array assigned, in C and C++; a const object's non-const member, an abstract class's object, a delete of no pointer, a bool's step and an auto result deduced twice, in C++; each in clang's words (lowering 242) |
+| 1.6.77 | declarations' and labels' faults, in clang's words | a case or a default with no switch, a second default, a label twice, a case of no constant, an array of functions, a function that returns an array, a block's extern with an initializer, a register's address, a function declared again with another type, an integer for a pointer with clang's flag and hints; C++'s final, virtual, override, static, const, explicit, mutable, pure, a constructor's value and register, each in clang's words (reader 234, lowering 243) |
 
 ## M5 — the C++ mode
 
@@ -29780,3 +29781,84 @@ toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
 - RULES.md (seven rules added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.76, the reader 233 and the lowering 242.
+
+## 1.6.77 — declarations' and labels' faults, in clang's words
+
+**1.6.77: at the user's word "Do all not done and Next": a probe of declarations and labels that clang refuses, beside
+1.6.76's statements, found 43 forms in C and C++ that built, were refused by name, or reached LLVM's verifier: a
+switch's labels and a label twice, a declarator's faults, a function declared again with another type, C's words of an
+integer for a pointer, and C++'s specifiers of a class's bases and members. Its 73 probe files, run again beside
+1.6.90's chain, each give clang's first error over this step's tree and over 1.6.90's. cocolog's master is 3.78.22
+(8e5c335) still. Its chain is 1.6.80's, over a tree that holds 1.6.75 to 1.6.80; each fault that it found was mended in
+the tree of the step that made it, and the chains of 1.6.87 and 1.6.90, over trees that hold this step whole, ran the
+gates again.**
+
+1. A SWITCH'S LABELS AND A LABEL TWICE (`ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`): a case or a default
+   with no switch built; a second default and a second label were LLVM's verifier's `Terminator found in the middle of a
+   basic block!`. A CASE VALUE OF NO CONSTANT (`ir_case_nonconst/3`) is clang's words by its type and language; C++'s
+   desugaring asks the labels for 1.6.76's twice-check, and a label of no constant made that walk fail behind its cut --
+   `not lowered yet: phase(desugaring)` -- so the walk's failure is a pass and the lowering names the label.
+2. A DECLARATOR'S FAULTS (`ck_decl_fault/3`, `ck_register_addr/3`): an array of functions, a function that returns an
+   array, a block's extern with an initializer and a register variable's address built. The address that GCC's cleanup
+   takes of a `register` local is the attribute's own: a later step's judge found `cleanup.c` refused over this step's
+   rule, and it is mended here.
+3. A FUNCTION DECLARED AGAIN WITH ANOTHER TYPE (`ccl_redef_fn_check/6`, the reader 234): it built, and its calls were
+   held to the first prototype. A prototype that one side leaves out is compatible before C23, as clang takes it.
+4. C'S WORDS OF AN INTEGER FOR A POINTER (`ir_int_conv_hint/5`): they lacked clang's flag and hints and named an array
+   as a pointer; the driver gate's checks of 0.302 and 1.6.42 held cicilang's shorter words, taken again from clang 23.
+5. C++'S SPECIFIERS (`cpp_member_specs_check/4`, `'$cpp_final_fn'/2`, `cpp_free_specs_check/2`, `cpp_register_check/2`):
+   seventeen forms of `final`, `virtual`, `override`, `static`, `const`, `explicit`, `mutable`, a pure member, a value
+   returned from a constructor or a destructor, and `register`, each built; an `override` of a name whose bases'
+   virtuals all take other parameters hides them (`cpp_override_hides/3`), parameters that do not resolve not compared.
+
+MENDED AFTER THE CHAIN. The C++ gate of chain80 found seventeen run fixtures refused `only virtual member functions can
+be marked 'override'`: the override test read a direct base's own table alone, so a virtual of a secondary or a virtual
+base, and a base named by a template-id, were not found. It walks every base now (`cpp_virtual_slot/4`); ten probes
+beside clang++ 23 -- a typedef's base, a chain of bases, an override of nothing, a template's base, `virtual ...
+override`, `final` and a pure specifier over a secondary base, a hiding override, a template's instance and two virtual
+bases -- agree but one, recorded. Mended in this step's tree and in every later one.
+
+MENDED AFTER THE CHAIN (2). Chain80's driver and compile gates found a declaration's attribute and asm label taken as
+part of its type, `conflicting types` for `void g(void) __attribute__((unavailable)); void g(void) {}` and for
+`asmlabel.c`'s `thrice`, and `littype.c`'s `case 18446744073709551615ULL:` called no constant: the types are compared by
+their qualifiers alone (`ccl_canon_cv/1`) and a literal that the fold does not hold is a constant (`ir_case_wide/1`);
+eight probes of attributes beside a definition agree with clang 23. And chain80's reader gate (its check k168) and
+compile gate found `ownwords.c` refused, `conflicting types for 'sum'`: a prototype's `node *own` and the definition's
+`own node *p` gave two types, since the canonical type kept a base's qualifiers and dropped a pointer's; the word own is
+no part of C's type now (`ccl_canon_unown/2`), as clang reads it with `own` defined empty. Mended in this step's tree
+and in every later one.
+
+THE FIXTURES. In `test/cpp/`, 27 refusals, `spec_*`, `lab_*` and `decl_*.cpp`, the C++ gate's loop of 1.6.77; the driver
+gate's check of 1.6.77, 24 C forms; `test/c/run/declkept.c` and `test/cpp/run/declkept.cpp`, the forms that the rules
+keep. Over this tree each is clang's first error at its line, or its run's output.
+
+THE CHAIN. One chain over wt60, 1.6.80's copy, which holds 1.6.75 to this step whole, carries the six steps' numbers, by
+the owner's word to run fewer chains. Over a fresh HOME each: the flow gate GREEN (644 s; over the mended tree, 687 s);
+the reader RED by 1 (173, 5 s), this step's (above), and GREEN over the mended tree (174, 7 s); the C++ gate RED by 28
+(2056, 2372 s), seventeen of this step's (above) and faults of 1.6.75, 1.6.76 and 1.6.79 (their entries), each mended in
+the tree of the step that made it and in every later one; over 1.6.87's tree RED by 6, faults of 1.6.83, 1.6.84 and
+1.6.85 (their entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries),
+and GREEN over the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), one of this step's (above) and a fault
+of 1.6.78 (its entry); over 1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended tree, 258,
+567 s); the compile gate RED by 3 (492, 48 s), this step's (above), and GREEN over the mended tree (495, 59 s) and over
+1.6.90's (521, 58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the ccllib gate RED by 1 (624,
+1797 s), `streamchain.c`, a fault of 1.6.76 (its entry); over 1.6.87's tree GREEN (625, 1812 s) and over 1.6.90's (625,
+1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 35 copies, WA0 to WA34, each a copy of wt58 with one edit of this step undone or broken
+and asked the C++ gate's loops of 1.6.76 and 1.6.77, fourteen kept C++ fixtures, nine kept C fixtures, the 24 C forms
+and the seven of 0.302: 33 caught and the control WA0 missing nothing; WA30 not caught -- the catch around the
+lowering's names of a C++ switch's labels (`cpp_switch_dups/3`) is a test that no program reaches, a record of Not done
+at 1.6.83. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of
+0.271.
+
+- `library/ccl_check.pl` (`ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`,
+  `ck_register_addr/3`, `ck_neg_arrays/1`, `ck_decl_fault/3`); `library/ccl_ir.pl` (`ir_case_named/3`,
+  `ir_case_nonconst/3`, `ir_int_ptr_check/4`, `ir_int_conv_hint/5`, `ir_trap_misfit/3`, the lowering 243);
+  `library/ccl_syntax.pl` (`ccl_redef_check/5`, `ccl_redef_objects/6`, `ccl_redef_fn_check/6`, the reader 234);
+  `library/ccl_cpp.pl` (`cpp_member_specs_check/4`, `cpp_free_specs_check/2`, `cpp_register_check/2`);
+  `library/ccl_cpp_class.pl` (`'$cpp_final_fn'/2`); `library/ccl_cpp_stmt.pl` (`cpp_switch_dups/3`, `cpp_decl_stmt/6`);
+  `library/ccl_driver.pl` (the words); the fixtures above; `test/cpp.sh` and `test/driver.sh`; the module's version.
+- RULES.md (five rules added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.77, the reader 234 and the lowering 243.

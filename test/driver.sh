@@ -103,6 +103,34 @@ alloc73_3.c:1: error: call to undeclared library function 'realloc' with type 'v
 alloc73_4.c:1: error: call to undeclared library function 'aligned_alloc' with type 'void *(__size_t, __size_t)' (aka 'void *(unsigned long, unsigned long)'); ISO C99 and later do not support implicit function declarations
 auto73.c:1: error: 'auto' deduced as 'int' in declaration of 'a' and deduced as 'double' in declaration of 'b'
 auto73ok: 0"
+# A SWITCH'S LABELS, A LABEL TWICE, A DECLARATOR'S FAULTS, A FUNCTION'S CONFLICTING TYPES AND C'S WORDS OF AN INTEGER FOR A
+# POINTER (1.6.77): a case and a default with no switch, two defaults, a case of no constant or of a floating one, a label
+# twice, an array of functions, a function that returns an array, a block's extern with an initializer, a register
+# variable's address, a function declared again with another type, and an integer for a pointer with clang's hint and flag
+check "C: a switch's labels, a label twice, a declarator's faults, conflicting types and an integer for a pointer, in clang's words (1.6.77)" "$(n=0; for body in 'int main(void) { case 1: return 0; }' 'int main(void) { int x = 1; default: return x; }' 'int main(void) { int x = 1; switch (x) { default: break; default: break; } return 0; }' 'int main(void) { int x = 1, y = 2; switch (x) { case y: break; } return 0; }' 'int main(void) { int x = 2; switch (x) { case 1.5: break; } return 0; }' 'int main(void) { L: ; L: ; return 0; }' 'int f[2](void);\nint main(void) { return 0; }' 'int f(void)[2];\nint main(void) { return 0; }' 'int main(void) { extern int a = 1; return a; }' 'int main(void) { register int r = 1; int *p = &r; return *p; }' 'int f(int a, int b);\nint f(int a, int b, int c) { return a; }\nint main(void) { return f(1, 2, 3); }' 'int f(int a, int b);\nint f(int a) { return a; }\nint main(void) { return f(1); }' 'int f(int a);\ndouble f(int a) { return a; }\nint main(void) { return (int)f(1); }' 'int main(void) { int a[2] = {1, 2}; int b = a; return b; }' 'int main(void) { int v = 1; int *p = &v; int b = p; return b; }' 'int main(void) { int a[2] = {1, 2}; int b; b = a; return b; }' 'int f(int);\nint main(void) { int a[2] = {1, 2}; return f(a); }' 'int main(void) { const int v = 1; const int *p = &v; int b = p; return b; }' 'int main(void) { int v = 1; int *p; p = v; return *p; }' 'int main(void) { long v = 1; int *p; p = v; return *p; }' 'int f(int *p);\nint main(void) { int v = 1; return f(v); }' 'int *g(void) { static int v = 1; return v; }\nint main(void) { return *g(); }' 'struct S { int v; };\nint main(void) { struct S s = {1}; int *p = s.v; return *p; }' 'int main(void) { int a[2] = {1, 2}; int *q = a[0]; return *q; }'; do n=$((n + 1)); printf '%b\n' "$body" > decl77_$n.c; "$CICILI" -std=c17 -fsyntax-only decl77_$n.c 2>&1 | grep -m1 error; done)" "decl77_1.c:1: error: 'case' statement not in switch statement
+decl77_2.c:1: error: 'default' statement not in switch statement
+decl77_3.c:1: error: multiple default labels in one switch
+decl77_4.c:1: error: expression is not an integer constant expression
+decl77_5.c:1: error: integer constant expression must have integer type, not 'double'
+decl77_6.c:1: error: redefinition of label 'L'
+decl77_7.c:1: error: 'f' declared as array of functions of type 'int (void)'
+decl77_8.c:1: error: function cannot return array type 'int[2]'
+decl77_9.c:1: error: declaration of block scope identifier with linkage cannot have an initializer
+decl77_10.c:1: error: address of register variable requested
+decl77_11.c:2: error: conflicting types for 'f'
+decl77_12.c:2: error: conflicting types for 'f'
+decl77_13.c:2: error: conflicting types for 'f'
+decl77_14.c:1: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'int[2]' [-Wint-conversion]
+decl77_15.c:1: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'int *'; dereference with * [-Wint-conversion]
+decl77_16.c:1: error: incompatible pointer to integer conversion assigning to 'int' from 'int[2]' [-Wint-conversion]
+decl77_17.c:2: error: incompatible pointer to integer conversion passing 'int[2]' to parameter of type 'int' [-Wint-conversion]
+decl77_18.c:1: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'const int *' [-Wint-conversion]
+decl77_19.c:1: error: incompatible integer to pointer conversion assigning to 'int *' from 'int'; take the address with & [-Wint-conversion]
+decl77_20.c:1: error: incompatible integer to pointer conversion assigning to 'int *' from 'long' [-Wint-conversion]
+decl77_21.c:2: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'int *'; take the address with & [-Wint-conversion]
+decl77_22.c:1: error: incompatible integer to pointer conversion returning 'int' from a function with result type 'int *'; take the address with & [-Wint-conversion]
+decl77_23.c:2: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int'; take the address with & [-Wint-conversion]
+decl77_24.c:1: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int'; take the address with & [-Wint-conversion]"
 # STATEMENTS THAT C REFUSES, IN CLANG'S WORDS (1.6.76): the address of an rvalue, a return's value against its function's result,
 # a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice in one block and a
 # parameter's, an array of a negative size, a member that its object's type does not have, an array assigned or stepped
@@ -414,13 +442,13 @@ callc7.c:1: error: too many arguments to function call, expected 0, have 1
 callc8.c:1: error: too few arguments in call to 'add'
 callc9.c:1: error: too few arguments to function call, expected 2, have 1
 callc10.c:1: error: too few arguments to function call, expected at least 2, have 1"
-check "an integer and a pointer converted as if by assignment are refused in clang's words at the line (0.302): an argument each way, an initializer, an assignment, a result each way, an enum parameter" "$(n=0; for body in 'static int f(int a) { return a; } int main(void) { char *p = "x"; return f(p); }' 'static int g(char *p) { return p == 0; } int main(void) { return g(5); }' 'int main(void) { const char *p = "x"; int x = p; return x == 0; }' 'int main(void) { char *p = "x"; long x; x = p; return x == 0; }' 'static int r(char *p) { return p; } int main(void) { return r("x") == 0; }' 'static char *r(void) { return 5; } int main(void) { return r() == 0; }' 'enum e { A }; static int h(enum e v) { return v; } int main(void) { char *p = "x"; return h(p); }'; do n=$((n + 1)); printf '%s\n' "$body" > intptr$n.c; "$CICILI" -fsyntax-only intptr$n.c 2>&1 | head -1; done)" "intptr1.c:1: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'int'
-intptr2.c:1: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'char *'
-intptr3.c:1: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'const char *'
-intptr4.c:1: error: incompatible pointer to integer conversion assigning to 'long' from 'char *'
-intptr5.c:1: error: incompatible pointer to integer conversion returning 'char *' from a function with result type 'int'
-intptr6.c:1: error: incompatible integer to pointer conversion returning 'int' from a function with result type 'char *'
-intptr7.c:1: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'enum e'"
+check "an integer and a pointer converted as if by assignment are refused in clang's words at the line (0.302): an argument each way, an initializer, an assignment, a result each way, an enum parameter, clang's hint and flag (1.6.77)" "$(n=0; for body in 'static int f(int a) { return a; } int main(void) { char *p = "x"; return f(p); }' 'static int g(char *p) { return p == 0; } int main(void) { return g(5); }' 'int main(void) { const char *p = "x"; int x = p; return x == 0; }' 'int main(void) { char *p = "x"; long x; x = p; return x == 0; }' 'static int r(char *p) { return p; } int main(void) { return r("x") == 0; }' 'static char *r(void) { return 5; } int main(void) { return r() == 0; }' 'enum e { A }; static int h(enum e v) { return v; } int main(void) { char *p = "x"; return h(p); }'; do n=$((n + 1)); printf '%s\n' "$body" > intptr$n.c; "$CICILI" -fsyntax-only intptr$n.c 2>&1 | head -1; done)" "intptr1.c:1: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'int' [-Wint-conversion]
+intptr2.c:1: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'char *' [-Wint-conversion]
+intptr3.c:1: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'const char *' [-Wint-conversion]
+intptr4.c:1: error: incompatible pointer to integer conversion assigning to 'long' from 'char *' [-Wint-conversion]
+intptr5.c:1: error: incompatible pointer to integer conversion returning 'char *' from a function with result type 'int' [-Wint-conversion]
+intptr6.c:1: error: incompatible integer to pointer conversion returning 'int' from a function with result type 'char *' [-Wint-conversion]
+intptr7.c:1: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'enum e' [-Wint-conversion]"
 check "... and in C++, a call that no overload fits by its count or by an integer and a pointer, in clang++'s words, a struct for an int as the overloads' words too (1.6.28), and a call through a pointer of another count (0.302)" "$(n=0; for body in 'static int f(int a, int b) { return a + b; } int main() { return f(1, 2, 3); }' 'static int g(char *p) { return p == 0; } int main() { return g(5); }' 'static int f(int a, int b = 2) { return a * b; } int main() { return f(); }' 'static int f(int a, int b) { return a + b; } int main() { int (*g)(int, int) = f; return g(1); }' 'struct S { int (*op)(int); }; static int one(int a) { return a; } int main() { S s = {one}; return s.op(1, 2); }' 'static int f(int a, int b) { return a + b; } static int f(char *p) { return p != 0; } int main() { return f(5); }' 'static long f(long v) { return v; } int main() { int x = 3; return (int)f(&x); }' 'struct S { int a; }; static int f(int v) { return v; } int main() { S s = {1}; return f(s); }'; do n=$((n + 1)); printf '%s\n' "$body" > callpp$n.cpp; "$ROOT/bin/cicilang++" -c callpp$n.cpp -o callpp$n.o 2>&1 | head -1; done)" "callpp1.cpp:1: error: no matching function for call to 'f'
 callpp2.cpp:1: error: no matching function for call to 'g'
 callpp3.cpp:1: error: no matching function for call to 'f'
@@ -1749,7 +1777,7 @@ check "C: the verbose trap's arguments as its const char * parameters, in clang 
 vta2.c:1: error: incompatible pointer types passing 'unsigned short[2]' to parameter of type 'const char *'
 vta3.c:1: error: incompatible pointer types passing 'unsigned int[2]' to parameter of type 'const char *'
 vta4.c:1: error: incompatible pointer types passing 'int[4]' to parameter of type 'const char *'
-vta5.c:1: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'const char *'
+vta5.c:1: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'const char *' [-Wint-conversion]
 vta6.c:3: error: incompatible pointer types passing 'const wchar_t *' (aka 'const int *') to parameter of type 'const char *'
 vta7.c:2: error: incompatible pointer types passing 'const int[2]' to parameter of type 'const char *'
 vta8.c:3: error: passing 'struct S' to parameter of incompatible type 'const char *'

@@ -3016,6 +3016,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   function's body): `extern int x;` in a block against the file's `long x;`, or another block's, is `redeclaration of 'x'
   with a different type` at the block's line, a hidden outer name or not, and a later declaration at file scope is held
   to its type (1.6.25: it was the block's, not walked). The driver gate's twenty-one and eight bodies. (1.6.24, 1.6.25)
+- A FUNCTION DECLARED AGAIN WITH ANOTHER TYPE IS REFUSED IN C (1.6.77; C17 6.7/4, 6.7.6.3/15; `ccl_redef_fn_check/6`):
+  another result, another count of parameters or an ellipsis on one side is clang's `conflicting types for 'f'` at the
+  later declaration's or definition's line; a prototype that one side leaves out is compatible before C23
+  (`ccl_canon_compat/2`), and at C23 `int f();` is a prototype of no parameters. The word `own` is no part of the type
+  compared (`ccl_canon_unown/2`): a prototype's `node *own` and the definition's `own node *p` are one type, which clang
+  reads with `own` defined empty (found by the reader check k168 over `ownwords.c` in the step's chain). The first type
+  is the state's `ft(N, Type)`. It built, the call checked against the first prototype -- `too many arguments to
+  function call, expected 2, have 3` at the call. The driver gate's check of 1.6.77. (1.6.77)
+- A DECLARATION'S ATTRIBUTE AND ASM LABEL ARE NO PART OF ITS TYPE (1.6.77, mended after its chain; C17 6.7.3/11, GCC's
+  manual, Function Attributes, Asm Labels; `ccl_canon_cv/1` in `ccl_canon_unown/2`): the reader keeps them among the
+  qualifiers of the declaration's result, `base([unavailable(L, Msg)], [void])`, `base([asm(f, x)], [int])`, so `void
+  g(void) __attribute__((unavailable)); void g(void) {}` and `int thrice(int) __asm__("my_thrice");` before thrice's
+  definition were `conflicting types` (the driver gate's unavailable check, `asmlabel.c`, found by chain80); the types
+  are compared with const, volatile, restrict and `_Atomic` alone, so `noreturn`, `deprecated`, `weak`, `const`,
+  `nonnull` and `malloc` build beside a definition, and `int g(void); long g(void)` and another count of parameters are
+  refused still.
 - A BLOCK'S STRUCT OR UNION IS ITS BLOCK'S OWN TYPE (C17 6.2.1/4, 6.7.2.3/5, [basic.scope.block]; 0.201): in C, one that
   a block defines under a tag the unit defines otherwise too -- another block's, the file's -- is renamed `N.local_K` for
   the rest of its block (`ir_block_tags/2`, before the check, the table noted again from the renamed units): its own
@@ -14580,6 +14596,11 @@ in the first topic (The ccllib gate).
   `double`, has been refused since 0.288. A `const int` zero is no null pointer constant in C and is refused, as clang
   refuses it. An `enum`'s type is spelled `enum e` (`ck_c_spec_text/2`), where its term was. C alone. The driver gate
   holds seven forms. Lowering 169. (0.302)
+- **... AND THEIR WORDS ARE CLANG'S WHOLE** (1.6.77; `ir_int_conv_hint/5`, `c_int_conversion/5`): C's flag closes them,
+  ` [-Wint-conversion]`; a pointer whose pointee is the target's type adds `; dereference with *`, an lvalue whose
+  address the target's type takes `; take the address with &`; an array is named by its own type, `'int[2]'`, which was
+  the decayed `'int *'`. The verbose trap's integer argument takes the flag too. The driver gate's checks of 0.302 and
+  1.6.42 were cicilang's shorter words; they are clang 23's. (1.6.77)
 - **THE OPERANDS THAT AN OPERATOR TAKES** (1.6.1; C17 6.5.3.3/1, 6.5.5/2, 6.5.6/2 and /3, 6.5.7/2, 6.5.10/2 to 6.5.12/2;
   `ir_binary_operands/7` in `ir_binary/9` and `ir_assign_new/8`, `ir_unary_operand/3`): `*` and `/` take arithmetic
   operands; `%`, `<<`, `>>`, `&`, `^` and `|` integer ones; `+` two arithmetic ones, or a pointer and an integer; `-`
@@ -14622,6 +14643,29 @@ in the first topic (The ccllib gate).
   operands' bits with no word: `1 << s` over a `const char *` shifted by the pointer, `p * 2` multiplied an address, and
   `cout << "a" << 1 << endl` -- whose first `<<` gives an int -- shifted that int by `endl`. The driver gate holds 31
   forms; `test/c/run/operands.c` the forms that C takes. Lowering 175. (1.6.1)
+- **A DECLARATOR'S FAULTS** (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, 6.7.9/5, 6.5.3.2/1, [dcl.array]/1, [dcl.fct]/11;
+  `ck_decl_fault/3`, `ck_fn_fault_type/3`, `ck_register_addr/3`), in clang's words: an array of functions, `'f' declared
+  as array of functions of type 'int (void)'`, `'int ()'` in C++; a function that returns an array, `function cannot
+  return array type 'int[2]'`, a declaration's, a typedef's and a definition's; a block's `extern` with an initializer,
+  `declaration of block scope identifier with linkage cannot have an initializer`; C's address of a `register` variable,
+  `address of register variable requested`, in its block and below but where a block declares the name again; the
+  address that GCC's cleanup takes of its variable is the attribute's own, a register's too (`cleanup.c`, which 1.6.80's
+  judge found refused). Each built. `decl_*.cpp`, the driver gate's check of 1.6.77. (1.6.77)
+- **A SWITCH'S LABELS AND A LABEL TWICE** (1.6.77; C17 6.8.1/3, 6.8.4.2/3, [stmt.label]/1, [stmt.switch]/2-/3;
+  `ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`, `ir_case_nonconst/3`), by the
+  function's form before the check's walk, the first fault by its line: a `case` or a `default` with no switch around it
+  is `'case' statement not in switch statement`; a switch's second default, a nested switch's apart, `multiple default
+  labels in one switch`; a label's second definition `redefinition of label 'L'`. A case value of no constant is clang's
+  `expression is not an integer constant expression`, a floating one's `integer constant expression must have integer
+  type, not 'double'`, clang++'s `case value is not a constant expression` and `conversion from 'double' to 'int' is not
+  allowed in a converted constant expression`, the promoted condition's type named. Until 1.6.77 a label with no switch
+  built, the second default and label were LLVM's verifier's `Terminator found in the middle of a basic block!`, and a
+  case of no constant `not lowered yet: case(...)`. `lab_*.cpp`, the driver gate's check of 1.6.77; `declkept.c` and
+  `declkept.cpp` keep the forms beside them. (1.6.77)
+- A CASE LABEL OF A LITERAL THAT THE FOLD DOES NOT HOLD IS A CONSTANT (1.6.77, mended after its chain; `ir_case_wide/1`
+  in `ir_case_named/3`): `case 18446744073709551615ULL:`, a literal past what `ir_const_int/2` folds, was `expression is
+  not an integer constant expression` (`littype.c`, found by chain80); it stays out of the duplicates' test, as before
+  1.6.77.
 - **AN ARRAY IS NO MODIFIABLE LVALUE** (1.6.76; C17 6.3.2.1/1, 6.5.16/2, [expr.ass]/1, [basic.lval]/1;
   `ir_arr_target/2`, `cpp_arr_target/1`): an assignment to an array is `array type 'int[2]' is not assignable`, a
   compound assignment `invalid operands to binary expression ('int[2]' and 'int')`, a step `cannot increment value of
@@ -15087,6 +15131,29 @@ in the first topic (The ccllib gate).
   `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
   pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
   1.6.66, 1.6.67)
+- C++: A CLASS'S BASES' AND MEMBERS' SPECIFIERS ARE CLANG++'S (1.6.77; [class.final]/1, [class.static.mfct]/2,
+  [dcl.fct.spec]/2-/3, [class.virtual]/5-/6, [class.abstract]/2, [dcl.stc]/10, [class.ctor.general]/6, [class.dtor]/14,
+  [diff.cpp14.dcl.dcl]/1; `cpp_member_specs_check/4`, `cpp_method_spec_fault/5`, `cpp_base_virtual/2`,
+  `'$cpp_final_fn'/2`, `cpp_free_specs_check/2`, `cpp_register_check/2`), in the program's code, the first fault by its
+  line: `base 'B' is marked 'final'`; `static member function cannot have 'const' qualifier`; `'virtual' can only appear
+  on non-static member functions`, a static member's and a free function's; `'explicit' can only be applied to a
+  constructor or conversion function`; `'f' is not virtual and cannot be declared pure`; `only virtual member functions
+  can be marked 'override'` and `... 'final'` where no base has a virtual of the name; `'f' marked 'override' but does
+  not override any member functions` over `virtual ... override`, and `non-virtual member function marked 'override'
+  hides virtual member function` where each base's virtual of the name takes other parameters (`cpp_override_hides/3`);
+  `declaration of 'f' overrides a 'final' function`, a base's at any depth; `'mutable' and 'const' cannot be mixed` at
+  its initializer's line, else the class's; `constructor 'S' should not return a value [-Wreturn-mismatch]` and
+  `destructor '~S' ...`; `non-member function cannot have 'const' qualifier`; `ISO C++17 does not allow 'register'
+  storage class specifier [-Wregister]`. Each built. `spec_*.cpp`, `decl_register.cpp`; `declkept.cpp` keeps the forms
+  beside them, an override of one of a base's overloaded virtuals among them. (1.6.77)
+- AN OVERRIDE FINDS ITS VIRTUAL IN ANY BASE (1.6.77, mended after its chain; [class.virtual]/2; `cpp_virtual_slot/4` in
+  `cpp_base_virtual/2` and `cpp_override_hides/3`): a base's virtual of the name is in its own table or in the table of
+  a base of it, a secondary and a virtual base's among them, walked by `cpp_direct_bases/2`; a base that names no class
+  known here -- a template-id, a dependent base -- is taken. `int c() override` in `struct D : virtual V` over `struct V
+  : P, Q`, Q's `c`, an overrider of `std::streambuf`'s `overflow` and `sync`, and a class template's overrider over
+  `X<T>` were refused `only virtual member functions can be marked 'override'` (seventeen run fixtures of the C++ gate
+  of chain80: `vcallnv.cpp`, `thunkdeep.cpp`, `stdtie.cpp`, `streamderived.cpp`, `staticvirtout.cpp` and twelve more);
+  `final`, a pure specifier and the hiding test read the same walk.
 - C++: A CONST OBJECT'S NON-CONST MEMBER, AN ABSTRACT CLASS'S OBJECT, A DELETE OF WHAT IS NO POINTER, A STEP OF A BOOL
   AND AN AUTO RESULT DEDUCED TWICE ARE REFUSED IN CLANG++'S WORDS (1.6.76; [over.match.funcs]/5, [class.abstract]/3,
   [expr.delete]/1, [expr.pre.incr]/1, [dcl.spec.auto.general]/11; `cpp_const_this_refuse/2`,
@@ -18570,6 +18637,12 @@ Declarations topic of the C++ reader).
   body's own block (`while (int x = f()) { int x = 2; }`) builds; a parameter of an abstract class type in a definition,
   `void g(A a) {}`, builds; a duplicate case value through GNU's case range (`case 1 ... 3:`) and the address of an
   undeclared label (`&&nowhere`) are not asked.
+- DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): a `mutable const` member is
+  named at its class's line where it has no initializer, a member's own line not kept; C++ functions that differ in
+  their result alone, `int f(int); long f(int);`, are not asked. A class template's instance whose own specifiers
+  clang++ refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z`
+  -- is refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration
+  was caught (found at 1.6.80).
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A MEM-INITIALIZER IN BRACES, `S() : m{2.5} {}`, and A FUNCTIONAL
   CAST IN BRACES, `int{2.5}`, build: the reader keeps each as its parenthesized form, `init(m, [X])` and
   `ccast(functional, T, X)`, in which narrowing is allowed. A FLOATING CONSTANT THAT NAMES A VARIABLE, a `constexpr

@@ -165,13 +165,28 @@ ck_item_in(Is, I) :- member(I0, Is), ( ck_item_container(I0, Js) -> ck_item_in(J
 %% AN ARRAY OF A NEGATIVE SIZE (1.6.76; C17 6.7.6.2/1, [dcl.array]/1) at any depth of a declarator -- `int (*p)[-4]'
 %% too -- is clang's `'a' declared as an array with a negative size', the first by its line: a file's and a block's
 %% object, a typedef, a parameter, a record's member at its record's line; a library's function's body is not walked
-ck_neg_arrays(Units) :- findall(Ln-N, ( ck_unit_item(Units, I), ck_neg_array(I, Ln, N) ), Ps), keysort(Ps, [Ln-N|_]), !, nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_fail(neg_array, N, N).
+ck_neg_arrays(Units) :- findall(Ln-W, ( ck_unit_item(Units, I), ck_decl_fault(I, Ln, W) ), Ps), keysort(Ps, [Ln-W|_]), !, nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_decl_fail(W).
 ck_neg_arrays(_).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
 ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
 ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).
 ck_neg_array(declare(Ln, Ty), Ln, N) :- ck_neg_member(Ty, N).
 ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T).
+%% ... AN ARRAY OF FUNCTIONS AND A FUNCTION THAT RETURNS AN ARRAY (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, [dcl.array]/1,
+%% [dcl.fct]/11): `'f' declared as array of functions of type 'int (void)'' and `function cannot return array type
+%% 'int[2]'', a declaration's, a typedef's and a function definition's, by the same walk
+ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
+ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
+ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
+ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
+ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
+ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
+ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
+ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
+ck_ret_array(R, fn_ret_array(A)) :- compound(R), catch(ccl_resolve_type(R, arr(_, _)), _, fail), catch(ir_type_text(R, A), _, fail), atom(A).
+ck_decl_fail(neg_array(N)) :- ck_fail(neg_array, N, N).
+ck_decl_fail(fn_array(N, A)) :- ck_fail(fn_array(A), N, N).
+ck_decl_fail(fn_ret_array(A)) :- ck_fail(fn_ret_array, A, A).
 ck_neg_bound(arr(B, E)) :- !, ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; ck_neg_bound(E) ).   % the declarator's own types, no record's members
 ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
 %% THE PROGRAM'S OWN GLOBAL OBJECTS (1.6.31, for ck_global_slot/1): the names that a file-scope declaration of the units
@@ -223,12 +238,22 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
     findall(E, ( Body = block(Is) -> ck_redef_items(Is, PNs, E) ; ck_redef_nested(Body, E) ), E1),
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
-    append([E0, E1, E2], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
+    findall(Ln-multi_default, ck_switch_twice(Body, Ln), E3),
+    findall(Ln-label_twice(N), ck_label_twice(Body, Ln, N), E4),
+    findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
+    findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
+    append([E0, E1, E2, E3, E4, E5, E6], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
 ck_form_fail(break) :- ck_fail(break_outside, break, break).
 ck_form_fail(continue) :- ck_fail(continue_outside, continue, continue).
+ck_form_fail(case) :- ck_fail(case_outside, case, case).
+ck_form_fail(default) :- ck_fail(default_outside, default, default).
+ck_form_fail(multi_default) :- ck_fail(multi_default, default, default).
+ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
+ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
+ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items([I|Is], Seen, E) :-
     ( I = declaration(Ln, Sto, _, Vs), Sto \== extern -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
@@ -2524,7 +2549,31 @@ ck_walk_iter(Body, St0, Snap, I, St) :-
 ck_jump_unmet(T, _, _, _, _) :- var(T), !, fail.
 ck_jump_unmet(break(L), no, no, break, L) :- integer(L), !.
 ck_jump_unmet(continue(L), no, _, continue, L) :- integer(L), !.
+ck_jump_unmet(case(L, _, _), _, no, case, L) :- integer(L), !.   % ... and a case label or a default with no switch around it (1.6.77)
+ck_jump_unmet(default(L, _), _, no, default, L) :- integer(L), !.
 ck_jump_unmet(T, Lp, Sw, K, L) :- compound(T), functor(T, F, A), ( memberchk(F/A, [while/3, do/3, for/5, for_each/4]) -> Lp1 = yes, Sw1 = Sw ; F/A == switch/3 -> Lp1 = Lp, Sw1 = yes ; Lp1 = Lp, Sw1 = Sw ), arg(_, T, X), ck_jump_unmet(X, Lp1, Sw1, K, L).
+%% A SWITCH'S SECOND DEFAULT AND A LABEL'S SECOND DEFINITION (1.6.77; C17 6.8.4.2/3, 6.8.1/3, [stmt.switch]/3, [stmt.label]/1),
+%% clang's `multiple default labels in one switch' and `redefinition of label 'L'' at the second's line; a nested switch's
+%% defaults are its own
+ck_switch_twice(Body, Ln) :- ck_sub_term(Sw, Body), nonvar(Sw), Sw = switch(_, _, S), findall(L, ck_switch_default(S, L), [_, Ln|_]).
+ck_switch_default(T, _) :- \+ compound(T), !, fail.
+ck_switch_default(default(L, S), D) :- !, ( integer(L), D = L ; ck_switch_default(S, D) ).
+ck_switch_default(switch(_, _, _), _) :- !, fail.
+ck_switch_default(T, D) :- arg(_, T, X), ck_switch_default(X, D).
+ck_label_twice(Body, Ln, N) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(X), X = label(L, N0, _), atom(N0) ), Ls), append(_, [_-N|R], Ls), member(Ln-N1, R), N1 == N, !.
+%% THE ADDRESS OF A REGISTER VARIABLE (1.6.77; C17 6.5.3.2/1, 6.7.1/6), C's: clang's `address of register variable
+%% requested' at the statement that takes it, in the block of its declaration and below, but where a block declares
+%% the name again
+ck_register_addr(block(Is), R0, Ln) :- !, ck_register_items(Is, R0, Ln).
+ck_register_addr(T, R0, Ln) :- compound(T), arg(_, T, X), ck_register_addr(X, R0, Ln).
+ck_register_items([I|Is], R0, Ln) :-
+    findall(N, ( I = declaration(_, _, _, Vs), member(var(N, _, _), Vs), atom(N) ), Ds), subtract(R0, Ds, R1),
+    ( I = declaration(_, register, _, Vs2) -> findall(N, ( member(var(N, _, _), Vs2), atom(N) ), Rs), append(Rs, R1, R2) ; R2 = R1 ),
+    (   I = defer(_, [T0], _), nonvar(T0), T0 = '$cleanup'(_) -> ck_register_items(Is, R2, Ln)   % GCC's cleanup takes its variable's address itself, a register's too (1.6.77)
+    ;   compound(I), arg(1, I, L), integer(L), member(N, R2), ck_sub_term(A, I), nonvar(A), A = addr(id(N0)), N0 == N, \+ ck_sub_term(block(_), I) -> Ln = L
+    ;   compound(I), I \= block(_), ck_register_addr(I, R2, Ln)
+    ;   I = block(_), ck_register_addr(I, R2, Ln)
+    ;   ck_register_items(Is, R2, Ln) ).
 %% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
 %% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
 %% walk did not reach, in dead code, stays the check's own `not_checked'

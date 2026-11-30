@@ -711,6 +711,14 @@ dr_diag(F, ownership(noreturn_returns, _, function_end), where(_, line(L))) :- !
 dr_diag(F, ownership(break_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''break'' statement not in loop or switch statement']).   % clang's words (1.6.76)
 dr_diag(F, ownership(continue_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''continue'' statement not in loop statement']).
 dr_diag(F, ownership(undeclared_label, N, _), where(_, line(L))) :- !, dr_error(F, L, ['use of undeclared label ''', N, '''']).
+dr_diag(F, ownership(case_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''case'' statement not in switch statement']).   % clang's words (1.6.77)
+dr_diag(F, ownership(default_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''default'' statement not in switch statement']).
+dr_diag(F, ownership(multi_default, _, _), where(_, line(L))) :- !, dr_error(F, L, ['multiple default labels in one switch']).
+dr_diag(F, ownership(label_twice, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of label ''', N, '''']).
+dr_diag(F, ownership(extern_init, _, _), where(_, line(L))) :- !, dr_error(F, L, ['declaration of block scope identifier with linkage cannot have an initializer']).
+dr_diag(F, ownership(register_addr, _, _), where(_, line(L))) :- !, dr_error(F, L, ['address of register variable requested']).
+dr_diag(F, ownership(fn_array(A), N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as array of functions of type ''', A, '''']).
+dr_diag(F, ownership(fn_ret_array, A, _), where(_, line(L))) :- !, dr_error(F, L, ['function cannot return array type ''', A, '''']).
 dr_diag(F, ownership(neg_array, N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
@@ -779,6 +787,10 @@ dr_diag(F, not_lowered(assign_void_fn(A, B)), where(_, line(L))) :- !, dr_error(
 dr_diag(F, not_lowered(int_conversion_amp(Dir, Site, A, B)), where(_, line(L))) :- !,   % C++: an lvalue whose address is the place's type, named (1.6.24)
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_int_conv_site(Site, A, B, Ps), append([K|Ps], ['; take the address with &'], Ps1), dr_error(F, L, Ps1).
+dr_diag(F, not_lowered(c_int_conversion(Dir, Site, A, B, H)), where(_, line(L))) :- !,   % C's, its hint and its flag (1.6.77)
+    ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
+    ( H == deref -> HT = ['; dereference with *'] ; H == addr -> HT = ['; take the address with &'] ; HT = [] ),
+    dr_int_conv_site(Site, A, B, Ps), append([[K|Ps], HT, [' [-Wint-conversion]']], Ps1), dr_error(F, L, Ps1).
 dr_diag(F, not_lowered(int_conversion(Dir, Site, A, B)), where(_, line(L))) :- !,
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_int_conv_site(Site, A, B, Ps), dr_error(F, L, [K|Ps]).
@@ -842,6 +854,21 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(final_base(B), ['base ''', S, ''' is marked ''final''']) :- dr_class_spelled(B, S).   % a class's bases' and members' specifiers (1.6.77)
+dr_value_text(static_const, ['static member function cannot have ''const'' qualifier']).
+dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
+dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
+dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
+dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
+dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
+dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
+dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).
+dr_value_text(overrides_final(M), ['declaration of ''', M, ''' overrides a ''final'' function']).
+dr_value_text(mutable_const, ['''mutable'' and ''const'' cannot be mixed']).
+dr_value_text(xtor_returns(ctor, C), ['constructor ''', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
+dr_value_text(xtor_returns(dtor, C), ['destructor ''~', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
+dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage class specifier [-Wregister]']).
+dr_value_text(nonmember_const, ['non-member function cannot have ''const'' qualifier']).
 dr_value_text(auto_twice(H, R), ['''auto'' in return type deduced as ''', H, ''' here but deduced as ''', R, ''' in earlier return statement']).   % an auto result deduced twice (1.6.76)
 dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]']).   % a step of a bool (1.6.76)
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).
@@ -856,6 +883,10 @@ dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointe
 dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
 dr_value_text(member_ref_none(N, T), ['no member named ''', N, ''' in ''', T, '''']).
 dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaration declared again in its body's own block (1.6.76)
+dr_value_text(case_float(A), ['integer constant expression must have integer type, not ''', A, '''']).   % a case value of no constant (1.6.77)
+dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).
+dr_value_text(case_nonconst, ['expression is not an integer constant expression']).
+dr_value_text(case_nonconst_cpp, ['case value is not a constant expression']).
 dr_value_text(dup_case(V), ['duplicate case value ''', V, '''']).   % a case value twice in a switch (1.6.76)
 dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C, ''' both equal ''', V, '''']).
 dr_value_text(ret_novalue(F), ['non-void function ''', F, ''' should return a value [-Wreturn-mismatch]']).   % a return's value and a function's result (1.6.76)
