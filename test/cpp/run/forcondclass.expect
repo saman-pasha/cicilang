@@ -1,0 +1,13 @@
+make 3
+step 3
+drop 3
+make 2
+step 2
+drop 2
+make 1
+step 1
+drop 1
+make 0
+drop 0
+206
+exit 0

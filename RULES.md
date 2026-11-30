@@ -2336,6 +2336,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   its fixed one, else `unsigned int` where none is negative and `int` where one is, as clang chooses
   (`ccl_enum_compat_specs/2`) -- never with another enumeration. It was a syntax error. C++ has none: clang++ refuses
   it. `test/c/run/typescompat.c`. (0.258)
+- GNU'S FORMS BESIDE IT (1.6.80; GCC's manual): A RANGE DESIGNATOR, `int a[10] = { [2 ... 5] = 7 };`, was `syntax error:
+  could not read this item`; its bounds are constants and it is an item a value of the range, each with the designators
+  after it (`ccl_designator//1`, `ccl_range_item/3`), in C and in C++. `__auto_type x = e;` was `use of undeclared
+  identifier '__auto_type'`; it is C23's `auto` of one declarator at every level, in a block and at file scope. A LOCAL
+  LABEL, `__label__ again;` at a block's head, was `use of undeclared identifier`; the block's labels of those names,
+  their gotos and their addresses take names of their own (`ccl_local_labels/2`, `again.l1`), so that two expansions of
+  one macro may each define the label. `__builtin_choose_expr(C, A, B)` in C was `call to undeclared function`; it is
+  the operand that its constant condition names, of that operand's own type, and a condition that is no constant is
+  clang's `'__builtin_choose_expr' requires a constant expression`. `test/c/run/gnuforms.c`, the driver gate's check of
+  1.6.80. (1.6.80)
 - GNU'S CONDITIONAL WITH NO MIDDLE OPERAND (1.6.22; GCC's manual, Conditionals with Omitted Operands, which clang reads),
   in C and in C++: `x ?: y` is `x ? x : y` with x evaluated once (`ccl_cond_expr//1`, `ccl_gnu_cond/3`). An operand that
   no evaluation changes -- a constant, a name, a member of one -- is read twice, `cond(C, C, B)`, which keeps a constant
@@ -4313,11 +4323,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   scope, so a declaration of the name there, a label's or a case's statement included, is clang++'s `redefinition of
   'x'` at its line; an inner block's declaration hides it. Each built. `redef_*cond.cpp`, `redef_ifinit.cpp`,
   `redef_ifelse.cpp`, `redef_rangefor.cpp`; `test/cpp/run/condkept.cpp` keeps the forms beside them. (1.6.78)
-- A FOR'S CONDITION VARIABLE THAT ITS STEP NAMES (1.6.79; [stmt.for]/1, [stmt.pre]/2; `ccl_cond_hoist/5`,
-  `ccl_names_id/2`): `for (; int x = next(); s += x)` was `use of undeclared identifier 'x'`, the step standing outside
-  the body's block that declares x. A scalar that the step names, not const and given a plain value, is declared ahead
-  of the loop and given its value at the head of each pass, so that a `continue` reaches the step with it; a pointer's
-  own const is the pointer's. `test/cpp/run/forcondstep.cpp`. (1.6.79)
+- A FOR'S CONDITION VARIABLE THAT ITS STEP NAMES ([stmt.for]/1, [stmt.pre]/2; `ccl_cont_goto/3`, `ccl_names_id/2`): `for
+  (; int x = next(); s += x)` was `use of undeclared identifier 'x'`, the step standing outside the body's block that
+  declares x. The step is the block's last statement, behind a label of the reader's own (`'$fstep1'`), `{ statement
+  expression ; }` as [stmt.for]/1 writes it, and each `continue` of the body's own loop -- not a nested loop's -- is a
+  goto to it, so x, of any type, is in scope in the step and destroyed after it. 1.6.79 declared a scalar ahead of the
+  loop and left a class's refused. `test/cpp/run/forcondstep.cpp`, `test/cpp/run/forcondclass.cpp`. (1.6.79, 1.6.80)
 - The range of a range-for may be a braced list ([stmt.ranged]; `ccl_range_expr//1`, `ccl_range_stmt/5`):
   `for (int v : {4, 9, 1, 7})`. The list is the backing array of the `initializer_list` it would make, a local array
   of the first item's type (decayed, unqualified as `:=` has it) in a block of its own, iterated as any array is. An
@@ -13338,6 +13349,10 @@ in the first topic (The ccllib gate).
   COMPUTED GOTO is an edge to each label whose address the function takes, as `asm goto` makes (`'$ck_addr_labels'`),
   and a label's address is static storage (`ck_static_value/1`). `test/cpp/jumpinit_*.cpp`, `test/cpp/igoto_init.cpp`,
   `test/c/run/labeladdrs.c`. (1.6.79)
+- ... AND A DEAD IF WHOSE BRANCH HOLDS A LABEL (1.6.80; `ck_stmt/3`'s dead `if`, `ck_holds_label/1`): `goto in; if (r) {
+  in: ... }` was `not_checked`; each branch is walked from the dead state, its condition never evaluated, and the label
+  takes the goto's edge -- in C++ the jump past an initialization in it is refused by the scopes, as clang++ refuses it.
+  `test/c/run/gnuforms.c`, `test/cpp/jumpinit_deadif.cpp`. (1.6.80)
 - `ck_consume/6` consumes by its `How`. `free` needs the own fields consumed first (`owner_leaked` names the field).
   `move` needs them live or null (`owner_unset`, `use_after_move`) and moves them along. Then the owner's borrows
   dangle (`ck_dangle/3`). (M3)
@@ -13420,6 +13435,11 @@ in the first topic (The ccllib gate).
   an owner: a name, `+` or `-`, a cast, `&p[i]`, `&p->x`, a path through `->` `.` `[]` `*`, or another borrow. It is
   `N-borrow(P)`. Once P is consumed it is `dangling(P)`, and a use is `borrow_after_move`. An assignment from anything
   else unbinds it. `test/c/run/borrows.c`. (M3)
+- ... AND AN INTEGER PLUS A POINTER IS THE POINTER MOVED (1.6.80; C17 6.5.6/8; `ck_int_plus_ptr/2`, `ck_addr_operand/1`,
+  in `ck_borrows_from/3`, `ck_static_value/1`, `ck_loaded_value/1` and `ck_lib_container_of/3`): the rules took the left
+  operand of `+` alone for the pointer, so `p = 2 + p` was `plain pointer not consumed`; the pointer, or the array, on
+  the right is taken -- `2 + m` borrows what `m + 2` does, and a use after m's free is `use of a borrow after its owner
+  was consumed`. `test/c/run/gnuforms.c`, the driver gate's check of 1.6.80. (1.6.80)
 - A plain pointer or array PARAMETER is a borrow of the caller's, tagged with its own name: `N-borrow(N)`
   (`'$ck_params'`). The callee reads it, passes it on and returns it; it never stores, frees or moves it. A borrow
   handed where the callee consumes is `borrow_consumed` (`ck_args_/5`). A parameter assigned anew is a plain local
@@ -14763,6 +14783,10 @@ in the first topic (The ccllib gate).
   `operator<<(nullptr_t)` is no built-in operator, and `s + nullptr` of a class with no operator is clang++'s `invalid
   operands to binary expression ('S' and 'std::nullptr_t')`. The program's code alone. `test/cpp/nullop_*.cpp`,
   `test/cpp/run/nullopskept.cpp`. (1.6.74)
+- ... AND A MEMBER OPERATOR WHOSE PARAMETER FOR IT IS A SCALAR (1.6.80; [over.match.oper]/3, [conv.ptr]/1;
+  `cpp_null_member_check/4`): `s + nullptr` over `int operator+(int)` or `operator-(const int &)` of the class built
+  with a zero; where no free operator takes the call it is clang++'s `invalid operands to binary expression ('S' and
+  'std::nullptr_t')`. `test/cpp/nullop_member.cpp`, `nullop_memberref.cpp`, `test/cpp/run/bracednames.cpp`. (1.6.80)
 - ... AND A CALL'S, A CONDITIONAL'S, AN OPERATOR'S AND A NAMESPACE'S OPERAND (1.6.69; [expr.add]/1-2, [expr.eq]/2-3,
   [expr.rel]/2; `cpp_sure_operand/1`, `cpp_sure_callee/1`): a call of a function whose result the program wrote -- the
   program's function, a member, a function template's instance, a lambda's call operator, a pointer to a function, a C
@@ -15008,6 +15032,13 @@ in the first topic (The ccllib gate).
   the array's: each forward goto keeps its line (`'$ir_fwdk'`, `ir_fwd_check/4`). `test/c/run/labeladdrs.c`,
   `test/cpp/run/gnulabelscpp.cpp`, `test/cpp/igoto_*.cpp`, `test/cpp/goto_vla.cpp`, the driver gate's check of 1.6.79.
   (1.6.79)
+- ... AND A TABLE OF THE DIFFERENCES OF LABELS' ADDRESSES (1.6.80; GCC's manual's own example; `ir_gconst/3`): `static
+  const int offs[] = { &&bar - &&foo };` was `not lowered yet: global_init(bin(-, ...))`; each item is LLVM's `trunc
+  (i64 sub (i64 ptrtoint (ptr blockaddress(...) to i64), ...) to i32)`, as clang emits it. A POINTER TO VOID OR TO A
+  FUNCTION STEPS BY ONE BYTE (GCC's manual, Pointer Arithmetic; `ir_step_ll/2`, `ir_step_size/2`): `p + 2` over a
+  `void *`, its step, its compound assignments and `goto *(&&foo + offs[i])` reached LLVM's parser as a getelementptr
+  over void; each steps over an i8, and a difference of two such pointers counts bytes. C's alone.
+  `test/c/run/gnuforms.c`. (1.6.80)
 - A conditional is a `phi` of its arms in their usual type -- in C++ the arms' own type where both are of ONE arithmetic
   type (`ccl_cond_arith/3`, 0.127) -- and void arms have no phi ([expr.cond]/2; `ir_expr(cond)`'s first clause, which
   tests the first arm). Else LLVM refused `phi void` in libc++ 18's string algorithms. `test/cpp/run/voidcond.cpp`.
@@ -15290,6 +15321,11 @@ in the first topic (The ccllib gate).
   'char'`, in a template's instance too. A base's, a class member's and a delegating constructor's braces keep their
   road, the mark taken off; `int{3}` folds as a constant. `test/cpp/narrowbrace_*.cpp`, `test/cpp/run/bracedkept.cpp`.
   (1.6.79)
+- ... AND A BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME OR A DECLTYPE (1.6.80; `cpp_expr/3`'s `braced_temp`,
+  `cpp_narrow_spell/2`): `I{d}` over `using I = int;` and `decltype(v){d}` built; the item is asked as a basic type's
+  is, in clang++'s words with the name as written, `type 'double' cannot be narrowed to 'I' (aka 'int')` and
+  `'decltype(v)' (aka 'int')`. `test/cpp/narrowbrace_typedef.cpp`, `narrowbrace_decltype.cpp`,
+  `narrowbrace_typedefconst.cpp`, `test/cpp/run/bracednames.cpp`. (1.6.80)
 - A BRACED MEM-INITIALIZER OF AN ARRAY, A REFERENCE AND A PACK (1.6.79, mended after its chain; `cpp_braced_unscalar/1`
   in `cpp_braced_args/3`, the reader's mark): an array, a reference and a function are no scalars of one braced item, so
   `first_{0}` zeroes the array and `r{x}` binds the reference, where both were `not lowered yet: lvalue(int(0))`
@@ -18704,15 +18740,11 @@ Declarations topic of the C++ reader).
   kept by the reader, and an item that its element's type does not take is refused in an assignment's words: `int t[2] =
   { gv,` with `mk() };` on the next line, over `P mk()` is `assigning to 'int' from incompatible type 'P'` at the first
   line, where clang++ says `no viable conversion from 'P' to 'int'` at the item's.
-- C++: A NULL POINTER FOR A MEMBER OPERATOR'S SCALAR PARAMETER (found at 1.6.74; the topic of the overloads' acceptance,
-  `cpp_null_overloadable/3`): `s + nullptr` over `int operator+(int)` of the class builds with a zero, where clang++
-  says `invalid operands to binary expression ('S' and 'std::nullptr_t')`; the operator's own parameter is not asked. A
-  free operator's, and a member function's called by name, are refused.
 - GNU'S LABELS AS VALUES, WHAT 1.6.79 LEAVES (the lowering's topic of a goto, the safe part's): a computed goto is
   refused wherever a defer, a drop or a destructor is pending at it, or at a label whose address the function takes,
-  where only a jump out of such a scope or into one is unsafe; a label in another statement than a block that only a
-  goto reaches -- `goto in; if (r) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is
-  walked since 1.6.79).
+  where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches --
+  `goto in; while (c) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is walked since
+  1.6.79, an if's branch's since 1.6.80).
 - C++'S `-fsyntax-only` STOPS AFTER THE READER (M5's rule of the driver, `dr_c/5`; found again at 1.6.73): no
   desugaring, check or lowering runs, so `cicilang++ -fsyntax-only` refuses no call of an unavailable function, no
   misfit and no call of what is no function, where clang++ -fsyntax-only does and a build does. The gates ask such
@@ -18722,23 +18754,21 @@ Declarations topic of the C++ reader).
   M {` then `A a;` on a later line). GNU's case range and the address of a label, found at 1.6.78 not read at all, are
   read since 1.6.79.
 - DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): a `mutable const` member is
-  named at its class's line where it has no initializer, a member's own line not kept; a for's condition variable of a
-  class type, or a const one, is not in scope in its step, `for (; C c = f(); u += c.v)`, the step standing outside the
-  body's block that declares it (1.6.78; a scalar's since 1.6.79). A class template's instance whose own specifiers
-  clang++ refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z`
-  -- is refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration
-  was caught (found at 1.6.80).
-- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A FUNCTIONAL CAST IN BRACES OF A TYPEDEF'S NAME, `I{d}` over `using
-  I = int;`, builds, where clang++ says `type 'double' cannot be narrowed to 'I' (aka 'int') in initializer list`: the
-  reader marks a basic type's keyword alone (a mem-initializer's braces and a basic type's since 1.6.79). A FLOATING
-  CONSTANT THAT NAMES A VARIABLE, a `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr
-  double cd = 1.5;` is refused where clang++ builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its
-  width fits the target, is asked by its declared type. A LIBRARY'S BODY is not asked. A braced list nested in a
-  parenthesized aggregate's value, `Q q(3, {4.5, 5});` over an aggregate class, builds, where clang++ refuses its
-  narrowing (found at 1.6.80). A pack's expansion in a braced mem-initializer of a scalar, `a{t...}` made over one
-  double, builds, where clang++ refuses its narrowing in the instance; and a reference member bound to a temporary in a
-  mem-initializer, `c{7}` over `const int &c`, builds, where clang++ refuses `reference member 'c' binds to a temporary
-  object whose lifetime would be shorter than the lifetime of the constructed object` (found at 1.6.80).
+  named at its class's line where it has no initializer, a member's own line not kept. (A for's condition variable is in
+  scope in its step since 1.6.79, of any type since 1.6.80.) A class template's instance whose own specifiers clang++
+  refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is
+  refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration was
+  caught (found at 1.6.80).
+- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): (A mem-initializer's braces and a basic type's functional cast are
+  asked since 1.6.79, a type's name's and a decltype's since 1.6.80.) A FLOATING CONSTANT THAT NAMES A VARIABLE, a
+  `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where
+  clang++ builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by
+  its declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3,
+  {4.5, 5});` over an aggregate class, builds, where clang++ refuses its narrowing (found at 1.6.80). A pack's expansion
+  in a braced mem-initializer of a scalar, `a{t...}` made over one double, builds, where clang++ refuses its narrowing
+  in the instance; and a reference member bound to a temporary in a mem-initializer, `c{7}` over `const int &c`, builds,
+  where clang++ refuses `reference member 'c' binds to a temporary object whose lifetime would be shorter than the
+  lifetime of the constructed object` (found at 1.6.80).
 ### C++ language
 
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only

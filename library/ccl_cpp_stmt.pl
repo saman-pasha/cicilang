@@ -1327,9 +1327,11 @@ cpp_narrow_kind(RX, RT, _, type) :- ( RX = ptr(_, _) ; RX = arr(_, _) ; RX = mem
 cpp_narrow_kind(RX, RT, X, K) :- ccl_is_float(RX), ccl_is_float(RT), !, ccl_size_of(RX, SX), ccl_size_of(RT, ST), SX > ST, ( cpp_fp_const(X, F) -> \+ cpp_fp_fits(F, ST), format(atom(V), '~6e', [F]), K = const(V) ; K = nonconst ).
 cpp_narrow_kind(RX, RT, X, K) :- cpp_int_like(RX), ccl_is_float(RT), !, ( cpp_int_const(X, V) -> ccl_size_of(RT, ST), \+ cpp_int_exact_in_float(V, ST), K = const(V) ; K = nonconst ).
 cpp_narrow_kind(RX, RT, X, K) :- cpp_int_like(RX), ( ccl_is_integer(RT) ; cpp_bool_res(RT) ), \+ cpp_int_subset(RX, RT), !, ( cpp_int_const(X, V) -> \+ cpp_int_in(V, RT), K = const(V) ; K = nonconst ).
-cpp_narrow_term(type, XT0, T, narrow_type(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), ir_type_aka(T, ST).   % the source's type as an rvalue's, its top-level qualifiers off: `double' for a `const double'
-cpp_narrow_term(nonconst, XT0, T, narrow_nonconst(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), ir_type_aka(T, ST).
-cpp_narrow_term(const(V), _, T, narrow_const(V, ST)) :- ir_type_aka(T, ST).
+cpp_narrow_term(type, XT0, T, narrow_type(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).   % the source's type as an rvalue's, its top-level qualifiers off: `double' for a `const double'
+cpp_narrow_term(nonconst, XT0, T, narrow_nonconst(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).
+cpp_narrow_term(const(V), _, T, narrow_const(V, ST)) :- cpp_narrow_spell(T, ST).
+cpp_narrow_spell(T, ST) :- T = base([], [decltype(_)]), catch(cpp_written_words(T, T, ST0), _, fail), !, ST = ST0.   % `decltype(v){d}' by its written type and its aka (1.6.80)
+cpp_narrow_spell(T, ST) :- ir_type_aka(T, ST).
 cpp_bool_res(R) :- R = base(_, S), is_list(S), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 cpp_int_like(R) :- ( ccl_is_integer(R) ; cpp_enum_type(R, _) ), !.
 cpp_int_const(X, V) :- catch(ccl_const_eval(X, V0), _, fail), integer(V0), V = V0.

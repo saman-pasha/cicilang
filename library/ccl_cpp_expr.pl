@@ -151,7 +151,8 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 %% its own name, so that an initializer_list constructor comes first ([over.match.list]); a scalar's the parenthesized
 %% cast's (cpp_call/4). The reader refused it, `syntax error: could not read this item'
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
-    ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).
+    ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
+cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
 cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
 %% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
@@ -487,6 +488,14 @@ cpp_null_overloadable(_, A, B) :- member(X, [A, B]), cpp_null_typed(X, T), cpp_c
 cpp_null_overloadable(Op, A, B) :- member(X, [A, B]), cpp_null_typed(X, T), cpp_enum_type(T), catch(cpp_enum_operator_call(Op, A, [B], _), _, fail), !.
 cpp_null_typed(X, T) :- X \== nullptr, catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T).
 cpp_null_unary(A) :- ( A == nullptr, \+ nb_current('$cpp_in_lib', yes) -> cpp_refuse_stmt(unary_operand('std::nullptr_t')) ; true ).
+%% ... AND A MEMBER OPERATOR WHOSE PARAMETER FOR `nullptr' IS A SCALAR THAT IS NO POINTER ([over.match.oper]/3, [conv.ptr]/1; 1.6.80):
+%% `s + nullptr' over `int operator+(int)' built with a zero; where no free operator takes the call it is clang++'s `invalid
+%% operands to binary expression ('S' and 'std::nullptr_t')'
+cpp_null_member_check(Op, A, Args, Name) :-
+    (   nb_getval('$cpp_in_lib', no), Args = [B], B == nullptr, catch(ccl_declared(Name, fn(_, [_, P|_], _)), _, fail), cpp_param_type_of(P, PT0),
+        catch(ccl_resolve_type(PT0, RT0), _, fail), ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) -> catch(ccl_resolve_type(X, RT), _, fail) ; RT = RT0 ), cpp_null_scalar(RT), \+ catch(cpp_free_operator_call(Op, A, Args, _), _, fail), cpp_null_side(A, TA)   % a reference to one too
+    ->  cpp_refuse_stmt(binary_operands(TA, 'std::nullptr_t'))
+    ;   true ).
 cpp_ptr_pair_word(Op, A, B, W) :- cpp_ptr_kind(A, KA, TA), cpp_ptr_kind(B, KB, TB), ( KA = ptr(_) ; KB = ptr(_) ), !, cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W).
 cpp_ptr_pair_word_('+', ptr(_), ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_(Op, ptr(PA), K, _, _, _, _, W) :- memberchk(Op, ['+', '-']), memberchk(K, [int, enum]), cpp_ptr_arith_word(PA, W), !.
@@ -2615,7 +2624,8 @@ cpp_ce_check(_, _, _).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
-    ->  (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
+    ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
+        (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
     ;   cpp_free_operator_call(Op, A, Args, E0)

@@ -13,6 +13,10 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# GCC'S CHOICE OF AN EXPRESSION BY A NON-CONSTANT, IN CLANG'S WORDS, AND AN INTEGER PLUS A POINTER, A BORROW (1.6.80)
+check "C: GCC's choice of an expression by a non-constant, and an integer plus a pointer, a borrow (1.6.80)" "$(n=0; for body in 'int main(void) {\n  int k = 1;\n  return __builtin_choose_expr(k, 1, 2);\n}' '#include <stdlib.h>\nint main(void) {\n  char *m = malloc(8);\n  char *q = 2 + m;\n  free(m);\n  return *q;\n}'; do n=$((n + 1)); printf '%b\n' "$body" > gnu80_$n.c; "$CICILI" -std=c17 -fsyntax-only gnu80_$n.c 2>&1 | grep -m1 error; done)" "gnu80_1.c:3: error: '__builtin_choose_expr' requires a constant expression
+gnu80_2.c:6: error: use of a borrow after its owner was consumed: 'q' in borrowed_from(m) (function main)"
+
 # GNU'S CASE RANGES AND LABELS AS VALUES, AND A JUMP INTO A CLEANUP'S OR A VARIABLE-LENGTH ARRAY'S SCOPE, IN CLANG'S WORDS (1.6.79):
 # a range's overlaps and its bound of no integer type, a label that the function does not declare, a computed goto's operand,
 # its jump out of a cleanup's scope and into an array's, a goto into an array's scope and over a cleanup, and no label's address

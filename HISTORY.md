@@ -396,6 +396,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.77 | declarations' and labels' faults, in clang's words | a case or a default with no switch, a second default, a label twice, a case of no constant, an array of functions, a function that returns an array, a block's extern with an initializer, a register's address, a function declared again with another type, an integer for a pointer with clang's flag and hints; C++'s final, virtual, override, static, const, explicit, mutable, pure, a constructor's value and register, each in clang's words (reader 234, lowering 243) |
 | 1.6.78 | a condition's declaration made in each pass, and the residues of 1.6.76 and 1.6.77 | while (int x = f()) tests each pass's value, a silent wrong answer before; a for's and a switch's condition declarations read; a condition's or an init-statement's name declared again in its body, a member's auto deduced twice, an abstract class's parameter and functions that differ in their result alone, in clang++'s words (reader 235, lowering 244) |
 | 1.6.79 | GNU's case ranges and labels as values, jumps by their scopes, a for's step over its condition variable, and braced narrowing | case A ... B, &&L and goto *p read and lowered in C and C++, their faults clang's words; a goto into an array's scope at the goto's line; a block that only a goto reaches walked by the check, and a C++ jump past an initialization in it refused; a for's condition variable in its step; a braced mem-initializer's and functional cast's narrowing refused in clang++'s words (reader 236, lowering 245) |
+| 1.6.80 | GNU's forms beside 1.6.79's, a for's step over a class's condition variable, and braced and null residues | a range designator, __auto_type, local labels and __builtin_choose_expr read; a label difference table and void pointer arithmetic lowered; 2 + p a borrow in the safe part; a for's condition variable of any type in its step; a dead if's label walked; a braced cast through a type's name or a decltype, and a member operator's parameter for nullptr, in clang++'s words (reader 237, lowering 246) |
 
 ## M5 — the C++ mode
 
@@ -30010,3 +30011,69 @@ Over the work tree after the port: the toolchain check strict GREEN. No CI job r
   fixtures).
 
 The module 1.6.79, the reader 236 and the lowering 245.
+
+## 1.6.80 — GNU's forms beside 1.6.79's, a for's step over a class's condition variable, and braced and null residues
+
+**1.6.80: at the user's word "Do all not done and Next": Not done's records that 1.6.74 and 1.6.79 left -- a for's
+condition variable of a class type in its step, a braced functional cast through a type's name, a member operator's
+parameter for `nullptr`, a label in a dead `if` -- and the GNU forms that probes beside 1.6.79's found: a range
+designator, `__auto_type`, local labels and `__builtin_choose_expr` were not read, arithmetic over a `void *` reached
+LLVM's parser, and `2 + p` was refused by the safe part. A later judge found 1.6.77's register rule refusing
+`cleanup.c`, mended in that step. Its 96 probe files, run again beside 1.6.90's chain: 74 give clang's first error over
+this step's tree, 80 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's master is 3.78.22 (8e5c335) still.
+Its chain is 1.6.80's, over a tree that holds 1.6.75 to 1.6.80; each fault that it found was mended in the tree of the
+step that made it, and the chains of 1.6.87 and 1.6.90, over trees that hold this step whole, ran the gates again.**
+
+1. A FOR'S STEP OVER ITS CONDITION VARIABLE, OF ANY TYPE (the reader 237; `ccl_cont_goto/3`): the step is the body's
+   block's last statement behind a label of the reader's own, and the body's own `continue`s go to it, so a class's
+   variable is in scope in the step and destroyed after it, as [stmt.for]/1 writes it; 1.6.79's hoist of a scalar is
+   gone.
+2. A DEAD IF WHOSE BRANCH HOLDS A LABEL (`ck_holds_label/1`): `goto in; if (r) { in: ... }` was `not_checked`; each
+   branch is walked from the dead state.
+3. BRACED FUNCTIONAL CASTS THROUGH A TYPE'S NAME AND A DECLTYPE (`cpp_narrow_spell/2`): `I{d}` and `decltype(v){d}`
+   narrow not, in clang++'s words with the name as written.
+4. A MEMBER OPERATOR'S PARAMETER FOR `nullptr` (`cpp_null_member_check/4`): `s + nullptr` over `operator+(int)` or
+   `operator-(const int &)` built with a zero; it is clang++'s `invalid operands`, where no free operator takes it.
+5. A TABLE OF THE DIFFERENCES OF LABELS' ADDRESSES (`ir_gconst/3`): GCC's manual's own example was refused by name.
+6. ARITHMETIC OVER A POINTER TO VOID OR TO A FUNCTION (`ir_step_ll/2`, `ir_step_size/2`): one byte a step, as GCC's.
+7. AN INTEGER PLUS A POINTER IN THE SAFE PART (`ck_int_plus_ptr/2`, `ck_addr_operand/1`): `2 + p` borrows what `p + 2`
+   does.
+8. GNU'S RANGE DESIGNATOR, `__auto_type`, LOCAL LABELS AND `__builtin_choose_expr` (the reader 237; `ccl_range_item/3`,
+   `ccl_local_labels/2`): each read, `__builtin_choose_expr` of no constant in clang's words.
+
+THE FIXTURES. In `test/cpp/`, 6 refusals -- `narrowbrace_typedef.cpp`, `narrowbrace_decltype.cpp`,
+`narrowbrace_typedefconst.cpp`, `nullop_member.cpp`, `nullop_memberref.cpp` and `jumpinit_deadif.cpp`, the C++ gate's
+loop of 1.6.80; in `test/cpp/run/`, `forcondclass.cpp` and `bracednames.cpp`; in `test/c/run/`, `gnuforms.c`; and the
+driver gate's check of 1.6.80, two C forms. Over this tree each is clang's or clang++'s first error at its line, or its
+run's output.
+
+THE CHAIN. One chain over wt60, this step's copy, which holds 1.6.75 to 1.6.79 whole, carries the six steps' numbers, by
+the owner's word to run fewer chains. Over a fresh HOME each: the flow gate GREEN (644 s; over the mended tree, 687 s);
+the reader RED by 1 (173, 5 s), a fault of 1.6.77 (its entry), and GREEN over the mended tree (174, 7 s); the C++ gate
+RED by 28 (2056, 2372 s), faults of 1.6.75, 1.6.76, 1.6.77 and 1.6.79 (their entries), each mended in the tree of the
+step that made it and in every later one; over 1.6.87's tree RED by 6, faults of 1.6.83, 1.6.84 and 1.6.85 (their
+entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over
+the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), faults of 1.6.77 and 1.6.78 (their entries); over
+1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended tree, 258, 567 s); the compile gate RED
+by 3 (492, 48 s), three faults of 1.6.77 (its entry), and GREEN over the mended tree (495, 59 s) and over 1.6.90's (521,
+58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the ccllib gate RED by 1 (624, 1797 s),
+`streamchain.c`, a fault of 1.6.76 (its entry); over 1.6.87's tree GREEN (625, 1812 s) and over 1.6.90's (625, 1769 s;
+over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 26 copies, ZA0 to ZA25, each a copy of wt60 with one edit of this step undone or broken
+and asked the C++ gate's loops of 1.6.79 and 1.6.80, eight kept C++ fixtures and eight C ones, and the driver gate's
+checks of 1.6.79 and 1.6.80: 25 caught and the control ZA0 missing nothing. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_for_rest//3`, `ccl_cont_goto/3`, `ccl_designator//1`, `ccl_init_items//1`,
+  `ccl_range_item/3`, `ccl_block_item//3` and `ccl_external//3`'s `__auto_type` and `__label__`, `ccl_compound//2`,
+  `ccl_local_labels/2`, `ccl_rename_label/3`, `ccl_postfix_p//3`'s `__builtin_choose_expr`, the reader 237);
+  `library/ccl_check.pl` (`ck_stmt/3`'s dead `if`, `ck_holds_label/1`, `ck_int_plus_ptr/2`, `ck_addr_operand/1`);
+  `library/ccl_ir.pl` (`ir_gconst/3`, `ir_step_ll/2`, `ir_step_size/2`, the lowering 246); `library/ccl_cpp_expr.pl`
+  (`cpp_expr/3`'s braced temporaries, `cpp_null_member_check/4`, `cpp_operator/5`); `library/ccl_cpp_stmt.pl`
+  (`cpp_narrow_spell/2`); the fixtures above; `test/cpp.sh` (the loop of 1.6.80); `test/driver.sh` (the check of
+  1.6.80); the module's version.
+- RULES.md (a rule changed and six added; in Not done three records changed and one taken out), HISTORY.md, CLAUDE.md
+  (the versions, the fixtures).
+
+The module 1.6.80, the reader 237 and the lowering 246.

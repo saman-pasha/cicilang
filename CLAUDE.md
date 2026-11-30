@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.79 the versions are: the module 1.6.79 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 236 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 245 (`ccl_lowering_version/1`,
+At 1.6.80 the versions are: the module 1.6.80 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 237 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 246 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -671,7 +671,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             a member of a struct, a local's, a global's, a static's and a compound literal's (1.6.69);
                             stmtkept.c, the statements that 1.6.76's rules keep (1.6.76); declkept.c, the declarations
                             and labels that 1.6.77's rules keep (1.6.77); caseranges.c and labeladdrs.c, GNU's case
-                            ranges and labels as values, a label in a block that only a goto reaches among them (1.6.79)
+                            ranges and labels as values, a label in a block that only a goto reaches among them
+                            (1.6.79); gnuforms.c, GNU's range designator, __auto_type, local labels, the choice of an
+                            expression, a label difference table, void pointer arithmetic, an integer plus a pointer and
+                            a dead if's label (1.6.80)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -898,7 +901,12 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             its line (1.6.78); caserange_*.cpp, igoto_*.cpp, goto_vla.cpp, jumpinit_*.cpp and
                             narrowbrace_*.cpp, GNU's case ranges' and labels as values' faults, a jump into an
                             initialization's, a cleanup's or an array's scope, and a braced mem-initializer's and
-                            functional cast's narrowing, each refused in clang++'s words to the end of its line (1.6.79)
+                            functional cast's narrowing, each refused in clang++'s words to the end of its line
+                            (1.6.79); narrowbrace_typedef.cpp, narrowbrace_decltype.cpp and
+                            narrowbrace_typedefconst.cpp, a braced cast through a type's name and a decltype that
+                            narrows, nullop_member.cpp and nullop_memberref.cpp, a member operator's parameter for
+                            nullptr, and jumpinit_deadif.cpp, a jump past an initialization into a dead if's branch,
+                            each refused in clang++'s words to the end of its line (1.6.80)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1044,7 +1052,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             (1.6.77); condkept.cpp, the conditions' declarations made in each pass and the forms that
                             1.6.78's rules keep (1.6.78); gnulabelscpp.cpp, GNU's case ranges and labels as values in
                             C++, forcondstep.cpp, a for's condition variable that its step names, and bracedkept.cpp,
-                            what the braced narrowing keeps (1.6.79)
+                            what the braced narrowing keeps (1.6.79); forcondclass.cpp, a class's condition variable in
+                            the step and destroyed after it, and bracednames.cpp, braced casts through a type's name and
+                            a free operator that takes nullptr (1.6.80)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

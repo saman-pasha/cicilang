@@ -703,5 +703,12 @@ for pair in "caserange_enum:caserange_enum.cpp:4: error: duplicate case value '3
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
+echo "-- braced functional casts through a type's name and a decltype that narrow, a member operator's parameter for nullptr,"
+echo "   and a jump past an initialization into a dead if's branch, in clang++'s words (1.6.80)"
+for pair in "narrowbrace_typedef:narrowbrace_typedef.cpp:4: error: type 'double' cannot be narrowed to 'I' (aka 'int') in initializer list [-Wc++11-narrowing]" "narrowbrace_decltype:narrowbrace_decltype.cpp:4: error: type 'double' cannot be narrowed to 'decltype(v)' (aka 'int') in initializer list [-Wc++11-narrowing]" "narrowbrace_typedefconst:narrowbrace_typedefconst.cpp:3: error: constant expression evaluates to 300 which cannot be narrowed to type 'U8' (aka 'unsigned char') [-Wc++11-narrowing]" "nullop_member:nullop_member.cpp:2: error: invalid operands to binary expression ('S' and 'std::nullptr_t')" "nullop_memberref:nullop_memberref.cpp:2: error: invalid operands to binary expression ('S' and 'std::nullptr_t')" "jumpinit_deadif:jumpinit_deadif.cpp:3: error: cannot jump from this goto statement to its label"; do
+  n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
 [ "$skipped" -gt 0 ] && echo "-- $skipped fixture(s) skipped: beyond this box's library (NAME.needs)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: cicilang++"; else echo "RED: $failures failure(s)"; exit 1; fi

@@ -784,6 +784,7 @@ ck_static_value(index(E, I)) :- !, ck_static_array_place(index(E, I)).   % a row
 ck_static_value(member(id(N), F)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), catch(ccl_type_of(member(id(N), F), MT), _, fail), catch(ck_is_pointer_type(MT), _, fail), !.   % a pointer member of a local record copied from static storage (1.6.35, ck_note_static_copy/3)   % a function of the program whose every return is static storage (0.294, ck_static_results/1)
 ck_static_value(member(E, F)) :- !, ck_static_array_place(member(E, F)).   % an array member of a static object (0.297)
 ck_static_value(deref(E)) :- !, ck_array_typed(deref(E)), ck_static_value(E).   % `*table', the first row (0.297)
+ck_static_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_value(B).   % `2 + p', the pointer on the right (1.6.80)
 ck_static_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_value(A).
 ck_static_value(cond(_, A, B)) :- !, ck_static_value(A), ck_static_value(B).
 ck_static_value(comma(_, B)) :- !, ck_static_value(B).
@@ -1179,6 +1180,7 @@ ck_loaded_value(arrow(E, F)) :- ck_plain_read(arrow(E, F)).
 ck_loaded_value(deref(E)) :- ck_plain_read(deref(E)).
 ck_loaded_value(cast(_, E)) :- ck_loaded_value(E).
 ck_loaded_value(ccast(_, _, E)) :- ck_loaded_value(E).
+ck_loaded_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_loaded_value(B).
 ck_loaded_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), ck_loaded_value(A).
 ck_loaded_value(comma(_, B)) :- ck_loaded_value(B).
 ck_loaded_value(cond(_, A, B)) :- \+ ck_fresh_value(A), \+ ck_fresh_value(B).
@@ -1269,6 +1271,7 @@ ck_borrows_from(arrow(E, F), St, P) :- ck_path(arrow(E, F), K), ck_state(St, K, 
 %% `buf *bp = &b' is `b.data', whose state the check holds, where the pointer's own key holds none -- so it was a borrow of b,
 %% which no call that replaces b's own fields ends, and `growb(bp, &bp->data[0])' was taken
 ck_borrows_from(E, St, P) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_resolved_key(E, St, K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
+ck_borrows_from(bin('+', A, B), St, P) :- ck_int_plus_ptr(A, B), !, ck_borrows_from(B, St, P).   % `2 + p' borrows what p does (1.6.80)
 ck_borrows_from(bin(Op, A, _), St, P) :- memberchk(Op, ['+', '-']), !, ck_borrows_from(A, St, P).
 ck_borrows_from(cast(_, A), St, P) :- !, ck_borrows_from(A, St, P).
 ck_borrows_from(dyncast(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).   % the object a dynamic_cast finds is the one it was given (0.108)
@@ -1678,6 +1681,7 @@ ck_lib_take(O, no, _, St0, St) :- ( ck_where(O, St0, local(E1)) -> ck_unhold(E1,
 %% pointer local borrows
 ck_lib_container_of(call(id(G), [addr(E)|_]), _, E) :- atom(G), cpp_library_function(G), ck_lib_member(G), !.
 ck_lib_container_of(call(id(G), Args), _, Pl) :- atom(G), cpp_library_function(G), \+ ck_lib_member(G), catch(ccl_declared(G, fn(_, Ps, _)), _, fail), ck_ref_object(Args, Ps, E), !, ck_lib_ref_obj(E, Pl).
+ck_lib_container_of(bin('+', X, Y), St, Pl) :- ck_int_plus_ptr(X, Y), !, ck_lib_container_of(Y, St, Pl).
 ck_lib_container_of(bin(Op, X, _), St, Pl) :- memberchk(Op, ['+', '-']), !, ck_lib_container_of(X, St, Pl).
 ck_lib_container_of(cast(_, X), St, Pl) :- !, ck_lib_container_of(X, St, Pl).
 ck_lib_container_of(id(N), St, Pl) :- atom(N), ( ck_local_type(N, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> Pl = id(N)
@@ -1858,6 +1862,7 @@ ck_merge_state(null, unset, unset) :- !.
 ck_merge_state(_, _, partial).
 
 %% ---- statements: ck_stmt(+S, +St0, -St), St dead when the path ends here --------------
+ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dead, StT), ( E == none -> StE = dead ; ck_stmt(E, dead, StE) ), ck_merge(StT, StE, St).   % a dead if's branch that holds a label (1.6.80), its condition never evaluated
 ck_stmt(S, dead, dead) :- S \= label(_, _, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
@@ -1943,6 +1948,7 @@ ck_stmt(S, _, _) :- functor(S, F, _), nb_getval('$ck_fn', Fn), nb_getval('$ck_li
 %% A BLOCK THAT HOLDS A LABEL IS WALKED IN DEAD CODE (1.6.79): `goto in; { int a = 4; in: r = 2; }' was `not_checked', the block
 %% that only the goto reaches never walked; its label takes the goto's edge, as one at the function's own level does
 ck_block_label(block(Is)) :- is_list(Is), ck_sub_term(X, Is), nonvar(X), X = label(_, _, _), !.
+ck_holds_label(T) :- ck_sub_term(X, T), nonvar(X), X = label(_, _, _), !.
 %% A JUMP OVER A CLEANUP'S OR A C++ DESTRUCTOR'S DEFER IS CLANG'S WORDS (1.6.25; C17 6.8.6.1 and GCC's cleanup, [stmt.dcl]/3):
 %% such a defer is marked where the frame keeps it, `'$jumpless'(Body)', and a forward goto past one, or a case label
 %% after one, is `cannot jump from this goto statement to its label' at the goto's line and `cannot jump from switch
@@ -2205,6 +2211,11 @@ ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
 ck_plain_value(St, ccast(_, _, E), How) :- ck_plain_value(St, E, How).
+%% AN INTEGER PLUS A POINTER IS THE POINTER MOVED (C17 6.5.6/8; 1.6.80): `p = 2 + p' was `plain pointer not consumed', the rules taking
+%% the left operand alone for the pointer
+ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
+ck_addr_operand(E) :- ck_pointer_operand(E), !.
+ck_addr_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail).   % an array, which decays
 ck_pointer_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_is_pointer_type(T).
 %% an anchored local that is a pointer: its value is a pointer that no rule follows (an anchored array's value is a
 %% borrow of the array, ck_borrows_from/3)
