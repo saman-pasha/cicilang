@@ -440,6 +440,16 @@ cpp_unknown_decl_check(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(_, T
 %% was `not lowered yet: auto(a)' --, and a braced list of two element types, `auto a = {1, 2.0};', `deduced conflicting types
 %% ('int' vs 'double') for initializer list element type', where it built; a block's in cpp_decl_pieces/6
 cpp_auto_decl_check(L, Sto, Vs) :- ( Sto \== typedef, nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), cpp_auto_var_fault(N, T, I, W) -> cpp_refuse(L, W) ; true ).
+%% AN OBJECT OF AN ABSTRACT CLASS (1.6.76; [class.abstract]/3), in the program's code at the declaration's line: a variable's,
+%% `variable type 'A' is an abstract class', an array's, `array of abstract class type 'A''; a construction elsewhere -- a
+%% temporary, `new' -- is `allocating an object of abstract class type 'A'' (cpp_not_abstract/1)
+cpp_abstract_decl_check(L, Sto, Vs) :- Sto \== typedef, nb_getval('$cpp_in_lib', no), member(var(N, T, _), Vs), atom(N), cpp_abstract_var(T, W), !, cpp_refuse(L, W).
+cpp_abstract_decl_check(_, _, _).
+%% ... and a record's member, `field type 'A' is an abstract class', at the record's line: a member's own line is not kept
+cpp_abstract_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), cpp_abstract_var(T, W0), !, ( W0 = abstract_var(C) -> W = abstract_field(C) ; W = W0 ), cpp_refuse(L, W).
+cpp_abstract_members_check(_, _).
+cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_assert_through(E1)), ( T1 = arr(_, ET) -> K = array, T2 = ET ; K = var, T2 = T1 ),   % a static assertion of the instance comes out (cpp_assert_through/1: libassert2.cpp, 1.6.76 mended after its chain)
+    catch(ccl_resolve_type(T2, base(_, _)), E2, cpp_assert_through(E2)), catch(cpp_class_of_type(T2, C), E3, cpp_assert_through(E3)), atom(C), cpp_abstract_class(C), ( K == array -> W = abstract_array(C) ; W = abstract_var(C) ).
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
     (   I == none -> W = auto_no_init(N, S)
     ;   cpp_init_names(I, N) -> W = auto_own_init(N, S)
@@ -767,7 +777,7 @@ cpp_items([I|Is], Out) :- ( compound(I), arg(1, I, IL), integer(IL) -> nb_setval
 cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item_name(C0, C) -> true ; C = C0 ), '$cpp_friends'(C, Fs), Fs \== [], !,   % the program's hidden friends, emitted with their class
     retract('$cpp_friends'(C, Fs)), assertz('$cpp_friends'(C, [])),
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0), cpp_in_class(C, cpp_friend_items(Fs, FItems)), append(Items0, FItems, Items).   % their bodies walked in the class (0.115)
-cpp_item(declare(L, base(Q, [class(_, C0, _, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_members_defaults_check(Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
+cpp_item(declare(L, base(Q, [class(_, C0, _, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_members_defaults_check(Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1),
     (   cpp_is_lazy(C) -> Fns0 = []                                                                  % a LAZY class's statics come as they are named (cpp_use_static, 0.112)
@@ -848,7 +858,7 @@ cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps
     ( Ret0 = base(Q0, _), memberchk(consteval, Q0) -> assertz('$cpp_consteval'(Name)) ; true ), cpp_note_nce_free(L, N, Name).   % C++20's IMMEDIATE FUNCTION: every call of it is folded (cpp_free_call), or refused (0.99)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted'(N), !, cpp_item(declare(L, base(Q, [class(struct, N, [], Ms)])), Items), cpp_trace(promoted_items(N, Items)).   % promoted at registration (cpp_struct_promotes)
 cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N), cpp_class_l(N, _), cpp_union_class_decl(Ms), !, cpp_item(declare(L, base(Q, [class(union, N, [], Ms)])), Items).   % a union class (cpp_register_): its struct, its members as functions
-cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
+cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_abstract_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- !, cpp_at_line(L, cpp_global_decl(L, Sto, B, Vs, Out)).   % at the declaration's line, as the reader noted the calls it saw (1.6.74, ccl_externals/4)
 cpp_item(typedef(L, Vs), [typedef(L, Vs1)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_vars(none, Vs, Vs1), ccl_note_typedefs(Vs1).   % the table learns the instance's name at once
@@ -870,7 +880,7 @@ cpp_item(I, [I]).
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
 %% answer; the desugaring's line was the last statement's that it walked. The program's alone: a library's refusal names the
 %% program's line ('$cpp_prog_line')
-cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
 cpp_at_line(L, G) :- nb_current('$cpp_in_lib', no), integer(L), L > 0, !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),

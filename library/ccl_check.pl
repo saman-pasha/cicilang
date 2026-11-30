@@ -139,8 +139,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units) :- ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units) :- ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units) :- ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units) :- ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % on the table the caller built
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
 ck_units([]).
@@ -162,6 +162,18 @@ ck_item_container(extern_c(_, Js), Js).
 %% each item of the units, a container's at any depth
 ck_unit_item(Units, I) :- member(unit(Is), Units), ck_item_in(Is, I).
 ck_item_in(Is, I) :- member(I0, Is), ( ck_item_container(I0, Js) -> ck_item_in(Js, I) ; I = I0 ).
+%% AN ARRAY OF A NEGATIVE SIZE (1.6.76; C17 6.7.6.2/1, [dcl.array]/1) at any depth of a declarator -- `int (*p)[-4]'
+%% too -- is clang's `'a' declared as an array with a negative size', the first by its line: a file's and a block's
+%% object, a typedef, a parameter, a record's member at its record's line; a library's function's body is not walked
+ck_neg_arrays(Units) :- findall(Ln-N, ( ck_unit_item(Units, I), ck_neg_array(I, Ln, N) ), Ps), keysort(Ps, [Ln-N|_]), !, nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_fail(neg_array, N, N).
+ck_neg_arrays(_).
+ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
+ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
+ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).
+ck_neg_array(declare(Ln, Ty), Ln, N) :- ck_neg_member(Ty, N).
+ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T).
+ck_neg_bound(arr(B, E)) :- !, ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; ck_neg_bound(E) ).   % the declarator's own types, no record's members
+ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
 %% THE PROGRAM'S OWN GLOBAL OBJECTS (1.6.31, for ck_global_slot/1): the names that a file-scope declaration of the units
 %% defines, with no `extern' -- a C library's `stdin' and `optarg' are no part of them
 ck_program_globals(Units) :- findall(N, ( ck_unit_item(Units, declaration(_, Sto, _, Vs)), Sto \== extern, member(var(N, _, _), Vs), atom(N) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_own_globals', Ns).
@@ -175,6 +187,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_ref_params(Params0, Params),                                      % C++: a reference parameter is a borrow, as a pointer is
     nb_setval('$ck_fn', Name), nb_setval('$ck_reallocs', []), nb_setval('$ck_static_copies', []), nb_setval('$ck_ret', Ret), nb_setval('$ck_line', L), nb_setval('$ck_loops', []), nb_setval('$ck_trys', []), nb_setval('$ck_ties', []), nb_setval('$ck_statics', []), nb_setval('$ck_arrays', []),
     nb_setval('$ck_arrlocals', []), nb_setval('$ck_ref_binds', []), nb_setval('$ck_holders', []), ck_note_arrparams(Params),
+    ck_form_errors(Name, L, Params0, Body0),                              % a name declared twice, a jump with no loop (1.6.76)
     ccl_scope_push, ccl_declare_params(Params),
     ck_param_names(Params, Names), nb_setval('$ck_params', Names),
     (   ccl_tie_of(Ret, RY)
@@ -197,6 +210,37 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end)
     ;   St1 = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1, function_end) ),
     ccl_scope_pop.
+%% THE FUNCTION'S FORM, BEFORE THE WALK (1.6.76), in clang's words at the first by its line (a stable sort keeps a line's
+%% order): a name that one block declares twice, or that the body's own block declares again beside a parameter of the
+%% name -- `redefinition of 'a'' (C17 6.7/3, [basic.scope.block]/2; C++'s for-statement's declaration beside its body's
+%% own block, cpp_for_redef/3) -- with `extern' and a block's function declaration taken again, as C
+%% takes them; two parameters of one name, `redefinition of parameter 'a''; a break outside a loop or a switch, a
+%% continue outside a loop (ck_jump_unmet/5), in code that the walk reaches or not. A library's function is not the
+%% program's
+ck_form_errors(Name, _, _, _) :- ck_library_fn(Name), !.
+ck_form_errors(_, L, Ps, Body) :-
+    findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
+    findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
+    findall(E, ( Body = block(Is) -> ck_redef_items(Is, PNs, E) ; ck_redef_nested(Body, E) ), E1),
+    findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
+    append([E0, E1, E2], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
+ck_form_errors(_, _, _, _).
+ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
+ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
+ck_form_fail(break) :- ck_fail(break_outside, break, break).
+ck_form_fail(continue) :- ck_fail(continue_outside, continue, continue).
+%% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
+ck_redef_items([I|Is], Seen, E) :-
+    ( I = declaration(Ln, Sto, _, Vs), Sto \== extern -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
+    ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
+ck_redef_vars([], _, S, S, none).
+ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
+    (   atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ ( compound(T), T = fn(_, _, _) )
+    ->  ( memberchk(N, S0) -> E = Ln-redef(N), S = S0 ; ck_redef_vars(Vs, Ln, [N|S0], S, E) )
+    ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
+ck_redef_nested(T, _) :- \+ compound(T), !, fail.
+ck_redef_nested(block(Is), E) :- !, ck_redef_items(Is, [], E).
+ck_redef_nested(T, E) :- arg(_, T, X), ck_redef_nested(X, E).
 %% A LIBRARY BUILTIN IS ITS FUNCTION TO THE CHECK (1.6.47; ccl_lib_builtin/3): C's `__builtin_free(p)', `__builtin_realloc'
 %% and `__builtin_strdup' are free, realloc and strdup, whose rules the check knows by their names -- `m =
 %% __builtin_realloc(m, n)' was `plain pointer not consumed', and a block given to `__builtin_free' was not consumed. C++'s
@@ -2362,6 +2406,7 @@ ck_frames_kept([fr(Ob, _)|Bs], [fr(Oa, _)|As], S) :-
 %% lengths and failed, and every `continue' in a `switch' in a loop stopped the check with no line named, `not lowered
 %% yet: phase(check)'
 ck_exit_to_loop(St0, continue) :- !, nb_getval('$ck_loops', Ls), ck_continue_to(Ls, St0, Ls1), nb_setval('$ck_loops', Ls1).
+ck_exit_to_loop(_, break) :- nb_getval('$ck_loops', []), !, ck_fail(break_outside, break, break).   % A BREAK OUTSIDE A LOOP OR A SWITCH (1.6.76; C17 6.8.6.3/1, [stmt.break]/1), clang's words
 ck_exit_to_loop(St0, _) :-
     nb_getval('$ck_loops', [lp(LKind, StIn, Exits, Conts)|L]),
     st(FrsIn) = StIn, length(FrsIn, Depth), ck_close_to(St0, Depth, St1),
@@ -2369,7 +2414,7 @@ ck_exit_to_loop(St0, _) :-
 ck_continue_to([lp(switch, StIn, Exits, Conts)|L], St0, [lp(switch, StIn, Exits, Conts)|L1]) :- !, ck_continue_to(L, St0, L1).
 ck_continue_to([lp(K, StIn, Exits, Conts)|L], St0, [lp(K, StIn, Exits, [St1|Conts])|L]) :- !,   % a continue rejoins the head: its state joins the pass's end, which the test after it leaves from and the next pass starts from (1.6.19)
     st(FrsIn) = StIn, length(FrsIn, Depth), ck_close_to(St0, Depth, St1).
-ck_continue_to([], _, _) :- ck_fail(not_checked, continue, continue).
+ck_continue_to([], _, _) :- ck_fail(continue_outside, continue, continue).   % A CONTINUE OUTSIDE A LOOP (1.6.76; C17 6.8.6.2/1, [stmt.cont]/1), a switch's included, clang's words
 %% close the frames opened inside the loop: their defers run, their owners must be consumed
 ck_close_to(St, Depth, St) :- st(Frs) = St, length(Frs, Depth), !.
 ck_close_to(St0, Depth, St) :- ck_in_state_scope(St0, ck_scope_end(St0, St1)), ck_close_to(St1, Depth, St).
@@ -2468,11 +2513,23 @@ ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), nb_setval('$ck_seed', [])
 ck_walk_iter(Body, St0, Snap, I, St) :-
     ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_labels', []), nb_setval('$ck_fwd', []), nb_setval('$ck_back', []), nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_seq', 0), nb_setval('$ck_sj_writes', []), nb_setval('$ck_sj_walking', []),
     ck_stmt(Body, St0, St1),
-    nb_getval('$ck_fwd', Pend), ( Pend = [g(PL, _, _, PLn)|_] -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
+    ck_undeclared_label(Body), nb_getval('$ck_fwd', Pend), ( Pend = [g(PL, _, _, PLn)|_] -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
     nb_getval('$ck_back', Back), nb_getval('$ck_seed', Seed0), ck_seed_merge(Back, Seed0, Seed1),
     (   Seed1 == Seed0 -> St = St1
     ;   I >= 8 -> ck_fail(not_checked, goto, goto)
     ;   nb_setval('$ck_seed', Seed1), I1 is I + 1, ck_walk_iter(Body, St0, Snap, I1, St) ).
+%% A JUMP WITH NO TARGET (1.6.76; C17 6.8.6.2/1, 6.8.6.3/1, [stmt.cont]/1, [stmt.break]/1), by the body's form
+%% (ck_form_errors/4): a break with no loop or switch around it, a continue with no loop; a live one the walk meets too
+%% (ck_exit_to_loop/2)
+ck_jump_unmet(T, _, _, _, _) :- var(T), !, fail.
+ck_jump_unmet(break(L), no, no, break, L) :- integer(L), !.
+ck_jump_unmet(continue(L), no, _, continue, L) :- integer(L), !.
+ck_jump_unmet(T, Lp, Sw, K, L) :- compound(T), functor(T, F, A), ( memberchk(F/A, [while/3, do/3, for/5, for_each/4]) -> Lp1 = yes, Sw1 = Sw ; F/A == switch/3 -> Lp1 = Lp, Sw1 = yes ; Lp1 = Lp, Sw1 = Sw ), arg(_, T, X), ck_jump_unmet(X, Lp1, Sw1, K, L).
+%% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
+%% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
+%% walk did not reach, in dead code, stays the check's own `not_checked'
+ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), G = goto(Ln, PL), integer(Ln), atom(PL), \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
+ck_undeclared_label(_).
 ck_seed_merge([], S, S).
 ck_seed_merge([L-St|Bs], S0, S) :- ( select(L-Old, S0, S1) -> ck_merge(Old, St, New), ck_seed_put(S1, L, New, Old, S0, S2) ; S2 = [L-St|S0] ), ck_seed_merge(Bs, S2, S).
 ck_seed_put(S1, L, New, Old, S0, S) :- ( New == Old -> S = S0 ; S = [L-New|S1] ).

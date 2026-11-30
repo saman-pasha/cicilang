@@ -103,6 +103,43 @@ alloc73_3.c:1: error: call to undeclared library function 'realloc' with type 'v
 alloc73_4.c:1: error: call to undeclared library function 'aligned_alloc' with type 'void *(__size_t, __size_t)' (aka 'void *(unsigned long, unsigned long)'); ISO C99 and later do not support implicit function declarations
 auto73.c:1: error: 'auto' deduced as 'int' in declaration of 'a' and deduced as 'double' in declaration of 'b'
 auto73ok: 0"
+# STATEMENTS THAT C REFUSES, IN CLANG'S WORDS (1.6.76): the address of an rvalue, a return's value against its function's result,
+# a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice in one block and a
+# parameter's, an array of a negative size, a member that its object's type does not have, an array assigned or stepped
+check "C: the address of an rvalue, a return against its function, a case value twice, a jump with no target, a name declared twice, a negative size, a member reference, an array assigned, in clang's words (1.6.76)" "$(n=0; for body in 'int main(void) { int *p = &5; return *p; }' 'int main(void) { int x = 1; int *p = &(x + 1); return *p; }' 'int main(void) { double *p = &1.5; return (int)*p; }' 'int f(void) { return; }\nint main(void) { return f(); }' 'void f(void) { return 5; }\nint main(void) { f(); return 0; }' 'int main(void) { int x = 1; switch (x) { case 1: return 1; case 1: return 2; } return 0; }' 'enum E { A, B };\nint f(enum E e) {\n  switch (e) {\n  case A: return 1;\n  case A: return 2;\n  default: return 0;\n  }\n}\nint main(void) { return f(B); }' 'int f(int e) {\n  switch (e) {\n  case 2: return 0;\n  case 1: return 1;\n  case 2: return 2;\n  case 1: return 3;\n  default: return 0;\n  }\n}\nint main(void) { return f(1); }' 'int f(unsigned e) {\n  switch (e) {\n  case -1: return 0;\n  case 4294967295u: return 1;\n  default: return 0;\n  }\n}\nint main(void) { return f(1); }' 'int main(void) { break; return 0; }' 'int f(int x) {\n  while (x) { break; }\n  if (x) { break; }\n  return 0;\n}\nint main(void) { return f(1); }' 'int main(void) {\n  return 0;\n  break;\n}' 'int main(void) { continue; return 0; }' 'int f(int x) {\n  switch (x) {\n  case 1: continue;\n  }\n  return 0;\n}\nint main(void) { return f(1); }' 'int main(void) {\n  return 0;\n  continue;\n}' 'int main(void) { goto nowhere; return 0; }' 'int f(int x) {\n  if (x) goto b;\n  goto a;\n  return 0;\n}\nint main(void) { return f(1); }' 'int main(void) {\n  return 0;\n  goto z;\n}' 'int main(void) { int a = 1; int a = 2; return a; }' 'int f(int a) { int a = 2; return a; }\nint main(void) { return f(1); }' 'int main(void) { static int a; static int a; extern int b; extern int b; typedef int T; typedef int T; return 0; }' 'int f(int a, int a) { return a; }\nint main(void) { return f(1, 2); }' 'int main(void) { int a[-1]; return 0; }' 'struct S { int a[-1]; };\nint g[-2];\nint main(void) { int b[2][-3]; int (*p)[-4]; return 0; }' 'void f(int a[-1]) { }\ntypedef int T[-2];\nint main(void) { return 0; }' 'int main(void) {\n  int x = 1;\n  struct S { int a[1 - 2]; } s;\n  return 0;\n}' 'int main(void) { int x; x.y = 1; return 0; }' 'struct S { int v; };\nint main(void) { struct S *p = 0; return p.v; }' 'int main(void) { int y = 0; int *x = &y; return x->v; }' 'struct S { int v; };\nint main(void) { struct S s = {1}; return s.nope; }' 'int main(void) { int a[2]; a = 0; return 0; }' 'struct S { int a[2]; };\nint main(void) { struct S s, t; s.a = t.a; return 0; }' 'int main(void) { int a[2]; a += 1; return 0; }' 'int main(void) { int a[2]; a++; return 0; }'; do n=$((n + 1)); printf '%b\n' "$body" > stmt76_$n.c; "$CICILI" -std=c17 -fsyntax-only stmt76_$n.c 2>&1 | grep -m1 error; done)" "stmt76_1.c:1: error: cannot take the address of an rvalue of type 'int'
+stmt76_2.c:1: error: cannot take the address of an rvalue of type 'int'
+stmt76_3.c:1: error: cannot take the address of an rvalue of type 'double'
+stmt76_4.c:1: error: non-void function 'f' should return a value [-Wreturn-mismatch]
+stmt76_5.c:1: error: void function 'f' should not return a value [-Wreturn-mismatch]
+stmt76_6.c:1: error: duplicate case value '1'
+stmt76_7.c:5: error: duplicate case value 'A'
+stmt76_8.c:6: error: duplicate case value '1'
+stmt76_9.c:4: error: duplicate case value '4294967295'
+stmt76_10.c:1: error: 'break' statement not in loop or switch statement
+stmt76_11.c:3: error: 'break' statement not in loop or switch statement
+stmt76_12.c:3: error: 'break' statement not in loop or switch statement
+stmt76_13.c:1: error: 'continue' statement not in loop statement
+stmt76_14.c:3: error: 'continue' statement not in loop statement
+stmt76_15.c:3: error: 'continue' statement not in loop statement
+stmt76_16.c:1: error: use of undeclared label 'nowhere'
+stmt76_17.c:2: error: use of undeclared label 'b'
+stmt76_18.c:3: error: use of undeclared label 'z'
+stmt76_19.c:1: error: redefinition of 'a'
+stmt76_20.c:1: error: redefinition of 'a'
+stmt76_21.c:1: error: redefinition of 'a'
+stmt76_22.c:1: error: redefinition of parameter 'a'
+stmt76_23.c:1: error: 'a' declared as an array with a negative size
+stmt76_24.c:1: error: 'a' declared as an array with a negative size
+stmt76_25.c:1: error: 'a' declared as an array with a negative size
+stmt76_26.c:3: error: 'a' declared as an array with a negative size
+stmt76_27.c:1: error: member reference base type 'int' is not a structure or union
+stmt76_28.c:2: error: member reference type 'struct S *' is a pointer; did you mean to use '->'?
+stmt76_29.c:1: error: member reference base type 'int' is not a structure or union
+stmt76_30.c:2: error: no member named 'nope' in 'struct S'
+stmt76_31.c:1: error: array type 'int[2]' is not assignable
+stmt76_32.c:2: error: array type 'int[2]' is not assignable
+stmt76_33.c:1: error: invalid operands to binary expression ('int[2]' and 'int')
+stmt76_34.c:1: error: cannot increment value of type 'int[2]'"
 # A CALL OF AN OBJECT THAT IS NO FUNCTION AND A GLOBAL'S INITIALIZER THAT NAMES WHAT NOTHING DECLARES (1.6.74; ir_uncallable/2,
 # ir_ginit_undeclared/2): `x(2)' of a local, a global, an enumerator, a parameter, a pointer to an object and a text were `not
 # lowered yet: call(id(x))', and `int g = undeclared_thing;' and an array's item of it `global_init(...)' at no line

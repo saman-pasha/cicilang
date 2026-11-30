@@ -242,6 +242,7 @@ cpp_stmt_(Ctx, if(L, C, T, E), if(L, C2, T1, E1)) :- !, cpp_if_cond(Ctx, L, C, C
 cpp_stmt_(Ctx, while(L, C, S), while(L, C2, S1)) :- !, cpp_cond_once(Ctx, L, C, C2), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, do(L, S, C), do(L, S1, C2)) :- !, cpp_stmt(Ctx, S, S1), cpp_do_cond_line(L), cpp_cond_once(Ctx, L, C, C2).
 cpp_stmt_(Ctx, for(L, decl(B, Vs), C, Step, S), Out) :- !,                                  % A FOR'S DECLARATION IS A DECLARATION IN THE FOR'S OWN SCOPE ([stmt.for]/1: `{ init; for (; c; step) s }'), so it takes the declaration road -- `auto' deduced, a class local constructed and its destructor deferred -- where cpp_vars left `auto it2 = m.begin()' undeduced for the lowering to refuse
+    cpp_for_redef(Vs, S),   % a name of the declaration that the body's own block declares again (1.6.76)
     cpp_stmt_(Ctx, block([declaration(L, none, B, Vs), for(L, none, C, Step, S)]), Out).
 cpp_stmt_(Ctx, for(L, Init, C, Step, S), for(L, Init1, C1, Step1, S1)) :- !,
     cpp_in_frame(( ( Init = decl(B, Vs) -> cpp_vars(Ctx, Vs, Vs1), ccl_declare_vars(Vs1), Init1 = decl(B, Vs1) ; cpp_opt_expr(Ctx, Init, Init1) ),
@@ -297,6 +298,10 @@ cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret
     cpp_stmt_(Ctx, if(L, C, return(L, A), return(L, B)), Out).
 cpp_stmt_(Ctx, return(L, paren(E)), Out) :- !, cpp_stmt_(Ctx, return(L, E), Out).   % `return (x);': the parentheses spoke to the deduction of a decltype(auto) result alone (0.197)
 cpp_stmt_(_, return(L, nrvo(N)), block([expr(L, assign('=', id(F), int(1))), return(L, id(N))])) :- !, cpp_nrvo_flag(N, F).   % THE NAMED RETURN VALUE (0.199, cpp_nrvo/3): it is the result already
+cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !, cpp_refuse(L, ret_novalue(F)).   % C++: `return;' in a non-void function, `return 5;' in a void one (1.6.76; [stmt.return]/2), each in clang++'s words; the first built nothing, LLVM's words, the second the value dropped
+cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
+cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
+    cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, auto_twice(H, R)).
 cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), cpp_return_int_ptr(E0), cpp_temp_elide(E0, E1),
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1),
         ( cpp_implicitly_movable(E), cpp_class_of_type_of(E1, _) -> E1a = move(E1) ; E1a = E1 )   % ... an implicitly movable name as an rvalue (C++20's P1825: `return m;' into `Box(M x)' moves m into x)   % A VALUE OF ANOTHER TYPE RETURNED converts through the result class's converting constructor, as a call's argument does (0.66): libc++'s `map::find' returns `__tree_.find(__k)', a __tree_iterator where its iterator is a __map_iterator holding one
@@ -316,12 +321,36 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), cpp_retu
     ->  E2 = deref(cast(ptr([], base([], [typedef(C)])), addr(E1)))
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
-cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_stmt(Ctx, S, S1).
+cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
+%% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
+%% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
+%% around the loop hides it from the check's ck_form_errors/4
+cpp_for_redef(Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, _, _), Ws), atom(N), memberchk(var(N, _, _), Vs), !, cpp_refuse(Ln, redef(N)).
+cpp_for_redef(_, _).
+%% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
+%% as folded, whose values it compares; the folding replaced an enumerator with its number
+cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
+    ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
+    cpp_case_zip(Rs, Fs, Es), ir_case_named(Es, PT, Cs), ( ir_case_dup(Cs, L, W) -> cpp_refuse(L, W) ; true ).
+cpp_switch_dups(_, _, _).
+cpp_case_zip([], [], []).
+cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
+%% a free function of the program whose result is a plain `auto', its body walked now, and the type that its first return
+%% deduced (cpp_lambda_ret/3): each later return deduced as that one was, clang++'s `'auto' in return type deduced as
+%% 'double' here but deduced as 'int' in earlier return statement' where it deduces another type. A member's walk keeps
+%% its deduced type alone
+cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(none), nb_current('$cpp_fsig', fsig(free, _, _, base(Q, [auto]), _, _, _, _)), \+ memberchk(decltype_auto, Q),
+    nb_current('$cpp_ret', Ret), Ret \== none, !.
+cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(ccl_resolve_type(T, R), _, fail), catch(ir_type_text(R, RA), _, fail), atom(RA).
+%% the program's free function whose body is walked now, by its plain name, and its result written: no member, closure,
+%% operator or instance, whose words name them otherwise (1.6.76)
+cpp_free_fn_now(F, Ret) :- nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_body_ctx(none), nb_current('$cpp_cur_fn', F), atom(F), F \== none, \+ sub_atom(F, _, _, _, '.'),
+    nb_current('$cpp_ret', Ret), Ret \== none, \+ ( ck_sub_term(A, Ret), A == auto ), !.
 %% a do's condition is walked at its own line, which the reader noted by the do's (1.6.74, ccl_do_line_note/2): the line of a call that
 %% it saw and of a refusal in it, where the line was the body's last statement's
 cpp_do_cond_line(L) :- nb_current('$cpp_in_lib', no), nb_current('$ccl_do_lines', Ds), memberchk(L-LC, Ds), !, nb_setval('$cpp_line', LC).
@@ -886,6 +915,7 @@ cpp_opt_expr(Ctx, E, E1) :- cpp_expr(Ctx, E, E1).
 %% then -- when the class has a destructor -- deferred; several declarators
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B, Vs, S) :-
+    cpp_abstract_decl_check(L, Sto, Vs),   % an object of an abstract class (1.6.76)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
     ( Sto == static, ccl_locals([_|_]) -> forall(( member(var(N, _, _), Vs), atom(N) ), ccl_declare('$sl'(N), static)) ; true ),   % a static local marked in its frame (0.197): no implicitly movable entity

@@ -1602,3 +1602,4 @@ ccl_c_rvalue_form(bitnot(_)).
 ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
+ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one

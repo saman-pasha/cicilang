@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.75 the versions are: the module 1.6.75 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 233 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 241 (`ccl_lowering_version/1`,
+At 1.6.76 the versions are: the module 1.6.76 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 233 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 242 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -668,7 +668,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             functions, built as C and as C++ (1.6.54); fndesignators.c, calls through `*' of a pointer
                             to a function, built as C and as C++ (1.6.57); aliastypes.c, GCC's alias of narrow integers,
                             an sret, a static function, an alias and an object (1.6.58); recelide.c, brace elision into
-                            a member of a struct, a local's, a global's, a static's and a compound literal's (1.6.69)
+                            a member of a struct, a local's, a global's, a static's and a compound literal's (1.6.69);
+                            stmtkept.c, the statements that 1.6.76's rules keep (1.6.76)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -875,7 +876,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             in clang++'s words to the end of its line (1.6.74); narrow_*.cpp, a narrowing conversion in
                             a braced list -- a floating value for an integer, a pointer for a bool, a constant that the
                             target does not hold and a value of no constant -- at each site, each refused in clang++'s
-                            words to the end of its line (1.6.75)
+                            words to the end of its line (1.6.75); rvaddr_*.cpp, retmis_*.cpp, dupcase_*.cpp,
+                            jump_*.cpp, redef_*.cpp, negarr_*.cpp, memref_*.cpp, arrassign_*.cpp, constthis_*.cpp,
+                            abstract_*.cpp, delete_*.cpp, boolstep_*.cpp and autotwice_*.cpp, the address of an rvalue,
+                            a return against its function's result, a case value twice, a jump with no target, a name
+                            declared twice, an array of a negative size, a member that its object's type does not have,
+                            an array assigned, a const object's non-const member, an abstract class's object, a delete
+                            of no pointer, a bool's step and an auto result deduced twice, each refused in clang++'s
+                            words to the end of its line (1.6.76)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1016,7 +1024,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             one bare name, a dependent base, a namespace's function by its argument's namespace and a
                             member declared further down, and nullopskept.cpp, a class's and an enumeration's own
                             operators beside nullptr and a constexpr function's class value (1.6.74); narrowkept.cpp,
-                            the braced lists that no narrowing makes (1.6.75)
+                            the braced lists that no narrowing makes (1.6.75); stmtkept.cpp, the statements that
+                            1.6.76's rules keep (1.6.76)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

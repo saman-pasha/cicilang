@@ -1,0 +1,1 @@
+int main() { int x = 1; int *p = &(x + 1); return *p; }

@@ -708,6 +708,12 @@ dr_diag(F, ownership(assign_to_const, N, const_type(T)), where(_, line(L))) :- !
 dr_diag(F, ownership(assign_to_const, _, const_method(M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member within const member function ''', M, '''']).   % C++: through a const member function's `this', clang's words (0.272)
 dr_diag(F, ownership(noreturn_returns, N, return), where(_, line(L))) :- !, dr_error(F, L, ['function ''', N, ''' declared ''noreturn'' should not return']).   % A FUNCTION DECLARED NOT TO RETURN THAT RETURNS (1.6.17), clang's words: its return
 dr_diag(F, ownership(noreturn_returns, _, function_end), where(_, line(L))) :- !, dr_error(F, L, ['function declared ''noreturn'' should not return']).   % ... and its end, which a path reaches
+dr_diag(F, ownership(break_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''break'' statement not in loop or switch statement']).   % clang's words (1.6.76)
+dr_diag(F, ownership(continue_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''continue'' statement not in loop statement']).
+dr_diag(F, ownership(undeclared_label, N, _), where(_, line(L))) :- !, dr_error(F, L, ['use of undeclared label ''', N, '''']).
+dr_diag(F, ownership(neg_array, N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).
+dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
+dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
 dr_diag(F, not_lowered(deleted_call(K, N, Why)), where(_, line(L))) :- !, dr_deleted_text(K, N, T0),   % A CALL OF A DELETED FUNCTION (0.257), in clang's words, its reason after
     ( Why == none -> T = T0 ; atomic_list_concat([T0, ': ', Why], T) ), dr_error(F, L, [T]).
@@ -836,6 +842,24 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(auto_twice(H, R), ['''auto'' in return type deduced as ''', H, ''' here but deduced as ''', R, ''' in earlier return statement']).   % an auto result deduced twice (1.6.76)
+dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]']).   % a step of a bool (1.6.76)
+dr_value_text(bool_dec, ['cannot decrement expression of type bool']).
+dr_value_text(delete_nonptr(A), ['cannot delete expression of type ''', A, '''']).   % a delete of what is no pointer (1.6.76)
+dr_value_text(const_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''const ', S, ''', but function is not marked const']) :- dr_class_spelled(C, S).   % a non-const member on a const object (1.6.76)
+dr_value_text(abstract_var(C), ['variable type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % an object of an abstract class (1.6.76)
+dr_value_text(abstract_array(C), ['array of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).
+dr_value_text(abstract_field(C), ['field type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).
+dr_value_text(abstract_new(C), ['allocating an object of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).
+dr_value_text(arr_assign(T), ['array type ''', T, ''' is not assignable']).   % an array assigned (1.6.76)
+dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointer; did you mean to use ''->''?']).   % a member that its object's type does not have (1.6.76)
+dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
+dr_value_text(member_ref_none(N, T), ['no member named ''', N, ''' in ''', T, '''']).
+dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaration declared again in its body's own block (1.6.76)
+dr_value_text(dup_case(V), ['duplicate case value ''', V, '''']).   % a case value twice in a switch (1.6.76)
+dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C, ''' both equal ''', V, '''']).
+dr_value_text(ret_novalue(F), ['non-void function ''', F, ''' should return a value [-Wreturn-mismatch]']).   % a return's value and a function's result (1.6.76)
+dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a value [-Wreturn-mismatch]']).
 dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
 dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
 dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).

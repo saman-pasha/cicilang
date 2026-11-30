@@ -392,6 +392,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.73 | the format macros over a class's members, a namespace's names beside the macros, what a template's call and a statement's later line saw, 142 library functions and C23's words, an allocator that nothing declares, a function of another type for a pointer to a function, and C++'s and C23's auto declarations | println over a member in its class's body; a namespace's println no longer the file's; a template's non-dependent call and a statement's later line see what they saw; 142 library functions in clang's words, at C23 too; malloc() that nothing declares in clang's words; int (*p)(int) = g over void g(double) refused with clang++'s detail, a member's argument too; auto a = 1, b = 2.0, two closures, an auto with no initializer, in its own initializer, over {1, 2.0} and as a member refused in clang++'s words (reader 232, lowering 239) |
 | 1.6.74 | later overloads at a statement's first line, a do's condition and a member's, arrays initialized dynamically, the calls of what is no function, a global's undeclared name, the macros beside a class's names, a null pointer for no pointer, and a namespace's second definition | int g = over later(1) on the next line, a do's condition and a mem-initializer call what they saw; static int t[2] = {f(), g()} builds; x(2) of an int and int g = undeclared_thing in clang's words; a dependent base, a class's enumerators, a member further down, b::S's out-of-class members and println(n::X{4}) beside the macros; int x = nullptr refused, and nullptr + 1; long a[2] = {1, &v}, int g = &v; two bodies of n::f refused (reader 233, lowering 240) |
 | 1.6.75 | a narrowing conversion in a braced list, in clang++'s words | int x{2.5}, char c{300}, unsigned u{-1}, float f{16777217}, int x{l} over a long, float f{d} over a double, bool b{p}, at a variable, a global, a member, an element, an argument, a result, an assignment, a new and a default member initializer, refused in clang++'s words; x = {4} over an int builds (lowering 241) |
+| 1.6.76 | a statement's faults, in clang's words | the address of an rvalue, a return against its function's result, a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice, an array of a negative size, a member that its object's type does not have and an array assigned, in C and C++; a const object's non-const member, an abstract class's object, a delete of no pointer, a bool's step and an auto result deduced twice, in C++; each in clang's words (lowering 242) |
 
 ## M5 — the C++ mode
 
@@ -29698,3 +29699,84 @@ strict GREEN. No CI job ran, by the owner's rule of 0.271.
 - RULES.md (a rule added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.75, the reader 233 and the lowering 241.
+
+## 1.6.76 — a statement's faults, in clang's words
+
+**1.6.76: at the user's word "Do all not done and Next": a probe of statements that clang refuses found sixteen forms in
+C and C++ that built, were refused by name, or reached LLVM's parser: the address of an rvalue, a return against its
+function's result, a case value twice, a jump with no target, a name declared twice, an array of a negative size, a
+member that its object's type does not have, an array assigned, and in C++ a const object's non-const member, an
+abstract class's object, a delete of what is no pointer, a step of a bool and an `auto` result deduced twice. Its 121
+probe files, run again beside 1.6.90's chain: 115 give clang's first error over this step's tree, 117 over 1.6.90's;
+1.6.90's entry sorts those that differ. cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.80's, over a tree
+that holds 1.6.75 to 1.6.80; each fault that it found was mended in the tree of the step that made it, and the chains of
+1.6.87 and 1.6.90, over trees that hold this step whole, ran the gates again.**
+
+1. THE ADDRESS OF AN RVALUE AND A RETURN AGAINST ITS FUNCTION (`ccl_c_rvalue_form/1`, `cpp_prvalue_scalar_form/1`,
+   `ir_stmt_/1`, `cpp_free_fn_now/2`): `&5`, `&(x + 1)`, `&1.5` and C++'s `&g()` are `cannot take the address of an
+   rvalue of type 'int'`; `return;` in a function of a result and a value returned from a void function are `non-void
+   function 'f' should return a value [-Wreturn-mismatch]` and `void function 'f' should not return a value
+   [-Wreturn-mismatch]`, in both languages -- clang 18 on the box's PATH says `[-Wreturn-type]`, clang 23 does not, and
+   the fixtures' words were taken again from clang 23.
+2. A CASE VALUE TWICE (`ir_case_dups/2`, `ir_case_dup/3`, `cpp_switch_dups/3`): clang's words at the later label of the
+   least shared value, as Sema's sort meets them, an enumerator or a variable by its name, any other value by its number
+   in the promoted condition's type; two labels that name different things are `duplicate case value: 'A' and '0' both
+   equal '0'`. C++'s desugaring folds an enumerator to its number, so it asks the labels as written beside the folded.
+3. A JUMP WITH NO TARGET AND A NAME DECLARED TWICE (`ck_form_errors/4`, `ck_jump_unmet/5`, `ck_undeclared_label/1`,
+   `cpp_for_redef/2`): the function's form is asked before the check's walk, which skips dead code; a goto's undeclared
+   label after it. A C++ for's declaration and its body's own block are one scope; the desugaring's block around the
+   loop hid it, so the desugaring asks it.
+4. AN ARRAY OF A NEGATIVE SIZE (`ck_neg_arrays/1`): the declarator's own types, never a record's members that an
+   object's type holds -- the first probe named `s` for `struct S { int a[1 - 2]; } s;`.
+5. A MEMBER REFERENCE AND AN ARRAY ASSIGNED (`ir_member_words/3`, `cpp_no_member/2`, `ir_arr_target/2`,
+   `cpp_arr_target/1`): by the object's type, a pointer's `.`, a scalar's, a record's; an assignment, a compound
+   assignment and a step of an array. C++'s `a = b` of two arrays built a copy.
+6. C++ (`cpp_const_this_refuse/2`, `cpp_abstract_decl_check/3`, `cpp_abstract_members_check/2`, `cpp_not_abstract/1`,
+   `cpp_delete_nonptr/2`, `cpp_bool_step/2`, `cpp_auto_fn_now/1`): a call through a pointer to a const object took the
+   arrow's road and was `no member named 'get' in 'const S'`; it asks the pointee's const. C++17 is the lowest level
+   cicilang++ takes, so a bool's `++` is refused at every level.
+
+MENDED AFTER THE CHAIN. The C++ gate of chain80 found two library static assertions lost (`libassert2.cpp`,
+`libassert3.cpp`): the abstract class's test caught them (`cpp_abstract_var/2`), and lets them out now, at a local, a
+global, a member, a parameter and an array, five probes over libc++ 23; and three refusals whose words this step made
+clang++'s, which the gate held to the old words: the gate holds the new ones. And the ccllib gate found
+`test/ccllib/streamchain.c` refused by this step's rule of a name declared twice in a block, rightly: its `main`
+declared `q` at two lines, a `char` and an `int`, which clang refuses too (its twin keeps the second in a block of its
+own); the second is `q2`. Mended in this step's tree and in every later one.
+
+THE FIXTURES. In `test/cpp/`, 64 refusals, `rvaddr_*`, `retmis_*`, `dupcase_*`, `jump_*`, `redef_*`, `negarr_*`,
+`memref_*`, `arrassign_*`, `constthis_*`, `abstract_*`, `delete_*`, `boolstep_*` and `autotwice_*.cpp`, the C++ gate's
+loop of 1.6.76; the driver gate's check of 1.6.76, 34 C forms; `test/c/run/stmtkept.c` and `test/cpp/run/stmtkept.cpp`,
+the forms that the rules keep. Over this tree each is clang's first error at its line, or its run's output.
+
+THE CHAIN. One chain over wt60, 1.6.80's copy, which holds 1.6.75 and this step whole, carries the six steps' numbers,
+by the owner's word to run fewer chains. Over a fresh HOME each: the flow gate GREEN (644 s; over the mended tree, 687
+s); the reader RED by 1 (173, 5 s), a fault of 1.6.77 (its entry), and GREEN over the mended tree (174, 7 s); the C++
+gate RED by 28 (2056, 2372 s), five of this step's (above) and faults of 1.6.75, 1.6.77 and 1.6.79 (their entries), each
+mended in the tree of the step that made it and in every later one; over 1.6.87's tree RED by 6, faults of 1.6.83,
+1.6.84 and 1.6.85 (their entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their
+entries), and GREEN over the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), faults of 1.6.77 and 1.6.78
+(their entries); over 1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended tree, 258, 567 s);
+the compile gate RED by 3 (492, 48 s), three faults of 1.6.77 (its entry), and GREEN over the mended tree (495, 59 s)
+and over 1.6.90's (521, 58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the ccllib gate RED by
+1 (624, 1797 s), `streamchain.c`, this step's (above); over 1.6.87's tree GREEN (625, 1812 s) and over 1.6.90's (625,
+1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 38 copies, VA0 to VA37, each a copy of wt58 with one edit of this step undone or broken
+and asked the C++ gate's loops of 1.6.75 and 1.6.76, eighteen kept C++ fixtures, eleven kept C fixtures and the 34 C
+forms: 36 caught and the control VA0 missing nothing; VA21 not caught -- the const test of the object's type beside
+`cpp_obj_const/2` in a member's call is a dead branch, taken out at 1.6.83. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_check.pl` (`ck_form_errors/4`, `ck_redef_items/3`, `ck_jump_unmet/5`, `ck_undeclared_label/1`,
+  `ck_neg_arrays/1`, `ck_exit_to_loop/2`, `ck_continue_to/3`); `library/ccl_ir.pl` (`ir_case_dups/2`,
+  `ir_member_words/3`, `ir_arr_target/2`, `ir_stmt_/1`'s returns, the lowering 242); `library/ccl_cpp_stmt.pl`
+  (`cpp_switch_dups/3`, `cpp_for_redef/2`, `cpp_free_fn_now/2`, `cpp_auto_fn_now/1`, `cpp_decl_stmt/6`);
+  `library/ccl_cpp_expr.pl` (`cpp_no_member/2`, `cpp_arr_target/1`, `cpp_const_this_refuse/2`, `cpp_delete_nonptr/2`,
+  `cpp_bool_step/2`, `cpp_call/4`'s arrow); `library/ccl_cpp.pl` (`cpp_abstract_decl_check/3`,
+  `cpp_abstract_members_check/2`); `library/ccl_cpp_overload.pl` (`cpp_not_abstract/1`); `library/ccl_infer.pl`
+  (`ccl_c_rvalue_form/1`); `library/ccl_driver.pl` (the words); the fixtures above; `test/cpp.sh` and `test/driver.sh`;
+  the module's version.
+- RULES.md (seven rules added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.76, the reader 233 and the lowering 242.

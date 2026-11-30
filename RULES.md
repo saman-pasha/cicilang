@@ -14622,6 +14622,54 @@ in the first topic (The ccllib gate).
   operands' bits with no word: `1 << s` over a `const char *` shifted by the pointer, `p * 2` multiplied an address, and
   `cout << "a" << 1 << endl` -- whose first `<<` gives an int -- shifted that int by `endl`. The driver gate holds 31
   forms; `test/c/run/operands.c` the forms that C takes. Lowering 175. (1.6.1)
+- **AN ARRAY IS NO MODIFIABLE LVALUE** (1.6.76; C17 6.3.2.1/1, 6.5.16/2, [expr.ass]/1, [basic.lval]/1;
+  `ir_arr_target/2`, `cpp_arr_target/1`): an assignment to an array is `array type 'int[2]' is not assignable`, a
+  compound assignment `invalid operands to binary expression ('int[2]' and 'int')`, a step `cannot increment value of
+  type 'int[2]'`; C++'s desugaring refuses `=` itself, which it made a copy of the right operand's elements. Until
+  1.6.76 LLVM's parser's error, and C++'s `a = b` of two arrays built. `arrassign_*.cpp`, the driver gate's check of
+  1.6.76. (1.6.76)
+- **A MEMBER THAT ITS OBJECT'S TYPE DOES NOT HAVE** (1.6.76; C17 6.5.2.3/1, [expr.ref]/2; `ir_member_words/3`,
+  `ir_no_member/2`, `cpp_no_member/2`) is clang's words by that type: a pointer's `.`, `member reference type 'struct
+  S *' is a pointer; did you mean to use '->'?`; a scalar's, `member reference base type 'int' is not a structure or
+  union`; a record's, `no member named 'nope' in 'struct S'`, `'S'` in C++. The C++ desugaring's own sites ask the same
+  in the program's code, at the statement's line; a library's refusal keeps its term, which a detection catches. Until
+  1.6.76 `not lowered yet: no_member(...)`. `memref_*.cpp`, the driver gate's check of 1.6.76. (1.6.76)
+- **AN ARRAY OF A NEGATIVE SIZE** (1.6.76; C17 6.7.6.2/1, [dcl.array]/1; `ck_neg_arrays/1`, `ck_neg_bound/1`) is clang's
+  `'a' declared as an array with a negative size`, the first by its line before the check's walk: a file's and a block's
+  object, a typedef, a parameter, and a record's member at its record's line, at any depth of the declarator's own
+  types, `int (*p)[-4]` too, never through a record's members that an object's type holds. Until 1.6.76 the lowering
+  wrote `[-1 x i32]`, LLVM's parser's error. `negarr_*.cpp`, the driver gate's check of 1.6.76. (1.6.76)
+- **A RETURN AGAINST ITS FUNCTION'S RESULT, AND THE ADDRESS OF AN RVALUE** (1.6.76; C17 6.8.6.4/1, 6.5.3.2/1,
+  [stmt.return]/2, [expr.unary.op]/3; `ir_stmt_/1`, `cpp_free_fn_now/2`, `ccl_c_rvalue_form/1`,
+  `cpp_prvalue_scalar_form/1`): `return;` in a function whose result is not void is `non-void function 'f' should return
+  a value [-Wreturn-mismatch]`, a value returned from a void function -- a void value excepted -- `void function 'f'
+  should not return a value [-Wreturn-mismatch]`, in C and in C++'s free functions of the program; `&5`, `&(x + 1)`,
+  `&1.5` and C++'s `&g()` of a scalar result are `cannot take the address of an rvalue of type 'int'`. `retmis_*.cpp`,
+  `rvaddr_*.cpp`, the driver gate's check of 1.6.76. (1.6.76)
+- **A CASE VALUE TWICE IN ONE SWITCH** (1.6.76; C17 6.8.4.2/3, [stmt.switch]/2; `ir_case_dups/2`, `ir_case_dup/3`,
+  `cpp_switch_dups/3`) is clang's words at the later label of the least value that two labels share, as Sema's sort of
+  the labels by value meets them: `duplicate case value 'A'` where both labels name the same thing -- an enumerator or a
+  variable by its name, any other value by its number in the promoted condition's type, `'97'` for `'a'`, `'2'` for `1 +
+  1`, `'4294967295'` for `-1` over an unsigned condition -- else `duplicate case value: 'A' and '0' both equal '0'`.
+  C++'s desugaring asks the labels as written, whose names the words give, and as folded, whose values it compares.
+  Until 1.6.76 LLVM's parser met it, `duplicate case value in switch`. `dupcase_*.cpp`, the driver gate's check of
+  1.6.76. (1.6.76)
+- **A STATEMENT'S FAULTS BY THE FUNCTION'S FORM, IN CLANG'S WORDS** (1.6.76; C17 6.7/3, 6.8.6.1/1, 6.8.6.2/1, 6.8.6.3/1,
+  [basic.scope.block]/2, [stmt.goto]/1, [stmt.cont]/1, [stmt.break]/1; `ck_form_errors/4`, `ck_jump_unmet/5`,
+  `ck_undeclared_label/1`): before the check walks a function of the program, its form is asked, the first fault by its
+  line: a name that one block declares twice, `int a = 1; int a = 2;`, or that the body's own block declares beside a
+  parameter of the name, is `redefinition of 'a'`, with `extern`, a typedef and a block's function declaration taken
+  again as C takes them; two parameters of one name are `redefinition of parameter 'a'`; a `break` outside a loop or a
+  switch is `'break' statement not in loop or switch statement`, a `continue` outside a loop, a switch's included,
+  `'continue' statement not in loop statement`, in code that the walk reaches or not. After the walk a goto of a label
+  that the function does not have, in dead code too, is `use of undeclared label 'nowhere'` at the first such goto's
+  line, as Sema meets it at the function's end; a label that the walk does not reach stays the check's own
+  `not_checked`. In C++ a for-statement's declaration and its body's own block are one scope ([stmt.for]/1 by
+  [stmt.pre]/5; `cpp_for_redef/2`): `for (int i = 0; i < n; i++) { int i = 2; }` is `redefinition of 'i'`, which C
+  takes. Until 1.6.76 both declarations built, the second hiding the first; a break outside a loop was `not lowered yet:
+  phase(check)`, a continue and a goto `not_checked`, two parameters of one name LLVM's parser's error. The C++ gate's
+  `jump_*.cpp` and `redef_*.cpp`, the driver gate's check of 1.6.76; `test/c/run/stmtkept.c` and
+  `test/cpp/run/stmtkept.cpp` keep the forms beside them. (1.6.76)
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -15039,6 +15087,29 @@ in the first topic (The ccllib gate).
   `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
   pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
   1.6.66, 1.6.67)
+- C++: A CONST OBJECT'S NON-CONST MEMBER, AN ABSTRACT CLASS'S OBJECT, A DELETE OF WHAT IS NO POINTER, A STEP OF A BOOL
+  AND AN AUTO RESULT DEDUCED TWICE ARE REFUSED IN CLANG++'S WORDS (1.6.76; [over.match.funcs]/5, [class.abstract]/3,
+  [expr.delete]/1, [expr.pre.incr]/1, [dcl.spec.auto.general]/11; `cpp_const_this_refuse/2`,
+  `cpp_abstract_decl_check/3`, `cpp_abstract_members_check/2`, `cpp_not_abstract/1`, `cpp_delete_nonptr/2`,
+  `cpp_bool_step/2`, `cpp_auto_fn_now/1`), in the program's code: `'this' argument to member function 'f' has type
+  'const S', but function is not marked const` through a const object, a reference and a pointer to one; `variable type
+  'A' is an abstract class` at a variable's declaration, a file's or a block's, `array of abstract class type 'A'` at an
+  array's, `field type 'A' is an abstract class` at a record's line, `allocating an object of abstract class type 'A'`
+  for a temporary and a `new`; `cannot delete expression of type 'int'` of a scalar, an enumeration and a class with no
+  conversion function; `ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]` and `cannot
+  decrement expression of type bool`; `'auto' in return type deduced as 'double' here but deduced as 'int' in earlier
+  return statement` where a free function's later return deduces another type than its first, each deduced as the first
+  was. Until 1.6.76 the const object and the abstract class were `not lowered yet: non_const_member_on_const(...)` and
+  `pure_virtual(...)` at no line, the delete LLVM's parser's error, and the bool's step and the second deduction built.
+  `constthis_*.cpp`, `abstract_*.cpp`, `delete_*.cpp`, `boolstep_*.cpp`, `autotwice_*.cpp`; `stmtkept.cpp` keeps the
+  forms beside them. (1.6.76)
+- AN ABSTRACT CLASS'S TEST LETS A STATIC ASSERTION OUT (1.6.76, mended after its chain; [temp.inst]/3;
+  `cpp_assert_through/1` in `cpp_abstract_var/2`): the test of a variable's, a member's and a parameter's class made the
+  class's instance under a catch that failed at any error, so a library class's static assertion that fails as its
+  instance is made -- `std::optional<int &> o;`, `std::variant<int, void> v;` -- was caught there and the program built;
+  it comes out now, as `cpp_object_resolved/2`'s does, at a local, a global, a member, a parameter and an array
+  (`libassert2.cpp`, `libassert3.cpp`, found by the C++ gate of chain80). The C++ gate holds three refusals in the words
+  that 1.6.76 gave them: `coro.cpp`, `abstract.cpp` and `lambda_method.cpp`, which it held to `not lowered yet` words.
 - C++: A NULL POINTER FOR NO POINTER (1.6.74; [conv.ptr]/1, [conv.bool]/1, [dcl.init.general]/16.9;
   `cpp_nullptr_misfit/1`, `cpp_nullptr_words/3`): `nullptr` for an integer, a bool, a floating type, a character or an
   enumeration -- `int x = nullptr;`, `x = nullptr;`, `return nullptr;` from an `int` function, a member's default, an
@@ -18491,6 +18562,14 @@ Declarations topic of the C++ reader).
   desugaring, check or lowering runs, so `cicilang++ -fsyntax-only` refuses no call of an unavailable function, no
   misfit and no call of what is no function, where clang++ -fsyntax-only does and a build does. The gates ask such
   refusals with `-c`; the library read's warm builds and the reader's probes ask `-fsyntax-only` for the read alone.
+- A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): a record's member of an
+  abstract class type and of a negative size are named at the record's first line, a member's own line not kept (`struct
+  M {` then `A a;` on a later line); an `auto` result deduced twice in a MEMBER function builds, its walk keeping the
+  deduced type alone (`struct S { auto g(int x) { if (x) return 1u; return 2; } };`); a for's declaration declared again
+  inside an inner block of its body is right, but a while's or an if's condition declaration declared again in its
+  body's own block (`while (int x = f()) { int x = 2; }`) builds; a parameter of an abstract class type in a definition,
+  `void g(A a) {}`, builds; a duplicate case value through GNU's case range (`case 1 ... 3:`) and the address of an
+  undeclared label (`&&nowhere`) are not asked.
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A MEM-INITIALIZER IN BRACES, `S() : m{2.5} {}`, and A FUNCTIONAL
   CAST IN BRACES, `int{2.5}`, build: the reader keeps each as its parenthesized form, `init(m, [X])` and
   `ccast(functional, T, X)`, in which narrowing is allowed. A FLOATING CONSTANT THAT NAMES A VARIABLE, a `constexpr

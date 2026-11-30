@@ -115,9 +115,9 @@ int main(void) {
     char g[5];
     int g1 = getline(f, g, sizeof g) != 0;
     printf("%d [%s] %d %d\n", g1, g, fail(f), good(f));
-    int q = 3;
-    f >> q;
-    printf("%d\n", q);
+    int q2 = 3;
+    f >> q2;
+    printf("%d\n", q2);
     int g1b = getline(f, g, sizeof g) != 0;
     printf("%d [%s]\n", g1b, g);
     clear(f);

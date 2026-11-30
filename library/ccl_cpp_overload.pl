@@ -403,7 +403,7 @@ cpp_extra_method(C, M, Args, Name, Hops) :- '$cpp_extra'(C, Es), member(E, Es), 
     ( '$cpp_base_slot'(C, E, Slot) -> Hops = [Slot|Hops0] ; Hops = Hops0 ).
 %% an abstract class (a pure virtual method no class of the chain overrides) is declared, never constructed
 cpp_not_abstract(C) :- ( nb_current('$cpp_base_ctor', yes) -> true   % a BASE sub-object of an abstract class is constructed by every derived class ([class.abstract]/6: only a complete object of it is ill-formed) -- libc++'s __shared_ptr_emplace over __shared_weak_count
-    ; cpp_abstract_class(C) -> cpp_refuse(0, pure_virtual(C)) ; true ).
+    ; cpp_abstract_class(C) -> ( nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(abstract_new(C)) ; cpp_refuse(0, pure_virtual(C)) ) ; true ).   % the program's, in clang++'s words (1.6.76)
 %% ONE TEST for an abstract class, asked by the construction above and by the trait `__is_abstract' (0.112: the trait
 %% asked only for a slot nothing implements, and the pure declaration counts as its implementation since 0.99, so
 %% `std::is_abstract_v' was false for every class -- test/cpp/run/abstracttrait.cpp)
