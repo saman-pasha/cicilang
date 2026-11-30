@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.74 the versions are: the module 1.6.74 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 233 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 240 (`ccl_lowering_version/1`,
+At 1.6.75 the versions are: the module 1.6.75 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 233 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 241 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -872,7 +872,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             an array's element, a global and a default member initializer, nsredef_*.cpp, a namespace's
                             second definition, doline_*.cpp, a do's condition at its own line, and
                             ginit_undeclared*.cpp, a global's initializer that names what nothing declares, each refused
-                            in clang++'s words to the end of its line (1.6.74)
+                            in clang++'s words to the end of its line (1.6.74); narrow_*.cpp, a narrowing conversion in
+                            a braced list -- a floating value for an integer, a pointer for a bool, a constant that the
+                            target does not hold and a value of no constant -- at each site, each refused in clang++'s
+                            words to the end of its line (1.6.75)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1012,7 +1015,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             functions reopened and nested, and macroscope.cpp, the global macros beside two classes of
                             one bare name, a dependent base, a namespace's function by its argument's namespace and a
                             member declared further down, and nullopskept.cpp, a class's and an enumeration's own
-                            operators beside nullptr and a constexpr function's class value (1.6.74)
+                            operators beside nullptr and a constexpr function's class value (1.6.74); narrowkept.cpp,
+                            the braced lists that no narrowing makes (1.6.75)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

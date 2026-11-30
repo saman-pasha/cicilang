@@ -836,6 +836,9 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
+dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
+dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).
 dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).
 dr_value_text(void_value(assigning, B), ['assigning to ''', B, ''' from incompatible type ''void''']).

@@ -337,7 +337,7 @@ cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0
 cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> ccl_declare(Name, fn(Ret, Ps1, V)) ; true ).
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1), cpp_vars(Ctx, Vs, Ws).   % a reason the C passes never see (0.257)
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_init_int_ptr(N, T1, I10) ), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_init_int_ptr(N, T1, I10) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
 %% AN OVERLOAD SET NAMED BY A NAMESPACE-SCOPE OBJECT'S INITIALIZER IS CHOSEN BY THE OBJECT'S TYPE ([over.over]; 0.181), as
@@ -873,7 +873,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     ;   memberchk(N-init([]), Defaults)                                                     % `T cur{};' -- a braced EMPTY default member initializer value-initializes as `m()' does (0.108)
     ->  ( cpp_scalar_member_type(MT) -> cpp_zero_of(MT, Z), Pre = [expr(L, assign('=', arrow(this, N), Z))|Pre1]
         ; cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1) )
-    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> Pre = [expr(L, assign('=', arrow(this, N), '$member_init'(E)))|Pre1]   % `int n{3};' on a scalar: its one item
+    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> Pre = [expr(L, assign('=', arrow(this, N), '$member_init'('$narrow_checked'(MT, E))))|Pre1]   % ... narrowing refused (1.6.75)   % `int n{3};' on a scalar: its one item
     ;   memberchk(N-init(Items), Defaults), ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ) -> cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1)   % a plain struct or union from its braced list (0.117), a vector from its lanes (0.162): a compound literal of its type
     ;   memberchk(N-E, Defaults) -> cpp_void_init_check(member, MT, E, L), ( cpp_scalar_member_type(MT) -> E1 = '$member_init'(E) ; E1 = E ), Pre = [expr(L, assign('=', arrow(this, N), E1))|Pre1]   % a default member initializer marked a member's initializer too (1.6.74)
     ;   ccl_holds_instance(MT) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % A MEMBER THAT HOLDS AN INSTANCE'S OBJECT, named by no initializer, is born zero (0.297, ccl_holds_instance/1), as a block's object is: `H() : n(7) {}' over `vector<int> items;' left its garbage
@@ -927,8 +927,19 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
     ;   cpp_plain_aggregate(T), cpp_aggregate_args(As, T) ), !.
 cpp_paren_agg_vars([], []).
 cpp_paren_agg_vars([var(N, T0, ctor(As))|Vs], [var(N, T0, init(Items))|Ws]) :- As = [_|_], catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_paren_aggregate(T, As), !,
-    findall(item([], A), member(A, As), Items), cpp_paren_agg_vars(Vs, Ws).
+    cpp_paren_items(T, As, Items), cpp_paren_agg_vars(Vs, Ws).
 cpp_paren_agg_vars([V|Vs], [V|Ws]) :- cpp_paren_agg_vars(Vs, Ws).
+%% ... ITS ITEMS NARROW NOT ([dcl.init.general]/16.6.2.2: each element copy-initialized from its value, no list-initialization;
+%% 1.6.75, mended after its chain): an arithmetic value for an arithmetic element of a plain struct, a union or an array is
+%% the conversion the copy makes, written out, so that the braced list's narrowing (cpp_narrow_item/2) does not refuse it --
+%% `P p(1.5, 2.7);', `int a[](1.5, 2);', `U u(1.5);' were refused; a nested braced list keeps its own narrowing
+cpp_paren_items(T, As, Items) :- ( catch(cpp_paren_elem_types(T, As, MTs), _, fail) -> true ; MTs = [] ), cpp_paren_items_(As, MTs, Items).
+cpp_paren_items_([], _, []).
+cpp_paren_items_([A|As], MTs0, [item([], A1)|Is]) :- ( MTs0 = [MT|MTs] -> true ; MT = none, MTs = [] ), ( MT \== none, cpp_paren_arith(MT, A) -> A1 = cast(MT, A) ; A1 = A ), cpp_paren_items_(As, MTs, Is).
+cpp_paren_elem_types(T, As, MTs) :- once(ccl_resolve_type(T, R)), ( R = arr(_, ET) -> findall(ET, member(_, As), MTs)
+    ; cpp_class_of_type(T, C) -> cpp_class_l(C, cls(none, Data, _, _, _)), \+ '$cpp_extra'(C, _), findall(MT, ( member(member(MT, N, _), Data), N \== '$base', N \== '$vptr' ), MTs)   % a class of no base: its members in order
+    ; ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), ccl_members_of(R, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ).
+cpp_paren_arith(MT, A) :- catch(( ccl_resolve_type(MT, base(_, [K|_])), atom(K), K \== void, ccl_basic_type(K), cpp_arg_type(A, AT), AT \== unknown, ccl_resolve_type(AT, base(_, [K2|_])), atom(K2), K2 \== void, ccl_basic_type(K2) ), _, fail), !.
 cpp_derived_value([E], C) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_class_of_type(AT1, D) ), _, fail), cpp_derives(D, C), !.
 cpp_aggregate_args([_, _|_], _).                                                          % several values: the list of an aggregate
 cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)

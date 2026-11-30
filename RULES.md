@@ -15057,6 +15057,32 @@ in the first topic (The ccllib gate).
   an array element of type 'long' with an rvalue of type 'int *'` (`elem_mismatch/3`); `int g = &v;` was LLVM's `global
   variable reference must have pointer type`; and `struct S { int m = &v; };` had an assignment's words, where clang++
   names a member subobject. `test/cpp/nullfor_*.cpp`, `test/cpp/ptrint_*.cpp`, `test/cpp/run/nullkept2.cpp`. (1.6.74)
+- C++: A NARROWING CONVERSION IN A BRACED LIST IS REFUSED (1.6.75; [dcl.init.list]/7; `cpp_narrow_check/2`,
+  `cpp_narrow_words/3`, `cpp_narrow_kind/4`): `int x{2.5};`, `char c{300};`, `unsigned u{-1};`, `S s{2.5};`, `int a[2] =
+  {1, 2.5};`, `f({2.5})`, `return {2.5};`, `x = {2.5};`, `new int{2.5}`, `int m{2.5};` as a default member initializer,
+  a global's and `float f{d}` over a double built, the value converted. Each is clang++'s words, `[-Wc++11-narrowing]`
+  with them: `type 'double' cannot be narrowed to 'int' in initializer list` for a floating value to an integer type and
+  for a pointer to bool; `constant expression evaluates to 300 which cannot be narrowed to type 'char'` for a constant
+  that the target does not hold -- an integer out of its range (a 64-bit type's bounds by its sign alone, as cocolog's
+  integers stop there), an integer that a floating type does not hold exactly (`16777217` for a float, by its mantissa's
+  bits), a floating value out of a narrower floating type's range (`1.000000e+300`, printed by `~6e`) --; and
+  `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list` otherwise. An integer's
+  constant is `ccl_const_eval/2`'s, a const integer's and an enumerator's among them; a floating one is a fold of
+  literals and the four operators (`cpp_fp_fold/2`), a `long double` literal's text read as a number. A braced list
+  assigned to a scalar is its one item or its zero ([expr.assign]/8), where `x = {4}` was `not lowered yet:
+  expr(init(...))`, and a scalar's braced new is the parenthesized one, its item asked. The sites: a variable's braced
+  initializer and its copy-list form (`cpp_braced_narrow/3`), a global's (`cpp_vars/3`), an array's and an aggregate's
+  items (`cpp_narrow_item/2` in `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter
+  (`cpp_copies_/3`), a default member initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The
+  program's C++ alone (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
+- C++20'S PARENTHESIZED AGGREGATE NARROWS NOT (1.6.75, mended after its chain; [dcl.init.general]/16.6.2.2: each element
+  is copy-initialized from its value, no list-initialization; `cpp_paren_items/3`, `cpp_paren_elem_types/3`,
+  `cpp_paren_arith/2` in `cpp_paren_agg_vars/2` and `cpp_decl_pieces/6`): an arithmetic value for an arithmetic element
+  of a class or a struct of no base, a union or an array is the conversion that the copy makes, written out, so that the
+  braced list's rule (`cpp_narrow_item/2`) does not refuse it -- `P p(1.5, 2.7);` local, static and global, `int
+  a[](1.5, 2);`, `char c[](300, 2);`, `U u(1.5);` and `P p(l, 2)` over a `long l` were refused in the words of a braced
+  list's narrowing (`parenaggr2.cpp`, found by the C++ gate of chain80). A nested braced list keeps its own rule; see
+  the record of what 1.6.75 leaves.
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -18465,6 +18491,13 @@ Declarations topic of the C++ reader).
   desugaring, check or lowering runs, so `cicilang++ -fsyntax-only` refuses no call of an unavailable function, no
   misfit and no call of what is no function, where clang++ -fsyntax-only does and a build does. The gates ask such
   refusals with `-c`; the library read's warm builds and the reader's probes ask `-fsyntax-only` for the read alone.
+- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A MEM-INITIALIZER IN BRACES, `S() : m{2.5} {}`, and A FUNCTIONAL
+  CAST IN BRACES, `int{2.5}`, build: the reader keeps each as its parenthesized form, `init(m, [X])` and
+  `ccast(functional, T, X)`, in which narrowing is allowed. A FLOATING CONSTANT THAT NAMES A VARIABLE, a `constexpr
+  double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where clang++
+  builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by its
+  declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3, {4.5,
+  5});` over an aggregate class, builds, where clang++ refuses its narrowing (found at 1.6.80).
 ### C++ language
 
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only

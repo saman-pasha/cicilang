@@ -391,6 +391,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.72 | a program header as the run kept it, the overloads that a call saw, a hidden friend in its name's set, a joined set's ties, a void value for a namespace's and a member's object, C's format macro over a name that nothing declares yet, elaborated names, globals copied before main, and closures as members | a header whose guard the file defined first desugared as the run kept it; a call's later overloads left out, and one that only a later overload takes refused; a hidden friend beside a free function of its name one set; a using-declaration's and an argument's namespace's ties ambiguous; n::fo(g()) and q.fo(g()) in clang++'s words; C's println over a later or an undeclared name in clang's words; class n::Fo, class B<int> and a nested class In named elaborated; P p2 = p1 and H h{e1, 3} copied before main; s.f(1) over a closure member, and a local class's decltype member (reader 231, lowering 238) |
 | 1.6.73 | the format macros over a class's members, a namespace's names beside the macros, what a template's call and a statement's later line saw, 142 library functions and C23's words, an allocator that nothing declares, a function of another type for a pointer to a function, and C++'s and C23's auto declarations | println over a member in its class's body; a namespace's println no longer the file's; a template's non-dependent call and a statement's later line see what they saw; 142 library functions in clang's words, at C23 too; malloc() that nothing declares in clang's words; int (*p)(int) = g over void g(double) refused with clang++'s detail, a member's argument too; auto a = 1, b = 2.0, two closures, an auto with no initializer, in its own initializer, over {1, 2.0} and as a member refused in clang++'s words (reader 232, lowering 239) |
 | 1.6.74 | later overloads at a statement's first line, a do's condition and a member's, arrays initialized dynamically, the calls of what is no function, a global's undeclared name, the macros beside a class's names, a null pointer for no pointer, and a namespace's second definition | int g = over later(1) on the next line, a do's condition and a mem-initializer call what they saw; static int t[2] = {f(), g()} builds; x(2) of an int and int g = undeclared_thing in clang's words; a dependent base, a class's enumerators, a member further down, b::S's out-of-class members and println(n::X{4}) beside the macros; int x = nullptr refused, and nullptr + 1; long a[2] = {1, &v}, int g = &v; two bodies of n::f refused (reader 233, lowering 240) |
+| 1.6.75 | a narrowing conversion in a braced list, in clang++'s words | int x{2.5}, char c{300}, unsigned u{-1}, float f{16777217}, int x{l} over a long, float f{d} over a double, bool b{p}, at a variable, a global, a member, an element, an argument, a result, an assignment, a new and a default member initializer, refused in clang++'s words; x = {4} over an int builds (lowering 241) |
 
 ## M5 — the C++ mode
 
@@ -29627,3 +29628,73 @@ after the port: the toolchain check strict GREEN. No CI job ran, by the owner's 
   versions, the fixtures).
 
 The module 1.6.74, the reader 233 and the lowering 240.
+
+## 1.6.75 — a narrowing conversion in a braced list, in clang++'s words
+
+**1.6.75: at the user's word "Do all not done and Next": a probe of C++'s braced lists beside 1.6.74's null pointers
+found that the program's code asks no narrowing ([dcl.init.list]/7): twelve forms built, the value converted, where
+clang++ refuses them, and a braced list assigned to a scalar was refused by name. Its 37 probe files, run again beside
+1.6.90's chain: 34 give clang's first error over this step's tree, 37 over 1.6.90's; 1.6.90's entry sorts those that
+differ. cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.80's, over a tree that holds 1.6.75 to 1.6.80;
+each fault that it found was mended in the tree of the step that made it, and the chains of 1.6.87 and 1.6.90, over
+trees that hold this step whole, ran the gates again.**
+
+1. A FLOATING VALUE FOR AN INTEGER AND A POINTER FOR A BOOL (`cpp_narrow_kind/4`): `int x{2.5};`, `int x{d}` over a
+   double, `bool b{p}` built; they are clang++'s `type 'double' cannot be narrowed to 'int' in initializer list`.
+2. A CONSTANT THAT THE TARGET DOES NOT HOLD (`cpp_int_in/2`, `cpp_int_exact_in_float/2`, `cpp_fp_fits/2`): `char
+   c{300};`, `unsigned u{-1};`, `unsigned long ul{-1};`, `bool b{2};`, `float f{16777217};` and `float f{1e300};` built;
+   they are `constant expression evaluates to 300 which cannot be narrowed to type 'char'`, a floating value printed as
+   clang prints it, `1.000000e+300`. A 64-bit type's bounds are asked by its sign alone, since cocolog's integers stop
+   at 64 bits and `2 ** 64` overflowed in the first probe.
+3. A VALUE OF NO CONSTANT (`cpp_int_const/2`, `cpp_fp_fold/2`): `int x{l}` over a long, `float f{d}` over a double and
+   `double d{l}` over a long built; they are `non-constant-expression cannot be narrowed from type 'long' to 'int' in
+   initializer list`, the source's type without its top-level qualifiers, `double` for a `const double`. A const integer
+   and an enumerator are constants; a floating constant is a fold of literals and the four operators, a `long double`
+   literal's text, `ldbl('1.5')`, read as a number -- the fold had refused `double d{1.5L};`, which a probe of the kept
+   forms found.
+4. THE SITES: a variable's braced initializer and its copy-list form, a global's, an array's and an aggregate's items, a
+   braced result, a braced argument for a scalar parameter, a default member initializer, an assignment and a
+   new-expression (`cpp_braced_narrow/3`, `cpp_narrow_item/2`, `cpp_copies_/3`, `'$narrow_checked'(T, X)`).
+5. A BRACED LIST ASSIGNED TO A SCALAR ([expr.assign]/8): `x = {4};` was `not lowered yet: expr(init([item([],
+   int(4))]))`; it is its one item, `x = {};` its zero. A scalar's braced new is its parenthesized one, its item asked.
+
+MENDED AFTER THE CHAIN. The C++ gate of chain80 (over 1.6.80's tree) found a parenthesized aggregate refused in the
+words of a braced list's narrowing, `P pn(1.5, 2.7);` (`parenaggr2.cpp`): its items are now the copy's conversions
+written out (`cpp_paren_items/3`), mended in this step's tree and in every later one; twelve probes of a global, a
+static, a member, a new-expression, a functional cast, an array, a union, a long and a char beside clang++ 23 agree, and
+one, a nested braced list, is recorded.
+
+THE FIXTURES. In `test/cpp/`, 27 refusals, `narrow_*.cpp`, the C++ gate's loop of 1.6.75; in `test/cpp/run/`,
+`narrowkept.cpp`, the braced lists that no narrowing makes -- constants that fit, the bounds of signed char, unsigned
+char and short, `float big{16777218};`, wider targets, a braced assignment and result, a bool's own values, an
+enumerator, a fold of floating literals and a long double constant. Over this tree each is clang++'s first error at its
+line, or its run's output.
+
+THE CHAIN. This step's chain did not run alone, by the owner's word to run fewer chains: 1.6.80's chain, over its copy
+wt60, which holds this step whole, carries the numbers. Over a fresh HOME each: the flow gate GREEN (644 s; over the
+mended tree, 687 s); the reader RED by 1 (173, 5 s), a fault of 1.6.77 (its entry), and GREEN over the mended tree (174,
+7 s); the C++ gate RED by 28 (2056, 2372 s), one of this step's (above) and faults of 1.6.76, 1.6.77 and 1.6.79 (their
+entries), each mended in the tree of the step that made it and in every later one; over 1.6.87's tree RED by 6, faults
+of 1.6.83, 1.6.84 and 1.6.85 (their entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of
+1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), faults of
+1.6.77 and 1.6.78 (their entries); over 1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended
+tree, 258, 567 s); the compile gate RED by 3 (492, 48 s), three faults of 1.6.77 (its entry), and GREEN over the mended
+tree (495, 59 s) and over 1.6.90's (521, 58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the
+ccllib gate RED by 1 (624, 1797 s), `streamchain.c`, a fault of 1.6.76 (its entry); over 1.6.87's tree GREEN (625, 1812
+s) and over 1.6.90's (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 28 copies, UA0 to UA27, each a copy of wt58 with one edit of this step undone or broken
+and asked the C++ gate's loops of 1.6.74 and 1.6.75 and ten kept fixtures: 26 caught and the control UA0 missing
+nothing; UA13 not caught -- the second test of `double` and `float` in `cpp_fp_fold/2`, beside `ccl_is_float/1`, which
+takes `long double`, is a dead branch, taken out at 1.6.83. Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp_stmt.pl` (`cpp_narrow_check/2`, `cpp_narrow_words/3`, `cpp_narrow_kind/4`, `cpp_narrow_term/4`,
+  `cpp_int_in/2`, `cpp_int_exact_in_float/2`, `cpp_fp_fold/2`, `cpp_fp_fits/2`, `cpp_braced_narrow/3`,
+  `cpp_narrow_item/2`, `cpp_init_convs/3`, `cpp_copies_/3`, `cpp_stmt_/3`'s braced return); `library/ccl_cpp_init.pl`
+  (`cpp_vars/3`, `cpp_member_inits/6`); `library/ccl_cpp_expr.pl` (`cpp_expr/3`'s braced assignment and
+  `'$narrow_checked'`, `cpp_new_expr/5`); `library/ccl_driver.pl` (`narrow_type`, `narrow_nonconst`, `narrow_const`);
+  `library/ccl_ir.pl` (the lowering 241); the fixtures above; `test/cpp.sh` (the loop of 1.6.75); the module's version.
+- RULES.md (a rule added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
+
+The module 1.6.75, the reader 233 and the lowering 241.
