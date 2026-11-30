@@ -680,6 +680,41 @@ dr_where_file(F, _, F).
 %% It ran out through the driver, which printed no count, and the command took the text of the verdict in cocolog's trace
 %% of the goals left to run for the verdict itself (bin/cicilang): exit 0, no output file and no word
 dr_report_failed(F, E, X) :- dr_error(F, 0, ['the report of this error failed (', X, '): ', E]).
+%% C23'S WORDS BELOW C23 (1.6.85): where the read of a C file stopped, its tokens up to the farthest line it reached, the first
+%% of C23's forms that clang reads otherwise below C23 -- `constexpr', a name (`use of undeclared identifier'); `typeof(' under
+%% an ISO level, a call of nothing (`call to undeclared function 'typeof''); `auto x =', a declaration of no type (`type
+%% specifier missing, defaults to 'int''). Each was `syntax error: could not read this item'
+dr_c23_stop([tok(_, _, L0)|_], N, _, _) :- integer(L0), L0 > N, !, fail.
+dr_c23_stop([tok(id, constexpr, L)|_], _, L, ['use of undeclared identifier ''constexpr''']) :- !.
+dr_c23_stop([tok(id, typeof, L), tok(p, '(', _)|_], _, L, ['call to undeclared function ''typeof''', Tl]) :- \+ ccl_typeof_word(typeof), !, ccl_implicit_tail(Tl).
+dr_c23_stop([tok(K, auto, L), tok(id, _, _), tok(p, '=', _)|_], _, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']) :- memberchk(K, [id, kw]), !.
+dr_c23_stop([_|Ts], N, L, Ps) :- dr_c23_stop(Ts, N, L, Ps).
+%% A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2): GNU C's nested function, which clang
+%% refuses, was a syntax error with no word of why; clang's `function definition is not allowed here' at its `{', in C and in
+%% C++. The read's tokens are walked with the braces' kinds: after a `;', a `{' or a `}' in a block -- not in a class's, an
+%% enumeration's, a namespace's or a linkage's braces, nor in an initializer's --, type words and a name, a parenthesized
+%% list and a `{'
+dr_fndef_stop(Ts, N, L) :- dr_fd_walk(Ts, [], [], N, L).
+dr_fd_walk([tok(_, _, L0)|_], _, _, N, _) :- integer(L0), L0 > N, !, fail.
+dr_fd_walk([T|Ts], St, Hd, N, L) :- T = tok(p, P, _), memberchk(P, [';', '{', '}']), !,
+    ( P == '{' -> ( dr_fd_nonblock(Hd) -> St1 = [o|St] ; St1 = [b|St] ) ; P == '}' -> ( St = [_|St1] -> true ; St1 = [] ) ; St1 = St ),
+    ( St1 = [b|_], dr_fd_head(Ts, L), L =< N -> true ; dr_fd_walk(Ts, St1, [], N, L) ).
+dr_fd_walk([T|Ts], St, Hd, N, L) :- dr_fd_walk(Ts, St, [T|Hd], N, L).
+dr_fd_nonblock(Hd) :- member(tok(K, W, _), Hd), ( K == kw ; K == id ), memberchk(W, [struct, class, union, enum, namespace]), !.
+dr_fd_nonblock(Hd) :- member(tok(p, '=', _), Hd), !.
+dr_fd_nonblock(Hd) :- append(_, [tok(str, _, _), tok(_, extern, _)], Hd), !.
+dr_fd_head([T|Ts], L) :- dr_fd_type_word(T), dr_fd_types(Ts, [tok(id, _, _), tok(p, '(', _)|R]), dr_fd_close(R, 1, [tok(p, '{', L)|_]), !.
+dr_fd_types(R, R).
+dr_fd_types([T|Ts], R) :- ( dr_fd_type_word(T) ; T = tok(p, '*', _) ), dr_fd_types(Ts, R).
+dr_fd_type_word(tok(kw, W, _)) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, static, inline, extern, const, volatile, auto]), !.
+dr_fd_type_word(tok(id, W, _)) :- atom(W), \+ memberchk(W, [return, goto, case, else, do, sizeof]).
+dr_fd_close([tok(p, ')', _)|R], 1, R) :- !.
+dr_fd_close([tok(p, ')', _)|Ts], D, R) :- !, D1 is D - 1, dr_fd_close(Ts, D1, R).
+dr_fd_close([tok(p, '(', _)|Ts], D, R) :- !, D1 is D + 1, dr_fd_close(Ts, D1, R).
+dr_fd_close([tok(p, P, _)|_], _, _) :- memberchk(P, [';', '{', '}']), !, fail.
+dr_fd_close([_|Ts], D, R) :- dr_fd_close(Ts, D, R).
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- !, dr_error(File, L, ['lexical error']).
 %% A CHARACTER PAST ASCII THAT BEGINS NO TOKEN (0.221), named as clang names it: one that may follow in an identifier at the
@@ -856,6 +891,9 @@ dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
 dr_value_text(abstract_param(C), ['parameter type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % (1.6.78)
 dr_value_text(ret_only(_), ['functions that differ only in their return type cannot be overloaded']).
+%% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
+%% kind (cpp_udl_check/2)
+dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
 dr_value_text(final_base(B), ['base ''', S, ''' is marked ''final''']) :- dr_class_spelled(B, S).   % a class's bases' and members' specifiers (1.6.77)
 dr_value_text(static_const, ['static member function cannot have ''const'' qualifier']).
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
@@ -1027,6 +1065,11 @@ dr_value_text(pointer_operand(subscript, _), ['subscripted value is not an array
 dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A, ''' is not a pointer; did you mean to use ''.''?']).   % `->' over a struct (1.6.22, ir_arrow_operand/1)
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
+%% ... the tail of its words by the literal's kind (1.6.85)
+dr_udl_tail(int, ' with argument of type ''unsigned long long'' or ''const char *'', and no matching literal operator template').
+dr_udl_tail(float, ' with argument of type ''long double'' or ''const char *'', and no matching literal operator template').
+dr_udl_tail(str, ' with arguments of types ''const char *'' and ''__size_t'' (aka ''unsigned long''), and no matching literal operator template').
+dr_udl_tail(chr, ' with argument of type ''char''').
 %% ... and where an integer and a pointer meet as if by assignment, the words of each place
 dr_site_words(assigning, A, B, ['assigning to ''', B, ''' from incompatible type ''', A, '''']).
 dr_site_words(initializing, A, B, ['initializing ''', B, ''' with an expression of incompatible type ''', A, '''']).

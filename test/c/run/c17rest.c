@@ -19,6 +19,6 @@ int main(int argc, char **argv) {
     int wl = 0; while (w[wl]) wl++;
     hidden = 7; counter++; tick(); tick();
     printf("%d %d %d %d %d %d %d %d\n", n, (int) sizeof v, (int) (sizeof v / sizeof v[0]), sum(n, v), wl, (int) w[1], (int) strlen(u), counter + hidden + tick());
-    printf("%d %d %d %d %d %d\n", (int) sizeof(L'x'), (int) L'x', (int) u8'y', (int) s16[1], (int) s32[3], (int) sizeof(U'z'));
+    printf("%d %d %d %d %d %d\n", (int) sizeof(L'x'), (int) L'x', (int) u8"y"[0], (int) s16[1], (int) s32[3], (int) sizeof(U'z'));
     return 0;
 }

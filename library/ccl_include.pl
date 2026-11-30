@@ -200,7 +200,7 @@ ccl_read_file_(File, AST, Rest) :-
     ( nb_current('$ccl_reading', []) -> ccl_inst_reset ; true ),   % THE INSTANCES THAT THE PREPROCESSOR'S READS MADE ARE NOBODY'S (0.261): its run reads each header for its macros, and the parse reads one that met an instance again
     ccl_uses_open(File),   % its names used before any declaration of them, asked at its end (1.1.2, ccl_uses_check/1)
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
-    nb_setval('$ccl_far', F),
+    nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
     ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM) -> ccl_kb_remember(File, top, AST) ; true ).
 %% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a

@@ -401,6 +401,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.82 | C++'s -fsyntax-only through the check, GCC's #pragma pack and its kin, clang's macro stack, C23's statement attributes | cicilang++ -fsyntax-only desugars, checks and lowers; #pragma pack's cap and stack, in a header, by _Pragma and over C++'s classes, a bitfield tested against its type's size; push_macro and pop_macro; #pragma GCC error an #error; __has_feature of C's features; __INCLUDE_LEVEL__ and __BASE_FILE__; C23's [[fallthrough]]; (reader 238, lowering 248) |
 | 1.6.83 | GCC's __thread and transparent unions, the C library's places, own storage and closers, C++'s const objects by a typedef, a const member and in an instance | __thread is _Thread_local; a transparent union takes a member's argument; the check's table of a result's argument, the library's records and closedir, pclose, dlclose and freelocale; a typedef's const, a const member and an instance's line in C++; two dead branches out; (reader 239, lowering 249) |
 | 1.6.84 | GCC's __sync builtins and pragmas, clang's __builtin_assume, C23's forms under C17, a namespace's constant, an undeclared call's flag | the __sync family over the __atomic one; llvm.assume; #pragma weak marks a name's declarators; #pragma GCC poison refuses a later use; an enum's fixed type, [[...]] and __typeof_unqual__ at every level of C; __has_include in a text line in clang's words; n::lo folds by its key; [-Wimplicit-function-declaration]; (reader 240, lowering 250) |
+| 1.6.85 | clang's words of C23's words below C23, a number that is no constant, a literal that no operator takes, a member declared twice, a function defined in a block, a local declared again, the preprocessor's faults | u8, constexpr, typeof and auto at C17; a value that nothing declares before the safe part; pp-numbers by clang's NumericLiteralParser; a ud-suffix with no operator by the literal's kind; duplicate member; a nested function at its `{`; redefinition with a different type; #else, #elif and #endif with no #if, an unterminated conditional or comment, #if of nothing, a macro name missing or no identifier, #foo, #line abc -- six driver checks, 63 forms against clang 23 and clang++ 23 (reader 241, lowering 251) |
 
 ## M5 — the C++ mode
 
@@ -30365,3 +30366,69 @@ step's fixtures, its driver check's commands and a weak definition linked beside
 chain and the control AF0 missing nothing; AF4 and AF9 caught by `gnusync.c` after its mend, and AF29 by the driver
 gate's form after its mend (above). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran
 (the owner's rule of 0.271).
+
+## 1.6.85 — clang's words of C23's words below C23, a number that is no constant, a literal that no operator takes, a member declared twice, a function defined in a block, a local declared again and the preprocessor's faults
+
+**1.6.85: at the user's word "Do all not done and Next": probes of clang 23's first error over forms that a C program
+writes by mistake found 61 that cicilang took, cut or refused with no word of why -- a syntax error, a lexical error,
+`not lowered yet` -- or refused before clang's own words could come. Its 161 probe files, run again beside 1.6.90's
+chain: 146 give clang's first error over this step's tree, 151 over 1.6.90's; 1.6.90's entry sorts those that differ.
+cocolog's master is 3.78.22 (8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold 1.6.75 to 1.6.87
+and to 1.6.90.**
+
+1. C23'S WORDS BELOW C23 (the reader 241; `ccl_primary_//3`, `dr_c23_stop/4` over `'$ccl_stuck'`): at C17 `u8'a'`,
+   `constexpr`, `typeof` under `-std=c17` and `auto x = 3;` in clang's words.
+2. A VALUE THAT NOTHING DECLARES BEFORE THE SAFE PART (the lowering 251; `ck_plain_value/3`): `void *p = nullptr;` below
+   C23 and `int x = undeclared_thing + 1;` were refused by the check before clang's `use of undeclared identifier`.
+3. A NUMBER THAT IS NO CONSTANT (`pp_num_fault/2` in `pp_toks/6`): `08`, `0x`, `1e`, `0x1.8`, `0b12`, `1.0ff`, `12abc`,
+   `1uu`, `1.2.3`, `0xe+1` and their kin, in C and C++, by clang's NumericLiteralParser's steps.
+4. A LITERAL THAT NO OPERATOR TAKES (`cpp_udl_check/2`): `1_km`, `1.5_km`, `"ab"_km` and `'c'_km` with no operator, and
+   `1.5_km` over an operator of an integer, in clang++'s words by the literal's kind.
+5. A DATA MEMBER DECLARED TWICE (the reader 241; `ccl_member_dups/4`): `duplicate member 'a'` in a struct, a union, a
+   bit-field and a block's struct, in C and C++.
+6. A FUNCTION DEFINED IN A BLOCK (`dr_fndef_stop/3`): GNU C's nested function, `function definition is not allowed here`
+   at its `{`, in C and C++; a local class's member functions are taken.
+7. A LOCAL DECLARED AGAIN WITH ANOTHER TYPE (`ck_redef_kind/4`): `redefinition of 'q' with a different type: 'int' vs
+   'char'`, a parameter's type among them.
+8. THE PREPROCESSOR'S FAULTS (`pp_cond_open/1` and kin): an `#else`, `#elif` and `#endif` with no `#if`, an unterminated
+   conditional, an `#if` of no expression, a `#define`, `#undef` and `#ifdef` of no name or of a name that is no
+   identifier, `#foo`, `#line abc` and an unterminated `/*` comment, each in clang's words where it was taken with none.
+
+MENDED AFTER CHAIN87. The reader gate of chain87 was RED by one: `c17rest.c`, a fixture of C17, wrote `u8'y'`, C23's u8
+character constant, which this step refuses below C23 in clang's words, as clang does -- the fixture was wrong; it reads
+`u8"y"[0]` now, the same 121, in this step's tree and every later one. The broken copy AG21, which took a struct's, a
+class's and a union's braces for a block's, was caught by no check: a block's class with a member function's body before
+a function defined in the block, `struct L { int g() { return 2; } };`, is a form of the C++ check now, and catches it.
+The C++ gate of chain87 found two rules of this step too narrow: the literal operator's test read a parameter's first
+word, and `long double` begins with `long`, so `0.1_v` over `long double operator""_v(long double)` was refused in the
+words of no operator (`udlfloat.cpp`, `userliteral.cpp`) -- it asks `ccl_is_integer/1` now --; and the suffix's test
+took `f` and `f16` alone, so C++23's `2.5f32` was `invalid suffix 'f32' on floating constant` (`cxx23b.cpp` and the
+gate's reader check of it): `f32`, `f64`, `f128` and `bf16` and their capitals are a floating literal's in C++
+([lex.fcon]). Both mended in this step's tree and every later one.
+
+THE FIXTURES. Six checks of the driver gate, 64 forms written by `printf` in the gate and held to clang 23's and clang++
+23's first error, the valid conditionals beside them -- nested `#if`, `#elif`, `#ifdef` and `#ifndef` with `#else`, a
+skipped group with an unknown directive -- built.
+
+THE RECORD OF NOT DONE. `CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES`: C17's digit separator, a member of an anonymous
+struct that redeclares the record's, the lines of a member declared twice and of a nested function, a number in an
+`#if`, C++'s literal operator template and raw literal operator, and C's excess elements, an error here and a warning in
+clang.
+
+THE VERSIONS. The module 1.6.85, the reader 241 (a member declared twice and `u8'c'` below C23 refused by the reader),
+the lowering 251 (a local's other type, a value that nothing declares, a literal that no operator takes).
+
+THE NETS. The flow gate over this step's tree GREEN (1346 s). 1.6.87's chain over its tree wt67, which holds 1.6.75 to
+1.6.87: the flow gate GREEN (640 s); the reader RED by 1 (173, 6 s), this step's (above), and GREEN over the mended tree
+(174, 6 s); the C++ gate RED by 6 (2106, 2589 s), four of this step's (above) and faults of 1.6.83 and 1.6.84 (their
+entries); the driver GREEN (246, 487 s); the compile gate RED by 13 (504, 52 s), faults of 1.6.81 and 1.6.86 (their
+entries); the library read GREEN (24, 285 s); the ccllib gate GREEN (625, 1812 s). Each fault was mended in the tree of
+the step that made it and in every later one. 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the flow
+gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s), two
+faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s), the driver GREEN
+(258, 560 s; over the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s),
+the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 35 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks: 34 caught in 1.6.87's chain and the control AG0 missing nothing; AG21 caught by the C++ check's new form
+(above). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

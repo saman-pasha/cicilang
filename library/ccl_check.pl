@@ -236,7 +236,7 @@ ck_form_errors(Name, _, _, _) :- ck_library_fn(Name), !.
 ck_form_errors(_, L, Ps, Body) :-
     findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
     findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
-    findall(E, ( Body = block(Is) -> ck_redef_items(Is, PNs, E) ; ck_redef_nested(Body, E) ), E1),
+    findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1),   % the parameters' types too (1.6.85)
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
     findall(Ln-multi_default, ck_switch_twice(Body, Ln), E3),
     findall(Ln-label_twice(N), ck_label_twice(Body, Ln, N), E4),
@@ -247,6 +247,7 @@ ck_form_errors(_, L, Ps, Body) :-
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
+ck_form_fail(redef_type(N, A, B)) :- nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(redef_type(redefinition, N, A, B)), where(Fn, line(L)))).
 ck_form_fail(break) :- ck_fail(break_outside, break, break).
 ck_form_fail(continue) :- ck_fail(continue_outside, continue, continue).
 ck_form_fail(case) :- ck_fail(case_outside, case, case).
@@ -288,8 +289,12 @@ ck_redef_items([I|Is], Seen, E) :-
 ck_redef_vars([], _, S, S, none).
 ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
     (   atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ ( compound(T), T = fn(_, _, _) )
-    ->  ( memberchk(N, S0) -> E = Ln-redef(N), S = S0 ; ck_redef_vars(Vs, Ln, [N|S0], S, E) )
+    ->  ( memberchk(N, S0) -> E = Ln-redef(N), S = S0 ; memberchk(N-T0, S0) -> ck_redef_kind(N, T, T0, W), E = Ln-W, S = S0 ; ck_redef_vars(Vs, Ln, [N-T|S0], S, E) )
     ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
+%% ... a local of another type, clang's `redefinition of 'q' with a different type: 'int' vs 'char'' (1.6.85; C17 6.7/3,
+%% [basic.scope.block]/2): the types compared as the file scope's are (ccl_redef_obj_compat/2), a parameter's among them
+ck_redef_kind(N, T, T0, W) :- \+ ccl_redef_obj_compat(T0, T), catch(( ccl_redef_words(T, A), ccl_redef_words(T0, B) ), _, fail), !, W = redef_type(N, A, B).
+ck_redef_kind(N, _, _, redef(N)).
 ck_redef_nested(T, _) :- \+ compound(T), !, fail.
 ck_redef_nested(block(Is), E) :- !, ck_redef_items(Is, [], E).
 ck_redef_nested(T, E) :- arg(_, T, X), ck_redef_nested(X, E).
@@ -2253,6 +2258,7 @@ ck_plain_copy(St, P, How) :- atom(P), ( ck_state(St, P, S) -> ( memberchk(S, [nu
 %% -- the Ambitious session's finding 29 -- and `char *rest = end + 1' over a null `end' with no call at all. A value of
 %% an owner, of a loose pointer or of a borrow is not this one: each is a borrow of what it holds (ck_borrows_from/3),
 %% and a pointer that a free left `none' stays as it was
+ck_plain_value(_, id(N), null) :- atom(N), ccl_lang(c), ck_undeclared_name(N), !.   % A NAME THAT NOTHING DECLARES (1.6.85) holds no memory to the check: the lowering's `use of undeclared identifier' comes first, as clang's does -- `void *p = foo;' was `plain pointer not consumed: 'p''
 ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
@@ -2261,6 +2267,7 @@ ck_plain_value(St, call(id(F), As), How) :- atom(F), ck_library_place(F, As, A),
 %% AN INTEGER PLUS A POINTER IS THE POINTER MOVED (C17 6.5.6/8; 1.6.80): `p = 2 + p' was `plain pointer not consumed', the rules taking
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
+ck_undeclared_name(N) :- \+ ck_local_type(N, _), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_enum_value(N, _).   % (1.6.85, ck_plain_value/3)
 ck_addr_operand(E) :- ck_pointer_operand(E), !.
 ck_addr_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail).   % an array, which decays
 ck_pointer_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_is_pointer_type(T).

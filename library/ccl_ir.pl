@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
+ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)
+%% ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
 %% ccl_lowering_version(249).   % 249 (1.6.83): a transparent union's member passed as the union; the C library's places, own storage and closers in the check (ck_library_place/3, ck_library_static/1, ck_lib_closer/1); a const object's non-const member by a typedef's name, through a const member and in a function template's instance
 %% ccl_lowering_version(248).   % 248 (1.6.82): GCC's #pragma pack's layout (ccl_member_align/4, a bitfield's test against its type's size), C++'s -fsyntax-only through the lowering
 %% ccl_lowering_version(247).   % 247 (1.6.81): clang's builtins of hints, sizes, bits, overflow, carries, floating classes, quiet comparisons, alignment and elementwise math, and their count's and operands' words (ccl_builtin_count/4)

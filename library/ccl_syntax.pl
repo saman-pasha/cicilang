@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
+ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
+%% ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
 %% ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
 %% ccl_reader_version(238).   % 238 (1.6.82): GCC's #pragma pack's marks after a struct's key (ccl_pack_pass/2), the struct's pack(N) marker, C23's attributes on a statement
 %% ccl_reader_version(237).   % 237 (1.6.80): a for's step that names its condition variable stands at the end of the body's block, behind a label (ccl_cont_goto/3)
@@ -3694,10 +3695,17 @@ ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms), ccl_make_c
 ccl_make_class(union, N, _, Ms, union(N, Ms)) :- !.
 ccl_make_class(K, N, Bs, Ms, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( K == class ; Bs \== [] ; member(M, Ms), M \= member(_, _, _) ), !.
 ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
-ccl_members(Env, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members(Env, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
-ccl_members(Env, Ms) --> ccl_p(';'), !, ccl_members(Env, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
-ccl_members(Env, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M) }, ccl_members(Env, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
-ccl_members(_, []) --> [].
+ccl_members(Env, Ms) --> ccl_members_(Env, [], Ms).   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4)
+ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
+ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
+ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_dups(M, L0, Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
+ccl_members_(_, _, []) --> [].
+%% A DATA MEMBER DECLARED TWICE (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5): `struct S { int a; int a; };' was taken, one
+%% member hiding the other; clang's `duplicate member 'a'' at the second's declaration, in C and in C++
+ccl_member_dups([], _, Sn, Sn).
+ccl_member_dups([member(_, N, _)|Ms], L, Sn0, Sn) :- atom(N), \+ memberchk(N, [anon, none, '', '$vptr', '$base']), !,
+    ( memberchk(N, Sn0) -> ccl_here(F, _), ccl_refuse_at(F, L, ['duplicate member \'', N, '\'']) ; ccl_member_dups(Ms, L, [N|Sn0], Sn) ).
+ccl_member_dups([_|Ms], L, Sn0, Sn) :- ccl_member_dups(Ms, L, Sn0, Sn).
 %% C++ members: an access label; a friend or using declaration (skipped to
 %% its `;'); a member template; a constructor (the class's own name, then `('),
 %% with its initializers; a destructor; a method -- a function declarator with
@@ -5042,6 +5050,7 @@ ccl_primary_(imagulli, N, imagi(Sp, N)) --> !, [_], { ccl_imag_specs(imagulli, N
 %% `L"ab" L"cd"' was refused, and so was a macro's `L"" x'.
 ccl_primary_(K, S0, X)           --> { ccl_string_kind(K) }, !, [_], ccl_strings_k(K, S0, K1, S), { ccl_string_node(K1, S, X) }.
 ccl_primary_(chr, C, chr(V))     --> !, [_], { ccl_plain_chr_value(C, V) }.
+ccl_primary_(u8chr, _, _)        --> { \+ ccl_lang(cpp), \+ ccl_c_at_least(23) }, !, [tok(_, _, L)], { ccl_far(L), ccl_refuse(['use of undeclared identifier \'u8\'']) }.   % BELOW C23 NO u8 CHARACTER (1.6.85), clang's words: `u8' a name of nothing before the literal; it was C23's unsigned char
 ccl_primary_(u8chr, C, X)        --> !, [_], { ccl_u8chr_node(C, X) }.
 ccl_primary_(wchr, C, wchr(C))    --> !, [_].
 ccl_primary_(u16chr, C, u16chr(C)) --> !, [_].

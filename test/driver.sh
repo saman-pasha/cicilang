@@ -13,6 +13,75 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# C23'S WORDS BELOW C23, A NUMBER THAT IS NO CONSTANT, A LITERAL THAT NO OPERATOR TAKES, A MEMBER DECLARED TWICE, A FUNCTION
+# DEFINED IN A BLOCK, A LOCAL DECLARED AGAIN WITH ANOTHER TYPE AND THE PREPROCESSOR'S FAULTS, IN CLANG'S WORDS (1.6.85;
+# dr_c23_stop/4, ck_plain_value/3, pp_num_fault/2, cpp_udl_check/2, ccl_member_dups/4, dr_fndef_stop/3, ck_redef_kind/4,
+# pp_cond_open/1 and kin): each was a syntax error, a lexical error, `not lowered yet', a number the lexer cut, or built
+check "C at C17: C23's words below C23 and a value that nothing declares, in clang's words (1.6.85)" "$(for nb in 'c85a1:int main(void) {\n  unsigned char c = u8\047a\047;\n  return c;\n}\n' 'c85a2:int main(void) {\n  int x = 1;\n  typeof(x) y = x;\n  return y;\n}\n' 'c85a3:int main(void) {\n  constexpr int k = 4;\n  return k;\n}\n' 'c85a4:int main(void) {\n  auto x = 3;\n  return x;\n}\n' 'c85a5:int main(void) {\n  void *p = nullptr;\n  return p == 0;\n}\n' 'c85a6:int main(void) {\n  int x = undeclared_thing + 1;\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -std=c17 -c $n.c -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "c85a1.c:2: error: use of undeclared identifier 'u8'
+c85a2.c:3: error: call to undeclared function 'typeof'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+c85a3.c:2: error: use of undeclared identifier 'constexpr'
+c85a4.c:2: error: type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]
+c85a5.c:2: error: use of undeclared identifier 'nullptr'
+c85a6.c:2: error: use of undeclared identifier 'undeclared_thing'"
+check "C: a number that is no constant, in clang's words (1.6.85)" "$(for nb in 'n85_1:int main(void) {\n  double x = 08;\n  return (int) x;\n}\n' 'n85_2:int main(void) {\n  double x = 0128;\n  return (int) x;\n}\n' 'n85_3:int main(void) {\n  double x = 0x;\n  return (int) x;\n}\n' 'n85_4:int main(void) {\n  double x = 1e;\n  return (int) x;\n}\n' 'n85_5:int main(void) {\n  double x = 1.5e-;\n  return (int) x;\n}\n' 'n85_6:int main(void) {\n  double x = 0x1p;\n  return (int) x;\n}\n' 'n85_7:int main(void) {\n  double x = 0x1.8;\n  return (int) x;\n}\n' 'n85_8:int main(void) {\n  double x = 0b;\n  return (int) x;\n}\n' 'n85_9:int main(void) {\n  double x = 0b12;\n  return (int) x;\n}\n' 'n85_10:int main(void) {\n  double x = 1.0ff;\n  return (int) x;\n}\n' 'n85_11:int main(void) {\n  double x = 12abc;\n  return (int) x;\n}\n' 'n85_12:int main(void) {\n  double x = 1uu;\n  return (int) x;\n}\n' 'n85_13:int main(void) {\n  double x = 0x1g;\n  return (int) x;\n}\n' 'n85_14:int main(void) {\n  double x = 1.2.3;\n  return (int) x;\n}\n' 'n85_15:int main(void) {\n  double x = 1lul;\n  return (int) x;\n}\n' 'n85_16:int main(void) {\n  double x = 0xe+1;\n  return (int) x;\n}\n' 'n85_17:int main(void) {\n  double x = .5e;\n  return (int) x;\n}\n' 'n85_18:int main(void) {\n  double x = 1_000;\n  return (int) x;\n}\n' 'n85_19:int main(void) {\n  double x = 0.5f2;\n  return (int) x;\n}\n' 'n85_20:int main(void) {\n  double x = 1fl;\n  return (int) x;\n}\n' 'n85_21:int main(void) {\n  double x = 0x.p1;\n  return (int) x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "n85_1.c:2: error: invalid digit '8' in octal constant
+n85_2.c:2: error: invalid digit '8' in octal constant
+n85_3.c:2: error: invalid suffix 'x' on integer constant
+n85_4.c:2: error: exponent has no digits
+n85_5.c:2: error: exponent has no digits
+n85_6.c:2: error: exponent has no digits
+n85_7.c:2: error: hexadecimal floating constant requires an exponent
+n85_8.c:2: error: invalid digit 'b' in octal constant
+n85_9.c:2: error: invalid digit '2' in binary constant
+n85_10.c:2: error: invalid suffix 'ff' on floating constant
+n85_11.c:2: error: invalid digit 'a' in decimal constant
+n85_12.c:2: error: invalid suffix 'uu' on integer constant
+n85_13.c:2: error: invalid suffix 'g' on integer constant
+n85_14.c:2: error: invalid suffix '.3' on floating constant
+n85_15.c:2: error: invalid suffix 'lul' on integer constant
+n85_16.c:2: error: invalid suffix '+1' on integer constant
+n85_17.c:2: error: exponent has no digits
+n85_18.c:2: error: invalid suffix '_000' on integer constant
+n85_19.c:2: error: invalid suffix 'f2' on floating constant
+n85_20.c:2: error: invalid digit 'f' in decimal constant
+n85_21.c:2: error: hexadecimal floating constant requires a significand"
+check "C++: a number that is no constant and a literal that no operator takes, in clang++'s words (1.6.85)" "$(for nb in 'x85_1:int main() {\n  auto x = 08;\n  return 0;\n}\n' 'x85_2:int main() {\n  auto x = 0x1.8;\n  return 0;\n}\n' 'x85_3:int main() {\n  auto x = 1e;\n  return 0;\n}\n' 'x85_4:int main() {\n  auto x = 12abc;\n  return 0;\n}\n' 'x85_5:int main() {\n  auto x = 1_km;\n  return 0;\n}\n' 'x85_6:int main() {\n  auto x = 1.5_km;\n  return 0;\n}\n' 'x85_7:int main() {\n  auto x = "ab"_km;\n  return 0;\n}\n' 'x85_8:int main() {\n  auto x = \047c\047_km;\n  return 0;\n}\n' 'x85_9:unsigned long long operator""_km(unsigned long long v) { return v; }\nint main() {\n  auto x = 1.5_km;\n  return 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "x85_1.cpp:2: error: invalid digit '8' in octal constant
+x85_2.cpp:2: error: hexadecimal floating literal requires an exponent
+x85_3.cpp:2: error: exponent has no digits
+x85_4.cpp:2: error: invalid digit 'a' in decimal constant
+x85_5.cpp:2: error: no matching literal operator for call to 'operator\"\"_km' with argument of type 'unsigned long long' or 'const char *', and no matching literal operator template
+x85_6.cpp:2: error: no matching literal operator for call to 'operator\"\"_km' with argument of type 'long double' or 'const char *', and no matching literal operator template
+x85_7.cpp:2: error: no matching literal operator for call to 'operator\"\"_km' with arguments of types 'const char *' and '__size_t' (aka 'unsigned long'), and no matching literal operator template
+x85_8.cpp:2: error: no matching literal operator for call to 'operator\"\"_km' with argument of type 'char'
+x85_9.cpp:3: error: no matching literal operator for call to 'operator\"\"_km' with argument of type 'long double' or 'const char *', and no matching literal operator template"
+check "C: a member declared twice, a function defined in a block and a local declared again with another type, in clang's words (1.6.85)" "$(for nb in 'd85_1:struct S {\n  int a;\n  double b, a;\n};\nint main(void) { return 0; }\n' 'd85_2:union U {\n  int a;\n  char a;\n};\nint main(void) { return 0; }\n' 'd85_3:struct S {\n  int a : 3;\n  int a : 2;\n};\nint main(void) { return 0; }\n' 'd85_4:void f(void) {\n  int g(void) {\n    return 1;\n  }\n}\nint main(void) { return 0; }\n' 'd85_5:int main(void) {\n  char q = 0;\n  int q = 3;\n  return q;\n}\n' 'd85_6:int main(void) {\n  int a[2];\n  int a[3];\n  return 0;\n}\n' 'd85_7:void f(int a) {\n  char a = 1;\n}\nint main(void) { return 0; }\n' 'd85_8:int main(void) {\n  int q = 0;\n  int q = 3;\n  return q;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "d85_1.c:3: error: duplicate member 'a'
+d85_2.c:3: error: duplicate member 'a'
+d85_3.c:3: error: duplicate member 'a'
+d85_4.c:2: error: function definition is not allowed here
+d85_5.c:3: error: redefinition of 'q' with a different type: 'int' vs 'char'
+d85_6.c:3: error: redefinition of 'a' with a different type: 'int[3]' vs 'int[2]'
+d85_7.c:2: error: redefinition of 'a' with a different type: 'char' vs 'int'
+d85_8.c:3: error: redefinition of 'q'"
+check "C++: a member declared twice, a function defined in a block and a local declared again with another type, in clang++'s words (1.6.85)" "$(for nb in 'e85_1:struct S {\n  int x;\n  int x;\n};\nint main() { return 0; }\n' 'e85_2:int main() {\n  int h(int x) { return x; }\n  return 0;\n}\n' 'e85_3:int main() {\n  char q = 0;\n  int q = 3;\n  return q;\n}\n' 'e85_4:int main() {\n  struct L { int g() { return 1; } } l;\n  return l.g() - 1;\n}\n' 'e85_5:int main() {\n  struct L { int g() { return 2; } };\n  int f(void) { return 1; }\n  return 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "e85_1.cpp:3: error: duplicate member 'x'
+e85_2.cpp:2: error: function definition is not allowed here
+e85_3.cpp:3: error: redefinition of 'q' with a different type: 'int' vs 'char'
+e85_4.cpp: builds
+e85_5.cpp:3: error: function definition is not allowed here"
+check "C: the preprocessor's faults of a comment and of the directives, in clang's words, and the conditionals that clang takes (1.6.85)" "$(for nb in 'p85_1:int x = 1; /* open\nint main(void) { return 0; }\n' 'p85_2:int x = 1;\n#\n#foo\nint main(void) { return 0; }\n' 'p85_3:int x = 1;\n#if\n#endif\nint main(void) { return 0; }\n' 'p85_4:int x = 1;\n#endif\nint main(void) { return 0; }\n' 'p85_5:int x = 1;\n#if 1\nint main(void) { return 0; }\n' 'p85_6:int x = 1;\n#else\n#endif\nint main(void) { return 0; }\n' 'p85_7:int x = 1;\n#elif 1\n#endif\nint main(void) { return 0; }\n' 'p85_8:#define\nint main(void) { return 0; }\n' 'p85_9:#define 3x 4\nint main(void) { return 0; }\n' 'p85_10:#undef\nint main(void) { return 0; }\n' 'p85_11:#line abc\nint main(void) { return 0; }\n' 'p85_12:#ifdef\n#endif\nint main(void) { return 0; }\n' 'p85_13:int main(void) { return 0; }\n#if 1\n#if 0\n#endif\n' 'p85_14:#define A 2\n#if A == 1\nint x = 1;\n#elif A == 2\n# if defined(B)\nint x = 9;\n# else\nint x = 2;\n# endif\n#else\nint x = 3;\n#endif\n#if 0\n#foo bar\n#endif\nint main(void) { return x - 2; }\n' 'p85_15:int main(void) { return 0; }\n#if 0\nint y;\n' 'p85_16:#define A\n#ifdef A\nint x;\n#else\nint y;\n#endif\n#ifndef B\nint z;\n#elif 1\nint w;\n#endif\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x85.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "p85_1.c:1: error: unterminated /* comment
+p85_2.c:3: error: invalid preprocessing directive
+p85_3.c:2: error: expected value in expression
+p85_4.c:2: error: #endif without #if
+p85_5.c:2: error: unterminated conditional directive
+p85_6.c:2: error: #else without #if
+p85_7.c:2: error: #elif without #if
+p85_8.c:1: error: macro name missing
+p85_9.c:1: error: macro name must be an identifier
+p85_10.c:1: error: macro name missing
+p85_11.c:1: error: #line directive requires a positive integer argument
+p85_12.c:1: error: macro name missing
+p85_13.c:2: error: unterminated conditional directive
+p85_14.c: builds
+p85_15.c:2: error: unterminated conditional directive
+p85_16.c: builds"
 # C++'S -fsyntax-only RUNS THE DESUGARING, THE CHECK AND THE LOWERING, WITH NO CODE GENERATION, AS C'S (1.6.82; dr_c/5), and GCC'S
 # `#pragma GCC error' IS AN #error (pp_directive_/8): a call of what is no function and a pointer for a builtin's integer parameter
 # were refused by `-c' alone, and the pragma was dropped

@@ -1322,6 +1322,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   preprocessed read takes the header then (the topic of includes): where that one stops too, the text is no C that the
   reader reads. A library header's stop is the note's, below, and C++ reads its headers otherwise. The driver gate's two
   checks. (1.6.36)
+- A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2; `dr_fndef_stop/3`,
+  `dr_fd_walk/5`): GNU C's nested function, which clang refuses, was `syntax error: could not read this item`; it is
+  clang's `function definition is not allowed here` at its `{`, in C and C++. The stopped read's tokens are walked with
+  the braces' kinds: after a `;`, a `{` or a `}` in a block -- not in a class's, an enumeration's, a namespace's or a
+  linkage's braces, nor an initializer's --, type words and a name, a parenthesized list and a `{`; a local class's
+  member functions are taken.
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -1787,6 +1793,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the text after it may not use: a use is clang's `attempt to use a poisoned identifier` at its line
   (`pp_poison_use/1`); a macro defined before the pragma still expands to the name, as GCC has it. It was dropped.
   `gnusync.c`; the driver gate's check of 1.6.84. (1.6.84)
+- A NUMBER THAT IS NO CONSTANT IS REFUSED IN CLANG'S WORDS (1.6.85; C17 6.4.4.1/1, 6.4.4.2/1, [lex.icon]/1,
+  [lex.fcon]/1; the steps of clang's NumericLiteralParser; `pp_num_fault/2`, `pp_num_common/3`, `pp_num_hex/2`,
+  `pp_num_suffix/3`, `pp_ud_suffix/1` in `pp_toks/6`): a pp-number of the text, not one that `#` spells nor one of a
+  skipped group, was taken as the lexer cut it -- `08` as 8, `0x` and `0b` as 0, `12abc` as 12 and a name, `1e` and
+  `0x1.8` a syntax error. Its words at its line: `invalid digit 'D' in decimal|octal|binary constant` where a hex digit
+  stands past the digits, `exponent has no digits`, `hexadecimal floating constant requires an exponent` (C++:
+  `literal`) or `a significand`, and `invalid suffix 'S' on integer|floating constant` where the suffix is none of u, l,
+  ll, f, f16, q, z, wb, i and j in clang's order, each once, and in C++ f32, f64, f128 and bf16 and their capitals
+  ([lex.fcon]; mended after chain87's C++ gate: `2.5f32` was refused, `cxx23b.cpp`). In C++ a ud-suffix -- `_` and a
+  name, the library's s, h, min, ms, us, ns, i, il and if, and C++20's d and y -- is the literal operator's; GCC's
+  decimal floats' df, dd and dl are taken, and a digit separator is skipped. The driver gate's check of 1.6.85 holds 21
+  forms in C and 4 in C++.
+- A CONDITIONAL'S DIRECTIVES, A COMMENT LEFT OPEN AND A DIRECTIVE'S NAME, IN CLANG'S WORDS (1.6.85; C17 6.10/1,
+  6.10.1/1, 6.10.3/1, 6.10.4/3, 6.4.9/1; `pp_cond_open/1`, `pp_cond_branch/2`, `pp_cond_left/1`, `pp_cond_end/0`,
+  `pp_skip_false_at/3`, `pp_macro_name_check/2`, `pp_dir_refuse/2`): each file keeps its open conditionals
+  (`'$pp_conds'`, the lines of their `#if`, innermost first, saved and given back around an `#include`), and the
+  skippers tell the file's end from an `#endif` (`pp_skip_group/4`'s `eof`). An `#else`, `#elif`, `#elifdef`,
+  `#elifndef` or `#endif` with none open is `#else without #if` and kin; a conditional that the file's end leaves open,
+  taken or skipped, `unterminated conditional directive` at its `#if`; an `#if` of no expression `expected value in
+  expression`; a `#define`, `#undef`, `#ifdef` or `#ifndef` of no name `macro name missing`, and of a name that is no
+  identifier `macro name must be an identifier` (a `$` is a name's); a directive of no known name in a live group,
+  `#foo`, `invalid preprocessing directive` (an empty `#`, `#ident`, `#sccs`, `#assert`, `#unassert`, `#import` and
+  `#warning` are taken); `#line abc` `#line directive requires a positive integer argument`, where a number of the
+  goal's parse was thrown; and a `/*` that the file's end leaves open `unterminated /* comment` at its line, kept beside
+  the file's lines (`'$pp_cmt:'` and the path) since a prescan reads them first. Each was taken with no word: the stray
+  directive ignored, the open group run to the file's end. The words are the run's own (`'$pp_top'`); a header read for
+  its summary asks none.
 - A COMPUTED `#include` (C17 6.10.2/4, [cpp.include]/7; 0.211): the directive's tokens are lexed marked, macro-replaced
   and spelled with a space only where white space stood (`pp_computed_codes/2` over `pp_expand_marked/2` and
   `pp_spell_marked/2`), and the header's name is read from that text, as clang and gcc join `<` NAME `>`; `#embed` takes
@@ -3255,6 +3288,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_enumerator_type/3`; each a syntax error under -std=c17 until 1.6.84, `gnusync.c`); from C23, `auto x = e` deduced
   (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a block. `_Static_assert` is read in every C.
   (0.57, 1.6.84)
+- C23'S WORDS BELOW C23 ARE CLANG'S (1.6.85; `ccl_primary_//3`, `dr_c23_stop/4` over the tokens where the read stopped,
+  `'$ccl_stuck'`): at C17 `u8'a'` is `use of undeclared identifier 'u8'`, `constexpr int k` `use of undeclared
+  identifier 'constexpr'`, `typeof(x) y` under `-std=c17` `call to undeclared function 'typeof'` with clang's flag, and
+  `auto x = 3;` `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
+  [-Wimplicit-int]`; each was a syntax error with no word of why, or a u8 character read.
+- A DATA MEMBER DECLARED TWICE IS REFUSED (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5; reader 241;
+  `ccl_member_dups/4` in `ccl_members_//3`): `struct S { int a; double b, a; };`, a union's, a bit-field's and a block's
+  struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the declaration's line, in C and
+  C++. The names of a record's data members are kept beside its members as they are read, each body its own; an unnamed
+  member's are not (see the record).
 - AN ENUM WITH A FIXED UNDERLYING TYPE IS ITS BASE'S SIZE AND ITS ENUMERATORS ARE OF ITS TYPE (C23 6.7.2.2/5, /15;
   [dcl.enum]; 0.194): in C23 a named enum with a written base is noted as C++'s are (`ccl_enum_typed/2` in the bulk
   noter's `ccl_collect_enum_tags/4` and the parser's `ccl_declare_enumerators/2`), its enumerators typed `enum(Tag, Ms)`
@@ -8753,6 +8796,16 @@ is in `test/cpp/run/`.
   character as it is. The overloads (`operator""_m(long double)` beside `operator""_m(unsigned long long)`) are chosen
   by those types, in a namespace the program opened or a header's inline one. A raw literal operator (`const char *`
   alone) and the template form are not asked. `userliteral.cpp`, `stdliterals.cpp`, `udlfloat.cpp`. (0.117, 0.160)
+- C++: A LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8, [over.literal]; `cpp_udl_check/2`,
+  `cpp_udl_taken/2`, `dr_udl_tail/2`): in the program's code, a literal whose suffix, `_` and a name, names no operator
+  of the program or of a namespace (`'$cpp_fn'`) nor a literal operator template (`'$cpp_tmpl'`), and a floating literal
+  whose suffix's operators all take an integer (`ccl_is_integer/1`, mended after chain87's C++ gate: `long double`
+  begins with `long`, and `0.1_v` over a `long double` operator was refused, `udlfloat.cpp`, `userliteral.cpp`), is
+  clang++'s `no matching literal operator for call to 'operator""_km' with argument of type 'unsigned long long' or
+  'const char *', and no matching literal operator template` by its kind -- an integer's, a floating literal's `'long
+  double'`, a string's two arguments `'const char *' and '__size_t' (aka 'unsigned long')`, a character's `'char'`.
+  `1_km` with no operator was `not lowered yet: auto(x)` or `undeclared('op.literal__km.1')`, and `1.5_km` over an
+  operator of an `unsigned long long` built, its value cut. The library's own suffixes are left to the call.
 - A free operator is `op.<word>.<arity>` (`cpp_free_operator/3`), the program's and a header's template alike
   (`cpp_template_name/2`). That name is always an overload set, keyed by its parameters (`cpp_fn_overloaded/1`); an
   instance is one function under its own name. (0.67, 0.78, 0.79)
@@ -14864,6 +14917,11 @@ in the first topic (The ccllib gate).
   phase(check)`, a continue and a goto `not_checked`, two parameters of one name LLVM's parser's error. The C++ gate's
   `jump_*.cpp` and `redef_*.cpp`, the driver gate's check of 1.6.76; `test/c/run/stmtkept.c` and
   `test/cpp/run/stmtkept.cpp` keep the forms beside them. (1.6.76)
+- **A LOCAL DECLARED AGAIN WITH ANOTHER TYPE** (1.6.85; C17 6.7/3, [basic.scope.block]/2; `ck_redef_kind/4` in
+  `ck_redef_vars/5`): clang's `redefinition of 'q' with a different type: 'int' vs 'char'`, the later type first, where
+  1.6.76 said `redefinition of 'q'` alone; the types are compared as the file scope's are (`ccl_redef_obj_compat/2`) and
+  spelled by `ccl_redef_words/2`, a parameter's type among them (`void f(int a) { char a; }`); one type is `redefinition
+  of 'q'` still.
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -15069,6 +15127,10 @@ in the first topic (The ccllib gate).
   call's words. AT C23 a library function's call keeps these words, where it was C23's `use of undeclared identifier`
   (1.6.73; `ir_call/4`, `ccl_fmt_unknown/1`). The driver gate's four bodies and eight, and fourteen at C17 and C23
   (1.6.73). (1.1.2, 1.6.24, 1.6.30, 1.6.73)
+- **... BEFORE THE SAFE PART** (1.6.85; `ck_plain_value/3`'s first clause, `ck_undeclared_name/1`): a value that nothing
+  declares -- `void *p = nullptr;` below C23, `int x = undeclared_thing + 1;` -- held no memory to the check, which
+  refused it `plain pointer not consumed` or `untied` before the lowering's `use of undeclared identifier` could come;
+  it is a null now, and clang's words come.
 - A CALL OF AN OBJECT THAT IS NO FUNCTION AND NO POINTER TO ONE IS CLANG'S WORDS, IN C AND IN C++ (1.6.74; C17
   6.5.2.2/1, [expr.call]/1; `ir_uncallable/2`, `not_callable/1`): `x(2)` of a local, a global, a parameter, a pointer to
   an object, a text and an enumerator, and `s.m(1)` and `q->m(1)` of an `int` member, were `not lowered yet:
@@ -19254,6 +19316,15 @@ Declarations topic of the C++ reader).
   `_Pragma("weak X")`; a `#pragma GCC poison` in a header that the store serves poisons nothing in the includer, its
   read kept without the state; `__sync_fetch_and_nand` and `__sync_nand_and_fetch` are `call to undeclared function`;
   GNU's `__float128` and `_Float128` are no type, `use of undeclared identifier`, where clang lays an `fp128`.
+- CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a digit
+  separator in C17, `1'000`, is read as C23's, where clang warns of a character literal's missing `'` and stops at a
+  `;`; a member of an anonymous struct that redeclares the record's own, `struct S { int a; struct { int a; }; };`, is
+  taken, where clang says `member of anonymous struct redeclares 'a'`; a member declared twice and a nested function are
+  named at their declaration's first line, not the name's; a number in an `#if` condition, an `#elif` of no expression
+  and a `#line` of no positive number in a skipped evaluation are asked nothing; C++'s literal operator template,
+  `template <char... Cs> int operator""_t()`, and a raw literal operator, `int operator""_r(const char *)`, are not
+  built (`not lowered yet: undeclared('op.literal__t.1')`, `no matching function for call to '1'`); and C's `excess
+  elements in array initializer` stays an error, where clang warns.
 - THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
   refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
   one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the
