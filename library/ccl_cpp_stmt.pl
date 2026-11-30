@@ -346,6 +346,8 @@ cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
 %% its deduced type alone
 cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(none), nb_current('$cpp_fsig', fsig(free, _, _, base(Q, [auto]), _, _, _, _)), \+ memberchk(decltype_auto, Q),
     nb_current('$cpp_ret', Ret), Ret \== none, !.
+cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== none, nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), '$cpp_auto_member'(C, M),   % ... and a member's (1.6.78)
+    nb_current('$cpp_ret', Ret), Ret \== none, !.
 cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(ccl_resolve_type(T, R), _, fail), catch(ir_type_text(R, RA), _, fail), atom(RA).
 %% the program's free function whose body is walked now, by its plain name, and its result written: no member, closure,
 %% operator or instance, whose words name them otherwise (1.6.76)

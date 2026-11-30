@@ -4300,8 +4300,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   CAPTURES, `at(Line, K)` (0.236, reader 167; `ccl_lambda_at/2`): K counts the lambdas of the file's read from its start
   (`ccl_with_file/2`, the count saved and put back around a nested read), so that each lambda-expression is a class of
   its own (the Lambdas topic). (0.36, 0.43, 0.99, 0.112, 0.117, 0.205, 0.236)
-- `if (T x = e)` and `while (T x = e)` are `block([Decl, if | while])` (`ccl_cond_decl`). `for (decl : range)` is
-  `for_each(L, Decl, Range, S)`. `if constexpr` is `if_constexpr(L, C, T, E)`. (0.36, 0.42, 0.44)
+- `if (T x = e)` and `switch (T x = e)` are `block([Decl, if | switch])` (`ccl_cond_decl`); `while (T x = e) s` is `for
+  (;;) { T x = e; if (!x) break; s }`, and `for (init; T x = e; step) s` its init and step around that body, the
+  declaration made and tested in each pass ([stmt.while]/2, [stmt.for]/1; 1.6.78): `while (T x = e)` was the declaration
+  before the loop, its initializer evaluated once, so `while (int x = f())` tested f()'s first value in every pass -- a
+  silent wrong answer, `33 11` for clang++'s `6 3` -- and `switch (T x = e)` and a for's condition declaration were not
+  read. `for (decl : range)` is `for_each(L, Decl, Range, S)`. `if constexpr` is `if_constexpr(L, C, T, E)`. (0.36,
+  0.42, 0.44, 1.6.78)
+- A CONDITION'S AND AN INIT-STATEMENT'S NAME DECLARED AGAIN IN ITS BODY'S OWN BLOCK (1.6.78; [stmt.pre]/5, [stmt.if]/4,
+  [stmt.switch]/4, [stmt.ranged]/1; `ccl_cond_redef/2`, `ccl_init_redef/2`, `ccl_unlabel/2`, `ccl_var_names/2`): the
+  name and the body's own block -- an if's and its else's, a while's, a for's, a switch's, a range-for's -- are one
+  scope, so a declaration of the name there, a label's or a case's statement included, is clang++'s `redefinition of
+  'x'` at its line; an inner block's declaration hides it. Each built. `redef_*cond.cpp`, `redef_ifinit.cpp`,
+  `redef_ifelse.cpp`, `redef_rangefor.cpp`; `test/cpp/run/condkept.cpp` keeps the forms beside them. (1.6.78)
 - The range of a range-for may be a braced list ([stmt.ranged]; `ccl_range_expr//1`, `ccl_range_stmt/5`):
   `for (int v : {4, 9, 1, 7})`. The list is the backing array of the `initializer_list` it would make, a local array
   of the first item's type (decayed, unqualified as `:=` has it) in a block of its own, iterated as any array is. An
@@ -15146,6 +15157,18 @@ in the first topic (The ccllib gate).
   `destructor '~S' ...`; `non-member function cannot have 'const' qualifier`; `ISO C++17 does not allow 'register'
   storage class specifier [-Wregister]`. Each built. `spec_*.cpp`, `decl_register.cpp`; `declkept.cpp` keeps the forms
   beside them, an override of one of a base's overloaded virtuals among them. (1.6.77)
+- C++: A MEMBER'S AUTO RESULT DEDUCED TWICE, A DEFINITION'S PARAMETER OF AN ABSTRACT CLASS TYPE AND FUNCTIONS THAT
+  DIFFER IN THEIR RESULT ALONE (1.6.78; [dcl.spec.auto.general]/11, [class.abstract]/3, [over.load]/2.1;
+  `'$cpp_auto_member'/2`, `cpp_auto_fn_now/1`, `cpp_abstract_params_check/3`, `cpp_redef_ret/6`), in clang++'s words: a
+  member whose result is a plain `auto` is marked where its result is deduced, and its later returns are asked as a free
+  function's are (1.6.76); `parameter type 'A' is an abstract class` at a free function's or a member's definition, a
+  declaration's parameter taken as clang++ takes it; `functions that differ only in their return type cannot be
+  overloaded` where a declaration or a definition of a name and its parameters' types has another result than an earlier
+  one's, by the canonical type. Each built. `autotwice_member.cpp`, `abstract_param.cpp`, `abstract_mparam.cpp`,
+  `retonly_decl.cpp`. (1.6.78)
+- C++: A DECLARATION'S ATTRIBUTE IS NO PART OF ITS RESULT TYPE (1.6.78, mended after its chain; `ccl_canon_unown/2` in
+  `cpp_redef_ret/6`): `void g() __attribute__((unavailable)); void g() {}` was `functions that differ only in their
+  return type cannot be overloaded` (the driver gate's unavailable check of C++, found by chain80).
 - AN OVERRIDE FINDS ITS VIRTUAL IN ANY BASE (1.6.77, mended after its chain; [class.virtual]/2; `cpp_virtual_slot/4` in
   `cpp_base_virtual/2` and `cpp_override_hides/3`): a base's virtual of the name is in its own table or in the table of
   a base of it, a secondary and a virtual base's among them, walked by `cpp_direct_bases/2`; a base that names no class
@@ -18631,18 +18654,15 @@ Declarations topic of the C++ reader).
   refusals with `-c`; the library read's warm builds and the reader's probes ask `-fsyntax-only` for the read alone.
 - A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): a record's member of an
   abstract class type and of a negative size are named at the record's first line, a member's own line not kept (`struct
-  M {` then `A a;` on a later line); an `auto` result deduced twice in a MEMBER function builds, its walk keeping the
-  deduced type alone (`struct S { auto g(int x) { if (x) return 1u; return 2; } };`); a for's declaration declared again
-  inside an inner block of its body is right, but a while's or an if's condition declaration declared again in its
-  body's own block (`while (int x = f()) { int x = 2; }`) builds; a parameter of an abstract class type in a definition,
-  `void g(A a) {}`, builds; a duplicate case value through GNU's case range (`case 1 ... 3:`) and the address of an
-  undeclared label (`&&nowhere`) are not asked.
+  M {` then `A a;` on a later line); GNU's case range (`case 1 ... 3:`) and the address of a label (`&&L`) are not read
+  at all, in C or in C++ (`syntax error: could not read this item`; found at 1.6.78), so a duplicate value through a
+  range and an undeclared label's address are not asked either.
 - DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): a `mutable const` member is
-  named at its class's line where it has no initializer, a member's own line not kept; C++ functions that differ in
-  their result alone, `int f(int); long f(int);`, are not asked. A class template's instance whose own specifiers
-  clang++ refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z`
-  -- is refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration
-  was caught (found at 1.6.80).
+  named at its class's line where it has no initializer, a member's own line not kept; a for's condition variable is not
+  in scope in its step, `for (; int x = f(); x++)`, the step standing outside the body's block that declares it
+  (1.6.78). A class template's instance whose own specifiers clang++ refuses -- `int z() override` in `template <class
+  B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is refused as `not lowered yet: typedef('T.P')` at the
+  use's line, the instance's words lost where its registration was caught (found at 1.6.80).
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A MEM-INITIALIZER IN BRACES, `S() : m{2.5} {}`, and A FUNCTIONAL
   CAST IN BRACES, `int{2.5}`, build: the reader keeps each as its parenthesized form, `init(m, [X])` and
   `ccast(functional, T, X)`, in which narrowing is allowed. A FLOATING CONSTANT THAT NAMES A VARIABLE, a `constexpr

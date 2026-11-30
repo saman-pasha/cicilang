@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.77 the versions are: the module 1.6.77 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 234 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 243 (`ccl_lowering_version/1`,
+At 1.6.78 the versions are: the module 1.6.78 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 235 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 244 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -889,7 +889,12 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             constructor's and a destructor's value, a non-member's const --, lab_*.cpp, a switch's
                             labels and a label twice, and decl_*.cpp, an array of functions, a function that returns an
                             array, a block's extern with an initializer and register, each refused in clang++'s words to
-                            the end of its line (1.6.77)
+                            the end of its line (1.6.77); redef_*cond.cpp, redef_ifinit.cpp, redef_ifelse.cpp,
+                            redef_ifcondelse.cpp and redef_rangefor.cpp, a condition's or an init-statement's name
+                            declared again in its body, autotwice_member.cpp, abstract_param.cpp, abstract_mparam.cpp
+                            and retonly_decl.cpp, a member's auto deduced twice, an abstract class's parameter and
+                            functions that differ in their result alone, each refused in clang++'s words to the end of
+                            its line (1.6.78)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1031,7 +1036,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             member declared further down, and nullopskept.cpp, a class's and an enumeration's own
                             operators beside nullptr and a constexpr function's class value (1.6.74); narrowkept.cpp,
                             the braced lists that no narrowing makes (1.6.75); stmtkept.cpp, the statements that
-                            1.6.76's rules keep (1.6.76); declkept.cpp, the specifiers that 1.6.77's rules keep (1.6.77)
+                            1.6.76's rules keep (1.6.76); declkept.cpp, the specifiers that 1.6.77's rules keep
+                            (1.6.77); condkept.cpp, the conditions' declarations made in each pass and the forms that
+                            1.6.78's rules keep (1.6.78)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

@@ -394,6 +394,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.75 | a narrowing conversion in a braced list, in clang++'s words | int x{2.5}, char c{300}, unsigned u{-1}, float f{16777217}, int x{l} over a long, float f{d} over a double, bool b{p}, at a variable, a global, a member, an element, an argument, a result, an assignment, a new and a default member initializer, refused in clang++'s words; x = {4} over an int builds (lowering 241) |
 | 1.6.76 | a statement's faults, in clang's words | the address of an rvalue, a return against its function's result, a case value twice, a break or a continue with no loop, an undeclared label, a name declared twice, an array of a negative size, a member that its object's type does not have and an array assigned, in C and C++; a const object's non-const member, an abstract class's object, a delete of no pointer, a bool's step and an auto result deduced twice, in C++; each in clang's words (lowering 242) |
 | 1.6.77 | declarations' and labels' faults, in clang's words | a case or a default with no switch, a second default, a label twice, a case of no constant, an array of functions, a function that returns an array, a block's extern with an initializer, a register's address, a function declared again with another type, an integer for a pointer with clang's flag and hints; C++'s final, virtual, override, static, const, explicit, mutable, pure, a constructor's value and register, each in clang's words (reader 234, lowering 243) |
+| 1.6.78 | a condition's declaration made in each pass, and the residues of 1.6.76 and 1.6.77 | while (int x = f()) tests each pass's value, a silent wrong answer before; a for's and a switch's condition declarations read; a condition's or an init-statement's name declared again in its body, a member's auto deduced twice, an abstract class's parameter and functions that differ in their result alone, in clang++'s words (reader 235, lowering 244) |
 
 ## M5 — the C++ mode
 
@@ -29862,3 +29863,69 @@ at 1.6.83. Over the work tree after the port: the toolchain check strict GREEN. 
 - RULES.md (five rules added; in Not done a record added), HISTORY.md, CLAUDE.md (the versions, the fixtures).
 
 The module 1.6.77, the reader 234 and the lowering 243.
+
+## 1.6.78 — a condition's declaration made in each pass, and the residues of 1.6.76 and 1.6.77
+
+**1.6.78: at the user's word "Do all not done and Next": Not done's records of what 1.6.76 and 1.6.77 leave, and the
+forms beside them. A probe of a while's condition declaration found a silent wrong answer: `while (int x = f())` tested
+f()'s first value in every pass. Its 26 probe files, run again beside 1.6.90's chain: 21 give clang's first error over
+this step's tree, 26 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's master is 3.78.22 (8e5c335) still.
+Its chain is 1.6.80's, over a tree that holds 1.6.75 to 1.6.80; each fault that it found was mended in the tree of the
+step that made it, and the chains of 1.6.87 and 1.6.90, over trees that hold this step whole, ran the gates again.**
+
+1. A CONDITION'S DECLARATION MADE IN EACH PASS (the reader 235): the reader made `while (T x = e) s` the declaration
+   before the loop; it is `for (;;) { T x = e; if (!x) break; s }`, so `continue` asks the condition again and `break`
+   leaves. A for's condition declaration, `for (init; T x = e; step)`, and a switch's, `switch (T x = e)`, were not
+   read; they are the same body and a block before the switch. A for's condition variable is not in scope in its step, a
+   record of Not done.
+2. A CONDITION'S OR AN INIT-STATEMENT'S NAME DECLARED AGAIN (`ccl_cond_redef/2`, `ccl_init_redef/2`): in the body's own
+   block of an if and its else, a while, a for, a switch -- a case's or a default's statement too -- and a range-for, at
+   the reader, which knows the condition's form before the desugaring's blocks hide it.
+3. A MEMBER'S AUTO RESULT DEDUCED TWICE (`'$cpp_auto_member'/2`): 1.6.76 asked a free function's returns alone, since a
+   member's walk keeps its deduced type; the member is marked where its result is deduced.
+4. A DEFINITION'S PARAMETER OF AN ABSTRACT CLASS TYPE AND FUNCTIONS THAT DIFFER IN THEIR RESULT ALONE
+   (`cpp_abstract_params_check/3`, `cpp_redef_ret/6`): each built.
+5. NOT TAKEN: GNU's case range and a label's address are not read at all, in C or in C++, which 1.6.76's record said
+   were read and not asked; a `constexpr double` as a narrowing source is no named constant of the reader's table.
+
+MENDED AFTER THE CHAIN. Chain80's driver gate found `void g() __attribute__((unavailable)); void g() {}` refused as
+functions that differ only in their result: the result is compared without the attribute's mark (`cpp_redef_ret/6`).
+Mended in this step's tree and in every later one.
+
+THE FIXTURES. In `test/cpp/`, 12 refusals, `redef_*cond.cpp`, `redef_ifinit.cpp`, `redef_ifelse.cpp`,
+`redef_ifcondelse.cpp`, `redef_rangefor.cpp`, `autotwice_member.cpp`, `abstract_param.cpp`, `abstract_mparam.cpp` and
+`retonly_decl.cpp`, the C++ gate's loop of 1.6.78; `test/cpp/run/condkept.cpp`, the forms that the rules keep -- a
+while's, a for's and a switch's condition declaration, a switch's init-statement, an inner block's declaration of the
+name, a member's alike returns, an abstract class through a reference and a pointer and in a declaration's parameter,
+and a function declared and defined with one result. Over this tree each is clang++'s first error at its line, or its
+run's output.
+
+THE CHAIN. One chain over wt60, 1.6.80's copy, which holds 1.6.75 to this step whole, carries the six steps' numbers, by
+the owner's word to run fewer chains. Over a fresh HOME each: the flow gate GREEN (644 s; over the mended tree, 687 s);
+the reader RED by 1 (173, 5 s), a fault of 1.6.77 (its entry), and GREEN over the mended tree (174, 7 s); the C++ gate
+RED by 28 (2056, 2372 s), faults of 1.6.75, 1.6.76, 1.6.77 and 1.6.79 (their entries), each mended in the tree of the
+step that made it and in every later one; over 1.6.87's tree RED by 6, faults of 1.6.83, 1.6.84 and 1.6.85 (their
+entries); over 1.6.90's RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over
+the mended tree (2115, 2071 s); the driver RED by 2 (227, 456 s), one of this step's (above) and a fault of 1.6.77 (its
+entry); over 1.6.87's tree GREEN (246, 487 s) and over 1.6.90's (258, 560 s; over the mended tree, 258, 567 s); the
+compile gate RED by 3 (492, 48 s), three faults of 1.6.77 (its entry), and GREEN over the mended tree (495, 59 s) and
+over 1.6.90's (521, 58 s); the library read GREEN (24, 292 s; over 1.6.90's tree 24, 384 s); the ccllib gate RED by 1
+(624, 1797 s), `streamchain.c`, a fault of 1.6.76 (its entry); over 1.6.87's tree GREEN (625, 1812 s) and over 1.6.90's
+(625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. This step's 17 copies, XA0 to XA16, each a copy of wt58 with one edit of this step undone or broken
+and asked the C++ gate's loops of 1.6.77 and 1.6.78 and twelve kept C++ fixtures: 15 caught and the control XA0 missing
+nothing; XA15 not caught -- `cpp_abstract_params_check/3`'s test of a body is a test that no program reaches, a record
+of Not done at 1.6.83. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the
+owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_statement_//2`'s while, if, switch and if-init, `ccl_for_rest//3`, `ccl_cond_redef/2`,
+  `ccl_init_redef/2`, `ccl_unlabel/2`, `ccl_var_names/2`, the reader 235); `library/ccl_cpp.pl` (`cpp_redef_item/3`,
+  `cpp_redef_vars/5`, `cpp_redef_ret/6`, `cpp_abstract_params_check/3`, `cpp_member_spec_fault/6`);
+  `library/ccl_cpp_layout.pl` (`cpp_method_ret/5`); `library/ccl_cpp_stmt.pl` (`cpp_auto_fn_now/1`);
+  `library/ccl_driver.pl` (the words); `library/ccl_ir.pl` (the lowering 244); the fixtures above; `test/cpp.sh`; the
+  module's version.
+- RULES.md (a rule changed and two added; in Not done two records changed), HISTORY.md, CLAUDE.md (the versions, the
+  fixtures).
+
+The module 1.6.78, the reader 235 and the lowering 244.

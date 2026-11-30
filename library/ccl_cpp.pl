@@ -251,8 +251,8 @@ cpp_redef_walk([extern_c(_, Js)|Is], S0, S) :- !, cpp_redef_walk(Js, S0, S1), cp
 cpp_redef_walk([namespace(_, Nm, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_ns(Nm, Js, S0, S1), cpp_redef_walk(Is, S1, S).   % a namespace's const objects (1.6.43), below; its second definitions (1.6.74, cpp_redef_ns/4)
 cpp_redef_walk(['$live_header'(P, Js)|Is], S0, S) :- !, cpp_kind_in(P, cpp_redef_walk(Js, S0, S1)), cpp_redef_walk(Is, S1, S).   % the program's own header as the run kept it (1.6.42)
 cpp_redef_walk([I|Is], S0, S) :- ( cpp_redef_item(I, S0, S1) -> true ; S1 = S0 ), cpp_redef_walk(Is, S1, S).
-cpp_redef_item(function(L, Sto, _, N, Ps, V, block(_)), S0, [fn(N, Sig)|S0]) :- atom(N), Sto \== linkonce, catch(cpp_redef_sig(Ps, V, Sig), _, fail),
-    ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ).
+cpp_redef_item(function(L, Sto, R, N, Ps, V, block(_)), S0, [fn(N, Sig)|S1]) :- atom(N), Sto \== linkonce, catch(cpp_redef_sig(Ps, V, Sig), _, fail),
+    ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ), cpp_redef_ret(N, Sig, R, L, S0, S1).
 cpp_redef_item(declare(L, B), S0, S) :- cpp_redef_tags(B, L, S0, S).
 cpp_redef_item(declaration(L, Sto, B, Vs), S0, S) :- Sto \== typedef, Sto \== linkonce, cpp_const_defaults(B, Sto, L, Vs), cpp_redef_tags(B, L, S0, S1), cpp_redef_vars(Vs, Sto, L, S1, S).
 cpp_redef_tags(base(_, Specs), L, S0, S) :- ( member(Sp, Specs), cpp_redef_tag_def(Sp, Tag) -> ( memberchk(tag(Tag), S0) -> cpp_redef_throw(redefinition(Tag), L) ; S = [tag(Tag)|S0] ) ; S = S0 ).
@@ -269,7 +269,13 @@ cpp_redef_vars([var(N, T, Init)|Vs], Sto, L, S0, S) :- atom(N), \+ ccl_redef_fn_
         ;   true )
     ;   true ),
     cpp_redef_vars(Vs, Sto, L, [ob(N, T, D)|S0], S).
+cpp_redef_vars([var(N, fn(R, Ps, V), _)|Vs], Sto, L, S0, S) :- atom(N), catch(cpp_redef_sig(Ps, V, Sig), _, fail), !, cpp_redef_ret(N, Sig, R, L, S0, S1), cpp_redef_vars(Vs, Sto, L, S1, S).
 cpp_redef_vars([_|Vs], Sto, L, S0, S) :- cpp_redef_vars(Vs, Sto, L, S0, S).
+%% FUNCTIONS THAT DIFFER IN THEIR RESULT ALONE (1.6.78; [over.load]/2.1, [basic.link]/11): a declaration or a definition of
+%% a name and parameters that an earlier one has, with another result, is clang++'s `functions that differ only in their
+%% return type cannot be overloaded' at its line; the state's fr(N, Sig, Key) holds the first result's canonical type
+cpp_redef_ret(N, Sig, R, L, S0, S) :- ( catch(( ccl_canon_unown(R, R1), ccl_type_canon(R1, K) ), _, fail) ->   % an attribute's mark of the return type is no part of it (1.6.78, mended after its chain: unavp3.cpp)
+    ( memberchk(fr(N, Sig, K0), S0), K0 \== K -> cpp_redef_throw(ret_only(N), L) ; S = [fr(N, Sig, K)|S0] ) ; S = S0 ).
 %% ... IN A NAMESPACE TOO (1.6.74; [basic.def.odr]/1, [namespace.def]/2): `namespace n { int f() {...} }' twice was LLVM's `invalid
 %% redefinition of function', and `namespace n { int g = 1; }' twice built with the first; a namespace's items are walked with a
 %% state of their own, kept by its name across its bodies -- an inline one's by its name, the unnamed one's as one
@@ -462,6 +468,7 @@ cpp_member_spec_fault(L, _, Bs, _, L, final_base(B)) :- member(base(_, B0), Bs),
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, Body), Ms), atom(M), integer(Lm), cpp_method_spec_fault(Bs, Sp, M, Body, W).
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Ps),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_hides ).
+cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
 cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
 cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), ck_sub_term(R, Body), nonvar(R), R = return(Lr, E), integer(Lr), E \== none.
 cpp_method_spec_fault(_, Sp, _, _, static_const) :- memberchk(static, Sp), memberchk(const, Sp).
@@ -492,6 +499,10 @@ cpp_register_check(_, _).
 %% cannot have 'const' qualifier', `virtual void f()' `'virtual' can only appear on non-static member functions'
 cpp_free_specs_check(L, Sto) :- nb_getval('$cpp_in_lib', no), ( compound(Sto), Sto = const(_) -> W = nonmember_const ; Sto == virtual -> W = virtual_place ), !, cpp_refuse(L, W).
 cpp_free_specs_check(_, _).
+%% ... AND A DEFINITION'S PARAMETER (1.6.78; [class.abstract]/3), `parameter type 'A' is an abstract class' at its line, a free
+%% function's and a member's; a declaration's parameter is taken, as clang++ takes it
+cpp_abstract_params_check(L, Ps, Body) :- Body \== none, nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)), !, cpp_refuse(L, abstract_param(C)).
+cpp_abstract_params_check(_, _, _).
 cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_assert_through(E1)), ( T1 = arr(_, ET) -> K = array, T2 = ET ; K = var, T2 = T1 ),   % a static assertion of the instance comes out (cpp_assert_through/1: libassert2.cpp, 1.6.76 mended after its chain)
     catch(ccl_resolve_type(T2, base(_, _)), E2, cpp_assert_through(E2)), catch(cpp_class_of_type(T2, C), E3, cpp_assert_through(E3)), atom(C), cpp_abstract_class(C), ( K == array -> W = abstract_array(C) ; W = abstract_var(C) ).
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
@@ -686,7 +697,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
@@ -891,7 +902,7 @@ cpp_item(function(L, Sto, Ret0, operator(Op), Ps, V, Body), [function(L, Sto, Re
     cpp_fsig_marks(Sto, operator(Op), FMs), cpp_with_fsig(fsig(free, none, operator(Op), Ret0, Ps, V, FMs, none), cpp_with_fn(operator(Op), cpp_method_body(none, Ret, Ps1, Body, Body1))),
     cpp_own_fns([function(L, Sto, Ret, Name, Ps1, V, Body1)]), cpp_note_nce_free(L, operator(Op), Name).
 cpp_item(function(_, _, _, N, Ps, _, _), []) :- atom(N), cpp_auto_params(Ps, 0, _, TPs), TPs \== [], !.   % an abbreviated template: instantiated on use
-cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !, cpp_free_specs_check(L, Sto), cpp_unknown_decl_check(L, [var(N, fn(Ret0, Ps, V), none)]), cpp_default_arg_check(L, Ps),
+cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !, cpp_free_specs_check(L, Sto), cpp_abstract_params_check(L, Ps, Body), cpp_unknown_decl_check(L, [var(N, fn(Ret0, Ps, V), none)]), cpp_default_arg_check(L, Ps),
     cpp_nx_def_take(NxD),                                                                          % its conditional noexcept (0.199), from the clause above
     cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name),                                  % an overloaded name's definition carries its parameters' keys, and an ellipsis's (1.6.38)
     cpp_fsig_marks(Sto, N, FMs), cpp_fsig_own(N, fsig(free, none, N, Ret0, Ps, V, FMs, none), Sig),   % what its own name says (0.166): an instance's, its pattern's; inline, static, C's linkage for its local names (0.236)

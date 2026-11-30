@@ -689,5 +689,12 @@ for pair in "spec_ctorret:spec_ctorret.cpp:1: error: constructor 'S' should not 
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
+echo "-- a condition's or an init-statement's name declared again in its body, a member's auto result deduced twice, a parameter"
+echo "   of an abstract class type and functions that differ in their result alone, in clang++'s words (1.6.78)"
+for pair in "autotwice_member:autotwice_member.cpp:1: error: 'auto' in return type deduced as 'int' here but deduced as 'unsigned int' in earlier return statement" "redef_whilecond:redef_whilecond.cpp:2: error: redefinition of 'x'" "redef_ifcond:redef_ifcond.cpp:2: error: redefinition of 'x'" "redef_ifcondelse:redef_ifcondelse.cpp:6: error: redefinition of 'x'" "redef_ifinit:redef_ifinit.cpp:1: error: redefinition of 'x'" "redef_ifelse:redef_ifelse.cpp:1: error: redefinition of 'x'" "redef_rangefor:redef_rangefor.cpp:1: error: redefinition of 'x'" "redef_switchcond:redef_switchcond.cpp:2: error: redefinition of 'x'" "redef_forcond:redef_forcond.cpp:1: error: redefinition of 'x'" "abstract_param:abstract_param.cpp:2: error: parameter type 'A' is an abstract class" "abstract_mparam:abstract_mparam.cpp:2: error: parameter type 'A' is an abstract class" "retonly_decl:retonly_decl.cpp:2: error: functions that differ only in their return type cannot be overloaded"; do
+  n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
 [ "$skipped" -gt 0 ] && echo "-- $skipped fixture(s) skipped: beyond this box's library (NAME.needs)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: cicilang++"; else echo "RED: $failures failure(s)"; exit 1; fi
