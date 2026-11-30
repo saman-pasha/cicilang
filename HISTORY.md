@@ -406,6 +406,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.87 | clang's words of a statement's and a definition's missing ';', values side by side in a record and an enumeration, a brace, a ';' that cuts a parenthesis; C's last member with no ';' | the walk's stack of parentheses, brackets and braces by kind, each brace with its declaration's head; a value before a statement's first token by the place; the tokens' end, an extraneous '}', an else first, an if with no '(', '(;'; expected ';' after struct at the reader; C's last member taken -- four driver checks, 42 forms against clang 23 and clang++ 23 (reader 243) |
 | 1.6.88 | clang's words of an anonymous member that redeclares the record's, a member's name's line, a do's, a case's, a default's, a declaration's and a condition's stops; GCC's nand and weak aliases; C++'s raw and template literal operators; an override over a template-id's base | member of anonymous union redeclares; duplicate member at the name's line; expected ';' after do/while statement, expected ':' after 'case', expected unqualified-id, expected ')' before '{'; atomicrmw nand; weak alias; operator""_r("42") and operator""_t<'1', '2'>(); cpp_base_known -- two driver checks of 25 forms and three run fixtures against clang 23 and clang++ 23 (reader 244, lowering 253) |
 | 1.6.89 | clang's words of an else's, a postfix step's and an assignment's stops and of an asked condition's numbers; C++'s floating named constants in a braced list, C++17's parenthesized aggregate and a reference member bound to a temporary; the bit counts over their parameter's type, folded, and their operands' words; an elaborated name with a scope | expected ';' after expression; invalid digit '8' in octal constant, expected value in expression at an asked #elif; float f{cd}; no matching constructor for initialization of 'B'; reference member 'c' binds to a temporary object; __builtin_popcount over unsigned int, 1st argument must be a scalar unsigned integer type, 2nd argument must be a scalar 'int' type; struct n::S, enum n::E -- six driver checks of 70 forms and two run fixtures against clang 23 and clang++ 23 (reader 245, lowering 254) |
+| 1.6.90 | clang's words of a record's member's faults at its own line -- void, an array of void or of a negative size, a function, an incomplete record, an abstract class, a mutable const one, an array of references, a bit-field's width and type, a flexible array member that another follows -- and of an array of no constant bound where C takes none | field has incomplete type 'struct I'; field 'f' declared as a function; bit-field 'b' has negative width; width of bit-field exceeds the width of its type; flexible array member is not at the end of struct; variable length array declaration not allowed at file scope, cannot have 'static' storage duration; fields must have a constant size -- four driver checks of 50 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 255) |
 
 ## M5 — the C++ mode
 
@@ -30699,3 +30700,93 @@ THE BROKEN COPIES. 49 copies of the work copy, each with one of the step's rules
 step's checks and its two run fixtures: 44 caught in 1.6.90's chain and the control AK0 missing nothing; AK12, AK18,
 AK27, AK28 and AK31 not caught -- tests that no program tells apart in clang's words now (above). Over the work tree
 after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.90 — clang's words of a record's member's faults at its own line, and of an array of no constant bound where C takes none
+
+**1.6.90: at the user's word "Do all not done and Next", the records that 1.6.76, 1.6.77, 1.6.86, 1.6.87 and 1.6.89 left
+of a record's member and of an array's bound: 60 probes beside clang 23 and clang++ 23 -- a member of void, of an array
+of void or of a negative size, of a function, of an incomplete record, of an abstract class, a mutable const one, an
+array of references, a bit-field's width and type, a flexible array member before another, and arrays of no constant
+bound at file scope, as a static, an extern, a member and with an initializer -- found forty-one forms that cicilang
+took or named at the record's line, and one that ends in a stack overflow (recorded). Its 50 probe files, run again: 48
+give clang's first error over this step's tree; the probes' paragraph below sorts the rest. cocolog's master is 3.78.22
+(8e5c335) still. Its chain is 1.6.90's, over a tree that holds 1.6.75 to 1.6.90.**
+
+1. A MEMBER'S FAULTS AT ITS OWN LINE (the reader 246; `ccl_member_faults/2`, `ccl_mf_fault/4`, `ccl_member_line/3`): a
+   member of void, an array of void or of a negative size, C's member of a function and of an incomplete record, C++'s
+   array of references and mutable const member, in clang's words at the member's name's line, where the reader has its
+   tokens; six were said at the record's first line, the rest taken.
+2. A BIT-FIELD'S WIDTH AND TYPE (`ccl_mf_bits/4`): a type of no integer, a negative width, a named zero width, and in C
+   a width past its type's, `1 bit` for a bool; an unnamed bit-field and a template's dependent type are asked nothing.
+3. A FLEXIBLE ARRAY MEMBER THAT ANOTHER FOLLOWS (`'$ccl_fam'`): C's `not at the end of struct` at its line when the next
+   member is read, kept per record.
+4. C++'S MEMBER OF AN INCOMPLETE CLASS AND OF AN ABSTRACT CLASS (`cpp_incomplete_members_check/2`, `cpp_member_line/4`,
+   `'$ccl_mlines'`): `field has incomplete type 'I'` at the member's line, where it was taken; the abstract class's
+   words at the member's line; the reader notes the lines, which the desugaring reads in the same process.
+5. AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE (the lowering 255; `ck_vla_kind/3`, `ck_vla_bound/2`): at file
+   scope, a pointer to one there, a block's static and extern one, and a member's (the reader), in clang's words; an
+   initialized one `variable-sized object may not be initialized`; a const local's bound, sizeof's and an enumerator's
+   fold, as clang's do.
+
+MENDED BEFORE THE CHAIN. The chain's first flow gate found a helper, `cpp_nests_class/2`, between the clauses of
+`cpp_incomplete_members_check/2` (4 above); it follows them now. And the probes of 1.6.75 to 1.6.90, run again beside
+the chain, found a form that 5 above refused and clang builds: a file's array whose bound folds a const floating object,
+`int a[(int)(k * 2)];` over `const double k = 1.5;`, which clang folds as GNU's extension, was `variable length array
+declaration not allowed at file scope`; such a name is no run time now (`ck_runtime_term/2`). The C check holds the
+form, and a copy breaks the rule.
+
+FOUND BY ITS COPIES. Five of its 43 broken copies were caught by no check. AL2, a member's line taken as its
+declaration's first, AL25, the incomplete member's check dropped from a class of the `class` keyword or with a base, and
+AL38, a sizeof's operand taken for run time in a bound, are caught by four forms more of the checks: `struct I` and `i;`
+on two lines, `class M`, `struct M : B`, and `int a[(int)(k * 2) + sizeof(g)];`. AL11, a tag's definition asked of an
+incomplete member, and AL39, a bound that folds asked for run time, are tests that no program reaches, the reader
+folding such a bound first. The probes for them found two forms more, which the second new record keeps: a C++ record
+defined in an object's or a typedef's declaration, `struct M { I i; } m;`, is not asked for its members, and a static
+local's bound that a const local and a bit count make, `static int a[n * __builtin_ctz(8u)];`, is refused, where clang
+folds it.
+
+FOUND BY THE CHAIN. The C++ gate of its chain over wt70 found five of its programs refused, `emptybase.cpp`,
+`nounique.cpp`, `nounique2.cpp`, `nuaempty.cpp` and `unionplain.cpp`, each `bit-field 'e' has non-integral type 'E'`:
+the reader writes a `[[no_unique_address]]` member's mark in the member's third slot, where a bit-field's width stands,
+and the rule of a bit-field's width and type (2 above) read it as a width. Such a member is asked nothing of a width
+now, and the five build; the tree before the mend is its broken copy. The gate's two faults more were 1.6.89's (its
+entry).
+
+THE PROBES RUN AGAIN. The probe files of 1.6.75 to 1.6.90, 1322 of them kept in the work's scratch (1.6.82's header
+warm-ups aside) -- C's read at C17, C++'s at C++17 or at C++20 for a name with 20, each held to clang 23's or clang++
+23's first error -- ran again beside the chain, over each step's own tree and over this one: 1201 and 1244 give clang's
+first error. Two that agreed over their own tree differed over this one, 1.6.89's floating object that is not constexpr
+(its entry) and the bound of 5 above, both mended before the chain. Of the 78 that differ over this tree, 34 are
+refusals of the safe part's own, of programs that clang builds -- `free` of what `fgets` gave, a second `closedir`, a
+borrow that leaves its function --; 10 are probes of another level or library, C23's forms read at C17, libstdc++'s
+headers where cicilang reads libc++'s, and the word own; 19 are forms that records of Not done hold; and 15 had no
+record, which the second new record above keeps.
+
+THE FIXTURES. Four checks of the driver gate, 50 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error -- the forms beside them that clang takes among them: an unnamed bit-field, a bool's and a long
+long's full widths, a flexible array member last and in a member, a nested class's member, a static member of a class
+declared only, the bounds that clang folds. Two run fixtures held to clang's and clang++'s outputs: `memberkept.c` over
+`memberkept.h`, complete records from headers and from the file, and `memberkept.cpp`.
+
+THE RECORD OF NOT DONE. `A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES`, `DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES` and
+`CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE` lose their members' lines; `CLANG'S BUILTINS, WHAT 1.6.81
+LEAVES` loses the file-scope array of a bit count's bound; a new record, `A RECORD'S MEMBERS AND THE ARRAYS OF NO
+CONSTANT BOUND, WHAT 1.6.90 LEAVES`, keeps C++'s member of its own record's type (a stack overflow, older than this
+step), a bit-field of an unnamed record's type, and C++'s arrays of no constant bound; and a second new record, `WHAT
+THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD`, keeps the fifteen forms of the probes run again that differ from
+clang's words and that no record held (below), and the forms that its copies and 1.6.89's showed beside them (above).
+
+THE VERSIONS. The module 1.6.90, the reader 246 (a member's faults, the flexible array member's wait, C++'s members'
+lines), the lowering 255 (the arrays of no constant bound, C++'s incomplete member, a VLA's initializer's words).
+
+THE NETS. 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the flow gate GREEN (668 s; over the mended
+tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s), five of this step's (above) and two of
+1.6.89 (its entry), and GREEN over the mended tree (2115, 2071 s), the driver GREEN (258, 560 s; over the mended tree,
+258, 567 s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s;
+over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 43 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks and its two run fixtures: 38 caught in 1.6.90's chain and the control AL0 missing nothing; AL2, AL25 and
+AL38 caught once the checks held four forms more, the control run again missing nothing; AL11 and AL39 not caught --
+tests that no program reaches (above). Over the work tree after the port: the toolchain check strict GREEN. No CI job
+ran (the owner's rule of 0.271).

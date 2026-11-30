@@ -898,6 +898,10 @@ dr_diag(F, ownership(fn_ret_array, A, _), where(_, line(L))) :- !, dr_error(F, L
 dr_diag(F, ownership(neg_array, N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).
 dr_diag(F, ownership(void_array, _, _), where(_, line(L))) :- !, ( nb_current('$ck_void_elem', A) -> true ; A = void ), dr_error(F, L, ['array has incomplete element type ''', A, '''']).   % its element's type as written (1.6.86)
 dr_diag(F, ownership(unsized_local, _, _), where(_, line(L))) :- !, dr_error(F, L, ['definition of variable with array type needs an explicit size or an initializer']).   % (1.6.86)
+dr_diag(F, ownership(vla_file(vla), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration not allowed at file scope']).   % (1.6.90)
+dr_diag(F, ownership(vla_file(vm), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variably modified type declaration not allowed at file scope']).
+dr_diag(F, ownership(vla_storage(static), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''static'' storage duration']).
+dr_diag(F, ownership(vla_storage(extern), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''extern'' linkage']).
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
@@ -1153,6 +1157,8 @@ dr_value_text(cpp_no_conversion(assigning, A, B), ['assigning to ''', B, ''' fro
 dr_value_text(cpp_no_conversion(returning, A, B), ['no viable conversion from returned value of type ''', A, ''' to function return type ''', B, '''']).
 dr_value_text(no_viable_assign, ['no viable overloaded ''=''']).
 dr_value_text(incomplete_var(N), ['variable has incomplete type ''', N, '''']).   % a variable of an incomplete type (1.6.60, ir_incomplete_vars/3)
+dr_value_text(vla_initialized(_), ['variable-sized object may not be initialized']).   % C17 6.7.9/3 (1.6.90): it was `not lowered yet'
+dr_value_text(incomplete_field(N), ['field has incomplete type ''', N, '''']).   % a C++ member of a class not complete there (1.6.90)
 dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in function definition']).   % ... a function's result (1.6.61)
 dr_value_text(incomplete_sizeof(N), ['invalid application of ''sizeof'' to an incomplete type ''', N, '''']).   % ... sizeof of it (1.6.61)
 dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, ''' that is never completed']).   % ... C's global of it (1.6.61)

@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(254).   % 254 (1.6.89): the bit counts over their parameter's type and folded (ccl_bit_fold/4), a generic count's operands and a record operand's words (ir_bitg_operands/3, ir_operand_aka/4), C++17's parenthesized aggregate refused, a reference member bound to a temporary refused, an elaborated name with a scope keyed
+ccl_lowering_version(255).   % 255 (1.6.90): an array of no constant bound where C takes none (ck_vla_kind/3, ck_vla_bound/2), C++'s member of an incomplete class and an abstract one at its line (cpp_incomplete_members_check/2, cpp_member_line/4), a VLA's initializer in clang's words
+%% ccl_lowering_version(254).   % 254 (1.6.89): the bit counts over their parameter's type and folded (ccl_bit_fold/4), a generic count's operands and a record operand's words (ir_bitg_operands/3, ir_operand_aka/4), C++17's parenthesized aggregate refused, a reference member bound to a temporary refused, an elaborated name with a scope keyed
 %% ccl_lowering_version(253).   % 253 (1.6.88): GCC's nand builtins, a weak alias, a raw literal operator's and a literal operator template's calls, an override over a template-id's base
 %% ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
 %% ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)

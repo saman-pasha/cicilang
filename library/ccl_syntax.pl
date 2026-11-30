@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
+ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
+%% ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
 %% ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
 %% ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)
 %% ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
@@ -3715,10 +3716,10 @@ ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms), ccl_make_c
 ccl_make_class(union, N, _, Ms, union(N, Ms)) :- !.
 ccl_make_class(K, N, Bs, Ms, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( K == class ; Bs \== [] ; member(M, Ms), M \= member(_, _, _) ), !.
 ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
-ccl_members(Env, Ms) --> ccl_members_(Env, [], Ms).   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4)
+ccl_members(Env, Ms) --> { ( nb_current('$ccl_fam', O) -> true ; O = none ), b_setval('$ccl_fam', none) }, ccl_members_(Env, [], Ms), { b_setval('$ccl_fam', O) }.   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4); the record's flexible array member that waits for a member after it (1.6.90, ccl_member_faults/2), a nested record's apart
 ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
 ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
-ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
+ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
 ccl_members_(_, _, []) --> [].
 %% A DATA MEMBER DECLARED TWICE (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5): `struct S { int a; int a; };' was taken, one
 %% member hiding the other; clang's `duplicate member 'a'' at the second's name's line (1.6.88: it was the declaration's
@@ -3744,6 +3745,64 @@ ccl_member_line(s(L0, R0, R1), N, L) :- ccl_member_line_(R0, R1, N, L0, L).
 ccl_member_line_(R, R1, _, L0, L0) :- ( R == R1 ; R == [] ), !.
 ccl_member_line_([tok(id, N, L)|_], _, N, _, L) :- !.
 ccl_member_line_([_|R], R1, N, L0, L) :- ccl_member_line_(R, R1, N, L0, L).
+%% A MEMBER'S FAULTS AT ITS OWN LINE (1.6.90; C17 6.7.2.1/3, 6.7.6.2/1, [class.mem]/7, [dcl.array]/1, [dcl.stc]/10): each data
+%% member of the program's record, where the reader reads it, in clang's words at its name's line (ccl_member_line/3): a member of
+%% void, `field has incomplete type 'void''; an array of void, `array has incomplete element type 'void''; an array of a negative
+%% constant size, `'n' declared as an array with a negative size'; C's member of a function type, `field 'f' declared as a
+%% function'; C's member of a struct or union that no definition has completed there, its own record's among them, `field has
+%% incomplete type 'struct I'' (an array of one, `array has incomplete element type'); C++'s array of references, `'r' declared
+%% as array of references of type 'int &''; and C++'s `mutable' const member, `'mutable' and 'const' cannot be mixed', at the
+%% declaration's line. The first three and the last were named at the record's first line (the check's ck_neg_arrays/1 and
+%% ck_void_fault_item/3, the desugaring's cpp_member_spec_fault/6), the rest taken. A library header's read asks nothing
+ccl_member_faults(M, _) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(_, _, _), M), nb_current('$ccl_fam', fam(N0, A0, L0)), !, ccl_here(F, _),   % a flexible array member that a member follows (1.6.90)
+    ccl_refuse_at(F, L0, ['flexible array member ''', N0, ''' with type ''', A0, ''' is not at the end of struct']).
+ccl_member_faults(M, Sp) :- \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(T, N, Bf), M), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ memberchk(N, [anon, none, '']), Bf \== none, Bf \== no_unique_address, ccl_mf_bits(T, N, Bf, W), !,   % a bit-field's width and type (1.6.90)
+    ccl_member_line(Sp, N, L), ccl_here(F, _), ccl_refuse_at(F, L, W).
+ccl_member_faults(M, Sp) :- \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(T, N, _), M), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ memberchk(N, [anon, none, '']), ccl_mf_fault(T, N, M, W), !,
+    ( W = at_first(W1) -> Sp = s(L, _, _) ; ccl_member_line(Sp, N, L), W1 = W ), ccl_here(F, _), ccl_refuse_at(F, L, W1).
+ccl_member_faults(M, Sp) :- ccl_mf_fam_note(M, Sp), ccl_mlines_note(M, Sp).
+%% ... and in C++ each data member's line, which the desugaring's checks of a member read (cpp_member_line/4): a member of an
+%% abstract class and of a class not complete there are asked where the classes are known (1.6.90)
+ccl_mlines_note(M, Sp) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(M), !,
+    forall(( member(member(T, N, _), M), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ memberchk(N, [anon, none, '']) ), ( ccl_member_line(Sp, N, L), ( nb_current('$ccl_mlines', L0) -> true ; L0 = [] ), nb_setval('$ccl_mlines', [m(N, T, L)|L0]) )).
+ccl_mlines_note(_, _).
+%% ... C's flexible array member, which waits for a member after it in its record ('$ccl_fam': its name, its type's words and its line)
+ccl_mf_fam_note(M, Sp) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(T, N, none), M), atom(N), compound(T), T = arr(none, _), !,
+    ccl_member_line(Sp, N, L), ccl_mf_text(T, A), b_setval('$ccl_fam', fam(N, A, L)).
+ccl_mf_fam_note(_, _).
+%% ... A BIT-FIELD'S WIDTH AND TYPE (1.6.90; C17 6.7.2.1/4-/5, [class.bit]/1): an integer type, an enumeration's or a bool's; a width that
+%% folds, not negative, not zero where it has a name, and in C no wider than its type ('1 bit' for a bool)
+ccl_mf_bits(T, N, _, ['bit-field ''', N, ''' has non-integral type ''', A, '''']) :- \+ catch(ccl_is_integer(T), _, fail), catch(ccl_resolve_type(T, R), _, fail), ccl_mf_known(R), \+ ccl_mf_anon_record(T), !, ccl_mf_text(T, A).
+ccl_mf_bits(T, N, Bf, W) :- catch(ccl_const_eval(Bf, V), _, fail), integer(V),
+    (   V < 0 -> W = ['bit-field ''', N, ''' has negative width (', V, ')']
+    ;   V =:= 0 -> W = ['named bit-field ''', N, ''' has zero width']
+    ;   ccl_lang(c), ( catch(ccl_is_bool_type(T), _, fail) -> TW = 1 ; catch(ccl_size_of(T, Sz), _, fail), TW is Sz * 8 ), V > TW,
+        ccl_mf_plural(V, P1), ccl_mf_plural(TW, P2), W = ['width of bit-field ''', N, ''' (', V, ' ', P1, ') exceeds the width of its type (', TW, ' ', P2, ')'] ), !.
+%% ... a type that resolves to a form the read knows: a pointer, an array, a function, a floating or void base, a record by its tag; a
+%% template's dependent name, which resolves to itself, is the instance's to ask
+ccl_mf_known(R) :- compound(R), ( R = ptr(_, _) ; R = arr(_, _) ; R = fn(_, _, _) ; R = base(_, Ss), is_list(Ss), ( member(X, [float, double, void]), memberchk(X, Ss) ; Ss = [S], compound(S), S =.. [K, Tg|_], memberchk(K, [struct, union]), atom(Tg) ) ), !.
+ccl_mf_plural(1, bit) :- !.
+ccl_mf_plural(_, bits).
+ccl_mf_anon_record(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [_, anon|_].   % clang names an unnamed record by its place, which the words here do not hold
+ccl_mf_fault(T, N, M, at_first(['''mutable'' and ''const'' cannot be mixed'])) :- ccl_lang(cpp), memberchk(mutable(N), M), compound(T), T = base(Q, _), is_list(Q), memberchk(const, Q), !.
+ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_mf_void(T), !, ccl_mf_text(T, A).
+ccl_mf_fault(fn(_, _, _), N, _, ['field ''', N, ''' declared as a function']) :- ccl_lang(c), !.
+ccl_mf_fault(arr(B, _), _, _, ['fields must have a constant size: ''variable length array in structure'' extension will never be supported']) :- ccl_lang(c), ccl_mf_vla_bound(B), !.
+ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_lang(c), ccl_mf_incomplete(T), !, ccl_mf_text(T, A).
+ccl_mf_fault(arr(B, E), N, _, W) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> W = ['''', N, ''' declared as an array with a negative size']
+    ;   ccl_mf_void(E) -> ccl_mf_text(E, A), W = ['array has incomplete element type ''', A, '''']
+    ;   ccl_lang(cpp), compound(E), ( E = ref(_, _) ; E = rref(_, _) ) -> ccl_mf_text(E, A), W = ['''', N, ''' declared as array of references of type ''', A, '''']
+    ;   ccl_lang(c), ccl_mf_incomplete(E) -> ccl_mf_text(E, A), W = ['array has incomplete element type ''', A, ''''] ), !.
+ccl_mf_void(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [void])), _, fail).
+%% ... a member's bound of no constant (1.6.90): it does not fold and it names an object that the reader types as no const one, or a call,
+%% outside sizeof and alignof; a name that the reader cannot type is taken
+ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ccl_mf_runtime(B), !.
+ccl_mf_runtime(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(Q, _)), _, fail), \+ ( is_list(Q), memberchk(const, Q) ).
+ccl_mf_runtime(call(_, _)) :- !.
+ccl_mf_runtime(X) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, '_Alignof']), X =.. [_|As], member(A, As), ccl_mf_runtime(A), !.
+ccl_mf_incomplete(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none], memberchk(K, [struct, union]),
+    atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail).
+ccl_mf_text(T, A) :- ( catch(ir_type_aka(T, A0), _, fail), atom(A0) -> A = A0 ; catch(ck_c_type_text(T, A0), _, fail) -> A = A0 ; A = T ).
 %% C++ members: an access label; a friend or using declaration (skipped to
 %% its `;'); a member template; a constructor (the class's own name, then `('),
 %% with its initializers; a destructor; a method -- a function declarator with

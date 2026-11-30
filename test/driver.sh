@@ -13,6 +13,60 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A RECORD'S MEMBER'S FAULTS AT ITS OWN LINE -- A MEMBER OF VOID, OF AN ARRAY OF VOID OR OF A NEGATIVE SIZE, OF A FUNCTION, OF AN INCOMPLETE
+# RECORD, OF AN ABSTRACT CLASS, A MUTABLE CONST ONE, AN ARRAY OF REFERENCES, A BIT-FIELD'S WIDTH AND TYPE, A FLEXIBLE ARRAY MEMBER
+# THAT ANOTHER FOLLOWS -- AND AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE, IN CLANG'S WORDS (1.6.90; ccl_member_faults/2,
+# ccl_mf_bits/4, cpp_incomplete_members_check/2, cpp_member_line/4, ck_vla_kind/3): each was taken or named at the record's line
+check "C: a record's member of void, of an array of void or of a negative size, of a function type and of an incomplete struct, its own record's among them, at the member's line in clang's words (1.6.90)" "$(for nb in 'a90_1:struct M {\n  int a;\n  void v[2];\n};\nint main(void) { return 0; }\n' 'a90_2:struct M {\n  int a;\n  int n[-1];\n};\nint main(void) { return 0; }\n' 'a90_3:struct I;\nstruct M {\n  int a;\n  struct I i;\n};\nint main(void) { return 0; }\n' 'a90_4:struct M {\n  int a;\n  void v;\n};\nint main(void) { return 0; }\n' 'a90_5:struct M {\n  int a;\n  int f(int);\n};\nint main(void) { return 0; }\n' 'a90_6:union U {\n  int a;\n  int n[-2];\n};\nint main(void) { return 0; }\n' 'a90_7:struct I;\nstruct M {\n  int a;\n  struct I arr[2];\n};\nint main(void) { return 0; }\n' 'a90_8:struct M {\n  int a;\n  struct M self;\n};\nint main(void) { return 0; }\n' 'a90_9:struct I;\nstruct M {\n  int a;\n  struct I\n    i;\n};\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x90.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "a90_1.c:3: error: array has incomplete element type 'void'
+a90_2.c:3: error: 'n' declared as an array with a negative size
+a90_3.c:4: error: field has incomplete type 'struct I'
+a90_4.c:3: error: field has incomplete type 'void'
+a90_5.c:3: error: field 'f' declared as a function
+a90_6.c:3: error: 'n' declared as an array with a negative size
+a90_7.c:4: error: array has incomplete element type 'struct I'
+a90_8.c:3: error: field has incomplete type 'struct M'
+a90_9.c:5: error: field has incomplete type 'struct I'"
+check "C: a bit-field's negative, zero and too wide widths and its type of no integer, and a flexible array member that another follows, at the member's line in clang's words, and the forms beside them that clang takes (1.6.90)" "$(for nb in 'b90_1:struct M {\n  int a;\n  int b : -1;\n};\nint main(void) { return 0; }\n' 'b90_2:struct M {\n  int a;\n  int b : 33;\n};\nint main(void) { return 0; }\n' 'b90_3:struct M {\n  int a;\n  float b : 3;\n};\nint main(void) { return 0; }\n' 'b90_4:struct M {\n  int a;\n  int b : 0;\n};\nint main(void) { return 0; }\n' 'b90_5:struct M {\n  int a;\n  int f[];\n  int z;\n};\nint main(void) { return 0; }\n' 'b90_6:struct M {\n  int a;\n  char c : 9;\n};\nint main(void) { return 0; }\n' 'b90_7:struct M {\n  int a;\n  int *p : 3;\n};\nint main(void) { return 0; }\n' 'b90_8:enum E { X = 1 };\nstruct M {\n  int a;\n  enum E e : 40;\n};\nint main(void) { return 0; }\n' 'b90_9:struct M {\n  int a;\n  _Bool b : 2;\n};\nint main(void) { return 0; }\n' 'b90_10:struct M {\n  int f[];\n};\nint main(void) { return 0; }\n' 'b90_11:struct F { int n; int f[]; };\nstruct M {\n  int a;\n  struct F f;\n  int z;\n};\nint main(void) { return 0; }\n' 'b90_12:struct M {\n  unsigned a : 3, : 0, b : 5;\n  int c : 1;\n  struct In { int f[2]; int g[]; } *p;\n  char t[];\n};\nunion U { int x : 4; char y; };\nenum E2 { Q = 2 };\nstruct N2 { enum E2 e : 2; _Bool ok : 1; long long w : 64; };\nint main(void) { struct M m; struct N2 n; n.e = Q; m.a = 2; return m.a + n.e - 4; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x90.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "b90_1.c:3: error: bit-field 'b' has negative width (-1)
+b90_2.c:3: error: width of bit-field 'b' (33 bits) exceeds the width of its type (32 bits)
+b90_3.c:3: error: bit-field 'b' has non-integral type 'float'
+b90_4.c:3: error: named bit-field 'b' has zero width
+b90_5.c:3: error: flexible array member 'f' with type 'int[]' is not at the end of struct
+b90_6.c:3: error: width of bit-field 'c' (9 bits) exceeds the width of its type (8 bits)
+b90_7.c:3: error: bit-field 'p' has non-integral type 'int *'
+b90_8.c:4: error: width of bit-field 'e' (40 bits) exceeds the width of its type (32 bits)
+b90_9.c:3: error: width of bit-field 'b' (2 bits) exceeds the width of its type (1 bit)
+b90_10.c: builds
+b90_11.c: builds
+b90_12.c: builds"
+check "C++: a member of an abstract class and of an incomplete class, a mutable const member, an array of references, of void and of a negative size, at the member's line in clang++'s words, and the forms beside them that clang++ takes (1.6.90)" "$(for nb in 'c90_1:struct A { virtual void f() = 0; };\nstruct M {\n  int a;\n  A x;\n};\nint main() { return 0; }\n' 'c90_2:struct M {\n  int a;\n  mutable const int c;\n};\nint main() { return 0; }\n' 'c90_3:struct M {\n  int a;\n  int n[-1];\n};\nint main() { return 0; }\n' 'c90_4:struct I;\nstruct M {\n  int a;\n  I i;\n};\nint main() { return 0; }\n' 'c90_5:struct M {\n  int a;\n  void v;\n};\nint main() { return 0; }\n' 'c90_6:struct M {\n  int a;\n  int &r[2];\n};\nint main() { return 0; }\n' 'c90_7:struct M {\n  struct In { int x; };\n  In in;\n  int a;\n};\ntemplate <class T> struct V { T t; V *next; };\nstruct I;\nstruct K { I *p; static I s; V<int> v; M m[2]; };\nstruct I { int z; };\nstruct Q { I i; };\nint main() { K k; Q q; q.i.z = 1; k.v.t = 2; return q.i.z + k.v.t - 3; }\n' 'c90_8:struct I;\nstruct M {\n  int a;\n  I arr[2];\n};\nint main() { return 0; }\n' 'c90_9:struct I;\nstruct M {\n  int a;\n  static I s;\n  mutable int k;\n  int &r;\n};\nint main() { return 0; }\n' 'c90_10:class I;\nclass M {\npublic:\n  int a;\n  I i;\n};\nint main() { return 0; }\n' 'c90_11:struct B { int b; };\nstruct I;\nstruct M : B {\n  int a;\n  I i;\n};\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x90.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "c90_1.cpp:4: error: field type 'A' is an abstract class
+c90_2.cpp:3: error: 'mutable' and 'const' cannot be mixed
+c90_3.cpp:3: error: 'n' declared as an array with a negative size
+c90_4.cpp:4: error: field has incomplete type 'I'
+c90_5.cpp:3: error: field has incomplete type 'void'
+c90_6.cpp:3: error: 'r' declared as array of references of type 'int &'
+c90_7.cpp: builds
+c90_8.cpp:4: error: field has incomplete type 'I'
+c90_9.cpp: builds
+c90_10.cpp:5: error: field has incomplete type 'I'
+c90_11.cpp:5: error: field has incomplete type 'I'"
+check "C: an array of no constant bound at file scope, a pointer to one there, a block's static and extern one, a record's member of one and an initialized one, in clang's words, and the forms beside them that clang folds (1.6.90)" "$(for nb in 'd90_1:int n = 3;\nint a[n];\nint main(void) { return 0; }\n' 'd90_2:int f(void);\nint a[f()];\nint main(void) { return 0; }\n' 'd90_3:int main(int argc, char **argv) {\n  static int a[argc];\n  return a[0];\n}\n' 'd90_4:int main(int argc, char **argv) {\n  struct S { int k; int a[argc]; } s;\n  return s.k;\n}\n' 'd90_5:int main(int argc, char **argv) {\n  extern int a[argc];\n  return 0;\n}\n' 'd90_6:int n = 4;\ntypedef int T[n];\nint main(void) { return 0; }\n' 'd90_7:int z[__builtin_clz(0u) + 1];\nint main(void) { return 0; }\n' 'd90_8:int n = 3;\nint (*p)[n];\nint main(void) { return 0; }\n' 'd90_9:int n = 3;\nstatic int a[n];\nint main(void) { return 0; }\n' 'd90_10:int main(int argc, char **argv) {\n  int a[argc] = {0};\n  return a[0];\n}\n' 'd90_11:const int k = 3;\nint a[k];\nint main(void) { return 0; }\n' 'd90_12:int main(int argc, char **argv) {\n  int a[argc];\n  a[0] = 1;\n  return a[0] - 1;\n}\n' 'd90_13:int main(void) {\n  const int k = 3;\n  static int a[k];\n  return a[0];\n}\n' 'd90_14:int x;\nint a[sizeof(x) + sizeof(int[2])];\nenum { K = 4 };\nint b[K * 2];\nint c[(int)(2.5 * 2)];\nint main(void) { return sizeof a + sizeof b + sizeof c > 0 ? 0 : 1; }\n' 'd90_15:struct S { int n; };\nint main(int argc, char **argv) {\n  int k = argc;\n  struct T { int a[sizeof(k)]; } t;\n  return t.a[0] * 0;\n}\n' 'd90_16:int main(void) {\n  const int k = 3;\n  struct T { int a[k]; } t;\n  t.a[0] = 0;\n  return t.a[0];\n}\n' 'd90_17:const double k = 1.5;\nint a[(int)(k * 2)];\nint main(void) { return (int)sizeof a / 4 - 3; }\n' 'd90_18:const double k = 1.5;\nint g;\nint a[(int)(k * 2) + sizeof(g)];\nint main(void) { return (int)sizeof a / 4 - 7; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x90.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "d90_1.c:2: error: variable length array declaration not allowed at file scope
+d90_2.c:2: error: variable length array declaration not allowed at file scope
+d90_3.c:2: error: variable length array declaration cannot have 'static' storage duration
+d90_4.c:2: error: fields must have a constant size: 'variable length array in structure' extension will never be supported
+d90_5.c:2: error: variable length array declaration cannot have 'extern' linkage
+d90_6.c:2: error: variable length array declaration not allowed at file scope
+d90_7.c:1: error: variable length array declaration not allowed at file scope
+d90_8.c:2: error: variably modified type declaration not allowed at file scope
+d90_9.c:2: error: variable length array declaration not allowed at file scope
+d90_10.c:2: error: variable-sized object may not be initialized
+d90_11.c: builds
+d90_12.c: builds
+d90_13.c: builds
+d90_14.c: builds
+d90_15.c: builds
+d90_16.c: builds
+d90_17.c: builds
+d90_18.c: builds"
 # AN ELSE'S, A POSTFIX STEP'S AND AN ASSIGNMENT'S STOPS, AN #IF'S AND AN #ELIF'S NUMBERS WHERE THE RUN READS THEM,
 # THE BIT COUNTS OVER THEIR PARAMETER'S TYPE AND THEIR OPERANDS' WORDS, AN ELABORATED NAME WITH A SCOPE, C++17'S PARENTHESIZED
 # AGGREGATE AND A REFERENCE MEMBER BOUND TO A TEMPORARY, IN CLANG'S WORDS (1.6.89; dr_syn_postfix/2, pp_cond_nums/2,

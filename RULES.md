@@ -3372,6 +3372,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   an anonymous member's members, at any depth, are the record's, so `struct S { int a; union { int a; }; };` is clang's
   `member of anonymous union redeclares 'a'` (the innermost's key) at its line, where it was taken; a later member of
   the record's own of an anonymous member's name is `duplicate member 'a'`; a named member's members are its own.
+- A RECORD'S MEMBER'S FAULTS AT ITS OWN LINE (1.6.90; C17 6.7.2.1/3-/5, /18, 6.7.6.2/1-/2, [class.mem]/7, [class.bit]/1,
+  [dcl.array]/1, [dcl.stc]/10; reader 246; `ccl_member_faults/2`, `ccl_mf_fault/4`, `ccl_mf_bits/4`,
+  `ccl_member_line/3`): the reader asks each data member of the program's record where it reads it, its tokens at hand,
+  and refuses in clang's words at the line of the member's name: a member of void, `field has incomplete type 'void'`;
+  an array of void, `array has incomplete element type 'void'`; an array of a negative constant size, `'n' declared as
+  an array with a negative size`; C's member of a function type, `field 'f' declared as a function`; C's member of a
+  struct or union that no definition has completed there, its own record's among them, `field has incomplete type
+  'struct I'` (an array of one, `array has incomplete element type`); C's member array of a bound of no constant,
+  `fields must have a constant size: 'variable length array in structure' extension will never be supported`; C++'s
+  array of references, `'r' declared as array of references of type 'int &'`; C++'s `mutable` const member, `'mutable'
+  and 'const' cannot be mixed`, at the declaration's line; a bit-field of no integer type, `bit-field 'b' has
+  non-integral type 'float'`, of a negative width, `bit-field 'b' has negative width (-1)`, a named one of zero width,
+  `named bit-field 'b' has zero width`, and in C one wider than its type, `width of bit-field 'b' (33 bits) exceeds the
+  width of its type (32 bits)` (`1 bit` for a bool; C++ takes it); and in C a flexible array member that another member
+  follows, `flexible array member 'f' with type 'int[]' is not at the end of struct`, at its line when the next member
+  is read (`'$ccl_fam'`, kept per record, a nested record's apart). An unnamed member, `int : 0`, a template's dependent
+  type and a library header's read are asked nothing, and a `[[no_unique_address]]` member, whose mark stands in a
+  bit-field's slot, nothing of a width. Six were named at the record's first line (the check's `ck_neg_arrays/1` and
+  `ck_void_fault_item/3`, the desugaring's `cpp_member_spec_fault/6`), the rest taken. AND IN C++ A MEMBER OF A CLASS
+  NOT COMPLETE THERE AND OF AN ABSTRACT CLASS (`cpp_incomplete_members_check/2`, `cpp_abstract_members_check/2`,
+  `cpp_member_line/4`): the reader notes each data member of the program's C++ records with its line (`'$ccl_mlines'`,
+  `ccl_mlines_note/2`), which the desugaring reads in the same process, as cicilang++ keeps no store; a member of a
+  class that the program declares and has not defined there, its own record's among them (`ir_cpp_incomplete_name/1`),
+  is `field has incomplete type 'I'` at its line, an array of one too, a static member and a class that the record nests
+  none -- it was taken --; and `field type 'A' is an abstract class` is said at the member's line, where it was the
+  record's. `memberkept.c`, `memberkept.cpp`.
 - A RECORD'S OR AN ENUMERATION'S DEFINITION THAT NO `;` ENDS IS REFUSED (1.6.87; C17 6.7/1, [dcl.dcl]/1, clang's
   `Parser::isValidAfterTypeSpecifier`; reader 243; `ccl_after_def/4` in `ccl_specs//8`): a basic type's word after its
   `}`, or a qualifier's, a storage class's or a function specifier's word and then one, is the next declaration's --
@@ -15036,6 +15062,17 @@ in the first topic (The ccllib gate).
   with array type needs an explicit size or an initializer` -- `not lowered yet: expr(none)`; a file's `int z[];` is a
   tentative definition and a block's `extern int w[];` a declaration, which clang takes. AND A BIT-FIELD'S ADDRESS
   (`dr_value_text/2`): `&b.f` is `address of bit-field requested`, where it was `not lowered yet: address_of_bitfield`.
+  AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE (1.6.90; C17 6.7.6.2/2, 6.7.9/3; lowering 255; `ck_vla_kind/3`,
+  `ck_vla_bound/2`, `ck_runtime_term/2` in `ck_decl_fault/3`): a file's object or typedef of an array whose bound is no
+  constant, `variable length array declaration not allowed at file scope`, and a pointer to one or another type that one
+  modifies, `variably modified type declaration not allowed at file scope`; a block's static and extern one, `variable
+  length array declaration cannot have 'static' storage duration` and `cannot have 'extern' linkage`; a block's one with
+  an initializer, `variable-sized object may not be initialized`, where it was `not lowered yet: vla_initialized(a)`. A
+  bound is no constant where it does not fold and it reads the run time: a name of no constant -- not an enumerator, nor
+  a named constant, nor a const local of the function, which clang folds as GCC does (`ck_const_locals/2`), nor a const
+  floating object of the file's, which clang folds as GNU's extension (`int a[(int)(k * 2)];` over `const double k =
+  1.5;`, found by the probes run again before the step's chain) -- or a call, `__builtin_clz(0u) + 1` among them,
+  outside sizeof and alignof. Each was taken, a file's array laid at some size. C's alone.
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -15549,15 +15586,16 @@ in the first topic (The ccllib gate).
   `constthis_member.cpp`, `constthis_tmpl.cpp`, `constthis_tmpllocal.cpp`, `constthis_tmplmember.cpp`,
   `constthis_pair.cpp`; `constkept.cpp` keeps the const overloads that such objects choose, in the program's code alone,
   as 1.6.51's mutable member); `variable type 'A' is an abstract class` at a variable's declaration, a file's or a
-  block's, `array of abstract class type 'A'` at an array's, `field type 'A' is an abstract class` at a record's line,
-  `allocating an object of abstract class type 'A'` for a temporary and a `new`; `cannot delete expression of type
-  'int'` of a scalar, an enumeration and a class with no conversion function; `ISO C++17 does not allow incrementing
-  expression of type bool [-Wincrement-bool]` and `cannot decrement expression of type bool`; `'auto' in return type
-  deduced as 'double' here but deduced as 'int' in earlier return statement` where a free function's later return
-  deduces another type than its first, each deduced as the first was. Until 1.6.76 the const object and the abstract
-  class were `not lowered yet: non_const_member_on_const(...)` and `pure_virtual(...)` at no line, the delete LLVM's
-  parser's error, and the bool's step and the second deduction built. `constthis_*.cpp`, `abstract_*.cpp`,
-  `delete_*.cpp`, `boolstep_*.cpp`, `autotwice_*.cpp`; `stmtkept.cpp` keeps the forms beside them. (1.6.76)
+  block's, `array of abstract class type 'A'` at an array's, `field type 'A' is an abstract class` at the member's line
+  (1.6.90; at the record's until then), `allocating an object of abstract class type 'A'` for a temporary and a `new`;
+  `cannot delete expression of type 'int'` of a scalar, an enumeration and a class with no conversion function; `ISO
+  C++17 does not allow incrementing expression of type bool [-Wincrement-bool]` and `cannot decrement expression of type
+  bool`; `'auto' in return type deduced as 'double' here but deduced as 'int' in earlier return statement` where a free
+  function's later return deduces another type than its first, each deduced as the first was. Until 1.6.76 the const
+  object and the abstract class were `not lowered yet: non_const_member_on_const(...)` and `pure_virtual(...)` at no
+  line, the delete LLVM's parser's error, and the bool's step and the second deduction built. `constthis_*.cpp`,
+  `abstract_*.cpp`, `delete_*.cpp`, `boolstep_*.cpp`, `autotwice_*.cpp`; `stmtkept.cpp` keeps the forms beside them.
+  (1.6.76)
 - AN ABSTRACT CLASS'S TEST LETS A STATIC ASSERTION OUT (1.6.76, mended after its chain; [temp.inst]/3;
   `cpp_assert_through/1` in `cpp_abstract_var/2`): the test of a variable's, a member's and a parameter's class made the
   class's instance under a catch that failed at any error, so a library class's static assertion that fails as its
@@ -19156,13 +19194,11 @@ Declarations topic of the C++ reader).
   where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches --
   `goto in; while (c) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is walked since
   1.6.79, an if's branch's since 1.6.80).
-- A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): a record's member of an
-  abstract class type and of a negative size are named at the record's first line, a member's own line not kept (`struct
-  M {` then `A a;` on a later line). GNU's case range and the address of a label, found at 1.6.78 not read at all, are
-  read since 1.6.79.
-- DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): a `mutable const` member is
-  named at its class's line where it has no initializer, a member's own line not kept. (A for's condition variable is in
-  scope in its step since 1.6.79, of any type since 1.6.80.) A class template's instance whose own specifiers clang++
+- A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): GNU's case range and the
+  address of a label, found at 1.6.78 not read at all, are read since 1.6.79; a member's faults are said at its own line
+  since 1.6.90.
+- DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES (the lowering's topic and the Classes topic): (A for's condition variable is
+  in scope in its step since 1.6.79, of any type since 1.6.80.) A class template's instance whose own specifiers clang++
   refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is
   refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration was
   caught (found at 1.6.80). (An override over a template-id's base is asked since 1.6.88.)
@@ -19454,9 +19490,36 @@ Declarations topic of the C++ reader).
   `<cmath>` alone builds, where clang++ says `use of undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`;
   and to the safe part a place call over a conditional, `q = strchr(q ? q : g, 'y')`, is refused, `a borrow stored where
   it cannot be followed` (1.6.89's probe), where `ck_plain_value/3` asks a conditional's arms not; in C++ an elaborated
-  name with a scope keeps no tag in a builtin's words (1.6.89), `'n::S'` where clang++ keeps `'struct n::S'`; and a
-  file-scope array whose bound a bit count does not fold, `int z[__builtin_clz(0u) + 1];`, builds, where clang refuses
-  `variable length array declaration not allowed at file scope` (1.6.89).
+  name with a scope keeps no tag in a builtin's words (1.6.89), `'n::S'` where clang++ keeps `'struct n::S'`; and (since
+  1.6.90) a file-scope array whose bound a bit count does not fold is refused in clang's words.
+- A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 LEAVES (the C reader's topic and the Classes
+  topic): a C++ member of its own record's type, `struct M { M self; };`, ends in a stack overflow before the members'
+  checks run (`resource_error(stack)`), where clang++ says `field has incomplete type 'M'`; a bit-field of an unnamed
+  record's type is taken, where clang names the record by its place, `'struct (unnamed at b8.c:3:3)'`; a member's bound
+  of no constant is asked where the reader types its names, so a name that the read cannot type is taken; C++'s arrays
+  of no constant bound at file scope, as a static and as a member are not asked (clang++'s words are other); a member of
+  an incomplete class in a C++ record of a header read apart may be said at the record's line, the lines kept by name
+  and type alone.
+- WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; the lexers' topic, the C reader's, the
+  C++ reader's and the driver's): a character that no token takes or a literal left open, `int @x;`, `` int x = `1; ``,
+  `int x = 1 \ 2;`, `"abc;` and `'a;`, is `lexical error` where clang says `expected expression`, `expected identifier
+  or '('` or `expected ';' after top level declarator`, and `int x = sizeof(int) 1;` a syntax error where clang says the
+  last; `int x asm("y") = 5;` under -std=c17, where `asm` is no keyword, a syntax error where clang says `expected ';'
+  after top level declarator`; `a[0 = 1;` a syntax error at the statement's first line where clang says `expression is
+  not assignable` at its own; a literal operator template called with its arguments written, `operator""_t<(char)49,
+  (char)50>()`, a syntax error where clang++ builds it; a coroutine's promise type with no member, named by
+  `get_return_object` where clang++ names `initial_suspend`; in C++ a global array's items on a later line than its
+  brace, a class's value for an `int` said as an assignment, `assigning to 'int' from incompatible type 'P'`, at the
+  first line where clang++ says `no viable conversion from 'P' to 'int'` at the item's, an `int` for a pointer said at
+  the first line, and a class's item whose braces are elided, `P t[2] = { { gv }, gv };`, refused `no viable overloaded
+  '='` where clang++ builds it; and a builtin's operand of a class written `struct S` named `'S'`, where clang++ keeps
+  `'struct S'`. And what the broken copies of 1.6.89 and 1.6.90 showed beside them (1.6.90): in C an enumerator's value
+  that does not fold is `syntax error: could not read this item` -- a `g` form's signed operand and `popcount` of a
+  pointer, where clang names the operand, and `(int)kd` over a `const double kd`, which clang folds --; a C global's
+  initializer that names a const floating object is `not lowered yet`; a C++ reference member bound to `{{7}}`, `({7})`
+  or `{{1.5}}` is `not lowered yet`, and one bound to `int{7}` or `(int{7})` builds; a C++ record defined in an object's
+  or a typedef's declaration is not asked for its members; and a static local's bound that a const local and a bit count
+  make is refused as of no constant bound, where clang folds it.
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
@@ -19478,9 +19541,8 @@ Declarations topic of the C++ reader).
   else's statement with no `;`, two names or a name and a literal side by side on one line, a C++ braced list's fault, a
   value's end at file scope before a `)` (a do's `while` and a declaration's lost name since 1.6.88) -- is still `syntax
   error: could not read this item`; C++'s braces after a name are taken for a list's, so a stop in a function's body
-  after `-> T` is not said; a struct member's array of void is named at the struct's line, a member's own line not kept;
-  and clang's warnings that this compiler makes errors stay errors: an initializer-string for a char array too long,
-  `char c[2] = "abc";`, besides C's excess elements.
+  after `-> T` is not said; and clang's warnings that this compiler makes errors stay errors: an initializer-string for
+  a char array too long, `char c[2] = "abc";`, besides C's excess elements.
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.

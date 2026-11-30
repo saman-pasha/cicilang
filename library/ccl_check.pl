@@ -178,6 +178,10 @@ ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
+ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- ccl_lang(c), once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- ccl_lang(c), once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, vla_storage(Sto)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
+    D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
     member(var(N, T, I), Vs), atom(N), I == none, compound(T), T = arr(B, _), B == none.
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
@@ -192,6 +196,23 @@ ck_decl_fail(fn_array(N, A)) :- ck_fail(fn_array(A), N, N).
 ck_decl_fail(fn_ret_array(A)) :- ck_fail(fn_ret_array, A, A).
 ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> true ; A = void ), nb_setval('$ck_void_elem', A), ck_fail(void_array, void, void).
 ck_decl_fail(unsized_local(N)) :- ck_fail(unsized_local, N, N).
+ck_decl_fail(vla_file(K)) :- ck_fail(vla_file(K), K, K).
+ck_decl_fail(vla_storage(Sto)) :- ck_fail(vla_storage(Sto), Sto, Sto).
+%% AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE (1.6.90; C17 6.7.6.2/2): a file's object or typedef, `variable length array
+%% declaration not allowed at file scope' (K = vla), a pointer to one or another type that one modifies, `variably modified type
+%% declaration not allowed at file scope' (K = vm); a block's static or extern one, by its storage. A bound is no constant where
+%% it does not fold and it reads the run time: a name of no constant -- not an enumerator, nor a const local of the function
+%% (Cs), which clang folds as GCC does, nor a const floating object of the file's (fconst, 1.6.90 after its chain), which clang folds as
+%% GNU's extension -- or a call, outside sizeof and alignof (ck_vla_bound/2). Each was taken
+ck_vla_kind(arr(B, _), Cs, vla) :- ck_vla_bound(B, Cs), !.
+ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(X, _, _) ), ck_vla_inner(X, Cs), !.
+ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E, Cs) ).
+ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
+ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ck_runtime_term(B, Cs), !.
+ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ( nb_current('$ccl_consts', K), memberchk(N-fconst(_), K) ).
+ck_runtime_term(call(_, _), _) :- !.
+ck_runtime_term(X, Cs) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, '_Alignof']), X =.. [_|As], member(A, As), ck_runtime_term(A, Cs), !.
+ck_const_locals(Body, Cs) :- findall(N, ( ck_sub_term(D, Body), compound(D), D = declaration(_, _, base(Q, _), Vs), is_list(Q), memberchk(const, Q), member(var(N, _, _), Vs), atom(N) ), Cs).
 %% AN ARRAY OF VOID AND A BLOCK'S ARRAY OF NO SIZE (1.6.86; C17 6.7.6.2/1, 6.7/7, [dcl.array]/1, [dcl.init]/12): `void a[3];', a
 %% typedef's, a parameter's, a record member's and a pointer to one, clang's `array has incomplete element type 'void'' -- the
 %% lowering's alloca of `[3 x void]' met LLVM's parser --, and a block's `int z[];' with no initializer, `definition of variable
