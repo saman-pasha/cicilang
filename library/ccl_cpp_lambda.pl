@@ -231,10 +231,11 @@ cpp_note_closure_this(Name, C) :- nb_getval('$cpp_closure_this', L), nb_setval('
 %% function, or a lambda made in one, `[this]' and `[*this]' are `'this' cannot be captured in this context', and a default
 %% capture captures no `this', so the body's member is `invalid use of member 'm' in static member function'. Each built, the
 %% static one's `this' a null pointer. The function is the walk's: an outer lambda's result is deduced in the enclosing class's
-%% context, its call operator's signature the walk's
+%% context, its call operator's signature the walk's. A LAMBDA IN AN UNEVALUATED OPERAND IS NO EXCEPTION (1.6.70): C++20's
+%% `sizeof([this] { return m; })' in a lambda that captured nothing is clang++'s words as well, where it built
 cpp_lambda_this_held(_, no, no) :- !.
 cpp_lambda_this_held(Caps, This0, This) :-
-    (   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_fsig_now(F), cpp_lambda_this_kind(F, K)
+    (   nb_getval('$cpp_in_lib', no), cpp_fsig_now(F), cpp_lambda_this_kind(F, K)   % in an unevaluated operand too (1.6.70): C++20's `sizeof([this] { ... })'
     ->  (   K == member -> cpp_refuse_prog(this_not_captured)
         ;   ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ) -> cpp_refuse_prog(this_cannot_capture)
         ;   This = no )

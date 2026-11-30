@@ -76,7 +76,14 @@ ccl_fmt_nth(0, [X|_], X) :- !.
 ccl_fmt_nth(N, [_|T], X) :- N > 0, N1 is N - 1, ccl_fmt_nth(N1, T, X).
 
 %% one argument -> its conversion (codes) and the C arguments it needs
-ccl_fmt_conv(E, C, Args) :- ccl_type_of(E, T), ( T == unknown -> ccl_macro_error(cannot_format(E)) ; ccl_fmt_conv_t(E, T, C, Args) ).
+ccl_fmt_conv(E, C, Args) :- ccl_type_of(E, T), ( T == unknown -> ccl_fmt_unknown(E) ; ccl_fmt_conv_t(E, T, C, Args) ).
+%% AN ARGUMENT THAT NAMES WHAT NOTHING DECLARES YET, IN C++ (1.6.70; [basic.lookup.unqual]/4): a value or a call of a name that
+%% no declaration in scope, enumerator, member of the class or type names, outside a template's body, is clang++'s `use of
+%% undeclared identifier 'later'' at its line -- the macro asks its type before the file's end, where a later declaration
+%% of the name is read; in C a library function that nothing declares has clang's words of its own, and the macro's stay
+ccl_fmt_unknown(E) :- ccl_lang(cpp), ( E = id(N) ; E = call(id(N), _) ), atom(N), \+ sub_atom(N, 0, _, _, '__builtin'), \+ ccl_use_in_tmpl, \+ ccl_use_known(N), !,
+    ccl_here(F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), throw(error(refusal(M, here(F, L)), _)).
+ccl_fmt_unknown(E) :- ccl_macro_error(cannot_format(E)).
 ccl_fmt_conv_t(E, T, "%s", [E]) :- ccl_fmt_string(T), !.
 ccl_fmt_conv_t(E, T, "%c", [E]) :- ccl_resolve_type(T, base(_, [char])), !.
 ccl_fmt_conv_t(E, T, "%g", [E]) :- ccl_is_float(T), !.

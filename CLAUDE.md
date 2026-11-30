@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.69 the versions are: the module 1.6.69 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 228 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 235 (`ccl_lowering_version/1`,
+At 1.6.70 the versions are: the module 1.6.70 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 229 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 236 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -835,7 +835,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             lambdas --, tmplconst_*.cpp, a template instance's write of a const and of a read-only
                             place, convrank_*.cpp, two conversions of one rank after a class's conversion function, and
                             arrmember_default.cpp, the default construction of a class whose array member's class has no
-                            default constructor, each refused in clang++'s words to the end of its line (1.6.69)
+                            default constructor, each refused in clang++'s words to the end of its line (1.6.69);
+                            usebefore_*.cpp, a name that a body uses before any declaration of it -- a call, a value, an
+                            address, an enumerator and a class's name, in a free function, a global's and a static
+                            member's initializer, a default argument, a default member initializer, a constructor's
+                            initializer, a lambda, an out-of-class member, a namespace's function, a template's call of
+                            literal arguments, a member function after a member template and a format macro's argument
+                            --, and lamthis_uneval20.cpp, a lambda that captures this in an unevaluated operand, each
+                            refused in clang++'s words to the end of its line (1.6.70)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -949,7 +956,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             braceelide.cpp, brace elision into a member of a plain struct and of an aggregate class,
                             rankconvkept.cpp, what the rule of a class's conversion beside two of one rank keeps,
                             stdexceptsizes.cpp, libc++'s exception classes named by sizeof, alignof and an array member
-                            alone, and arraymembers.cpp, array members of classes with no default constructor (1.6.69)
+                            alone, and arraymembers.cpp, array members of classes with no default constructor (1.6.69);
+                            usekept.cpp, the names that C++ takes before a later declaration of the name,
+                            lambdauneval20.cpp, lambdas in unevaluated operands of a member function, elidemembers.cpp,
+                            the elided braces of a base, a nested member, an argument, a new-expression and a default
+                            member initializer, and stdexceptarrays.cpp, sizeof and alignof of arrays of libc++'s
+                            exception classes (1.6.70)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

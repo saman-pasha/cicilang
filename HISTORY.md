@@ -386,6 +386,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.67 | A C++ block's typedef and alias by their names, an inner block's typedef of the name, a pointer for a floating place, an aggregate's item, an object's call, a site's words in a template's instance | a block's typedef and alias of the program's are the unit's typedefs under names of their own and the words spell them as written, with their aka; an inner block's typedef of the name hides the outer one; a typedef of void and of an incomplete type is its name, in C and in C++; a block's typedef whose target holds a template's instance or a library's class is substituted still; a pointer, an array or a function for a floating place, an aggregate's item of a pointer for a scalar member and the reverse, and a local object's call that no operator() takes are clang++'s refusals; a site's words in a template's instance are the body's, at its line; the loops' words to the end of their lines (lowering 233) |
 | 1.6.68 | libc++'s exception classes laid whole, C++'s built-in operators over a pointer, a written (void *)0, a surrogate call, an alias of an instance, a block's typedef of an unknown name, an object's name in a template's argument | a lazy class's member of a header's class loads that class, so std::runtime_error is laid whole; C++'s operators over a pointer refuse the pairs that C++ refuses, over the program's own types; NULL is __null and a written (void *)0 no null pointer constant; a surrogate call; an alias of an instance is the instance; a block's typedef of an unknown name and of a declared class, and B<x *> over an object, in clang++'s words; a qualified call of a C function leaves a block's object of its name (reader 228, lowering 234) |
 | 1.6.69 | C++'s operators over a pointer whose operand is a call, a conditional, an operator or a namespace's name, the steps of a pointer to void or to a function, and a lambda that captures this where there is none | a call's, a conditional's, an operator's and a namespace's operand asked by C++'s operators over a pointer, a file's and a namespace's auto of a name, a typedef's aka; ++, --, += and -= of a pointer to void or to a function; a lambda made in another lambda asked for its this, and [this], [*this] and a default capture where there is none, in a member function and in a static one, in clang++'s words (lowering 235) |
+| 1.6.70 | a C++ name used before any declaration of it, a format macro's argument that nothing declares yet, and a lambda that captures this in an unevaluated operand | C++'s program file watched as C's: a call, a value, an address, an enumerator and a class's name before a later declaration, in clang++'s words; a class's members in its complete class, a class's and a typedef's name, an init-capture and a template's dependent call known; the format macro's argument in clang++'s words; sizeof([this] { ... }) refused; the fixtures that 1.6.69's copies OA34 and NB2 asked for (reader 229, lowering 236) |
 
 ## M5 — the C++ mode
 
@@ -29122,3 +29123,85 @@ toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
   the fixtures).
 
 The module 1.6.69, the reader 228 and the lowering 235.
+
+## 1.6.70 — a C++ name used before any declaration of it, a format macro's argument that nothing declares yet, a lambda that captures `this` in an unevaluated operand, and the fixtures that 1.6.69's three uncaught copies asked for
+
+**1.6.70: at the user's word "Do all not done and Next": Not done's record of a name used before its declaration
+(1.1.2), whose C++ part is done now, and 1.6.69's 43 broken copies, three of which no test caught -- one a wrong test,
+two rules that no fixture reached. 70 probes, each against clang++ 23: 37 of them differ over 1.6.69's tree, and 63 are
+theirs over this one; of the other seven, six are forms of Not done's records and one is refused by the safe part's own
+rule. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did (below).**
+
+1. A C++ NAME USED BEFORE ANY DECLARATION OF IT ([basic.lookup.general]/1, [basic.lookup.unqual]/4; `ccl_uses_open/1`,
+   `ccl_primary_//3`, `ccl_uses_words/3`): the program's file read as C++ is watched as C's has been since 1.1.2, and a
+   C++ bare name's use is noted as C's is. A call, a value, an address, an enumerator and a class's name that a free
+   function's body, a global's or a static member's initializer, a default argument, a default member initializer, a
+   constructor's initializer, a lambda's body, an out-of-class member's body, a namespace's function or a `sizeof` names
+   before a later declaration of it at file scope or in a namespace built, the later function called; each is clang++'s
+   `use of undeclared identifier 'later'` at the use's line now. A C++ call takes the second words at every level, as
+   clang++ says it.
+2. WHAT C++ KNOWS BEFORE THE NAME'S LATER DECLARATION (`ccl_use_known/1`, `ccl_use_pend/1` in `ccl_lambda_cap//1`): a
+   member of the class whose body is read, in its complete class -- an out-of-class member's body and a nested class's
+   among them --, a class's, a typedef's and an alias's name, and an init-capture's name in its lambda; a structured
+   binding's, a catch's, a range-for's and a parameter's names were C++'s scope already. The C++ gate found the class's
+   name: `cachenames.cpp`'s `names{k}` before `namespace n { int names = 5; }` was refused, the struct `names` no known
+   name; and a probe found the init-capture, `[later = v] { return later; }` before a later `later`.
+3. A TEMPLATE'S BODY ([temp.res.general]/6, [temp.dep.candidate]; `ccl_use_tmpl/1`, `ccl_use_in_tmpl/0`,
+   `ccl_use_lit_arg/1`): it notes a call whose arguments are all literals, `later(1)` and `later()`, which no argument
+   makes dependent, and no value; a call of any other argument waits for the instance, so `later(t)` over a later
+   `later(Q)` that the instance's argument finds is taken. The template's clause and a member template's set the flag
+   and give it back, so a member function after a member template is watched (the broken copy PA14 below). The first
+   form of the patch failed its clause after its cut where an argument was no literal, and the read of the template gave
+   up.
+4. A FORMAT MACRO'S ARGUMENT THAT NOTHING DECLARES YET, IN C++ (`ccl_fmt_unknown/1`): a value or a call of a name that
+   no declaration in scope, enumerator, member of the class or type names, outside a template's body, is clang++'s `use
+   of undeclared identifier 'later'`, where the macro said `macro: cannot_format(call(id(later),[int(1)]))` -- a later
+   function's call, a later global and a name that nothing declares. In C the macro's words stay: clang names a library
+   function that nothing declares with words of its own.
+5. A LAMBDA THAT CAPTURES `this` IN AN UNEVALUATED OPERAND (`cpp_lambda_this_held/3`): 1.6.69's broken copy OA26 took
+   away the test `\+ nb_current('$cpp_uneval', yes)`, and no fixture caught it; a probe found the test wrong. C++20's
+   `sizeof([this] { return m; })` in a lambda that captured nothing built, where clang++ says `'this' cannot be
+   implicitly captured in this context`; it is refused now. `sizeof([this] { ... })`, `sizeof([=] { ... })` and
+   `decltype([] { ... })` in a member function build as before (`lambdauneval20.cpp`). Lowering 236.
+6. THE FIXTURES THAT 1.6.69'S TWO OTHER UNCAUGHT COPIES ASKED FOR: OA34 took away the aggregate class's clause of brace
+   elision (`cpp_agg_inits/6`), and a default member initializer's elided braces, `struct M { O m = { 4, nullptr, 5 };
+   };`, assigned the first item to the member record (`no owner behind: 'this->m.a'`) -- `elidemembers.cpp` holds it
+   beside a base's, a nested member's, an argument's and a new-expression's; NB2 took away the array's clause of a
+   header's class (`cpp_member_class_name/2`), and `sizeof(std::overflow_error[3])` was `not lowered yet:
+   sizeof_type(arr(...))` -- `stdexceptarrays.cpp` holds it.
+
+THE FIXTURES. In `test/cpp/`, 29 refusals `usebefore_*.cpp`, the C++ gate's loop of 1.6.70, and `lamthis_uneval20.cpp`,
+a loop of its own at `-std=c++20`; in `test/cpp/run/`, `usekept.cpp` (the names that C++ takes before a later
+declaration of the name: a local, a parameter, a binding, an init-capture, a catch's and a range-for's object, a
+lambda's parameter, a member and a member access, a friend found by its argument, a class's members in its complete
+class beside later globals of their names, an out-of-class member's and constructor's names, a namespace's names, a
+template's and a member template's dependent call, a class's name before a namespace's object of the name, and a format
+macro's arguments), `lambdauneval20.cpp`, `elidemembers.cpp` and `stdexceptarrays.cpp`. Over this tree each is clang++'s
+first error at its line, or its run's output.
+
+THE NETS. Over wt50 and a fresh HOME each: the flow gate GREEN (0 findings, 605 s), the reader 174 GREEN, the C++ gate
+1788 GREEN (1776 s), the driver 221 GREEN, the compile gate 490 GREEN, the library read 24 GREEN, the ccllib gate 625
+GREEN (36 programs in three runs, 189 refused, 21 alone, 1689 s). A first run of the reader, the C++ gate and the driver
+over the tree before points 2 to 6 was RED by one, `cachenames.cpp` (point 2).
+
+THE BROKEN COPIES. 1.6.69's 43 broken copies, which ran after its commit, each a copy of wt49 asked the loops of 1.6.68
+and 1.6.69, sixteen kept fixtures and C's `recelide.c`: 40 caught, 3 not -- OA26 (point 5), OA34 and NB2 (point 6),
+which this step's fixtures catch now. This step's 16 copies, PA0 to PA15, each a copy of wt50 with one edit undone or
+broken and asked the C++ gate's two loops of 1.6.70 and five kept fixtures (`usekept.cpp`, `cachenames.cpp`,
+`elidemembers.cpp`, `lambdauneval20.cpp`, `stdexceptarrays.cpp`), with OA34 and NB2 over wt50: 14 caught, 2 not -- PA0,
+the control, and PA10, the template clause's give-back of the flag, which no program reaches: each item of the file, a
+namespace's and a linkage block's among them, is read inside `\+ \+`, which undoes the flag (a member template's
+give-back, PA14, is caught). Three copies were caught only after a fixture was added for them: PA3, a later global of a
+member's name; PA10's probes, a template in a namespace and in a linkage block; PA14, a member function after a member
+template. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of
+0.271.
+
+- `library/ccl_syntax.pl` (`ccl_uses_open/1`, `ccl_use_value/4`, `ccl_use_call/4`, `ccl_use_known/1`, `ccl_use_tmpl/1`,
+  `ccl_use_in_tmpl/0`, `ccl_use_lit_arg/1`, `ccl_uses_words/3`, `ccl_primary_//3`, `ccl_lambda_cap//1`, the template
+  clauses of `ccl_external//3` and `ccl_member_decl//2`, the reader 229); `library/ccl_format.pl` (`ccl_fmt_conv/3`,
+  `ccl_fmt_unknown/1`); `library/ccl_cpp_lambda.pl` (`cpp_lambda_this_held/3`); `library/ccl_ir.pl` (the lowering 236);
+  the fixtures above; `test/cpp.sh` (the loops of 1.6.70); the module's version.
+- RULES.md (one rule added and five changed; in Not done two records changed), HISTORY.md, CLAUDE.md (the versions, the
+  fixtures).
+
+The module 1.6.70, the reader 229 and the lowering 236.

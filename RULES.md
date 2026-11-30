@@ -585,12 +585,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `test/cpp.sh` runs in this order: `test/cpp.pl` in one `--local` process; four checks of the command; every
   `test/cpp/run/*.cpp` as a pool job (836 at 0.221); `classes.cpp` and `templates.cpp` built and run; the refusals, each
   at the level its `test/cpp/NAME.flags` names, else C++17 (0.164). (0.105, 0.164)
-- THE REFUSALS' WORDS ARE HELD TO THE END OF THEIR LINE in the loops of 1.6.66, 1.6.67 and 1.6.68 (1.6.67;
-  `ccl_words_end`, a shell function of `test/cpp.sh`): a loop's words were found as a part of the output, so `no
-  matching conversion for static_cast from 'S' to 'M' (aka 'M')` passed the words `... to 'M'` -- 1.6.66's broken copy
-  LA25, which no test caught. The line that holds a refusal's first part ends where its words end; a mark `@@` in a pair
-  stands for the path that the command prints in a closure's `(lambda at ...)`, as the loops of 1.6.56 have it. The
-  loops before 1.6.66 hold a part still. (1.6.67, 1.6.68)
+- THE REFUSALS' WORDS ARE HELD TO THE END OF THEIR LINE in the loops of 1.6.66 to 1.6.70 (1.6.67; `ccl_words_end`, a
+  shell function of `test/cpp.sh`): a loop's words were found as a part of the output, so `no matching conversion for
+  static_cast from 'S' to 'M' (aka 'M')` passed the words `... to 'M'` -- 1.6.66's broken copy LA25, which no test
+  caught. The line that holds a refusal's first part ends where its words end; a mark `@@` in a pair stands for the path
+  that the command prints in a closure's `(lambda at ...)`, as the loops of 1.6.56 have it. The loops before 1.6.66 hold
+  a part still. (1.6.67, 1.6.68, 1.6.70)
 - `test/cpp.pl` runs 49 numbered checks, `c1` to `c49`, then reads Cicili's six C++ files whole (`test/cpp/objects.cpp`,
   `emit_report.cpp`, `specialise.cpp`, `syntax.cpp`, `torch.cpp`, `torch-fragment.cpp`). `c34` checks the Itanium
   mangler on nine symbols, with no class registered. `unit_at(Std, Name, U)` sets `'$ccl_std'` for one read: `c22` to
@@ -3066,14 +3066,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`test/c/run/ptrglobal.c`'s `n1 = { 2, &n0, ... }`). AN ENUMERATOR IS IN SCOPE JUST AFTER ITS OWN ENUMERATOR (C17
   6.2.1/7; 1.6.14, `ccl_enumerator//1` over `ccl_use_pend/1`): `enum e { A, B } v = B;`, in a block and at file scope,
   was refused, `use of undeclared identifier 'B'`, the enumerators declared at the declaration's end as its names are
-  (`test/c/run/voidvalues.c`; reader 208). A name that nothing declares is the lowering's, which knows the
-  builtins (the lowering's topic of a name that nothing declares). The notes are backtrackable, so a parse that fails
-  takes its notes with it, and an item's are kept at its end, since each item is read inside `\+ \+` (the item loop);
-  the loop of a C text's items, or of a header's, inside an item of the file keeps none. The three backtrackable globals
-  of the read hold compounds (the findings about the neighbours: cocolog answers an atomic value of a backtrackable
-  global as the global's own cell). A C text's names are no uses of the file, since a macro's text may define its
-  functions in any order, nor are the names of the member in an `offsetof` (`ccl_use_quiet/1`). A unit so refused is not
-  kept in the store, so the next build reads it again. C alone, and the program's file alone (Not done).
+  (`test/c/run/voidvalues.c`; reader 208). A name that nothing declares is the lowering's, which knows the builtins (the
+  lowering's topic of a name that nothing declares). The notes are backtrackable, so a parse that fails takes its notes
+  with it, and an item's are kept at its end, since each item is read inside `\+ \+` (the item loop); the loop of a C
+  text's items, or of a header's, inside an item of the file keeps none. The three backtrackable globals of the read
+  hold compounds (the findings about the neighbours: cocolog answers an atomic value of a backtrackable global as the
+  global's own cell). A C text's names are no uses of the file, since a macro's text may define its functions in any
+  order, nor are the names of the member in an `offsetof` (`ccl_use_quiet/1`). A unit so refused is not kept in the
+  store, so the next build reads it again. The program's file alone (Not done); C++ since 1.6.70 (below).
   `test/c/run/declorder.c` holds what C takes: a later global's name over a parameter, a local, a member, a designator,
   a label, a `:=` local and an `offsetof`'s member, recursion, a prototype before a mutual recursion, a block's own
   declaration of a function defined further down, and an instance's call by name before a later function of that name (a
@@ -3082,6 +3082,28 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `textorder.pl`, a macro's C text whose first function calls the second. The driver gate holds twenty forms at C17,
   among them a parameter's bound before the parameter, two at C23 and the store's round. Reader 201. (1.1.2, 1.6.9,
   1.6.14)
+- ... AND IN C++ (1.6.70; [basic.lookup.general]/1, [basic.lookup.unqual]/4, [class.mem.general]/7,
+  [temp.res.general]/6; `ccl_uses_open/1`, `ccl_use_known/1`, `ccl_use_tmpl/1`, `ccl_use_in_tmpl/0`,
+  `ccl_use_lit_arg/1`, `ccl_primary_//3`): the program's file read as C++ is watched as C's is, and a bare name that a
+  free function's body, a global's or a static member's initializer, a default argument, a default member initializer, a
+  constructor's initializer, a lambda's body, an out-of-class member's body, a namespace's function or `sizeof` names
+  before any declaration of it, where a later declaration at file scope or in a namespace names it, is clang++'s `use of
+  undeclared identifier 'later'` at the use's line -- a call, a value, an address, an enumerator, a class's name as a
+  value: each built, the later function called. A NAME IS KNOWN where C knows it, and where it is a member of the class
+  whose body is read, in its complete class (`'$ccl_cls_frame'`, an out-of-class member's and a nested class's body
+  among them), a class's, a typedef's or an alias's name (`cachenames.cpp`'s `names{k}` before a namespace's `int
+  names`), an init-capture's name in its lambda (`ccl_use_pend/1` in `ccl_lambda_cap//1`), and a structured binding's, a
+  catch's, a range-for's and a parameter's, which C++'s scope gives. A TEMPLATE'S BODY notes a call whose arguments are
+  all literals and no value, its dependent names looked up where it is made, so `later(t)` over a later `later(Q)` that
+  the instance's argument finds is taken; the flag of a template's body (`'$ccl_use_tmplf'`) is set by the template's
+  clause and a member template's, and given back after each, so a member function after a member template is watched. A
+  C++ call is said in the second words at every level, `use of undeclared identifier`, as clang++ says it
+  (`ccl_uses_words/3`). A FORMAT MACRO'S ARGUMENT that names a value or a call of a name that nothing declares yet,
+  outside a template's body, is clang++'s words too (`ccl_fmt_unknown/1`), where the macro said `macro:
+  cannot_format(call(id(later),[int(1)]))`; in C the macro's words stay, since clang names a library function that
+  nothing declares with words of its own. `test/cpp/usebefore_*.cpp`, the C++ gate's loop of 1.6.70, and
+  `test/cpp/run/usekept.cpp`, which holds the names that C++ takes before a later declaration of the name. Reader 229.
+  (1.6.70)
 ### C's language levels
 
 - C's level is its own global, `'$ccl_c_std'` (`ccl_c_std/1`, default 17), since 17 and 23 are both languages'. The
@@ -6372,8 +6394,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   laid the member nowhere (`ccl_members_layout_/8` skips one that has none): libc++'s `std::runtime_error` and
   `std::logic_error`, whose `__imp_` is a `std::__libcpp_refstring`, were 8 bytes where clang++ lays 16, and a local
   object of one overran its slot and died of SIGSEGV. A type that sizeof or alignof names loads its class too
-  (`cpp_load_type_class/1`): `sizeof(std::runtime_error)` was `not lowered yet`. `test/cpp/run/stdexceptobjs.cpp`.
-  Lowering 234. (1.6.68)
+  (`cpp_load_type_class/1`): `sizeof(std::runtime_error)` was `not lowered yet`. `test/cpp/run/stdexceptobjs.cpp`, and
+  `stdexceptarrays.cpp` (1.6.70): sizeof and alignof of an array of a header's class that nothing else names,
+  `sizeof(std::overflow_error[3])`, which was `not lowered yet: sizeof_type(arr(...))` where 1.6.69's broken copy NB2
+  took the array's clause away, and no fixture told. Lowering 234. (1.6.68, 1.6.70)
 - A nested class defined out of its class template is kept by the enclosing class's name (`cpp_mdef_item`'s class
   clause, key `nested(N)` in `cpp_member_shape`) and merged into the instance's forward declaration. Its out-of-class
   members are `in_nested(N, M)`, keyed `nested_member(N, K)`, merged once it is whole (`cpp_nested_defs`,
@@ -8836,8 +8860,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   lambda made in one, `[this]` and `[*this]` are `'this' cannot be captured in this context`, and a default capture
   captures no `this`, so its body's member is `invalid use of member 'm' in static member function`. Each built, the
   static one's `this` a null pointer. The function is the walk's: an outer lambda's result is deduced in the enclosing
-  class's context, under its call operator's signature. An unevaluated walk keeps the capture. `test/cpp/lamthis_*.cpp`,
-  `test/cpp/run/lambdathis.cpp`. (1.6.69)
+  class's context, under its call operator's signature. A LAMBDA IN AN UNEVALUATED OPERAND IS NO EXCEPTION (1.6.70):
+  C++20's `sizeof([this] { return m; })` in a lambda that captured nothing is clang++'s words too, where 1.6.69's walk
+  kept the capture and built it -- the test that 1.6.69's broken copy OA26 took away, which no fixture caught, was
+  wrong; a lambda in an unevaluated operand of a member function, `sizeof([this] { ... })`, `sizeof([=] { ... })` and
+  `decltype([] { ... })`, builds still. `test/cpp/lamthis_*.cpp`, `test/cpp/run/lambdathis.cpp` and `lambdauneval20.cpp`
+  (`-std=c++20`). Lowering 236. (1.6.69, 1.6.70)
 - A LAMBDA INSIDE A LAMBDA captures what the outer closure holds ([expr.prim.lambda.capture]/9; 0.117): a name is
   capturable when it is a local or, inside a closure's `operator()`, a capture of that closure
   (`cpp_capturable/3`, read as the body reads it, `this->a`, its type unreferenced), so `[a] { return [a] { return a +
@@ -13190,7 +13218,10 @@ in the first topic (The ccllib gate).
   (`cpp_init_convs/3`), takes an aggregate class's member record that a scalar begins by the items it needs
   (`cpp_agg_inits/6`), and counts a temporary's items after it (`cpp_tag_elided/2` in `cpp_tag_takes/2`): they were
   `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'` and `O{8, &g, 10}` a call of `O`.
-  `test/c/run/recelide.c`, `test/cpp/run/braceelide.cpp`. (1.6.69)
+  `test/c/run/recelide.c`, `test/cpp/run/braceelide.cpp`, and `elidemembers.cpp` (1.6.70): a base's, a nested member's,
+  an argument's, a new-expression's and a default member initializer's elided braces -- the last assigned its first item
+  to the member record where 1.6.69's broken copy OA34 took the aggregate class's clause away, and no fixture told.
+  (1.6.69, 1.6.70)
 - A struct with owners handed BY VALUE hands them to the callee's copy, as a copy does. They move at the call
   (`ck_args_/5`, `ck_param_by_value/2`). The by-value parameter owns them and must consume them (`ck_param_owners/2`).
   `move(E)` of such a struct moves its fields (`ck_expr(move)`, `ck_kind(move(E))`). `test/c/safe/by_value_move.c`,
@@ -18112,19 +18143,22 @@ Declarations topic of the C++ reader).
 - A NAME USED BEFORE ITS DECLARATION (1.1.2; the C reader's topic of the symbol table, the lowering's of a name that
   nothing declares): what is left. THE PROGRAM'S OWN HEADER is not checked: a function of it that calls one that the
   header defines further down builds, where clang refuses it -- the header is read raw and then preprocessed, alone or
-  in its includer's place (the topic of includes), and each read would need its own notes. IN C++ a use before the
-  declaration builds as it did in C: `return later(x);` before `int later(int)` runs, and so do an object's address, an
-  enumerator and a header included after the use, where clang++ says `use of undeclared identifier 'later'` -- C++'s
-  lookup has a member's body in its complete class, a template's dependent names looked up where it is made, and the
-  namespaces that a call's arguments bring, which the reader's scope does not hold (a name that nothing declares has
-  clang++'s words since 1.6.27). And a global macro's call before the program's own declaration of its name is the
-  macro's in C++ (1.6.9): `println("early")` in a function above `static void println(const char *s)` prints `early`,
-  and the program's `println` is called below it, where clang++ says `use of undeclared identifier 'println'`. A LIBRARY
-  FUNCTION THAT NOTHING DECLARES and that the driver's table does not hold has a call's words, where clang names its
-  library type and header (1.6.24 gives forty clang's words, and 1.6.30 a hundred and three more, `log` among them). A
-  LATER FUNCTION CALLED IN A FORMAT MACRO'S ARGUMENT, `println("{}", later(1))`, is refused in the macro's words,
-  `macro: cannot_format(call(id(later),[int(1)]))`: the macro asks the argument's type, which no declaration gives yet,
-  before the file's end. ONE refusal is given, the first, where clang gives each.
+  in its includer's place (the topic of includes), and each read would need its own notes. IN C++ (refused since 1.6.70,
+  the C reader's topic) A CALL THAT AN OVERLOAD DECLARED LATER FITS BETTER is that overload's: `int later(double)`, a
+  call `later(1)`, then `int later(int)` calls the second, where clang++ calls the one that the call sees -- a silent
+  wrong answer; A TEMPLATE'S CALL whose arguments mix a dependent one and a literal, `later(t, 1)`, that no argument's
+  namespace finds builds, where clang++ says at the instance `call to function 'later' that is neither visible in the
+  template definition nor found by argument-dependent lookup`, and a template's body notes no value, its non-dependent
+  names among them; and A GLOBAL MACRO'S CALL before the program's own declaration of its name is refused in clang++'s
+  first words alone, `use of undeclared identifier 'println'`, where clang++ adds its correction `; did you mean
+  'printf'?`. A FORMAT MACRO IN A TEMPLATE'S BODY over a dependent argument, `println("{}", t)`, is refused `macro:
+  cannot_format(id(t))`, where clang++ builds the call of a function template that takes it -- an older behaviour, found
+  at 1.6.70. A LIBRARY FUNCTION THAT NOTHING DECLARES and that the driver's table does not hold has a call's words,
+  where clang names its library type and header (1.6.24 gives forty clang's words, and 1.6.30 a hundred and three more,
+  `log` among them). A LATER FUNCTION CALLED IN A FORMAT MACRO'S ARGUMENT IN C, `println("{}", later(1))`, is refused in
+  the macro's words (C++'s are clang++'s since 1.6.70), `macro: cannot_format(call(id(later),[int(1)]))`: the macro asks
+  the argument's type, which no declaration gives yet, before the file's end. ONE refusal is given, the first, where
+  clang gives each.
 - THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros): a class's names are found by a scan of
   its body's tokens and kept by its bare name, so two classes of one bare name -- in two namespaces, or nested in two
   classes -- give each other's members to their scopes, and a base that the program's text does not define, a library
@@ -18436,7 +18470,10 @@ Declarations topic of the C++ reader).
 - C++: A LAMBDA THAT CAPTURED NO `this`, WHAT 1.6.69 LEAVES (the lambdas' topic): a generic lambda's instance that an
   outer lambda's result deduction makes is walked unevaluated and kept, so `[this] { auto k = [](auto x) { return x + m;
   }; return k(1); }` builds and reads m through a null object, SIGSEGV, where clang++ says `'this' cannot be implicitly
-  captured in this context`; the same instance with `[this]` runs as clang++'s.
+  captured in this context`; the same instance with `[this]` runs as clang++'s. A LAMBDA IN AN ALIAS OF A `decltype`
+  (found at 1.6.70): `using T = decltype([=] { return m; });` in a lambda that captured nothing is `not lowered yet:
+  lambda_result_type`, where clang++ says `'this' cannot be implicitly captured in this context` -- the alias's type is
+  not walked as the operand of a `sizeof` is; it built while 1.6.69's test of an unevaluated walk stood.
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
