@@ -27,7 +27,7 @@ cpp_builtin_word(W) :- memberchk(W, [void, char, short, int, long, float, double
 %% the overload an argument list names: one whose parameters take it EXACTLY (C++ prefers such a non-template
 %% to any template), else the one whose parameters fit best (cpp_pick, the methods')
 cpp_fn_exact(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs), Cs = [C1|Cs1],   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
     ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, Ps, D), !.
 %% A PLAIN OVERLOAD'S PARAMETERS NAME NO FREE TEMPLATE PARAMETER (0.136): a template's raw signature among the noted
 %% overloads of a name (`duration<_Rep, _Period> abs(duration<_Rep, _Period>)' beside `int abs(int)') is the template's
@@ -74,8 +74,17 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
     cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
+%% ... THE DECLARATIONS THAT THE CALL SAW (1.6.72; [basic.lookup.unqual]/4, ccl_call_seen/2): where the reader kept the call at this
+%% line, the overloads that only a later declaration gives, by their parameters' keys, are no candidates of it; a hidden friend,
+%% which no table of the reader's holds, stays
+cpp_seen_cands(F, Cs0, Cs) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
+    findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
+    forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !,   % each later key one of the name's
+    findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
+cpp_seen_cands(_, Cs, Cs).
+cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-_-_, CS), !.   % ... where none that it saw takes the arguments: `no matching function'
 %% TWO OF THE PROGRAM'S OVERLOADS WHOSE PARAMETERS DIFFER ONLY BY A VALUE AND A CONST LVALUE REFERENCE OF ONE TYPE RANK ALIKE
 %% (1.6.56; [over.ics.rank]/3.2.3 and /3.2.6 compare two reference bindings alone, and a reference bound to a temporary of
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an

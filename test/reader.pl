@@ -217,8 +217,8 @@ k44 :- check('a struct inside a struct nests; unsigned long is %lu; {{ }} are br
 k45 :- check('a hole with no argument is an error with its place',
     ( c('fmt_bad.c', P), catch(cicilang_ast(P, _), error(macro_error(M, here(_, L)), _), true), M == no_argument(1), L =:= 1 )).
 
-k46 :- check('a name not in scope cannot be formatted',
-    ( c('fmt_bad2.c', P), catch(cicilang_ast(P, _), error(macro_error(M, here(F, _)), _), true), M == cannot_format(id(nope)), F == P )).
+k46 :- check('a name not in scope cannot be formatted: clang\'s words of a name that nothing declares, at its line (1.6.72)',
+    ( c('fmt_bad2.c', P), catch(cicilang_ast(P, _), error(refusal(M, here(F, L)), _), true), M == 'use of undeclared identifier \'nope\'', F == P, L =:= 1 )).
 
 k47 :- check('point { int x; double y; } is the typedef of a struct with that tag and those members',
     unit('shorthand.c', unit([typedef(1, [var(point, base([], [struct(point, [member(base([], [int]), x, none), member(base([], [double]), y, none)])]), none)])|_]))).

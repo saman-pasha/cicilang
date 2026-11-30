@@ -388,6 +388,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.69 | C++'s operators over a pointer whose operand is a call, a conditional, an operator or a namespace's name, the steps of a pointer to void or to a function, and a lambda that captures this where there is none | a call's, a conditional's, an operator's and a namespace's operand asked by C++'s operators over a pointer, a file's and a namespace's auto of a name, a typedef's aka; ++, --, += and -= of a pointer to void or to a function; a lambda made in another lambda asked for its this, and [this], [*this] and a default capture where there is none, in a member function and in a static one, in clang++'s words (lowering 235) |
 | 1.6.70 | a C++ name used before any declaration of it, a format macro's argument that nothing declares yet, and a lambda that captures this in an unevaluated operand | C++'s program file watched as C's: a call, a value, an address, an enumerator and a class's name before a later declaration, in clang++'s words; a class's members in its complete class, a class's and a typedef's name, an init-capture and a template's dependent call known; the format macro's argument in clang++'s words; sizeof([this] { ... }) refused; the fixtures that 1.6.69's copies OA34 and NB2 asked for (reader 229, lowering 236) |
 | 1.6.71 | a generic lambda's instance walked evaluated, C++'s operators over an assignment's, a comma's and an auto call's value, an auto of an overloaded call, a file's object's call, a template's values and dependent calls, and a using-declaration's join | a generic lambda's instance in a deduction walked evaluated and its this words passed on; p - (r = q), p - (a, q) and an auto of a call asked; an auto of an overloaded call the desugaring's; a void value for a file's object in clang++'s words, its class elaborated; a template's values noted, and a dependent call that neither lookup finds refused; a using-declaration beside the scope's overloads one set (reader 230, lowering 237) |
+| 1.6.72 | a program header as the run kept it, the overloads that a call saw, a hidden friend in its name's set, a joined set's ties, a void value for a namespace's and a member's object, C's format macro over a name that nothing declares yet, elaborated names, globals copied before main, and closures as members | a header whose guard the file defined first desugared as the run kept it; a call's later overloads left out, and one that only a later overload takes refused; a hidden friend beside a free function of its name one set; a using-declaration's and an argument's namespace's ties ambiguous; n::fo(g()) and q.fo(g()) in clang++'s words; C's println over a later or an undeclared name in clang's words; class n::Fo, class B<int> and a nested class In named elaborated; P p2 = p1 and H h{e1, 3} copied before main; s.f(1) over a closure member, and a local class's decltype member (reader 231, lowering 238) |
 
 ## M5 — the C++ mode
 
@@ -29286,3 +29287,115 @@ after the port: the toolchain check strict GREEN. No CI job ran, by the owner's 
   (the versions, the fixtures).
 
 The module 1.6.71, the reader 230 and the lowering 237.
+
+## 1.6.72 — a program header as the run kept it, the overloads that a call saw, a hidden friend in its name's set, a joined set's ties, a void value for a namespace's and a member's object, C's format macro over a name that nothing declares yet, elaborated names, globals copied before main, and closures as members
+
+**1.6.72: at the user's word "Do all not done and Next": Not done's records of a header that the run did not run
+(1.6.42), of a name used before its declaration (1.1.2, 1.6.70), of a using-declaration's overload (1.6.44), of the
+words of a void value for a closure (1.6.14), 1.6.71's broken copies QA3 and QA16, two faults that the probes found -- a
+valid program refused and a silent build --, and four older faults that 1.6.71's count and this step's probes found,
+each a valid program refused by name: an elaborated name, a global copied from another, a plain struct's member of
+closure type called, and a local class's `decltype` member. 50 probes, each against clang++ 23 or clang 23, a C format
+macro's against its twin over `printf`: 40 of them differ over 1.6.71's tree, and 42 are theirs over this one; the other
+8 are Not done's. cocolog's master moved to 8e5c335, two commits that change its `NOTDONE.md` alone: taken by the
+owner's rule of 0.259, built with its schema and its modules, this repository's two modules built over it, and its pin
+moved; it is 3.78.22 still. The chain did not run; the nets did (below).**
+
+1. A PROGRAM HEADER IS DESUGARED AS THE RUN KEPT IT ([cpp.cond]/1, [cpp.include]/7; `cpp_run_units/2`): the walks of the
+   kinds and of the second definitions take a header of the program's own at the lines that the run kept at its
+   `#include` since 1.6.42, and the desugaring took the reader's items whole -- a header whose guard the file defined
+   first, `#define G_H` before `#include "g.h"`, beside the file's own definition of its function, was LLVM's `invalid
+   redefinition of function 'gf'`, where clang++ builds it. A header that the run left no record of, a macro file's C
+   header, is taken whole, as before.
+2. THE OVERLOADS THAT A CALL SAW ([basic.lookup.unqual]/4, [over.match]/1; `ccl_call_seen/2`, `ccl_uses_keep/0`,
+   `ccl_uses_check/1`, `cpp_seen_cands/3`, `cpp_seen_left/1`): a C++ call of a name that the program declares notes the
+   parameter lists of the declarations in the file's scope at the call, and the reader keeps a call that a later
+   declaration overloads; at the call's line the desugaring leaves out of the exact and of the best overloads those that
+   only a later declaration gives. `later(1)` between `int later(double)` and a later `int later(int)` called the
+   second, and `pick2('a')` before a later `pick2(char)` the char one, silent wrong answers where clang++ calls the one
+   that the call saw -- in a free function, a member's body and a namespace's function; a call that only a later
+   overload takes is `no matching function for call to 'f'`, where it was called. The first form of the filter kept only
+   the seen keys, and a hidden friend, which no table of the reader's holds, would have been left out; it leaves out the
+   later keys alone.
+3. A HIDDEN FRIEND BESIDE A FREE FUNCTION OF ITS NAME (`cpp_note_friend_fns/1`): `friend int fr(H)` and `int fr(double)`
+   were never one set -- the friend's plain function was no `'$cpp_fn'` of the name -- so `fr(h)` was refused `no
+   matching function for call to 'fr'`, where clang++ calls the friend, a valid program refused that a probe of point 2
+   found; the friend is noted as the file's functions are where another of the program's stands beside it.
+4. A JOINED SET'S TIES (`cpp_joined_tie/3`): two of a using-declaration's set of 1.6.71 or of an argument's namespace's
+   of 1.6.22 that take the arguments exactly and rank alike are clang++'s `call to 'f' is ambiguous`, as one name's keys
+   are since 1.6.52; `using N::f;` beside `f(int &)` and `N::g(A)` beside the file's `g(N::A &)` built, the file's
+   called.
+5. A VOID VALUE FOR A NAMESPACE'S OBJECT'S `operator()`, BY ITS QUALIFIED NAME (`cpp_void_call_refusal/4`): `n::fo(g())`
+   took the parameter's words; it is clang++'s `no matching function for call to object of type 'struct Fo'`, the
+   elaborated name as the declaration wrote it, its scope not named, as clang++ spells it.
+6. C'S FORMAT MACRO OVER A NAME THAT NOTHING DECLARES YET (`ccl_fmt_unknown/1`): `println("{}", later(1))` before a
+   later `later`, a later global, a library function that no header declares and a name that nothing declares were
+   `macro: cannot_format(...)`; they are the lowering's words at the line, `call to undeclared function 'later'; ISO C99
+   and later do not support implicit function declarations`, `use of undeclared identifier 'gv'` and `call to undeclared
+   library function 'strlen' with type ...` by the driver's table, at C23 `use of undeclared identifier`. A thrown
+   `not_lowered` is wrapped by the macro's expansion, so the macro gives the refusal's words itself.
+7. 1.6.71'S BROKEN COPIES QA3 AND QA16: QA3 broke the `decltype(auto)` deduction's passing of the `this` words, which no
+   fixture reached -- `lamthis_dauto.cpp` does; QA16 took away the clause that knew a template's value parameter, and no
+   fixture failed, since the reader declares a value parameter as the template's head is read: the clause is out.
+8. AN ELABORATED NAME NAMES ITS CLASS AS THE BARE NAME DOES ([dcl.type.elab]/1; `cpp_elab_named/2` in `cpp_type/2`):
+   `class Fo fo3;` over `struct Fo` -- a probe of 1.6.71's count -- and over `class Fo` was `not lowered yet:
+   specs([class('Fo',none)])`, `struct n::Fo` and `class B<int>` were `struct(scoped([n],'Fo'))` and
+   `specs([class(tmpl('B',...),none)])`, and a nested class named so in its class, `class In i;`, was `no_member(i,
+   ...)` at the member's use, where clang++ builds each. A qualified name and a template-id are that name, a nested
+   class its nested type, and the key `class` names the class as `struct` does, in the resolver (`ccl_resolve_base/3`),
+   so the declared type keeps the key for the words: in the desugaring it made 1.6.71's `voidobj_class.cpp` say `'struct
+   Fo'`, which the step's control copy found.
+9. A GLOBAL OF A CLASS WITH NO CONSTRUCTOR, AND C'S RECORD, GIVEN A RUN-TIME VALUE ([basic.start.dynamic]/1;
+   `cpp_global_object/5`, `cpp_dyn_scalar/8`, `cpp_dyn_record_type/1`, `cpp_dyn_record_value/3`): `P p2 = p1;` over a
+   global `P p1{1, 2};`, `P p3 = mk();`, `H h{e1, 3};` and a closure's copy, `decltype(lam) l2 = lam;`, were `not
+   lowered yet: global_init(id(p1))` -- dynamic initialization took a scalar or a class with constructors alone. A class
+   is constructed where it stands, as one with constructors is, and C's record assigned its value before main, a braced
+   list as a compound literal. A const or constexpr one keeps its fold: the first form of the clause took `constexpr P
+   origin = make(7);` before main, and `constexprfn5.cpp`'s static assertion over it failed -- the C++ gate's first run,
+   RED by that one.
+10. A PLAIN STRUCT'S MEMBER OF CLASS TYPE CALLED (`cpp_call/4`'s member and arrow clauses): `s.f(1)` and `p->f(7)` over
+    `struct S { decltype(lam) f; }` and `g.fo(2)` over `struct G { F fo; }` were `not lowered yet:
+    call(member(id(s),f))`; the member's `operator()` is called, as a class's member's is since 0.66.
+11. A VOID VALUE FOR A MEMBER OBJECT'S `operator()` (`cpp_void_obj_callee/1`): `q.fo(g())` and `p->fo(g())` took the
+    parameter's words; they are clang++'s `no matching function for call to object of type 'F'`, a closure's call
+    through a member among them -- Not done's record of 1.6.14.
+12. A LOCAL CLASS'S `decltype` MEMBER (`cpp_local_decltypes/2`): `struct S { decltype(lam) f; int k; };` over a local
+    lambda, a struct that its closure member promotes to a local class, was `not lowered yet: decltype_unknown` -- the
+    registration walks in no function's scope; the member's type is resolved where the class stands now.
+
+THE FIXTURES. In `test/cpp/`, 8 refusals -- `seen_adl.cpp`, `usingtie.cpp`, `adltie.cpp`, `voidobj_ns.cpp`,
+`lamthis_dauto.cpp`, `voidobj_member.cpp`, `voidobj_arrow.cpp` and `voidobj_classmember.cpp`, the C++ gate's loop of
+1.6.72; in `test/cpp/run/`, `hdrguarded.cpp` over `hdrguarded_g.h`, `laterover.cpp`, `friendsets.cpp`, `elabnames.cpp`,
+`globalcopies.cpp` and `closuremembers.cpp`; in `test/c/`, `fmtuse_later.c`, `fmtuse_val.c`, `fmtuse_lib.c`,
+`fmtuse_none.c` and `fmtuse_later23.c`, the driver gate's check of 1.6.72. Over this tree each is clang's or clang++'s
+first error at its line, or its run's output.
+
+THE NETS. Over wt52 and a fresh HOME each: the flow gate GREEN (0 findings, 588 s; again after `test/reader.pl` changed,
+600 s, and after the mend of point 9, 600 s), the reader 174 GREEN (its first run RED by one, k46, which held the format
+macro's own words that point 6 replaced; the check has point 6's words now), the C++ gate 1824 GREEN (1772 s; its first
+run RED by one, `constexprfn5.cpp`, the fault of point 9 that its mend took away), the driver 222 GREEN, the compile
+gate 490 GREEN, the library read 24 GREEN, the ccllib gate 625 GREEN (36 programs in three runs, 189 refused, 21 alone,
+1611 s).
+
+THE BROKEN COPIES. 1.6.71's 25 copies: its entry. This step's 28 copies, RA0 to RA27, each a copy of wt52 with one edit
+undone or broken and asked the C++ gate's loops of 1.6.70 to 1.6.72, nineteen kept fixtures and the five C forms: 27
+caught, 1 not -- RA0, the control; RA20 made again over the mend of point 9 and caught by `globalcopies.cpp`. The
+control copy's first run missed five: the three new expect files had no `exit 0`, and the key `class` mapped in the
+desugaring made `voidobj_class.cpp` say `'struct Fo'` (point 8). Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_cpp.pl` (`ccl_cpp_units/2`, `cpp_run_units/2`, `cpp_run_items/5`); `library/ccl_syntax.pl`
+  (`ccl_use_call/4`, `ccl_uses_keep/0`, `ccl_call_seen/2`, `ccl_uses_check/1`, `ccl_uses_open/1`, `ccl_use_known/1`, the
+  reader 231); `library/ccl_cpp_library.pl` (`cpp_fn_exact/4`, `cpp_fn_best/4`, `cpp_seen_cands/3`, `cpp_seen_left/1`);
+  `library/ccl_cpp_expr.pl` (`cpp_call/4`, `cpp_adl_joined/4`, `cpp_joined_tie/3`, `cpp_void_call_refusal/4`,
+  `cpp_void_obj_callee/1`); `library/ccl_cpp_template.pl` (`cpp_type/2`, `cpp_elab_named/2`); `library/ccl_infer.pl`
+  (`ccl_resolve_base/3`); `library/ccl_cpp_init.pl` (`cpp_global_object/5`, `cpp_dyn_scalar/8`, `cpp_dyn_record_type/1`,
+  `cpp_dyn_record_value/3`); `library/ccl_cpp_stmt.pl` (`cpp_local_class/6`, `cpp_local_decltypes/2`);
+  `library/ccl_cpp_class.pl` (`cpp_register_friends/2`, `cpp_note_friend_fns/1`); `library/ccl_format.pl`
+  (`ccl_fmt_unknown/1`); `library/ccl_ir.pl` (the lowering 238); the fixtures above; `test/cpp.sh` (the loop of 1.6.72);
+  `test/driver.sh` (the check of 1.6.72); `test/reader.pl` (check k46, the words of point 6); `test/toolchain.pins`
+  (cocolog's commit); the module's version.
+- RULES.md (three rules added and nine changed; in Not done four records changed), HISTORY.md, CLAUDE.md (the versions,
+  the fixtures).
+
+The module 1.6.72, the reader 231 and the lowering 238.

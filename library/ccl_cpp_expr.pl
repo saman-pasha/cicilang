@@ -1164,7 +1164,7 @@ cpp_call(Ctx, member(X0, M), As, E) :- !,
         ;   Hops \== [], \+ cpp_static_object(X), cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
         ;   \+ cpp_static_object(X), cpp_hops_class(C, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, V, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, cast(ptr([], base([], [typedef(V)])), addr(B)), V, Slot, As1, E)   % an override of a VIRTUAL base's slot: through that base's table (0.139)
         ;   cpp_hops(X, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) )
-    ;   atom(M), cpp_class_of_type_of(X, C), cpp_data_member(C, M, DH), cpp_hops(X, DH, B), XM = member(B, M),   % A DATA MEMBER OF CLASS TYPE CALLED THROUGH AN OBJECT, `c.f(x)': its class's operator() -- the closure a range adaptor holds (0.66's rule named bare, one object further out)
+    ;   atom(M), ( cpp_class_of_type_of(X, C) -> cpp_data_member(C, M, DH), cpp_hops(X, DH, B), XM = member(B, M) ; XM = member(X, M) ),   % A DATA MEMBER OF CLASS TYPE CALLED THROUGH AN OBJECT, `c.f(x)': its class's operator() -- the closure a range adaptor holds (0.66's rule named bare, one object further out); a plain struct's member too (1.6.72), `s.f(1)' over `struct S { decltype(lam) f; }', which was `not lowered yet: call(member(id(s),f))'
         cpp_class_of_type_of(XM, FC), cpp_method(FC, operator('()'), As, Name, _)
     ->  cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(FC, Name, As1), cpp_object_arg(Name, addr(XM), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2])
     ;   atom(M), cpp_class_of_type_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % A STATIC POINTER TO A FUNCTION CALLED THROUGH AN OBJECT, `m.pick(5)' (1.6.57; [expr.ref]/6.1): the static's own value, as `M::pick(5)'; it was no_member(pick, M)
@@ -1187,7 +1187,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
         ;   cpp_hops_class(C, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, V, Slot) -> ( Hops == [] -> P0 = X ; cpp_hops(deref(X), Hops, B0), P0 = addr(B0) ), cpp_dispatch(Name, cast(ptr([], base([], [typedef(V)])), P0), V, Slot, As1, E)   % an override of a VIRTUAL base's slot (0.139)
         ;   Hops \== [], cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(deref(X), Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)   % a virtual method of a BASE the class does not name: that base's table (a virtual base's, the diamond's final overrider behind it)
         ;   ( Hops == [] -> P = X ; cpp_hops(deref(X), Hops, B), P = addr(B) ), cpp_object_arg(Name, P, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) )
-    ;   atom(M), cpp_pointee_class_of(X, C), cpp_data_member(C, M, DH), cpp_hops(deref(X), DH, B), XM = member(B, M),   % ... AND THROUGH A POINTER, `p->f(x)' (1.6.21): `this->m_(a, b)' was `call(arrow(id(this), m_))'
+    ;   atom(M), ( cpp_pointee_class_of(X, C) -> cpp_data_member(C, M, DH), cpp_hops(deref(X), DH, B), XM = member(B, M) ; XM = arrow(X, M) ),   % ... AND THROUGH A POINTER, `p->f(x)' (1.6.21): `this->m_(a, b)' was `call(arrow(id(this), m_))'; a plain struct's member too (1.6.72)
         cpp_class_of_type_of(XM, FC), cpp_method(FC, operator('()'), As, Name, _)
     ->  cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(FC, Name, As1), cpp_object_arg(Name, addr(XM), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2])
     ;   atom(M), cpp_pointee_class_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % ... and through a pointer, `p->pick(5)' (1.6.57)
@@ -1355,6 +1355,7 @@ cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp
 %% local by the lowering's choice alone (cpp_local_fn_pointer/1)
 cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_local_fn_pointer(F), !, cpp_call_value(Ctx, id(F), As, E).
 cpp_call(_, id(F), As, E) :- !, ( cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload_fits(F, As) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_free_call(F, Ps, D, As, E) )   % the overload the arguments fit best; a name with one definition keeps it, as C does -- and none where every candidate misfits by its types (1.6.28: the choice took one, `f(c)' of `int f(int *)' over a char array)
+    ;   cpp_seen_left(F) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A CALL THAT ONLY A LATER OVERLOAD TAKES (1.6.72, cpp_seen_cands/3)
     ;   cpp_deleted_hdr_fn(F) -> cpp_refuse(0, deleted_function(F))   % A HEADER'S DELETED FUNCTION, a poison pill (0.219, cpp_deleted_hdr_fn/1)
     ;   cpp_libq_elsewhere(F) -> cpp_refuse(0, no_member_of_std(F))   % ... AND A NAME THAT std DECLARES NOTHING OF HERE (0.221, cpp_object_elsewhere/2)
     ;   cpp_no_overload_fits(F, As) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A FUNCTION THAT NO OVERLOAD OF FITS BY THE COUNT, OR BY AN INTEGER AND A POINTER (0.302, cpp_no_overload_fits/2)
@@ -1464,10 +1465,12 @@ cpp_void_call_refusal(F, _, _, no_matching_call(N)) :- catch(cpp_fn_template_id(
 cpp_void_call_refusal(id(N), _, K, no_matching_call(N)) :- atom(N), \+ cpp_local(N), \+ catch(cpp_class_l(N, _), _, fail), cpp_names_function(N), \+ cpp_void_to_ellipsis(N, K), !.
 cpp_void_call_refusal(scoped(P, N), _, K, no_matching_call(N)) :- atom(N), \+ catch(cpp_scope_class(P, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
     ( catch(cpp_ns_key(P, N, Key), _, fail) -> true ; Key = N ), cpp_names_overloads(Key), \+ cpp_void_to_ellipsis(Key, K), !.
-cpp_void_call_refusal(F, _, K, W) :- nb_getval('$cpp_in_lib', no), F = id(N), atom(N), ( cpp_local(N) -> true ; catch(ccl_declared(N, _), _, fail) ),   % a local's or a file's object (1.6.71)   % ... AN OBJECT'S CALL, a closure's and a class's with operator(), a generic lambda's too (1.6.58): clang++'s `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'', and at an ellipsis its `variadic method', where it was the parameter's words
+cpp_void_call_refusal(scoped(P, N), As, K, W) :- nb_getval('$cpp_in_lib', no), atom(N), \+ catch(cpp_scope_class(P, _), _, fail),   % ... a namespace's object by its qualified name (1.6.72), as a file's
+    ( catch(cpp_ns_key(P, N, Key), _, fail) -> true ; Key = N ), atom(Key), \+ cpp_names_function(Key), catch(ccl_declared(Key, _), _, fail), cpp_void_call_refusal(id(Key), As, K, W), !.
+cpp_void_call_refusal(F, _, K, W) :- nb_getval('$cpp_in_lib', no), cpp_void_obj_callee(F),   % a local's or a file's object (1.6.71), a member of class type (1.6.72; cpp_void_obj_callee/1)   % ... AN OBJECT'S CALL, a closure's and a class's with operator(), a generic lambda's too (1.6.58): clang++'s `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'', and at an ellipsis its `variadic method', where it was the parameter's words
     catch(ccl_type_of(F, T), _, fail), T \== unknown, catch(ccl_unref(T, TU), _, fail), catch(cpp_class_of_type(TU, C), _, fail), atom(C), \+ cpp_lib_class(C), cpp_has_member(C, operator('()')), !,
     (   cpp_class_method(C, operator('()'), _, _, Ps, V), ( V == true ; nonvar(V), V = q(WV, _), WV == true ), length(Ps, NP), NP < K -> W = void_vararg_method
-    ;   ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S0), ( TU = base(_, [X]), compound(X), ( X =.. [Tag, _, none] ; X = class(Tag, _, _, _) ), memberchk(Tag, [struct, class, union]) -> atomic_list_concat([Tag, ' ', S0], S) ; S = S0 ) ), W = no_matching_object_call(S) ).   % an elaborated type's tag before the name (1.6.71)
+    ;   ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S0), ( TU = base(_, [X]), compound(X), ( X =.. [Tag, _, none] ; X = class(Tag, _, _, _) ), memberchk(Tag, [struct, class, union]) -> atomic_list_concat(Segs, '::', S0), ccl_last(Segs, S1), atomic_list_concat([Tag, ' ', S1], S) ; S = S0 ) ), W = no_matching_object_call(S) ).   % an elaborated type's tag before the name as the declaration wrote it, its scope not named (1.6.71, 1.6.72)
 cpp_void_call_refusal(F, [_], _, W) :- cpp_void_called_type(F, T), !, ir_void_cast_word(functional, T, W).
 cpp_void_call_refusal(F, _, K, void_vararg_method) :- ( F = member(X, M) -> T1 = T0 ; F = arrow(X, M), T1 = ptr(_, T0) ), atom(M),   % ... A MEMBER FUNCTION'S ELLIPSIS, of one that is not static (1.6.58): clang++'s `variadic method'; a static one's is the lowering's `variadic function'
     catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_unref(T, TU), _, fail), catch(once(ccl_resolve_type(TU, T1)), _, fail), catch(cpp_class_of_type(T0, C), _, fail),
@@ -1475,6 +1478,11 @@ cpp_void_call_refusal(F, _, K, void_vararg_method) :- ( F = member(X, M) -> T1 =
 cpp_void_call_refusal(F, _, _, no_matching_member(M)) :- ( F = member(X, M) -> T1 = T0 ; F = arrow(X, M), T1 = ptr(_, T0) ), atom(M),
     catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_unref(T, TU), _, fail), catch(once(ccl_resolve_type(TU, T1)), _, fail),
     catch(cpp_class_of_type(T0, C), _, fail), findall(Q, cpp_class_method(C, M, Q, _, _, _), Qs), Qs = [_, _|_], !.
+%% the callee of an object's call: a local's or a file's object, and since 1.6.72 a member of class type through an object or a
+%% pointer, `q.fo(g())' and `p->fo(g())' over a member `F fo' whose class has operator(), which took the parameter's words
+cpp_void_obj_callee(id(N)) :- atom(N), ( cpp_local(N) -> true ; catch(ccl_declared(N, _), _, fail) ).
+cpp_void_obj_callee(member(_, M)) :- atom(M).
+cpp_void_obj_callee(arrow(_, M)) :- atom(M).
 %% ... AND A VOID VALUE THAT INITIALIZES (1.6.14, [dcl.init.general]/16): a new value, `new int(f())', and a member by its
 %% initializer, `T() : m(f())', in clang++'s words, `cannot initialize a new value of type 'int' with an rvalue of type
 %% 'void'' and `a member subobject'; the desugaring makes each an assignment, whose words the lowering would give
@@ -1943,7 +1951,13 @@ cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(
 cpp_adl_joined(F, As, K, Ps) :- length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
-    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
+    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, Cands, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
+%% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
+%% exact overloads' ties of 1.6.52 over one name's keys): `using N::f;' beside the file's `f(int &)', `N::f(int)' and an lvalue
+%% `int', took the file's, where clang++ says `call to 'f' is ambiguous'
+cpp_joined_tie(F, Cands, As) :- nb_getval('$cpp_in_lib', no), length(As, N), findall(C, ( member(C, Cands), cpp_exact_count(C, N, none, C1), cpp_exact_params(C1, As) ), Ex),
+    cpp_exact_keyed(Ex, [], Ks), Ks = [_, _|_], \+ ( member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) ), !, cpp_refuse_prog(ambiguous_call(F)).
+cpp_joined_tie(_, _, _).
 cpp_adl_arg_class(A, C) :- catch(cpp_class_of_type_of(A, C0), _, fail), !, cpp_adl_assoc(C0, C).
 cpp_adl_arg_class(A, C) :- catch(cpp_arg_type(A, T), _, fail), ccl_unref(T, T1), catch(ccl_resolve_type(T1, R), _, fail),
     cpp_adl_type_classes(R, 0, C0), cpp_adl_assoc(C0, C).

@@ -830,8 +830,14 @@ cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), ( N == anon -> Name = G ; atomic_list_concat([N, '.', G], Name) ),   % the unit's tag in the name (0.192)
     ( N == anon -> Bases = Bases0, Ms = Ms0 ; cpp_rename_names(Bases0, ['$deep'-yes, N-Name], Bases), cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms) ),   % its own name inside it is the new one
     cpp_fsig_now(Encl), ( N == anon -> cpp_local_note(anon, Name, Encl) ; assertz('$cpp_pf_local'(Name, N, Encl)), cpp_local_note(named(N), Name, Encl) ),   % the function it is written in: its members' own names (0.166), its local name (0.236)
-    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(L, Name, Bases, Ms), cpp_item(declare(L, base([], [class(K, Name, Bases, Ms)])), Its) )),
+    cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms1), cpp_isolated(( cpp_register_class(L, Name, Bases, Ms1), cpp_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
     cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_trace(local_class(Name)).
+%% A MEMBER'S `decltype' TYPE IS RESOLVED WHERE THE CLASS STANDS ([class.local]/1, [dcl.type.decltype]/1; 1.6.72), before its
+%% registration, which walks in no function's scope: `struct S { decltype(lam) f; int k; };' over a local lambda `lam' was
+%% `not lowered yet: decltype_unknown', where clang++ builds it
+cpp_local_decltypes([], []).
+cpp_local_decltypes([member(T0, F, I)|Ms], [member(T, F, I)|Ns]) :- T0 = base(_, [decltype(_)]), catch(cpp_type(T0, T1), _, fail), !, T = T1, cpp_local_decltypes(Ms, Ns).
+cpp_local_decltypes([M|Ms], [M|Ns]) :- cpp_local_decltypes(Ms, Ns).
 %% A LOCAL CLASS IS ITS PLACE'S AND ITS FUNCTION'S (0.236; [class.local], [temp.inst]): two local classes of one text in two blocks or two
 %% functions, or in two instances of one function template, are two classes -- `{ struct L {}; } { struct L {}; }' was one, their type
 %% information one. Keyed by the line and the description of the function the outermost closure is made in (cpp_fsig_root/2), as a

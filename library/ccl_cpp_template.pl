@@ -230,6 +230,13 @@ cpp_type(base(Q, [typedef(scoped(Path, N))]), base(Q, [typedef(N)])) :- atom(N),
 cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- atom(N), !,
     ( nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(flatten(Path, N, in(W))),   % std::string: the namespace flattens (a class the resolver missed flattens too -- the trace tells)
     cpp_type(base(Q, [typedef(N)]), T).   % ... AND THE BARE NAME GOES THROUGH THE HOOK AGAIN: `std::string' is an alias of a template-id, and flattened and left there it reached the lowering as `basic_string<char>' itself
+%% AN ELABORATED NAME ([dcl.type.elab]/1, [class.pre]/1; 1.6.72; cpp_elab_named/2) names the class as its bare name does: a
+%% qualified name or a template-id, `struct n::Fo g;' and `class B<int> b;', is that name (`not lowered yet:
+%% struct(scoped([n],'Fo'))' and `specs([class(tmpl('B',...),none)])'), a class's nested class named in the class, `class In
+%% i;', its nested type (`no_member(i, ...)' at its use); clang++ builds each. The key `class' before a bare name is the
+%% resolver's (ccl_resolve_base/3), so the type keeps the key that the program wrote, for the words
+cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, X), \+ atom(X), !, cpp_type(base(Q, [typedef(X)]), T).
+cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, N), atom(N), cpp_class_ctx(C), cpp_class_typedef(C, N, _, _), !, cpp_type(base(Q, [typedef(N)]), T).
 %% A NESTED TYPE NAMED AS A TYPE is registered on the first ask, whatever its kind: its tag must be in the table
 %% before anything resolves a member of that type or lays its holder out, and a LAZY library instance never runs
 %% the enclosing class's nested registrations. libc++'s `basic_string' names its own `__rep' as a template
@@ -291,6 +298,10 @@ cpp_type(fn(R0, Ps0, V0), fn(R, Ps, V)) :- !, cpp_type(R0, R), cpp_plain_params(
 cpp_type(memptr(C0, Q, T0), memptr(C, Q, T)) :- !,
     ( cpp_type(base([], [typedef(C0)]), base(_, [typedef(C1)])), atom(C1) -> C = C1 ; C = C0 ), cpp_type(T0, T).
 cpp_type(T, T).
+%% the name of an elaborated class name that its class's definition does not follow (1.6.72)
+cpp_elab_named(struct(N, none), N).
+cpp_elab_named(class(N, none), N).
+cpp_elab_named(union(N, none), N).
 %% A FUNCTION TYPE'S CONDITIONAL NOEXCEPT (C++17, [except.spec]/2; 0.205): the reader's `nxif(E)' in its mark, evaluated where the
 %% type is resolved -- an instance's, once its template's arguments are substituted -- the mark `noexcept' where it holds and
 %% none where it does not, kept while it names a parameter not bound yet. It counted as noexcept whatever E was, so `template

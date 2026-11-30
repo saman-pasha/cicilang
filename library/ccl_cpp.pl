@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_split_class_objs(Units0, Units0s), cpp_kind_clashes(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_kind_clashes(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_register_units(Units1), cpp_units(Units1, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure.
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
@@ -213,6 +213,22 @@ cpp_live_item(I, Live, Es0, Es, Out, Out1) :- I = include(L, local(_), file(P, _
 cpp_live_item(extern_c(X, Js), Live, Es0, Es, [extern_c(X, Js1)|Out1], Out1) :- is_list(Js), !, cpp_live_items(Js, Live, Es0, Es, Js1).
 cpp_live_item(I, Live, Es, Es, Out, Out1) :- ( compound(I), functor(I, F, _), memberchk(F, [function, declaration, declare, typedef]), arg(1, I, L), \+ cpp_live_at(Live, L) -> Out = Out1 ; Out = [I|Out1] ).
 cpp_live_at(Live, L) :- ( integer(L) -> ccl_redef_live(Live, L) ; true ).
+%% ... AND THE DESUGARING TAKES SUCH A HEADER AS THE RUN KEPT IT (1.6.72; [cpp.cond]/1, [cpp.include]/7): its items at the lines
+%% that the run kept at this `#include', a nested header's at its own, where it took the reader's items whole -- a header whose
+%% guard the file defined first, `#define G_H' before `#include "g.h"', and the file's own `gf' beside it were LLVM's `invalid
+%% redefinition of function 'gf'', where clang++ builds it. A header that the run left no record of, a macro file's C header, is
+%% taken whole, as before
+cpp_run_units([], []).
+cpp_run_units([unit(Is0)|Us], [unit(Is)|Vs]) :- !, ( nb_current('$cpp_live', Es), Es \== none -> cpp_run_items(Is0, all, Es, _, Is) ; Is = Is0 ), cpp_run_units(Us, Vs).
+cpp_run_units([U|Us], [U|Vs]) :- cpp_run_units(Us, Vs).
+cpp_run_items([], _, Es, Es, []).
+cpp_run_items([I|Is], Live, Es0, Es, Out) :-
+    (   I = include(L, K, file(P, How, unit(Js))), K = local(_), atom(P), \+ cpp_system_path(P), ccl_redef_live(Live, L), ccl_redef_entry(Es0, P, L, Rs, Es1)
+    ->  cpp_run_items(Js, Rs, Es1, Es2, Js1), Out = [include(L, K, file(P, How, unit(Js1)))|Out1]
+    ;   I = extern_c(X, Js), is_list(Js), Live \== all -> cpp_run_items(Js, Live, Es0, Es2, Js1), Out = [extern_c(X, Js1)|Out1]
+    ;   Live \== all, compound(I), functor(I, F, _), memberchk(F, [function, declaration, declare, typedef, template]), arg(1, I, L), \+ cpp_live_at(Live, L) -> Es2 = Es0, Out = Out1
+    ;   Es2 = Es0, Out = [I|Out1] ),
+    cpp_run_items(Is, Live, Es2, Es, Out1).
 %% ... AND A NAMESPACE'S, ITS BLOCKS ONE SCOPE (1.6.28; [namespace.def]/2: a namespace's later blocks extend it): each name
 %% keyed by its namespace, `ns([n], t)', and refused by its own name, `int t();' in one block of n and `int t;' in another
 %% as in one, which built; a nested namespace is its own scope

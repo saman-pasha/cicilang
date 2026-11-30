@@ -68,6 +68,15 @@ check "C: an object, a parameter, a result and sizeof of an incomplete struct in
 # `'void'', and a variable and sizeof of a typedef of a struct declared only, `'SS' (aka 'struct S')', each `not lowered yet'
 cf_list="tdaka_void tdaka_blkvoid tdaka_incomplete tdaka_sizeof"
 check "C: a typedef's name with its (aka ...) in the words of void and of an incomplete struct (1.6.67)" "$(for f in $cf_list; do echo "$f: $("$CICILI" -c "$R/$f.c" -o inc.o 2>&1 | grep -m1 'error' | sed "s|^$R/||")"; done)" "$(for f in $cf_list; do echo "$f: $(clang -c "$R/$f.c" -o inc.o 2>&1 | grep -m1 'error:' | sed "s|^$R/||; s/^\([^:]*:[0-9]*\):[0-9]*: error/\1: error/")"; done)"
+# A FORMAT MACRO'S ARGUMENT THAT NAMES WHAT NOTHING DECLARES YET, IN C (1.6.72; ccl_fmt_unknown/1): a later function's call,
+# a later global, a library function that no header declares and a name that nothing declares, in clang's words of the
+# lowering at the line -- at C23 a call is `use of undeclared identifier' --, where the macro said `cannot_format(...)'
+cf_list="fmtuse_later fmtuse_val fmtuse_lib fmtuse_none"
+check "C: a format macro's argument that nothing declares yet, in clang's words (1.6.72)" "$(for f in $cf_list; do echo "$f: $("$CICILI" -std=c17 -c "$R/$f.c" -o fmt.o 2>&1 | grep -m1 'error' | sed "s|^$R/||")"; done; echo "fmtuse_later23: $("$CICILI" -std=c23 -c "$R/fmtuse_later23.c" -o fmt.o 2>&1 | grep -m1 'error' | sed "s|^$R/||")")" "fmtuse_later: fmtuse_later.c:1: error: call to undeclared function 'later'; ISO C99 and later do not support implicit function declarations
+fmtuse_val: fmtuse_val.c:1: error: use of undeclared identifier 'gv'
+fmtuse_lib: fmtuse_lib.c:1: error: call to undeclared library function 'strlen' with type '__size_t (const char *)' (aka 'unsigned long (const char *)'); ISO C99 and later do not support implicit function declarations
+fmtuse_none: fmtuse_none.c:1: error: call to undeclared function 'nowhere'; ISO C99 and later do not support implicit function declarations
+fmtuse_later23: fmtuse_later23.c:1: error: use of undeclared identifier 'later'"
 check "vectors by value cross the ABI both ways, as clang has it" "$(clang -c "$R/link/vec_helper.c" -o vec_helper.o && "$CICILI" "$R/link/vec_main.c" vec_helper.o -o vec && ./vec > vec.out && "$CICILI" -c "$R/link/vec_helper.c" -o vec_helper_ours.o && clang "$R/link/vec_main.c" vec_helper_ours.o -o vec_rev && ./vec_rev > vec_rev.out && clang "$R/link/vec_main.c" "$R/link/vec_helper.c" -o vec_ref && ./vec_ref > vec_ref.out && cmp -s vec.out vec_ref.out && cmp -s vec_rev.out vec_ref.out && echo same && wc -l < vec.out | tr -d ' ')" "same
 4"   # 0.162: 8- and 16-byte vectors, a struct of a vector, nine vectors, va_arg of a vector, both ways (test/c/link/vec_*.c)
 # the decimal floating types (0.129) as gcc passes them -- clang has none: values, structs and a variadic call, both ways

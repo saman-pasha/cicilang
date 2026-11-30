@@ -45,6 +45,11 @@ cpp_fold_ctor_inits_(Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
 %% construction is no trivial one (0.112: `Tag g;' had been its zero bytes, the constructor never run)
 cpp_global_object(Sto, N, T, I, C) :- atom(N), cpp_class_of_type(T, C), ( cpp_has_ctors(C) -> true ; I = init(_), cpp_agg_member_constructs(C) ),   % ... and an aggregate whose member constructs, given its braces (1.6.56)
     ( I \== none -> true ; Sto \== extern, \+ cpp_trivial_default(C) ), !.   % a value of the class itself too (0.112): `static Tag t = Tag(3)' constructs t, `T h = g' copies g
+%% ... AND A GLOBAL OF A CLASS WITH NO CONSTRUCTOR, GIVEN A VALUE THAT THE RUN TIME MAKES ([basic.start.dynamic]/1; 1.6.72): `P p2 =
+%% p1;' over a global `P p1{1};', `P p3 = mk();' and a closure's copy, `decltype(lam) l2 = lam;', reached the lowering raw,
+%% `not lowered yet: global_init(id(p1))', where clang++ copies the value before main
+cpp_global_object(Sto, N, T, I, C) :- atom(N), Sto \== extern, I \== none, I \= init(_), \+ ( T = base(Q0, _), ( memberchk(const, Q0) ; memberchk(constexpr, Q0) ) ), cpp_class_of_type(T, C), \+ cpp_has_ctors(C),   % a const or constexpr one keeps its fold ([dcl.constexpr]/10): `constexpr P origin = make(7);' is a constant
+    cpp_unbrace(I, IV), cpp_runtime_init(IV), !.
 %% A STATIC DATA MEMBER OF A CLASS WITH CONSTRUCTORS, DEFINED OUT OF ITS CLASS, IS CONSTRUCTED AS A NAMESPACE-SCOPE OBJECT
 %% IS (0.186; [class.static.data]/4): at compile time where the evaluator runs its constructor, else before main, in the
 %% class's words and access. The road was a scalar's: `const O O::low(3);' and `const O O::low = O(3);' reached the
@@ -150,6 +155,18 @@ cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
     atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
     cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)),
     cpp_unbrace(I, IV), cpp_runtime_init(IV), cpp_unbrace(I0, E).
+%% ... AND A PLAIN STRUCT OR UNION, C'S RECORD, GIVEN A VALUE OR A BRACED LIST THAT THE RUN TIME MAKES ([basic.start.dynamic]/1;
+%% 1.6.72; cpp_dyn_record_type/1, cpp_dyn_record_value/3): `P p2 = p1;', `P p3 = mk();', `P p4(p1);' and `H h{e1, 3};' over a
+%% global `e1' were `not lowered yet: global_init(id(p1))', where clang++ copies the value before main; the record is
+%% assigned its value, a braced list as a compound literal of its type
+cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
+    atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
+    cpp_in_class_if(Ctx, cpp_dyn_record_type(T)),
+    cpp_runtime_init(I), cpp_dyn_record_value(T, I0, E).
+cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
+cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
+cpp_dyn_record_value(_, ctor([X]), X) :- !.
+cpp_dyn_record_value(_, X, X).
 cpp_in_class_if(none, G) :- !, call(G).
 cpp_in_class_if(C, G) :- cpp_in_class(C, G).
 cpp_dyn_scalar_type(T) :- cpp_braced_scalar_type(T), ccl_resolve_type(T, R), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = fn(_, _, _).

@@ -538,6 +538,7 @@ ccl_resolve_base([decltype(paren(E))], _, T) :- ccl_lang(cpp), ccl_type_of(E, T0
     ( E = id(N), atom(N), ccl_enum_value(N, _) -> T = T0 ; ccl_unref(T0, T1), T = ref([], T1) ).
 ccl_resolve_base([decltype(E)], Q, T) :- ccl_lang(cpp), ccl_type_of(E, T0), T0 \== unknown, !, ccl_add_quals(Q, T0, T).
 ccl_resolve_base([struct(Tag, none)], Q, base(Q, [struct(Tag, Ms)])) :- ccl_tag(Tag, Ms), !.
+ccl_resolve_base([class(Tag, none)], Q, base(Q, [struct(Tag, Ms)])) :- atom(Tag), ccl_lang(cpp), ccl_tag(Tag, Ms), !.   % C++: `class Fo fo;' over `struct Fo' or `class Fo' -- the desugared program's classes are C's structs -- was `not lowered yet: specs([class('Fo',none)])' (1.6.72)
 ccl_resolve_base([union(Tag, none)], Q, base(Q, [union(Tag, Ms)])) :- ccl_tag(Tag, Ms), !.
 ccl_resolve_base([enum(Tag, none)], Q, base(Q, [enum(Tag, Ms)])) :- atom(Tag), ccl_tag(Tag, Ms), Ms = [enum_base(_)|_], !.   % an enum with a FIXED underlying type named `enum E' is its base's size and type (C23 6.7.2.2, [dcl.enum]; 0.194): it was an int's
 %% A VECTOR TYPE (0.162): the reader's `vector(size, Bytes, E)' (GCC's `vector_size') or `vector(ext, N, E)' (clang's `ext_vector_type')

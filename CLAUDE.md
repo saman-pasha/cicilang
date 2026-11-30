@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.71 the versions are: the module 1.6.71 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 230 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 237 (`ccl_lowering_version/1`,
+At 1.6.72 the versions are: the module 1.6.72 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 231 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 238 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -567,7 +567,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             blkproto_many.c, blkproto_few.c and blkproto_later.c, a block's prototype's count words, for
                             the driver gate (1.6.61); tdaka_void.c, tdaka_blkvoid.c, tdaka_incomplete.c and
                             tdaka_sizeof.c, a file's and a block's typedef of void and a typedef of a struct declared
-                            only, in a variable and in sizeof, by the typedef's name, for the driver gate (1.6.67)
+                            only, in a variable and in sizeof, by the typedef's name, for the driver gate (1.6.67);
+                            fmtuse_later.c, fmtuse_val.c, fmtuse_lib.c, fmtuse_none.c and fmtuse_later23.c, a format
+                            macro's argument that nothing declares yet, for the driver gate (1.6.72)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -849,7 +851,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             value for a file's and a block's object's operator(), its class by its elaborated name,
                             usebefore_tmplval.cpp and usebefore_tmplvalfn.cpp, a template's values before their
                             declaration, and depcall_*.cpp, a template's dependent call that neither lookup finds, each
-                            refused in clang++'s words to the end of its line (1.6.71)
+                            refused in clang++'s words to the end of its line (1.6.71); seen_adl.cpp, a call that only
+                            an overload declared later takes, usingtie.cpp and adltie.cpp, two of a using-declaration's
+                            and an argument's namespace's set that rank alike, voidobj_ns.cpp, voidobj_member.cpp,
+                            voidobj_arrow.cpp and voidobj_classmember.cpp, a void value for a namespace's object's and a
+                            member's operator(), and lamthis_dauto.cpp, a decltype(auto) lambda's generic lambda that
+                            names a member where there is no this, each refused in clang++'s words to the end of its
+                            line (1.6.72)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -973,7 +981,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             templates' bodies beside later globals of their names, depcalls.cpp, templates' dependent
                             calls that the instance's arguments find, usingjoin.cpp, a using-declaration beside the
                             file's own overloads of the name, and ptropskept3.cpp, an assignment's, a comma's and an
-                            auto call's value of one pointer type (1.6.71)
+                            auto call's value of one pointer type (1.6.71); hdrguarded.cpp over hdrguarded_g.h, a header
+                            whose guard the file defined first, laterover.cpp, calls that an overload declared later
+                            would fit better, friendsets.cpp, hidden friends beside free functions of their names,
+                            elabnames.cpp, elaborated names where a class's bare name stands, globalcopies.cpp, globals
+                            of a class with no constructor and of C's records given a run-time value, and
+                            closuremembers.cpp, members of closure type called through an object and a pointer (1.6.72)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

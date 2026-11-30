@@ -633,5 +633,14 @@ for pair in "lamthis_alias20:lamthis_alias20.cpp:1: error: 'this' cannot be impl
   got=$("$ROOT/bin/cicilang++" -std=c++20 -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
+echo "-- a call that only an overload declared later takes, two of a using-declaration's or an argument's namespace's set that"
+echo "   rank alike, a void value for a namespace's object's operator() and for a member's through an object and a pointer, and a"
+echo "   decltype(auto) lambda's generic lambda that names a member where there is no this, refused in clang++'s words, held to"
+echo "   the end of the line (1.6.72)"
+for pair in "seen_adl:seen_adl.cpp:3: error: no matching function for call to 'f'" "usingtie:usingtie.cpp:4: error: call to 'f' is ambiguous" "adltie:adltie.cpp:3: error: call to 'g' is ambiguous" "voidobj_ns:voidobj_ns.cpp:3: error: no matching function for call to object of type 'struct Fo'" "lamthis_dauto:lamthis_dauto.cpp:1: error: 'this' cannot be implicitly captured in this context" "voidobj_member:voidobj_member.cpp:4: error: no matching function for call to object of type 'F'" "voidobj_arrow:voidobj_arrow.cpp:4: error: no matching function for call to object of type 'F'" "voidobj_classmember:voidobj_classmember.cpp:4: error: no matching function for call to object of type 'F'"; do
+  n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
 [ "$skipped" -gt 0 ] && echo "-- $skipped fixture(s) skipped: beyond this box's library (NAME.needs)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: cicilang++"; else echo "RED: $failures failure(s)"; exit 1; fi
