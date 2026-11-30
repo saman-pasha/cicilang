@@ -19,6 +19,7 @@ cpp_ns_resolve(Units000, Units) :-
     findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
     sort(Pairs0, Pairs), cpp_ns_quals_(Pairs, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4)
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
+    cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
     cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
         ( '$cpp_own_ns_full'(FN, _) -> true ; assertz('$cpp_own_ns_full'(FN, FP)) )),   % ... and its whole path where an inline namespace is in it, which a local name spells (0.236: `ZN2ns2in2nfEvE1L')
@@ -147,6 +148,13 @@ cpp_ns_rewrite_items([namespace(L, N, Js)|Is], P, Qs, [namespace(L, N, Js1)|Is1]
 cpp_ns_rewrite_items([include(L, S, file(F, raw, unit(Js)))|Is], P, Qs, [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_ns_rewrite_items(Js, P, Qs, Js1), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, namespace_alias(N, Q))|Is], P, Qs, [using(L, namespace_alias(N, Q))|Is1]) :- cpp_ns_named_path(P, NP), cpp_alias_segs(Q, NP, Qs, Segs), !,
     cpp_ns_alias_subst(Is, N, Segs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a namespace alias at file or namespace scope: the items after it (1.6.21)
+%% ... BUT A USING-DECLARATION OF A NAME THAT ITS SCOPE DECLARES TOO JOINS THE TWO SETS (1.6.71; [namespace.udecl]/1, [over.match]/1):
+%% `using N::f;' beside the file's `int f(int, int)' renamed every later `f' to N's key, so `f(1, 2)' was refused `no matching
+%% function for call to 'f'', where clang++ calls the file's; the scope's own key and the declaration's are one set at a bare call
+%% ('$cpp_using_join'/2, which cpp_adl_joined/4 ranks as it ranks an argument's namespace's)
+cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(scoped(_, N)), atom(N), cpp_ns_named_path(P, NP), memberchk(q(Ns0, N, NP), Qs),
+    cpp_using_map(U, NP, Qs, [N-K]), !, ( Ns0 == bare -> KS = N ; atomic_list_concat([Ns0, '.', N], KS) ),
+    ( '$cpp_using_join'(KS, K) -> true ; assertz('$cpp_using_join'(KS, K)) ), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_rename_names(Is, Map, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
 cpp_ns_rewrite_items([I|Is], P, Qs, [I3|Is1]) :-

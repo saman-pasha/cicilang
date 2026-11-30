@@ -672,7 +672,7 @@ cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [S0]), Vs)|Ss], Ts) :- Vs \== [], cp
     cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),
     cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [S])), D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), N \== anon, !,   % A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int); } o;'
-    cpp_subst_term(class(K, N, Bases, Ms), typedef(N), declaration(L, Sto, B, Vs), D1),   % (1.6.22): the class, then the declaration of its objects by its name, each object's type
+    cpp_sco_tag(K, N, E), cpp_subst_term(class(K, N, Bases, Ms), E, declaration(L, Sto, B, Vs), D1),   % (1.6.22): the class, then the declaration of its objects by its name, each object's type, elaborated (1.6.71)
     cpp_stmts(Ctx, [declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ts).          % too -- `o.m(1)' was `no_member(m, ...)'
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, anon, Bases, Ms)]), !,
     cpp_local_class(L, K, anon, Bases, Ms, Name), cpp_subst_term(class(K, anon, Bases, Ms), typedef(Name), declaration(L, Sto, B, Vs), D1), cpp_stmts(Ctx, [D1|Ss], Ts).   % an UNNAMED class is the type of the declaration, its variables' types the same term

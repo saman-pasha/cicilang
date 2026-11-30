@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.70 the versions are: the module 1.6.70 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 229 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 236 (`ccl_lowering_version/1`,
+At 1.6.71 the versions are: the module 1.6.71 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 230 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 237 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -842,7 +842,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             initializer, a lambda, an out-of-class member, a namespace's function, a template's call of
                             literal arguments, a member function after a member template and a format macro's argument
                             --, and lamthis_uneval20.cpp, a lambda that captures this in an unevaluated operand, each
-                            refused in clang++'s words to the end of its line (1.6.70)
+                            refused in clang++'s words to the end of its line (1.6.70); lamthis_generic.cpp and
+                            lamthis_alias20.cpp, a generic lambda's instance and an alias's decltype that name a member
+                            where there is no this, ptrop3_*.cpp, C++'s operators over a pointer whose operand is an
+                            assignment, a comma, an auto of a call and a class's static member, voidobj_*.cpp, a void
+                            value for a file's and a block's object's operator(), its class by its elaborated name,
+                            usebefore_tmplval.cpp and usebefore_tmplvalfn.cpp, a template's values before their
+                            declaration, and depcall_*.cpp, a template's dependent call that neither lookup finds, each
+                            refused in clang++'s words to the end of its line (1.6.71)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -961,7 +968,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             lambdauneval20.cpp, lambdas in unevaluated operands of a member function, elidemembers.cpp,
                             the elided braces of a base, a nested member, an argument, a new-expression and a default
                             member initializer, and stdexceptarrays.cpp, sizeof and alignof of arrays of libc++'s
-                            exception classes (1.6.70)
+                            exception classes (1.6.70); genlambdas20.cpp, generic lambdas in a member function,
+                            autooverloads.cpp, autos of calls of an overloaded name, tmplvalues.cpp, values in
+                            templates' bodies beside later globals of their names, depcalls.cpp, templates' dependent
+                            calls that the instance's arguments find, usingjoin.cpp, a using-declaration beside the
+                            file's own overloads of the name, and ptropskept3.cpp, an assignment's, a comma's and an
+                            auto call's value of one pointer type (1.6.71)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

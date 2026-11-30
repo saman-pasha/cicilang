@@ -3094,16 +3094,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   among them), a class's, a typedef's or an alias's name (`cachenames.cpp`'s `names{k}` before a namespace's `int
   names`), an init-capture's name in its lambda (`ccl_use_pend/1` in `ccl_lambda_cap//1`), and a structured binding's, a
   catch's, a range-for's and a parameter's, which C++'s scope gives. A TEMPLATE'S BODY notes a call whose arguments are
-  all literals and no value, its dependent names looked up where it is made, so `later(t)` over a later `later(Q)` that
-  the instance's argument finds is taken; the flag of a template's body (`'$ccl_use_tmplf'`) is set by the template's
-  clause and a member template's, and given back after each, so a member function after a member template is watched. A
-  C++ call is said in the second words at every level, `use of undeclared identifier`, as clang++ says it
-  (`ccl_uses_words/3`). A FORMAT MACRO'S ARGUMENT that names a value or a call of a name that nothing declares yet,
-  outside a template's body, is clang++'s words too (`ccl_fmt_unknown/1`), where the macro said `macro:
-  cannot_format(call(id(later),[int(1)]))`; in C the macro's words stay, since clang names a library function that
-  nothing declares with words of its own. `test/cpp/usebefore_*.cpp`, the C++ gate's loop of 1.6.70, and
-  `test/cpp/run/usekept.cpp`, which holds the names that C++ takes before a later declaration of the name. Reader 229.
-  (1.6.70)
+  all literals, and since 1.6.71 a value, a value parameter of the template known (`'$ccl_vparams'`), its dependent
+  names looked up where it is made, so `later(t)` over a later `later(Q)` that the instance's argument finds is taken;
+  the flag of a template's body (`'$ccl_use_tmplf'`) is set by the template's clause and a member template's, and given
+  back after each, so a member function after a member template is watched. A C++ call is said in the second words at
+  every level, `use of undeclared identifier`, as clang++ says it (`ccl_uses_words/3`). A FORMAT MACRO'S ARGUMENT that
+  names a value or a call of a name that nothing declares yet, outside a template's body, is clang++'s words too
+  (`ccl_fmt_unknown/1`), where the macro said `macro: cannot_format(call(id(later),[int(1)]))`; in C the macro's words
+  stay, since clang names a library function that nothing declares with words of its own. `test/cpp/usebefore_*.cpp`,
+  the C++ gate's loop of 1.6.70, and `test/cpp/run/usekept.cpp`, which holds the names that C++ takes before a later
+  declaration of the name. Reader 229, 230. (1.6.70, 1.6.71)
+- ... AND A TEMPLATE'S DEPENDENT CALL THAT NEITHER LOOKUP FINDS (1.6.71; [temp.dep.candidate]/1,
+  [basic.lookup.argdep]/2; `ccl_use_call/4`, `ccl_uses_check/1`, `cpp_dep_unfound/2`): the reader notes a template's
+  dependent call of a name that no declaration in scope gives (`use(dep, N, L)`, which no rule of the file's end
+  refuses), and keeps those that a later declaration names (`'$ccl_dep_later'`); at the instance, a call of the name at
+  that line whose arguments bring no class or enumeration -- `cpp_adl_arg_class/2`, an argument of no known type taken
+  for one -- is clang++'s `call to function 'later' that is neither visible in the template definition nor found by
+  argument-dependent lookup`, at its own line (`dep_unfound(N, L)`, which a candidate's check keeps and says at no
+  line), where the later function was called; in a function template and in a class template's member.
+  `test/cpp/depcall_*.cpp` and `test/cpp/run/depcalls.cpp`, which holds a class's, a pointer's, an enumeration's and a
+  namespace's class's. Lowering 237. (1.6.71)
 ### C's language levels
 
 - C's level is its own global, `'$ccl_c_std'` (`ccl_c_std/1`, default 17), since 17 and 23 are both languages'. The
@@ -4239,7 +4249,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   signature, so a deduction keyed an instance by free names. `test/cpp/run/autodep.cpp`. Nor, in C++, from a NAME the
   table holds as a function (0.161): its one entry per name may be an overload of a set or another namespace's -- `auto
   b = std::ranges::begin;` was a pointer to the flattened `void begin(auto &)`, where it is libc++'s object (the
-  desugaring's `ranges.begin`), and the call `b(v)` had a `void` result. `parendecl.cpp`. (0.49, 0.91, 0.161)
+  desugaring's `ranges.begin`), and the call `b(v)` had a `void` result. `parendecl.cpp`. Nor, in C++, FROM A CALL OF A
+  NAME THAT TWO DECLARATIONS OF TWO TYPES GIVE (1.6.71; [over.match]): the table keeps each declaration and the reader
+  took one overload's result for every call of the name -- `auto q = mk(1);` beside `long *mk()` and `int *mk(int)` was
+  a `long *`, and `int *p = q;` was refused, where clang++ builds it. `autooverloads.cpp`. Reader 230. (0.49, 0.91,
+  0.161, 1.6.71)
 - `auto x{e}` OF ONE ITEM IS READ AS `auto x = e` ([dcl.type.auto.deduct]/4, C++17; 0.206, reader 156;
   `ccl_var_init_fn//2` over `ccl_auto_placeholder/1`: `auto`, `const auto`, `auto &`, `auto *`, never `decltype(auto)`):
   both braced forms were `init(Items)`, where the direct one deduces from its item and the copy one, `auto x = {e}`,
@@ -4919,15 +4933,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_fwd_hidden`). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
   base has no sub-object and no hop (`cpp_base_hops`). `usingbase.cpp`, `overloaded.cpp`. (0.121)
 - A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int v) { ... } } o;` (1.6.22), is the
-  class and then the declaration of its objects by its name, each object's type too (`cpp_subst_term/4` in `cpp_stmts/3`),
-  as an unnamed one was: `o.m(1)` was `not lowered yet: no_member(m, ...)`. `test/cpp/run/blockdecls.cpp`. (1.6.22)
+  class and then the declaration of its objects by its name, each object's type too, by its elaborated name since 1.6.71
+  (`cpp_subst_term/4` in `cpp_stmts/3`, `cpp_sco_tag/3`), as an unnamed one was: `o.m(1)` was `not lowered yet:
+  no_member(m, ...)`. `test/cpp/run/blockdecls.cpp`. (1.6.22)
 - ... AND ONE AT FILE SCOPE (1.6.69; [dcl.dcl]/1, [class.pre]/1; `cpp_split_class_objs/2` before the registrations): a
   named class defined in its objects' declaration at file scope, in a namespace, in an `extern "C"` block or in the
   program's own header, `struct Gm { int get() const; } gm, gm2;`, is the class, then the declaration of its objects by
-  its name, each object's type the class's name, as a block's is: `gm.get()` was `not lowered yet: no_member(get, ...)`
-  and `fo(1)` over a call operator `class('Fo')`, where clang++ builds them; a constructor and a destructor, a base, a
-  static member, an array of the objects and a pointer among them. A class of data members alone, which the reader reads
-  a struct, keeps its road. `test/cpp/run/classdecls.cpp`. (1.6.69)
+  its name, each object's type the class's elaborated name, `struct Gm`, as the program wrote it (1.6.71,
+  `cpp_sco_tag/3`), as a block's is: `gm.get()` was `not lowered yet: no_member(get, ...)` and `fo(1)` over a call
+  operator `class('Fo')`, where clang++ builds them; a constructor and a destructor, a base, a static member, an array
+  of the objects and a pointer among them. A class of data members alone, which the reader reads a struct, keeps its
+  road. `test/cpp/run/classdecls.cpp`. (1.6.69, 1.6.71)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -7915,41 +7931,42 @@ is in `test/cpp/run/`.
   clang++'s words at the line: a call of a function by its name, an overload or a template, given a void value, is `no
   matching function for call to 'g'` (the template deduced no `tk.void`); a class's name called so is `no matching
   conversion for functional-style cast from 'void' to 'M'`; an overloaded member `no matching member function for call
-  to 'o'`; AN OBJECT'S CALL, a closure's, a generic lambda's and a class's with `operator()` (1.6.58), `no matching
-  function for call to object of type '(lambda at f.cpp:3:12)'`, the closure spelled as 1.6.56 spells it, where it was a
-  parameter's words, and a void value at an ellipsis of an object's or of a member function that is not static `cannot
-  pass expression of type 'void' to variadic method`, where it was the lowering's `variadic function` (a static one's
-  are those, as clang++'s); a constructor, by `M a(f())`, `M a{f()}` or `new M(f())`, `no matching constructor for
-  initialization of 'M'`, and a class member's `T() : m(f())` so at its constructor's line (`cpp_void_ctor_check/3`);
-  `new int(f())` `cannot initialize a new value of type 'int' with an rvalue of type 'void'`, and a scalar member's
-  initializer, `T() : m(f())` or a default member initializer, `cannot initialize a member subobject of type 'int' ...`
-  -- the desugaring makes both an assignment, whose words the lowering would give; `auto *p = f();` is `variable 'p'
-  with type 'auto *' has incompatible initializer of type 'void'`, where the desugaring failed without a word. A CLASS
-  COPY-INITIALIZED FROM ONE ([dcl.init.general]/16.6.3, [over.match.copy]; `cpp_copy_init_void/4`) -- `M m = f();`, a
-  static local so written, a default member initializer `M m = f();`, an element and an aggregate's member from a braced
-  item -- is `no viable conversion from 'void' to 'M'`; by parentheses or braces it is direct-initialization's, above. A
-  QUALIFIED NAME IS NO UNQUALIFIED ONE ([basic.lookup.argdep]/1; `cpp_names_overloads/1`): its call is resolved by
-  overloading only where it names two functions or a template -- `ns::k(f())` and `std::abs(f())` are `no matching
-  function for call to 'k'`, and one function's `ns::h(f())`, `::g(f())` and `std::puts(f())` the lowering's `cannot
-  initialize a parameter of type 'int' with an rvalue of type 'void'`, clang++'s words; a call with template arguments,
-  `tk<int>(f())`, is an overload set's, and so is one of a template that is declared and not defined, `td(f())`. A
-  TYPE'S NAME CALLED WITH ONE VOID VALUE IS A FUNCTIONAL CAST (`cpp_void_called_type/2`, `cpp_type_call/3`): a class, a
-  plain struct (whose call was C's compound literal, `cannot initialize a member subobject`), a typedef, a class
-  template's instance, `no matching conversion for functional-style cast from 'void' to 'TT<int>'`, a class template's
-  own name in its member, `'Bx<int>'`, and a nested class by its qualified name, `'O::N'`; with two values a class is
-  its constructor's call, `no matching constructor for initialization of 'M'`. A void value that an ellipsis takes, one
-  for a member that has no overload and for a qualified name of one function is the lowering's (`cannot pass expression
-  of type 'void' to variadic function`, `cannot initialize a parameter of type 'int' with an rvalue of type 'void'`, a
-  class's parameter `no viable conversion from 'void' to 'M'`; the lowering's topic). The void value is one the
-  desugaring trusts, raw or desugared: a call of a function of ONE declaration whose result is void -- an overloaded
-  name's raw call is no such call, its type its chosen overload's --, a cast to void, a comma or a conditional over one,
-  and a call through a local's or a member's pointer or reference to a function by its type (1.6.27; `g(fp())` over
-  `void (*fp)()` was the lowering's parameter words, where clang++'s overloading takes no candidate). A library body's
-  call is a substitution's, which the refusal takes out as any refusal does: no build of the C++ pool's 379 lighter
-  fixtures told the rule from one kept to the program's code, and the guard is out. Through 1.6.13 each call went on and
-  LLVM's parser refused `void none`. The C++ gate's sixty-three bodies, its sixty-six of the casts and calls beside, and
-  its thirty-two of the void values that the desugaring does not trust and the classes copy-initialized from one.
-  (1.6.14)
+  to 'o'`; AN OBJECT'S CALL, a closure's, a generic lambda's and a class's with `operator()` (1.6.58), a local's or,
+  since 1.6.71, a file's object -- whose class is `'struct Fo'` where the object's type is an elaborated name or the
+  class's definition, as clang++ says it (`voidobj_*.cpp`) --, `no matching function for call to object of type '(lambda
+  at f.cpp:3:12)'`, the closure spelled as 1.6.56 spells it, where it was a parameter's words, and a void value at an
+  ellipsis of an object's or of a member function that is not static `cannot pass expression of type 'void' to variadic
+  method`, where it was the lowering's `variadic function` (a static one's are those, as clang++'s); a constructor, by
+  `M a(f())`, `M a{f()}` or `new M(f())`, `no matching constructor for initialization of 'M'`, and a class member's `T()
+  : m(f())` so at its constructor's line (`cpp_void_ctor_check/3`); `new int(f())` `cannot initialize a new value of
+  type 'int' with an rvalue of type 'void'`, and a scalar member's initializer, `T() : m(f())` or a default member
+  initializer, `cannot initialize a member subobject of type 'int' ...` -- the desugaring makes both an assignment,
+  whose words the lowering would give; `auto *p = f();` is `variable 'p' with type 'auto *' has incompatible initializer
+  of type 'void'`, where the desugaring failed without a word. A CLASS COPY-INITIALIZED FROM ONE
+  ([dcl.init.general]/16.6.3, [over.match.copy]; `cpp_copy_init_void/4`) -- `M m = f();`, a static local so written, a
+  default member initializer `M m = f();`, an element and an aggregate's member from a braced item -- is `no viable
+  conversion from 'void' to 'M'`; by parentheses or braces it is direct-initialization's, above. A QUALIFIED NAME IS NO
+  UNQUALIFIED ONE ([basic.lookup.argdep]/1; `cpp_names_overloads/1`): its call is resolved by overloading only where it
+  names two functions or a template -- `ns::k(f())` and `std::abs(f())` are `no matching function for call to 'k'`, and
+  one function's `ns::h(f())`, `::g(f())` and `std::puts(f())` the lowering's `cannot initialize a parameter of type
+  'int' with an rvalue of type 'void'`, clang++'s words; a call with template arguments, `tk<int>(f())`, is an overload
+  set's, and so is one of a template that is declared and not defined, `td(f())`. A TYPE'S NAME CALLED WITH ONE VOID
+  VALUE IS A FUNCTIONAL CAST (`cpp_void_called_type/2`, `cpp_type_call/3`): a class, a plain struct (whose call was C's
+  compound literal, `cannot initialize a member subobject`), a typedef, a class template's instance, `no matching
+  conversion for functional-style cast from 'void' to 'TT<int>'`, a class template's own name in its member,
+  `'Bx<int>'`, and a nested class by its qualified name, `'O::N'`; with two values a class is its constructor's call,
+  `no matching constructor for initialization of 'M'`. A void value that an ellipsis takes, one for a member that has no
+  overload and for a qualified name of one function is the lowering's (`cannot pass expression of type 'void' to
+  variadic function`, `cannot initialize a parameter of type 'int' with an rvalue of type 'void'`, a class's parameter
+  `no viable conversion from 'void' to 'M'`; the lowering's topic). The void value is one the desugaring trusts, raw or
+  desugared: a call of a function of ONE declaration whose result is void -- an overloaded name's raw call is no such
+  call, its type its chosen overload's --, a cast to void, a comma or a conditional over one, and a call through a
+  local's or a member's pointer or reference to a function by its type (1.6.27; `g(fp())` over `void (*fp)()` was the
+  lowering's parameter words, where clang++'s overloading takes no candidate). A library body's call is a
+  substitution's, which the refusal takes out as any refusal does: no build of the C++ pool's 379 lighter fixtures told
+  the rule from one kept to the program's code, and the guard is out. Through 1.6.13 each call went on and LLVM's parser
+  refused `void none`. The C++ gate's sixty-three bodies, its sixty-six of the casts and calls beside, and its
+  thirty-two of the void values that the desugaring does not trust and the classes copy-initialized from one. (1.6.14)
 
 ### Where the parameters and the arguments are read
 
@@ -8864,8 +8881,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   C++20's `sizeof([this] { return m; })` in a lambda that captured nothing is clang++'s words too, where 1.6.69's walk
   kept the capture and built it -- the test that 1.6.69's broken copy OA26 took away, which no fixture caught, was
   wrong; a lambda in an unevaluated operand of a member function, `sizeof([this] { ... })`, `sizeof([=] { ... })` and
-  `decltype([] { ... })`, builds still. `test/cpp/lamthis_*.cpp`, `test/cpp/run/lambdathis.cpp` and `lambdauneval20.cpp`
-  (`-std=c++20`). Lowering 236. (1.6.69, 1.6.70)
+  `decltype([] { ... })`, builds still. A GENERIC LAMBDA'S INSTANCE IS WALKED EVALUATED, WHEREVER IT IS ASKED (1.6.71;
+  [temp.inst]/5; `cpp_evaluated/1` in `cpp_make_member/9`, for a class of the program's): an outer lambda's result
+  deduction is unevaluated and asked the instance of `[](auto x) { return x + m; }`, whose body read m through a null
+  object and was kept, so `[this] { auto k = [](auto x) { return x + m; }; return k(1); }` built and died of SIGSEGV;
+  and the deduction passes these words on where it dropped them (`cpp_lambda_ret_mode_/6`, `cpp_decltype_auto_ret_/4`,
+  and a body's typedef in `cpp_body_typedefs_/2` and `cpp_first_return_in_/3`), where it went on to `lambda_result_type`
+  -- `using T = decltype([=] { return m; });` in a lambda that captured nothing among them. `test/cpp/lamthis_*.cpp`,
+  `test/cpp/run/lambdathis.cpp`, `lambdauneval20.cpp` and `genlambdas20.cpp` (`-std=c++20`). Lowering 237. (1.6.69,
+  1.6.70, 1.6.71)
 - A LAMBDA INSIDE A LAMBDA captures what the outer closure holds ([expr.prim.lambda.capture]/9; 0.117): a name is
   capturable when it is a local or, inside a closure's `operator()`, a capture of that closure
   (`cpp_capturable/3`, read as the body reads it, `this->a`, its type unreferenced), so `[a] { return [a] { return a +
@@ -11266,29 +11290,33 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   scope: the keyed ones are renamed to their keys in the items or statements that follow (`cpp_using_map/4`,
   `cpp_using_blocks/4`, in the same pass; the namespace it names found from the scope's own outwards,
   `cpp_abs_ns_path`). `using b::f; ... f()` called a::f, and `using namespace b; S s; g(2)` was a's S and a's g: silent
-  wrong answers. `nsusing.cpp`. A NAMESPACE ALIAS of the program (1.6.21; [namespace.alias]; `cpp_alias_segs/4`,
-  `cpp_ns_alias_subst/4`, in the same pass), at file scope, in a namespace or in a block, makes `x::` `b::in::` in the
-  items or the statements after it, its namespace found from the scope's own outwards as a directive's is; an alias of
-  the alias and a using-directive over one take its namespace too. An alias did nothing (0.109), and `namespace z =
-  b::in; z::v()` called a::in's v, a silent wrong answer. `nsaliases.cpp`. ... AND OF A HEADER'S KEYED NAMES (0.160; `cpp_hdr_using/2`, `cpp_using_key/2`): `using
-  namespace std::chrono;` or `using std::chrono::floor;` puts that namespace's keyed functions and objects in force, at
-  namespace scope for the rest of the unit -- or of the namespace it stands in -- and in a block to its end
-  (`'$cpp_usings'`), and a bare CALL of such a name takes its key first and the bare name's own road where the key's
-  candidates refuse, as a keyed qualified call does: `floor<seconds>(d)` met <cmath>'s floor, `argument_mismatch`, and
-  `abs(d)` of a duration the C library's. Only a HEADER's key is taken: the program's own are the renaming above, and a
-  QUALIFIED name is never redirected (`cpp_without_using/2`) -- the first chain of 0.160 met `nsusing.cpp` printing 4
-  for 3, `a::f()` calling b's f after `namespace d { using namespace b; }`, a using kept past its namespace. `using
-  namespace std;` brings nothing, std's names being the bare ones. `usingchrono.cpp`. ... AND SUCH A NAME NAMED, NOT
-  CALLED (0.161): a TYPE -- `less l;` under `using namespace std::ranges;` is ranges::less, keyed `ranges.less` apart
-  from std's class template (`cpp_type` over `cpp_using_type_key/3`, after the class's own names, a bare name a class or
-  an alias and a template-id a class or alias template, so that `less<int>` stays std's) --, an OBJECT read or a
-  FUNCTION of one definition named as a value (`auto b = begin;` is ranges::begin; `cpp_expr(id(N))` over
-  `cpp_using_value/2`, after the class's members and statics), and a FUNCTION TEMPLATE's instance named as a value
-  (`&abs<long long, ratio<1>>` under `using namespace std::chrono;`, `cpp_fn_template_id/3`), an OVERLOAD SET named as a
-  value the key's overloads first and then the bare name's, the set C++ joins (`cpp_conv_to/4`); and a using-DECLARATION
-  of a keyed type at namespace scope (`using std::ranges::greater;`, `cpp_hdr_type_using/2`), which a block takes by
-  0.121's substitution. Each was the bare name's: `less l;` a std::less that deduced nothing. `usingnamed.cpp` (C++20).
-  (0.139, 0.160, 0.161)
+  wrong answers. `nsusing.cpp`. A USING-DECLARATION OF A NAME THAT ITS SCOPE DECLARES TOO JOINS THE TWO SETS (1.6.71;
+  [namespace.udecl]/1, [over.match]/1; `cpp_ns_rewrite_items/4`, `'$cpp_using_join'/2` in `cpp_adl_joined/4`): `using
+  N::f;` beside the file's `int f(int, int)` renamed every later `f` to N's key, so `f(1, 2)` was refused `no matching
+  function for call to 'f'`, where clang++ calls the file's; the scope's own key and the declaration's are ranked as one
+  set at a bare call, as an argument's namespace's are. `usingjoin.cpp`. A NAMESPACE ALIAS of the program (1.6.21;
+  [namespace.alias]; `cpp_alias_segs/4`, `cpp_ns_alias_subst/4`, in the same pass), at file scope, in a namespace or in
+  a block, makes `x::` `b::in::` in the items or the statements after it, its namespace found from the scope's own
+  outwards as a directive's is; an alias of the alias and a using-directive over one take its namespace too. An alias
+  did nothing (0.109), and `namespace z = b::in; z::v()` called a::in's v, a silent wrong answer. `nsaliases.cpp`. ...
+  AND OF A HEADER'S KEYED NAMES (0.160; `cpp_hdr_using/2`, `cpp_using_key/2`): `using namespace std::chrono;` or `using
+  std::chrono::floor;` puts that namespace's keyed functions and objects in force, at namespace scope for the rest of
+  the unit -- or of the namespace it stands in -- and in a block to its end (`'$cpp_usings'`), and a bare CALL of such a
+  name takes its key first and the bare name's own road where the key's candidates refuse, as a keyed qualified call
+  does: `floor<seconds>(d)` met <cmath>'s floor, `argument_mismatch`, and `abs(d)` of a duration the C library's. Only a
+  HEADER's key is taken: the program's own are the renaming above, and a QUALIFIED name is never redirected
+  (`cpp_without_using/2`) -- the first chain of 0.160 met `nsusing.cpp` printing 4 for 3, `a::f()` calling b's f after
+  `namespace d { using namespace b; }`, a using kept past its namespace. `using namespace std;` brings nothing, std's
+  names being the bare ones. `usingchrono.cpp`. ... AND SUCH A NAME NAMED, NOT CALLED (0.161): a TYPE -- `less l;` under
+  `using namespace std::ranges;` is ranges::less, keyed `ranges.less` apart from std's class template (`cpp_type` over
+  `cpp_using_type_key/3`, after the class's own names, a bare name a class or an alias and a template-id a class or
+  alias template, so that `less<int>` stays std's) --, an OBJECT read or a FUNCTION of one definition named as a value
+  (`auto b = begin;` is ranges::begin; `cpp_expr(id(N))` over `cpp_using_value/2`, after the class's members and
+  statics), and a FUNCTION TEMPLATE's instance named as a value (`&abs<long long, ratio<1>>` under `using namespace
+  std::chrono;`, `cpp_fn_template_id/3`), an OVERLOAD SET named as a value the key's overloads first and then the bare
+  name's, the set C++ joins (`cpp_conv_to/4`); and a using-DECLARATION of a keyed type at namespace scope (`using
+  std::ranges::greater;`, `cpp_hdr_type_using/2`), which a block takes by 0.121's substitution. Each was the bare
+  name's: `less l;` a std::less that deduced nothing. `usingnamed.cpp` (C++20). (0.139, 0.160, 0.161)
 - AN UNNAMED NAMESPACE IS ITS UNIT'S OWN ([namespace.unnamed]/1: `inline namespace unique {} using namespace unique;
   namespace unique { body }`; 0.192; `cpp_anon_ns_units/2` at the head of `cpp_ns_resolve/2`): it is named
   `_GLOBAL__N_<tag>` (the unit's tag, the Lambdas topic), a using-directive of it stands after its block -- and, for one
@@ -14486,6 +14514,13 @@ in the first topic (The ccllib gate).
   2)`, `p - (q + 1)` over a `long *q` and `p - n::q` built over the operands' bits. A library's template or member is
   not asked, its result a substitution's. The reader notes no `auto` name whose initializer is a literal, a cast, a
   declared name or its address (`ccl_auto_sure/1`), so `auto r = q;` at file scope or in a namespace has q's type and `p
+- ... AND AN ASSIGNMENT'S, A COMMA'S AND AN `auto` OF A CALL (1.6.71; [expr.ass]/1, [expr.comma]/1;
+  `cpp_sure_operand/1`, `ccl_auto_sure/1`): an assignment's value is its left operand's and a comma's its right
+  operand's, so `p - (r = q)` and `p - (a, q)` over an `int *` and a `long *` are clang++'s words, where they built; and
+  the reader notes no `auto` name whose initializer is a call of one declaration of a function whose result the program
+  wrote, so `auto q = mk(); p - q` is asked. A class's static member by its class's name has had the words before, with
+  no fixture (`ptrop3_static.cpp`). `test/cpp/ptrop3_*.cpp`, the C++ gate's loop of 1.6.71, and
+  `test/cpp/run/ptropskept3.cpp`. Lowering 237. (1.6.71)
   - r` is asked. The operands' types are said with a typedef's `(aka ...)` (`ir_type_aka/2`), and a typedef of a
   `decltype` is the type it names (`ir_desugar/2`): libc++'s `size_t`, `decltype(sizeof(int))`, is `'size_t' (aka
   'unsigned long')`. A STEP OF A POINTER TO VOID OR TO A FUNCTION, AND ITS `-=` ([expr.pre.incr]/1, [expr.post.incr]/1,
@@ -18146,12 +18181,9 @@ Declarations topic of the C++ reader).
   in its includer's place (the topic of includes), and each read would need its own notes. IN C++ (refused since 1.6.70,
   the C reader's topic) A CALL THAT AN OVERLOAD DECLARED LATER FITS BETTER is that overload's: `int later(double)`, a
   call `later(1)`, then `int later(int)` calls the second, where clang++ calls the one that the call sees -- a silent
-  wrong answer; A TEMPLATE'S CALL whose arguments mix a dependent one and a literal, `later(t, 1)`, that no argument's
-  namespace finds builds, where clang++ says at the instance `call to function 'later' that is neither visible in the
-  template definition nor found by argument-dependent lookup`, and a template's body notes no value, its non-dependent
-  names among them; and A GLOBAL MACRO'S CALL before the program's own declaration of its name is refused in clang++'s
-  first words alone, `use of undeclared identifier 'println'`, where clang++ adds its correction `; did you mean
-  'printf'?`. A FORMAT MACRO IN A TEMPLATE'S BODY over a dependent argument, `println("{}", t)`, is refused `macro:
+  wrong answer; and A GLOBAL MACRO'S CALL before the program's own declaration of its name is refused in clang++'s first
+  words alone, `use of undeclared identifier 'println'`, where clang++ adds its correction `; did you mean 'printf'?`. A
+  FORMAT MACRO IN A TEMPLATE'S BODY over a dependent argument, `println("{}", t)`, is refused `macro:
   cannot_format(id(t))`, where clang++ builds the call of a function template that takes it -- an older behaviour, found
   at 1.6.70. A LIBRARY FUNCTION THAT NOTHING DECLARES and that the driver's table does not hold has a call's words,
   where clang names its library type and header (1.6.24 gives forty clang's words, and 1.6.30 a hundred and three more,
@@ -18217,10 +18249,10 @@ Declarations topic of the C++ reader).
   two twins, and make an array's prvalue, at 1.6.60, which gives a member's words of 1.6.51 the call's line, and at
   1.6.61, which ranks two conversions of one rank, and at 1.6.69, which asks a class's argument by its conversion
   function and words a write of a const in an instance's body). A USING-DECLARATION'S OVERLOAD, `using N::f;` beside
-  `f(int &)`, is another name to the road -- the program's own namespaces are renamed before the walk (0.139's
-  `cpp_using_map/4`), so the two are never one set -- and `f(a)` takes `N::f`, where clang++ says `call to 'f' is
-  ambiguous`. A CALL OF A FUNCTION THAT THE PROGRAM DECLARES `noexcept` AND DEFINES IN NO UNIT OF THE BUILD is an invoke
-  where a destructor waits, where clang++ makes it a plain call `nounwind` (`'$cpp_nxfns'` holds the functions emitted
+  `f(int &)`, joins the file's set since 1.6.71, and the joined set is ranked by `cpp_pick/3` alone: `f(a)` takes the
+  file's `f(int &)`, where clang++ says `call to 'f' is ambiguous` -- the exact overloads' ties of 1.6.52 ask one name's
+  keys. A CALL OF A FUNCTION THAT THE PROGRAM DECLARES `noexcept` AND DEFINES IN NO UNIT OF THE BUILD is an invoke where
+  a destructor waits, where clang++ makes it a plain call `nounwind` (`'$cpp_nxfns'` holds the functions emitted
   noexcept): GCC's `error` on such a function is refused by clang++ and builds here. A LIBRARY CLASS AS A PARAMETER is
   spelled `?` in GCC's `error` words, where clang++ names the template's instance, `std::__1::basic_string<char,
   std::__1::char_traits<char>, std::__1::allocator<char>>&`. A CLOSURE'S PLACE is read in the text of the file that the
@@ -18318,16 +18350,17 @@ Declarations topic of the C++ reader).
   and a construction through a VTT (a class with a virtual base, which has no constexpr constructor) are refused in a
   static assertion, as clang++ 22 refuses them: no limit.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
-  guess makes, at 1.6.68, which asks the others over the program's own types, and at 1.6.69, which asks calls,
-  conditionals, operators and a namespace's names): an operand that is a library template's or member's call, an `auto`
-  name whose initializer is a call or an operator, a class's static member named with its class, and an assignment's or
-  a comma's value is not asked, so `p - std::to_address(q)` over a `long *q` builds over the operands' bits. The reader
-  types `auto d = p - f()`, whose f's result is `auto`, as p's pointer -- `ccl_type_of/2` takes `p - x` for a pointer
-  where x's type is not known -- and libc++ 22's `__to_buffer` writes `auto __diff = __r.ptr - std::to_address(__first);
-  return __first + __diff;`: asked, the rule refused programs over `<format>` that 1.6.0 built, and that print clang++'s
-  lines because the lowering adds the second pointer's bits, the difference that they hold. A rule over the inference's
-  type, `p - x` of no known type where x's is not known, did not cure the reduction and broke another program
-  (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the reader took from `auto`.
+  guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls, conditionals,
+  operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and an `auto` of a
+  call of the program's): an operand that is a library template's or member's call, and an `auto` name whose initializer
+  is an operator or an overloaded name's call, is not asked, so `p - std::to_address(q)` over a `long *q` builds over
+  the operands' bits. The reader types `auto d = p - f()`, whose f's result is `auto`, as p's pointer -- `ccl_type_of/2`
+  takes `p - x` for a pointer where x's type is not known -- and libc++ 22's `__to_buffer` writes `auto __diff = __r.ptr
+  - std::to_address(__first); return __first + __diff;`: asked, the rule refused programs over `<format>` that 1.6.0
+  built, and that print clang++'s lines because the lowering adds the second pointer's bits, the difference that they
+  hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not cure the reduction
+  and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the
+  reader took from `auto`.
 
 
 ### libc++ modules
@@ -18421,9 +18454,11 @@ Declarations topic of the C++ reader).
   whose void variables of a `typeof` or a `decltype` type name the type as written; a void value through `printf`'s
   ellipsis has the format's type since 1.6.27, and a closure's call given one clang++'s `no matching function for call
   to object of type '(lambda at f.cpp:7:14)'` since 1.6.58): a class defined in its object's own declaration, `struct Fo
-  { ... } fo;`, is spelled `'Fo'`, where clang++ writes the elaborated `'struct Fo'`; a closure's call through a member,
-  `s.f(g())`, keeps the parameter's words. An operand of a `typeof` that is no name, literal or call of a name over such
-  operands keeps the plain words (`ccl_spell_operand/2`).
+  { ... } fo;`, is spelled `'Fo'` in the lowering's words, `no viable conversion from 'Fo' to 'int'`, where clang++
+  writes the elaborated `'struct Fo'` -- the desugared program's classes are C's structs, and an object's call has the
+  tag since 1.6.71 --; a namespace's object called by its qualified name, `n::fo(g())`, keeps the parameter's words; a
+  closure's call through a member, `s.f(g())`, keeps the parameter's words. An operand of a `typeof` that is no name,
+  literal or call of a name over such operands keeps the plain words (`ccl_spell_operand/2`).
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.68 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
   1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a class's
@@ -18467,13 +18502,6 @@ Declarations topic of the C++ reader).
   first member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member
   fits wherever another does. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void
   pointer of a long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
-- C++: A LAMBDA THAT CAPTURED NO `this`, WHAT 1.6.69 LEAVES (the lambdas' topic): a generic lambda's instance that an
-  outer lambda's result deduction makes is walked unevaluated and kept, so `[this] { auto k = [](auto x) { return x + m;
-  }; return k(1); }` builds and reads m through a null object, SIGSEGV, where clang++ says `'this' cannot be implicitly
-  captured in this context`; the same instance with `[this]` runs as clang++'s. A LAMBDA IN AN ALIAS OF A `decltype`
-  (found at 1.6.70): `using T = decltype([=] { return m; });` in a lambda that captured nothing is `not lowered yet:
-  lambda_result_type`, where clang++ says `'this' cannot be implicitly captured in this context` -- the alias's type is
-  not walked as the operand of a `sizeof` is; it built while 1.6.69's test of an unevaluated walk stood.
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints

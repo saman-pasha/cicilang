@@ -309,7 +309,7 @@ cpp_cast_type_of(cast(T0, _), cstyle, T0).
 cpp_cast_type_of(ccast(K, T0, _), K, T0) :- K \== functional.
 cpp_cast_unknown_words(cstyle, unknown_type(N), undeclared_use(N)) :- !.
 cpp_cast_unknown_words(_, W, W).
-cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_consteval_fold(E1, E).
+cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_dep_unfound(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_consteval_fold(E1, E).
 %% the fault of a parenthesized `T()' of the program's type T (cpp_default_ctor_fault/3's `paren'), and the type that a callee
 %% names: a plain name that no local hides, a typedef's or a class's
 cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
@@ -498,6 +498,8 @@ cpp_sure_operand(scoped(Path, N)) :- !, atom(N), is_list(Path), \+ memberchk(non
 cpp_sure_operand(call(id(N), _)) :- !, cpp_sure_callee(N).   % ... A CALL'S, A CONDITIONAL'S AND AN OPERATOR'S OF SURE OPERANDS (1.6.69)
 cpp_sure_operand(cond(_, A, B)) :- !, cpp_sure_operand(A), cpp_sure_operand(B).
 cpp_sure_operand(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^']), !, cpp_sure_operand(A), cpp_sure_operand(B).
+cpp_sure_operand(assign(_, A, _)) :- !, cpp_sure_operand(A).   % ... AN ASSIGNMENT'S VALUE, its left operand's, AND A COMMA'S, its right operand's (1.6.71; [expr.ass]/1, [expr.comma]/1)
+cpp_sure_operand(comma(_, B)) :- !, cpp_sure_operand(B).
 cpp_sure_operand(X) :- X =.. [F, Y], memberchk(F, [neg, pos, bitnot]), !, cpp_sure_operand(Y).
 cpp_sure_operand(ccast(_, _, _)) :- !.
 cpp_sure_operand(X) :- X =.. [F, Y|_], memberchk(F, [addr, deref, index, member, arrow]), !, cpp_sure_operand(Y).
@@ -1462,10 +1464,10 @@ cpp_void_call_refusal(F, _, _, no_matching_call(N)) :- catch(cpp_fn_template_id(
 cpp_void_call_refusal(id(N), _, K, no_matching_call(N)) :- atom(N), \+ cpp_local(N), \+ catch(cpp_class_l(N, _), _, fail), cpp_names_function(N), \+ cpp_void_to_ellipsis(N, K), !.
 cpp_void_call_refusal(scoped(P, N), _, K, no_matching_call(N)) :- atom(N), \+ catch(cpp_scope_class(P, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
     ( catch(cpp_ns_key(P, N, Key), _, fail) -> true ; Key = N ), cpp_names_overloads(Key), \+ cpp_void_to_ellipsis(Key, K), !.
-cpp_void_call_refusal(F, _, K, W) :- nb_getval('$cpp_in_lib', no), F = id(N), atom(N), cpp_local(N),   % ... AN OBJECT'S CALL, a closure's and a class's with operator(), a generic lambda's too (1.6.58): clang++'s `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'', and at an ellipsis its `variadic method', where it was the parameter's words
+cpp_void_call_refusal(F, _, K, W) :- nb_getval('$cpp_in_lib', no), F = id(N), atom(N), ( cpp_local(N) -> true ; catch(ccl_declared(N, _), _, fail) ),   % a local's or a file's object (1.6.71)   % ... AN OBJECT'S CALL, a closure's and a class's with operator(), a generic lambda's too (1.6.58): clang++'s `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'', and at an ellipsis its `variadic method', where it was the parameter's words
     catch(ccl_type_of(F, T), _, fail), T \== unknown, catch(ccl_unref(T, TU), _, fail), catch(cpp_class_of_type(TU, C), _, fail), atom(C), \+ cpp_lib_class(C), cpp_has_member(C, operator('()')), !,
     (   cpp_class_method(C, operator('()'), _, _, Ps, V), ( V == true ; nonvar(V), V = q(WV, _), WV == true ), length(Ps, NP), NP < K -> W = void_vararg_method
-    ;   ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S) ), W = no_matching_object_call(S) ).
+    ;   ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S0), ( TU = base(_, [X]), compound(X), ( X =.. [Tag, _, none] ; X = class(Tag, _, _, _) ), memberchk(Tag, [struct, class, union]) -> atomic_list_concat([Tag, ' ', S0], S) ; S = S0 ) ), W = no_matching_object_call(S) ).   % an elaborated type's tag before the name (1.6.71)
 cpp_void_call_refusal(F, [_], _, W) :- cpp_void_called_type(F, T), !, ir_void_cast_word(functional, T, W).
 cpp_void_call_refusal(F, _, K, void_vararg_method) :- ( F = member(X, M) -> T1 = T0 ; F = arrow(X, M), T1 = ptr(_, T0) ), atom(M),   % ... A MEMBER FUNCTION'S ELLIPSIS, of one that is not static (1.6.58): clang++'s `variadic method'; a static one's is the lowering's `variadic function'
     catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_unref(T, TU), _, fail), catch(once(ccl_resolve_type(TU, T1)), _, fail), catch(cpp_class_of_type(T0, C), _, fail),
@@ -1846,6 +1848,14 @@ cpp_member_tmpl_misfit(C, M, no_matching_member(M)) :- nb_current('$cpp_mt_misfi
 %% the call's roads meet it: a template's deduction refused `cannot_deduce('T')' at no line, where the lowering words a plain
 %% call's argument so (ir_undeclared/1). A name of the implementation's, `_', or of the desugaring's, `.', is none of them
 cpp_undeclared_args(F, As) :- ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_template_callee(F), member(id(N), As), atom(N), \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.'), \+ cpp_local(N), cpp_declared_nowhere([], N) -> cpp_refuse_prog(undeclared_use(N)) ; true ).
+%% A TEMPLATE'S DEPENDENT CALL THAT NEITHER LOOKUP FINDS ([temp.dep.candidate]/1, [basic.lookup.argdep]/2; 1.6.71): the reader
+%% noted a dependent call of a name that no declaration in scope gave and that a later one gives (ccl_uses_check/1); at the
+%% instance, where no argument brings a class or an enumeration whose namespace the later declaration is in, clang++ says
+%% `call to function 'later' that is neither visible in the template definition nor found by argument-dependent lookup', where
+%% the later function was called
+cpp_dep_unfound(id(N), As) :- atom(N), nb_getval('$cpp_in_lib', no), nb_current('$ccl_dep_later', DL), DL \== [], nb_current('$cpp_line', L), memberchk(N-L, DL),
+    \+ ( member(A, As), ( cpp_adl_arg_class(A, _) -> true ; \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ) ), !, cpp_refuse_prog(dep_unfound(N, L)).   % its line in the words: a candidate's check keeps the refusal and says it at no line
+cpp_dep_unfound(_, _).
 %% ... a function template's call alone (1.6.29): the rule of 1.6.27 asked every call's arguments, in every walk, and 1.6.27's
 %% nets found fourteen fixtures of the C++ gate refused -- `offsetof(M2, b)', whose member's name is no value, `decltype(up(orig))'
 %% of an earlier parameter in a parameter's type, unevaluated, and a member typedef that a walk that recovers took for a name;
@@ -1931,7 +1941,7 @@ cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(
 %% one is called where it wins; where the bare one does, the call takes its road as before. A template of the namespace
 %% takes 0.221's road (cpp_adl_own_key/4)
 cpp_adl_joined(F, As, K, Ps) :- length(As, N),
-    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ), Ks0), sort(Ks0, Ks), Ks \== [],
+    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
     findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
 cpp_adl_arg_class(A, C) :- catch(cpp_class_of_type_of(A, C0), _, fail), !, cpp_adl_assoc(C0, C).

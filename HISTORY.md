@@ -387,6 +387,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.68 | libc++'s exception classes laid whole, C++'s built-in operators over a pointer, a written (void *)0, a surrogate call, an alias of an instance, a block's typedef of an unknown name, an object's name in a template's argument | a lazy class's member of a header's class loads that class, so std::runtime_error is laid whole; C++'s operators over a pointer refuse the pairs that C++ refuses, over the program's own types; NULL is __null and a written (void *)0 no null pointer constant; a surrogate call; an alias of an instance is the instance; a block's typedef of an unknown name and of a declared class, and B<x *> over an object, in clang++'s words; a qualified call of a C function leaves a block's object of its name (reader 228, lowering 234) |
 | 1.6.69 | C++'s operators over a pointer whose operand is a call, a conditional, an operator or a namespace's name, the steps of a pointer to void or to a function, and a lambda that captures this where there is none | a call's, a conditional's, an operator's and a namespace's operand asked by C++'s operators over a pointer, a file's and a namespace's auto of a name, a typedef's aka; ++, --, += and -= of a pointer to void or to a function; a lambda made in another lambda asked for its this, and [this], [*this] and a default capture where there is none, in a member function and in a static one, in clang++'s words (lowering 235) |
 | 1.6.70 | a C++ name used before any declaration of it, a format macro's argument that nothing declares yet, and a lambda that captures this in an unevaluated operand | C++'s program file watched as C's: a call, a value, an address, an enumerator and a class's name before a later declaration, in clang++'s words; a class's members in its complete class, a class's and a typedef's name, an init-capture and a template's dependent call known; the format macro's argument in clang++'s words; sizeof([this] { ... }) refused; the fixtures that 1.6.69's copies OA34 and NB2 asked for (reader 229, lowering 236) |
+| 1.6.71 | a generic lambda's instance walked evaluated, C++'s operators over an assignment's, a comma's and an auto call's value, an auto of an overloaded call, a file's object's call, a template's values and dependent calls, and a using-declaration's join | a generic lambda's instance in a deduction walked evaluated and its this words passed on; p - (r = q), p - (a, q) and an auto of a call asked; an auto of an overloaded call the desugaring's; a void value for a file's object in clang++'s words, its class elaborated; a template's values noted, and a dependent call that neither lookup finds refused; a using-declaration beside the scope's overloads one set (reader 230, lowering 237) |
 
 ## M5 — the C++ mode
 
@@ -29205,3 +29206,83 @@ template. Over the work tree after the port: the toolchain check strict GREEN. N
   fixtures).
 
 The module 1.6.70, the reader 229 and the lowering 236.
+
+## 1.6.71 — a generic lambda's instance walked evaluated, C++'s operators over an assignment's, a comma's and an auto call's value, an auto of an overloaded call, a file's object's call and an elaborated class's name, a template's values and its dependent calls, and a using-declaration beside the scope's own overloads
+
+**1.6.71: at the user's word "Do all not done and Next": Not done's records of a lambda that captured no `this`
+(1.6.69), of the operands of C++'s binary operators (1.6.69), of the words of a void value for a closure (1.6.14), of a
+name used before its declaration (1.6.70) and of a using-declaration's overload (1.6.44), and two valid programs refused
+that the probes found -- 44 probes, each against clang++ 23: 29 of them differ over 1.6.70's tree, and 33 are theirs
+over this one; the rest are Not done's. cocolog's master is 3.78.22 (5105f74) still. The chain did not run; the nets did
+(below).**
+
+1. A GENERIC LAMBDA'S INSTANCE IS WALKED EVALUATED, WHEREVER IT IS ASKED ([temp.inst]/5; `cpp_evaluated/1` in
+   `cpp_make_member/9`): an outer lambda's result deduction is unevaluated, and it asked the instance of `[](auto x) {
+   return x + m; }`, whose body read m through a null object and was kept -- `[this] { auto k = [](auto x) { return x +
+   m; }; return k(1); }` built and died of SIGSEGV, where clang++ says `'this' cannot be implicitly captured in this
+   context`. The body of a member instance of the program's classes is walked evaluated now; a library's keeps its walk.
+2. THE DEDUCTION PASSES THESE WORDS ON (`cpp_lambda_ret_mode_/6`, `cpp_decltype_auto_ret_/4`, `cpp_body_typedefs_/2`,
+   `cpp_first_return_in_/3`): the words of point 1 were dropped by the result deduction, which went on to
+   `lambda_result_type`, and so were a body's typedef's -- `using T = decltype([=] { return m; });` in a lambda that
+   captured nothing, which 1.6.70's Not done named.
+3. AN ASSIGNMENT'S AND A COMMA'S VALUE, AND AN `auto` OF A CALL, FOR C++'S OPERATORS OVER A POINTER
+   (`cpp_sure_operand/1`, `ccl_auto_sure/1`): `p - (r = q)`, `p - (a, q)` and `auto q = mk(); p - q` over an `int *` and
+   a `long *` built; they are clang++'s `'int *' and 'long *' are not pointers to compatible types`. A class's static
+   member by its class's name had the words already, with no fixture (`ptrop3_static.cpp`).
+4. AN `auto` OF A CALL OF AN OVERLOADED NAME (`ccl_auto_by_overload/1`): the reader took one overload's result for every
+   call of the name, so `auto q = mk(1);` beside `long *mk()` and `int *mk(int)` was a `long *`, and `int *p = q;` was
+   refused `cannot initialize a variable of type 'int *' with an rvalue of type 'long *'` -- a valid program refused,
+   found by a probe of point 3. A C++ call of a name that two declarations of two types give is the desugaring's to
+   deduce now, as a function template's name is.
+5. A VOID VALUE FOR A FILE'S OBJECT'S `operator()`, AND AN ELABORATED CLASS'S NAME (`cpp_void_call_refusal/4`,
+   `cpp_sco_tag/3`): `fo(g())` over a file's object took the parameter's words, `cannot initialize a parameter of type
+   'int' with an rvalue of type 'void'`; it is clang++'s `no matching function for call to object of type 'struct Fo'`
+   now, where the object's type is an elaborated name or the class's definition, `'Fo'` where it is the bare name, and
+   `'class Fo'` for a class. The split of a class defined in its objects' declaration (1.6.22, 1.6.69) gives the objects
+   the class's elaborated name, as the program wrote it.
+6. A TEMPLATE'S VALUES BEFORE THEIR DECLARATION (`ccl_use_value/4`, `ccl_use_known/1`): 1.6.70 noted a template's calls
+   of literal arguments alone; a value is noted too now, a value parameter of the template known, so `return t + gv;`
+   and `call(later, t)` before a later `gv` and `later` are clang++'s `use of undeclared identifier`.
+7. A TEMPLATE'S DEPENDENT CALL THAT NEITHER LOOKUP FINDS ([temp.dep.candidate]/1, [basic.lookup.argdep]/2;
+   `ccl_use_call/4`, `ccl_uses_check/1`, `cpp_dep_unfound/2`, `dr_diag/3`): a dependent call of a name that only a later
+   declaration names is noted by the reader, and at the instance a call at that line whose arguments bring no class or
+   enumeration -- `later(t, 1)` and `later(t)` over an `int` -- is clang++'s `call to function 'later' that is neither
+   visible in the template definition nor found by argument-dependent lookup` at its line, where the later function was
+   called. A candidate's check keeps such a refusal and says it at no line, so the refusal carries its line.
+8. A USING-DECLARATION OF A NAME THAT ITS SCOPE DECLARES TOO (`cpp_ns_rewrite_items/4`, `'$cpp_using_join'/2`,
+   `cpp_adl_joined/4`): `using N::f;` beside the file's `int f(int, int)` renamed every later `f` to N's key, so `f(1,
+   2)` was refused `no matching function for call to 'f'`, where clang++ calls the file's -- a valid program refused,
+   found by a probe of Not done's record; the two keys are ranked as one set at a bare call now, as an argument's
+   namespace's are.
+
+THE FIXTURES. In `test/cpp/`, 16 refusals -- `lamthis_generic.cpp`, `ptrop3_*.cpp`, `voidobj_*.cpp`,
+`usebefore_tmplval.cpp`, `usebefore_tmplvalfn.cpp` and `depcall_*.cpp`, the C++ gate's loop of 1.6.71, and
+`lamthis_alias20.cpp`, a loop of its own at `-std=c++20`; in `test/cpp/run/`, `genlambdas20.cpp`, `autooverloads.cpp`,
+`tmplvalues.cpp`, `depcalls.cpp`, `usingjoin.cpp` and `ptropskept3.cpp`. Over this tree each is clang++'s first error at
+its line, or its run's output.
+
+THE NETS. Over wt51 and a fresh HOME each: the flow gate GREEN (0 findings, 611 s), the reader 174 GREEN, the C++ gate
+1810 GREEN (1782 s), the driver 221 GREEN, the compile gate 490 GREEN, the library read 24 GREEN, the ccllib gate 625
+GREEN (36 programs in three runs, 189 refused, 21 alone, 1623 s).
+
+THE BROKEN COPIES. 1.6.70's copies ran before its commit (its entry). This step's 25 copies, QA0 to QA24, each a copy of
+wt51 with one edit undone or broken and asked the C++ gate's loops of 1.6.70 and 1.6.71 and sixteen kept fixtures: 20
+caught, 5 not -- QA0, the control; QA3, the `decltype(auto)` result's deduction that passes the words on, which no
+fixture of the step reached (1.6.72's `lamthis_dauto.cpp` does); QA5 and QA6, the two walks of a body's typedef, each of
+which says the words where the other is broken; and QA16, a template's value parameter known, which the reader declares
+as the template's head is read, so that the clause is reached by no program (1.6.72 takes it out). Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
+
+- `library/ccl_syntax.pl` (`ccl_auto_by_overload/1`, `ccl_auto_sure/1`, `ccl_use_value/4`, `ccl_use_known/1`,
+  `ccl_use_call/4`, `ccl_use_later/2`, `ccl_uses_check/1`, `ccl_uses_open/1`, the reader 230);
+  `library/ccl_cpp_concept.pl` (`cpp_evaluated/1`); `library/ccl_cpp_deduce.pl` (`cpp_make_member/9`);
+  `library/ccl_cpp_lambda.pl` (`cpp_lambda_ret_mode_/6`, `cpp_decltype_auto_ret_/4`, `cpp_body_typedefs_/2`,
+  `cpp_first_return_in_/3`); `library/ccl_cpp_expr.pl` (`cpp_sure_operand/1`, `cpp_void_call_refusal/4`,
+  `cpp_call_expr/4`, `cpp_dep_unfound/2`, `cpp_adl_joined/4`); `library/ccl_cpp.pl` (`cpp_sco_items/2`,
+  `cpp_sco_tag/3`); `library/ccl_cpp_stmt.pl` (`cpp_stmts/3`); `library/ccl_cpp_namespace.pl` (`cpp_ns_rewrite_items/4`,
+  the reset of `'$cpp_using_join'/2`); `library/ccl_driver.pl` (`dep_unfound`); `library/ccl_ir.pl` (the lowering 237);
+  the fixtures above; `test/cpp.sh` (the loops of 1.6.71); the module's version.
+- RULES.md (two rules added and six changed; in Not done four records changed and one removed), HISTORY.md, CLAUDE.md
+  (the versions, the fixtures).
+
+The module 1.6.71, the reader 230 and the lowering 237.

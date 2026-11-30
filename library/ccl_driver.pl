@@ -600,6 +600,7 @@ dr_diag(F, not_lowered(designator_negative(K)), where(_, line(L))) :- !, dr_erro
 %% A CALL OF ANOTHER COUNT OF ARGUMENTS THAN ITS PROTOTYPE'S (0.302, ir_arg_count/4), and an integer and a pointer converted as if
 %% by assignment (ir_int_ptr_check/4), in clang's words; C++'s call that no overload fits (cpp_call/4)
 dr_diag(F, not_lowered(instance_refused(I, W0)), Where) :- atom(I), dr_inner_worded(W0, W), !, dr_diag(F, not_lowered(W), Where).   % AN INSTANCE'S REFUSAL IN THE BODY'S WORDS (1.6.22), where the body's refusal has words of its own
+dr_diag(F, not_lowered(dep_unfound(N, L)), _) :- integer(L), L > 0, dr_value_text(dep_unfound(N, L), Ps), !, dr_error(F, L, Ps).   % ... a template's dependent call at its own line (1.6.71)
 dr_diag(F, not_lowered(undeclared_call(N)), where(_, line(L))) :- atom(N), dr_lib_fn(N, Ty, H), !,   % A LIBRARY FUNCTION THAT NOTHING DECLARES, in clang's words and its note of the header (1.6.24, dr_lib_fn/3)
     dr_error(F, L, ['call to undeclared library function ''', N, ''' with type ', Ty, '; ISO C99 and later do not support implicit function declarations']),
     write(F), write(':'), write(L), write(': note: include the header <'), write(H), write('> or explicitly provide a declaration for '''), write(N), write(''''), nl.
@@ -770,6 +771,7 @@ dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
+dr_value_text(dep_unfound(N, _), ['call to function ''', N, ''' that is neither visible in the template definition nor found by argument-dependent lookup']).   % a template's dependent call that a later declaration alone names (1.6.71), said at its own line (dr_diag/3)
 dr_value_text(no_call_operator(S), ['type ''', S, ''' does not provide a call operator']).   % a local object of a class that has no operator() (1.6.67, cpp_local_object_call/2)
 dr_value_text(ptr_int_compare(A, B), ['comparison between pointer and integer (''', A, ''' and ''', B, ''')']).   % C++'s built-in operators over a pointer (1.6.68, cpp_ptr_operands/3)
 dr_value_text(ptr_zero_order(A, B), ['ordered comparison between pointer and zero (''', A, ''' and ''', B, ''')']).

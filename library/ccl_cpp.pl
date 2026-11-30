@@ -109,12 +109,18 @@ cpp_split_class_objs([], []).
 cpp_split_class_objs([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_sco_items(Is, Js), cpp_split_class_objs(Us, Vs).
 cpp_split_class_objs([U|Us], [U|Vs]) :- cpp_split_class_objs(Us, Vs).
 cpp_sco_items([], []).
-cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(_, N, _, _), atom(N), N \== anon,
-    is_list(Vs), Vs \== [], !, cpp_subst_term(C, typedef(N), B, B1), cpp_subst_term(C, typedef(N), Vs, Vs1), cpp_sco_items(Is, Js).
+cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(K, N, _, _), atom(N), N \== anon,
+    is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1), cpp_sco_items(Is, Js).
 cpp_sco_items([namespace(L, N, Is0)|Is], [namespace(L, N, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([extern_c(X, Is0)|Is], [extern_c(X, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([include(L, K, file(F, X, unit(Is0)))|Is], [include(L, K, file(F, X, unit(Js0)))|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([I|Is], [I|Js]) :- cpp_sco_items(Is, Js).
+%% ... ITS OBJECTS' TYPE ELABORATED, as the program wrote it (1.6.71): `struct Fo { ... } fo;' is `struct Fo fo;' after the class,
+%% which clang++ names `'struct Fo'', where the bare name was `'Fo''
+cpp_sco_tag(struct, N, struct(N, none)) :- !.
+cpp_sco_tag(class, N, class(N, none)) :- !.
+cpp_sco_tag(union, N, union(N, none)) :- !.
+cpp_sco_tag(_, N, typedef(N)).
 %% GCC'S `error("msg")' IN C++ NAMES ITS FUNCTION AS CLANG++ NAMES IT (1.6.44): the mark of a function's result,
 %% `error_attr(M)' (ccl_error_attr_note/1, the reader), is `error_attr(M, S)' before the desugaring names the functions
 %% otherwise, S the function's name after its namespaces and classes and before its parameters' types, `S::n(int)',

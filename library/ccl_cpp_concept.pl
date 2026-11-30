@@ -110,6 +110,12 @@ cpp_unevaluated(G) :- ccl_global('$cpp_temps', Ts, none), nb_setval('$cpp_temps'
     ( nb_current('$cpp_uneval', U0) -> true ; U0 = no ), nb_setval('$cpp_uneval', yes),   % ... and the walk marked unevaluated (0.221, cpp_static_assert/4)
     ( catch(G, Err, ( nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), throw(Err) )) -> nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0)
     ; nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), fail ).
+%% ... AND A FUNCTION'S BODY IS EVALUATED, WHEREVER ITS INSTANCE IS ASKED (1.6.71; [temp.inst]/5, [expr.context]/1): an operand
+%% that is unevaluated asks its callee's instance, whose body is a definition, never an operand -- a generic lambda's
+%% instance that an outer lambda's result deduction made was walked unevaluated and kept, so its member of the class was read
+%% through a null object (cpp_make_member/9)
+cpp_evaluated(G) :- ( nb_current('$cpp_uneval', U0) -> true ; U0 = no ), nb_setval('$cpp_uneval', no),
+    ( catch(G, Err, ( nb_setval('$cpp_uneval', U0), throw(Err) )) -> nb_setval('$cpp_uneval', U0) ; nb_setval('$cpp_uneval', U0), fail ).
 cpp_concept_of(id(C), T) :- cpp_concept_holds(C, [T]).
 cpp_concept_of(tmpl(C, Args), T) :- cpp_concept_holds(C, [T|Args]).
 cpp_concept_of(scoped(_, X), T) :- cpp_concept_of(X, T).   % a QUALIFIED type-constraint, `-> std::same_as<I>': the namespaces flatten (0.112)
