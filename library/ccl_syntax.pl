@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
+ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
+%% ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
 %% ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)
 %% ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
 %% ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
@@ -889,6 +890,8 @@ ccl_note_own_constants([I|Is]) :- ccl_note_own_constant(I), ccl_note_own_constan
 ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q), \+ memberchk(volatile, Q), !,
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-V|L]) )),
+    forall(( member(var(N, T, E), Vs), atom(N), E \== none, ( ccl_lang(cpp) -> memberchk(constexpr, Q) ; true ), catch(( ccl_resolve_type(T, RT), ccl_is_float(RT) ), _, fail) ),   % ... and a floating one's initializer, fconst(E), which the narrowing's fold reads (1.6.89, cpp_fp_fold/2): in C++ a constexpr one's alone, [expr.const]/4, and in C a const one's, which an array's bound folds as GNU's extension (1.6.90, ck_runtime_term/2)
+           ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-fconst(E)|L]) )),
     ( ccl_lang(c) -> forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ),   % ... and in C a structure's, its members named constants (0.257, ccl_const_agg/3)
                             ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-agg(T, Items)|L]) )) ; true ).
 ccl_note_own_constant(namespace(_, _, Is)) :- !, ccl_note_own_constants(Is).
@@ -3937,7 +3940,7 @@ ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_
 ccl_enum_spec(enum_class(N, Es)) --> ccl_cpp, ccl_kw(enum), ( ccl_kw(class), ! ; ccl_kw(struct) ), !, ccl_attrs, ccl_id(N), { ccl_own_not(N), ccl_add_env(N) },
     ccl_enum_base(B), ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), { ccl_scoped_base(B, B1), ccl_enum_members(B1, Es0, Es) } ; { Es = none } ).
 ccl_enum_spec(enum(N, Es)) --> ccl_kw(enum), { ccl_layout_saved(Sv) }, ( ccl_enum_c(N, Es) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
-ccl_enum_c(N, Es) --> ccl_attrs, { ccl_layout_grab(none, H) }, ( ccl_id(N), { ccl_own_not(N), ( ccl_lang(cpp) -> ccl_add_env(N) ; true ) }, ! ; { N = anon } ),
+ccl_enum_c(N, Es) --> ccl_attrs, { ccl_layout_grab(none, H) }, ( ccl_id(N0), { ccl_own_not(N0) }, ( ccl_cpp, ccl_peek(p, '::') -> ccl_class_qual(genv, N0, N) ; { N = N0, ( ccl_lang(cpp) -> ccl_add_env(N) ; true ) } ), ! ; { N = anon } ),   % C++'s `enum n::E e' (1.6.89), a scope as a class's name takes one: it was a syntax error
     ( ccl_enum_base(B), ! ; { B = none } ),   % C23's fixed type, which clang reads at every level of C as an extension (1.6.84): `enum E : long { ... };' under -std=c17 was a syntax error
     ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, Tl), ccl_fix_enumerators(Es0, Es1), ccl_packed_enum(H, Tl, B, Es1, B1), ccl_enum_members(B1, Es1, Es) } ; { Es = none } ).   % C23: `enum E : unsigned char'; GCC's packed enum (0.203)
 ccl_enum_base(T) --> ccl_p(':'), !, { Env = genv }, ccl_type_name(Env, T).   % `enum E : size_t': the UNDERLYING type, which decides the enum's size and its LLVM type

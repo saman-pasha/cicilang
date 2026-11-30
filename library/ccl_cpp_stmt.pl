@@ -1020,6 +1020,7 @@ cpp_decl_pieces(Ctx, L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs], Pieces
     cpp_decl_pieces(Ctx, L, Sto, B1, [var(N, T1, I)|Vs], Pieces).
 %% C++20'S PARENTHESIZED AGGREGATE INITIALIZATION OF A LOCAL (0.197; cpp_paren_aggregate/2): `P p(1, 2);', `Q q(3, P(4, 5));',
 %% `int a[](9, 10, 11);' -- the braced list of its values, which the aggregate roads below take
+cpp_decl_pieces(_, L, _, _, [var(_, T0, ctor(As))|_], _) :- cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor(As))|Vs], Pieces) :- As = [_|_], ccl_std_at_least(20),
     cpp_type(T0, T), cpp_paren_aggregate(T, As), !,
     cpp_paren_items(T, As, Items),   % its items narrow not (1.6.75, mended after its chain)
@@ -1344,6 +1345,7 @@ cpp_fp_fold(float(F), F) :- !, number(F).
 cpp_fp_fold(ldbl(F0), F) :- !, ( number(F0) -> F = F0 ; atom(F0), atom_number(F0, F) ).   % a long double literal, `1.5L', its text kept, `ldbl('1.5')'
 cpp_fp_fold(X, F) :- compound(X), X =.. [K, V], memberchk(K, [int, long, llong, uint, ulong, ullong]), integer(V), !, F = V.
 cpp_fp_fold(neg(X), F) :- !, cpp_fp_fold(X, F0), F is -F0.
+cpp_fp_fold(id(N), F) :- atom(N), \+ cpp_local(N), nb_current('$ccl_consts', L), memberchk(N-fconst(E), L), !, cpp_fp_fold(E, F).   % a constexpr floating object of the program's, by its initializer (1.6.89): `float f{cd};' over `constexpr double cd = 1.5;' is a constant that fits
 cpp_fp_fold(pos(X), F) :- !, cpp_fp_fold(X, F).
 cpp_fp_fold(bin(Op, A, B), F) :- memberchk(Op, ['+', '-', '*', '/']), !, cpp_fp_fold(A, FA), cpp_fp_fold(B, FB), FA1 is float(FA), FB1 is float(FB), ( Op == '+' -> F is FA1 + FB1 ; Op == '-' -> F is FA1 - FB1 ; Op == '*' -> F is FA1 * FB1 ; FB1 =\= 0.0, F is FA1 / FB1 ).
 cpp_fp_fold(cast(T, X), F) :- catch(ccl_resolve_type(T, R), _, fail), ccl_is_float(R), !, cpp_fp_fold(X, F).   % `long double' too, which ccl_is_float/1 names (1.6.83: a second test of double and float, beside it, changed nothing)

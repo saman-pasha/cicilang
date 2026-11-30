@@ -1381,6 +1381,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   braces, `if (S{1}.ok())`, are taken); and a literal before a name on one line, `x = 1 y = 2;`, ends its statement as
   one before a later line's name. A string after `extern` or `operator` is no value (`extern "C" int f(...)`). Each was
   `syntax error: could not read this item`.
+- AN ELSE'S, A POSTFIX STEP'S AND AN ASSIGNMENT'S STOPS ON A LATER LINE, IN CLANG'S WORDS (1.6.89; C17 6.8.3/1, 6.8.4/1,
+  6.5.2.4/1; `dr_syn_postfix/2`, `dr_syn_next_statement/3`): a statement with no `;` before an `else` on a later line,
+  `if (x) g(1)` and `else g(2);`, is `expected ';' after expression` at its value's line, `else` among the words that
+  begin a statement to the walk; a postfix `++` or `--` after a name, a `)` or a `]` ends a value, so `while (x) x--`
+  before `return x;`, and `x++` before `y = x;`, are said there; and an assignment's or an operation's name before a
+  name on a later line, `a = b` and `b = a;`, ends its statement as a literal before a name does (1.6.88). Each was
+  `syntax error: could not read this item`, in C and C++.
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -1875,7 +1882,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   goal's parse was thrown; and a `/*` that the file's end leaves open `unterminated /* comment` at its line, kept beside
   the file's lines (`'$pp_cmt:'` and the path) since a prescan reads them first. Each was taken with no word: the stray
   directive ignored, the open group run to the file's end. The words are the run's own (`'$pp_top'`); a header read for
-  its summary asks none.
+  its summary asks none. AN ASKED CONDITION'S NUMBERS (1.6.89; C17 6.10.1/1, 6.4.4.1; reader 245; `pp_cond_nums/2`,
+  `pp_elif_asked/2`): a number that is no constant in an `#if`'s condition, `#if 0 && 08` and `#if 1 || 0x`, or in an
+  `#elif`'s that a false group before it asks, `#elif 1 && 09`, is its fault in clang's words at the directive's line --
+  `invalid digit '8' in octal constant`, `invalid suffix 'x' on integer constant`: clang reads every token of the
+  condition, the side that the evaluation skips among them --, and an asked `#elif` of no expression `expected value in
+  expression` (`pp_skip_group/4` keeps the `#elif`'s line, `elif(Ts, N)`); a skipped group's nested `#if` and a taken
+  group's later `#elif` are asked nothing, as clang has it. Each was taken, the number read as it could be and the empty
+  `#elif` as false.
 - A COMPUTED `#include` (C17 6.10.2/4, [cpp.include]/7; 0.211): the directive's tokens are lexed marked, macro-replaced
   and spelled with a space only where white space stood (`pp_computed_codes/2` over `pp_expand_marked/2` and
   `pp_spell_marked/2`), and the header's name is read from that text, as clang and gcc join `<` NAME `>`; `#embed` takes
@@ -5122,7 +5136,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`ccl_resolve_base/3`), so that the declared type keeps the key that the words read, `'class Fo'`. They were `not
   lowered yet: struct(scoped([n],'Fo'))`, `specs([class(tmpl('B',...),none)])`, `no_member(i, ...)` at the member's use
   and `specs([class('Fo',none)])` -- `class Fo fo;` over `struct Fo` or `class Fo` among them --, where clang++ builds
-  each. `elabnames.cpp`. Lowering 238. (1.6.72)
+  each. `elabnames.cpp`. Lowering 238. AND WITH A SCOPE IN EVERY PLACE (1.6.89; `cpp_spec_key/2`, `ccl_enum_c//2`): a
+  parameter's, a pointer's and a reference's `struct n::S` and `union n::U` threw a type error where the function's key
+  was made, and key as `n::S` does; the reader takes a scope after `enum`, `enum n::E e` and `enum n::K k` over a scoped
+  enumeration, a syntax error before, and the desugaring maps it as `struct n::S` (`cpp_elab_named/2`).
+  `elabscoped.cpp`. (1.6.72, 1.6.89)
 - A data member's type is resolved in the class's own typedefs at registration (`cpp_member_types`): `pointer
   __begin_` is `int *`, which a call deduces from. A type that does not resolve stays as written (trace
   `member_type_unresolved`). (0.45)
@@ -6010,20 +6028,24 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - An aggregate is a class with no constructor written ([dcl.init.aggr]; `cpp_aggregate_class`); a memberwise marker
   and the implicit constructor made for a constructing member do not count. A constructor template, a virtual function
   or a virtual base excludes it. (0.84, 0.100)
-- C++20'S PARENTHESIZED AGGREGATE INITIALIZATION ([dcl.init.general]/16.5, /16.6.2.2; P0960; 0.197; `cpp_paren_aggregate/2`):
-  where no constructor is viable and the destination is an aggregate -- an aggregate class, a plain struct or union, an
-  array -- a parenthesized expression-list initializes it as the braced list of its values does: each element
-  copy-initialized from its value in order, the rest from their default member initializers or value-initialized, an array of
-  unknown bound as many elements as values. An aggregate's only constructors are the implicit copy and move, viable for ONE
-  value of its own class or of a class derived from it (`cpp_aggregate_args/2`, `cpp_derived_value/2`): that value is a copy.
-  The roads that ask: a local (`cpp_decl_pieces`, from C++20), a static local (member by member under its guard, which a
-  braced list of an aggregate class whose value does not fold was refused `no_constructor` at too), a namespace-scope object
-  (`cpp_paren_agg_vars/2`), a member initializer of an aggregate class (`: q(3, P(4, 5))`) or of an anonymous union's member
-  (`std::optional<P> o(std::in_place, 1, 2)`), `new` and placement new (`v.emplace_back(12, 13)`, `std::make_unique<P>(1,
-  2)`; braces and parentheses are one node after `new`, so `new Q{1}` over an aggregate class was refused `no_constructor(Q,
-  1)` at every level until 0.197), and the traits (`cpp_agg_constructible/2`). A value that cannot be typed is no
-  aggregate's. Narrowing is allowed, as in parentheses; brace elision is not asked of a valid program. `parenaggr.cpp`,
-  `parenaggr2.cpp` (C++20).
+- C++20'S PARENTHESIZED AGGREGATE INITIALIZATION ([dcl.init.general]/16.5, /16.6.2.2; P0960; 0.197;
+  `cpp_paren_aggregate/2`): where no constructor is viable and the destination is an aggregate -- an aggregate class, a
+  plain struct or union, an array -- a parenthesized expression-list initializes it as the braced list of its values
+  does: each element copy-initialized from its value in order, the rest from their default member initializers or
+  value-initialized, an array of unknown bound as many elements as values. An aggregate's only constructors are the
+  implicit copy and move, viable for ONE value of its own class or of a class derived from it (`cpp_aggregate_args/2`,
+  `cpp_derived_value/2`): that value is a copy. The roads that ask: a local (`cpp_decl_pieces`, from C++20), a static
+  local (member by member under its guard, which a braced list of an aggregate class whose value does not fold was
+  refused `no_constructor` at too), a namespace-scope object (`cpp_paren_agg_vars/2`), a member initializer of an
+  aggregate class (`: q(3, P(4, 5))`) or of an anonymous union's member (`std::optional<P> o(std::in_place, 1, 2)`),
+  `new` and placement new (`v.emplace_back(12, 13)`, `std::make_unique<P>(1, 2)`; braces and parentheses are one node
+  after `new`, so `new Q{1}` over an aggregate class was refused `no_constructor(Q, 1)` at every level until 0.197), and
+  the traits (`cpp_agg_constructible/2`). A value that cannot be typed is no aggregate's. Narrowing is allowed, as in
+  parentheses; brace elision is not asked of a valid program. BELOW C++20 IT IS NONE (1.6.89; `cpp_paren_agg_early/3`,
+  `cpp_agg_name/2`): an aggregate's object from parenthesized values in the program's code, a local's and a global's, `B
+  b(1, 2.5);`, is clang++'s `no matching constructor for initialization of 'B'` at the declaration's line, by a class's
+  name or a plain struct's or union's tag -- it was `not lowered yet: expr(ctor(...))` --; a copy from the class's own
+  value is a constructor's. `parenaggr.cpp`, `parenaggr2.cpp` (C++20).
 - A local of an aggregate class that needs an implicit constructor is built from its braced list member by member
   (`cpp_decl_pieces`, `cpp_aggregate_inits/5`), then the destructor's defer: `Person p = {"ann", 30}`. A class with a
   written constructor takes `{12}` as its constructor's arguments, never as items: `std::atomic<int> a{12}`.
@@ -9458,8 +9480,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   was +2^63 and its negation -2^63 - 1, every `duration::__no_overflow<...>::value` false, and no `<chrono>` duration
   converted to another (`seconds` to `milliseconds`). An operand with no type keeps the mathematical shift.
   `shiftwrap.cpp`. (0.117)
-- `__builtin_popcount` and its `l`, `ll` and `g` forms fold over the value wrapped unsigned to its type's width, 64
-  where the type is unknown, limb by limb (`cpp_popcount/2`): libc++'s `digits`. (0.60, 0.94)
+- THE BIT COUNTS FOLD, in C and C++ alike (1.6.89; `ccl_bit_fold/4` in `ccl_const_eval/2`'s table, `ccl_bit_count/4`):
+  `__builtin_clz`, `ctz` and `popcount` over their parameter's type, the value wrapped unsigned to its width and counted
+  limb by limb, a `g` form over its operand's own type, 64 bits where the type is unknown (libc++'s `digits`), an
+  undefined zero not folded where no second operand gives its value; GCC's `ffs`, `parity` and `clrsb` over theirs. C
+  folded none -- `int a[__builtin_popcount(0xFFFFFFFFFFLL)];` at file scope had no constant bound, and a static
+  assertion over `__builtin_ffs(8)` failed -- and the desugaring's popcount counted over its operand's own width
+  (`cpp_popcount/2`, gone), 40 where clang counts 32. The evaluator reads the same table and the same count
+  (`cpp_bitcount/3`, `cpp_eval_bitcount/6`). (0.60, 0.94, 1.6.89)
 
 ### Constants of the desugaring
 
@@ -11887,8 +11915,9 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   `_BitInt(_Np)`, so the call of the C library's name met the templates and was refused,
   `template_argument_free('_Rep')` (`stdabs.cpp` over libc++ 23). `test/c/run/builtinabs.c`. (0.81, 0.108, 0.117,
   1.6.21)
-- `__builtin_popcount` and its forms fold where their argument folds, over the type's width (`cpp_popcount`): libc++'s
-  `digits`. `__builtin_offsetof` comes from the layout (`cpp_trait`, `cpp_offsetof`). (0.45, 0.60, 0.94)
+- `__builtin_popcount` and its forms fold where their argument folds, over their parameter's width or a `g` form's
+  operand's (`ccl_bit_fold/4`, 1.6.89): libc++'s `digits`. `__builtin_offsetof` comes from the layout (`cpp_trait`,
+  `cpp_offsetof`). (0.45, 0.60, 0.94)
 
 ### Traits answered
 
@@ -12041,11 +12070,14 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   (0.84)
 - `cpp_builtin_type`: `__remove_cv`, `__remove_const` and `__remove_cvref` strip a pointer's own qualifiers too, and an
   array's element's (`cpp_strip_quals`, 0.167: `remove_const_t<const char[4]>` is `char[4]`, which libc++'s format takes
-  as a string) and keep a named type; `__remove_extent`, `__remove_all_extents`, `__add_pointer`,
-  `__remove_pointer`, `__decay`, `__add_lvalue_reference` and `__add_rvalue_reference` (collapsing), `__make_unsigned`
-  and `__make_signed` (`cpp_signedness/3`) answer. `__underlying_type(E)` is the enum's written base ([dcl.enum]), else
-  `int` when an enumerator is negative and `unsigned` otherwise (`cpp_underlying_of/2`; the lowering's size for an
-  unfixed enum is 4 bytes). `underlyingtype.cpp`. (0.60, 0.72, 0.79, 0.86, 0.117)
+  as a string) and keep a named type; `__remove_extent`, `__remove_all_extents`, `__add_pointer`, `__remove_pointer`,
+  `__decay`, `__add_lvalue_reference` and `__add_rvalue_reference` (collapsing), `__make_unsigned` and `__make_signed`
+  (`cpp_signedness/3`) answer, a character type's -- `wchar_t`, `char8_t`, `char16_t`, `char32_t` -- the integer of its
+  size, as clang gives it ([meta.trans.sign]/1-/2, the smallest rank of that size; 1.6.89: `__make_unsigned(wchar_t)`
+  was `wchar_t`, and libc++ 23's `numeric_limits<wchar_t>::digits` met the check of a `g` count's operand, which
+  `<format>` over wide strings reached). `__underlying_type(E)` is the enum's written base ([dcl.enum]), else `int` when
+  an enumerator is negative and `unsigned` otherwise (`cpp_underlying_of/2`; the lowering's size for an unfixed enum is
+  4 bytes). `underlyingtype.cpp`. (0.60, 0.72, 0.79, 0.86, 0.117, 1.6.89)
 
 ### The ordering classes of `<compare>`
 
@@ -15562,11 +15594,16 @@ in the first topic (The ccllib gate).
   bits), a floating value out of a narrower floating type's range (`1.000000e+300`, printed by `~6e`) --; and
   `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list` otherwise. An integer's
   constant is `ccl_const_eval/2`'s, a const integer's and an enumerator's among them; a floating one is a fold of
-  literals and the four operators (`cpp_fp_fold/2`), a `long double` literal's text read as a number, and a cast to a
-  floating type that `ccl_is_float/1` names, `long double` among them (1.6.83: a second test of `double` and `float`
-  beside it, which 1.6.75 wrote, changed nothing and is taken out). A braced list assigned to a scalar is its one item
-  or its zero ([expr.assign]/8), where `x = {4}` was `not lowered yet: expr(init(...))`, and a scalar's braced new is
-  the parenthesized one, its item asked. The sites: a variable's braced initializer and its copy-list form
+  literals, the four operators and the program's constexpr floating objects by their initializers (`cpp_fp_fold/2`;
+  1.6.89, reader 245: `ccl_note_own_constant/1` notes `N-fconst(E)`, which `ccl_named_constant/2` gives no integer's
+  road -- `float f{cd};` over `constexpr double cd = 1.5;` was refused as no constant; in C++ a constexpr object's
+  alone, [expr.const]/4, so `float f{kd};` over `const double kd = 2.5;` is `non-constant-expression cannot be narrowed`
+  as it was before 1.6.89 (it built for a while: found by the probes run again before the chain), and in C a const
+  one's, which an array's bound folds), a `long double` literal's text read as a number, and a cast to a floating type
+  that `ccl_is_float/1` names, `long double` among them (1.6.83: a second test of `double` and `float` beside it, which
+  1.6.75 wrote, changed nothing and is taken out). A braced list assigned to a scalar is its one item or its zero
+  ([expr.assign]/8), where `x = {4}` was `not lowered yet: expr(init(...))`, and a scalar's braced new is the
+  parenthesized one, its item asked. The sites: a variable's braced initializer and its copy-list form
   (`cpp_braced_narrow/3`), a global's (`cpp_vars/3`), an array's and an aggregate's items (`cpp_narrow_item/2` in
   `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter (`cpp_copies_/3`), a default member
   initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The program's C++ alone
@@ -15685,6 +15722,12 @@ in the first topic (The ccllib gate).
   `__value_visitor<_Visitor>{std::forward<_Visitor>(__visitor)}` of `std::visit` has `_Visitor &&` as its one member.
   The item a CLOSURE gives its reference member is the captured object's address already (`cpp_closure_value`, `[&x]`
   and `[this]`) and is stored as it is (`ir_address_item/2`, by type). `varvisit.cpp`. (0.121)
+- A REFERENCE MEMBER BOUND TO A TEMPORARY IN A MEM-INITIALIZER IS REFUSED (1.6.89; [class.base.init]/8;
+  `cpp_ref_member_temps/3`, `cpp_ref_temp_arg/1`): `R() : c{7} {}`, `c(7)` and `c{1.5 + 2}` over `const int &c` or
+  `const double &c` -- a literal, a value that folds to one, its braces -- is clang++'s `reference member 'c' binds to a
+  temporary object whose lifetime would be shorter than the lifetime of the constructed object` at the constructor's
+  line, in the program's code; it built, the member dangling once the constructor returned. A member bound to an object,
+  `c(g)`, is taken.
 - A CAPTURED REFERENCE'S ITEM IS ITS REFERENT'S ADDRESS TOO, and A STRING LITERAL BINDS A REFERENCE TO AN ARRAY DIRECTLY
   (0.227): `addr(id(a))` of a reference `a` points at the referent, so `ir_address_item/2` reads its pointee through the
   reference, as the evaluator's `cpp_eval_item_pointee/3` does -- compared as `ref(arr(...))` with the member's
@@ -16167,12 +16210,27 @@ in the first topic (The ccllib gate).
 - The bit builtins answer an `int` to the inference too (`ccl_bit_builtin/2`, the one table, which the lowering's
   `ir_bit_builtin/2` reads; 0.129): `c ? 64 + __builtin_clzll(x) : __builtin_clzll(y)` had no type, in C as in C++, and the
   lowering refused it, `type(unknown)` -- libc++'s `__libcpp_clz(__uint128_t)` is written so. `test/c/run/bitcond.c`.
-- The bit builtins are LLVM's intrinsics at the argument's own width (`ir_bit_builtin/2`): `__builtin_clz*`, `ctz*`,
-  `popcount*`, and the generic `g` forms with their value for zero. A zero argument is defined, and the result is an
-  `int`. The intrinsic's `declare` is a raw line, since `i1` has no C spelling. Every integer width is one
-  (`ir_bit_width/2`): an `unsigned __int128` is `i128` and an `unsigned _BitInt(N)` its own `iN` -- libc++ 21's
-  `__countl_zero` calls `__builtin_clzg` on an `unsigned __int128` (libc++ 18 splits it into two 64-bit calls), and the
-  gate over libc++ 21 found the widths 8 to 64 only, eight fixtures RED. `bitwide.c`, `bit128.cpp`. (0.73, 0.129)
+- The bit builtins are LLVM's intrinsics at the width of the argument as the builtin takes it (`ir_bit_builtin/2`):
+  `__builtin_clz*`, `ctz*`, `popcount*`, and the generic `g` forms with their value for zero. A zero argument is
+  defined, and the result is an `int`. The intrinsic's `declare` is a raw line, since `i1` has no C spelling. Every
+  integer width is one (`ir_bit_width/2`): an `unsigned __int128` is `i128` and an `unsigned _BitInt(N)` its own `iN` --
+  libc++ 21's `__countl_zero` calls `__builtin_clzg` on an `unsigned __int128` (libc++ 18 splits it into two 64-bit
+  calls), and the gate over libc++ 21 found the widths 8 to 64 only, eight fixtures RED. `bitwide.c`, `bit128.cpp`. THE
+  TYPED FORMS COUNT OVER THEIR PARAMETER'S TYPE (1.6.89; clang's Builtins.td; `ccl_bit_param/2`): `__builtin_clz`, `ctz`
+  and `popcount` take an `unsigned int`, their `l` forms an `unsigned long` and their `ll` forms an `unsigned long
+  long`, and the operand is brought to it first (`ir_builtin_param/3`, `ir_convert/6`) -- `__builtin_popcount(x)` over a
+  `long long` counted its 40 bits where clang counts the low 32, and `__builtin_clz(c)` over an `unsigned char` 7 where
+  clang counts 31; a struct's operand was `not lowered yet` and is clang's `passing 'struct S' to parameter of
+  incompatible type 'unsigned int'` (C++: `no viable conversion from 'S' to 'unsigned int'`), a pointer's its
+  int-conversion's words. A `g` form takes a scalar unsigned integer (`ccl_bit_unsigned/1`: `bool`, an enumeration with
+  an unsigned written type or with no negative enumerator, an unsigned `_BitInt`; not a signed plain `char`, a scoped
+  enumeration, a floating value or a record), else clang's `1st argument must be a scalar unsigned integer type (was
+  'int')`, and its second operand an `int` once promoted (`ccl_bit_int_arg/1`; a `_BitInt` is never promoted), else `2nd
+  argument must be a scalar 'int' type (was 'long')` (`ir_bitg_operands/3`); a signed operand was counted. AN OPERAND'S
+  TYPE IN THESE WORDS (`ir_operand_aka/4`) is the inference's, as written: a typedef's name and its aka, `'T' (aka
+  'struct S')`, a record's qualifiers in the conversion's words, `'const struct S'`, and none in a `g` form's, and in
+  C++ an elaborated name with its tag, `'struct S'`, `'union U'`, `'class C'` (`ir_elab_text/2`); a `_BitInt` is
+  `'_BitInt(16)'` (`ck_c_spec_text/2`: the term was printed). `bitcounts.c`. (0.73, 0.129, 1.6.89)
 - CLANG'S LIBRARY BUILTINS ARE THE C LIBRARY'S FUNCTIONS, WITH NO DECLARATION (1.6.47, lowering 214;
   `ccl_lib_builtin/3`, one table, which the inference, the lowering's `ir_call/4`, the check and the desugaring read;
   clang 23's Builtins.td): `__builtin_F` calls the library's F by the prototype that clang gives it -- `abort`,
@@ -19109,15 +19167,13 @@ Declarations topic of the C++ reader).
   refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration was
   caught (found at 1.6.80). (An override over a template-id's base is asked since 1.6.88.)
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): (A mem-initializer's braces and a basic type's functional cast are
-  asked since 1.6.79, a type's name's and a decltype's since 1.6.80.) A FLOATING CONSTANT THAT NAMES A VARIABLE, a
-  `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where
-  clang++ builds it. A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by
-  its declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3,
-  {4.5, 5});` over an aggregate class, builds, where clang++ refuses its narrowing (found at 1.6.80). A pack's expansion
-  in a braced mem-initializer of a scalar, `a{t...}` made over one double, builds, where clang++ refuses its narrowing
-  in the instance; and a reference member bound to a temporary in a mem-initializer, `c{7}` over `const int &c`, builds,
-  where clang++ refuses `reference member 'c' binds to a temporary object whose lifetime would be shorter than the
-  lifetime of the constructed object` (found at 1.6.80).
+  asked since 1.6.79, a type's name's and a decltype's since 1.6.80, a floating constant that names a program's variable
+  since 1.6.89.) A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by its
+  declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3, {4.5,
+  5});` over an aggregate class, builds at C++20, where clang++ refuses its narrowing (found at 1.6.80; below C++20 it
+  is `no matching constructor` since 1.6.89). A pack's expansion in a braced mem-initializer of a scalar, `a{t...}` made
+  over one double, builds, where clang++ refuses its narrowing in the instance (found at 1.6.80; a reference member
+  bound to a temporary is refused since 1.6.89).
 ### C++ language
 
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only
@@ -19394,11 +19450,13 @@ Declarations topic of the C++ reader).
   linked by its C name, where clang++ mangles it and the link fails.
 - CLANG'S BUILTINS, WHAT 1.6.81 LEAVES (the Builtins topic): `__builtin_cpu_init()`, `__builtin_cpu_supports("sse2")`
   and `__builtin_cpu_is(...)` are `call to undeclared function`, where clang reads the C runtime's `__cpu_model` -- its
-  tables of the x86 features and of aarch64's, which 1.6.84 leaves --; in C++ an operand declared by its elaborated
-  name, `struct S s;`, is `'S'` in a builtin's words, where clang++ keeps `'struct S'` as written; in C++ an unqualified
-  `isgreater(a, b)` with `<cmath>` alone builds, where clang++ says `use of undeclared identifier 'isgreater'; did you
-  mean 'std::isgreater'?`; and to the safe part a place call over a conditional, `q = strchr(q ? q : g, 'y')`, is `plain
-  pointer not consumed`, where `ck_plain_value/3` asks a conditional's arms not.
+  tables of the x86 features and of aarch64's, which 1.6.84 leaves --; in C++ an unqualified `isgreater(a, b)` with
+  `<cmath>` alone builds, where clang++ says `use of undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`;
+  and to the safe part a place call over a conditional, `q = strchr(q ? q : g, 'y')`, is refused, `a borrow stored where
+  it cannot be followed` (1.6.89's probe), where `ck_plain_value/3` asks a conditional's arms not; in C++ an elaborated
+  name with a scope keeps no tag in a builtin's words (1.6.89), `'n::S'` where clang++ keeps `'struct n::S'`; and a
+  file-scope array whose bound a bit count does not fold, `int z[__builtin_clz(0u) + 1];`, builds, where clang refuses
+  `variable length array declaration not allowed at file scope` (1.6.89).
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
@@ -19412,10 +19470,9 @@ Declarations topic of the C++ reader).
   at 1.6.88).
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a digit
   separator in C17, `1'000`, is read as C23's, where clang warns of a character literal's missing `'` and stops at a
-  `;`; a number in an `#if` condition, an `#elif` of no expression and a `#line` of no positive number in a skipped
-  evaluation are asked nothing; a raw literal operator's text of a hexadecimal, an octal or a binary integer is its
-  value's decimal digits (1.6.88), where clang++ hands the spelling; and C's `excess elements in array initializer`
-  stays an error, where clang warns.
+  `;`; a raw literal operator's text of a hexadecimal, an octal or a binary integer is its value's decimal digits
+  (1.6.88), where clang++ hands the spelling; and C's `excess elements in array initializer` stays an error, where clang
+  warns.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE (the driver's topic): the stop's words are those of the forms
   that the walk knows (a statement's missing `;` and the braces since 1.6.87); another fault of the stopped item -- an
   else's statement with no `;`, two names or a name and a literal side by side on one line, a C++ braced list's fault, a

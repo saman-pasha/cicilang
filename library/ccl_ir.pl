@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(253).   % 253 (1.6.88): GCC's nand builtins, a weak alias, a raw literal operator's and a literal operator template's calls, an override over a template-id's base
+ccl_lowering_version(254).   % 254 (1.6.89): the bit counts over their parameter's type and folded (ccl_bit_fold/4), a generic count's operands and a record operand's words (ir_bitg_operands/3, ir_operand_aka/4), C++17's parenthesized aggregate refused, a reference member bound to a temporary refused, an elaborated name with a scope keyed
+%% ccl_lowering_version(253).   % 253 (1.6.88): GCC's nand builtins, a weak alias, a raw literal operator's and a literal operator template's calls, an override over a template-id's base
 %% ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
 %% ccl_lowering_version(251).   % 251 (1.6.85): a local declared again with another type in clang's words (ck_redef_kind/4), an undeclared name's value refused before the safe part (ck_plain_value/3), a literal that no operator takes (cpp_udl_check/2)
 %% ccl_lowering_version(250).   % 250 (1.6.84): GCC's __sync builtins (ccl_sync_builtin/3), clang's __builtin_assume, a namespace's constant folded by its key, an undeclared call's words with clang's flag (ccl_implicit_tail/1), GCC's poison
@@ -3211,7 +3212,7 @@ ir_elem_args([E|Es], T, L, [V|Vs]) :- ir_expr(E, V0, T0, L0), ir_builtin_param(E
 %% C++'s, `cannot initialize a parameter of type 'unsigned int' with an lvalue of type 'char *''
 ir_typed_fits([], _).
 ir_typed_fits([E|Es], PT) :- ( catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown -> ccl_unref(ET0, ET), ir_builtin_param(E, ET, PT) ; true ), ir_typed_fits(Es, PT).
-ir_builtin_param(X, XT, PT) :- ir_record_type(XT), !, ccl_unref(XT, XT1), ccl_resolve_type(XT1, R), ir_unqual(R, R1), ir_type_aka(R1, SA), ir_type_aka(PT, SP),   % a record: C's `passing 'struct S' to parameter of
+ir_builtin_param(X, XT, PT) :- ir_record_type(XT), !, ir_operand_aka(X, XT, keep, SA), ir_type_aka(PT, SP),   % a record: C's `passing 'struct S' to parameter of
     ( ccl_lang(c) -> ir_fail(site_conversion(passing, SA, SP, none)) ; ir_fail(no_viable_conversion(SA, SP)) ).   % incompatible type 'unsigned int'', C++'s `no viable conversion from 'S' to 'unsigned int''
 ir_builtin_param(X, XT, PT) :- ccl_lang(c), !, ir_int_ptr_check(passing, X, XT, PT).
 ir_builtin_param(X, XT0, PT) :- ccl_unref(XT0, XT), ( ir_int_ptr_clash(X, XT, PT, _) -> ( ir_trap_lvalue(X) -> Cat = lvalue ; Cat = rvalue ), ( Cat == rvalue -> ir_unqual(XT, T1) ; T1 = XT ), ir_type_aka(T1, SA), ir_type_aka(PT, SP), ir_fail(param_mismatch(SP, Cat, SA)) ; true ).
@@ -3742,7 +3743,9 @@ ir_call(id(B), [X], V, RT) :- ccl_vec_reduce(B, Op), !, ir_expr(X, XV, XT, XL), 
 %% zero is defined (the count is the width), which is what libc++'s __countl_zero guards for in any case. An int
 %% comes back, as C has it. The intrinsic's declaration is a raw line (an `i1' has no C spelling for the table).
 ir_call(id(B), [X|Rest], V, base([], [int])) :- ir_bit_builtin(B, Intr), ( Rest = [] ; Rest = [_] ), !,   % the generic forms take a second argument: the value for a zero
-    ir_expr(X, XV, _, XL), ir_bit_width(XL, W), atomic_list_concat(['llvm.', Intr, '.i', W], Name),
+    (   ccl_bit_param(B, PT) -> ir_expr(X, XV0, XT, XL0), ir_builtin_param(X, XT, PT), ir_type(PT, XL), ir_convert(XV0, XT, XL0, PT, XL, XV)   % over the parameter's type (1.6.89)
+    ;   ir_expr(X, XV, XT, XL), ir_bitg_operands(X, XT, Rest) ),
+    ir_bit_width(XL, W), atomic_list_concat(['llvm.', Intr, '.i', W], Name),
     (   Intr == ctpop -> atomic_list_concat(['declare i', W, ' @', Name, '(i', W, ')'], Decl), Extra = ''
     ;   atomic_list_concat(['declare i', W, ' @', Name, '(i', W, ', i1)'], Decl), Extra = ', i1 false' ),
     ir_note_extern(Name, raw(Decl)),
@@ -4271,6 +4274,19 @@ ir_atomic_ptr_rmw(B, P, X, MO, Scaled, Op, After, V, ET) :-
 %% the object P points to is a pointer: its type asked, nothing emitted
 ir_atomic_ptr_place(P) :- catch(ccl_type_of(P, PT0), _, fail), ccl_resolve_type(PT0, PT1), ( PT1 = ptr(_, AT) ; PT1 = arr(_, AT) ), ccl_resolve_type(AT, ptr(_, _)), !.
 ir_bit_builtin(B, I) :- ccl_bit_builtin(B, I).   % the table is the inference's (0.129: it types the call)
+%% A `g' FORM'S OPERANDS (1.6.89), in clang's words: `1st argument must be a scalar unsigned integer type (was 'int')' and `2nd argument must be
+%% a scalar 'int' type (was 'long')'; a struct's was `not lowered yet', and a signed operand was counted
+ir_bitg_operands(X, XT0, Rest) :- ccl_unref(XT0, XT), ( ccl_bit_unsigned(XT) -> true ; ir_operand_aka(X, XT, drop, A), ir_fail(bitg_first(A)) ),
+    ( Rest = [Fb], catch(ccl_type_of(Fb, FT0), _, fail), FT0 \== unknown, ccl_unref(FT0, FT), \+ ccl_bit_int_arg(FT) -> ir_operand_aka(Fb, FT, drop, B), ir_fail(bitg_second(B)) ; true ).
+%% AN OPERAND'S TYPE AS CLANG SPELLS IT (1.6.89): its type as the inference has it, written -- a typedef's name and its aka, a record's
+%% qualifiers where Cv is keep (the conversion's words keep them; a `g' form's drop them), and in C++ an elaborated name with its tag,
+%% `struct n::S', where the class's name alone was
+ir_operand_aka(X, XT0, Cv, A) :- ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown -> true ; T0 = XT0 ), ccl_unref(T0, T1), ( Cv == keep -> T = T1 ; ir_unqual(T1, T) ),
+    ( ir_elab_text(T, A0) -> A = A0 ; ir_type_aka(T, A) ).
+ir_elab_text(base(Q, [X]), A) :- ccl_lang(cpp), compound(X), X =.. [Tag, N, none], memberchk(Tag, [struct, class, union]),
+    ( atom(N) -> S = N ; N = scoped(Ns, M), is_list(Ns), atom(M) -> append(Ns, [M], Ps), atomic_list_concat(Ps, '::', S) ),
+    findall(W, ( member(W, [const, volatile]), is_list(Q), memberchk(W, Q) ), Ws), atomic_list_concat(Ws, ' ', Cv), ( Cv == '' -> P = '' ; atom_concat(Cv, ' ', P) ),
+    atomic_list_concat([P, Tag, ' ', S], A).
 ir_bit_width(LL, W) :- atom(LL), atom_concat(i, A, LL), atom_number(A, W), integer(W), W > 0.   % any integer width (0.129): an `unsigned __int128' is `i128' -- libc++ 21's __countl_zero calls __builtin_clzg on one, libc++ 18 split it in two 64-bit calls -- and a `_BitInt(N)' its own `iN'
 ir_widen128(V, T, LL, W) :- ( LL == i128 -> W = V ; ir_is_bool(T) -> ir_op1(zext, LL, V, i128, W) ; ir_signed(T) -> ir_op1(sext, LL, V, i128, W) ; ir_op1(zext, LL, V, i128, W) ).
 %% THE ADDRESS OF A va_list (0.160), which `va_arg' and the intrinsics take: an array va_list (x86-64's, AAPCS64's on Linux) is its

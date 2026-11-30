@@ -100,7 +100,7 @@ ccl_enum_value(N, V) :- nb_getval('$ccl_enums', L), memberchk(N-V, L).
 %% THE PROGRAM'S NAMED CONSTANTS (0.195), a table of their own beside the enumerators' ('$ccl_consts', Name-Value, newest
 %% first; ccl_note_own_constants/1): an object is no enumerator to the passes that ask one (`decltype((K))' is a reference,
 %% an enumerator is a prvalue), and a library header's are not in it, as a summary carries none
-ccl_named_constant(N, V) :- nb_current('$ccl_consts', L), memberchk(N-V0, L), !, V0 \= agg(_, _), V = V0.   % a structure's aggregate is no integer (0.257, ccl_const_agg/3)
+ccl_named_constant(N, V) :- nb_current('$ccl_consts', L), memberchk(N-V0, L), !, V0 \= agg(_, _), V0 \= fconst(_), V = V0.   % ... nor a floating one's initializer (1.6.89)   % a structure's aggregate is no integer (0.257, ccl_const_agg/3)
 %% AN ENUMERATOR'S TYPE IS ITS ENUM IN C++ ([dcl.enum]/5; 0.127), and the enum's name is a type. The table that keeps
 %% the values ('$ccl_enums', Name-Value) keeps the enum too, as an entry of its own, `'$t'(Name)-Tag', beside the value;
 %% and a SCOPED enum's tag as `'$s'(Tag)-1' (C++ asks it: a scoped enum converts to nothing implicitly). An entry of
@@ -164,6 +164,11 @@ ccl_const_eval(call(id('__builtin_classify_type'), [E]), V) :- !, catch(ccl_type
 %% GCC'S `__builtin_constant_p(e)' (0.257): 1 where e folds, else 0, as clang folds it in a constant expression -- a static
 %% assertion over it passed unasked until a condition that does not fold was refused (ccl_assert_holds/3), and then refused
 ccl_const_eval(call(id('__builtin_constant_p'), [E]), V) :- !, ( ccl_const_eval(E, _) -> V = 1 ; V = 0 ).
+%% THE BIT COUNTS FOLD (1.6.89), as clang's constant evaluator folds them: clz, ctz and popcount over their parameter's type, a `g' form over
+%% its operand's own, an undefined zero not folded where no second operand gives its value; ffs, parity and clrsb over theirs. C folded none
+%% -- `int a[__builtin_popcount(0xFFFFFFFFFFLL)];' at file scope was an array whose bound did not fold, and a static assertion over
+%% `__builtin_ffs(8)' failed -- and C++'s desugaring counted popcount over the operand's own width, 40 where clang counts 32
+ccl_const_eval(call(id(B), [X|Rest]), V) :- atom(B), ccl_bit_fold(B, X, Rest, V), !.
 ccl_const_eval(noexcept_expr(E), 1) :- ( atomic(E) ; E = id(_) ; compound(E), functor(E, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str]) ), !.   % only an operand that can throw nothing, a literal or a name, folds raw (0.199): the desugaring answers a call -- every `noexcept(e)' was 1 here since 0.109, when no library function threw, and libc++'s `__nothrow_invokable_r_imp<...>::value', a static of `noexcept(std::__invoke(...))', was folded raw, so `is_nothrow_invocable_v<void (*)()>' held
 ccl_const_eval(offsetof(T, D), V) :- !, ccl_offsetof(T, D, V).
 %% A MEMBER OF A NAMED CONSTANT OF STRUCTURE TYPE IS A NAMED CONSTANT (0.257; C23 6.6/7, "even recursively"): `cp.y' over `constexpr
@@ -182,6 +187,35 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% (a name the tables lack) keeps the mathematical shift.
 ccl_const_eval(bin('<<', A, B), V) :- !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op('<<', X, Y, V0), ccl_shl_wrap(A, V0, V).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% the bit counts' fold (1.6.89): the operand's value and the width it is counted over, then the count
+ccl_bit_fold(B, X, Rest, V) :- ccl_bit_builtin(B, I), !, ccl_bit_dir(I, Dir), ccl_bit_operand(B, X, W, V0),
+    ( Dir \== pop, ccl_bit_zero(V0, W) -> Rest = [Fb], ccl_const_eval(Fb, V), integer(V) ; ccl_bit_count(Dir, W, V0, V) ).
+ccl_bit_fold(B, X, [], V) :- ccl_bit_builtin2(B, K, PT), ccl_bit_typed(X, PT, W, V0),
+    (   K == ffs -> ( ccl_bit_zero(V0, W) -> V = 0 ; ccl_bit_count(ctz, W, V0, C), V is C + 1 )
+    ;   K == parity -> ccl_bit_count(pop, W, V0, C), V is C /\ 1
+    ;   ccl_w_wrap(V0, W, true, Sg), integer(Sg), ( Sg < 0 -> X1 is -Sg - 1 ; X1 = Sg ), ( X1 =:= 0 -> V is W - 1 ; ccl_bit_count(clz, W, X1, C), V is C - 1 ) ).
+ccl_bit_operand(B, X, W, V) :- ccl_bit_param(B, PT), !, ccl_bit_typed(X, PT, W, V).
+ccl_bit_operand(_, X, W, V) :- ccl_const_eval(X, V), ( integer(V) ; V = big(_) ),   % a `g' form: its operand's own width, 64 where its type is not known (libc++'s `__builtin_popcountg(~__make_unsigned_t<type>(0))', 0.94)
+    ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown -> ccl_unref(T0, T), ccl_bit_unsigned(T), ( ccl_resolve_type(T, base(_, S)), memberchk(bitint(E), S) -> ccl_bitint_width(E, W) ; ccl_size_of(T, Sz), Sz > 0, W is Sz * 8 ) ; W = 64 ).
+ccl_bit_typed(X, PT, W, V) :- ccl_const_eval(X, V), ( integer(V) ; V = big(_) ), \+ ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ ccl_is_integer(T) ),
+    ccl_size_of(PT, S), W is S * 8.
+ccl_bit_zero(V, W) :- ccl_w_wrap(V, W, false, U), U == 0.
+%% the count of a value WRAPPED TO ITS WIDTH, unsigned, limb by limb (30 bits a limb): its bits, its leading zeros and its trailing ones; a zero
+%% has no leading or trailing bit (the caller tests it first). Written once (1.6.89): the evaluator's bit counts and the desugaring's popcount read it
+ccl_bit_count(Dir, W, V, R) :- ccl_w_wrap(V, W, false, U), ccl_wide(U, w(_, Ls)),
+    (   Dir == pop -> ccl_limbs_ones(Ls, 0, R)
+    ;   Ls == [] -> fail
+    ;   Dir == clz -> reverse(Ls, [Top|_]), length(Ls, K), ccl_bits_in(Top, 0, B), R is W - ((K - 1) * 30 + B)
+    ;   ccl_zero_limbs(Ls, 0, K, L), ccl_trailing_bits(L, 0, T), R is K * 30 + T ).
+ccl_limbs_ones([], P, P).   % the ones of the limbs (1.6.89; the decimal division's ccl_limb_bits/3 is another's)
+ccl_limbs_ones([L|Ls], P0, P) :- ccl_ones(L, P0, P1), ccl_limbs_ones(Ls, P1, P).
+ccl_ones(0, P, P) :- !.
+ccl_ones(V, P0, P) :- P1 is P0 + (V /\ 1), V1 is V >> 1, ccl_ones(V1, P1, P).
+ccl_bits_in(0, B, B) :- !.
+ccl_bits_in(V, B0, B) :- B1 is B0 + 1, V1 is V >> 1, ccl_bits_in(V1, B1, B).
+ccl_zero_limbs([0|Ls], K0, K, L) :- !, K1 is K0 + 1, ccl_zero_limbs(Ls, K1, K, L).
+ccl_zero_limbs([L|_], K, K, L).
+ccl_trailing_bits(V, T0, T) :- ( V /\ 1 =:= 1 -> T = T0 ; T1 is T0 + 1, V1 is V >> 1, ccl_trailing_bits(V1, T1, T) ).
 %% the aggregate a named constant of structure type holds, its own or a member's that is one in turn: its type and its items
 ccl_const_agg(id(N), T, Items) :- !, ccl_locals(Ls), ( ccl_frame_with(Ls, N, Fr) -> memberchk('$cv'(N)-A, Fr) ; nb_current('$ccl_consts', L), memberchk(N-A, L) ), A = agg(T, Items).
 ccl_const_agg(member(O, F), MT, Items) :- atom(F), ccl_agg_member(O, F, MT, init(Items)).
@@ -822,6 +856,19 @@ ccl_typed_overflow(B, G, T) :- atom(B), atom_concat('__builtin_', R0, B), sub_at
 ccl_bit_builtin('__builtin_clzg', ctlz).  ccl_bit_builtin('__builtin_clz', ctlz).  ccl_bit_builtin('__builtin_clzl', ctlz).  ccl_bit_builtin('__builtin_clzll', ctlz).
 ccl_bit_builtin('__builtin_ctzg', cttz).  ccl_bit_builtin('__builtin_ctz', cttz).  ccl_bit_builtin('__builtin_ctzl', cttz).  ccl_bit_builtin('__builtin_ctzll', cttz).
 ccl_bit_builtin('__builtin_popcountg', ctpop).  ccl_bit_builtin('__builtin_popcount', ctpop).  ccl_bit_builtin('__builtin_popcountl', ctpop).  ccl_bit_builtin('__builtin_popcountll', ctpop).
+%% ... THE PARAMETER'S TYPE of each one but the `g' forms (1.6.89): clang brings the operand to it first, so `__builtin_popcount(x)' over a
+%% `long long' counts its low 32 bits and `__builtin_clz(c)' over an `unsigned char' counts from bit 31 -- they counted over the operand's
+%% own width, 40 and 7; a `g' form counts over its operand's own type, an unsigned integer (ccl_bit_unsigned/1)
+ccl_bit_param(B, base([], [unsigned|Ws])) :- atom(B), member(P, ['__builtin_clz', '__builtin_ctz', '__builtin_popcount']), atom_concat(P, Sz, B), memberchk(Sz-Ws, [''-[int], l-[long], ll-[long, long]]), !.
+ccl_bit_dir(ctlz, clz).  ccl_bit_dir(cttz, ctz).  ccl_bit_dir(ctpop, pop).
+%% ... a `g' form's operand, a scalar unsigned integer as clang takes it (1.6.89): `bool', an enumeration with an unsigned written type or with no
+%% negative enumerator, a `_BitInt' marked unsigned; not a plain `char' where it is signed, nor a scoped enumeration
+ccl_bit_unsigned(T) :- ccl_is_integer(T), ccl_resolve_type(T, R), R = base(_, S), \+ ( member(E, S), compound(E), ( functor(E, enum_class, _) ; E = enum(Tag0, _), ccl_scoped_enum(Tag0) ) ), !,
+    (   S = [enum(Tag, Ms0)], \+ ( is_list(Ms0), memberchk(enum_base(_), Ms0) ) -> ( is_list(Ms0) -> Ms = Ms0 ; ccl_tag(Tag, Ms1), is_list(Ms1) -> Ms = Ms1 ; Ms = [] ),
+        \+ ( catch(ccl_enum_values(Ms, 0, [], Vs), _, fail), member(V, Vs), V < 0 )
+    ;   \+ ir_signed_(R) ).
+%% ... and its second operand, the value of a zero, an int once promoted
+ccl_bit_int_arg(T) :- ccl_is_integer(T), \+ ccl_is_bitint(T), ccl_promote(T, P), ccl_resolve_type(P, base(_, S)), memberchk(S, [[int], [signed, int], [signed], [int, signed]]), !.
 %% ... AND GCC'S `ffs', `parity' AND `clrsb' (1.6.81), each an int over its own parameter's type (the lowering's ir_call/4 reads this table)
 ccl_bit_builtin2('__builtin_ffs', ffs, base([], [int])).  ccl_bit_builtin2('__builtin_ffsl', ffs, base([], [long])).  ccl_bit_builtin2('__builtin_ffsll', ffs, base([], [long, long])).
 ccl_bit_builtin2('__builtin_parity', parity, base([], [unsigned, int])).  ccl_bit_builtin2('__builtin_parityl', parity, base([], [unsigned, long])).  ccl_bit_builtin2('__builtin_parityll', parity, base([], [unsigned, long, long])).

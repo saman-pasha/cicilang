@@ -302,6 +302,7 @@ cpp_type(T, T).
 cpp_elab_named(struct(N, none), N).
 cpp_elab_named(class(N, none), N).
 cpp_elab_named(union(N, none), N).
+cpp_elab_named(enum(N, none), N).   % `enum n::E e' (1.6.89)
 %% A FUNCTION TYPE'S CONDITIONAL NOEXCEPT (C++17, [except.spec]/2; 0.205): the reader's `nxif(E)' in its mark, evaluated where the
 %% type is resolved -- an instance's, once its template's arguments are substituted -- the mark `noexcept' where it holds and
 %% none where it does not, kept while it names a parameter not bound yet. It counted as noexcept whatever E was, so `template

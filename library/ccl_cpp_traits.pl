@@ -520,6 +520,8 @@ cpp_underlying_of(T, U) :- ccl_resolve_type(T, base(_, [enum(_, Ms)])), !,
     ;   member(enumerator(EN, _), Ms), ccl_enum_value(EN, X), number(X), X < 0 -> U = base([], [int])
     ;   U = base([], [unsigned]) ).
 cpp_underlying_of(_, _) :- cpp_refuse(0, underlying_type_of_a_non_enum).
+cpp_signedness(W, T0, base(Q, S1)) :- ccl_resolve_type(T0, base(Q, [C])), memberchk(C, [wchar_t, char8_t, char16_t, char32_t]),   % a character type's counterpart is the integer of its size (1.6.89; [meta.trans.sign], the smallest rank of that size, as clang has it): `__make_unsigned(wchar_t)' was wchar_t, which a `g' count refuses
+    catch(ccl_size_of(base([], [C]), Sz), _, fail), memberchk(Sz-S, [1-[char], 2-[short], 4-[int], 8-[long]]), !, cpp_sign_spec(W, S, S1).
 cpp_signedness(W, T0, base(Q, S1)) :- ccl_resolve_type(T0, base(Q, S0)), cpp_int_spec(S0, S), !, cpp_sign_spec(W, S, S1).
 cpp_signedness(_, T, T).
 %% the integer a specifier list names, its own signedness dropped: [unsigned, long] and [long] are both long

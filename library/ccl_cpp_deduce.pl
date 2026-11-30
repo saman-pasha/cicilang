@@ -790,10 +790,10 @@ cpp_fn_q(V, V, []).
 cpp_spec_key(typedef(X), X) :- atom(X), !.
 cpp_spec_key(typedef(scoped(_, X)), K) :- !, cpp_spec_key(typedef(X), K).                                  % a namespace path keys nothing (the names flatten)
 cpp_spec_key(typedef(tmpl(N, Args)), K) :- atom(N), !, findall(AK, ( member(A, Args), cpp_type_key(A, AK) ), AKs), atomic_list_concat([N|AKs], '.', K).   % `initializer_list<std::string>' is `initializer_list.string', where the term spelled letter by letter was `typedefscopedstdtmpl...'
-cpp_spec_key(struct(T, _), T) :- !.
-cpp_spec_key(union(T, _), T) :- !.              % a nested union names its instance by its tag, as a struct does
+cpp_spec_key(struct(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).   % an elaborated name with a scope, `struct n::S', keys as `n::S' does (1.6.89): a parameter's threw a type error
+cpp_spec_key(union(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).              % a nested union names its instance by its tag, as a struct does
 cpp_spec_key(class(_, T, _, _), T) :- !.
-cpp_spec_key(enum(T, _), T) :- !.
+cpp_spec_key(enum(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).
 cpp_spec_key(enum_class(T, _), T) :- !.
 cpp_spec_key(vec(K, N, E), Key) :- !, cpp_type_key(E, EK), ( K == ext -> C = e ; C = s ), atomic_list_concat([vec, N, C, '_', EK], Key).   % a vector (0.162): `vec4e_int' for an ext_vector_type(4) of int, `vec4s_int' for vector_size(16)
 cpp_spec_key(X, X) :- atom(X), !.

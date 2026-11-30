@@ -557,7 +557,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_temps(L, Data0, Inits),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
@@ -811,6 +811,18 @@ cpp_init_arg_class(E, C) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp
 %% `__alloc_(__alloc_traits::select_on_container_copy_construction(__str.__alloc_))', a static member call whose
 %% result is the member's own class, and unasked it read as a member with no constructor to take it. Only the
 %% CLASS is wanted here; the initializer itself is walked with the body, once, as it always was.
+%% A REFERENCE MEMBER BOUND TO A TEMPORARY IN A MEM-INITIALIZER ([class.base.init]/8; 1.6.89): `R() : c{7} {}' and `c(7)' over
+%% `const int &c' -- a literal, an arithmetic value, a braced one -- is clang++'s `reference member 'c' binds to a temporary
+%% object whose lifetime would be shorter than the lifetime of the constructed object' at the constructor's line, in the
+%% program's code; it built, the member dangling once the constructor returned
+cpp_ref_member_temps(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
+    memberchk(init(N, [A]), Inits), cpp_ref_temp_arg(A), !, cpp_refuse(L, ref_member_temp(N)).
+cpp_ref_member_temps(_, _, _).
+cpp_ref_temp_arg('$braced'(X)) :- !, cpp_ref_temp_arg(X).
+cpp_ref_temp_arg(X) :- compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, ldbl, chr]), !.
+cpp_ref_temp_arg(X) :- atom(X), memberchk(X, [true, false, nullptr]), !.
+cpp_ref_temp_arg(neg(X)) :- !, cpp_ref_temp_arg(X).
+cpp_ref_temp_arg(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%']), cpp_ref_temp_arg(A), cpp_ref_temp_arg(B).
 cpp_member_inits([], _, _, _, Body, Body).
 cpp_member_inits([member(_, '$vptr', _)|Ds], Inits, Defaults, L, Pre, Body) :- !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).
 %% AN ANONYMOUS UNION'S MEMBER INITIALIZED BY NAME: optional's storage writes `union { char __null_state_; value_type
@@ -935,6 +947,13 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
     (   cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_aggregate_args(As, T), \+ cpp_derived_value(As, C)
     ;   R = arr(_, _) -> true
     ;   cpp_plain_aggregate(T), cpp_aggregate_args(As, T) ), !.
+%% ... BELOW C++20 ([dcl.init.general]/16.6.2.2 is C++20's, P0960): an aggregate class's object from parenthesized values is a
+%% construction that no constructor takes, clang++'s `no matching constructor for initialization of 'B'' at the declaration's
+%% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a
+%% constructor's, as cpp_paren_aggregate/2 has it
+cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, cpp_refuse(L, no_matching_ctor(C)).
+cpp_agg_name(T, C) :- cpp_class_of_type(T, C0), !, C = C0.   % a class's, or a plain struct's or union's tag
+cpp_agg_name(T, C) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, C|_], memberchk(K, [struct, union]), atom(C), C \== anon.
 cpp_paren_agg_vars([], []).
 cpp_paren_agg_vars([var(N, T0, ctor(As))|Vs], [var(N, T0, init(Items))|Ws]) :- As = [_|_], catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_paren_aggregate(T, As), !,
     cpp_paren_items(T, As, Items), cpp_paren_agg_vars(Vs, Ws).

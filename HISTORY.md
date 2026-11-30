@@ -405,6 +405,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.86 | clang's words of an expression missing, a parenthesis unbalanced, two values after return, a bit-field's address, an array of void, a block's array of no size, an integer for a pointer, a string's type | the stop's tokens walked with their parentheses, a return's and a condition's; g(1, ) refused by the reader; address of bit-field requested; array has incomplete element type 'void'; an unsized block array; an integer of any form for a pointer before the safe part; 'char[N]' for a string literal -- four driver checks, 38 forms against clang 23 and clang++ 23 (reader 242, lowering 252) |
 | 1.6.87 | clang's words of a statement's and a definition's missing ';', values side by side in a record and an enumeration, a brace, a ';' that cuts a parenthesis; C's last member with no ';' | the walk's stack of parentheses, brackets and braces by kind, each brace with its declaration's head; a value before a statement's first token by the place; the tokens' end, an extraneous '}', an else first, an if with no '(', '(;'; expected ';' after struct at the reader; C's last member taken -- four driver checks, 42 forms against clang 23 and clang++ 23 (reader 243) |
 | 1.6.88 | clang's words of an anonymous member that redeclares the record's, a member's name's line, a do's, a case's, a default's, a declaration's and a condition's stops; GCC's nand and weak aliases; C++'s raw and template literal operators; an override over a template-id's base | member of anonymous union redeclares; duplicate member at the name's line; expected ';' after do/while statement, expected ':' after 'case', expected unqualified-id, expected ')' before '{'; atomicrmw nand; weak alias; operator""_r("42") and operator""_t<'1', '2'>(); cpp_base_known -- two driver checks of 25 forms and three run fixtures against clang 23 and clang++ 23 (reader 244, lowering 253) |
+| 1.6.89 | clang's words of an else's, a postfix step's and an assignment's stops and of an asked condition's numbers; C++'s floating named constants in a braced list, C++17's parenthesized aggregate and a reference member bound to a temporary; the bit counts over their parameter's type, folded, and their operands' words; an elaborated name with a scope | expected ';' after expression; invalid digit '8' in octal constant, expected value in expression at an asked #elif; float f{cd}; no matching constructor for initialization of 'B'; reference member 'c' binds to a temporary object; __builtin_popcount over unsigned int, 1st argument must be a scalar unsigned integer type, 2nd argument must be a scalar 'int' type; struct n::S, enum n::E -- six driver checks of 70 forms and two run fixtures against clang 23 and clang++ 23 (reader 245, lowering 254) |
 
 ## M5 — the C++ mode
 
@@ -30603,3 +30604,98 @@ GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
 THE BROKEN COPIES. 36 copies of the work copy, each with one of the step's rules undone or broken, run against the
 step's checks and its three run fixtures: 36 caught in 1.6.90's chain and the control AJ0 missing nothing. Over the work
 tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.89 — clang's words of an else's, a postfix step's and an assignment's stops and of an asked condition's numbers; C++'s floating named constants in a braced list, C++17's parenthesized aggregate and a reference member bound to a temporary; the bit counts over their parameter's type, folded, and their operands' words; an elaborated name with a scope
+
+**1.6.89: at the user's word "Do all not done and Next", the records that 1.6.75, 1.6.81, 1.6.85 and 1.6.87 left and the
+faults that the probes beside them found: 104 probes beside clang 23 and clang++ 23 -- the walk's stops, the conditions'
+numbers, C++'s narrowing of a floating named constant, C++17's parenthesized aggregate, a reference member's temporary,
+a builtin's struct operand and the bit counts beside it, an elaborated name with a scope beside them -- found forty-one
+forms that cicilang took, counted wrong, said as a syntax error or `not lowered yet`, or that threw a type error. Its
+107 probe files, run again beside 1.6.90's chain: 100 give clang's first error over this step's tree, 102 over 1.6.90's;
+1.6.90's entry sorts those that differ. cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.90's, over a tree
+that holds 1.6.75 to 1.6.90.**
+
+1. AN ELSE'S, A POSTFIX STEP'S AND AN ASSIGNMENT'S STOPS (`dr_syn_postfix/2`, `dr_syn_next_statement/3`): a statement
+   with no `;` before an `else`, a `x--` and an `a = b` before a later line's statement are `expected ';' after
+   expression`.
+2. AN ASKED CONDITION'S NUMBERS (the reader 245; `pp_cond_nums/2`, `pp_elif_asked/2`): `#if 0 && 08`, `#if 1 || 0x` and
+   an asked `#elif 1 && 09` are the number's fault in clang's words, and an asked `#elif` of no expression `expected
+   value in expression`; a skipped group's `#if` and a taken group's later `#elif` are asked nothing.
+3. A FLOATING NAMED CONSTANT IN A BRACED LIST (`ccl_note_own_constant/1`, `cpp_fp_fold/2`): `float f{cd};` over
+   `constexpr double cd = 1.5;` builds, and over `1e300` is clang++'s constant narrowing.
+4. C++17'S PARENTHESIZED AGGREGATE (`cpp_paren_agg_early/3`): `B b(1, 2.5);` below C++20 is `no matching constructor for
+   initialization of 'B'`, a local's and a global's; it was `not lowered yet`.
+5. A REFERENCE MEMBER BOUND TO A TEMPORARY (`cpp_ref_member_temps/3`): `R() : c{7} {}` over `const int &c` is clang++'s
+   `reference member 'c' binds to a temporary object ...`; it built, the member dangling.
+6. THE BIT COUNTS OVER THEIR PARAMETER'S TYPE (the lowering 254; `ccl_bit_param/2`, `ccl_bit_fold/4`,
+   `ccl_bit_count/4`): `__builtin_popcount(x)` over a `long long` counted 40 bits where clang counts 32,
+   `__builtin_clz(c)` over an `unsigned char` 7 where clang counts 31; C folds the counts and GCC's `ffs`, `parity` and
+   `clrsb` in a constant, where it folded none; the desugaring's popcount and the evaluator's counts read the same width
+   and count.
+7. A BIT COUNT'S OPERANDS IN CLANG'S WORDS (`ir_bitg_operands/3`, `ir_operand_aka/4`, `ir_elab_text/2`): a `g` form's
+   signed, floating, record or scoped enumeration's operand and its second operand of no `int`, a record's operand of a
+   typed form -- by its typedef's name and aka, its qualifiers, C++'s elaborated name -- and a `_BitInt`'s type; a
+   struct's operand was `not lowered yet`, a signed one was counted.
+8. AN ELABORATED NAME WITH A SCOPE (`cpp_spec_key/2`, `ccl_enum_c//2`, `cpp_elab_named/2`): `struct n::S` and `union
+   n::U` in a parameter threw a type error, and `enum n::E` was a syntax error; each builds.
+
+MENDED BEFORE THE CHAIN. The chain of 1.6.90 stopped at its flow gate, and the probes of 1.6.75 to 1.6.90, run again
+beside it over each step's tree and over 1.6.90's, found two faults of this step's. The bit counts' helper of 6 took a
+name that the decimal division holds, `ccl_limb_bits/3`: the two were one predicate, whose second pair threw a type
+error when a list came to it on backtracking (the flow gate's `the clauses of ccl_limb_bits/3 are not together`); it is
+`ccl_limbs_ones/3` now. And 3 noted a const floating object that is not constexpr, which C++ does not take as a constant
+([expr.const]/4), so `float f{kd};` over `const double kd = 2.5;` built, where clang++ says `non-constant-expression
+cannot be narrowed from type 'double' to 'float' in initializer list`: in C++ a constexpr object's initializer alone is
+noted, in C a const one's still (1.6.90's bounds fold it). The C++ check holds the form, and a copy breaks the rule.
+`elabscoped.cpp`'s want was its run's with two arguments, where the C++ gate gives none: it is clang++'s run with none
+now. Each in this step's tree and in 1.6.90's.
+
+FOUND BY ITS COPIES. Five of its 49 broken copies were caught by no check, each a test that no program tells apart in
+clang's words now: AK12, a floating initializer given to the named constants' integer road, and AK31, a `_BitInt` kept
+out of a classic bit count's argument, change no value that a program reads; AK18, a braced value's mark in a reference
+member's temporary, is passed by every form that reaches it; and AK27 and AK28, a `g` form's signed operand and a
+pointer operand kept out of the fold, show only where a constant must be read, an enumerator's value, which cicilang
+says as `syntax error` where clang names the operand. The probes for them found four forms more, which 1.6.90's second
+new record of Not done keeps: an enumerator's value that does not fold is that syntax error, `enum { E = (int)kd };`
+over a `const double kd` too, which clang folds; a C global's initializer that names a const floating object is `not
+lowered yet`; and a C++ reference member bound to `{{7}}`, `({7})` or `{{1.5}}` is `not lowered yet`, and one bound to
+`int{7}` or `(int{7})` builds, where clang++ refuses each.
+
+FOUND BY THE CHAIN. The C++ gate of 1.6.90's chain over a tree that holds this step found two of its programs refused,
+`fmtcheck.cpp` and `stdwformat.cpp`, `<format>` over wide strings: libc++ 23 counts `numeric_limits<wchar_t>::digits` as
+`__builtin_popcountg(static_cast<__make_unsigned_t<wchar_t>>(~...))`, and the compiler's `__make_unsigned(wchar_t)` was
+`wchar_t` itself, which the check of a `g` count's operand (7 above) refuses, `1st argument must be a scalar unsigned
+integer type (was 'wchar_t')`. The count was right before by chance: a signed `wchar_t`'s ones are as many. A character
+type's counterparts are now the integers of its size, `unsigned int` for `wchar_t`, as clang has them
+(`cpp_signedness/3`), and the two programs build; the tree before the mend is its broken copy.
+
+THE FIXTURES. Six checks of the driver gate, 70 forms written by `printf` in the gate and held to clang 23's and clang++
+23's first error -- the forms beside them that clang takes among them: a taken group's empty `#elif`, a skipped group's
+`08`, a `bool` and an enumeration of no negative enumerator in a `g` form, a `short` for its zero's value, the folds of
+every count, `float f{cd};`, a copy of an aggregate, a member bound to an object, C++20's parenthesized aggregate, each
+place of an elaborated name with a scope. Two run fixtures held to clang's and clang++'s outputs: `bitcounts.c`, the
+counts at run time and in a file-scope array's bound, and `elabscoped.cpp`.
+
+THE RECORD OF NOT DONE. `CLANG'S BUILTINS, WHAT 1.6.81 LEAVES` loses an elaborated name's words and gains an elaborated
+name with a scope, `'n::S'` where clang++ says `'struct n::S'`, and a file-scope array whose bound a bit count does not
+fold, which builds where clang refuses `variable length array declaration not allowed at file scope`; `CLANG'S WORDS OF
+A FAULT, WHAT 1.6.85 LEAVES` loses the conditions' numbers; `NARROWING, WHAT 1.6.75 LEAVES` loses the floating constant
+and the reference member, and keeps the nested braced list at C++20. C17's digit separator stays (1.6.85's record): the
+three lexers take it, the native one in the module.
+
+THE VERSIONS. The module 1.6.89, the reader 245 (the conditions' numbers, a floating named constant, `enum n::E`), the
+lowering 254 (the bit counts and their words, the parenthesized aggregate and the reference member's refusals, an
+elaborated name's key).
+
+THE NETS. The flow gate over this step's tree was stopped: the work changed the library under it; 1.6.90's holds this
+step. 1.6.90's chain over its tree wt70, which holds 1.6.75 to 1.6.90: the flow gate GREEN (668 s; over the mended tree,
+655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7 (2108, 2028 s), two of this step's (above) and five of 1.6.90
+(its entry), and GREEN over the mended tree (2115, 2071 s), the driver GREEN (258, 560 s; over the mended tree, 258, 567
+s), the compile gate GREEN (521, 58 s), the library read GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s; over the
+mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 49 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks and its two run fixtures: 44 caught in 1.6.90's chain and the control AK0 missing nothing; AK12, AK18,
+AK27, AK28 and AK31 not caught -- tests that no program tells apart in clang's words now (above). Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

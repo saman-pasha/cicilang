@@ -709,7 +709,8 @@ pp_poison_use(L) :- pp_current_file(F), throw(error(refusal('attempt to use a po
 %% constant' where the suffix is none of u, l, ll, f, f16, q, z, wb, i, j in their orders. In C++ a ud-suffix -- `_' and a
 %% name, the library's s, h, min, ms, us, ns, i, il, if, and C++20's d and y -- is the literal operator's; GCC's decimal
 %% floats' df, dd and dl are taken; a digit separator is skipped
-pp_num_refuse(L, W) :- pp_current_file(F), findall(X, ( member(X0, W), ( is_list(X0) -> atom_codes(X, X0) ; X = X0 ) ), Xs), atomic_list_concat(Xs, A), throw(error(refusal(A, here(F, L)), _)).
+pp_num_refuse(L, W) :- pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), throw(error(refusal(A, here(F, L)), _)).
+pp_num_words(W, Xs) :- findall(X, ( member(X0, W), ( is_list(X0) -> atom_codes(X, X0) ; X = X0 ) ), Xs).
 pp_num_fault([0'0, X|R], W) :- ( X == 0'x ; X == 0'X ), R = [C|_], ( pp_hex_digit(C) ; C == 0'. ), !, pp_num_hex(R, W).
 pp_num_fault([0'0, X, D|R], W) :- ( X == 0'b ; X == 0'B ), ( D == 0'0 ; D == 0'1 ), !, pp_num_skip(pp_bin_digit, [D|R], S, _),
     ( S = [C|_], pp_hex_digit(C), \+ pp_ud_suffix(S) -> W = ['invalid digit ''', [C], ''' in binary constant'] ; pp_num_suffix(S, int, W) ).
@@ -1048,7 +1049,7 @@ pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
-pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), ( pp_eval(Ts) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
+pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L), Ls1 = Ls ).
 pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
@@ -1376,18 +1377,18 @@ pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
     pp_skip_group(Ls, 0, Found, Rest),
-    (   Found = elif(Ts) -> ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
+    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
     ;   Found == else -> Ls1 = Rest, K = open
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
 pp_skip_group([], _, eof, []).
-pp_skip_group([line(_, A)|Ls], D, Found, Rest) :-
+pp_skip_group([line(N, A)|Ls], D, Found, Rest) :-
     (   pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(Dn, W), pp_cond_word(Dn, Kind)
     ->  (   Kind == open -> D1 is D + 1, pp_skip_group(Ls, D1, Found, Rest)
         ;   Kind == endif, D =:= 0 -> Found = endif, Rest = Ls
         ;   Kind == endif -> D1 is D - 1, pp_skip_group(Ls, D1, Found, Rest)
-        ;   D =:= 0, Kind == elif -> pp_lex_body(R, Ts), Found = elif(Ts), Rest = Ls
-        ;   D =:= 0, Kind == elifdef -> pp_defined_body('defined(', R, Ts), Found = elif(Ts), Rest = Ls      % C++23: as #elif defined(X)
-        ;   D =:= 0, Kind == elifndef -> pp_defined_body('!defined(', R, Ts), Found = elif(Ts), Rest = Ls
+        ;   D =:= 0, Kind == elif -> pp_lex_body(R, Ts), Found = elif(Ts, N), Rest = Ls   % its line, which an asked condition's fault names (1.6.89)
+        ;   D =:= 0, Kind == elifdef -> pp_defined_body('defined(', R, Ts), Found = elif(Ts, N), Rest = Ls      % C++23: as #elif defined(X)
+        ;   D =:= 0, Kind == elifndef -> pp_defined_body('!defined(', R, Ts), Found = elif(Ts, N), Rest = Ls
         ;   D =:= 0 -> Found = else, Rest = Ls
         ;   pp_skip_group(Ls, D, Found, Rest) )
     ;   pp_skip_group(Ls, D, Found, Rest) ).
@@ -1395,7 +1396,7 @@ pp_cond_word(if, open). pp_cond_word(ifdef, open). pp_cond_word(ifndef, open).
 pp_cond_word(elif, elif). pp_cond_word(else, else). pp_cond_word(endif, endif).
 pp_cond_word(elifdef, elifdef). pp_cond_word(elifndef, elifndef).
 pp_defined_body(Head, R, Ts) :- atom_codes(Head, H), pp_ws(R, R1), pp_word(R1, W, _), append(H, W, C0), append(C0, [0')], Cs), pp_lex_body(Cs, Ts).
-pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), ( Found = elif(_) -> pp_skip_to_endif(Rest, Ls1, K) ; Found == else -> pp_skip_to_endif(Rest, Ls1, K) ; Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
+pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), ( Found = elif(_, _) -> pp_skip_to_endif(Rest, Ls1, K) ; Found == else -> pp_skip_to_endif(Rest, Ls1, K) ; Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
 %% A CONDITIONAL'S DIRECTIVES IN CLANG'S WORDS (1.6.85; C17 6.10.1/1, 6.10/1, 6.10.3/1, 6.10.4/3): each file keeps its open
 %% conditionals ('$pp_conds', the lines of their #if, innermost first) -- an #else, #elif or #endif with none open is
 %% `#else without #if', `#elif without #if', `#endif without #if', a conditional that the file's end leaves open
@@ -1404,6 +1405,12 @@ pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), ( Found = eli
 %% be an identifier'. Each was taken with no word: the stray directive ignored, the open group run to the file's end
 pp_skip_false_at(L, Ls, Ls1) :- pp_skip_false(Ls, Ls1, K), ( K == open -> pp_cond_open(L) ; K == eof -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_cond_open(L) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$pp_conds', [L|C]).
+%% ... AN ASKED CONDITION'S FAULTS (1.6.89; C17 6.10.1/1, 6.4.4.1): a number that is no constant in an #if's condition or in an
+%% #elif's that a false group before it asks, `#if 0 && 08', is its fault in clang's words at the directive's line, and an
+%% asked #elif of no expression `expected value in expression' (a taken group's later #elif is asked nothing, as clang has it);
+%% each was taken, the number read as it could be and the empty #elif as false
+pp_elif_asked(Ts, N) :- ( Ts == [] -> pp_dir_refuse(N, ['expected value in expression']) ; true ), pp_cond_nums(Ts, N).
+pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_dir_refuse(L, Xs) ; true ).
 pp_cond_branch(D, L) :- ( nb_current('$pp_conds', [_|_]) -> true ; atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
 pp_cond_left(closed) :- ( nb_current('$pp_conds', [_|C]) -> nb_setval('$pp_conds', C) ; true ).
 pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).

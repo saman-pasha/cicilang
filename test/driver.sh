@@ -13,6 +13,80 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# AN ELSE'S, A POSTFIX STEP'S AND AN ASSIGNMENT'S STOPS, AN #IF'S AND AN #ELIF'S NUMBERS WHERE THE RUN READS THEM,
+# THE BIT COUNTS OVER THEIR PARAMETER'S TYPE AND THEIR OPERANDS' WORDS, AN ELABORATED NAME WITH A SCOPE, C++17'S PARENTHESIZED
+# AGGREGATE AND A REFERENCE MEMBER BOUND TO A TEMPORARY, IN CLANG'S WORDS (1.6.89; dr_syn_postfix/2, pp_cond_nums/2,
+# pp_elif_asked/2, ccl_bit_fold/4, ir_bitg_operands/3, ir_operand_aka/4, cpp_spec_key/2, cpp_paren_agg_early/3,
+# cpp_ref_member_temps/3): each was taken, counted over the operand's own width, `not lowered yet' or a type error
+check "C: an else's, a postfix step's and an assignment's stops on a later line, and an #if's or an #elif's number and empty condition where the run reads them, in clang's words, and the forms beside them that clang takes (1.6.89)" "$(for nb in 'a89_1:int g(int);\nint main(void) {\n  int x = 1;\n  if (x) g(1)\n  else g(2);\n  return 0;\n}\n' 'a89_2:int main(void) {\n  int x = 1;\n  while (x) x--\n  return x;\n}\n' 'a89_3:int main(void) {\n  int a = 1, b = 2;\n  a = b\n  b = a;\n  return a;\n}\n' 'a89_4:int main(void) {\n  int x = 1, y = 0;\n  x++\n  y = x;\n  return y;\n}\n' 'a89_5:int main(void) {\n  int x = 1;\n  if (x) x = 2\n  else x = 3;\n  return x;\n}\n' 'a89_6:#if 0 && 08\n#endif\nint main(void) { return 0; }\n' 'a89_7:#if 0\n#if 08\n#endif\n#endif\nint main(void) { return 0; }\n' 'a89_8:#if 1 || 0x\n#endif\nint main(void) { return 0; }\n' 'a89_9:#if 0\n#elif 1 && 09\n#endif\nint main(void) { return 0; }\n' 'a89_10:#if 0\n#elif\n#endif\nint main(void) { return 0; }\n' 'a89_11:#if 1\n#elif\n#endif\nint main(void) { return 0; }\n' 'a89_12:#if 0\n#line 0\n#endif\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "a89_1.c:4: error: expected ';' after expression
+a89_2.c:3: error: expected ';' after expression
+a89_3.c:3: error: expected ';' after expression
+a89_4.c:3: error: expected ';' after expression
+a89_5.c:3: error: expected ';' after expression
+a89_6.c:1: error: invalid digit '8' in octal constant
+a89_7.c: builds
+a89_8.c:1: error: invalid suffix 'x' on integer constant
+a89_9.c:2: error: invalid digit '9' in octal constant
+a89_10.c:2: error: expected value in expression
+a89_11.c: builds
+a89_12.c: builds"
+check "C: the bit counts over their parameter's type, folded in a constant, and a generic form's operands, a record's and a typedef's in their words, in clang's words, and the forms beside them that clang takes (1.6.89)" "$(for nb in 'b89_1:int f(int x) { return __builtin_popcountg(x); }\n' 'b89_2:struct S { int a; };\nint f(struct S s) { return __builtin_clzg(s); }\n' 'b89_3:int f(int *p) { return __builtin_ctz(p); }\n' 'b89_4:int f(double d) { return __builtin_popcount(d) + __builtin_clzg(1u, (short)1); }\nint g(_Bool b) { return __builtin_popcountg(b); }\n' 'b89_5:int a[__builtin_popcount(0xFFFFFFFFFFLL)];\nint b[__builtin_clz((unsigned char)1)];\n_Static_assert(sizeof a == 32 * sizeof(int), "pop");\n_Static_assert(sizeof b == 31 * sizeof(int), "clz");\nint c[__builtin_ffs(8)]; int d[__builtin_parity(7u) + 1]; int e[__builtin_clrsb(1)]; int h[__builtin_ctzg(0u, 5)];\n_Static_assert(sizeof c == 16 && sizeof d == 8 && sizeof e == 120 && sizeof h == 20, "folds");\n' 'b89_6:struct S { int a; };\nint f(const struct S s) { return __builtin_ctzl(s); }\n' 'b89_7:int f(float x) { return __builtin_clzg(x); }\n' 'b89_8:int f(char c) { return __builtin_popcountg(c); }\n' 'b89_9:typedef long L;\nint f(unsigned u, const L l) { return __builtin_clzg(u, l); }\n' 'b89_10:int f(unsigned x) { return __builtin_clzg(x, 1.5); }\n' 'b89_11:enum G { X = -1 };\nint f(enum G e) { return __builtin_popcountg(e); }\n' 'b89_12:enum E { A = 1 };\nint f(enum E e) { return __builtin_popcountg(e); }\n' 'b89_13:struct S { int a; };\ntypedef struct S T;\nint f(T t) { return __builtin_popcount(t); }\n' 'b89_14:struct S { int a; };\ntypedef struct S T;\nint f(T t) { return __builtin_popcountg(t); }\n' 'b89_15:typedef int I;\nint f(const I x) { return __builtin_ctzg(x); }\n' 'b89_16:struct S { int a; };\nint main(void) {\n  struct S s = {1};\n  return __builtin_popcount(s);\n}\n' 'b89_17:int g(void) { return __builtin_popcountg(1); }\n' 'b89_18:int f(void) { return __builtin_popcount((int *)0); }\n' 'b89_19:int f(unsigned x, _BitInt(16) b) { return __builtin_clzg(x, b); }\n' 'b89_20:const double k = 1.5;\nconst float kf = 2.5f;\nint a[(int)(k * 2)];\nint main(void) { return (int)(k * 2) + (int)kf - 5 + (int)sizeof a / 4 - 3; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "b89_1.c:1: error: 1st argument must be a scalar unsigned integer type (was 'int')
+b89_2.c:2: error: 1st argument must be a scalar unsigned integer type (was 'struct S')
+b89_3.c:1: error: incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int' [-Wint-conversion]
+b89_4.c: builds
+b89_5.c: builds
+b89_6.c:2: error: passing 'const struct S' to parameter of incompatible type 'unsigned long'
+b89_7.c:1: error: 1st argument must be a scalar unsigned integer type (was 'float')
+b89_8.c:1: error: 1st argument must be a scalar unsigned integer type (was 'char')
+b89_9.c:2: error: 2nd argument must be a scalar 'int' type (was 'L' (aka 'long'))
+b89_10.c:1: error: 2nd argument must be a scalar 'int' type (was 'double')
+b89_11.c:2: error: 1st argument must be a scalar unsigned integer type (was 'enum G')
+b89_12.c: builds
+b89_13.c:3: error: passing 'T' (aka 'struct S') to parameter of incompatible type 'unsigned int'
+b89_14.c:3: error: 1st argument must be a scalar unsigned integer type (was 'T' (aka 'struct S'))
+b89_15.c:2: error: 1st argument must be a scalar unsigned integer type (was 'I' (aka 'int'))
+b89_16.c:4: error: passing 'struct S' to parameter of incompatible type 'unsigned int'
+b89_17.c:1: error: 1st argument must be a scalar unsigned integer type (was 'int')
+b89_18.c:1: error: incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int' [-Wint-conversion]
+b89_19.c:1: error: 2nd argument must be a scalar 'int' type (was '_BitInt(16)')
+b89_20.c: builds"
+check "C++: the bit counts over their parameter's type, folded in a constant, and their operands' words, a record's as written, a typedef's and a scoped enumeration's, and a constexpr function's counts, in clang++'s words (1.6.89)" "$(for nb in 'c89_1:struct S { int a; };\nint main() {\n  struct S s;\n  return __builtin_popcount(s);\n}\n' 'c89_2:struct S { int a; };\nint main() {\n  S s;\n  return __builtin_popcount(s);\n}\n' 'c89_3:int f(int x) { return __builtin_popcountg(x); }\n' 'c89_4:struct S { int a; };\nint f(struct S s) { return __builtin_clzg(s); }\n' 'c89_5:int f(int *p) { return __builtin_ctz(p); }\n' 'c89_6:int a[__builtin_popcount(0xFFFFFFFFFFLL)];\nstatic_assert(sizeof a == 32 * sizeof(int), "pop");\nconstexpr int b = __builtin_clz((unsigned char)1) + __builtin_ffsll(1LL << 50);\nstatic_assert(b == 82, "clz");\n' 'c89_7:struct S { int a; };\ntypedef struct S T;\nint f(T t) { return __builtin_popcount(t); }\n' 'c89_8:struct S { int a; };\nint f(const S s) { return __builtin_clzl(s); }\n' 'c89_9:union U { int a; };\nint f(union U u) { return __builtin_ctz(u); }\n' 'c89_10:class C { public: int a; };\nint f(class C c) { return __builtin_ctzg(c); }\n' 'c89_11:struct S { int a; };\nS g();\nint f() { return __builtin_popcountg(g()); }\n' 'c89_12:enum G { X = -1 };\nint f(enum G e) { return __builtin_popcountg(e); }\n' 'c89_13:namespace n { struct S { int a; }; }\nint f(n::S s) { return __builtin_popcount(s); }\n' 'c89_14:enum class K : unsigned { X = 1 };\nint f(K k) { return __builtin_popcountg(k); }\n' 'c89_15:constexpr int f(unsigned char c) { return __builtin_clz(c) + __builtin_popcount(0xFFFFFFFFFFLL + c - 1); }\nstatic_assert(f(1) == 63, "clz");\nint main() { return f(1) - 63; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "c89_1.cpp:4: error: no viable conversion from 'struct S' to 'unsigned int'
+c89_2.cpp:4: error: no viable conversion from 'S' to 'unsigned int'
+c89_3.cpp:1: error: 1st argument must be a scalar unsigned integer type (was 'int')
+c89_4.cpp:2: error: 1st argument must be a scalar unsigned integer type (was 'struct S')
+c89_5.cpp:1: error: cannot initialize a parameter of type 'unsigned int' with an lvalue of type 'int *'
+c89_6.cpp: builds
+c89_7.cpp:3: error: no viable conversion from 'T' (aka 'struct S') to 'unsigned int'
+c89_8.cpp:2: error: no viable conversion from 'const S' to 'unsigned long'
+c89_9.cpp:2: error: no viable conversion from 'union U' to 'unsigned int'
+c89_10.cpp:2: error: 1st argument must be a scalar unsigned integer type (was 'class C')
+c89_11.cpp:3: error: 1st argument must be a scalar unsigned integer type (was 'S')
+c89_12.cpp:2: error: 1st argument must be a scalar unsigned integer type (was 'enum G')
+c89_13.cpp:2: error: no viable conversion from 'n::S' to 'unsigned int'
+c89_14.cpp:2: error: 1st argument must be a scalar unsigned integer type (was 'K')
+c89_15.cpp: builds"
+check "C++: an elaborated name with a scope, struct n::S, union n::U and enum n::E, names the type of its bare name in a parameter, a result, a member, a block and an overload, as clang++ takes it (1.6.89)" "$(for nb in 'd89_1:namespace n { struct S { int a; }; }\nint f(struct n::S s) { return s.a; }\nint main() { struct n::S s = {3}; return f(s) - 3; }\n' 'd89_2:namespace n { struct S { int a; }; }\nint f(struct n::S *p, const struct n::S &r) { return p->a + r.a; }\nint main() { n::S s = {1}; return f(&s, s) - 2; }\n' 'd89_3:namespace n { union U { int i; float f; }; }\nint f(union n::U u) { return u.i; }\nint main() { n::U u; u.i = 0; return f(u); }\n' 'd89_4:namespace n { enum E { A = 3, B }; enum class K { X = 7 }; }\nint f(enum n::E e) { return e; }\nint g(enum n::K k) { return (int)k; }\nint main() { enum n::E e = n::A; return f(e) + g(n::K::X) - 10; }\n' 'd89_5:namespace n { struct S { int a; }; class C { public: int c; }; }\nstruct H { struct n::S m; class n::C *pc; };\nstruct n::S mk(int v) { struct n::S s = {v}; return s; }\nint main() { n::C c; c.c = 1; H h = {mk(2), &c}; return h.m.a + h.pc->c - 3; }\n' 'd89_6:namespace n { struct S { int a; }; }\nint f(struct n::S s) { return s.a + 1; }\nint f(int x) { return x; }\nint main() { n::S s = {1}; return f(s) + f(2) - 4; }\n' 'd89_7:namespace n { struct S { int a; }; }\nint f(struct n::S s) { return s.b; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "d89_1.cpp: builds
+d89_2.cpp: builds
+d89_3.cpp: builds
+d89_4.cpp: builds
+d89_5.cpp: builds
+d89_6.cpp: builds
+d89_7.cpp:2: error: no member named 'b' in 'n::S'"
+check "C++: an else's and a postfix step's stops, a constexpr double narrowed in a braced list, C++17's parenthesized aggregate, and a reference member bound to a temporary, in clang++'s words, and the forms beside them that clang++ takes (1.6.89)" "$(for nb in 'e89_1:int g(int);\nint main() {\n  int x = 1;\n  if (x) g(1)\n  else g(2);\n  return 0;\n}\n' 'e89_2:int main() {\n  int x = 1, y = 0;\n  x++\n  y = x;\n  return y;\n}\n' 'e89_3:constexpr double big = 1e300;\nint main() {\n  float f{big};\n  return (int) f;\n}\n' 'e89_4:constexpr double cd = 1.5;\nint main() {\n  float f{cd};\n  return (int) f - 1;\n}\n' 'e89_5:struct B { int a; double b; };\nint main() {\n  B b(1, 2.5);\n  return b.a - 1;\n}\n' 'e89_6:struct B { int a; double b; };\nB g(1, 2.5);\nint main() { return g.a - 1; }\n' 'e89_7:struct Q { int a; int b[2]; };\nint main() {\n  Q q(3, {4, 5});\n  return q.a;\n}\n' 'e89_8:struct B { int a; double b; };\nint main() {\n  B b{1, 2.5};\n  B c(b);\n  return c.a - 1;\n}\n' 'e89_9:struct R { const int &c; R() : c{7} {} };\nint main() { R r; return 0; }\n' 'e89_10:struct R { const int &c; R() : c(7) {} };\nint main() { R r; return 0; }\n' 'e89_11:struct R { const double &c; R() : c{1.5 + 2} {} };\nint main() { R r; return 0; }\n' 'e89_12:int g = 3;\nstruct R { const int &c; R() : c(g) {} };\nint main() { R r; return r.c - 3; }\n' 'e89_13:const double kd = 2.5;\nint main() {\n  float f{kd};\n  return (int) f;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "e89_1.cpp:4: error: expected ';' after expression
+e89_2.cpp:3: error: expected ';' after expression
+e89_3.cpp:3: error: constant expression evaluates to 1.000000e+300 which cannot be narrowed to type 'float' [-Wc++11-narrowing]
+e89_4.cpp: builds
+e89_5.cpp:3: error: no matching constructor for initialization of 'B'
+e89_6.cpp:2: error: no matching constructor for initialization of 'B'
+e89_7.cpp:3: error: no matching constructor for initialization of 'Q'
+e89_8.cpp: builds
+e89_9.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+e89_10.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+e89_11.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+e89_12.cpp: builds
+e89_13.cpp:3: error: non-constant-expression cannot be narrowed from type 'double' to 'float' in initializer list [-Wc++11-narrowing]"
+check "C++20: the parenthesized aggregate that C++17 refuses, as clang++ -std=c++20 takes it (1.6.89)" "$(for nb in 'f89_1:struct B { int a; double b; };\nint main() {\n  B b(1, 2.5);\n  return b.a - 1;\n}\n' 'f89_2:struct Q { int a; int b[2]; };\nQ g(3, {4, 5});\nint main() { return g.a - 3; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -std=c++20 -c $n.cpp -o x89.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "f89_1.cpp: builds
+f89_2.cpp: builds"
 # A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT REDECLARES THE RECORD'S, A MEMBER DECLARED TWICE AT ITS NAME'S LINE,
 # A DO'S, A CASE'S, A DEFAULT'S, A DECLARATION'S AND A CONDITION'S STOPS, AND AN OVERRIDE OVER A TEMPLATE-ID'S BASE, IN CLANG'S
 # WORDS (1.6.88; ccl_member_anon_dups/5, ccl_member_line/3, dr_syn_side_at/7, dr_syn_cond_end/4, cpp_base_known/2): each was

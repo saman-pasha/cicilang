@@ -432,26 +432,16 @@ cpp_eval_dynamic(Cell, Path, D, Top) :- cpp_eval_top(Path, Top), cpp_eval_load(p
 cpp_eval_top(Path, Top) :- append(Top0, [F], Path), atom(F), sub_atom(F, 0, _, _, '$base'), !, cpp_eval_top(Top0, Top).   % down every base's step, a later base's `$base$K' too (0.258)
 cpp_eval_top(Path, Path).
 cpp_eval_vptr_of(obj(Ps), V) :- ( memberchk('$vptr'-V0, Ps) -> V = V0 ; memberchk('$base'-W, Ps), cpp_eval_vptr_of(W, V) ).
-cpp_bitcount('__builtin_clz', clz, 32).   cpp_bitcount('__builtin_clzl', clz, 64).   cpp_bitcount('__builtin_clzll', clz, 64).   cpp_bitcount('__builtin_clzg', clz, any).
-cpp_bitcount('__builtin_ctz', ctz, 32).   cpp_bitcount('__builtin_ctzl', ctz, 64).   cpp_bitcount('__builtin_ctzll', ctz, 64).   cpp_bitcount('__builtin_ctzg', ctz, any).
-cpp_bitcount('__builtin_popcount', pop, 32).   cpp_bitcount('__builtin_popcountl', pop, 64).   cpp_bitcount('__builtin_popcountll', pop, 64).   cpp_bitcount('__builtin_popcountg', pop, any).
+cpp_bitcount(F, Dir, W) :- ccl_bit_builtin(F, I), ccl_bit_dir(I, Dir), ( ccl_bit_param(F, PT) -> ccl_size_of(PT, S), W is S * 8 ; W = any ).   % the inference's tables (1.6.89): the width of a typed count is its parameter's
 %% the count of the argument WRAPPED TO ITS WIDTH, unsigned: the width is the builtin's own (clz, ctz, popcount are `unsigned', `l' and `ll' 64 bits) or, for the `g' forms, the argument's type;
 %% zero has no leading or trailing bit: the `g' forms answer their second argument, the others are undefined and do not fold
 cpp_eval_bitcount(Dir, W0, X, Rest, Env, R) :-
     cpp_eval_reduce(X, Env, XR), cpp_eval_value(XR, V), ( integer(V) ; V = big(_) ),
     ( W0 == any -> cpp_eval_width(X, Env, W) ; W = W0 ),
-    ccl_w_wrap(V, W, false, U), ccl_wide(U, w(_, Ls)),
-    (   Dir == pop -> cpp_limb_bits(Ls, 0, R)
-    ;   Ls == [] -> Rest = [Fb], cpp_eval_reduce(Fb, Env, FR), cpp_eval_value(FR, R), integer(R)
-    ;   Dir == clz -> reverse(Ls, [Top|_]), length(Ls, K), cpp_bits_in(Top, 0, B), R is W - ((K - 1) * 30 + B)
-    ;   cpp_zero_limbs(Ls, 0, K, L), cpp_trailing_bits(L, 0, T), R is K * 30 + T ).
+    (   Dir \== pop, ccl_bit_zero(V, W) -> Rest = [Fb], cpp_eval_reduce(Fb, Env, FR), cpp_eval_value(FR, R), integer(R)
+    ;   ccl_bit_count(Dir, W, V, R) ).   % the count written once (1.6.89)
 cpp_eval_width(X, Env, W) :- ( cpp_eval_type_of(X, Env, T0) -> true ; X = cast(T0, _) -> true ; ccl_type_of(X, T0), T0 \== unknown ),
     ccl_unref(T0, T), ccl_size_of(T, S), S > 0, W is S * 8, !.
-cpp_bits_in(0, B, B) :- !.
-cpp_bits_in(V, B0, B) :- B1 is B0 + 1, V1 is V >> 1, cpp_bits_in(V1, B1, B).
-cpp_zero_limbs([0|Ls], K0, K, L) :- !, K1 is K0 + 1, cpp_zero_limbs(Ls, K1, K, L).
-cpp_zero_limbs([L|_], K, K, L).
-cpp_trailing_bits(V, T0, T) :- ( V /\ 1 =:= 1 -> T = T0 ; T1 is T0 + 1, V1 is V >> 1, cpp_trailing_bits(V1, T1, T) ).
 cpp_eval_elem(arr(L), K, V) :- K >= 0, nth0(K, L, V).
 cpp_eval_elem(ptr(C, Path), K, V) :- cpp_eval_padd(ptr(C, Path), K, A), cpp_eval_load(A, V).
 cpp_eval_strlen(P, K, N) :- K < 1000000, cpp_eval_padd(P, K, Q), cpp_eval_load(Q, C), integer(C), ( C =:= 0 -> N = K ; K1 is K + 1, cpp_eval_strlen(P, K1, N) ).

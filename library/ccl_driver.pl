@@ -747,7 +747,7 @@ dr_syn_walk([V, T|_], P, St, H, _, L, ['expected '';'' after do/while statement'
 dr_syn_walk([tok(kw, default, L), T|_], _, [B|_], _, _, L, ['expected '':'' after ''default''']) :- ( B == b ; B == do ), \+ ( T = tok(p, P, _), memberchk(P, [':', ';', ',', ')']) ), !.   % a switch's default with no `:' (1.6.88); C++'s `= default;' and _Generic's `default:' are taken
 dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], _, St, H, _, L, [Wd]) :- dr_syn_type_word(W), \+ ( St = [X|_], X = p(_) ), \+ H = [tok(_, template, _)|_], !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).   % a declaration's name lost, `int = 3;' (1.6.88); C++'s parameter `int = 3' and a template's `<int = 0>' are taken
 dr_syn_walk([V, tok(p, '{', L)|R], P, St, H, _, L, ['expected '')''']) :- dr_syn_stack(V, P, St, H, [p(C)|_], K), memberchk(C, [cond, for]), dr_syn_cond_end(V, K, L, R), !.   % a condition's or a for's value before its block's `{' with no `)' (1.6.88)
-dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), dr_syn_end(V, K), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
+dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec(T, P, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
 dr_syn_side_at(_, V, T, [tok(kw, case, _)|_], _, L, ['expected '':'' after ''case''']) :- \+ ( T = tok(p, P, _), memberchk(P, [':', '...']) ), ( dr_syn_begin(T) ; T = tok(kw, _, _) ; T = tok(p, '}', _) ), V = tok(_, _, L), !.
@@ -833,12 +833,16 @@ dr_syn_end(tok(p, ']', _), _) :- !.
 dr_syn_end(V, _) :- dr_syn_angle(V), !, ccl_lang(cpp).   % a template-id's `>' in C++, before a statement's word alone (dr_syn_next_statement/3)
 dr_syn_end(T, _) :- dr_syn_value(T).
 dr_syn_angle(tok(p, G, _)) :- memberchk(G, ['>', '>>']), !.
+%% ... a postfix step's `++' or `--' after a name, a `)' or a `]' ends a value too (1.6.89: `while (x) x--' and `return' on the
+%% next line)
+dr_syn_postfix(tok(p, Op, _), s(tok(K, W, _), _, _)) :- memberchk(Op, ['++', '--']), ( K == id ; K == p, memberchk(W, [')', ']']) ), !.
 dr_syn_begin(T) :- dr_syn_value(T), !.
 dr_syn_begin(tok(kw, W, _)) :- memberchk(W, [sizeof, true, false, nullptr]), !.
 dr_syn_next_statement(V, T, H) :- dr_syn_angle(V), !, \+ H = [tok(_, template, _)|_], V = tok(_, _, L1), T = tok(kw, W, L2), integer(L1), integer(L2), L2 > L1, memberchk(W, [return, if, while, for, do, switch, break, continue, goto]).   % `int x = pi<int>' and `return' on the next line; never a template's head, and never a declaration's type before its name (1.6.87)
 dr_syn_next_statement(tok(p, ')', L1), tok(_, W, L2), _) :- \+ ( integer(L1), integer(L2), L2 > L1, \+ memberchk(W, [const, volatile, override, final, noexcept, throw, requires, try, '__attribute__', '__attribute', '__asm__', '__asm', asm, '__declspec', alignas, '_Alignas', mutable]) ), !, fail.   % a call's `)' ends its statement before a later line's first word that no function's head takes after its parameters (1.6.87)
 dr_syn_next_statement(tok(K, _, _), tok(id, _, _), _) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.   % a literal and a name side by side, on one line too (1.6.88)
-dr_syn_next_statement(_, tok(kw, W, _), _) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, struct, union, enum, const, volatile, static, extern, typedef, register]), !.
+dr_syn_next_statement(tok(id, _, L1), tok(id, _, L2), [tok(id, _, _), tok(p, Op, _)]) :- integer(L1), integer(L2), L2 > L1, dr_syn_binop(Op), !.   % a name after an assignment's or an operation's name, on a later line: `a = b' and `b = a;' (1.6.89); a declaration's type and its name stand so
+dr_syn_next_statement(_, tok(kw, W, _), _) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, struct, union, enum, const, volatile, static, extern, typedef, register]), !.
 dr_syn_next_statement(tok(K, _, L1), tok(id, _, L2), _) :- K \== id, integer(L1), integer(L2), L2 > L1, !.
 dr_syn_next_statement(_, tok(p, '}', _), _).
 dr_syn_end_words([tok(kw, return, _)|_], ['expected '';'' after return statement']) :- !.
@@ -1115,7 +1119,9 @@ dr_value_text(ref_lvalue_bind(R, A), ['reference to type ''', R, ''' could not b
 dr_value_text(default_const_class(A), ['default initialization of an object of const type ''', A, ''' without a user-provided default constructor']).   % ... and of a class (1.6.50)
 dr_value_text(constexpr_uninit(N), ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % ... and a constexpr one
 dr_value_text(param_mismatch(B, Cat, A), ['cannot initialize a parameter of type ''', B, ''' with an ', Cat, ' of type ''', A, '''']).   % C++: a trap's argument (1.6.42)
-dr_value_text(no_viable_conversion(A, B), ['no viable conversion from ''', A, ''' to ''', B, '''']).   % C++: a class for a trap's argument (1.6.42)
+dr_value_text(no_viable_conversion(A, B), ['no viable conversion from ''', A, ''' to ''', B, '''']).
+dr_value_text(bitg_first(A), ['1st argument must be a scalar unsigned integer type (was ''', A, ''')']).   % a `g' bit count's operand (1.6.89)
+dr_value_text(bitg_second(A), ['2nd argument must be a scalar ''int'' type (was ''', A, ''')']).   % C++: a class for a trap's argument (1.6.42)
 dr_value_text(void_value(conversion, B), ['no viable conversion from ''void'' to ''', B, '''']).
 dr_value_text(void_value(return_conversion, B), ['no viable conversion from returned value of type ''void'' to function return type ''', B, '''']).
 dr_value_text(void_value(overloaded_assign, _), ['no viable overloaded ''=''']).
@@ -1190,6 +1196,7 @@ dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
+dr_value_text(ref_member_temp(N), ['reference member ''', N, ''' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object']).   % (1.6.89, cpp_ref_member_temps/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)
 dr_value_text(deleted_use, ['attempt to use a deleted function']).   % a destructor that is not there (1.6.55, cpp_dtor_fault/2), and a deleted function named alone (cpp_deleted_named/3)

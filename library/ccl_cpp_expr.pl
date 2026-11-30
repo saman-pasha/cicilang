@@ -2289,7 +2289,7 @@ cpp_builtin_call('__builtin_prefetch', [_|_], int(0)).
 %% `__builtin_popcountg(~__make_unsigned_t<type>(0)) - is_signed', and numeric_limits<ptrdiff_t>::__max is built
 %% from it -- a static const that does not fold is emitted `extern' and the link finds nothing. cocolog's integers
 %% are 61-bit, so `~0' is -1 and the count is taken from the type's WIDTH: 64 - popcount(\ -1) = 64 - 0.
-cpp_builtin_call(N, [X], int(P)) :- cpp_popcount_name(N), cpp_popcount(X, P).
+cpp_builtin_call(N, [X], int(P)) :- cpp_popcount_name(N), ccl_bit_fold(N, X, [], P).   % over its parameter's width but a `g' form's (1.6.89)
 %% ... AND THE OTHER LIBRARY BUILTINS ARE THE C LIBRARY'S FUNCTIONS (1.6.47; ccl_lib_builtin/3), declared here when no header
 %% did: `__builtin_strcpy', `__builtin_printf', `__builtin_malloc' and `__builtin_abort' were `use of undeclared identifier',
 %% and `__builtin_strlen', `__builtin_memcmp' and `__builtin_memchr' were their functions' calls that no declaration named,
@@ -2393,13 +2393,6 @@ cpp_popcount_name('__builtin_popcountg').
 cpp_popcount_name('__builtin_popcount').
 cpp_popcount_name('__builtin_popcountl').
 cpp_popcount_name('__builtin_popcountll').
-cpp_popcount(X, P) :- ccl_const_eval(X, V),
-    ( ccl_type_of(X, T), T \== unknown, ccl_size_of(T, S), S > 0 -> W is S * 8 ; W = 64 ),
-    ccl_w_wrap(V, W, false, U), ccl_wide(U, w(_, Ls)), cpp_limb_bits(Ls, 0, P).   % over the value WRAPPED TO THE TYPE'S WIDTH, unsigned (0.94): `(unsigned long) ~(unsigned long) 0' is 2^64-1 now, a `big' the old `V >= 0' could not take, and the bits are counted limb by limb
-cpp_limb_bits([], P, P).
-cpp_limb_bits([L|Ls], P0, P) :- cpp_bits(L, P0, P1), cpp_limb_bits(Ls, P1, P).
-cpp_bits(0, P, P) :- !.
-cpp_bits(V, P0, P) :- P1 is P0 + (V /\ 1), V1 is V >> 1, cpp_bits(V1, P1, P).
 %% A SCALAR HAS NO MEMBER (0.127): an arithmetic value, an enum's, a pointer or an array named through `.', and through `->' a pointer to
 %% one of them (or a scalar that is no pointer). Refused where the walk meets it, which is the immediate context of a `decltype' (SFINAE);
 %% it reached the lowering, which refused the body that a detection should have passed over
