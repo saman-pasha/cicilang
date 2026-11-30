@@ -13,6 +13,58 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A STATEMENT'S AND A DEFINITION'S MISSING `;', VALUES SIDE BY SIDE IN A RECORD AND AN ENUMERATION, A `;' THAT CUTS A
+# PARENTHESIS, IN CLANG'S WORDS (1.6.87; dr_syn_side/7, dr_syn_brace_kind/4, ccl_after_def/4, ccl_member_end//0): each was
+# a syntax error, `expected '}'' or `expected ')'', or the program built; and the braced lists, the lambdas, the compound
+# literals and the member functions beside them pass the walk, and C's last member with no `;' builds
+check "C: a statement's and a definition's missing ';', values side by side in a record and an enumeration, a ';' that cuts a parenthesis, in clang's words, and the forms beside them that clang takes (1.6.87)" "$(for nb in 's87_1:int printf(const char *, ...);\nint main(void) {\n  printf("a")\n  return 0;\n}\n' 's87_2:struct S { int a; }\nint main(void) { return 0; }\n' 's87_3:enum E { A, B }\nint main(void) { return A; }\n' 's87_4:union U { int a; float f; }\nstatic int g;\nint main(void) { return g; }\n' 's87_5:struct S { int a; }\ntypedef int T;\nint main(void) { return 0; }\n' 's87_6:int main(void) {\n  struct S { int a; }\n  int x = 1;\n  return x;\n}\n' 's87_7:struct S { int a int b; };\nint main(void) { return 0; }\n' 's87_8:enum E { A B };\nint main(void) { return 0; }\n' 's87_9:typedef struct { int a; } T\nint main(void) { return 0; }\n' 's87_10:int h(;\nint main(void) { return 0; }\n' 's87_11:int g(int);\nint main(void) {\n  g(;\n  return 0;\n}\n' 's87_12:struct P { int x, y; };\nint f(struct P p) { return p.x; }\nint main(void) {\n  int a[] = {1, 2};\n  int r = f((struct P){3, 4}) + a[0];\n  struct P q = {.x = 5, .y = 6};\n  r = r + q.x + ((struct P){7, 8}).y;\n  if (r) { r = 0; }\n  r = r *;\n  return r;\n}\n' 's87_13:int main(void) {\n  int k = 2;\n  int j = k\n' 's87_14:struct S { int a; int b } s = {1, 2};\nint main(void) { return s.a + s.b - 3; }\n' 's87_15:struct S { int a; struct { int b } in; } s = {1, {2}};\nint main(void) { return s.a + s.in.b - 3; }\n' 's87_16:enum E { A, B = 2, C };\nstruct T { int a; struct { int b; } in; };\nint main(void) {\n  struct T t = {1, {2}};\n  int k = A + C + t.in.b;\n  k = (k)\n  return k;\n}\n' 's87_17:int f(int x) { return x; }\nint main(void) {\n  int y = f(1)\n  int z = 2;\n  return y + z;\n}\n' 's87_18:int f(int x) { return x; }\nint main(void) {\n  _Alignas(8)\n  int y = f(1);\n  f(y)\n  return 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x87.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "s87_1.c:3: error: expected ';' after expression
+s87_2.c:1: error: expected ';' after struct
+s87_3.c:1: error: expected ';' after enum
+s87_4.c:1: error: expected ';' after union
+s87_5.c:1: error: expected ';' after struct
+s87_6.c:2: error: expected ';' after struct
+s87_7.c:1: error: expected ';' at end of declaration list
+s87_8.c:1: error: missing ',' between enumerators
+s87_9.c:1: error: expected ';' after top level declarator
+s87_10.c:1: error: expected parameter declarator
+s87_11.c:3: error: expected expression
+s87_12.c:9: error: expected expression
+s87_13.c:3: error: expected ';' at end of declaration
+s87_14.c: builds
+s87_15.c: builds
+s87_16.c:6: error: expected ';' after expression
+s87_17.c:3: error: expected ';' at end of declaration
+s87_18.c:5: error: expected ';' after expression"
+check "C++: a statement's and a definition's missing ';' and a ';' that cuts a parenthesis, in clang++'s words, beside braced lists, lambdas, member functions and if constexpr (1.6.87)" "$(for nb in 't87_1:struct S { int a } s;\nint main() { return s.a; }\n' 't87_2:struct S { int a; }\nint main() { return 0; }\n' 't87_3:struct bar { struct foo { int a; } };\nint main() { return 0; }\n' 't87_4:class C { int a; }\nint main() { return 0; }\n' 't87_5:enum class E { A }\nint main() { return 0; }\n' 't87_6:struct S { int h(; };\nint main() { return 0; }\n' 't87_7:struct P { int x, y; };\nint f(P p) { return p.x; }\nint main() {\n  P p{1, 2};\n  int a[2]{3, 4};\n  int *n = new int[2]{5, 6};\n  auto g = [] { return 1; };\n  auto h = [&](int z) { return z + p.x; };\n  int r = f({7, 8}) + g() + h(1) + a[0] + n[0];\n  delete[] n;\n  r = r +;\n  return r;\n}\n' 't87_8:struct Q { int a; int b; };\nauto mk() -> Q { return {1, 2}; }\nnamespace N { int v{3}; }\nstruct R final { int c{4}; };\nint main() {\n  Q q = mk();\n  R r;\n  int x = q.a + N::v + r.c\n  return x;\n}\n' 't87_9:struct S {\n  int a = 1;\n  int f() const noexcept { return a; }\n  S() : a{2} {}\n};\nint main() {\n  S s;\n  if constexpr (sizeof(int) == 4) { s.a = 3; }\n  return s.f() +;\n}\n' 't87_10:struct S { bool operator!() const; };\nstruct T : S { using S::operator!; int f() { return !; } };\nint main() { return 0; }\n' 't87_11:int f(int x) { return x; }\nint main() {\n  if constexpr (sizeof(int) == 4)\n    return f(1);\n  f(2)\n  return 0;\n}\n' 't87_12:struct S {\n  int f() const\n  { return 1; }\n  int g()\n  { return 2; }\n  int h(;\n};\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x87.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "t87_1.cpp:1: error: expected ';' at end of declaration list
+t87_2.cpp:1: error: expected ';' after struct
+t87_3.cpp:1: error: expected ';' after struct
+t87_4.cpp:1: error: expected ';' after class
+t87_5.cpp:1: error: expected ';' after enum
+t87_6.cpp:1: error: expected parameter declarator
+t87_7.cpp:11: error: expected expression
+t87_8.cpp:8: error: expected ';' at end of declaration
+t87_9.cpp:9: error: expected expression
+t87_10.cpp:2: error: expected expression
+t87_11.cpp:5: error: expected ';' after expression
+t87_12.cpp:6: error: expected parameter declarator"
+check "C: a statement's end, a for's specifier, an initializer's and a block's missing '}', an extraneous '}', an else first and an if with no '(', in clang's words (1.6.87)" "$(for nb in 'w87_1:int main(void) {\n  int x = 1\n  int y = 2;\n  return x + y;\n}\n' 'w87_2:int main(void) {\n  int x = 1;\n  x = 2\n  return x;\n}\n' 'w87_3:int main(void) {\n  int x = 1;\n  if (x) {\n    x = 2;\n  return x;\n}\n' 'w87_4:int main(void) {\n  return 0;\n}\n}\n' 'w87_5:int g(void) { return 1 }\nint main(void) { return g(); }\n' 'w87_6:int main(void) {\n  int x;\n  x = 3\n  x++;\n  return x;\n}\n' 'w87_7:int main(void) {\n  for (int i = 0; i < 3 i++) {}\n  return 0;\n}\n' 'w87_8:int main(void) {\n  int a[3] = {1, 2 3};\n  return a[0];\n}\n' 'w87_9:int main(void) {\n  else return 1;\n  return 0;\n}\n' 'w87_10:int main(void) {\n  int x = 1;\n  if x > 0 return 1;\n  return 0;\n}\n' 'w87_11:int x = 1\nint y;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x87.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "w87_1.c:2: error: expected ';' at end of declaration
+w87_2.c:3: error: expected ';' after expression
+w87_3.c:6: error: expected '}'
+w87_4.c:4: error: extraneous closing brace ('}')
+w87_5.c:1: error: expected ';' after return statement
+w87_6.c:3: error: expected ';' after expression
+w87_7.c:2: error: expected ';' in 'for' statement specifier
+w87_8.c:2: error: expected '}'
+w87_9.c:2: error: expected expression
+w87_10.c:3: error: expected '(' after 'if'
+w87_11.c:1: error: expected ';' after top level declarator"
+check "C++: a block's missing '}', a for's specifier, an if with no '(' and a statement's end, in clang++'s words (1.6.87)" "$(for nb in 'x87_1:int main() {\n  int x = 1;\n  if (x) {\n    x = 2;\n  return x;\n}\n' 'x87_2:int main() {\n  for (int i = 0; i < 3 i++) {}\n  return 0;\n}\n' 'x87_3:int main() {\n  int x = 1;\n  if x > 0 return 1;\n  return 0;\n}\n' 'x87_4:int main() {\n  int x = 1;\n  x = 2\n  return x;\n}\n' 'x87_5:template <class T> constexpr T pi{3};\nint main() {\n  int x = pi<int>\n  return x;\n}\n' 'x87_6:enum class E { A B };\nint main() { return 0; }\n' 'x87_7:template <class T> struct Box { int v; };\nstruct P;\nint main() {\n  auto b = Box<struct P>{1 + 2};\n  int x = b.v;\n  x = x +;\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x87.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "x87_1.cpp:6: error: expected '}'
+x87_2.cpp:2: error: expected ';' in 'for' statement specifier
+x87_3.cpp:3: error: expected '(' after 'if'
+x87_4.cpp:3: error: expected ';' after expression
+x87_5.cpp:3: error: expected ';' at end of declaration
+x87_6.cpp:1: error: missing ',' between enumerators
+x87_7.cpp:6: error: expected expression"
 # AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return, A BIT-FIELD'S ADDRESS, AN ARRAY OF VOID, A BLOCK'S
 # ARRAY OF NO SIZE, AN INTEGER FOR A POINTER AND A STRING FOR AN INTEGER, IN CLANG'S WORDS (1.6.86; dr_syn_stop/4,
 # ccl_args_next//1, ck_void_fault_item/3, ck_decl_fault/3, ck_int_valued/1, ir_str_arr_text/2): each was a syntax error, `not

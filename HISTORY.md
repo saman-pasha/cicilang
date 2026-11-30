@@ -403,6 +403,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.84 | GCC's __sync builtins and pragmas, clang's __builtin_assume, C23's forms under C17, a namespace's constant, an undeclared call's flag | the __sync family over the __atomic one; llvm.assume; #pragma weak marks a name's declarators; #pragma GCC poison refuses a later use; an enum's fixed type, [[...]] and __typeof_unqual__ at every level of C; __has_include in a text line in clang's words; n::lo folds by its key; [-Wimplicit-function-declaration]; (reader 240, lowering 250) |
 | 1.6.85 | clang's words of C23's words below C23, a number that is no constant, a literal that no operator takes, a member declared twice, a function defined in a block, a local declared again, the preprocessor's faults | u8, constexpr, typeof and auto at C17; a value that nothing declares before the safe part; pp-numbers by clang's NumericLiteralParser; a ud-suffix with no operator by the literal's kind; duplicate member; a nested function at its `{`; redefinition with a different type; #else, #elif and #endif with no #if, an unterminated conditional or comment, #if of nothing, a macro name missing or no identifier, #foo, #line abc -- six driver checks, 63 forms against clang 23 and clang++ 23 (reader 241, lowering 251) |
 | 1.6.86 | clang's words of an expression missing, a parenthesis unbalanced, two values after return, a bit-field's address, an array of void, a block's array of no size, an integer for a pointer, a string's type | the stop's tokens walked with their parentheses, a return's and a condition's; g(1, ) refused by the reader; address of bit-field requested; array has incomplete element type 'void'; an unsized block array; an integer of any form for a pointer before the safe part; 'char[N]' for a string literal -- four driver checks, 38 forms against clang 23 and clang++ 23 (reader 242, lowering 252) |
+| 1.6.87 | clang's words of a statement's and a definition's missing ';', values side by side in a record and an enumeration, a brace, a ';' that cuts a parenthesis; C's last member with no ';' | the walk's stack of parentheses, brackets and braces by kind, each brace with its declaration's head; a value before a statement's first token by the place; the tokens' end, an extraneous '}', an else first, an if with no '(', '(;'; expected ';' after struct at the reader; C's last member taken -- four driver checks, 42 forms against clang 23 and clang++ 23 (reader 243) |
 
 ## M5 — the C++ mode
 
@@ -30492,3 +30493,63 @@ THE BROKEN COPIES. 26 copies of the work copy, each with one of the step's rules
 step's checks: 21 caught in 1.6.87's chain and the control AH0 missing nothing; AH8, AH9 and AH24 caught by the checks'
 new forms; AH20 and AH23 not caught -- tests that no program reaches (above). Over the work tree after the port: the
 toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.87 — clang's words of a statement's and a definition's missing `;`, values side by side in a record and an enumeration, a brace, and a `;` that cuts a parenthesis; C's last member with no `;`
+
+**1.6.87: at the user's word "Do all not done and Next", the record that 1.6.86 left: sixty-three probes of a stopped
+read beside clang 23 and clang++ 23 -- a statement's and a declaration's end, a definition's, a record's and an
+enumeration's values, the braces, a `;` after a `(`, and the braced lists, the lambdas, the compound literals, the
+member functions and `if constexpr` that a walk must pass -- found twenty that cicilang said as `syntax error`,
+`expected '}'` or `expected ')'`, or built. Its 63 probe files, run again beside 1.6.90's chain: 62 give clang's first
+error over this step's tree, 63 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's master is 3.78.22
+(8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold 1.6.75 to 1.6.87 and to 1.6.90.**
+
+1. A STATEMENT'S END (`dr_syn_side/7`): a value followed by a statement's first token, in a block by the statement's
+   first words -- `expected ';' after expression`, `at end of declaration`, `after return statement` -- at file scope
+   `after top level declarator`, among a record's members `at end of declaration list`, in a for's parentheses `in 'for'
+   statement specifier`, in a C initializer `expected '}'`, and an enumeration's two names `missing ',' between
+   enumerators`; a call's `)` before a statement on a later line among them, `printf("a")` and `return 0;`.
+2. THE BRACES' KINDS (`dr_syn_brace_kind/4`, `dr_syn_rec/3`): a record's, an enumeration's, an initializer's, a C
+   compound literal's and a C++ list's braces told apart from a block's, each keeping its declaration's head
+   (`dr_syn_head/5`); the brackets of a bound told apart from a lambda's, and a `(` after `constexpr` or an attribute's
+   word from a call's.
+3. THE WALK'S OTHER STOPS: the tokens' end (a statement's `;` first, then `expected '}'`), an extraneous `}`, an `else`
+   first in a block, an `if` with no `(`, a `(` and at once a `;` (`expected parameter declarator`, `expected
+   expression`), and a unary operator before a `;` or a `}`.
+4. A DEFINITION THAT NO `;` ENDS (the reader 243; `ccl_after_def/4`): `struct S { int a; }` and then `int main(void)` is
+   `expected ';' after struct`, and `union`, `class`, `enum` alike; it built.
+5. C'S LAST MEMBER WITH NO `;` (`ccl_member_end//0`): `struct S { int a; int b } s;` builds, as clang builds it.
+
+MENDED AFTER CHAIN87. Two broken copies of chain87 were caught by no check: AI16, a `>` that leaves a record's head
+open, by no brace after a template-id that names a struct -- `Box<struct P>{1 + 2}` in a function's body is a form of
+the C++ check now (a class's member bodies are read apart, so a member template's braces never meet the walk) --; and
+AI23, a template's head before a `>`, is a test that no program reaches (a record of Not done). The four checks hold 48
+forms.
+
+THE FIXTURES. Four checks of the driver gate, 48 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error: the stops, C's last member with no `;` and a nested record's built, and the braced lists, the
+lambdas, `new int[2]{5, 6}`, the compound literals, `if constexpr`, `_Alignas`, a template's constant `pi<int>`, a
+namespace's and a final class's braces, the member functions whose bodies stand on the next line and `using
+S::operator!;` passed by the walk to the stop after them.
+
+THE RECORD OF NOT DONE. `CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE`: the stops that the walk does not know,
+and C++'s braces after a name taken for a list's. `DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES` gains an override over a
+template-id's base, `struct D : B<int>`, which builds where clang++ refuses it.
+
+THE VERSIONS. The module 1.6.87, the reader 243 (a definition that no `;` ends, C's last member), the lowering 252.
+
+THE NETS. 1.6.87's chain over its tree wt67, which holds 1.6.75 to 1.6.87: the flow gate GREEN (640 s); the reader RED
+by 1 (173, 6 s), a fault of 1.6.85 (its entry), and GREEN over the mended tree (174, 6 s); the C++ gate RED by 6 (2106,
+2589 s), faults of 1.6.83, 1.6.84 and 1.6.85 (their entries); the driver GREEN (246, 487 s); the compile gate RED by 13
+(504, 52 s), faults of 1.6.81 and 1.6.86 (their entries); the library read GREEN (24, 285 s); the ccllib gate GREEN
+(625, 1812 s). Each fault was mended in the tree of the step that made it and in every later one. 1.6.90's chain over
+its tree wt70, which holds 1.6.75 to 1.6.90: the flow gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN
+(174, 6 s), the C++ gate RED by 7 (2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN
+over the mended tree (2115, 2071 s), the driver GREEN (258, 560 s; over the mended tree, 258, 567 s), the compile gate
+GREEN (521, 58 s), the library read GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s; over the mended tree, 625,
+1826 s).
+
+THE BROKEN COPIES. 42 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks: 40 caught in this step's chain and the control AI0 missing nothing; AI16 caught by the C++ check's new
+form; AI23 not caught -- a test that no program reaches (above). Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).

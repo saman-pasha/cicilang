@@ -1339,6 +1339,34 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   values side by side, `expected ';' after return statement`. Each was `syntax error: could not read this item`. AND AN
   ARGUMENT LIST'S COMMA BEFORE ITS `)` (the reader 242; `ccl_args_next//1`): `g(1, )` was read as `g(1)`, its words the
   count's; clang's `expected expression` at the `)` -- a braced list's last comma, `v{1, 2,}`, is taken.
+- A STATEMENT'S AND A DECLARATION'S END, VALUES SIDE BY SIDE, A BRACE AND A `;` THAT CUTS A PARENTHESIS, AT A STOP, IN
+  CLANG'S WORDS (1.6.87; C17 6.7/1, 6.7.2.1/1, 6.7.2.2/1, 6.7.6/1, 6.8.3/1, 6.8.5/1, 6.8.6.4/1, 6.9/1, [stmt.expr],
+  [dcl.dcl]; `dr_syn_side/7`, `dr_syn_brace_kind/4`, `dr_syn_rec/3`, `dr_syn_head/5`): the walk keeps the stack of the
+  open parentheses, of the brackets -- a subscript's or a bound's after a name, a type's word, a `)`, a `]` or a `>`,
+  any other a lambda's -- and of the braces: a record's members' after its key's head (`struct`, `union`, `class`; a
+  template's parameter, `<class T>`, is no record's head), an enumeration's (`enum class` among them), an initializer's
+  after `=`, after a list's `,` or `{`, in C after a cast's `)` in an expression (a compound literal), in C++ after a
+  bound's `]`, a call's `(` or `,`, a `return`, a name that no function's head ends with (`override` and `final` do, and
+  a namespace's name opens a block) or a `>`, and any other a block's; a brace that is no block's keeps its
+  declaration's first two tokens and gives them back at its `}`. A value's end -- a literal, a name, a `]`, a call's or
+  a group's `)` (not a condition's, a for's, nor one after an attribute's, a type's or a specification's word: `if
+  constexpr`, `_Alignas`, `__attribute__`, `decltype`, `noexcept`), and in C++ a template-id's `>` before a statement's
+  word on a later line, never in a template's head -- followed by a statement's first token is said at the value's line:
+  in a block by the statement's first words, `expected ';' after return statement`, `expected ';' at end of declaration`
+  or `expected ';' after expression`; at file scope `expected ';' after top level declarator`, never after a `)`, where
+  a function's head ends; among a record's members `expected ';' at end of declaration list` (C takes a last member
+  before its `}`); in a for's parentheses `expected ';' in 'for' statement specifier`; in a C initializer's braces
+  `expected '}'` (a C++ list's braces are told apart from a block's less surely, and no stop is said in them); and
+  between an enumeration's two names `missing ',' between enumerators`. A statement's first token is a statement's or a
+  declaration's keyword, a `}`, or a name on a later line; after a call's `)` it is on a later line and no word that a
+  function's head takes after its parameters (`const`, `override`, `final`, `noexcept`, `try`, `requires`, an
+  attribute). The tokens' end after a statement's value in a block is its `;` first; with a block or a record open,
+  `expected '}'` at the last token's line; a `}` that closes nothing at file scope is `extraneous closing brace ('}')`;
+  an `if`, a `while`, a `switch` or a `for` with no `(` after it `expected '(' after 'if'`; an `else` first in a block
+  `expected expression`; a `(` and at once a `;`, in a declarator's parameters `expected parameter declarator`, in a
+  call `expected expression` (a for's `(;` is taken); and a unary operator, or a `*` or a `&` that no declarator takes,
+  before a `;` or a `}` `expected expression` (`using S::operator!;` is taken). Each was `syntax error: could not read
+  this item`, `expected '}'` or `expected ')'`.
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -3309,6 +3337,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the declaration's line, in C and
   C++. The names of a record's data members are kept beside its members as they are read, each body its own; an unnamed
   member's are not (see the record).
+- A RECORD'S OR AN ENUMERATION'S DEFINITION THAT NO `;` ENDS IS REFUSED (1.6.87; C17 6.7/1, [dcl.dcl]/1, clang's
+  `Parser::isValidAfterTypeSpecifier`; reader 243; `ccl_after_def/4` in `ccl_specs//8`): a basic type's word after its
+  `}`, or a qualifier's, a storage class's or a function specifier's word and then one, is the next declaration's --
+  `struct S { int a; }` and then `int main(void)`, `enum E { A }` and then `typedef int T;`, at file scope and in a
+  block --, and in C++ a `}` ends the class around it, `struct bar { struct foo { int a; } };`; clang's `expected ';'
+  after struct` (`union`, `class`, `enum`) at the line of the definition's last token, an attribute's among them, where
+  the two declarations' specifiers were read as one and the program built. A name after the `}` is the declaration's
+  declarator, as clang takes it. AND C'S LAST MEMBER WITH NO `;` BEFORE ITS `}` IS TAKEN (`ccl_member_end//0`): `struct
+  S { int a; int b } s;`, which clang takes with its warning `expected ';' at end of declaration list`, was a syntax
+  error; C++ refuses it in clang++'s words, the driver's walk.
 - AN ENUM WITH A FIXED UNDERLYING TYPE IS ITS BASE'S SIZE AND ITS ENUMERATORS ARE OF ITS TYPE (C23 6.7.2.2/5, /15;
   [dcl.enum]; 0.194): in C23 a named enum with a written base is noted as C++'s are (`ccl_enum_typed/2` in the bulk
   noter's `ccl_collect_enum_tags/4` and the parser's `ccl_declare_enumerators/2`), its enumerators typed `enum(Tag, Ms)`
@@ -19042,7 +19080,9 @@ Declarations topic of the C++ reader).
   scope in its step since 1.6.79, of any type since 1.6.80.) A class template's instance whose own specifiers clang++
   refuses -- `int z() override` in `template <class B> struct T : B` made as `T<P>` over a P with no virtual `z` -- is
   refused as `not lowered yet: typedef('T.P')` at the use's line, the instance's words lost where its registration was
-  caught (found at 1.6.80).
+  caught (found at 1.6.80). An override over a base named by a template-id of no dependent argument, `struct D : B<int>
+  { int g() override; };` over a `B` with no virtual `g`, builds, where clang++ refuses `only virtual member functions
+  can be marked 'override'`: a template-id's base is taken (found at 1.6.87).
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): (A mem-initializer's braces and a basic type's functional cast are
   asked since 1.6.79, a type's name's and a decltype's since 1.6.80.) A FLOATING CONSTANT THAT NAMES A VARIABLE, a
   `constexpr double`'s, is taken for no constant, so `float f{cd};` over `constexpr double cd = 1.5;` is refused where
@@ -19353,11 +19393,17 @@ Declarations topic of the C++ reader).
   `template <char... Cs> int operator""_t()`, and a raw literal operator, `int operator""_r(const char *)`, are not
   built (`not lowered yet: undeclared('op.literal__t.1')`, `no matching function for call to '1'`); and C's `excess
   elements in array initializer` stays an error, where clang warns.
-- CLANG'S WORDS OF A STOP, WHAT 1.6.86 LEAVES (the driver's topic): the stop's words are those of the forms that the
-  walk knows; another fault of the stopped item -- a missing `;` between two statements, a declaration's lost name, an
-  unbalanced brace -- is still `syntax error: could not read this item`; a struct member's array of void is named at the
-  struct's line, a member's own line not kept; and clang's warnings that this compiler makes errors stay errors: an
-  initializer-string for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
+- CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE (the driver's topic): the stop's words are those of the forms
+  that the walk knows (a statement's missing `;` and the braces since 1.6.87); another fault of the stopped item -- a
+  declaration's lost name, a do's condition and an else's statement with no `;`, two values side by side on one line, a
+  C++ braced list's fault, a value's end at file scope before a `)` -- is still `syntax error: could not read this
+  item`; C++'s braces after a name are taken for a list's, so a stop in a function's body after `-> T` is not said; a
+  struct member's array of void is named at the struct's line, a member's own line not kept; and clang's warnings that
+  this compiler makes errors stay errors: an initializer-string for a char array too long, `char c[2] = "abc";`, besides
+  C's excess elements.
+- A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
+  head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
+  statement's word, the only tokens after a `>` that end a statement.
 - TWO TESTS OF 1.6.86 THAT NO PROGRAM REACHES (found at chain87 by its broken copies AH20 and AH23; the lowering's topic
   of arrays, the safe part's): a block's array of no bound is refused only where it has no initializer, and `int z[] =
   {1, 2};` reaches the test with the bound that its items gave it already; and a character constant among

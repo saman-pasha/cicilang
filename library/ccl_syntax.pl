@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
+ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)
+%% ccl_reader_version(242).   % 242 (1.6.86): an argument list's comma before its `)' refused (ccl_args_next//1)
 %% ccl_reader_version(241).   % 241 (1.6.85): a member declared twice refused by the reader (ccl_member_dups/4), u8'c' below C23 refused (ccl_primary_//3)
 %% ccl_reader_version(240).   % 240 (1.6.84): GCC's #pragma weak's marks on a declarator (ccl_weak_pass/3), an enum's fixed type and [[...]] at every level of C, GNU's __typeof_unqual__, __has_include in a text line refused
 %% ccl_reader_version(239).   % 239 (1.6.83): GCC's `__thread' as thread_local, the transparent_union attribute's mark on a union and a union's typedef
@@ -2460,8 +2461,8 @@ ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_BitInt'), ccl_p('('), ccl
 %% double underscore being a spelling and not a word of its own. Read HERE rather than in the lexer, since the
 %% keyword tables are the LANGUAGE's and both lexers share them token for token (k84).
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_peek(id, V), { ccl_gnu_word(V, K) }, !, ccl_id(_), ccl_gnu_spec(Env, Sc, K, St0, Q0, S0, St, Q, S).
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_struct_spec(Env, T), !, ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_enum_spec(T), !, ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_lex_point(R0), ccl_struct_spec(Env, T), !, ccl_after_def(T, R0), ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).   % a definition that no `;' ends (1.6.87, ccl_after_def/4)
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_lex_point(R0), ccl_enum_spec(T), !, ccl_after_def(T, R0), ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_Alignas'), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).   % `_Alignas(16) int x', `_Alignas(T)' ON AN OBJECT is KEPT as the qualifier aligned(E) (0.99; the layout, the alloca and the global read it), where it was dropped with the attributes
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_c23, ccl_id(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_cpp, ccl_kw(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
@@ -2470,6 +2471,19 @@ ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_typeof(T), !, ccl_specs(Env, S
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> ccl_cpp, ccl_kw(decltype), ccl_p('('), ccl_kw(auto), !, ccl_p(')'), ccl_specs(Env, Sc, St0, [decltype_auto|Q0], [auto], St, Q, S).   % `decltype(auto)' IS `auto' MARKED (0.132): deduced as the first return's or the initializer's decltype ([dcl.type.auto.deduct]/5), never decayed -- read as a plain `auto', join_view's `[&]() -> decltype(auto) { return *__get_outer(); }' returned a COPY of the inner vector, and the iterator's end test compared with the copy's end for ever
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> ccl_specs_type(Env, Sc, St0, Q0, St, Q, S).
 ccl_specs(_, _, St, Q0, S0, St, Q, S) --> { S0 \== [] }, [], { reverse(Q0, Q), reverse(S0, S) }.
+%% A RECORD'S OR AN ENUMERATION'S DEFINITION THAT NO `;' ENDS (1.6.87; clang's Parser::isValidAfterTypeSpecifier, C17 6.7/1):
+%% a basic type's word after its `}', or a qualifier's, a storage class's or a function specifier's word and then one, is the
+%% next declaration's, and in C++ a `}' ends the class around it -- `struct S { int a; }' and then `int main(void)', `enum E
+%% { A }' and then `typedef int T;': clang's `expected ';' after struct' (`union', `class', `enum') at the line of the
+%% definition's last token, where the two declarations' specifiers were read as one and the program built
+ccl_after_def(T, R0, S, S) :- ccl_after_def_key(T, W), S = [N1|Ns], ccl_after_def_bad(N1, Ns), !, ccl_after_def_last(R0, S, L), ccl_here(F, _), ccl_refuse_at(F, L, ['expected \';\' after ', W]).
+ccl_after_def(_, _, S, S).
+ccl_after_def_key(T, W) :- compound(T), T =.. [K|As], ( K == class -> As = [W, _, _, Ms] ; memberchk(K-W, [struct-struct, union-union, enum-enum, enum_class-enum]), As = [_, Ms] ), Ms \== none, !.
+ccl_after_def_bad(tok(kw, W, _), _) :- ccl_after_def_type(W), !.
+ccl_after_def_bad(tok(kw, W, _), [tok(kw, W2, _)|_]) :- memberchk(W, [const, volatile, restrict, '_Atomic', inline, virtual, friend, static, extern, typedef, register, auto, mutable, thread_local, '_Thread_local', constexpr, consteval, constinit]), ccl_after_def_type(W2), !.
+ccl_after_def_bad(tok(p, '}', _), _) :- ccl_lang(cpp), !.   % C takes a missing `;' at the end of a record's members, as clang does (an extension, its warning)
+ccl_after_def_type(W) :- memberchk(W, [short, long, '__int64', '__int128', signed, unsigned, '_Complex', '_Imaginary', void, char, wchar_t, char8_t, char16_t, char32_t, int, '_ExtInt', '_BitInt', '__bf16', float, double, '_Float16', '__float128', '__ibm128', bool, '_Bool', '_Decimal32', '_Decimal64', '_Decimal128', class, struct, union, enum]), !.
+ccl_after_def_last([T|Ts], S, L) :- ( Ts == S -> arg(3, T, L) ; ccl_after_def_last(Ts, S, L) ).
 ccl_specs_done(T, S0) :- ( T == [] -> true ; nonvar(T), T = [tok(K, V, L)|_], ccl_specs_done_(K, V, L, S0) ).
 ccl_specs_done_(p, V, _, _) :- !, V \== '::', V \== '['.
 ccl_specs_done_(id, V, L, S0) :- !, S0 \== [], \+ ccl_spec_word(V), ccl_far(L).
@@ -3746,8 +3760,12 @@ ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)]) --> ccl_cpp, ccl_line(L), c
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
 ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_decl_specs(Env, member, Sto, Base), ccl_declarator(Env, Base, Name, Type0), { Type0 = fn(_, _, _), ccl_init_take(Type0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15)
     ccl_method_quals(Qs11), { ccl_init_take_own(TypeA, TypeB), ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs) }.
-ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_p(';'),
+ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_member_end,
     { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; Ms = [nested(Base)] ) ; Ms = Ms0 }.   % `struct I { ... };' inside a class: a nested type, kept
+%% C's LAST MEMBER WITH NO `;' BEFORE ITS `}' (1.6.87; clang takes it in C, an extension, with its warning `expected ';' at end
+%% of declaration list', and C++ refuses it in those words, the driver's stop): `struct S { int a } s;' was a syntax error in C
+ccl_member_end --> ccl_p(';'), !.
+ccl_member_end(S0, S) :- S0 = [tok(p, '}', _)|_], \+ ccl_lang(cpp), !, S = S0.
 %% A CLASS'S CONSTEXPR DATA MEMBER IS STATIC AND HAS ITS INITIALIZER ([dcl.constexpr]/1, /10, [class.static.data]/3; 1.6.62):
 %% `static constexpr int x;' is clang++'s `constexpr variable 'x' must be initialized by a constant expression', and `constexpr
 %% int x = 3;' its `non-static data member cannot be constexpr; did you intend to make it static?', at the member's line, of
