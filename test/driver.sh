@@ -13,6 +13,15 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# C++'S -fsyntax-only RUNS THE DESUGARING, THE CHECK AND THE LOWERING, WITH NO CODE GENERATION, AS C'S (1.6.82; dr_c/5), and GCC'S
+# `#pragma GCC error' IS AN #error (pp_directive_/8): a call of what is no function and a pointer for a builtin's integer parameter
+# were refused by `-c' alone, and the pragma was dropped
+check "C++'s -fsyntax-only refuses what -c refuses, in clang++'s words, GCC's error pragma is clang's #error, and -E spells #pragma pack back (1.6.82)" "$(for f in callobj_local builtin_param; do "$ROOT/bin/cicilang++" -fsyntax-only "$ROOT/test/cpp/$f.cpp" 2>&1 | grep -m1 error | sed "s|$ROOT/test/cpp/||"; done; printf '#pragma GCC error "stop here"\nint main(void) { return 0; }\n' > gccerr82.c; "$CICILI" -fsyntax-only gccerr82.c 2>&1 | grep -m1 error; printf '#pragma pack(push, 1)\nstruct s { char c; int i; };\n#pragma pack(pop)\n_Pragma("pack(2)")\n' > pk82.c; "$CICILI" -E pk82.c | grep pragma)" "callobj_local.cpp:1: error: called object type 'int' is not a function or function pointer
+builtin_param.cpp:3: error: cannot initialize a parameter of type 'unsigned int' with an lvalue of type 'char *'
+gccerr82.c:1: error: stop here
+#pragma pack(push, 1)
+#pragma pack(pop)
+#pragma pack(2)"
 # CLANG'S BUILTINS CALLED WITH ANOTHER COUNT OR MISFIT OPERANDS, IN CLANG'S WORDS (1.6.81; ccl_builtin_count/4, the lowering's
 # ir_call/4): each was `call to undeclared function', taken with a word too many, or `not lowered yet'; and a pointer given its
 # own alignment, `p = __builtin_align_up(p, 8)', is taken (ck_plain_value/3)
@@ -1586,7 +1595,7 @@ pn_unread.c:3: error: call to undeclared function 'loop'; ISO C99 and later do n
 # THE TRAPS' REFUSALS (1.6.10): a trap's call of another count, an argument of the verbose trap that is no constant string
 # or holds a `$', and a trap or __builtin_unreachable taken as a value are refused in clang's words at their line, in C and in
 # C++ -- each was `undeclared'; a constant object's name, which clang's evaluator reads, is its initializer's since 1.6.39 (its
-# checks below). C++'s are built with -c: its -fsyntax-only stops after the reader
+# checks below). C++'s are built with -c
 check "the traps' refusals in clang's words at their line (1.6.10): __builtin_trap and __builtin_debugtrap of an argument, __builtin_verbose_trap of one and of three, of an integer, of a plain array and of a \$, a trap and __builtin_unreachable taken as a value; in C++ an argument and a value -- a constant array and a constexpr pointer by name, refused by name until 1.6.39, build, as clang's do (the checks of 1.6.39 below)" "$(n=0; for body in 'int main(void) { __builtin_trap(1); return 0; }' 'int main(void) { __builtin_debugtrap(2); return 0; }' 'int main(void) { __builtin_verbose_trap("m"); return 0; }' 'int main(void) { __builtin_verbose_trap("c", "m", "x"); return 0; }' 'int main(void) { __builtin_verbose_trap("c", 0); return 0; }' 'static char m[] = "x";\nint main(void) { __builtin_verbose_trap("c", m); return 0; }' 'int main(void) { __builtin_verbose_trap("c", "costs $5"); return 0; }' 'int main(void) { void (*f)(void) = __builtin_trap; (void)f; return 0; }' 'int main(void) { void (*f)(void) = &__builtin_debugtrap; (void)f; return 0; }' 'int main(void) { void (*f)(void) = __builtin_unreachable; (void)f; return 0; }' 'static const char m[] = "x";\nint main(void) { __builtin_verbose_trap("c", m); return 0; }'; do n=$((n + 1)); printf '%b\n' "$body" > trapr$n.c; "$CICILI" -std=c17 -fsyntax-only trapr$n.c 2>&1 | head -1; done; n=0; for body in 'int main() { __builtin_trap(1); }' 'int main() { void (*f)() = __builtin_trap; (void)f; }' 'constexpr const char *m = "x";\nint main() { __builtin_verbose_trap("c", m); }'; do n=$((n + 1)); printf '%b\n' "$body" > trapp$n.cpp; "$ROOT/bin/cicilang++" -std=c++20 -c trapp$n.cpp -o trapp$n.o 2>&1 | head -1; done)" "trapr1.c:1: error: too many arguments to function call, expected 0, have 1
 trapr2.c:1: error: too many arguments to function call, expected 0, have 1
 trapr3.c:1: error: too few arguments to function call, expected 2, have 1

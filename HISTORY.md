@@ -398,6 +398,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.79 | GNU's case ranges and labels as values, jumps by their scopes, a for's step over its condition variable, and braced narrowing | case A ... B, &&L and goto *p read and lowered in C and C++, their faults clang's words; a goto into an array's scope at the goto's line; a block that only a goto reaches walked by the check, and a C++ jump past an initialization in it refused; a for's condition variable in its step; a braced mem-initializer's and functional cast's narrowing refused in clang++'s words (reader 236, lowering 245) |
 | 1.6.80 | GNU's forms beside 1.6.79's, a for's step over a class's condition variable, and braced and null residues | a range designator, __auto_type, local labels and __builtin_choose_expr read; a label difference table and void pointer arithmetic lowered; 2 + p a borrow in the safe part; a for's condition variable of any type in its step; a dead if's label walked; a braced cast through a type's name or a decltype, and a member operator's parameter for nullptr, in clang++'s words (reader 237, lowering 246) |
 | 1.6.81 | clang's builtins of hints, sizes, bits, overflow, carries, floating classes, alignment and elementwise math, and their words | 113 builtins that C refused as undeclared lowered as clang emits them, C++'s constant test and prefetch the lowering's, a null pointer's class -1; a count, an operand's kind and type, an overflow's operand and result, an alignment and a mask refused in clang's words; the alignment builtins a place to the safe part (reader 237, lowering 247) |
+| 1.6.82 | C++'s -fsyntax-only through the check, GCC's #pragma pack and its kin, clang's macro stack, C23's statement attributes | cicilang++ -fsyntax-only desugars, checks and lowers; #pragma pack's cap and stack, in a header, by _Pragma and over C++'s classes, a bitfield tested against its type's size; push_macro and pop_macro; #pragma GCC error an #error; __has_feature of C's features; __INCLUDE_LEVEL__ and __BASE_FILE__; C23's [[fallthrough]]; (reader 238, lowering 248) |
 
 ## M5 — the C++ mode
 
@@ -30151,3 +30152,61 @@ step's fixtures and checks: 32 caught in 1.6.82's chain and the control AB0 miss
 alignment's mask, caught once `builtinhints.c` asked `__builtin_align_up(gbuf + 1, 8) - gbuf`, 8, in this step's tree
 and every later one. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's
 rule of 0.271).
+
+## 1.6.82 — C++'s -fsyntax-only through the check, GCC's #pragma pack and its kin, clang's macro stack, C23's statement attributes
+
+**1.6.82: at the user's word "Do all not done and Next": Not done's record of C++'s `-fsyntax-only`, which stopped after
+the reader, and what probes of C23's forms, GCC's attributes and the pragmas beside it found: `[[fallthrough]];` in C23
+was read as a list literal, `#pragma pack` was dropped -- a struct of a char and an int under `pack(1)` eight bytes
+where clang lays five --, `push_macro` and `pop_macro` were dropped, `#pragma GCC error` built, `__has_feature` of C's
+own features answered 0 and `__INCLUDE_LEVEL__` and `__BASE_FILE__` were undeclared. Its 25 probe files, run again
+beside 1.6.90's chain: 20 give clang's first error over this step's tree, 21 over 1.6.90's; 1.6.90's entry sorts those
+that differ. cocolog's master is 3.78.22 (8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold
+1.6.75 to 1.6.87 and to 1.6.90.**
+
+1. C++'S `-fsyntax-only` DESUGARS, CHECKS AND LOWERS, AS C'S (`dr_c/5`): M5's rule of the read alone is gone. Each of
+   the library read's 233 warm programs builds under it, as before, with the header this box has not aside.
+2. C23'S ATTRIBUTES ON A STATEMENT (the reader 238; `ccl_statement_//2`): `[[fallthrough]];` and `[[maybe_unused]] int
+   x;` read, as C++'s.
+3. GCC'S `#pragma pack` (the reader 238, the lowering 248; `ccl_pack_pass/2`, `ccl_member_align/4`): the cap and its
+   stack, a token of the preprocessor's that `-E` spells back, a mark after each struct's key, a member's alignment its
+   own or N, the lesser; a raw read of the program's own header reads the directive; `_Pragma("pack(...)")` written or
+   out of a macro; C++'s classes carry the marker with their tag.
+4. A BITFIELD'S TEST AGAINST ITS TYPE'S SIZE (`ccl_members_layout_/8`): clang's `LayoutBitField`; under the cap a `long
+   long : 40` after a char lies at bit 8.
+5. CLANG'S MACRO STACK AND GCC'S ERROR PRAGMA (`pp_push_macro/1`, `pp_pop_macro/1`): `push_macro`, `pop_macro`, a name
+   with no definition among them; `#pragma GCC error "text"` an `#error`.
+6. C'S FEATURES AND TWO OF CLANG'S MACROS (`pp_c_feature/1`, `pp_builtin_obj/3`): `__has_feature(c_static_assert)` and
+   its five kin 1 in C from C11, `__has_extension` of each 1 everywhere; `__INCLUDE_LEVEL__` and `__BASE_FILE__`.
+
+FOUND AFTER CHAIN87. The broken copy AD21, which names the include stack's first file for `__BASE_FILE__`, was caught by
+none of this step's checks: the fixture asks it in the file compiled alone, and in the program's own header, read apart
+from its includer, cicilang names the header and counts `__INCLUDE_LEVEL__` 0 -- a probe of chain87 saw it again, as the
+step's record of Not done says (`GCC'S PRAGMAS, WHAT 1.6.82 LEAVES`).
+
+THE FIXTURES. In `test/c/run/`, `pragmapack.c` over `pragmapack_h.h`, the pragma's forms, bitfields and a union under
+it, the macro stack, C's features and the two macros, and `c23stmtattrs.c` (`-std=c23`), C23's attributes on a statement
+and the forms beside them; in `test/cpp/run/`, `pragmapackcpp.cpp`, the pragma over C++'s classes; and the driver gate's
+check of C++'s `-fsyntax-only` over two refusals, of GCC's error pragma and of `-E`'s text of the pragma. Each was seen
+against clang 23 or clang++ 23 before it went in.
+
+THE RECORD OF NOT DONE. `C++'S -fsyntax-only STOPS AFTER THE READER` is gone. `GCC'S PRAGMAS, WHAT 1.6.82 LEAVES`: GCC's
+`poison`, the two macros in the program's own header, the pack state across files and `pack(show)`.
+
+THE VERSIONS. The module 1.6.82, the reader 238 (the struct's marker in a kept unit), the lowering 248 (the layout).
+
+THE NETS. The flow gate over this step's tree GREEN (1298 s, and 1101 s after its last edits). 1.6.87's chain over its
+tree wt67, which holds 1.6.75 to 1.6.87: the flow gate GREEN (640 s); the reader RED by 1 (173, 6 s), a fault of 1.6.85
+(its entry), and GREEN over the mended tree (174, 6 s); the C++ gate RED by 6 (2106, 2589 s), faults of 1.6.83, 1.6.84
+and 1.6.85 (their entries); the driver GREEN (246, 487 s); the compile gate RED by 13 (504, 52 s), faults of 1.6.81 and
+1.6.86 (their entries); the library read GREEN (24, 285 s); the ccllib gate GREEN (625, 1812 s). Each fault was mended
+in the tree of the step that made it and in every later one. 1.6.90's chain over its tree wt70, which holds 1.6.75 to
+1.6.90: the flow gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7
+(2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s),
+the driver GREEN (258, 560 s; over the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read
+GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 23 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's fixtures and checks: 22 caught in this step's chain and the control AD0 missing nothing; AD21 not caught -- its
+finding is above. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule
+of 0.271).

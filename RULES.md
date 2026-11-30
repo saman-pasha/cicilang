@@ -1258,13 +1258,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   spelled back as text (`ccl_pp_spell/2`), into `-o`'s file or the answer. The text breaks its lines where the source's
   do, escapes a string's codes (`\NNN`), keeps every suffix, and spells a float exactly and an infinite one as `1e999`.
   (0.44, 0.99, 0.143)
-- Otherwise `dr_c` reads the file (`cicilang_ast/2`), and `-ast-dump` writes the AST. In C++ mode, `-fsyntax-only` only
-  reads: no desugaring, check or lowering, so its success says nothing about them. In C it still checks and lowers
-  (`dr_ir/3`), but asks not what clang asks only as it generates code (1.6.59; `ir_codegen_off/0` over the run's
-  `'$ccl_codegen'`): a call of what GCC's `error` attribute marks and an alias's target that the unit does not define,
-  which clang -fsyntax-only takes too, and the IR cache's signature holds the mode (`dr_ir_sig/3`), so that a later `-c`
-  over the store is served no IR that skipped them. Then `dr_emit` writes the `.ll`, the assembly, the object, or a
-  temporary object to link. (M5, 0.87, 1.6.59)
+- Otherwise `dr_c` reads the file (`cicilang_ast/2`), and `-ast-dump` writes the AST. `-fsyntax-only` desugars, checks
+  and lowers in C++ as in C (1.6.82; `dr_c/5`, M5's rule of the read alone gone): `cicilang++ -fsyntax-only` refused no
+  call of what is no function, no misfit and no call of an unavailable function, where clang++ -fsyntax-only does; with
+  a warm store a header's program, `#include <vector>` and an empty main, costs the read and under a second more, and
+  each of the library read's 233 warm programs builds under it, as before, the header that this box has not,
+  `<malloc/malloc.h>`, aside (`ccl_warm`). It checks and lowers (`dr_ir/3`), but asks not what clang asks only as it
+  generates code (1.6.59; `ir_codegen_off/0` over the run's `'$ccl_codegen'`): a call of what GCC's `error` attribute
+  marks and an alias's target that the unit does not define, which clang -fsyntax-only takes too, and the IR cache's
+  signature holds the mode (`dr_ir_sig/3`), so that a later `-c` over the store is served no IR that skipped them. Then
+  `dr_emit` writes the `.ll`, the assembly, the object, or a temporary object to link. (M5, 0.87, 1.6.59, 1.6.82)
 - The link runs unless the run had errors, made no object, or stops before it (`-c -S -emit-llvm -fsyntax-only
   -ast-dump -E`; `dr_no_link`). Its output is `-o`'s file, else `a.out`. The run ends `cicilang: ok` or
   `cicilang: N error(s)`. (M4)
@@ -1761,7 +1764,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing. `#pragma once` likewise; nesting past 120 is nothing. Why: the SDK includes `sys/cdefs.h` ten times. (M5)
 - In a header's run an `#include` (literal, or through the macros) is preprocessed in place; a `.pl` is passed on as
   `tok(pp, ...)`; one found nowhere is nothing. `#include_next` searches past the includer's directory. `#pragma` is
-  nothing but `once`; `_Pragma("...")` goes with its operand. (M5)
+  nothing but `once`, GCC's `pack`, clang's `push_macro` and `pop_macro` and GCC's `error` (1.6.82, below);
+  `_Pragma("...")` goes with its operand, a `pack` one a token as the directive's. (M5, 1.6.82)
+- GCC'S `#pragma pack`, CLANG'S MACRO STACK AND GCC'S ERROR PRAGMA (1.6.82; GCC's manual, Structure-Layout Pragmas and
+  Push/Pop Macro Pragmas, which clang reads): `#pragma pack(N)`, `pack()`, `pack(push)`, `pack(push, N)` and
+  `pack(pop)`, and `_Pragma("pack(...)")` written or out of a macro, are a token of their own, `tok(pragma, pack(Args),
+  L)` (`pp_pack_args/2`, `pp_pragma_pack_str/2`, a text line's literal as written among them), which `-E` spells back as
+  the directive, as clang -E does, and which the reader turns into the layout's cap (the Object layout topic); a raw
+  read of the program's own header keeps the directive and the reader reads it there (`ccl_pack_pp/2`). `#pragma
+  push_macro("N")` keeps N's definition, or that it has none, on the run's stack (`pp_push_macro/1`, `'$pp_pushed'`),
+  and `#pragma pop_macro("N")` puts the last one kept back, defined or undefined (`pp_pop_macro/1`). `#pragma GCC error
+  "text"` is an `#error` of the text, as clang stops on it. Each was dropped: a struct under `pack(1)` kept its natural
+  layout, a macro redefined between the push and the pop kept its new body, and the error pragma built.
+  `test/c/run/pragmapack.c` over `pragmapack_h.h`, `test/cpp/run/pragmapackcpp.cpp`; the driver gate's check of the
+  error pragma and of `-E`'s text. (1.6.82)
 - A COMPUTED `#include` (C17 6.10.2/4, [cpp.include]/7; 0.211): the directive's tokens are lexed marked, macro-replaced
   and spelled with a space only where white space stood (`pp_computed_codes/2` over `pp_expand_marked/2` and
   `pp_spell_marked/2`), and the header's name is read from that text, as clang and gcc join `<` NAME `>`; `#embed` takes
@@ -1770,9 +1786,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   EXAMPLE of `INCFILE`, `#embed INCFILE`), `test/cpp/run/ppinclude.cpp`. (0.211)
 - `#line N "file"` (C 6.10.4) and GNU's `# N "file"` set the presumed line and file per file (`pp_presumed`,
   `'$pp_linemap'`) for `__LINE__` and `__FILE__`; a diagnostic names the physical place. (0.108) Clang's `__FILE_NAME__`
-  is the presumed file's last part after its last `/`, as `__builtin_FILE_NAME()` answers (`pp_builtin_obj/3`;
-  1.6.21): libc++ 23's `_LIBCPP_ASSERT` writes it where libc++ 22's wrote `__FILE__`, and under the fast hardening mode
-  `<vector>` lost its class, `template_without_body(vector)` (`hardening.cpp` over libc++ 23). `srcbuiltins.c`.
+  is the presumed file's last part after its last `/`, as `__builtin_FILE_NAME()` answers (`pp_builtin_obj/3`; 1.6.21):
+  libc++ 23's `_LIBCPP_ASSERT` writes it where libc++ 22's wrote `__FILE__`, and under the fast hardening mode
+  `<vector>` lost its class, `template_without_body(vector)` (`hardening.cpp` over libc++ 23). `srcbuiltins.c`. Clang's
+  `__INCLUDE_LEVEL__` is the depth of the `#include`, 0 in the file compiled, and `__BASE_FILE__` the file compiled as
+  it was named (1.6.82; `pp_builtin_obj/3`); each was `use of undeclared identifier`. `pragmapack.c`.
 - In the user's file `#error` throws `pp_error(L, Text)`, and `#warning` goes to `'$pp_warnings'`, printed by the
   driver after the read (`dr_pp_warnings`). In a header `#error` stops that file (`'$pp_errors'`, unread) and
   `#warning` is nothing. Why: a program's own `#error` compiled to `cicilang: ok`. (0.93)
@@ -1984,15 +2002,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declares `memory_order` and builds `<atomic>` on `_Atomic(T)` and `__c11_atomic_*`. `__ATOMIC_RELAXED` 0 to
   `__ATOMIC_SEQ_CST` 5 are clang's numbering. `test/cpp/run/stdatomic.cpp`. Why: with all three at 0 no implementation
   was defined. (0.100)
-- The table is clang-shaped (`__clang__` 1) while `__has_feature` answers 0, so glibc's `sys/cdefs.h` takes a branch
-  neither compiler takes. (0.87) `__HAS_ATTRIBUTE(x)` ANSWERS 1 FOR A GNU ATTRIBUTE THE READER RECOGNIZES IN THE
-  `__attribute__((x))` FORM (0.221; `pp_gnu_attribute/1`): one it honours -- `packed`, `aligned`, `vector_size`,
-  `ext_vector_type` -- and one whose meaning is a diagnostic, an optimization's hint or the debug information, which
-  reading and dropping implements (the `gnu` list of `__has_cpp_attribute`, 0.205), with or without its underscores; 0
-  for any other, `weak`, `section`, `visibility` and `nodebug` among them (`cleanup`, `constructor` and `destructor`
-  answer 1 since 1.6.8, which the reader honours), which clang answers
-  1 and the reader drops. It was 0 for every attribute: a program's `#if __has_attribute(packed)` laid its struct
-  unpacked, 8 bytes for clang's 5 (`hasattr.c`), and libc++ wrote no `_LIBCPP_PACKED`, `_LIBCPP_NOALIAS`,
+- The table is clang-shaped (`__clang__` 1) while `__has_feature` answers 0 -- but for C's own six, `c_alignas`,
+  `c_alignof`, `c_atomic`, `c_generic_selections`, `c_static_assert` and `c_thread_local`, 1 in C from C11, and
+  `__has_extension` of each 1 at every level of both languages, as clang answers them (1.6.82; `pp_c_feature/1`;
+  `pragmapack.c`) --, so glibc's `sys/cdefs.h` takes a branch neither compiler takes. (0.87) `__HAS_ATTRIBUTE(x)`
+  ANSWERS 1 FOR A GNU ATTRIBUTE THE READER RECOGNIZES IN THE `__attribute__((x))` FORM (0.221; `pp_gnu_attribute/1`):
+  one it honours -- `packed`, `aligned`, `vector_size`, `ext_vector_type` -- and one whose meaning is a diagnostic, an
+  optimization's hint or the debug information, which reading and dropping implements (the `gnu` list of
+  `__has_cpp_attribute`, 0.205), with or without its underscores; 0 for any other, `weak`, `section`, `visibility` and
+  `nodebug` among them (`cleanup`, `constructor` and `destructor` answer 1 since 1.6.8, which the reader honours), which
+  clang answers 1 and the reader drops. It was 0 for every attribute: a program's `#if __has_attribute(packed)` laid its
+  struct unpacked, 8 bytes for clang's 5 (`hasattr.c`), and libc++ wrote no `_LIBCPP_PACKED`, `_LIBCPP_NOALIAS`,
   `_LIBCPP_NOINLINE` or `__attribute__((__deprecated__))`, which clang++'s build writes; std::string's size words and
   the stream's fill over the new roads lay as clang's (`libattr.cpp`, over libc++ 18 and 21). glibc's `__COLD`,
   `__returns_nonnull` and `__attribute_artificial__` take their attributes too. (0.87, 0.221)
@@ -2463,6 +2483,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   which failed, a defect of 0.203. The layout is the Object layout topic's. Reader 154, 155. `test/c/run/packed.c`,
   `packattr.c`, `packunion.c`, `aligntd.c`, `packenum.c`, `packlead.c`, `gnuattrc.c` (C23),
   `test/cpp/run/packedcpp.cpp`, `packnonpod.cpp`, `gnuattr.cpp`, `leadattr.cpp`. (0.203, 0.205)
+- GCC'S `#pragma pack(N)` CAPS EACH MEMBER'S ALIGNMENT AT N (1.6.82; GCC's manual, Structure-Layout Pragmas; clang's
+  `MaxFieldAlignment`): the reader's pass before its parse (`ccl_pack_pass/2`) follows the state that the pragmas leave
+  -- a cap of 1, 2, 4, 8 or 16 or none, and its stack of `push` and `pop` (`ccl_pack_set/5`) -- and puts the mark
+  `__ccl_pack__(N)` after the key of each struct, union or class that a brace or a name and a brace follows
+  (`ccl_pack_defines/1`), which the layout's note takes and the struct's marker `pack(N)` keeps (`ccl_layout_grab/2`); a
+  member's alignment is its own or N, the lesser (`ccl_member_align/4`), the struct's the greatest of its members', and
+  the lowering's access of a member under its natural alignment is the place's alignment, as a packed struct's
+  (`ir_place_align/3`). A BITFIELD STARTS AFRESH ONLY WHERE IT WOULD PASS ITS TYPE'S SIZE from the boundary of its
+  alignment (clang's `LayoutBitField`), its alignment N under the cap: `long long v : 40` after a char under `pack(2)`
+  lies at bit 8, six bytes, where the test against the alignment laid it at bit 16. C++'s classes carry the marker with
+  their tag (`cpp_align_tag/4`). Each was laid naturally: a struct of a char and an int under `pack(1)` was eight bytes
+  where clang lays five. `test/c/run/pragmapack.c`, `test/cpp/run/pragmapackcpp.cpp`. (1.6.82)
 - GCC'S `abi_tag` ON A CLASS IS KEPT (0.236, reader 167; GCC's manual, C++-Specific Variable, Function, and Type
   Attributes; `ccl_abi_tag_note/1`): noted as `packed` is, in both spellings, `__attribute__((abi_tag("t")))` and
   `[[gnu::abi_tag("t")]]`, and taken by a class's, a struct's or a union's head alone, the marker `abi_tag(Tags)` among
@@ -3196,9 +3228,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   them, as clang folds a C17 one (GNU's folding; gcc refuses it): an array's bound, an enumerator, a bit-field's width,
   `_Static_assert`, a case label. A C23 `constexpr` object in a BLOCK is a constant of its block alone. The Constant
   evaluation topic has the tables. Reader `k87`. `fileconst.c`, `fileconst23.c`. (0.57, 0.195)
-- From C23, C reads C++'s forms: `[[attributes]]` dropped; `enum E : unsigned char` (`ccl_enum_base//1`, `enum_base(T)`
-  the first member); `auto x = e` deduced (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a
-  block. `_Static_assert` is read in every C. (0.57)
+- From C23, C reads C++'s forms: `[[attributes]]` dropped, before a declaration and before a statement --
+  `[[fallthrough]];` in a switch was a list literal, `not lowered yet: list_literal_with_no_type_given` (1.6.82;
+  `ccl_statement_//2`, `test/c/run/c23stmtattrs.c`) --; `enum E : unsigned char` (`ccl_enum_base//1`, `enum_base(T)` the
+  first member); `auto x = e` deduced (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a block.
+  `_Static_assert` is read in every C. (0.57)
 - AN ENUM WITH A FIXED UNDERLYING TYPE IS ITS BASE'S SIZE AND ITS ENUMERATORS ARE OF ITS TYPE (C23 6.7.2.2/5, /15;
   [dcl.enum]; 0.194): in C23 a named enum with a written base is noted as C++'s are (`ccl_enum_typed/2` in the bulk
   noter's `ccl_collect_enum_tags/4` and the parser's `ccl_declare_enumerators/2`), its enumerators typed `enum(Tag, Ms)`
@@ -18831,10 +18865,6 @@ Declarations topic of the C++ reader).
   where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches --
   `goto in; while (c) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is walked since
   1.6.79, an if's branch's since 1.6.80).
-- C++'S `-fsyntax-only` STOPS AFTER THE READER (M5's rule of the driver, `dr_c/5`; found again at 1.6.73): no
-  desugaring, check or lowering runs, so `cicilang++ -fsyntax-only` refuses no call of an unavailable function, no
-  misfit and no call of what is no function, where clang++ -fsyntax-only does and a build does. The gates ask such
-  refusals with `-c`; the library read's warm builds and the reader's probes ask `-fsyntax-only` for the read alone.
 - A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): a record's member of an
   abstract class type and of a negative size are named at the record's first line, a member's own line not kept (`struct
   M {` then `A a;` on a later line). GNU's case range and the address of a label, found at 1.6.78 not read at all, are
@@ -19124,6 +19154,11 @@ Declarations topic of the C++ reader).
   undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`; and to the safe part a place call over a
   conditional, `q = strchr(q ? q : g, 'y')`, is `plain pointer not consumed`, where `ck_plain_value/3` asks a
   conditional's arms not.
+- GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): `#pragma GCC poison X` is
+  dropped, where clang refuses a later use of X, `attempt to use a poisoned identifier`; in the program's own header,
+  read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where clang answers 1 and the file
+  compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave
+  the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the cap.
 - THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
   refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
   one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the

@@ -482,7 +482,7 @@ pp_raw_macro(L, N, Ps, A) :-                                                    
     atom_length(L, Len), L1 is Len - 1, sub_atom(L, 0, L1, 1, A0), term_to_atom(T, A0), T = macro(N, Ps, text(A)).
 pp_builtin_name(N) :- memberchk(N, ['__has_include', '__has_include_next', '__has_feature', '__has_extension', '__has_attribute', '__has_cpp_attribute',
     '__has_c_attribute', '__has_embed', '__has_declspec_attribute', '__has_builtin', '__has_warning', '__is_identifier', '__building_module', '__FILE__', '__FILE_NAME__', '__LINE__',
-    '__COUNTER__', '__DATE__', '__TIME__', '__is_target_arch', '__is_target_vendor', '__is_target_os', '__is_target_environment']).
+    '__COUNTER__', '__DATE__', '__TIME__', '__INCLUDE_LEVEL__', '__BASE_FILE__', '__is_target_arch', '__is_target_vendor', '__is_target_os', '__is_target_environment']).
 
 %% the predefined macros, pp_predef(Name, any | Arch | cpp, Text) at the end of
 %% the file, are answered by name on a miss (pp_predef_macro/3): 580 of them,
@@ -688,12 +688,15 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
-    (   T = tok(id, '_Pragma', _), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)          % _Pragma("...") is a #pragma: nothing
+    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> Out0 = [tok(pragma, pack(As), L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> Out0 = [X|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)
     ;   Out0 = [T|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out) ).
 %% its operand, the parenthesized group as it stands -- a macro's #x is still unexpanded there
 pp_pragma_op(Xs, Ls, Rest, Ls1) :- pp_paren_next(Xs, Ls, Xs0, Ls0), pp_collect_args(Xs0, Ls0, _, _, _, Rest, Ls1).
+pp_pragma_pack_str([X1, X2, X3|_], As) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_ws(Cs, C1), pp_word(C1, W, R), atom_codes(pack, W), pp_pack_args(R, As).
+pp_pragma_str_codes(tok(str, Cs, _), Cs) :- !.
+pp_pragma_str_codes(tok(lit, A, _), Cs) :- atom(A), atom_codes(A, [0'"|Cs0]), append(Cs, [0'"], Cs0).   % a text line's literal as written
 %% a name that is a macro: its expansion, hidden from itself, pushed back for the rescan; the name's mark of white space
 %% the expansion's first token's (pp_wrap/6)
 pp_expand(N, L, HS, Xs, Ls, Xs1, Ls) :- pp_builtin_obj(N, L, Body), !, pp_name_marks(HS, M0, HS1), pp_wrap(Body, M0, [N|HS1], L, W, _), append(W, Xs, Xs1).
@@ -723,6 +726,8 @@ pp_builtin_obj('__FILE__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), ccl_at
 %% libc++ 23's `_LIBCPP_ASSERT' writes it where libc++ 22's wrote `__FILE__', and a hardened `<vector>' lost its class
 pp_builtin_obj('__FILE_NAME__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), atomic_list_concat(Ps, '/', F), last(Ps, B), ccl_atom_bytes(B, Cs).
 pp_builtin_obj('__COUNTER__', L, [tok(int, C, L)]) :- nb_getval('$pp_counter', C), C1 is C + 1, nb_setval('$pp_counter', C1).
+pp_builtin_obj('__INCLUDE_LEVEL__', L, [tok(int, D, L)]) :- nb_getval('$pp_stack', St), length(St, N), D is max(0, N - 1).   % clang's (1.6.82): the depth of the #include, 0 in the file compiled
+pp_builtin_obj('__BASE_FILE__', L, [tok(str, Cs, L)]) :- nb_getval('$pp_stack', St), last(St, B), atom(B), ccl_atom_bytes(B, Cs).   % ... and the file compiled, as it was named
 pp_builtin_obj('__DATE__', L, [tok(str, Cs, L)]) :- atom_codes('Jan  1 2026', Cs).
 pp_builtin_obj('__TIME__', L, [tok(str, Cs, L)]) :- atom_codes('00:00:00', Cs).
 pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']).   % the questions clang answers in a text line too; `__has_include' is #if's alone
@@ -989,6 +994,18 @@ pp_directive_(elifdef, _, _, _, Ls, Ls1, Out, Out) :- !, pp_skip_to_endif(Ls, Ls
 pp_directive_(elifndef, _, _, _, Ls, Ls1, Out, Out) :- !, pp_skip_to_endif(Ls, Ls1).
 pp_directive_(else, _, _, _, Ls, Ls1, Out, Out) :- !, pp_skip_to_endif(Ls, Ls1).
 pp_directive_(endif, _, _, _, Ls, Ls, Out, Out) :- !.
+%% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
+%% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
+%% parse turns into the struct's mark (ccl_pack_pass/2) and -E spells back as the directive; it was dropped with every pragma
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_args(R2, As), !, Out0 = [tok(pragma, pack(As), L)|Out].
+%% ... clang's `#pragma push_macro("N")' and `#pragma pop_macro("N")' (1.6.82; GCC's manual, Push/Pop Macro Pragmas): the first
+%% keeps N's definition, or that it has none, on a stack of the run's, and the second puts the last one kept back, defined or
+%% undefined; they were dropped, and a macro redefined between them kept its new body. `#pragma GCC error "text"' is an
+%% #error of the text, as clang stops on it (1.6.82); it was dropped
+pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(K, W), memberchk(K, [push_macro, pop_macro]), pp_pragma_string(R2, Cs), atom_codes(N, Cs), !,
+    ( K == push_macro -> pp_push_macro(N) ; pp_pop_macro(N) ).
+pp_directive_(pragma, Rest, B, L, Ls, Ls1, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(error, W2), pp_ws(R4, R5), R5 = [0'"|_], pp_pragma_quoted(R5, Cs), !,
+    pp_directive_(error, Cs, B, L, Ls, Ls1, Out0, Out).
 pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- !, pp_ws(Rest, R1), pp_word(R1, W, _), ( atom_codes(once, W) -> pp_current_file(F), nb_getval('$pp_once', O), nb_setval('$pp_once', [F|O]) ; true ).
 %% IN THE USER'S FILE `#error' IS A DIAGNOSTIC (before, it was listed in '$pp_errors' and nobody read the list, so a
 %% program's own #error compiled to `cicilang: ok') and `#warning' is printed after the read, `file:line: warning: ...',
@@ -1003,6 +1020,19 @@ pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line([C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]).   % the file stops here
 pp_directive_(_, _, _, _, Ls, Ls, Out, Out).                                       % line, warning, ident, an empty #: nothing
+%% a pragma's operand `("N")' and a quoted text's codes, and the stack of push_macro: N-def(Ps, Cs) or N-undef, the last first
+pp_pragma_string(Cs0, Cs) :- pp_ws(Cs0, [0'(|Cs1]), pp_ws(Cs1, Cs2), pp_pragma_quoted(Cs2, Cs), !.
+pp_pragma_quoted([0'"|Cs0], Cs) :- append(Cs, [0'"|_], Cs0), \+ memberchk(0'", Cs), !.
+pp_push_macro(N) :- ( pp_defined(N), pp_key(N, K), nb_current(K, mac(_, Ps, codes(Cs), _)) -> D = def(Ps, Cs) ; D = undef ),
+    ( nb_current('$pp_pushed', P0) -> true ; P0 = [] ), nb_setval('$pp_pushed', [N-D|P0]).
+pp_pop_macro(N) :- ( nb_current('$pp_pushed', P0) -> true ; P0 = [] ), ( select(N-D, P0, P1) -> nb_setval('$pp_pushed', P1), ( D = def(Ps, Cs) -> pp_define(N, Ps, Cs) ; pp_undefine(N) ) ; true ).
+pp_pack_args(Cs0, As) :- pp_ws(Cs0, [0'(|Cs1]), pp_pack_items(Cs1, As).
+pp_pack_items(Cs0, []) :- pp_ws(Cs0, [0')|_]), !.
+pp_pack_items(Cs0, [A|As]) :- pp_ws(Cs0, Cs1), pp_pack_item(Cs1, A, Cs2), pp_ws(Cs2, Cs3), ( Cs3 = [0',|Cs4] -> pp_pack_items(Cs4, As) ; Cs3 = [0')|_], As = [] ).
+pp_pack_item([C|Cs], N, Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits([C|Cs], Ds, Rest), number_codes(N, Ds).
+pp_pack_item(Cs, A, Rest) :- pp_word(Cs, W, Rest), W \== [], atom_codes(A, W).
+pp_pack_digits([C|Cs], [C|Ds], Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits(Cs, Ds, Rest).
+pp_pack_digits(Cs, [], Cs).
 %% in the user's file a directive is kept as the token the reader has always read
 pp_pass(Body, L, Out0, Out) :- ( nb_getval('$pp_top', yes) -> atom_codes(Text, [35|Body]), Out0 = [tok(pp, Text, L)|Out] ; Out0 = Out ).
 %% #cocolog ... #end in the user's file: the raw lines between, one token
@@ -1340,6 +1370,10 @@ pp_builtin_answer('__has_attribute', Args, V) :- !, ( pp_attr_name(Args, N), ato
 %% `__libcpp_datasizeof<T>::value' -- every trivially copyable range copied through `__constexpr_memmove' -- was an
 %% undefined symbol at the link. The two extensions answered; every other feature, extension and attribute keeps its 0
 %% (the plainest path)
+%% ... AND C'S OWN FEATURES (1.6.82; clang's Features.def): `__has_feature(c_static_assert)' and the five beside it are 1 in C
+%% from C11, and `__has_extension' of each is 1 at every level of both languages, as clang answers them; they were 0
+pp_builtin_answer('__has_feature', [tok(_, F, _)], V) :- pp_c_feature(F), !, ( ccl_lang(c), ccl_c_at_least(11) -> V = 1 ; V = 0 ).
+pp_builtin_answer('__has_extension', [tok(_, F, _)], 1) :- pp_c_feature(F), !.
 pp_builtin_answer('__has_extension', [tok(_, c_atomic, _)], 1) :- !.
 pp_builtin_answer('__has_extension', [tok(_, datasizeof, _)], 1) :- !.
 pp_builtin_answer('__is_identifier', _, 1) :- !.
@@ -1350,6 +1384,7 @@ pp_builtin_answer('__is_target_vendor', [tok(_, V0, _)], V) :- !, pp_os(O), ( O 
 pp_builtin_answer('__is_target_environment', [tok(_, E, _)], V) :- !, pp_os(O), ( O == linux, E == gnu -> V = 1 ; V = 0 ).
 pp_builtin_answer('__is_target_os', [tok(_, OS, _)], V) :- !, pp_os(O), ( O == darwin, memberchk(OS, [macos, darwin, macosx]) -> V = 1 ; O == linux, OS == linux -> V = 1 ; V = 0 ).
 pp_builtin_answer(_, _, 0).                                                       % features, attributes, warnings, modules: the plainest path
+pp_c_feature(F) :- memberchk(F, [c_alignas, c_alignof, c_atomic, c_generic_selections, c_static_assert, c_thread_local]).
 pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- memberchk(N, [vector_size, ext_vector_type]), !.
 pp_gnu_attribute(abi_tag) :- ccl_lang(cpp).   % GCC's `abi_tag' on a class, which the mangler spells (0.236); C++'s alone, as clang answers
@@ -2332,6 +2367,7 @@ ccl_pp_spell_tok(ubitint, N, Out, Rest) :- !, pp_int_codes(N, Cs), append(Cs, [0
 ccl_pp_spell_tok(pp, A, [35|Out], Rest) :- !, atom_codes(A, Cs), append(Cs, Rest, Out).
 ccl_pp_spell_tok(other, C, [C|Rest], Rest) :- !.   % a character that begins no token (0.210)
 ccl_pp_spell_tok(num, Cs, Out, Rest) :- !, append(Cs, Rest, Out).   % a number as written, -E's (0.228, pp_norm_toks/2)
+ccl_pp_spell_tok(pragma, pack(As), Out, Rest) :- !, atomic_list_concat(As, ', ', A), atomic_list_concat(['#pragma pack(', A, ')'], P), atom_codes(P, Cs), append(Cs, Rest, Out).   % GCC's #pragma pack, a token of its own (1.6.82)
 ccl_pp_spell_tok(cocolog, A, Out, Rest) :- !, atom_codes('#cocolog', H), atom_codes(A, Cs), atom_codes('#end', E), append(H, [10|Cs], O1), append(O1, [10|E], O2), append(O2, Rest, Out).
 ccl_pp_spell_tok(imag, F, Out, Rest) :- !, number_codes(F, Cs), append(Cs, [0'i|Rest], Out).                   % the imaginary literal spelled back, `2.0i' (0.101)
 ccl_pp_spell_tok(imagf, F, Out, Rest) :- !, number_codes(F, Cs), append(Cs, [0'i, 0'f|Rest], Out).

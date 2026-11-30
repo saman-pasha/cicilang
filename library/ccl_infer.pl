@@ -591,6 +591,7 @@ ccl_layout_marker(virtual_base_of(_)).                             % ... and its
 ccl_layout_marker(vbase_ref(_, _, _)).                           % A LATER VIRTUAL BASE's slot `$base$K' (0.172): a pseudo-member of no storage, reached through the table's vbase offset at its place
 ccl_layout_marker(empty_sub(_, _)).                                % AN EMPTY BASE (0.199): no storage, an empty subobject in the way of a member of its type -- laid after the base member it names, or first (0.235; ccl_empty_bases_at/11)
 ccl_layout_marker(empty_vsub(_, _)).                               % ... and an EMPTY VIRTUAL BASE the class does not hold (0.235): laid after the non-virtual part -- a plain base takes offset 0 before it -- and no route of the lowering stops at a class that names it
+ccl_layout_marker(pack(_)).                                        % GCC'S `#pragma pack(N)' (1.6.82): each member's alignment capped at N (ccl_member_align/4)
 ccl_layout_marker(packed(_)).                                      % GCC'S `packed' ON A STRUCT OR A UNION (0.203): its members aligned at one, a bitfield at the next bit (ccl_member_align/4)
 ccl_layout_marker('$nonpod').                                      % A CLASS THAT IS NOT A POD FOR THE PURPOSE OF LAYOUT (the Itanium ABI's term, as clang decides it; 0.135): as a base or a `[[no_unique_address]]' member it takes its DATA size and lends its tail padding (ccl_data_size/2)
 ccl_layout_marker(final_class).                                    % A CLASS DECLARED `final' (0.206): no member, the mark `__is_final' asks
@@ -1413,7 +1414,7 @@ ccl_struct_layout(Ms, _, _, N, Al) :- ccl_members_layout(Ms, _, N, Al).
 %% a struct's layout is asked at every member access: kept per member list
 ccl_members_layout(Ms, Lays, Size, Align) :- ccl_members_layout(Ms, Lays, Size, Align, _).
 ccl_members_layout(Ms, Lays, Size, Align, DSize) :- ccl_cached('$ccl_laycache', Ms, lay(Lays, Size, Align, DSize), ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize)).   % ... and the DATA SIZE beside them (0.135): the bytes up to the end of the last data member, the tail padding left out
-ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
+ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
     ccl_vprim_seed(Ms, SeenP), ccl_empty_bases_at(Ms, start, 0, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
     ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, DSize is (Bits + 7) // 8, Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size).
 %% THE EMPTY BASES ARE PLACED IN THE BASES' ORDER (0.199; their order since 0.235; the Itanium ABI 2.4 II.3, clang's EmptySubobjectMap):
@@ -1468,7 +1469,7 @@ ccl_members_layout_([member(T, N, W0)|Ms], Bit0, Al0, acc(Seen, EE0, Pk, All), L
         Lays = [lay(N, T, Off, none)|Lays1]
     ;   ccl_bit_width(W0, W), Seen1 = Seen, EE1 = EE0,
         (   W =:= 0 -> ( ccl_packed_field(Pk, T1) -> Bit1 = Bit0, Al1 = Al0 ; ccl_round_up(Bit0, ABits, Bit1), ( ccl_zero_width_aligns -> Al1 is max(Al0, A) ; Al1 = Al0 ) ), Lays = Lays1
-        ;   ( ccl_packed_field(Pk, T1) -> Start = Bit0 ; (Bit0 mod ABits) + W > ABits -> ccl_round_up(Bit0, ABits, Start) ; Start = Bit0 ),
+        ;   ( ccl_packed_field(Pk, T1) -> Start = Bit0 ; (Bit0 mod ABits) + W > S * 8 -> ccl_round_up(Bit0, ABits, Start) ; Start = Bit0 ),   % past its TYPE'S SIZE from its alignment's boundary (clang's LayoutBitField): under #pragma pack(N) the alignment is N (1.6.82), else its own
             UnitStart is (Start // ABits) * ABits, Off is UnitStart // 8, BOff is Start - UnitStart,
             Bit1 is Start + W, Al1 is max(Al0, A),
             Lays = [lay(N, T, Off, bits(BOff, W, S))|Lays1] ) ),
@@ -1481,6 +1482,7 @@ ccl_members_layout_([_|Ms], Bit0, Al0, Acc, Lays, Bits, Al, EE) :- ccl_members_l
 %% packed bitfield lies at the next bit, whatever unit of its type it crosses -- a zero-width one moves nothing there, as clang lays it
 ccl_member_align(packed, T1, A0, A) :- ccl_nonpod_field(T1), \+ once(catch(pp_os(darwin), _, fail)), !, A = A0.
 ccl_member_align(packed, T1, _, A) :- !, ccl_packed_align(T1, A).
+ccl_member_align(pack(K), _, A0, A) :- !, A is min(A0, K).   % #pragma pack(N) (1.6.82): the lesser of its own and N
 ccl_member_align(_, _, A, A).
 %% A MEMBER OF A CLASS THAT IS NO POD IS NOT PACKED (0.203; clang's FieldPacked since its ABI 16, but on Apple's platforms): a packed
 %% struct's member of a class that is no POD for the purpose of layout keeps its alignment, unless the class or the member says
@@ -1568,7 +1570,7 @@ ccl_bit_width(W, W) :- integer(W), !.
 ccl_bit_width(E, W) :- ccl_const_eval(E, W).
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
-ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; Pk = natural ), ccl_union_layout_(Ms, Pk, S0, Al0, N, Al).
+ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ccl_union_layout_(Ms, Pk, S0, Al0, N, Al).
 ccl_union_layout_([], _, S, Al, N, Al) :- ccl_round_up(S, Al, N).
 ccl_union_layout_([member(T, _, W)|Ms], Pk, S0, Al0, N, Al) :-
     ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !, ccl_member_align(Pk, T1, A0, A),   % ONE answer (0.201): the clause below skipped a member it had laid, and backtracking gave a union of four bytes the data sizes 1 and 0

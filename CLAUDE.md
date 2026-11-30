@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.81 the versions are: the module 1.6.81 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 237 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 247 (`ccl_lowering_version/1`,
+At 1.6.82 the versions are: the module 1.6.82 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 238 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 248 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -676,7 +676,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             expression, a label difference table, void pointer arithmetic, an integer plus a pointer and
                             a dead if's label (1.6.80); builtinhints.c, clang's builtins of hints, sizes, bits,
                             overflow, carries, alignment and copies, and builtinfloats.c, of floating classes, quiet
-                            comparisons and elementwise math (1.6.81)
+                            comparisons and elementwise math (1.6.81); pragmapack.c over pragmapack_h.h, GCC's #pragma
+                            pack and its kin, clang's macro stack and C's features, and c23stmtattrs.c, C23's attributes
+                            on a statement (1.6.82)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1061,7 +1063,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             what the braced narrowing keeps (1.6.79); forcondclass.cpp, a class's condition variable in
                             the step and destroyed after it, and bracednames.cpp, braced casts through a type's name and
                             a free operator that takes nullptr (1.6.80); builtinscpp.cpp, clang's builtins in C++, the
-                            constant test and a prefetch the lowering's (1.6.81)
+                            constant test and a prefetch the lowering's (1.6.81); pragmapackcpp.cpp, GCC's #pragma pack
+                            over classes (1.6.82)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
