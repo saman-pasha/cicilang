@@ -13581,13 +13581,15 @@ in the first topic (The ccllib gate).
   finding 15, `const unsigned char *row = table[argc & 1]; return row[0];`, refused on 0.284, was built on 0.296 through
   that rule. `test/c/run/staticrows.c`, as C and as C++; `test/c/safe/static_row_free.c`, `static_row_own.c` and
   `static_member_free.c`, as C and as C++. (0.297)
-- A C LIBRARY FUNCTION WHOSE POINTER RESULT LIES IN ITS FIRST ARGUMENT'S OBJECT is a borrow of what that argument borrows,
-  static where it is (C17 7.24.2, 7.24.3, 7.24.5, 7.24.6.1, 7.29.4; C23 7.26.2.2; `ck_library_borrow/1` in
+- A C LIBRARY FUNCTION WHOSE POINTER RESULT LIES IN ITS FIRST ARGUMENT'S OBJECT is a borrow of what that argument
+  borrows, static where it is (C17 7.24.2, 7.24.3, 7.24.5, 7.24.6.1, 7.29.4; C23 7.26.2.2; `ck_library_borrow/1` in
   `ck_borrows_from/3` and `ck_static_value/1`): the copies, the concatenations and `memset` answer the destination, the
   searches (`memchr`, `strchr`, `strrchr`, `strpbrk`, `strstr` and their wide forms) a place in the object searched or
   null, `memccpy` one in the destination; POSIX's `stpcpy` and `stpncpy` and glibc's `mempcpy`, `memrchr`, `rawmemchr`
   and `strchrnul` too, and clang's `__builtin_` spelling of each. Each was fresh memory: `char *e = memccpy(buf, s, ',',
-  n)` was `plain pointer not consumed`. `stdc23.c`. (0.206)
+  n)` was `plain pointer not consumed`. `stdc23.c`. AND A PLACE IN A PLAIN POINTER'S OBJECT IS AS PLAIN AS IT (1.6.81;
+  `ck_plain_value/3`): `p = __builtin_assume_aligned(p, 8)` and `p = __builtin_align_up(p, 8)` of a null p were `plain
+  pointer not consumed`; clang's builtins that answer their first operand are in the table since 1.6.81. (0.206, 1.6.81)
 - A function pointer and a pointer to member are code, which the check never follows (`ck_is_pointer_type/1`,
   `ck_carries_/1`). Else `int (*f)(int) = c ? a : b` was a loose pointer. (0.100)
 - **`&a[i]` OVER A POINTER IS `a + i`** (0.265; `CCLLIB.md`'s phase 0.8; C17 6.5.2.1/2, 6.5.3.2/3): a place in what the
@@ -15946,15 +15948,99 @@ in the first topic (The ccllib gate).
   which the inference, the lowering's `ir_call/4` and the desugaring's evaluator read): each answers the unsigned integer
   of its width, its argument converted to that width first, and a constant 16- or 32-bit swap folds in a constant
   expression (`cpp_bswap_bits/3`). C++23's `std::byteswap` is written on them; they were undeclared. `ftm23.cpp`.
+- THE BIT REVERSALS AND THE ROTATIONS ARE `llvm.bitreverse.iN`, `llvm.fshl.iN` AND `llvm.fshr.iN` (1.6.81; clang's
+  Builtins.td and CGBuiltin.cpp; `ccl_bits_builtin/4`, one table, which the inference and the lowering's `ir_call/4`
+  read): `__builtin_bitreverse8` to `64`, and `__builtin_rotateleft8` to `64` and `__builtin_rotateright8` to `64`, the
+  value with itself and the count each brought to the width, answer the unsigned integer of their width, as the byte
+  swaps; GCC'S `__builtin_ffs`, `__builtin_parity` AND `__builtin_clrsb`, with their l and ll forms
+  (`ccl_bit_builtin2/3`), are `x ? cttz(x) + 1 : 0`, `ctpop(x) & 1` and `ctlz(x ^ (x >> (w - 1))) - 1` over the
+  parameter's type, an int each, as clang's code generation emits them; and `__builtin_addc(x, y, carry_in, &carry_out)`
+  and `__builtin_subc`, with b, s, nothing, l and ll (`ccl_carry_builtin/3`), are two steps of `llvm.uadd.with.overflow`
+  or `llvm.usub.with.overflow`, the carry out either step's. Each was undeclared. `test/c/run/builtinhints.c`,
+  `test/cpp/run/builtinscpp.cpp`. (1.6.81)
+- CLANG'S HINTS AND SIZES (1.6.81; clang's Builtins.td and CGBuiltin.cpp; the lowering's `ir_call/4`):
+  `__builtin_constant_p(x)` is 1 where x folds (`ccl_const_eval/2`), 0 where x has an effect, which it does not run, and
+  else `llvm.is.constant` over x's value -- false at -O0, folded where the optimizer finds x constant, as clang's (so
+  `builtinhints.c` asks a volatile local's, 0 at every level: mended after chain87's compile gate, which builds at -O1,
+  where a plain local's is 1); in C++ the program's call is the lowering's (`cpp_builtin_call/3`), where every one was
+  0, and libc++'s stays 0. `__builtin_prefetch(p, rw, locality)` is `llvm.prefetch`, rw 0 and locality 3 where they are
+  left out, the program's in C++ too; `__builtin_object_size(p, type)` and `__builtin_dynamic_object_size` are
+  `llvm.objectsize`, the least size for a type of 2 or 3; `__builtin_assume_aligned(p, a)` is p, a `void *`;
+  `__builtin_frame_address(n)` and `__builtin_return_address(n)` are `llvm.frameaddress` and `llvm.returnaddress`, and
+  `__builtin_extract_return_addr(p)` p, code or a frame's address that nothing frees (`ck_static_value/1`);
+  `__builtin_unpredictable(e)` is e as a long; `__builtin_readcyclecounter()` `llvm.readcyclecounter`;
+  `__builtin_assume_separate_storage(p, q)` its operands and nothing more; `__builtin_allow_runtime_check("name")` true,
+  as LLVM lowers it with no sanitizer; `__builtin_canonicalize` and its f and l forms `llvm.canonicalize`. C'S OWN
+  SPELLINGS OF WHAT C++'S DESUGARING WRITES OUT ARE TAKEN: `__builtin_launder(p)` is p, `__builtin_addressof(x)` `&x`,
+  `__builtin_char_memchr` memchr's call; and `__builtin_memcpy_inline(d, s, n)` and `__builtin_memset_inline(d, c, n)`,
+  of a constant n, are `llvm.memcpy.inline` and `llvm.memset.inline`, memcpy and memset to the safe part
+  (`ck_lib_call/2`). `__builtin_classify_type(nullptr)` is -1, the null pointer's type of no class, where it was refused
+  (`ccl_type_class/2`). Each was undeclared. `test/c/run/builtinhints.c`, `test/cpp/run/builtinscpp.cpp`. (1.6.81)
+- THE FLOATING CLASSES AND THE QUIET COMPARISONS (1.6.81; C17 7.12.3 and 7.12.14; clang's CGBuiltin.cpp):
+  `__builtin_issubnormal`, `__builtin_iszero`, `__builtin_issignaling` and `__builtin_isfpclass(x, mask)` are LLVM's
+  `llvm.is.fpclass` of a mask (`ir_fp_test/4`); `__builtin_fpclassify(nan, inf, normal, subnormal, zero, x)` the value
+  of x's class, tested as clang tests it, zero, NaN, infinite, normal, else subnormal; `__builtin_isgreater(x, y)`,
+  `isgreaterequal`, `isless`, `islessequal`, `islessgreater` and `isunordered` (`ccl_fp_compare/2`) LLVM's quiet `fcmp`
+  over the operands' common floating type, an int -- glibc's `<math.h>` writes C's macros of the names over them, and
+  each was undeclared. CLANG'S WORDS: an operand of no floating type is `floating point classification requires argument
+  of floating point type (passed in 'int')`, in C and in C++ (`ir_fp_operand/3`; a decimal one is brought to a double),
+  where an integer was brought to a double; a comparison's operands of no floating common type `ordered compare requires
+  two args of floating point type ('int' and 'int')` (`ir_fp_cmp_arith/1`); a mask of no constant `argument to
+  '__builtin_isfpclass' must be a constant integer`, and out of its range `argument value 1024 is outside the valid
+  range [0, 1023]`. `test/c/run/builtinfloats.c`, `test/cpp/builtin_fpclass.cpp`, `test/cpp/builtin_compare.cpp`.
+  (1.6.81)
+- THE ALIGNMENT BUILTINS (1.6.81; clang's LanguageExtensions, `Alignment builtins`): `__builtin_align_up(x, a)` and
+  `__builtin_align_down(x, a)` answer x's own type -- an array's pointer, an integer unqualified --, a pointer through
+  `llvm.ptrmask`, as clang emits it, after a step of a - 1 bytes for the way up, an integer `(x + a - 1) & ~(a - 1)` and
+  `x & ~(a - 1)` in its own width; `__builtin_is_aligned(x, a)` is the bool `(x & (a - 1)) == 0`, a pointer's address
+  tested. CLANG'S WORDS: an operand of no integer and no pointer, `operand of type 'double' where arithmetic or pointer
+  type is required`; a constant alignment below 1, `requested alignment must be 1 or greater`, and of no power of 2,
+  `requested alignment is not a power of 2`. TO THE SAFE PART each answers a place in its first operand's object, as
+  `strchr` does (`ck_library_borrow/1`), and so does `__builtin_assume_aligned` and `__builtin_launder`: `q =
+  __builtin_align_up(p, 16)` was `plain pointer not consumed`. `test/c/run/builtinhints.c`,
+  `test/cpp/builtin_align.cpp`. (1.6.81)
+- CLANG'S ELEMENTWISE BUILTINS (1.6.81; clang's LanguageExtensions, `Vector Builtins`; `ccl_elementwise/4`, one table,
+  which the inference and the lowering's `ir_call/4` read): `__builtin_elementwise_F(x, ...)` over a scalar or a vector
+  is LLVM's intrinsic over the first operand's own type, with no promotion -- a `signed char`'s abs is a `signed char`
+  -- and the result of that type: abs is `llvm.abs`, whose minimum is no poison, or `llvm.fabs`; max and min
+  `llvm.smax`, `llvm.umax` or `llvm.maxnum` and their kin; maximum, minimum, maximumnum and minimumnum; popcount and
+  bitreverse; sqrt, ceil, floor, round, roundeven, rint, nearbyint, trunc, sin, cos, tan, asin, acos, atan, sinh, cosh,
+  tanh, exp, exp2, exp10, log, log2, log10 and canonicalize; pow, copysign and atan2; fma, fshl and fshr; fmod LLVM's
+  own `frem`; clzg and ctzg `llvm.ctlz` and `llvm.cttz`, their second operand the value of a zero. CLANG'S WORDS: an
+  operand of the wrong kind, `1st argument must be a scalar or vector of floating-point types (was 'int')`, `... of
+  integer types`, `... of signed integer or floating-point types` for abs, `1st argument must be a vector, integer or
+  floating-point type (was 'char *')` for max and min, the 2nd's and the 3rd's by their place (`ir_elem_kinds/3`); then
+  operands of two types, `arguments are of different types ('long' vs 'long long')` (`ir_elem_same/2`). Each was
+  undeclared. `test/c/run/builtinfloats.c`, `test/cpp/builtin_elemtypes.cpp`. (1.6.81)
+- A BUILTIN'S COUNT OF ARGUMENTS AND ITS FIXED PARAMETERS, IN CLANG'S WORDS (1.6.81; Sema's checks of a builtin's call;
+  `ccl_builtin_count/4`, one table of each builtin's least and most and the form of its words, which the lowering's
+  first `ir_call/4` clause reads before any clause takes the call; `ir_builtin_param/3`): a call of another count is
+  `too few arguments to function call, expected 2, have 1`, `... expected at least 1, have 0` where the prototype is
+  variadic (`__builtin_prefetch`), `too many arguments to function call, expected at most 3, have 4` where it takes a
+  range -- such a call was `call to undeclared function`, or taken with an argument too many (`__builtin_popcount(x,
+  x)`); a pointer for a builtin's integer parameter is C's `incompatible pointer to integer conversion passing 'char *'
+  to parameter of type 'unsigned int'` and C++'s `cannot initialize a parameter of type 'unsigned int' with an lvalue of
+  type 'char *'`, a record C's `passing 'struct S' to parameter of incompatible type 'unsigned int'` and C++'s `no
+  viable conversion from 'S' to 'unsigned int'` -- each converted silently or refused in this compiler's own words
+  before. The driver gate's check of 1.6.81's 36 C forms; `test/cpp/builtin_fewer.cpp`, `builtin_count.cpp`,
+  `builtin_param.cpp`, `builtin_record.cpp`, `builtin_overflow.cpp`. (1.6.81)
 - THE SATURATING SUM AND DIFFERENCE, clang's `__builtin_elementwise_add_sat` and `__builtin_elementwise_sub_sat` over
   two integers, ARE `llvm.sadd.sat.iN`, `llvm.uadd.sat.iN`, `llvm.ssub.sat.iN` and `llvm.usub.sat.iN` (0.227;
   `ccl_sat_builtin/2`, one table, which the inference and the lowering's `ir_call/4` read): the result has the first
   operand's type, both operands converted to it, signed or unsigned as it is. libc++ 22 writes std::add_sat and
   std::sub_sat on them from `_LIBCPP_CLANG_VER >= 2101`, and they were undeclared (`ftm26.cpp` over 22). The evaluator
   folds neither, as it folds no overflow builtin, 21's road. `satbuiltin.cpp`.
-- The overflow builtins (`__builtin_add_overflow` and kin, `ccl_overflow_builtin/2`) compute the exact result in
-  `i128` over operands widened by their own signedness (`ir_widen128/4`). They store the truncated result and answer
-  whether it lost anything. C23's `<stdckdint.h>` is written on them. (0.93)
+- The overflow builtins (`__builtin_add_overflow` and kin, `ccl_overflow_builtin/2`) compute the exact result in `i128`
+  over operands widened by their own signedness (`ir_widen128/4`). They store the truncated result and answer whether it
+  lost anything. C23's `<stdckdint.h>` is written on them. THEIR TYPED FORMS ARE THE GENERIC ONE OVER THE NAME'S TYPE
+  (1.6.81; clang's Builtins.td; `ccl_typed_overflow/3`): `__builtin_sadd_overflow`, `__builtin_umulll_overflow` and the
+  rest -- s or u, then add, sub or mul, then nothing, l or ll -- convert their operands to the int, long or long long
+  that the name gives, signed or unsigned; they were undeclared. AN OPERAND OF NO INTEGER AND A RESULT THAT IS NO
+  POINTER TO A NON-CONST INTEGER ARE REFUSED IN CLANG'S WORDS (`ir_overflow_operand/1`, `ir_overflow_int/1`): `operand
+  argument to overflow builtin must be an integer type ('double' invalid)`, `result argument to overflow builtin must be
+  a pointer to a non-const integer type ('const int *' invalid)` -- the second was `not lowered yet:
+  overflow_result(...)` --, a bool's pointer taken. `test/c/run/builtinhints.c`; the driver gate's check of 1.6.81's C
+  forms. (0.93, 1.6.81)
 - `__builtin_unreachable()` is `unreachable`, and `[[assume(e)]]` calls `llvm.assume`. (0.93)
 - A CALL THAT DOES NOT RETURN ENDS ITS BLOCK (1.6.15, lowering 184; `ir_call/4` over `ccl_noreturn_type/1`): after the
   call of a function declared not to return, the block ends in `unreachable`, as clang's, and what follows the call is
@@ -19031,6 +19117,13 @@ Declarations topic of the C++ reader).
   `plain pointer not consumed` (`void *p = (void *) __builtin_memcpy;`), which runs before the lowering's clang words.
   In C++ a C library function that the program declares with no `extern "C"`, `int printf(const char *, ...);`, is
   linked by its C name, where clang++ mangles it and the link fails.
+- CLANG'S BUILTINS, WHAT 1.6.81 LEAVES (the Builtins topic): `__builtin_cpu_init()`, `__builtin_cpu_supports("sse2")`
+  and `__builtin_cpu_is(...)` are `call to undeclared function`, where clang reads the C runtime's `__cpu_model`; in C++
+  an operand declared by its elaborated name, `struct S s;`, is `'S'` in a builtin's words, where clang++ keeps `'struct
+  S'` as written; in C++ an unqualified `isgreater(a, b)` with `<cmath>` alone builds, where clang++ says `use of
+  undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`; and to the safe part a place call over a
+  conditional, `q = strchr(q ? q : g, 'y')`, is `plain pointer not consumed`, where `ck_plain_value/3` asks a
+  conditional's arms not.
 - THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
   refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
   one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the

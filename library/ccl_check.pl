@@ -301,6 +301,9 @@ ck_lib_calls(B0, B) :- ccl_lang(c), !, ck_lib_call(B0, B).
 ck_lib_calls(B, B).
 ck_lib_call(T, T) :- \+ compound(T), !.
 ck_lib_call(call(id(N), As0), call(id(F), As)) :- atom(N), ccl_lib_builtin(N, F, _), !, ck_lib_call_args(As0, As).
+ck_lib_call(call(id(N), As0), call(id(F), As)) :- memberchk(N-F, ['__builtin_memcpy_inline'-memcpy, '__builtin_memset_inline'-memset]), !, ck_lib_call_args(As0, As).   % ... and the inline copies (1.6.81)
+ck_lib_call(call(id(N), As0), call(id(memchr), As)) :- N == '__builtin_char_memchr', !, ck_lib_call_args(As0, As).
+ck_lib_call(call(id('__builtin_addressof'), [X0]), addr(X)) :- !, ck_lib_call(X0, X).   % ... and C's addressof, its operand's address, as C++'s desugaring writes it (1.6.81)
 ck_lib_call(T0, T) :- T0 =.. [Fn|As0], ck_lib_call_args(As0, As), T =.. [Fn|As].
 ck_lib_call_args([], []).
 ck_lib_call_args([A0|As0], [A|As]) :- ck_lib_call(A0, A), ck_lib_call_args(As0, As).
@@ -772,6 +775,7 @@ ck_static_value(u16str(_)) :- !.
 ck_static_value(u32str(_)) :- !.
 ck_static_value(u8str(_)) :- !.   % C23's and C++20's u8 literal (0.196)
 ck_static_value(label_addr(_, _)) :- !.   % GNU's address of a label: code, which lives as long as the program (1.6.79)
+ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.   % a code or a frame address, which nothing frees (1.6.81)
 ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain slot of the program's global object (1.6.31, ck_global_slot/1)
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
@@ -1398,6 +1402,9 @@ ck_lib_container_arg(F, Args, A) :- catch(ccl_declared(F, fn(_, Ps, _)), _, fail
 %% the copies, the concatenations and `memset' answer the destination, the searches a place in the object searched or null,
 %% `memccpy' a place in the destination or null -- a borrow of what that argument borrows, never fresh memory: `char *e =
 %% memccpy(buf, s, ',', n)' was `plain pointer not consumed'. clang's `__builtin_' spelling of one is the function.
+%% ... AND CLANG'S BUILTINS THAT ANSWER THEIR FIRST OPERAND, ALIGNED OR LAUNDERED (1.6.81): `q = __builtin_align_up(p, 16)' and
+%% `r = __builtin_assume_aligned(r, 8)' were `plain pointer not consumed'
+ck_library_borrow(F) :- memberchk(F, ['__builtin_assume_aligned', '__builtin_align_up', '__builtin_align_down', '__builtin_launder']), !.
 ck_library_borrow(F) :- atom_concat('__builtin_', G, F), !, ck_library_borrow(G).
 ck_library_borrow(F) :- memberchk(F, [memcpy, memmove, memset, memccpy, memchr, strcpy, strncpy, strcat, strncat, strchr, strrchr, strpbrk, strstr,
     wmemcpy, wmemmove, wmemset, wmemchr, wcscpy, wcsncpy, wcscat, wcsncat, wcschr, wcsrchr, wcspbrk, wcsstr,
@@ -2211,6 +2218,7 @@ ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
 ck_plain_value(St, ccast(_, _, E), How) :- ck_plain_value(St, E, How).
+ck_plain_value(St, call(id(F), [A|_]), How) :- atom(F), ck_library_borrow(F), ck_plain_value(St, A, How).   % a place in its first argument's object, as plain as that argument (1.6.81)
 %% AN INTEGER PLUS A POINTER IS THE POINTER MOVED (C17 6.5.6/8; 1.6.80): `p = 2 + p' was `plain pointer not consumed', the rules taking
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).

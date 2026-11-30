@@ -710,5 +710,13 @@ for pair in "narrowbrace_typedef:narrowbrace_typedef.cpp:4: error: type 'double'
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
+echo "-- clang's builtins called with another count or misfit operands -- a count, a pointer for an integer parameter, a"
+echo "   floating class or comparison of integers, an overflow's operand, an alignment and an elementwise pair of two types --,"
+echo "   refused in clang++'s words to the end of the line (1.6.81)"
+for pair in "builtin_fewer:builtin_fewer.cpp:3: error: too few arguments to function call, expected 2, have 1" "builtin_count:builtin_count.cpp:3: error: too many arguments to function call, expected at most 3, have 4" "builtin_param:builtin_param.cpp:3: error: cannot initialize a parameter of type 'unsigned int' with an lvalue of type 'char *'" "builtin_fpclass:builtin_fpclass.cpp:3: error: floating point classification requires argument of floating point type (passed in 'int')" "builtin_compare:builtin_compare.cpp:3: error: ordered compare requires two args of floating point type ('int' and 'int')" "builtin_overflow:builtin_overflow.cpp:3: error: operand argument to overflow builtin must be an integer type ('double' invalid)" "builtin_align:builtin_align.cpp:3: error: requested alignment is not a power of 2" "builtin_elemtypes:builtin_elemtypes.cpp:3: error: arguments are of different types ('int' vs 'double')" "builtin_record:builtin_record.cpp:4: error: no viable conversion from 'S' to 'unsigned int'"; do
+  n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
 [ "$skipped" -gt 0 ] && echo "-- $skipped fixture(s) skipped: beyond this box's library (NAME.needs)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: cicilang++"; else echo "RED: $failures failure(s)"; exit 1; fi

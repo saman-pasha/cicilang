@@ -13,6 +13,46 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# CLANG'S BUILTINS CALLED WITH ANOTHER COUNT OR MISFIT OPERANDS, IN CLANG'S WORDS (1.6.81; ccl_builtin_count/4, the lowering's
+# ir_call/4): each was `call to undeclared function', taken with a word too many, or `not lowered yet'; and a pointer given its
+# own alignment, `p = __builtin_align_up(p, 8)', is taken (ck_plain_value/3)
+check "C: clang's builtins called with another count or misfit operands, in clang's words (1.6.81)" "$(n=0; for st in 'x = __builtin_rotateleft32(x)' 'x = __builtin_bitreverse32(x, x)' 'i = __builtin_clzg(x, 1, 2)' '__builtin_prefetch(p, 0, 1, 2)' '__builtin_prefetch()' 'i = __builtin_fpclassify(0, 1, 2, 3, d)' 'i = __builtin_sadd_overflow(1, 2)' 'x = __builtin_addc(x, x, x)' 'i = __builtin_constant_p()' 'i = __builtin_popcount(x, x)' 'i = __builtin_isnan(i)' 'i = __builtin_isinf(s)' 'i = __builtin_isgreater(i, i)' 'i = __builtin_isgreater(p, d)' 'i = __builtin_add_overflow(d, 1, &i)' 'i = __builtin_add_overflow(1, 2, 3)' 'i = __builtin_mul_overflow(1, 2, (const int *)&i)' 'i = __builtin_isfpclass(d, i)' 'i = __builtin_isfpclass(d, 1024)' 'p = __builtin_align_up(p, 3)' 'p = __builtin_align_up(p, 0)' 'i = __builtin_is_aligned(d, 4)' 'i = __builtin_elementwise_abs(x)' 'i = __builtin_elementwise_sqrt(i)' 'i = __builtin_elementwise_popcount(d)' 'i = __builtin_elementwise_max(p, p) != 0' 'i = __builtin_elementwise_max(i, d)' 'i = __builtin_elementwise_fma(d, d, i)' 'x = __builtin_bswap32(p)' 'i = __builtin_sadd_overflow(p, 1, &i)' 'i = __builtin_elementwise_min(i, x)' 'p = __builtin_assume_aligned(p)' 'i = (int)__builtin_object_size(p)' 'i = __builtin_ffs(i, i)' 'x = __builtin_bswap32(s)' 'i = __builtin_ffs(s)'; do n=$((n + 1)); printf '#include <stdio.h>\nstruct S { int a; };\nint main(void) {\n  unsigned x = 5; double d = 1.0; int i = 3; char *p = 0; struct S s = {1}; (void)p; (void)d; (void)i; (void)s;\n  %s;\n  return 0;\n}\n' "$st" > bi81_$n.c; "$CICILI" -std=c17 -fsyntax-only bi81_$n.c 2>&1 | grep -m1 error; done; printf 'int main(void) {\n  char *p = 0;\n  p = __builtin_align_up(p, 8);\n  p = __builtin_assume_aligned(p, 8);\n  return p != 0;\n}\n' > bi81ok.c; "$CICILI" -std=c17 -fsyntax-only bi81ok.c > /dev/null 2>&1; echo "bi81ok: $?")" "bi81_1.c:5: error: too few arguments to function call, expected 2, have 1
+bi81_2.c:5: error: too many arguments to function call, expected 1, have 2
+bi81_3.c:5: error: too many arguments to function call, expected at most 2, have 3
+bi81_4.c:5: error: too many arguments to function call, expected at most 3, have 4
+bi81_5.c:5: error: too few arguments to function call, expected at least 1, have 0
+bi81_6.c:5: error: too few arguments to function call, expected 6, have 5
+bi81_7.c:5: error: too few arguments to function call, expected 3, have 2
+bi81_8.c:5: error: too few arguments to function call, expected 4, have 3
+bi81_9.c:5: error: too few arguments to function call, expected 1, have 0
+bi81_10.c:5: error: too many arguments to function call, expected 1, have 2
+bi81_11.c:5: error: floating point classification requires argument of floating point type (passed in 'int')
+bi81_12.c:5: error: floating point classification requires argument of floating point type (passed in 'struct S')
+bi81_13.c:5: error: ordered compare requires two args of floating point type ('int' and 'int')
+bi81_14.c:5: error: ordered compare requires two args of floating point type ('char *' and 'double')
+bi81_15.c:5: error: operand argument to overflow builtin must be an integer type ('double' invalid)
+bi81_16.c:5: error: result argument to overflow builtin must be a pointer to a non-const integer type ('int' invalid)
+bi81_17.c:5: error: result argument to overflow builtin must be a pointer to a non-const integer type ('const int *' invalid)
+bi81_18.c:5: error: argument to '__builtin_isfpclass' must be a constant integer
+bi81_19.c:5: error: argument value 1024 is outside the valid range [0, 1023]
+bi81_20.c:5: error: requested alignment is not a power of 2
+bi81_21.c:5: error: requested alignment must be 1 or greater
+bi81_22.c:5: error: operand of type 'double' where arithmetic or pointer type is required
+bi81_23.c:5: error: 1st argument must be a scalar or vector of signed integer or floating-point types (was 'unsigned int')
+bi81_24.c:5: error: 1st argument must be a scalar or vector of floating-point types (was 'int')
+bi81_25.c:5: error: 1st argument must be a scalar or vector of integer types (was 'double')
+bi81_26.c:5: error: 1st argument must be a vector, integer or floating-point type (was 'char *')
+bi81_27.c:5: error: arguments are of different types ('int' vs 'double')
+bi81_28.c:5: error: 3rd argument must be a scalar or vector of floating-point types (was 'int')
+bi81_29.c:5: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'unsigned int' [-Wint-conversion]
+bi81_30.c:5: error: incompatible pointer to integer conversion passing 'char *' to parameter of type 'int' [-Wint-conversion]
+bi81_31.c:5: error: arguments are of different types ('int' vs 'unsigned int')
+bi81_32.c:5: error: too few arguments to function call, expected 2, have 1
+bi81_33.c:5: error: too few arguments to function call, expected 2, have 1
+bi81_34.c:5: error: too many arguments to function call, expected 1, have 2
+bi81_35.c:5: error: passing 'struct S' to parameter of incompatible type 'unsigned int'
+bi81_36.c:5: error: passing 'struct S' to parameter of incompatible type 'int'
+bi81ok: 0"
 # GCC'S CHOICE OF AN EXPRESSION BY A NON-CONSTANT, IN CLANG'S WORDS, AND AN INTEGER PLUS A POINTER, A BORROW (1.6.80)
 check "C: GCC's choice of an expression by a non-constant, and an integer plus a pointer, a borrow (1.6.80)" "$(n=0; for body in 'int main(void) {\n  int k = 1;\n  return __builtin_choose_expr(k, 1, 2);\n}' '#include <stdlib.h>\nint main(void) {\n  char *m = malloc(8);\n  char *q = 2 + m;\n  free(m);\n  return *q;\n}'; do n=$((n + 1)); printf '%b\n' "$body" > gnu80_$n.c; "$CICILI" -std=c17 -fsyntax-only gnu80_$n.c 2>&1 | grep -m1 error; done)" "gnu80_1.c:3: error: '__builtin_choose_expr' requires a constant expression
 gnu80_2.c:6: error: use of a borrow after its owner was consumed: 'q' in borrowed_from(m) (function main)"

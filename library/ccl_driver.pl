@@ -921,6 +921,17 @@ dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
 dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
+dr_value_text(builtin_const_arg(B), ['argument to ''', B, ''' must be a constant integer']).   % clang's builtins' arguments (1.6.81, the lowering's ir_call/4)
+dr_value_text(arg_range(V, Lo, Hi), ['argument value ', V, ' is outside the valid range [', Lo, ', ', Hi, ']']).
+dr_value_text(align_min_one, ['requested alignment must be 1 or greater']).
+dr_value_text(align_operand(A), ['operand of type ''', A, ''' where arithmetic or pointer type is required']).
+dr_value_text(fp_class_arg(A), ['floating point classification requires argument of floating point type (passed in ''', A, ''')']).
+dr_value_text(fp_compare_args(A, B), ['ordered compare requires two args of floating point type (''', A, ''' and ''', B, ''')']).
+dr_value_text(overflow_operand_arg(A), ['operand argument to overflow builtin must be an integer type (''', A, ''' invalid)']).
+dr_value_text(overflow_result_arg(A), ['result argument to overflow builtin must be a pointer to a non-const integer type (''', A, ''' invalid)']).
+dr_value_text(elementwise_arg(N, K, A), [N, ' argument must be a scalar or vector of ', K, ' (was ''', A, ''')']).
+dr_value_text(elementwise_minmax_arg(N, A), [N, ' argument must be a vector, integer or floating-point type (was ''', A, ''')']).
+dr_value_text(elementwise_types(A, B), ['arguments are of different types (''', A, ''' vs ''', B, ''')']).
 dr_value_text(ref_rvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an rvalue of type ''', A, '''']).   % ... and a scalar's prvalue for a reference to a class that has no constructor (1.6.59)
 dr_value_text(ref_lvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an lvalue of type ''', A, '''']).   % ... an array of more qualifiers for a const reference
 dr_value_text(default_const_class(A), ['default initialization of an object of const type ''', A, ''' without a user-provided default constructor']).   % ... and of a class (1.6.50)

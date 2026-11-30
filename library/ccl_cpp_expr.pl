@@ -2247,10 +2247,12 @@ cpp_builtin_call('__builtin_wmemcmp', As, call(id(wmemcmp), As)) :- cpp_wide_fn(
 cpp_builtin_call('__builtin_wcslen', As, call(id(wcslen), As)) :- cpp_wide_fn(wcslen, Ret, Ps), cpp_math_declared(wcslen, Ret, Ps).
 %% what this compiler can only answer at run time, or need not answer at all: a constant test is FALSE (nothing
 %% here is folded past ccl_const_eval), an assumption and a prefetch are nothing, and an unreachable point is nothing
+cpp_builtin_call('__builtin_constant_p', [X], E) :- nb_current('$cpp_in_lib', no), !, E = call(id('__builtin_constant_p'), [X]).   % IN THE PROGRAM'S CODE (1.6.81) the lowering's own test, 1 where X folds and else llvm.is.constant, as clang emits it
 cpp_builtin_call('__builtin_constant_p', [_], int(0)).
 cpp_builtin_call('__builtin_assume', [_], int(0)).
 cpp_builtin_call('__builtin_assume_dereferenceable', [_|_], int(0)).   % libc++'s `__assume_valid_range', which EVERY range algorithm over a vector's iterators calls
 cpp_builtin_call('__builtin_unreachable', [], E) :- ( nb_current('$cpp_in_lib', yes) -> E = int(0) ; E = call(id('__builtin_unreachable'), []) ).   % the program's own call is LLVM's terminator, and the evaluator's trap (1.6.23); a library's body answers it as nothing, as before
+cpp_builtin_call('__builtin_prefetch', As, E) :- nb_current('$cpp_in_lib', no), !, E = call(id('__builtin_prefetch'), As).   % IN THE PROGRAM'S CODE (1.6.81) the lowering's, `llvm.prefetch', and its count's words
 cpp_builtin_call('__builtin_prefetch', [_|_], int(0)).
 %% THE BIT COUNT, folded here where the argument folds: libc++ writes a type's `digits' as
 %% `__builtin_popcountg(~__make_unsigned_t<type>(0)) - is_signed', and numeric_limits<ptrdiff_t>::__max is built

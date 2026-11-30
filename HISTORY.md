@@ -397,6 +397,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.78 | a condition's declaration made in each pass, and the residues of 1.6.76 and 1.6.77 | while (int x = f()) tests each pass's value, a silent wrong answer before; a for's and a switch's condition declarations read; a condition's or an init-statement's name declared again in its body, a member's auto deduced twice, an abstract class's parameter and functions that differ in their result alone, in clang++'s words (reader 235, lowering 244) |
 | 1.6.79 | GNU's case ranges and labels as values, jumps by their scopes, a for's step over its condition variable, and braced narrowing | case A ... B, &&L and goto *p read and lowered in C and C++, their faults clang's words; a goto into an array's scope at the goto's line; a block that only a goto reaches walked by the check, and a C++ jump past an initialization in it refused; a for's condition variable in its step; a braced mem-initializer's and functional cast's narrowing refused in clang++'s words (reader 236, lowering 245) |
 | 1.6.80 | GNU's forms beside 1.6.79's, a for's step over a class's condition variable, and braced and null residues | a range designator, __auto_type, local labels and __builtin_choose_expr read; a label difference table and void pointer arithmetic lowered; 2 + p a borrow in the safe part; a for's condition variable of any type in its step; a dead if's label walked; a braced cast through a type's name or a decltype, and a member operator's parameter for nullptr, in clang++'s words (reader 237, lowering 246) |
+| 1.6.81 | clang's builtins of hints, sizes, bits, overflow, carries, floating classes, alignment and elementwise math, and their words | 113 builtins that C refused as undeclared lowered as clang emits them, C++'s constant test and prefetch the lowering's, a null pointer's class -1; a count, an operand's kind and type, an overflow's operand and result, an alignment and a mask refused in clang's words; the alignment builtins a place to the safe part (reader 237, lowering 247) |
 
 ## M5 — the C++ mode
 
@@ -30077,3 +30078,76 @@ toolchain check strict GREEN. No CI job ran, by the owner's rule of 0.271.
   (the versions, the fixtures).
 
 The module 1.6.80, the reader 237 and the lowering 246.
+
+## 1.6.81 — clang's builtins of hints, sizes, bits, overflow, carries, floating classes, alignment and elementwise math, and their words
+
+**1.6.81: at the user's word "Do all not done and Next": probes of clang 23's builtins beside the library builtins of
+1.6.47 found 113 that C refused as `call to undeclared function` -- the hints and the sizes, GCC's bit counts, the bit
+reversals and the rotations, the typed overflow builtins and the carries, the floating classes and the quiet comparisons
+that glibc's `<math.h>` writes C's macros over, the alignment builtins, the inline copies and 37 elementwise ones -- and
+C++'s `__builtin_constant_p` that answered 0 always, a prefetch that dropped its count, and
+`__builtin_classify_type(nullptr)` refused. Where clang refuses a call of these, its words were this compiler's own or
+none: a call of another count, an operand of the wrong kind or type. A false refusal of the safe part came with them, `p
+= __builtin_assume_aligned(p, 8)` of a null p. Its 152 probe files, run again beside 1.6.90's chain: 148 give clang's
+first error over this step's tree, 148 over 1.6.90's; 1.6.90's entry sorts those that differ. cocolog's master is
+3.78.22 (8e5c335) still. Its chains are 1.6.87's and 1.6.90's, over trees that hold 1.6.75 to 1.6.87 and to 1.6.90.**
+
+1. CLANG'S HINTS AND SIZES (the lowering's `ir_call/4`): `__builtin_constant_p` 1 where its operand folds, else
+   `llvm.is.constant`, in C and in the program's C++; `__builtin_prefetch`, `__builtin_object_size`,
+   `__builtin_dynamic_object_size`, `__builtin_assume_aligned`, the frame's and the caller's addresses,
+   `__builtin_unpredictable`, `__builtin_readcyclecounter`, `__builtin_assume_separate_storage`,
+   `__builtin_allow_runtime_check` and `__builtin_canonicalize`, each as clang emits it.
+2. GCC'S `ffs`, `parity` AND `clrsb`, THE BIT REVERSALS AND THE ROTATIONS (`ccl_bit_builtin2/3`, `ccl_bits_builtin/4`):
+   LLVM's `cttz`, `ctpop`, `ctlz`, `bitreverse`, `fshl` and `fshr` over the width.
+3. THE TYPED OVERFLOW BUILTINS AND THE CARRIES (`ccl_typed_overflow/3`, `ccl_carry_builtin/3`): the generic overflow
+   builtin over the name's type; two steps of `llvm.uadd.with.overflow` or `llvm.usub.with.overflow`.
+4. THE FLOATING CLASSES AND THE QUIET COMPARISONS (`ir_fp_test/4`, `ccl_fp_compare/2`): `llvm.is.fpclass` of a mask,
+   `__builtin_fpclassify` by clang's tests, and LLVM's quiet `fcmp` over the common floating type.
+5. THE ALIGNMENT BUILTINS: `__builtin_align_up`, `__builtin_align_down` and `__builtin_is_aligned` over a pointer, by
+   `llvm.ptrmask`, and over an integer.
+6. THE ELEMENTWISE BUILTINS (`ccl_elementwise/4`): 37 names over a scalar or a vector, of the first operand's own type,
+   each LLVM's intrinsic or `frem`; clzg's and ctzg's value of a zero.
+7. THE INLINE COPIES AND C'S SPELLINGS: `__builtin_memcpy_inline`, `__builtin_memset_inline`, and C's
+   `__builtin_launder`, `__builtin_addressof` and `__builtin_char_memchr`; `__builtin_classify_type(nullptr)` -1.
+8. CLANG'S WORDS (`ccl_builtin_count/4`, `ir_builtin_param/3`, `ir_elem_kinds/3`, `ir_elem_same/2`,
+   `ir_overflow_operand/1`, `ir_fp_operand/3`): a count, a pointer or a record for an integer parameter, a floating
+   class or comparison of no floating operand, an overflow builtin's operand and result, an alignment's operand and
+   value, an `isfpclass` mask, an elementwise operand's kind and two types -- in clang's words in C and clang++'s in
+   C++.
+9. THE SAFE PART (`ck_library_borrow/1`, `ck_plain_value/3`): the alignment builtins and launder answer a place in their
+   first operand's object, as `strchr` does, and such a place in a plain pointer's object is as plain as it.
+
+THE FIXTURES. In `test/c/run/`, `builtinhints.c`, the hints, sizes, bits, overflow, carries, alignment and copies, and
+`builtinfloats.c`, the floating classes, the comparisons and the elementwise builtins over scalars and vectors; in
+`test/cpp/run/`, `builtinscpp.cpp`, the same in C++; in `test/cpp/`, 9 refusals -- `builtin_fewer.cpp`,
+`builtin_count.cpp`, `builtin_param.cpp`, `builtin_record.cpp`, `builtin_fpclass.cpp`, `builtin_compare.cpp`,
+`builtin_overflow.cpp`, `builtin_align.cpp` and `builtin_elemtypes.cpp`, each in clang++'s words to the end of its line;
+and the driver gate's check of 36 C forms in clang 23's words and one kept form. Each was seen against clang 23 or
+clang++ 23 before it went in; the run fixtures at -O2 too.
+
+THE RECORD OF NOT DONE. `CLANG'S BUILTINS, WHAT 1.6.81 LEAVES`: the CPU's builtins, an elaborated name's spelling in
+C++'s words, an unqualified `isgreater` beside `<cmath>` alone, and a place call over a conditional in the safe part.
+
+THE VERSIONS. The module 1.6.81, the reader 237, the lowering 247 (what the lowering emits for the builtins).
+
+MENDED AFTER CHAIN87. The compile gate of chain87, the first over this step's fixtures, found `builtinhints.c` differ:
+it asked `__builtin_constant_p(x)` of a plain local, which clang and cicilang fold to 1 at -O1, where the gate builds,
+and to 0 at -O0, where the want was made; it asks a volatile local's now, 0 at every level in both, in this step's tree
+and every later one.
+
+THE NETS. The flow gate over this step's tree GREEN (1443 s). 1.6.87's chain over its tree wt67, which holds 1.6.75 to
+1.6.87: the flow gate GREEN (640 s); the reader RED by 1 (173, 6 s), a fault of 1.6.85 (its entry), and GREEN over the
+mended tree (174, 6 s); the C++ gate RED by 6 (2106, 2589 s), faults of 1.6.83, 1.6.84 and 1.6.85 (their entries); the
+driver GREEN (246, 487 s); the compile gate RED by 13 (504, 52 s), one of this step's (above) and twelve faults of
+1.6.86 (its entry); the library read GREEN (24, 285 s); the ccllib gate GREEN (625, 1812 s). Each fault was mended in
+the tree of the step that made it and in every later one. 1.6.90's chain over its tree wt70, which holds 1.6.75 to
+1.6.90: the flow gate GREEN (668 s; over the mended tree, 655 s), the reader GREEN (174, 6 s), the C++ gate RED by 7
+(2108, 2028 s), two faults of 1.6.89 and five of 1.6.90 (their entries), and GREEN over the mended tree (2115, 2071 s),
+the driver GREEN (258, 560 s; over the mended tree, 258, 567 s), the compile gate GREEN (521, 58 s), the library read
+GREEN (24, 384 s), the ccllib gate GREEN (625, 1769 s; over the mended tree, 625, 1826 s).
+
+THE BROKEN COPIES. 33 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's fixtures and checks: 32 caught in 1.6.82's chain and the control AB0 missing nothing; AB8, no step up before an
+alignment's mask, caught once `builtinhints.c` asked `__builtin_align_up(gbuf + 1, 8) - gbuf`, 8, in this step's tree
+and every later one. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's
+rule of 0.271).

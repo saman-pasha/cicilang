@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(246).   % 246 (1.6.80): a static table of the differences of labels' addresses (ir_gconst/3), a member operator's parameter for nullptr
+ccl_lowering_version(247).   % 247 (1.6.81): clang's builtins of hints, sizes, bits, overflow, carries, floating classes, quiet comparisons, alignment and elementwise math, and their count's and operands' words (ccl_builtin_count/4)
+%% ccl_lowering_version(246).   % 246 (1.6.80): a static table of the differences of labels' addresses (ir_gconst/3), a member operator's parameter for nullptr
 %% ccl_lowering_version(245).   % 245 (1.6.79): GNU's case range lowered, its overlaps refused in clang's words (ir_case_ranges/2); a label's address and a computed goto (ir_addr_labels/1)
 %% ccl_lowering_version(244).   % 244 (1.6.78): a member's auto result deduced twice, a parameter of an abstract class type, functions that differ in their result alone refused in clang++'s words; the reader's while and for of a condition's declaration test it in each pass. 243 (1.6.77): a case or a default with no switch, a switch's second default, a label twice, a block's extern with an initializer, a register variable's address, an array of functions, a function that returns an array (ck_form_errors/4, ck_decl_fault/3), a case value of no constant (ir_case_nonconst/3), C's words of an integer for a pointer (ir_int_conv_hint/5), C++'s specifiers of a class's members and bases (cpp_member_specs_check/4). 242 (1.6.76): a statement's faults refused in clang's words -- the address of an rvalue, a return against its function's result, a case value twice (ir_case_dups/2), a jump with no target and a name declared twice (ck_form_errors/4), an undeclared label, an array of a negative size (ck_neg_arrays/1), a member that its object's type does not have (ir_member_words/3), an array assigned (ir_arr_target/2); C++'s const this, abstract class, delete of no pointer, bool step and auto deduced twice. 241 (1.6.75): a narrowing conversion in a braced list refused in clang++'s words (cpp_narrow_check/2), a braced list assigned to a scalar, a scalar's braced new
 %% ccl_lowering_version(240).   % 240 (1.6.74): a file-scope declaration and a do's condition walked at their lines, an array's items assigned in the unit's initialization function, a call of an object that is no function and a global's undeclared name in clang's words, a null pointer for no pointer and in arithmetic, a pointer for an array's element, a global and a default member initializer, a namespace's second definition
@@ -2805,7 +2806,18 @@ ir_expr_(coro_retval, V, T, LL) :- !, nb_getval('$ir_coro', coro(_, _, _, _, _, 
 ir_expr_(call(id(B), Args), V, T, LL) :- ir_coro_builtin(B, Args, V, T, LL), !.   % libc++'s coroutine_handle: __builtin_coro_resume and kin (0.108)
 %% ... AND THE CLASSIFICATION BUILTINS glibc's isnan, isinf, isfinite and signbit expand to under a clang-shaped compiler
 %% (0.101): `fcmp' over the value, an int answered
-ir_expr_(call(id(B), [X]), V, T, i32) :- ir_fp_class(B), !, ir_int(T), ir_expr(X, V0, T0, L0), ( ir_fp_ll(L0) -> V1 = V0, L1 = L0 ; ir_convert(V0, T0, L0, base([], [double]), double, V1), L1 = double ), ir_fp_class_(B, V1, L1, V).
+ir_expr_(call(id(B), [X]), V, T, i32) :- ir_fp_class(B), !, ir_int(T), ir_fp_operand(X, V1, L1), ir_fp_class_(B, V1, L1, V).
+%% ... THE FLOATING COMPARISONS THAT RAISE NOTHING (1.6.81; ccl_fp_compare/2): LLVM's quiet `fcmp' over the common floating type;
+%% `__builtin_isfpclass(x, mask)' LLVM's `llvm.is.fpclass', and `__builtin_fpclassify(nan, inf, normal, subnormal, zero, x)'
+%% the value of x's class, tested as clang's code generation tests it: zero, NaN, infinite, normal, else subnormal
+ir_expr_(call(id(B), [X, Y]), V, T, i32) :- ccl_fp_compare(B, P), !, ir_int(T), ir_expr(X, XV0, XT0, XL), ir_expr(Y, YV0, YT0, YL), ccl_unref(XT0, XT), ccl_unref(YT0, YT),
+    ( ir_fp_cmp_arith(XT), ir_fp_cmp_arith(YT), catch(ccl_usual(XT, YT, U0), _, fail), ccl_is_float(U0) -> U = U0 ; ir_type_aka(XT, SX), ir_type_aka(YT, SY), ir_fail(fp_compare_args(SX, SY)) ), ir_type(U, L), ir_convert(XV0, XT0, XL, U, L, XV), ir_convert(YV0, YT0, YL, U, L, YV),
+    ir_fresh(C), ir_ins([C, ' = fcmp ', P, ' ', L, ' ', XV, ', ', YV]), ir_fresh(V), ir_ins([V, ' = zext i1 ', C, ' to i32']).
+ir_expr_(call(id('__builtin_isfpclass'), [X, M]), V, T, i32) :- !, ir_int(T), ( catch(ccl_const_eval(M, K), _, fail) -> true ; ir_fail(builtin_const_arg('__builtin_isfpclass')) ), ( K >= 0, K =< 1023 -> true ; ir_fail(arg_range(K, 0, 1023)) ), ir_fp_operand(X, XV, L), ir_fp_test(XV, L, K, C), ir_fresh(V), ir_ins([V, ' = zext i1 ', C, ' to i32']).
+ir_expr_(call(id('__builtin_fpclassify'), [Nn, In, Nm, Sb, Zr, X]), V, T, i32) :- !, ir_int(T), ir_fp_class_args([Nn, In, Nm, Sb, Zr], [NV, IV, MV, SV, ZV]), ir_fp_operand(X, XV, L),
+    ir_fp_test(XV, L, 96, Z), ir_fp_test(XV, L, 3, Na), ir_fp_test(XV, L, 516, Inf), ir_fp_test(XV, L, 264, Nr),
+    ir_fresh(R1), ir_ins([R1, ' = select i1 ', Nr, ', i32 ', MV, ', i32 ', SV]), ir_fresh(R2), ir_ins([R2, ' = select i1 ', Inf, ', i32 ', IV, ', i32 ', R1]),
+    ir_fresh(R3), ir_ins([R3, ' = select i1 ', Na, ', i32 ', NV, ', i32 ', R2]), ir_fresh(V), ir_ins([V, ' = select i1 ', Z, ', i32 ', ZV, ', i32 ', R3]).
 ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, TA0), ccl_complex_of(TA0, T), ir_type(T, LL), ir_complex_elem(LL, EL), ccl_complex_real(T, RT),   % C11's CMPLX(x, y), and I (0.100)
     ir_expr(A, VA, TA, LA), ir_expr(B, VB, TB, LB), ir_convert(VA, TA, LA, RT, EL, R), ir_convert(VB, TB, LB, RT, EL, I), ir_complex_make(LL, R, I, V).
 ir_expr_(call(F, Args), V, RT, LL) :- !,
@@ -3161,6 +3173,7 @@ ir_assign_new(BinOp, LT, LL, RV0, RT, RL, Cur, V) :- ir_binary_operands(BinOp, L
     ir_binary_v(BinOp, Cur, LT, LL, RV0, RT, RL, V0, T0, L0), ir_convert(V0, T0, L0, LT, LL, V).
 ir_scalar_referent(RT) :- catch(ccl_resolve_type(RT, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an arithmetic, enumeration or pointer referent (0.201)
 ir_fp_class('__builtin_isnan'). ir_fp_class('__builtin_isinf'). ir_fp_class('__builtin_isinf_sign'). ir_fp_class('__builtin_isfinite'). ir_fp_class('__builtin_signbit'). ir_fp_class('__builtin_isnormal').
+ir_fp_class('__builtin_issubnormal'). ir_fp_class('__builtin_iszero'). ir_fp_class('__builtin_issignaling').   % LLVM's `llvm.is.fpclass' (1.6.81, below)
 ir_fp_class_('__builtin_isnan', X, L, V) :- ir_fresh(C), ir_ins([C, ' = fcmp uno ', L, ' ', X, ', ', X]), ir_fresh(V), ir_ins([V, ' = zext i1 ', C, ' to i32']).
 ir_fp_class_('__builtin_isinf', X, L, V) :- ir_fp_inf(X, L, P, N), ir_fresh(C), ir_ins([C, ' = or i1 ', P, ', ', N]), ir_fresh(V), ir_ins([V, ' = zext i1 ', C, ' to i32']).
 ir_fp_class_('__builtin_isinf_sign', X, L, V) :- ir_fp_inf(X, L, P, N), ir_fresh(A), ir_ins([A, ' = zext i1 ', P, ' to i32']), ir_fresh(B), ir_ins([B, ' = zext i1 ', N, ' to i32']), ir_fresh(V), ir_ins([V, ' = sub i32 ', A, ', ', B]).
@@ -3169,10 +3182,64 @@ ir_fp_class_('__builtin_isnormal', X, L, V) :- ir_fp_class_('__builtin_isfinite'
     ir_fresh(Ab), ir_ins([Ab, ' = call ', L, ' @llvm.fabs.', L, '(', L, ' ', X, ')']), atomic_list_concat(['declare ', L, ' @llvm.fabs.', L, '(', L, ')'], D), atomic_list_concat(['llvm.fabs.', L], IN), ir_note_extern(IN, raw(D)),
     ir_fresh(G), ir_ins([G, ' = fcmp oge ', L, ' ', Ab, ', ', Min]), ir_fresh(Gi), ir_ins([Gi, ' = zext i1 ', G, ' to i32']), ir_fresh(V), ir_ins([V, ' = and i32 ', F, ', ', Gi]).
 ir_fp_class_('__builtin_signbit', X, L, V) :- ( L == float -> IL = i32, Sh = 31 ; L == x86_fp80 -> IL = i80, Sh = 79 ; L == fp128 -> IL = i128, Sh = 127 ; IL = i64, Sh = 63 ), ir_fresh(B), ir_ins([B, ' = bitcast ', L, ' ', X, ' to ', IL]), ir_fresh(S), ir_ins([S, ' = lshr ', IL, ' ', B, ', ', Sh]), ( IL == i32 -> V = S ; ir_fresh(V), ir_ins([V, ' = trunc ', IL, ' ', S, ' to i32']) ).
+ir_fp_class_(B, X, L, V) :- memberchk(B-M, ['__builtin_issubnormal'-144, '__builtin_iszero'-96, '__builtin_issignaling'-1]), !, ir_fp_test(X, L, M, C), ir_fresh(V), ir_ins([V, ' = zext i1 ', C, ' to i32']).
 ir_fp_inf(X, L, P, N) :- ir_fp_infs(L, PI, NI), ir_fresh(P), ir_ins([P, ' = fcmp oeq ', L, ' ', X, ', ', PI]), ir_fresh(N), ir_ins([N, ' = fcmp oeq ', L, ' ', X, ', ', NI]).
 ir_fp_infs(x86_fp80, '0xK7FFF8000000000000000', '0xKFFFF8000000000000000') :- !.   % x87's own spelling (0.108)
 ir_fp_infs(fp128, '0xL00000000000000007FFF000000000000', '0xL0000000000000000FFFF000000000000') :- !.   % a quad's (0.131)
 ir_fp_infs(_, '0x7FF0000000000000', '0xFFF0000000000000').
+%% a floating operand of a class test -- an operand of no floating type refused in clang's words, a decimal one brought to a double; LLVM's `llvm.is.fpclass' of a mask (1.6.81): 1 a signaling
+%% NaN, 2 a quiet one, 4 -inf, 8 a negative normal, 16 a negative subnormal, 32 -0, 64 +0, 128, 256 and 512 the positive ones
+ir_fp_operand(X, V, L) :- ir_expr(X, V0, T0, L0),
+    (   ir_fp_ll(L0) -> V = V0, L = L0
+    ;   ccl_unref(T0, T1), \+ ( catch(ccl_resolve_type(T1, R), _, fail), ccl_is_decimal(R) ) -> ir_type_aka(T1, S), ir_fail(fp_class_arg(S))   % clang's words (1.6.81)
+    ;   ir_convert(V0, T0, L0, base([], [double]), double, V), L = double ).
+ir_fp_test(X, L, M, C) :- ir_lib_intrinsic_type(L, S), atomic_list_concat(['llvm.is.fpclass.', S], I), atomic_list_concat(['declare i1 @', I, '(', L, ', i32)'], D),
+    ir_note_extern(I, raw(D)), ir_fresh(C), ir_ins([C, ' = call i1 @', I, '(', L, ' ', X, ', i32 ', M, ')']).
+%% an elementwise builtin's other operands brought to the first one's type (1.6.81), its intrinsic's suffix and name
+ir_elem_args([], _, _, []).
+ir_elem_args([E|Es], T, L, [V|Vs]) :- ir_expr(E, V0, T0, L0), ir_builtin_param(E, T0, T), ir_convert(V0, T0, L0, T, L, V), ir_elem_args(Es, T, L, Vs).
+%% a typed builtin's operands, clang's words of a pointer for its integer parameter, before the cast that brings them to it, and
+%% a builtin's operand of a fixed parameter type (1.6.81): C's words, `incompatible pointer to integer conversion passing ...', and
+%% C++'s, `cannot initialize a parameter of type 'unsigned int' with an lvalue of type 'char *''
+ir_typed_fits([], _).
+ir_typed_fits([E|Es], PT) :- ( catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown -> ccl_unref(ET0, ET), ir_builtin_param(E, ET, PT) ; true ), ir_typed_fits(Es, PT).
+ir_builtin_param(X, XT, PT) :- ir_record_type(XT), !, ccl_unref(XT, XT1), ccl_resolve_type(XT1, R), ir_unqual(R, R1), ir_type_aka(R1, SA), ir_type_aka(PT, SP),   % a record: C's `passing 'struct S' to parameter of
+    ( ccl_lang(c) -> ir_fail(site_conversion(passing, SA, SP, none)) ; ir_fail(no_viable_conversion(SA, SP)) ).   % incompatible type 'unsigned int'', C++'s `no viable conversion from 'S' to 'unsigned int''
+ir_builtin_param(X, XT, PT) :- ccl_lang(c), !, ir_int_ptr_check(passing, X, XT, PT).
+ir_builtin_param(X, XT0, PT) :- ccl_unref(XT0, XT), ( ir_int_ptr_clash(X, XT, PT, _) -> ( ir_trap_lvalue(X) -> Cat = lvalue ; Cat = rvalue ), ( Cat == rvalue -> ir_unqual(XT, T1) ; T1 = XT ), ir_type_aka(T1, SA), ir_type_aka(PT, SP), ir_fail(param_mismatch(SP, Cat, SA)) ; true ).
+ir_elem_mangle(EL, M) :- ( ir_lib_intrinsic_type(EL, M0) -> M = M0 ; ir_vec_mangle(EL, M) ).
+ir_elem_vals([], []).
+ir_elem_vals([E|Es], [v(V, T, L)|Vs]) :- ir_expr(E, V, T0, L), ccl_unref(T0, T), ir_elem_vals(Es, Vs).
+ir_elem_conv([], _, _, []).
+ir_elem_conv([v(V0, T0, L0)|Vs], T, L, [V|Ws]) :- ir_convert(V0, T0, L0, T, L, V), ir_elem_conv(Vs, T, L, Ws).
+%% an operand's kind (1.6.81): `1st argument must be a scalar or vector of floating-point types (was 'int')', `... of integer
+%% types', `... of signed integer or floating-point types' for abs, `1st argument must be a vector, integer or floating-point type
+%% (was 'char *')' for max and min; then the operands of one type, `arguments are of different types ('int' vs 'double')'
+ir_elem_kinds(_, [], _).
+ir_elem_kinds(K, [T|Ts], N) :- ( ir_elem_scalar(T, E), ir_elem_kind_ok(K, E) -> true ; ir_type_aka(T, S), ir_ordinal(N, O), ( K == minmax -> ir_fail(elementwise_minmax_arg(O, S)) ; ir_elem_kind_words(K, W), ir_fail(elementwise_arg(O, W, S)) ) ),
+    N1 is N + 1, ir_elem_kinds(K, Ts, N1).
+ir_elem_scalar(T, E) :- catch(ccl_resolve_type(T, R), _, fail), ( catch(ccl_vector_parts(R, _, _, E0), _, fail) -> catch(ccl_resolve_type(E0, E), _, fail) ; E = R ).
+ir_elem_kind_ok(fp, E) :- ccl_is_float(E), !.
+ir_elem_kind_ok(int, E) :- ccl_is_integer(E), !.
+ir_elem_kind_ok(sfp, E) :- ( ccl_is_float(E) ; ccl_is_integer(E), ir_signed(E) ), !.
+ir_elem_kind_ok(minmax, E) :- ( ccl_is_float(E) ; ccl_is_integer(E) ), !.
+ir_elem_kind_ok(any, _).
+ir_elem_kind_words(fp, 'floating-point types').  ir_elem_kind_words(int, 'integer types').  ir_elem_kind_words(sfp, 'signed integer or floating-point types').
+ir_elem_same(_, []).
+ir_elem_same(T1, [T|Ts]) :- ( ir_elem_text(T1, A), ir_elem_text(T, A) -> ir_elem_same(T1, Ts) ; ir_type_aka(T1, S1), ir_type_aka(T, S2), ir_fail(elementwise_types(S1, S2)) ).
+ir_elem_text(T, A) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, S) -> R1 = base([], S) ; R1 = R ), ir_type_text(R1, A).
+ir_ordinal(1, '1st').  ir_ordinal(2, '2nd').  ir_ordinal(3, '3rd').
+ir_fp_cmp_arith(T) :- catch(ccl_resolve_type(T, R), _, fail), ccl_is_arith(R), !.   % a floating comparison's operand, an arithmetic one (1.6.81)
+%% an overflow builtin's operand and its result's pointee, an integer or a bool (1.6.81): `operand argument to overflow builtin
+%% must be an integer type ('double' invalid)'
+ir_overflow_operand(T) :- ccl_unref(T, T1), ( catch(ccl_resolve_type(T1, R), _, fail), ir_overflow_int(R) -> true ; ir_type_aka(T1, S), ir_fail(overflow_operand_arg(S)) ).
+ir_overflow_int(T) :- ( ccl_is_integer(T) ; T = base(_, S), ( memberchk(bool, S) ; memberchk('_Bool', S) ) ), !.
+ir_elem_intr(abs, _, EL, I, X, XT) :- !, ( ir_fp_ll(EL) -> I = fabs, X = '', XT = '' ; I = abs, X = ', i1 false', XT = ', i1' ).
+ir_elem_intr(I, _, _, I, ', i1 false', ', i1') :- memberchk(I, [ctlz, cttz]), !.
+ir_elem_intr(Op, E, EL, I, '', '') :- memberchk(Op, [max, min]), !, ( ir_fp_ll(EL) -> atom_concat(Op, num, I) ; ir_signed(E) -> atom_concat(s, Op, I) ; atom_concat(u, Op, I) ).
+ir_elem_intr(I, _, _, I, '', '').
+ir_fp_class_args([], []).
+ir_fp_class_args([E|Es], [V|Vs]) :- ir_expr(E, V0, T0, L0), ir_convert(V0, T0, L0, base([], [int]), i32, V), ir_fp_class_args(Es, Vs).
 ir_dyncast_decl :- ir_note_extern('__dynamic_cast', raw('declare ptr @__dynamic_cast(ptr, ptr, ptr, i64)')).
 %% the type_info objects of a chain, the class's first: `__class_type_info' at the root, `__si_class_type_info' over it
 ir_rtti_emit(ext(Sym), Sym) :- !, atomic_list_concat(['@', Sym, ' = external constant ptr'], D), ir_note_extern(Sym, raw(D)).
@@ -3644,6 +3711,11 @@ ir_free_known :- ( catch(ccl_declared(free, _), _, fail) -> true ; ccl_gdeclare(
 %% THE VECTOR BUILTINS (0.162): `__builtin_convertvector(v, T)' lane by lane (ir_vec_elem_convert/6); `__builtin_shufflevector(a, b,
 %% i...)' LLVM's shufflevector over the two, the indices folded (-1 a lane of no value, poison); `__builtin_reduce_*' LLVM's vector
 %% reductions, the element answered (a bool vector's a bool). libc++ 21's vector algorithms are written on the three (simd_utils.h).
+%% A BUILTIN CALLED WITH ANOTHER COUNT OF ARGUMENTS (1.6.81; ccl_builtin_count/4), in clang's words, before any clause takes it
+ir_call(id(B), Args, _, _) :- ccl_builtin_count(B, Lo, Hi, F), length(Args, M), ( M < Lo ; M > Hi ), !,
+    (   M < Lo -> ( F == at_least -> ir_fail(too_few_args_at_least(Lo, M)) ; ir_fail(too_few_args(Lo, M)) )
+    ;   Lo =:= Hi -> ir_fail(too_many_args(Hi, M))
+    ;   ir_fail(too_many_args_at_most(Hi, M)) ).
 ir_call(id('__builtin_convertvector'), [X, type(T0)], V, T) :- !, ir_expr(X, XV, XT, XL), ccl_resolve_type(T0, T), ir_type(T, TL),
     ( ir_vec_ll(XL), ir_vec_ll(TL) -> ir_vec_elem_convert(XV, XT, XL, T, TL, V) ; ir_fail(vector_conversion(XT, T)) ).
 ir_call(id('__builtin_shufflevector'), [A, B|Is], V, T) :- !, ir_expr(A, AV, AT, AL), ir_expr(B, BV, _, BL),
@@ -3673,8 +3745,21 @@ ir_call(id(B), [X|Rest], V, base([], [int])) :- ir_bit_builtin(B, Intr), ( Rest 
     (   Rest = [Fb] -> ir_expr(Fb, FV0, FT, FL), ir_convert(FV0, FT, FL, base([], [int]), i32, FV),
         ir_fresh(Z), ir_ins([Z, ' = icmp eq i', W, ' ', XV, ', 0']), ir_fresh(V), ir_ins([V, ' = select i1 ', Z, ', i32 ', FV, ', i32 ', C])
     ;   V = C ).
+%% ... AND GCC'S `ffs', `parity' AND `clrsb' (1.6.81; ccl_bit_builtin2/3), as clang's code generation emits them: `x ? cttz(x) + 1 :
+%% 0', `ctpop(x) & 1' and `ctlz(x ^ (x >> (w - 1))) - 1', each over the argument brought to the parameter's type; they were undeclared
+ir_call(id(B), [X], V, base([], [int])) :- ccl_bit_builtin2(B, K, PT), !, ir_expr(X, XV0, XT, XL0), ir_builtin_param(X, XT, PT), ir_type(PT, XL), ir_convert(XV0, XT, XL0, PT, XL, XV),
+    ir_bit_width(XL, W), atomic_list_concat([i, W], IL),
+    (   K == ffs -> atomic_list_concat(['llvm.cttz.', IL], N), atomic_list_concat(['declare ', IL, ' @', N, '(', IL, ', i1)'], D), ir_note_extern(N, raw(D)),
+        ir_fresh(T0), ir_ins([T0, ' = call ', IL, ' @', N, '(', IL, ' ', XV, ', i1 true)']), ir_fresh(T1), ir_ins([T1, ' = add ', IL, ' ', T0, ', 1']),
+        ir_fresh(Z), ir_ins([Z, ' = icmp eq ', IL, ' ', XV, ', 0']), ir_fresh(R), ir_ins([R, ' = select i1 ', Z, ', ', IL, ' 0, ', IL, ' ', T1])
+    ;   K == parity -> atomic_list_concat(['llvm.ctpop.', IL], N), atomic_list_concat(['declare ', IL, ' @', N, '(', IL, ')'], D), ir_note_extern(N, raw(D)),
+        ir_fresh(T0), ir_ins([T0, ' = call ', IL, ' @', N, '(', IL, ' ', XV, ')']), ir_fresh(R), ir_ins([R, ' = and ', IL, ' ', T0, ', 1'])
+    ;   atomic_list_concat(['llvm.ctlz.', IL], N), atomic_list_concat(['declare ', IL, ' @', N, '(', IL, ', i1)'], D), ir_note_extern(N, raw(D)), Sh is W - 1,
+        ir_fresh(A), ir_ins([A, ' = ashr ', IL, ' ', XV, ', ', Sh]), ir_fresh(Xo), ir_ins([Xo, ' = xor ', IL, ' ', XV, ', ', A]),
+        ir_fresh(T0), ir_ins([T0, ' = call ', IL, ' @', N, '(', IL, ' ', Xo, ', i1 false)']), ir_fresh(R), ir_ins([R, ' = sub ', IL, ' ', T0, ', 1']) ),
+    ( W =:= 32 -> V = R ; W > 32 -> ir_fresh(V), ir_ins([V, ' = trunc ', IL, ' ', R, ' to i32']) ; ir_fresh(V), ir_ins([V, ' = zext ', IL, ' ', R, ' to i32']) ).
 %% THE BYTE SWAPS ARE LLVM'S `llvm.bswap' (0.206; ccl_bswap_builtin/3): the argument brought to the width, its bytes reversed
-ir_call(id(B), [X], V, RT) :- ccl_bswap_builtin(B, W, RT), !, ir_expr(X, XV0, XT, XL), atomic_list_concat([i, W], IL), ir_convert(XV0, XT, XL, RT, IL, XV),
+ir_call(id(B), [X], V, RT) :- ccl_bswap_builtin(B, W, RT), !, ir_expr(X, XV0, XT, XL), ir_builtin_param(X, XT, RT), atomic_list_concat([i, W], IL), ir_convert(XV0, XT, XL, RT, IL, XV),
     atomic_list_concat(['llvm.bswap.', IL], Name), atomic_list_concat(['declare ', IL, ' @', Name, '(', IL, ')'], Decl), ir_note_extern(Name, raw(Decl)),
     ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', Name, '(', IL, ' ', XV, ')']).
 %% ... AND THE GENERIC ONE, clang 23's `__builtin_bswapg' (1.6.21; libc++ 23's std::byteswap is written on it): the argument's
@@ -3685,7 +3770,7 @@ ir_call(id('__builtin_bswapg'), [X], V, RT) :- !, ir_expr(X, XV, XT, XL), ccl_un
         ir_fresh(V), ir_ins([V, ' = call ', XL, ' @', Name, '(', XL, ' ', XV, ')']) ).
 %% THE INTEGER ABSOLUTE VALUES ARE LLVM'S `llvm.abs' (1.6.21; ccl_abs_builtin/2): the argument brought to the parameter's
 %% type, the minimum poison, as clang's call has it (C's abs of INT_MIN is undefined)
-ir_call(id(B), [X], V, RT) :- ccl_abs_builtin(B, RT), !, ir_expr(X, XV0, XT, XL), ir_type(RT, IL), ir_convert(XV0, XT, XL, RT, IL, XV),
+ir_call(id(B), [X], V, RT) :- ccl_abs_builtin(B, RT), !, ir_expr(X, XV0, XT, XL), ir_builtin_param(X, XT, RT), ir_type(RT, IL), ir_convert(XV0, XT, XL, RT, IL, XV),
     atomic_list_concat(['llvm.abs.', IL], Name), atomic_list_concat(['declare ', IL, ' @', Name, '(', IL, ', i1)'], Decl), ir_note_extern(Name, raw(Decl)),
     ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', Name, '(', IL, ' ', XV, ', i1 true)']).
 %% THE SATURATING SUM AND DIFFERENCE ARE LLVM'S `llvm.sadd.sat', `llvm.uadd.sat', `llvm.ssub.sat' and `llvm.usub.sat' (0.227;
@@ -3700,8 +3785,8 @@ ir_call(id(B), [X, Y], V, RT) :- ccl_sat_builtin(B, Op), !, ir_expr(X, XV0, XT, 
 %% 64-bit product fits), stored truncated to the result's type, and a bool saying whether that truncation lost
 %% anything -- the value read back and widened again differs from the exact one. Any integer types on either side.
 ir_call(id(B), [A, C, R], V, base([], [bool])) :- ccl_overflow_builtin(B, Op), !,
-    ir_expr(A, AV, AT, AL), ir_expr(C, CV, CT, CL), ir_expr(R, RV, RT, _),
-    ccl_resolve_type(RT, RT1), ( RT1 = ptr(_, ET0) -> true ; ir_fail(overflow_result(B)) ), ccl_resolve_type(ET0, ET), ir_type(ET, EL),
+    ir_expr(A, AV, AT, AL), ir_overflow_operand(AT), ir_expr(C, CV, CT, CL), ir_overflow_operand(CT), ir_expr(R, RV, RT, _),   % clang's words of an operand and a result of no integer (1.6.81)
+    ccl_resolve_type(RT, RT1), ( RT1 = ptr(_, ET0), ccl_resolve_type(ET0, ET), ET = base(EQ, _), \+ memberchk(const, EQ), ir_overflow_int(ET) -> true ; ccl_unref(RT, RT2), ir_type_aka(RT2, RS), ir_fail(overflow_result_arg(RS)) ), ir_type(ET, EL),
     ir_widen128(AV, AT, AL, AW), ir_widen128(CV, CT, CL, CW),
     ir_fresh(X), ir_ins([X, ' = ', Op, ' i128 ', AW, ', ', CW]),
     ( EL == i128 -> T = X ; ir_fresh(T), ir_ins([T, ' = trunc i128 ', X, ' to ', EL]) ),
@@ -3745,6 +3830,103 @@ ir_call(id(B), [E, C|_], V, base([], [long])) :- memberchk(B, ['__builtin_expect
     ir_expr(C, CV0, CT, CL), ir_convert(CV0, CT, CL, base([], [long]), i64, CV),
     ir_note_extern('llvm.expect.i64', raw('declare i64 @llvm.expect.i64(i64, i64)')),
     ir_fresh(V), ir_ins([V, ' = call i64 @llvm.expect.i64(i64 ', EV, ', i64 ', CV, ')']).
+%% CLANG'S BUILTINS OF HINTS AND SIZES (1.6.81; clang's Builtins.td and CGBuiltin.cpp): `__builtin_constant_p(x)' was `call to
+%% undeclared function'; it is 1 where x is a constant, 0 where x has an effect, which it does not run, and else LLVM's
+%% `llvm.is.constant' over x's value, as clang emits it -- false at -O0, folded where the optimizer finds x constant.
+%% `__builtin_prefetch(p, rw, locality)' is `llvm.prefetch' (rw 0 and locality 3 where they are left out),
+%% `__builtin_object_size(p, type)' `llvm.objectsize', the least size for a type of 2 or 3, and
+%% `__builtin_assume_aligned(p, a)' p itself, a `void *'
+ir_call(id('__builtin_constant_p'), [X], V, base([], [int])) :- !,
+    (   catch(ccl_const_eval(X, _), _, fail) -> V = 1
+    ;   ck_sub_term(S, X), compound(S), ( S = call(_, _) ; S = assign(_, _, _) ; memberchk(S, [preinc(_), predec(_), postinc(_), postdec(_)]) ) -> V = 0
+    ;   ir_expr(X, XV, _, XL), ( XL == ptr -> Suf = p0 ; Suf = XL ), memberchk(Suf, [i8, i16, i32, i64, float, double, p0])
+    ->  atomic_list_concat(['llvm.is.constant.', Suf], I), atomic_list_concat(['declare i1 @', I, '(', XL, ')'], D), ir_note_extern(I, raw(D)),
+        ir_fresh(B), ir_ins([B, ' = call i1 @', I, '(', XL, ' ', XV, ')']), ir_fresh(V), ir_ins([V, ' = zext i1 ', B, ' to i32'])
+    ;   V = 0 ).
+ir_call(id('__builtin_prefetch'), [P|Rest], none, base([], [void])) :- !, ir_expr(P, PV, _, _),
+    ( Rest = [RW|R1] -> ir_const_int(RW, W) ; W = 0, R1 = [] ), ( R1 = [Lc|_] -> ir_const_int(Lc, K) ; K = 3 ),
+    ir_note_extern('llvm.prefetch.p0', raw('declare void @llvm.prefetch.p0(ptr, i32, i32, i32)')),
+    ir_ins(['call void @llvm.prefetch.p0(ptr ', PV, ', i32 ', W, ', i32 ', K, ', i32 1)']).
+ir_call(id(B), [P, Ty], V, base([], [unsigned, long])) :- memberchk(B-Dy, ['__builtin_object_size'-false, '__builtin_dynamic_object_size'-true]), !, ir_expr(P, PV, _, _), ir_const_int(Ty, T),
+    ( T /\ 2 =:= 0 -> Min = false ; Min = true ),
+    ir_note_extern('llvm.objectsize.i64.p0', raw('declare i64 @llvm.objectsize.i64.p0(ptr, i1, i1, i1)')),
+    ir_fresh(V), ir_ins([V, ' = call i64 @llvm.objectsize.i64.p0(ptr ', PV, ', i1 ', Min, ', i1 true, i1 ', Dy, ')']).
+ir_call(id('__builtin_assume_aligned'), [P, _|_], V, ptr([], base([], [void]))) :- !, ir_expr(P, V, _, _).
+ir_call(id('__builtin_extract_return_addr'), [P], V, ptr([], base([], [void]))) :- !, ir_expr(P, V, _, _).   % ... and the frame's and the caller's addresses, LLVM's `llvm.frameaddress' and `llvm.returnaddress' of a constant level
+ir_call(id(B), [N], V, ptr([], base([], [void]))) :- memberchk(B-I, ['__builtin_frame_address'-'llvm.frameaddress.p0', '__builtin_return_address'-'llvm.returnaddress']), !, ir_const_int(N, K),
+    atomic_list_concat(['declare ptr @', I, '(i32)'], D), ir_note_extern(I, raw(D)), ir_fresh(V), ir_ins([V, ' = call ptr @', I, '(i32 ', K, ')']).
+%% ... THE BIT REVERSALS AND THE ROTATIONS (1.6.81; ccl_bits_builtin/4): `llvm.bitreverse' of the value brought to its width, and
+%% `llvm.fshl' or `llvm.fshr' of the value with itself and the count brought to the width, as clang's code generation emits them
+ir_call(id(B), [X|Ns], V, RT) :- ccl_bits_builtin(B, I, W, RT), ( I == bitreverse -> Ns = [] ; Ns = [_] ), !, atomic_list_concat([i, W], IL),
+    ir_expr(X, XV0, XT, XL), ir_builtin_param(X, XT, RT), ir_convert(XV0, XT, XL, RT, IL, XV), atomic_list_concat(['llvm.', I, '.', IL], Name),   % clang's words of a pointer for the integer parameter (1.6.81)
+    (   Ns = [N] -> ir_expr(N, NV0, NT, NL), ir_builtin_param(N, NT, RT), ir_convert(NV0, NT, NL, RT, IL, NV), atomic_list_concat(['declare ', IL, ' @', Name, '(', IL, ', ', IL, ', ', IL, ')'], D),
+        ir_note_extern(Name, raw(D)), ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', Name, '(', IL, ' ', XV, ', ', IL, ' ', XV, ', ', IL, ' ', NV, ')'])
+    ;   atomic_list_concat(['declare ', IL, ' @', Name, '(', IL, ')'], D), ir_note_extern(Name, raw(D)), ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', Name, '(', IL, ' ', XV, ')']) ).
+%% ... THE TYPED OVERFLOW BUILTINS (1.6.81; ccl_typed_overflow/3): the generic one over the operands converted to the name's type
+ir_call(id(B), [A, C, R], V, T) :- ccl_typed_overflow(B, G, PT), !, ir_typed_fits([A, C], PT), ir_call(id(G), [cast(PT, A), cast(PT, C), R], V, T).
+%% ... THE ALIGNMENT BUILTINS (1.6.81; clang's LanguageExtensions): `__builtin_align_up(x, a)' and `__builtin_align_down(x, a)'
+%% answer x's own type -- an array's pointer --, a pointer through `llvm.ptrmask' as clang emits it, after a step of a - 1 bytes
+%% for the way up, an integer `(x + a - 1) & ~(a - 1)' and `x & ~(a - 1)'; `__builtin_is_aligned(x, a)' is the bool
+%% `(x & (a - 1)) == 0', a pointer's address tested
+ir_call(id(B), [X, A], V, RT) :- memberchk(B-K, ['__builtin_align_up'-up, '__builtin_align_down'-down, '__builtin_is_aligned'-is]), !,
+    ir_expr(X, XV, XT, XL), ccl_unref(XT, XT1), ( catch(ccl_resolve_type(XT1, R), _, fail) -> true ; R = XT1 ),
+    ( XL == ptr ; ccl_is_integer(R) -> true ; ir_type_aka(XT1, XS), ir_fail(align_operand(XS)) ),   % clang's words of an operand of no integer and no pointer, and of a constant alignment of no power of 2
+    ( catch(ccl_const_eval(A, AK), _, fail) -> ( AK < 1 -> ir_fail(align_min_one) ; AK /\ (AK - 1) =\= 0 -> ir_fail(alloca_align_pow2) ; true ) ; true ),
+    ( XL == ptr -> IL = i64, MT = base([], [unsigned, long]) ; IL = XL, MT = R ),
+    ir_expr(A, AV0, AT, AL), ir_convert(AV0, AT, AL, MT, IL, AV), ir_fresh(M), ir_ins([M, ' = sub ', IL, ' ', AV, ', 1']),
+    (   K == is -> RT = base([], [bool]), ( XL == ptr -> ir_fresh(XI), ir_ins([XI, ' = ptrtoint ptr ', XV, ' to i64']) ; XI = XV ),
+        ir_fresh(An), ir_ins([An, ' = and ', IL, ' ', XI, ', ', M]), ir_fresh(Cm), ir_ins([Cm, ' = icmp eq ', IL, ' ', An, ', 0']), ir_fresh(V), ir_ins([V, ' = zext i1 ', Cm, ' to i8'])
+    ;   ir_fresh(NM), ir_ins([NM, ' = xor ', IL, ' ', M, ', -1']),
+        (   XL == ptr -> ( R = arr(_, E) -> RT = ptr([], E) ; RT = XT1 ),
+            ( K == up -> ir_fresh(P), ir_ins([P, ' = getelementptr i8, ptr ', XV, ', i64 ', M]) ; P = XV ),
+            ir_note_extern('llvm.ptrmask.p0.i64', raw('declare ptr @llvm.ptrmask.p0.i64(ptr, i64)')),
+            ir_fresh(V), ir_ins([V, ' = call ptr @llvm.ptrmask.p0.i64(ptr ', P, ', i64 ', NM, ')'])
+        ;   ( R = base(_, S) -> RT = base([], S) ; RT = R ),
+            ( K == up -> ir_fresh(P), ir_ins([P, ' = add ', IL, ' ', XV, ', ', M]) ; P = XV ),
+            ir_fresh(V), ir_ins([V, ' = and ', IL, ' ', P, ', ', NM]) ) ).
+%% ... THE INLINE COPIES (1.6.81): `__builtin_memcpy_inline(d, s, n)' and `__builtin_memset_inline(d, c, n)', of a constant n,
+%% LLVM's `llvm.memcpy.inline' and `llvm.memset.inline', which call no library function; `__builtin_unpredictable(e)' e as a long
+ir_call(id('__builtin_memcpy_inline'), [D, Sr, N], none, base([], [void])) :- !, ir_expr(D, DV, _, _), ir_expr(Sr, SV, _, _), ir_const_int(N, K),
+    ir_note_extern('llvm.memcpy.inline.p0.p0.i64', raw('declare void @llvm.memcpy.inline.p0.p0.i64(ptr, ptr, i64, i1)')),
+    ir_ins(['call void @llvm.memcpy.inline.p0.p0.i64(ptr ', DV, ', ptr ', SV, ', i64 ', K, ', i1 false)']).
+ir_call(id('__builtin_memset_inline'), [D, C, N], none, base([], [void])) :- !, ir_expr(D, DV, _, _), ir_expr(C, CV0, CT, CL), ir_convert(CV0, CT, CL, base([], [unsigned, char]), i8, CV), ir_const_int(N, K),
+    ir_note_extern('llvm.memset.inline.p0.i64', raw('declare void @llvm.memset.inline.p0.i64(ptr, i8, i64, i1)')),
+    ir_ins(['call void @llvm.memset.inline.p0.i64(ptr ', DV, ', i8 ', CV, ', i64 ', K, ', i1 false)']).
+ir_call(id('__builtin_unpredictable'), [E], V, base([], [long])) :- !, ir_expr(E, EV0, ET, EL), ir_convert(EV0, ET, EL, base([], [long]), i64, V).
+%% ... THE ELEMENTWISE BUILTINS (1.6.81; ccl_elementwise/4): LLVM's intrinsic over the first operand's own type, a scalar's or a
+%% vector's, the other operands brought to it; abs over an integer `llvm.abs' whose minimum is no poison, as clang emits it
+ir_call(id(B), [X|Ys], V, RT) :- ccl_elementwise(B, I0, N, K0), length([X|Ys], Mc), ( Mc =:= N ; Mc =:= 2, memberchk(I0, [ctlz, cttz]) ), !, ir_expr(X, XV, XT, XL), ccl_unref(XT, XT1), ir_elem_vals(Ys, Vs),
+    findall(T0, member(v(_, T0, _), Vs), Ts0), ( memberchk(I0, [max, min]) -> K = minmax ; I0 == abs -> K = sfp ; K = K0 ), ir_elem_kinds(K, [XT1|Ts0], 1), ir_elem_same(XT1, Ts0),   % each operand's kind, then one type, in clang's words
+    ( catch(ccl_resolve_type(XT1, base(_, S)), _, fail) -> RT = base([], S) ; RT = XT1 ), ir_elem_conv(Vs, RT, XL, YVs),
+    ( ir_vec_ll(XL) -> ccl_resolve_type(RT, R1), ccl_vector_parts(R1, _, Len, E), ir_type(E, EL), ir_elem_mangle(EL, M0), atomic_list_concat([v, Len, M0], M) ; E = RT, EL = XL, ir_elem_mangle(XL, M) ),
+    (   I0 == frem -> YVs = [YV], ir_fresh(V), ir_ins([V, ' = frem ', XL, ' ', XV, ', ', YV])   % fmod is LLVM's own instruction
+    ;   ( Mc > N -> YVs = [Fb], Ops = [XV] ; Ops = [XV|YVs] ), ir_elem_intr(I0, E, EL, I, Extra, ExtraT), atomic_list_concat(['llvm.', I, '.', M], Name),
+        findall(XL, member(_, Ops), Ts), atomic_list_concat(Ts, ', ', TsA), atomic_list_concat(['declare ', XL, ' @', Name, '(', TsA, ExtraT, ')'], D), ir_note_extern(Name, raw(D)),
+        findall(A, ( member(Vv, Ops), atomic_list_concat([XL, ' ', Vv], A) ), As), atomic_list_concat(As, ', ', AsA),
+        ir_fresh(V0), ir_ins([V0, ' = call ', XL, ' @', Name, '(', AsA, Extra, ')']),
+        (   Mc > N -> ( ir_vec_ll(XL) -> Z0 = zeroinitializer ; Z0 = 0 ), ir_fresh(Zc), ir_ins([Zc, ' = icmp eq ', XL, ' ', XV, ', ', Z0]),   % clzg's and ctzg's value of a zero
+            ( ir_vec_ll(XL) -> ccl_vector_parts(R1, _, Len1, _), atomic_list_concat(['<', Len1, ' x i1>'], CL) ; CL = i1 ), ir_fresh(V), ir_ins([V, ' = select ', CL, ' ', Zc, ', ', XL, ' ', Fb, ', ', XL, ' ', V0])
+        ;   V = V0 ) ).
+%% ... THE ADDITIONS AND SUBTRACTIONS WITH A CARRY (1.6.81; ccl_carry_builtin/3): two steps of `llvm.uadd.with.overflow' or
+%% `llvm.usub.with.overflow', the second over the carry in, and the carry out, either step's, stored, as clang emits them
+ir_call(id(B), [X, Y, Ci, Co], V, T) :- ccl_carry_builtin(B, Op, T), !, ir_type(T, L), ir_elem_args([X, Y, Ci], T, L, [XV, YV, CV]), ir_expr(Co, CoV, _, _),
+    atomic_list_concat(['llvm.', Op, '.with.overflow.', L], I), atomic_list_concat(['{', L, ', i1}'], P), atomic_list_concat(['declare ', P, ' @', I, '(', L, ', ', L, ')'], D), ir_note_extern(I, raw(D)),
+    ir_fresh(R1), ir_ins([R1, ' = call ', P, ' @', I, '(', L, ' ', XV, ', ', L, ' ', YV, ')']), ir_fresh(S1), ir_ins([S1, ' = extractvalue ', P, ' ', R1, ', 0']), ir_fresh(C1), ir_ins([C1, ' = extractvalue ', P, ' ', R1, ', 1']),
+    ir_fresh(R2), ir_ins([R2, ' = call ', P, ' @', I, '(', L, ' ', S1, ', ', L, ' ', CV, ')']), ir_fresh(V), ir_ins([V, ' = extractvalue ', P, ' ', R2, ', 0']), ir_fresh(C2), ir_ins([C2, ' = extractvalue ', P, ' ', R2, ', 1']),
+    ir_fresh(C3), ir_ins([C3, ' = or i1 ', C1, ', ', C2]), ir_fresh(C4), ir_ins([C4, ' = zext i1 ', C3, ' to ', L]), ir_ins(['store ', L, ' ', C4, ', ptr ', CoV]).
+%% ... AND C'S OWN SPELLINGS OF WHAT C++'S DESUGARING WRITES OUT (1.6.81; cpp_builtin_call/3): `__builtin_launder(p)' p,
+%% `__builtin_addressof(x)' &x, `__builtin_char_memchr' memchr's call; `__builtin_readcyclecounter()' LLVM's own,
+%% `__builtin_assume_separate_storage(p, q)' its operands and nothing more, `__builtin_allow_runtime_check("name")' true, as
+%% LLVM lowers it with no sanitizer, and `__builtin_canonicalize' and its f and l forms `llvm.canonicalize'
+ir_call(id('__builtin_launder'), [P], V, T) :- !, ir_expr(P, V, T, _).
+ir_call(id('__builtin_addressof'), [X], V, T) :- !, ir_expr(addr(X), V, T, _).
+ir_call(id('__builtin_char_memchr'), As, V, ptr([], base([], [char]))) :- !, ir_call(id('__builtin_memchr'), As, V, _).
+ir_call(id('__builtin_readcyclecounter'), [], V, base([], [unsigned, long, long])) :- !, ir_note_extern('llvm.readcyclecounter', raw('declare i64 @llvm.readcyclecounter()')), ir_fresh(V), ir_ins([V, ' = call i64 @llvm.readcyclecounter()']).
+ir_call(id('__builtin_assume_separate_storage'), [P, Q], none, base([], [void])) :- !, ir_expr(P, _, _, _), ir_expr(Q, _, _, _).
+ir_call(id('__builtin_allow_runtime_check'), [_], 1, base([], [bool])) :- !.
+ir_call(id(B), [X], V, T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !,
+    ir_type(T, L), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, T, L, XV), ir_lib_intrinsic_type(L, M), atomic_list_concat(['llvm.canonicalize.', M], I),
+    atomic_list_concat(['declare ', L, ' @', I, '(', L, ')'], D), ir_note_extern(I, raw(D)), ir_fresh(V), ir_ins([V, ' = call ', L, ' @', I, '(', L, ' ', XV, ')']).
 %% THE VARIABLE ARGUMENT LIST (0.108): `va_start', `va_end' and `va_copy' are LLVM's intrinsics over the list's
 %% address -- a local va_list decays to it, a va_list parameter is it -- and `va_arg' LLVM's own instruction, which
 %% the x86-64 and AArch64 backends expand by the ABI's rules for a scalar or a pointer; a struct read by va_arg is

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.80 the versions are: the module 1.6.80 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 237 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 246 (`ccl_lowering_version/1`,
+At 1.6.81 the versions are: the module 1.6.81 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 237 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 247 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -674,7 +674,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             ranges and labels as values, a label in a block that only a goto reaches among them
                             (1.6.79); gnuforms.c, GNU's range designator, __auto_type, local labels, the choice of an
                             expression, a label difference table, void pointer arithmetic, an integer plus a pointer and
-                            a dead if's label (1.6.80)
+                            a dead if's label (1.6.80); builtinhints.c, clang's builtins of hints, sizes, bits,
+                            overflow, carries, alignment and copies, and builtinfloats.c, of floating classes, quiet
+                            comparisons and elementwise math (1.6.81)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -906,7 +908,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             narrowbrace_typedefconst.cpp, a braced cast through a type's name and a decltype that
                             narrows, nullop_member.cpp and nullop_memberref.cpp, a member operator's parameter for
                             nullptr, and jumpinit_deadif.cpp, a jump past an initialization into a dead if's branch,
-                            each refused in clang++'s words to the end of its line (1.6.80)
+                            each refused in clang++'s words to the end of its line (1.6.80); builtin_fewer.cpp,
+                            builtin_count.cpp, builtin_param.cpp, builtin_record.cpp, builtin_fpclass.cpp,
+                            builtin_compare.cpp, builtin_overflow.cpp, builtin_align.cpp and builtin_elemtypes.cpp,
+                            clang's builtins called with another count or misfit operands, each refused in clang++'s
+                            words to the end of its line (1.6.81)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1054,7 +1060,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             C++, forcondstep.cpp, a for's condition variable that its step names, and bracedkept.cpp,
                             what the braced narrowing keeps (1.6.79); forcondclass.cpp, a class's condition variable in
                             the step and destroyed after it, and bracednames.cpp, braced casts through a type's name and
-                            a free operator that takes nullptr (1.6.80)
+                            a free operator that takes nullptr (1.6.80); builtinscpp.cpp, clang's builtins in C++, the
+                            constant test and a prefetch the lowering's (1.6.81)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

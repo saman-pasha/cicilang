@@ -711,6 +711,7 @@ ccl_type_class_(memptr(_, _, T), K) :- ( once(ccl_resolve_type(T, fn(_, _, _))) 
 ccl_type_class_(T, 9) :- ccl_is_complex(T).
 ccl_type_class_(base(_, S), K) :-
     (   memberchk(void, S) -> K = 0
+    ;   memberchk(nullptr_t, S) -> K = -1   % the null pointer's type, of no class (1.6.81): `__builtin_classify_type(nullptr)' was refused
     ;   ( memberchk(bool, S) ; memberchk('_Bool', S) ) -> K = 4
     ;   ( S = [enum(_, _)] ; S = [enum_class(_, _)] ) -> ( ccl_lang(cpp) -> K = 3 ; K = 1 )
     ;   memberchk(bitint(_), S) -> K = 18
@@ -802,14 +803,33 @@ ccl_usual_(A, B, T) :-
 %% `__builtin_add_overflow(a, b, &r)' and kin, the lowering's exact arithmetic with a bool for `did not fit'
 ccl_decimal_usual(A, B, T) :- ( ccl_decimal_kind(A, KA) -> true ; KA = 0 ), ( ccl_decimal_kind(B, KB) -> true ; KB = 0 ), K is max(KA, KB), ccl_decimal_type(K, T).
 ccl_overflow_builtin('__builtin_add_overflow', add).  ccl_overflow_builtin('__builtin_sub_overflow', sub).  ccl_overflow_builtin('__builtin_mul_overflow', mul).
+%% ... AND THEIR TYPED FORMS (1.6.81; clang's Builtins.td): `__builtin_sadd_overflow(a, b, &r)' and the rest -- s or u, then add,
+%% sub or mul, then nothing, l or ll -- the generic one over its operands converted to the int, long or long long that the name
+%% gives, signed or unsigned (the lowering's ir_call/4 reads this table); they were undeclared
+ccl_typed_overflow(B, G, T) :- atom(B), atom_concat('__builtin_', R0, B), sub_atom(R0, Bf, 9, 0, '_overflow'), Bf >= 4, sub_atom(R0, 0, Bf, _, R1),
+    sub_atom(R1, 0, 1, _, S), memberchk(S, [s, u]), sub_atom(R1, 1, 3, _, Op), memberchk(Op, [add, sub, mul]), sub_atom(R1, 4, _, 0, Sz),
+    memberchk(Sz-Ws, [''-[int], l-[long], ll-[long, long]]), atomic_list_concat(['__builtin_', Op, '_overflow'], G),
+    ( S == u -> T = base([], [unsigned|Ws]) ; T = base([], Ws) ), !.
 %% the bit builtins and the LLVM intrinsic each one is (the lowering's ir_bit_builtin/2 reads this table): every one answers an int
 ccl_bit_builtin('__builtin_clzg', ctlz).  ccl_bit_builtin('__builtin_clz', ctlz).  ccl_bit_builtin('__builtin_clzl', ctlz).  ccl_bit_builtin('__builtin_clzll', ctlz).
 ccl_bit_builtin('__builtin_ctzg', cttz).  ccl_bit_builtin('__builtin_ctz', cttz).  ccl_bit_builtin('__builtin_ctzl', cttz).  ccl_bit_builtin('__builtin_ctzll', cttz).
 ccl_bit_builtin('__builtin_popcountg', ctpop).  ccl_bit_builtin('__builtin_popcount', ctpop).  ccl_bit_builtin('__builtin_popcountl', ctpop).  ccl_bit_builtin('__builtin_popcountll', ctpop).
+%% ... AND GCC'S `ffs', `parity' AND `clrsb' (1.6.81), each an int over its own parameter's type (the lowering's ir_call/4 reads this table)
+ccl_bit_builtin2('__builtin_ffs', ffs, base([], [int])).  ccl_bit_builtin2('__builtin_ffsl', ffs, base([], [long])).  ccl_bit_builtin2('__builtin_ffsll', ffs, base([], [long, long])).
+ccl_bit_builtin2('__builtin_parity', parity, base([], [unsigned, int])).  ccl_bit_builtin2('__builtin_parityl', parity, base([], [unsigned, long])).  ccl_bit_builtin2('__builtin_parityll', parity, base([], [unsigned, long, long])).
+ccl_bit_builtin2('__builtin_clrsb', clrsb, base([], [int])).  ccl_bit_builtin2('__builtin_clrsbl', clrsb, base([], [long])).  ccl_bit_builtin2('__builtin_clrsbll', clrsb, base([], [long, long])).
 %% THE BYTE SWAPS (0.206), GCC's and clang's `__builtin_bswap16' to `__builtin_bswap128', which C++23's std::byteswap is written on:
 %% each answers the unsigned integer of its width (the lowering's ir_call/4 reads this table: LLVM's `llvm.bswap'); they were undeclared
 ccl_bswap_builtin('__builtin_bswap16', 16, base([], [unsigned, short])).  ccl_bswap_builtin('__builtin_bswap32', 32, base([], [unsigned, int])).
 ccl_bswap_builtin('__builtin_bswap64', 64, base([], [unsigned, long])).   ccl_bswap_builtin('__builtin_bswap128', 128, base([], [unsigned, '__int128'])).
+%% ... AND THE BIT REVERSALS AND THE ROTATIONS (1.6.81; clang's Builtins.td): `__builtin_bitreverse8' to `64', LLVM's
+%% `llvm.bitreverse', and `__builtin_rotateleft8' to `64' and `__builtin_rotateright8' to `64', LLVM's `llvm.fshl' and
+%% `llvm.fshr' of the value with itself, each over and answering the unsigned integer of its width, as the byte swaps (the
+%% lowering's ir_call/4 reads this table); they were undeclared
+ccl_bits_builtin(B, I, W, T) :- atom(B), ccl_bits_prefix(P, I), atom_concat(P, Ws, B), ccl_bits_width(Ws, W, T), !.
+ccl_bits_prefix('__builtin_bitreverse', bitreverse).  ccl_bits_prefix('__builtin_rotateleft', fshl).  ccl_bits_prefix('__builtin_rotateright', fshr).
+ccl_bits_width('8', 8, base([], [unsigned, char])).  ccl_bits_width('16', 16, base([], [unsigned, short])).
+ccl_bits_width('32', 32, base([], [unsigned, int])).  ccl_bits_width('64', 64, base([], [unsigned, long])).
 %% THE INTEGER ABSOLUTE VALUES (1.6.21), clang's `__builtin_abs', `__builtin_labs' and `__builtin_llabs': each answers its
 %% parameter's type (the lowering's ir_call/4 reads this table: LLVM's `llvm.abs'). C refused them as undeclared, and C++
 %% called the C library's abs, labs and llabs by name, a name that libc++ 23's `template <class = int> int abs(int)'
@@ -819,6 +839,48 @@ ccl_abs_builtin('__builtin_abs', base([], [int])).  ccl_abs_builtin('__builtin_l
 %% integers, which libc++ 22 writes std::add_sat and std::sub_sat on (from `_LIBCPP_CLANG_VER >= 2101'): each answers its first
 %% operand's type, the exact value clamped to that type's range (the lowering's ir_call/4 reads this table: `llvm.sadd.sat' and kin)
 ccl_sat_builtin('__builtin_elementwise_add_sat', add).  ccl_sat_builtin('__builtin_elementwise_sub_sat', sub).
+%% ... AND THE OTHER ELEMENTWISE BUILTINS (1.6.81; clang's LanguageExtensions, `Vector Builtins'): `__builtin_elementwise_F(x, ...)'
+%% over a scalar or a vector, each operand brought to the first one's type and the result of that type, with no promotion -- LLVM's
+%% intrinsic of the table's name, over a floating type, an integer or either (the lowering's ir_call/4 reads this table: abs is
+%% `llvm.fabs' over a float, max and min `llvm.maxnum' and `llvm.minnum', or the signed or unsigned ones); they were undeclared
+ccl_elementwise(B, I, N, K) :- atom(B), atom_concat('__builtin_elementwise_', F, B), ccl_elementwise_(F, I, N, K), !.
+ccl_elementwise_(abs, abs, 1, any).  ccl_elementwise_(max, max, 2, any).  ccl_elementwise_(min, min, 2, any).
+ccl_elementwise_(maximum, maximum, 2, fp).  ccl_elementwise_(minimum, minimum, 2, fp).
+ccl_elementwise_(popcount, ctpop, 1, int).  ccl_elementwise_(bitreverse, bitreverse, 1, int).
+ccl_elementwise_(F, F, 1, fp) :- memberchk(F, [sqrt, ceil, floor, round, roundeven, rint, nearbyint, trunc, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, exp, exp2, exp10, log, log2, log10, canonicalize]).
+ccl_elementwise_(F, F, 2, fp) :- memberchk(F, [pow, copysign, atan2, maximumnum, minimumnum]).
+ccl_elementwise_(fmod, frem, 2, fp).   % LLVM's `frem', no intrinsic
+ccl_elementwise_(fma, fma, 3, fp).  ccl_elementwise_(fshl, fshl, 3, int).  ccl_elementwise_(fshr, fshr, 3, int).
+ccl_elementwise_(clzg, ctlz, 1, int).  ccl_elementwise_(ctzg, cttz, 1, int).   % ... and a second operand, the value of a zero
+%% THE ADDITIONS AND SUBTRACTIONS WITH A CARRY (1.6.81; clang's Builtins.td): `__builtin_addc(x, y, carry_in, &carry_out)' and
+%% `__builtin_subc', with b, s, nothing, l or ll for unsigned char, short, int, long and long long: the sum of the three, or the
+%% difference, and whether either step carried (the lowering's ir_call/4 reads this table: LLVM's `llvm.uadd.with.overflow')
+ccl_carry_builtin(B, Op, T) :- atom(B), ( atom_concat('__builtin_addc', Sz, B) -> Op = uadd ; atom_concat('__builtin_subc', Sz, B) -> Op = usub ),
+    memberchk(Sz-Ws, [b-[char], s-[short], ''-[int], l-[long], ll-[long, long]]), T = base([], [unsigned|Ws]), !.
+%% THE COUNT OF A BUILTIN'S ARGUMENTS (1.6.81), its least and its most, and the words of a call of fewer -- `exact', clang's
+%% `expected N', or `at_least' where its prototype is variadic: a call of another count is refused in clang's words, `too few
+%% arguments to function call, expected N, have M', `... expected at most N' (the lowering's ir_call/4 reads this table); such
+%% a call was `call to undeclared function', or taken with a word too many
+ccl_builtin_count(B, Lo, Hi, F) :- atom(B), sub_atom(B, 0, 10, _, '__builtin_'), ccl_builtin_count_(B, Lo, Hi, F), !.
+ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
+ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
+ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).
+ccl_builtin_count_('__builtin_fpclassify', 6, 6, exact).
+ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds']).
+ccl_builtin_count_(B, N, N, exact) :- ccl_elementwise(B, _, N, _).
+ccl_builtin_count_(B, 4, 4, exact) :- ccl_carry_builtin(B, _, _).
+ccl_builtin_count_(B, 3, 3, exact) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ; memberchk(B, ['__builtin_memcpy_inline', '__builtin_memset_inline', '__builtin_expect_with_probability', '__builtin_char_memchr']) ).
+ccl_builtin_count_(B, 2, 2, exact) :- ( ccl_bits_builtin(B, I, _, _), I \== bitreverse ; ccl_fp_compare(B, _) ; ccl_sat_builtin(B, _)
+    ; memberchk(B, ['__builtin_align_up', '__builtin_align_down', '__builtin_is_aligned', '__builtin_isfpclass', '__builtin_object_size', '__builtin_dynamic_object_size', '__builtin_expect', '__builtin_assume_separate_storage']) ).
+ccl_builtin_count_(B, 1, 1, exact) :- ( ccl_bits_builtin(B, bitreverse, _, _) ; ccl_bswap_builtin(B, _, _) ; ccl_abs_builtin(B, _) ; ccl_bit_builtin2(B, _, _) ; ccl_bit_builtin(B, _)
+    ; memberchk(B, ['__builtin_constant_p', '__builtin_classify_type', '__builtin_frame_address', '__builtin_return_address', '__builtin_extract_return_addr', '__builtin_unpredictable', '__builtin_launder',
+                   '__builtin_addressof', '__builtin_canonicalize', '__builtin_canonicalizef', '__builtin_canonicalizel', '__builtin_bswapg', '__builtin_allow_runtime_check', '__builtin_isnan', '__builtin_isinf',
+                   '__builtin_isinf_sign', '__builtin_isfinite', '__builtin_signbit', '__builtin_isnormal', '__builtin_issubnormal', '__builtin_iszero', '__builtin_issignaling']) ).
+%% THE FLOATING COMPARISONS THAT RAISE NOTHING (1.6.81; C17 7.12.14, which glibc's <math.h> writes isgreater and kin over):
+%% `__builtin_isgreater(x, y)' and the rest, each an int, LLVM's quiet `fcmp' over the two operands brought to their common
+%% floating type (the lowering's ir_expr_/4 reads this table); they were undeclared, and so was each of C's macros
+ccl_fp_compare('__builtin_isgreater', ogt).  ccl_fp_compare('__builtin_isgreaterequal', oge).  ccl_fp_compare('__builtin_isless', olt).
+ccl_fp_compare('__builtin_islessequal', ole).  ccl_fp_compare('__builtin_islessgreater', one).  ccl_fp_compare('__builtin_isunordered', uno).
 %% THE TRAPS (1.6.10): `__builtin_trap()', clang 19's `__builtin_verbose_trap(category, message)' and `__builtin_debugtrap()',
 %% each a call of no value, its prototype's parameters here (the lowering's ir_call/4 reads this table: the LLVM intrinsic, and
 %% whether the program goes on after it -- a trap does not return, a debug trap is a breakpoint)
@@ -916,22 +978,45 @@ ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
 ccl_type_of(id(N), T) :- !, ( ccl_declared(N, T0) -> ccl_unref(T0, T) ; atom(N), nb_getval('$ccl_enums', L), memberchk(N-_, L) -> ccl_enumerator_type(N, L, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
-ccl_type_of(call(id(B), _), base([], [bool])) :- ccl_overflow_builtin(B, _), !.
+ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
 ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
 ccl_type_of(call(id('__atomic_compare_exchange'), _), base([], [bool])) :- !.
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- atom(B), ccl_trap_builtin(B, _, _, _), !.   % the traps, of no value (1.6.10): `c ? (void)0 : __builtin_verbose_trap(...)'
+ccl_type_of(call(id('__builtin_constant_p'), [_]), base([], [int])) :- !.   % clang's hints and sizes (1.6.81), ir_call/4's
+ccl_type_of(call(id('__builtin_prefetch'), [_|_]), base([], [void])) :- !.
+ccl_type_of(call(id('__builtin_object_size'), [_, _]), base([], [unsigned, long])) :- !.
+ccl_type_of(call(id('__builtin_assume_aligned'), [_, _|_]), ptr([], base([], [void]))) :- !.
+ccl_type_of(call(id('__builtin_dynamic_object_size'), [_, _]), base([], [unsigned, long])) :- !.
+ccl_type_of(call(id(B), [P, _]), T) :- memberchk(B, ['__builtin_align_up', '__builtin_align_down']), !, ccl_type_of(P, T0), ccl_unref(T0, T1),   % its operand's own type, an array's pointer
+    ( catch(ccl_resolve_type(T1, R), _, fail), R = arr(_, E) -> T = ptr([], E) ; T1 = base(_, S) -> T = base([], S) ; T = T1 ).
+ccl_type_of(call(id('__builtin_is_aligned'), [_, _]), base([], [bool])) :- !.
+ccl_type_of(call(id(B), [_, _, _]), base([], [void])) :- memberchk(B, ['__builtin_memcpy_inline', '__builtin_memset_inline']), !.
+ccl_type_of(call(id('__builtin_unpredictable'), [_]), base([], [long])) :- !.
+ccl_type_of(call(id(B), [X|_]), T) :- ccl_elementwise(B, _, _, _), !, ccl_type_of(X, T0), ccl_unref(T0, T1), ( catch(ccl_resolve_type(T1, base(_, S)), _, fail) -> T = base([], S) ; T = T1 ).
+ccl_type_of(call(id(B), [_, _, _, _]), T) :- ccl_carry_builtin(B, _, T), !.
+ccl_type_of(call(id('__builtin_launder'), [P]), T) :- !, ccl_type_of(P, T0), ccl_unref(T0, T).   % C's own (1.6.81); C++'s desugaring writes them out (cpp_builtin_call/3)
+ccl_type_of(call(id('__builtin_addressof'), [X]), T) :- !, ccl_type_of(addr(X), T).
+ccl_type_of(call(id('__builtin_char_memchr'), [_, _, _]), ptr([], base([], [char]))) :- !.
+ccl_type_of(call(id('__builtin_readcyclecounter'), []), base([], [unsigned, long, long])) :- !.
+ccl_type_of(call(id('__builtin_assume_separate_storage'), [_, _]), base([], [void])) :- !.
+ccl_type_of(call(id('__builtin_allow_runtime_check'), [_]), base([], [bool])) :- !.
+ccl_type_of(call(id(B), [_]), T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !.
+ccl_type_of(call(id(B), [_, _]), base([], [int])) :- ( ccl_fp_compare(B, _) ; B == '__builtin_isfpclass' ), !.
+ccl_type_of(call(id('__builtin_fpclassify'), [_, _, _, _, _, _]), base([], [int])) :- !.
+ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
 ccl_type_of(call(id(B), []), T) :- ccl_srcloc_builtin_type(B, T), !.   % clang's source-location builtins (0.201)
-ccl_type_of(call(id(B), _), base([], [int])) :- ccl_bit_builtin(B, _), !.   % the bit counts answer an int (0.129): `c ? 64 + __builtin_clzll(x) : __builtin_clzll(y)' had no type, in C as in C++ (libc++'s `__libcpp_clz(__uint128_t)')
-ccl_type_of(call(id(B), _), T) :- ccl_bswap_builtin(B, _, T), !.   % a byte swap answers the unsigned integer of its width (0.206)
+ccl_type_of(call(id(B), _), base([], [int])) :- ( ccl_bit_builtin(B, _) ; ccl_bit_builtin2(B, _, _) ), !.   % the bit counts answer an int (0.129): `c ? 64 + __builtin_clzll(x) : __builtin_clzll(y)' had no type, in C as in C++ (libc++'s `__libcpp_clz(__uint128_t)')
+ccl_type_of(call(id(B), _), T) :- ccl_bswap_builtin(B, _, T), !.
+ccl_type_of(call(id(B), _), T) :- ccl_bits_builtin(B, _, _, T), !.   % a bit reversal or a rotation answers the unsigned integer of its width (1.6.81)   % a byte swap answers the unsigned integer of its width (0.206)
 ccl_type_of(call(id(B), _), T) :- ccl_abs_builtin(B, T), !.   % an integer absolute value answers its parameter's type (1.6.21)
 ccl_type_of(call(id(B), _), T) :- ccl_lib_builtin(B, _, fn(T, _, _)), !.   % a library builtin answers its prototype's result (1.6.47)
 ccl_type_of(call(id('__builtin_bswapg'), [X]), T) :- !, ccl_type_of(X, T0), ccl_unref(T0, T).   % clang 23's generic byte swap answers its argument's own type (1.6.21; libc++ 23's std::byteswap)
 ccl_type_of(call(id(B), [X, _]), T) :- ccl_sat_builtin(B, _), !, ccl_type_of(X, T0), ccl_unref(T0, T).   % a saturating sum or difference answers its first operand's type (0.227)
 ccl_type_of(call(id(B), _), T) :- ccl_float_builtin_type(B, T), !.
-ccl_type_of(call(id(B), [_]), base([], [int])) :- memberchk(B, ['__builtin_isnan', '__builtin_isinf', '__builtin_isinf_sign', '__builtin_isfinite', '__builtin_signbit', '__builtin_isnormal']), !.   % glibc's classification macros (0.101)                                   % INFINITY, NAN, HUGE_VAL (0.101)
+ccl_type_of(call(id(B), [_]), base([], [int])) :- memberchk(B, ['__builtin_isnan', '__builtin_isinf', '__builtin_isinf_sign', '__builtin_isfinite', '__builtin_signbit', '__builtin_isnormal', '__builtin_issubnormal', '__builtin_iszero', '__builtin_issignaling']), !.   % glibc's classification macros (0.101)                                   % INFINITY, NAN, HUGE_VAL (0.101)
 ccl_type_of(call(id('__builtin_complex'), [A, _]), T) :- ccl_type_of(A, AT), AT \== unknown, !, ccl_complex_of(AT, T).   % C11's CMPLX and I, in the compiler's <complex.h> (0.100)   % C23's <stdckdint.h> is written on them
 ccl_type_of(call(id(B), _), T) :- ccl_coro_builtin_type(B, T), !.   % C++20's coroutine builtins, libc++'s coroutine_handle (0.108)
 %% THE VECTOR BUILTINS (0.162): a conversion is its type, a shuffle a vector of its first operand's element counted by its indices, a
