@@ -409,6 +409,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.90 | clang's words of a record's member's faults at its own line -- void, an array of void or of a negative size, a function, an incomplete record, an abstract class, a mutable const one, an array of references, a bit-field's width and type, a flexible array member that another follows -- and of an array of no constant bound where C takes none | field has incomplete type 'struct I'; field 'f' declared as a function; bit-field 'b' has negative width; width of bit-field exceeds the width of its type; flexible array member is not at the end of struct; variable length array declaration not allowed at file scope, cannot have 'static' storage duration; fields must have a constant size -- four driver checks of 50 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 255) |
 | 1.6.91 | clang's words of a lexical stop -- a character that begins no token, a literal left open -- at a declaration's, a value's, a parameter list's, a record's, an enumeration's and a statement's places, in C and in C++, and of two values or two names side by side, a group's ) before a value and a literal before = in a subscript; a coroutine's promise asked in clang++'s order; an alignment builtin's class operand as written; a global array of records whose items' braces are elided; a const floating object's name in a global's initializer | expected identifier or '('; expected expression; expected ';' after top level declarator; expected parameter declarator; expected unqualified-id; expected ';' after do/while statement; expression is not assignable; no member named 'initial_suspend' in 'Task::promise_type'; operand of type 'struct S' -- twelve driver checks of 117 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 256) |
 | 1.6.92 | a reference member's mem-initializer of a list or a cast, a record defined in an object's or a typedef's declaration asked for its members, an unknown member type at its line, a bit count that folds in an array's bound, a function's declarator before a value, a typedef's name at a statement's head, a compound literal's list at file scope, an enumerator over a const floating object | cannot initialize reference type 'const int &' with a parenthesized initializer list; non-const lvalue reference to type 'int' cannot bind to an initializer list temporary; field has incomplete type 'I'; unknown type name 'Q'; expected function body after function declarator; expected '}' -- six driver checks of 63 forms and two run fixtures against clang 23 and clang++ 23 (reader 247, lowering 257) |
+| 1.6.93 | two values side by side in a parenthesis, a postfix step and two names before a statement's end, C++'s lists whose braces are surely a list's, a namespace's braces as file scope, C++'s class names and aliases as type names, a member function's qualifier before a value, a declarator before a value at file scope, a call in a C initializer | expected ')'; expected ';' after expression; expected '}'; expected ';' after top level declarator; expected ';' at end of declaration list; expected function body after function declarator; initializer element is not a compile-time constant -- ten driver checks of 103 forms against clang 23 and clang++ 23 (reader 247, lowering 257) |
 
 ## M5 — the C++ mode
 
@@ -30940,3 +30941,76 @@ step's checks and its two run fixtures: 26 caught in 1.6.95's chain and the cont
 (AN26 undoes the guard of a specifier word before a `)` in the lexical walk (`dr_lex_spec_word/1`), which no check's
 form holds; the record of Not done names it). Over the work tree after the port: the toolchain check strict GREEN. No CI
 job ran (the owner's rule of 0.271).
+
+## 1.6.93 — two values in a parenthesis, C++'s lists and type names, a namespace's braces and a declarator before a value at file scope, at a stop, in clang's words
+
+**1.6.93: at the user's word "Do all not done and Next", the stopped reads that 1.6.92 left with a record and the forms
+beside them: 101 probes beside clang 23 and clang++ 23 -- 32 of a declarator's, a parenthesis's and a list's stops in C
+and C++, 32 more of their lines, their kinds and their neighbours, 31 that the broken copies need, 6 of 1.6.86's and
+1.6.87's record -- found the rules below. 98 of the 101 give clang's first error now; the other three stay recorded.
+cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.95's, over a tree that holds 1.6.75 to 1.6.95.**
+
+1. TWO VALUES SIDE BY SIDE IN A PARENTHESIS (`dr_syn_pair/3`): in a condition's, a do's while's, a call's and a group's
+   parenthesis, a parameter list and a for's third clause -- the walk counts a for's clauses now -- two literals, a name
+   and a literal, a postfix step and a value, and in C a literal and a name and two names in a condition's or a group's
+   are `expected ')'` at the second's line: `while (x 1)`, `g(1 2, 3)`, `for (;; x 1)`, `int f(int a 1);`. Two strings
+   are one; a for's postfix step before its block's `{` is `expected ')'` too.
+2. A POSTFIX STEP, A NAME AND A LITERAL, AND TWO NAMES BEFORE A STATEMENT'S END ON ONE LINE: `x++ x;`, `y -= x 2;` and
+   `x = y y;` are `expected ';' after expression`; 1.6.89's two names were on two lines alone.
+3. C++'S LITERAL BEFORE A NAME (`dr_syn_udl/2`): a user-defined literal's where the name is a suffix's on its line --
+   `_` first, or the standard library's, `1.0_km`, `1s` --, and else two values, `x = 1 z;` where the read stops later;
+   `y` is chrono's.
+4. C++'S LISTS (`dr_syn_sure_list/3`): a list's braces are surely a list's after `=`, a call's `(`, a `,` in a
+   parenthesis, `return`, `co_return`, `co_yield`, `throw`, an array's `]`, a declaration's own name, `int x{`, `S s{`,
+   and after `,` in a list; two values in them are `expected '}'`. After a `>` or another name a lambda's or a
+   function's body may stand, `-> T {`: such braces are u(H), a list with no stop in it; a GNU statement expression's
+   are a block's.
+5. A NAMESPACE'S BRACES (`dr_syn_ns_head/1`): a namespace's, an inline namespace's and a linkage block's braces are file
+   scope, `namespace n { int x = 1 2; }` `expected ';' after top level declarator`.
+6. C++'S TYPE NAMES (`dr_lex_type_name/2`, `dr_syn_has_type/1`): a class's name, not a template's parameter's, and an
+   alias's are type names, so that `T a b;` and `S s t;` are said in C++ as in C; two names side by side are a fault
+   only after a head that names a type, so that `typedef T U;` before a stop is none.
+7. A MEMBER FUNCTION'S QUALIFIER BEFORE A VALUE: `int f() const 1;` is `expected ';' at end of declaration list`.
+8. A DECLARATOR BEFORE A VALUE AT FILE SCOPE (`dr_syn_decl_fault/5`): the stopped item's declarators in order, a value
+   after one: `int (*f(void))(int) 1;` `expected function body after function declarator`; `int (*fp)(void) 1;`, `int x
+   = 1, f(void) 2;`, `int x[2] 1;`, an asm label's, C++'s `S s 1;` and `S s(1) 2;` `expected ';' after top level
+   declarator`; a group holds parameters where its first token is `)`, `...`, a specifier's word or a type's name, and
+   in C a K&R list's name, so that C++'s `S s(1)` is an object's, 1.6.92's `dr_syn_fn_body/3` asking it too. In C `int
+   f(void) const;` is the second words, and a call in an initializer before a value or a `,`, `int x = g() 1;`,
+   `initializer element is not a compile-time constant`, a builtin's call, which clang folds, the declarator's.
+
+FOUND BEFORE THE CHAIN. The driver checks of 1.6.85 to 1.6.92 over the work copy held each step of the work, and the
+probes of the forms beside the rules found six more: a for's postfix step before its block, an asm label, a GNU
+statement expression's braces in C++, `S s(1) 2;` read as a function's, a list's list inside an unsure list read as a
+block, and an unsure list's brace that the walk's `}` did not know, so that it popped every brace down to file scope
+past it, and a statement after `V<P>{ ... }` in a block lost its words. A first form of 3 left C++'s literal before any
+name unsaid; it says `x = 1 z;` again. And the C++ reader takes a name after a literal as its suffix with white space or
+a line between: `x = 1 z;` alone stops no read (the record below).
+
+THE FIXTURES. Ten checks of the driver gate, 103 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error, the forms beside them that clang takes among them: two strings and a cast in a condition, a
+literal with its suffix, a condition's declaration, a lambda after its result's type, a template's parameter beside an
+alias.
+
+THE RECORD OF NOT DONE. `THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.93 LEAVE` loses `int x = g() 1;`, the
+declarator that a group holds, `int x = 1, f(void) 2;`, `int f(void) const;` and C++'s `T a b;`, and keeps three forms
+that this step's probes found with other words: a function's declarator before a value in a namespace, two values in a
+C++ list that is not surely a list's, a lambda's body's block after `-> T {` among them, and a C++ literal before a name
+with white space between, which the reader takes for a user-defined literal. `CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO
+1.6.93 LEAVE` keeps the warnings that stay errors and the unsure lists alone: the six probes of its other forms, an
+else's statement, two values on one line, a C list's fault and a value before a `)` at file scope, give clang's words.
+
+THE VERSIONS. The module 1.6.93, the reader 247 and the lowering 257 (no change: the driver's words are no read and no
+lowering).
+
+THE NETS. 1.6.95's chain over its tree wt75, which holds 1.6.75 to 1.6.95: the flow gate GREEN (633 s), the reader GREEN
+(174, 5 s), the C++ gate GREEN (2118, 3003 s), the driver GREEN (296, 611 s), the compile gate GREEN (524, 51 s), the
+library read GREEN (24, 318 s), the ccllib gate GREEN (625, 1691 s).
+
+THE BROKEN COPIES. 67 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's ten checks: 56 caught in 1.6.95's chain and the control AO0 missing nothing; AO9, AO18, AO19, AO20, AO25, AO26,
+AO34, AO41, AO57, AO64 and AO65 not caught (AO9, AO18, AO19, AO20, AO25, AO26, AO34, AO41, AO57, AO64 and AO65 undo
+guards of the stopped read -- a user-defined literal's suffix and its chrono words (`dr_syn_udl/2`), two literals joined
+(`dr_syn_joined/2`), a sure list's head (`dr_syn_sure_list/3`), a brace's kind, an initializer's skip --, which no
+check's form tells apart; the record of Not done names them). Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).

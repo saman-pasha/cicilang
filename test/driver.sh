@@ -13,6 +13,114 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# TWO VALUES SIDE BY SIDE IN A PARENTHESIS, A POSTFIX STEP AND TWO NAMES BEFORE A STATEMENT'S END, A C++ LIST'S BRACES, A
+# NAMESPACE'S BRACES, C++'S TYPE NAMES AT A STATEMENT'S HEAD, A DECLARATOR BEFORE A VALUE AT FILE SCOPE AND A CALL IN A C
+# INITIALIZER, IN CLANG'S WORDS (1.6.93; dr_syn_pair/3, dr_syn_sure_list/3, dr_syn_ns_head/1, dr_syn_has_type/1,
+# dr_syn_decl_fault/5): each form was `syntax error: could not read this item', or other words, where clang 23 and clang++ 23
+# say what the place wanted; the forms beside them that clang takes build
+check "C: two values side by side in a parenthesis -- a condition's, a do's while's, a call's, a group's, a for's third clause, a parameter list --, on one line and on two, and the forms beside them that C takes, two strings and a cast, in clang's words (1.6.93)" "$(for nb in 'a93_1:int main(void) {\n  int x = 0, y = 0;\n  while (x 1) x++;\n  return x + y;\n}\n' 'a93_2:int main(void) {\n  int x = 0, y = 0;\n  if (x == 1 2) x++;\n  return x + y;\n}\n' 'a93_3:int main(void) {\n  int x = 0, y = 0;\n  switch (x 1) { default: break; }\n  return x + y;\n}\n' 'a93_4:int g(int, int);\nint main(void) {\n  int x = 0, y = 0;\n  y = g(1 2, 3);\n  return x + y;\n}\n' 'a93_5:int main(void) {\n  int x = 0, y = 0;\n  y = (1 2);\n  return x + y;\n}\n' 'a93_6:int main(void) {\n  int x = 0, y = 0;\n  while (x\n    1) x++;\n  return x + y;\n}\n' 'a93_7:int g(int);\nint main(void) {\n  int x = 0, y = 0;\n  y = g(1\n    2);\n  return x + y;\n}\n' 'a93_8:int main(void) {\n  int x = 0, y = 0;\n  while (x y) x++;\n  return x + y;\n}\n' 'a93_9:int main(void) {\n  int x = 0, y = 0;\n  for (;; x 1) break;\n  return x + y;\n}\n' 'a93_10:int f(int a 1);\nint main(void) { return 0; }\n' 'a93_11:int main(void) {\n  int x = 0, y = 0;\n  while (x++ y) ;\n  return x + y;\n}\n' 'a93_12:int main(void) {\n  int x = 0, y = 0;\n  do x++; while (x 1);\n  return x + y;\n}\n' 'a93_13:int main(void) {\n  int x = 0, y = 0;\n  for (x = 0; x < 3 4; x++) ;\n  return x + y;\n}\n' 'a93_14:int main(void) {\n  int x = 0, y = 0;\n  for (x = 0 1; x < 3; x++) ;\n  return x + y;\n}\n' 'a93_15:int h(const char *s) { return s[0]; }\nint main(void) {\n  int x = 0;\n  while ((int) x) x++;\n  return h(\042a\042 \042b\042) - 97 + x;\n}\n' 'a93_16:int main(void) {\n  int x = 0, y = 0;\n  return (x\n    1);\n  return x + y;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "a93_1.c:3: error: expected ')'
+a93_2.c:3: error: expected ')'
+a93_3.c:3: error: expected ')'
+a93_4.c:4: error: expected ')'
+a93_5.c:3: error: expected ')'
+a93_6.c:4: error: expected ')'
+a93_7.c:5: error: expected ')'
+a93_8.c:3: error: expected ')'
+a93_9.c:3: error: expected ')'
+a93_10.c:1: error: expected ')'
+a93_11.c:3: error: expected ')'
+a93_12.c:3: error: expected ')'
+a93_13.c:3: error: expected ';' in 'for' statement specifier
+a93_14.c:3: error: expected ';' in 'for' statement specifier
+a93_15.c: builds
+a93_16.c:4: error: expected ')'"
+check "C++: two values side by side in a parenthesis, a literal before its user-defined suffix and a condition's declaration beside them, in clang++'s words (1.6.93)" "$(for nb in 'b93_1:int main() {\n  int x = 0, y = 0;\n  if (x 1) x++;\n  return x + y;\n}\n' 'b93_2:int g(int, int);\nint main() {\n  int x = 0, y = 0;\n  y = g(1, 2 3);\n  return x + y;\n}\n' 'b93_3:int main() {\n  int x = 0, y = 0;\n  auto f = [](int a) -> int { return a; };\n  y = f(1 2);\n  return x + y;\n}\n' 'b93_4:int main() {\n  int x = 0, y = 0;\n  while (x++ 1) ;\n  return x + y;\n}\n' 'b93_5:int main() {\n  int x = 0, y = 0;\n  switch (y\n    1) { default: break; }\n  return x + y;\n}\n' 'b93_6:int main() {\n  int x = 0, y = 0;\n  y = (x 2);\n  return x + y;\n}\n' 'b93_7:constexpr long double operator\042\042_km(long double v) { return v; }\nint f(long double v) { return (int)v; }\nint main() { return f(1.0_km) - 1; }\n' 'b93_8:int main() {\n  int x = 0, y = 0;\n  if (int z = x) y = z;\n  return x + y;\n}\n' 'b93_9:int g(int, int);\nint main() {\n  int x = 0, y = 0;\n  y = g(1 x, 2) + (3\n    4);\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "b93_1.cpp:3: error: expected ')'
+b93_2.cpp:4: error: expected ')'
+b93_3.cpp:4: error: expected ')'
+b93_4.cpp:3: error: expected ')'
+b93_5.cpp:4: error: expected ')'
+b93_6.cpp:3: error: expected ')'
+b93_7.cpp: builds
+b93_8.cpp: builds
+b93_9.cpp:4: error: expected ')'"
+check "C: a postfix step and two names before a statement's end on one line, and a typedef of a typedef's name before a stop, in clang's words (1.6.93)" "$(for nb in 'c93_1:int main(void) {\n  int x = 0, y = 0;\n  x++ x;\n  return x + y;\n}\n' 'c93_2:int main(void) {\n  int x = 0, y = 0;\n  x = y y;\n  return x + y;\n}\n' 'c93_3:int main(void) {\n  int x = 0, y = 0;\n  x-- 1;\n  return x + y;\n}\n' 'c93_4:int main(void) {\n  int x = 0, y = 0;\n  y += x x;\n  return x + y;\n}\n' 'c93_5:typedef int T;\nint main(void) {\n  typedef T U;\n  U u = 1 2;\n  return u;\n}\n' 'c93_6:int main(void) {\n  int x = 0, y = 0;\n  x = y\n    y;\n  return x + y;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "c93_1.c:3: error: expected ';' after expression
+c93_2.c:3: error: expected ';' after expression
+c93_3.c:3: error: expected ';' after expression
+c93_4.c:3: error: expected ';' after expression
+c93_5.c:4: error: expected ';' at end of declaration
+c93_6.c:3: error: expected ';' after expression"
+check "C++: a postfix step, two names, and a literal and a name that is no suffix's, before a statement's end on one line, in clang++'s words (1.6.93)" "$(for nb in 'd93_1:int main() {\n  int x = 0, y = 0;\n  x++ x;\n  return x + y;\n}\n' 'd93_2:int main() {\n  int x = 0, y = 0;\n  x = y y;\n  return x + y;\n}\n' 'd93_3:int main() {\n  int x = 0, y = 0;\n  y -= x 2;\n  return x + y;\n}\n' 'd93_4:int main() {\n  int x = 0, z = 0;\n  x = 1 z;\n  z = (2\n    3);\n  return x;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "d93_1.cpp:3: error: expected ';' after expression
+d93_2.cpp:3: error: expected ';' after expression
+d93_3.cpp:3: error: expected ';' after expression
+d93_4.cpp:3: error: expected ';' after expression"
+check "C++: two values side by side in a list whose braces are surely a list's -- after =, a call's (, return, an array's ], a declaration's name -- and a lambda's body after its result's type, in clang++'s words (1.6.93)" "$(for nb in 'e93_1:int main() {\n  int a[2] = {1\n    2};\n  return 0;\n}\n' 'e93_2:struct S { int a, b; };\nint main() {\n  S s{1 2};\n  return 0;\n}\n' 'e93_3:struct S { int a, b; };\nvoid f(S);\nint main() {\n  f({1 2});\n  return 0;\n}\n' 'e93_4:struct S { int a, b; };\nS f() {\n  return {1 2};\n}\nint main() { return 0; }\n' 'e93_5:int main() {\n  int a[2]{1 2};\n  return 0;\n}\n' 'e93_6:int main() {\n  int x{1 2};\n  return 0;\n}\n' 'e93_7:int main() {\n  auto f = [](int a) -> int { int x = 1 2; return x; };\n  return 0;\n}\n' 'e93_8:int main() {\n  auto f = [](int a) -> int { int x = a; return x; };\n  int b[2] = {1, 2};\n  return f(b[0]) - 1;\n}\n' 'e93_9:struct S { int a, b; };\nint main() {\n  S s = {1, 2};\n  S t{3, 4};\n  return s.a + t.b - 5;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "e93_1.cpp:3: error: expected '}'
+e93_2.cpp:3: error: expected '}'
+e93_3.cpp:4: error: expected '}'
+e93_4.cpp:3: error: expected '}'
+e93_5.cpp:2: error: expected '}'
+e93_6.cpp:2: error: expected '}'
+e93_7.cpp:2: error: expected ';' at end of declaration
+e93_8.cpp: builds
+e93_9.cpp: builds"
+check "C++: a namespace's and a linkage block's braces as file scope, a typedef's, a class's and an alias's name and two names after it, and a member function's qualifier before a value, in clang++'s words (1.6.93)" "$(for nb in 'f93_1:namespace n { int x = 1 2; }\nint main() { return 0; }\n' 'f93_2:typedef int T;\nnamespace n { T a b; }\nint main() { return 0; }\n' 'f93_3:extern \042C\042 { int x = 1 2; }\nint main() { return 0; }\n' 'f93_4:typedef int T;\nT a b;\nint main() { return 0; }\n' 'f93_5:typedef int T;\nint main() {\n  T a b;\n  return 0;\n}\n' 'f93_6:struct S { int a; };\nint main() {\n  S s t;\n  return 0;\n}\n' 'f93_7:class C { public: int a; };\nint main() {\n  C c d;\n  return 0;\n}\n' 'f93_8:using U = int;\nint main() {\n  U a b;\n  return 0;\n}\n' 'f93_9:struct S { int a b; };\nint main() { return 0; }\n' 'f93_10:struct S { int f() const 1; };\nint main() { return 0; }\n' 'f93_11:namespace n {\n  int x = 1;\n}\nnamespace m { int y = 1 2; }\nint main() { return 0; }\n' 'f93_12:template <class T> int f(T v) { T x = v; return (int)x; }\nusing U = int;\nint main() { U u = 0; return f(u); }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "f93_1.cpp:1: error: expected ';' after top level declarator
+f93_2.cpp:2: error: expected ';' after top level declarator
+f93_3.cpp:1: error: expected ';' after top level declarator
+f93_4.cpp:2: error: expected ';' after top level declarator
+f93_5.cpp:3: error: expected ';' at end of declaration
+f93_6.cpp:3: error: expected ';' at end of declaration
+f93_7.cpp:3: error: expected ';' at end of declaration
+f93_8.cpp:3: error: expected ';' at end of declaration
+f93_9.cpp:1: error: expected ';' at end of declaration list
+f93_10.cpp:1: error: expected ';' at end of declaration list
+f93_11.cpp:4: error: expected ';' after top level declarator
+f93_12.cpp: builds"
+check "C: a declarator before a value at file scope -- a function's that a group holds, one after a comma, a pointer's to a function, an array's, a pointer's, a struct's --, a qualifier after a function's declarator, and a call in an initializer, a builtin's among them, in clang's words (1.6.93)" "$(for nb in 'g93_1:int (*f(void))(int) 1;\nint main(void) { return 0; }\n' 'g93_2:int x = 1, f(void) 2;\nint main(void) { return 0; }\n' 'g93_3:int f(void) const;\nint main(void) { return 0; }\n' 'g93_4:int (*fp)(void) 1;\nint main(void) { return 0; }\n' 'g93_5:int a, f(int) 2;\nint main(void) { return 0; }\n' 'g93_6:int *f(void) volatile;\nint main(void) { return 0; }\n' 'g93_7:typedef int T;\nT f(void) const;\nint main(void) { return 0; }\n' 'g93_8:int x[2] 1;\nint main(void) { return 0; }\n' 'g93_9:int *p 1;\nint main(void) { return 0; }\n' 'g93_10:struct S { int a; };\nstruct S s 1;\nint main(void) { return 0; }\n' 'g93_11:int g(void);\nint x = g() 1;\nint main(void) { return 0; }\n' 'g93_12:int x = __builtin_ctz(8u) 1;\nint main(void) { return 0; }\n' 'g93_13:int g(void);\nint x = g(), y 2;\nint main(void) { return 0; }\n' 'g93_14:int (*f(void))(int)\n  x;\nint main(void) { return 0; }\n' 'g93_16:int f(int a 1),\n  g(void) 2;\nint main(void) { return 0; }\n' 'g93_17:int x = (1, 2), f(void) 3;\nint main(void) { return 0; }\n' 'g93_15:int f(void) __attribute__((unused));\nint (*fp)(void) = 0;\nint a[2] = {1, 2}, *q = a;\nint main(void) { return fp == 0 && q[1] == 2 ? 0 : 1; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "g93_1.c:1: error: expected function body after function declarator
+g93_2.c:1: error: expected ';' after top level declarator
+g93_3.c:1: error: expected ';' after top level declarator
+g93_4.c:1: error: expected ';' after top level declarator
+g93_5.c:1: error: expected ';' after top level declarator
+g93_6.c:1: error: expected ';' after top level declarator
+g93_7.c:2: error: expected ';' after top level declarator
+g93_8.c:1: error: expected ';' after top level declarator
+g93_9.c:1: error: expected ';' after top level declarator
+g93_10.c:2: error: expected ';' after top level declarator
+g93_11.c:2: error: initializer element is not a compile-time constant
+g93_12.c:1: error: expected ';' after top level declarator
+g93_13.c:2: error: initializer element is not a compile-time constant
+g93_14.c:2: error: expected function body after function declarator
+g93_16.c:1: error: expected ')'
+g93_17.c:1: error: expected ';' after top level declarator
+g93_15.c: builds"
+check "C++: a declarator before a value at file scope, an object's direct initializer and a call in an initializer among them, in clang++'s words (1.6.93)" "$(for nb in 'h93_1:struct S { int a; };\nS s 1;\nint main() { return 0; }\n' 'h93_2:int g();\nint x = g() 1;\nint main() { return 0; }\n' 'h93_3:struct S { S(int); };\nS s(1) 2;\nint main() { return 0; }\n' 'h93_4:int (*f())(int) 1;\nint main() { return 0; }\n' 'h93_5:int x[2] 1;\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "h93_1.cpp:2: error: expected ';' after top level declarator
+h93_2.cpp:2: error: expected ';' after top level declarator
+h93_3.cpp:2: error: expected ';' after top level declarator
+h93_4.cpp:1: error: expected function body after function declarator
+h93_5.cpp:1: error: expected ';' after top level declarator"
+check "C: the forms beside them -- a for's third clause on a later line, a postfix step before a for's block, a literal and a name in a call, two strings and a group, a for's body before a stop, a declarator on two lines, a K&R list, an asm label, a typedef's cast before a stop, two strings in a list -- in clang's words (1.6.93)" "$(for nb in 'i93_1:int main(void) {\n  int x = 0, y = 0;\n  for (;\n    ;\n    x 1) break;\n  return x + y;\n}\n' 'i93_2:int main(void) {\n  int x = 0, y = 0;\n  for (x = 0; x < 3; x++ {\n    y++;\n  }\n  return x + y;\n}\n' 'i93_3:int g(int);\nint main(void) {\n  int x = 0, y = 0;\n  y = g(2 x);\n  return x + y;\n}\n' 'i93_4:int h(const char *s);\nint main(void) {\n  int x = 0, y = 0;\n  y = h(\042a\042\n    \042b\042) + (1\n    2);\n  return x + y;\n}\n' 'i93_5:int main(void) {\n  int x = 0, y = 0;\n  for (;;) x = y y;\n  return x + y;\n}\n' 'i93_6:int (*fp)(void)\n  1;\nint main(void) { return 0; }\n' 'i93_7:int x = 1\n  2, f(void)\n  3;\nint main(void) { return 0; }\n' 'i93_8:int f(a) 1;\nint main(void) { return 0; }\n' 'i93_9:int x __asm__(\042y\042) 1;\nint main(void) { return 0; }\n' 'i93_10:typedef int T;\nint main(void) {\n  T x = 0;\n  int y = (T) x;\n  y = (x\n    1);\n  return y;\n}\n' 'i93_11:int main(void) {\n  int x = 0, y = 0;\n  for (x = 0; x < 3; x++) y++;\n  y = (x\n    1);\n  return y;\n}\n' 'i93_12:const char *a[] = {\042a\042\n  \042b\042, \042c\042 1};\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "i93_1.c:5: error: expected ')'
+i93_2.c:3: error: expected ')'
+i93_3.c:4: error: expected ')'
+i93_4.c:6: error: expected ')'
+i93_5.c:3: error: expected ';' after expression
+i93_6.c:1: error: expected ';' after top level declarator
+i93_7.c:1: error: expected ';' after top level declarator
+i93_8.c:1: error: expected function body after function declarator
+i93_9.c:1: error: expected ';' after top level declarator
+i93_10.c:6: error: expected ')'
+i93_11.c:5: error: expected ')'
+i93_12.c:2: error: expected '}'"
+check "C++: the forms beside them -- a user-defined literal in a list, in a declaration and in a call before a stop, a list after a call's comma, a GNU statement expression, an inline namespace, a final class's members, a namespace left open, a template's parameter's name as an object's, an unsure list's lists and a statement after one, a standard suffix's literal, a suffix's name on a later line -- in clang++'s words (1.6.93)" "$(for nb in 'j93_1:constexpr long double operator\042\042_km(long double v) { return v; }\nint main() {\n  long double a[2] = {1.0_km\n    , 2 3};\n  return 0;\n}\n' 'j93_2:struct S { int a, b; };\nvoid f(int, S);\nint main() {\n  f(1, {1 2});\n  return 0;\n}\n' 'j93_3:int main() {\n  int y = ({ int z = 1 2; z; });\n  return y;\n}\n' 'j93_4:inline namespace v { int x = 1 2; }\nint main() { return 0; }\n' 'j93_5:class C final {\n  int a b;\n};\nint main() { return 0; }\n' 'j93_6:constexpr long double operator\042\042_km(long double v) { return v; }\nint main() {\n  long double x = 1.0_km;\n  int y = 1 2;\n  return 0;\n}\n' 'j93_7:namespace n {\n  int x = 1;\n' 'j93_8:constexpr long double operator\042\042_km(long double v) { return v; }\nint f(long double, int);\nint main() {\n  int y = f(1.0_km, 2 3);\n  return y;\n}\n' 'j93_9:template <class T> int f(T v) { return v; }\nint main() {\n  int T = 0;\n  T = 1 2;\n  return T;\n}\n' 'j93_10:struct P { int a, b; };\ntemplate <class T> struct V { T a, b; };\nint main() {\n  int y = 0;\n  auto v = V<P>{ {1, 2}, {y 2} };\n  return y;\n}\n' 'j93_11:unsigned long long operator\042\042s(unsigned long long v) { return v; }\nint main() {\n  unsigned long long a[2] = {1s, 2 3};\n  return 0;\n}\n' 'j93_12:int _y = 0;\nint g(int, int);\nint main() {\n  int y = g(1\n    _y, 2) + (3\n    4);\n  return y;\n}\n' 'j93_13:struct P { int a, b; };\ntemplate <class T> struct V { T a, b; };\nint main() {\n  auto v = V<P>{ {1, 2}, {3, 4} };\n  int y = 1 2;\n  return y;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x93.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "j93_1.cpp:4: error: expected '}'
+j93_2.cpp:4: error: expected '}'
+j93_3.cpp:2: error: expected ';' at end of declaration
+j93_4.cpp:1: error: expected ';' after top level declarator
+j93_5.cpp:2: error: expected ';' at end of declaration list
+j93_6.cpp:4: error: expected ';' at end of declaration
+j93_7.cpp:2: error: expected '}'
+j93_8.cpp:4: error: expected ')'
+j93_9.cpp:4: error: expected ';' after expression
+j93_10.cpp:5: error: expected '}'
+j93_11.cpp:3: error: expected '}'
+j93_12.cpp:5: error: expected ')'
+j93_13.cpp:5: error: expected ';' at end of declaration"
 # A REFERENCE MEMBER'S LIST OR CAST, A RECORD DEFINED IN A DECLARATION, A BIT COUNT IN A BOUND, A FUNCTION'S DECLARATOR BEFORE A
 # VALUE, A TYPEDEF'S NAME AT A STATEMENT'S HEAD, A COMPOUND LITERAL'S LIST AT FILE SCOPE AND AN ENUMERATOR OVER A CONST FLOATING
 # OBJECT, IN CLANG'S WORDS (1.6.92; cpp_ref_member_lists/3, cpp_decl_record_members/2, ck_runtime_term/2, dr_syn_fn_body/3,

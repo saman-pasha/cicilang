@@ -1434,6 +1434,46 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   literal's list at file scope, `struct P p = (struct P){1 2};`, `expected '}'`. Each was `syntax error: could not read
   this item` or `expected ';' after expression`. A cast's `)` before a name in an enumerator's value, `enum { E = (int)g
   };`, gets no words of the walk's: it was `missing ',' between enumerators`, where the value is no constant. (1.6.92)
+- TWO VALUES SIDE BY SIDE IN A PARENTHESIS, A POSTFIX STEP AND TWO NAMES BEFORE A STATEMENT'S END, AT A STOP, IN CLANG'S
+  WORDS (1.6.93; `dr_syn_pair/3`, `dr_syn_udl/2`): in a condition's, a do's while's, a call's, a group's parenthesis, a
+  parameter list and a for's third clause -- the walk counts a for's clauses, p(for), p(for2), p(for3) -- two literals,
+  a name and a literal, a postfix step and a value, and in C a literal and a name and two names in a condition's or a
+  group's are `expected ')'` at the second's line, `while (x 1)`, `g(1 2, 3)`, `for (;; x 1)`, `int f(int a 1);`; two
+  strings are one, as C joins them; and a for's postfix step before its block's `{` is `expected ')'` too. Before a
+  statement's end on one line, a postfix step and a value, `x++ x;`, a name and a literal, `y -= x 2;`, and two names
+  after an assignment's name, `x = y y;`, are `expected ';' after expression`. C++'s literal before a name on its line
+  is a user-defined literal's where the name is a suffix's -- `_` first, or chrono's, complex's, string's and
+  string_view's, `1.0_km`, `1s` -- and else two values, `x = 1 z;` where the read stops later: the reader takes the name
+  for the literal's suffix (Not done). Each was `syntax error: could not read this item`. (1.6.93)
+- C++'S LISTS, A NAMESPACE'S BRACES AND C++'S TYPE NAMES, AT A STOP, IN CLANG++'S WORDS (1.6.93; `dr_syn_sure_list/3`,
+  `dr_syn_ns_head/1`, `dr_syn_has_type/1`, `dr_lex_type_name/2`): a C++ list's braces are surely a list's after `=`,
+  after a call's `(` and a `,` in a parenthesis, after `return`, `co_return`, `co_yield` and `throw`, after an array's
+  `]`, after a declaration's name that its type's one token stands before, `int x{`, `S s{`, and after `,` in a list;
+  two values in them are `expected '}'` at the second's line, as C's were. After a `>` or another name a lambda's or a
+  function's body may stand, `-> T {`, and such braces are u(H), a list with no stop in it, whose brace after `{` stays
+  unsure and after `,` is surely a list's, and whose `}` the walk pops as a brace; a GNU statement expression's braces,
+  `({ ... })`, are a block's. A namespace's, an inline namespace's and a linkage block's braces are file scope,
+  `namespace n { int x = 1 2; }` `expected ';' after top level declarator`. A class's name, not a template's
+  parameter's, and an alias's are type names as a typedef's, so that C++'s `T a b;` and `S s t;` are `expected ';' after
+  top level declarator` and `expected ';' at end of declaration`, `int a b;` in a record `expected ';' at end of
+  declaration list`; two names side by side are a fault only after a head that names a type, so that a typedef of a
+  typedef's name, `typedef T U;`, is none. A member function's `const` or `volatile` before a value, `int f() const 1;`,
+  is `expected ';' at end of declaration list`. Each was `syntax error: could not read this item`, or `expected ';' at
+  end of declaration` in a namespace. (1.6.93)
+- A DECLARATOR BEFORE A VALUE AT FILE SCOPE, A QUALIFIER AFTER A C FUNCTION'S DECLARATOR AND A CALL IN A C INITIALIZER,
+  AT A STOP, IN CLANG'S WORDS (1.6.93; C17 6.7.9/4, 6.9.1/2; `dr_syn_decl_fault/5`): the stopped item's specifiers, then
+  its declarators in order -- a prefix of `*`, `(` and qualifiers, a name, its groups and the prefix's `)`, an asm label
+  --, each after the specifiers or a `,` at the outer level, an initializer passed to its `,`: a value after a
+  declarator is `expected function body after function declarator` at the value's line where the first declarator is a
+  function's, `int (*f(void))(int) 1;`, and else `expected ';' after top level declarator` at the declarator's last
+  token, `int (*fp)(void) 1;`, `int x = 1, f(void) 2;`, `int x[2] 1;`, C++'s `S s 1;` and `S s(1) 2;`; a declarator's
+  group holds parameters where its first token is `)`, `...`, a specifier's word or a type's name, and in C a K&R list's
+  name, so that C++'s `S s(1)` is an object's, as clang++ reads it, and 1.6.92's `dr_syn_fn_body/3` asks it too. In C a
+  `const` or a `volatile` after a function's declarator before `;` or `,`, `int f(void) const;`, is `expected ';' after
+  top level declarator`; an initializer that is a call of a function before a value or a `,`, `int x = g() 1;`, is
+  `initializer element is not a compile-time constant` at the call's line, and a builtin's, which clang folds, and C++'s
+  are the declarator's. A fault in a group or two values of an initializer are the walk's. Each was `syntax error: could
+  not read this item`. (1.6.93)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -19600,23 +19640,29 @@ Declarations topic of the C++ reader).
   members' lists and casts, the records defined in a declaration, a static's bound of a bit count and an enumerator over
   a const floating object (the driver's topic, the Exceptions topic, the Classes topic, the lowering's and the constant
   evaluation's).
-- THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 AND 1.6.92 LEAVE (the driver's topic, the Exceptions topic, the
+- THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.93 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` as before where the walk does not know the place -- in C a
   `while` after a `do` whose body is no block, `do x++; while (x) @`, where clang says `expected ';' after do/while
   statement`, a parameter list inside a parameter list, `int f(int (*g)(@));`, where clang says `expected parameter
   declarator`, and a statement that a name of no known kind begins, a header's typedef or a macro's; in C++ a form of
   C++'s alone before the stop -- a namespace's, a class's, a base's, a lambda's, a template's, `extern "C"`, a C99
-  designator, a C23 attribute -- and a reference's name, where clang++ names the place. The stopped read: `int x = g()
-  1;` is `syntax error: could not read this item` where clang says `initializer element is not a compile-time constant`;
-  `int (*f(void))(int) 1;`, a declarator that a group holds, `int x = 1, f(void) 2;` and `int f(void) const;` are that
-  syntax error where clang says `expected function body after function declarator` and `expected ';' after top level
-  declarator`; in C++ a typedef's name and two names after it, `T a b;`, is that syntax error too; a value after a
-  file-scope list's `}`, `(struct P){1, 2} 3;`, and a list after `&(struct P)` are said as before, where clang says
-  `expected ';' after top level declarator` and `expected '}'`; and a cast of a plain global in an enumerator's value,
-  `enum { E = (int)g };`, is that syntax error where clang says `expression is not an integer constant expression`. A
-  reference member's `c{}` and `c()`, one raw form, build where clang++ says `reference member 'c' binds to a temporary
-  object ...` and `reference to type 'const int' requires an initializer`. And a coroutine whose function's name stands
-  on a later line than its result's type is asked at the type's line, where clang++ names the name's line.
+  designator, a C23 attribute -- and a reference's name, where clang++ names the place. The stopped read: a value after
+  a file-scope list's `}`, `(struct P){1, 2} 3;`, and a list after `&(struct P)` are said as before, where clang says
+  `expected ';' after top level declarator` and `expected '}'`; a cast of a plain global in an enumerator's value, `enum
+  { E = (int)g };`, is `syntax error: could not read this item` where clang says `expression is not an integer constant
+  expression`; a function's declarator before a value in a namespace, `namespace n { int f() 1; }`, is that syntax error
+  where clang++ says `expected function body after function declarator`, and in C a literal first in a declarator's
+  parameters, `int f(1) 2;`, where clang says `expected parameter declarator`; two values in a C++ list whose braces are
+  not surely a list's -- after a `>` or a name not the declaration's own, `V<int>{1 2}`, `x = T{1 2}`, and a brace after
+  `{` in one -- and in a block of a lambda's body after `-> T {` are that syntax error where clang++ says `expected '}'`
+  and `expected ';' at end of declaration`; a header's typedef name at a statement's head is no type's to the walk; and
+  the C++ reader takes a name after a literal for its suffix with white space or a line between, the tokens holding no
+  column, so that `y = g(1 x, 2);` is `not lowered yet: undeclared('op.literal_x.1')` and `g(1` with `_y, 2)` on the
+  next line `no matching literal operator for call to 'operator_y' ...`, where clang++ says `expected ';' after
+  expression` and `expected ')'`. A reference member's `c{}` and `c()`, one raw form, build where clang++ says
+  `reference member 'c' binds to a temporary object ...` and `reference to type 'const int' requires an initializer`.
+  And a coroutine whose function's name stands on a later line than its result's type is asked at the type's line, where
+  clang++ names the name's line.
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
@@ -19633,13 +19679,12 @@ Declarations topic of the C++ reader).
   `;`; a raw literal operator's text of a hexadecimal, an octal or a binary integer is its value's decimal digits
   (1.6.88), where clang++ hands the spelling; and C's `excess elements in array initializer` stays an error, where clang
   warns.
-- CLANG'S WORDS OF A STOP, WHAT 1.6.86 AND 1.6.87 LEAVE (the driver's topic): the stop's words are those of the forms
-  that the walk knows (a statement's missing `;` and the braces since 1.6.87); another fault of the stopped item -- an
-  else's statement with no `;`, two names or a name and a literal side by side on one line, a C++ braced list's fault, a
-  value's end at file scope before a `)` (a do's `while` and a declaration's lost name since 1.6.88) -- is still `syntax
-  error: could not read this item`; C++'s braces after a name are taken for a list's, so a stop in a function's body
-  after `-> T` is not said; and clang's warnings that this compiler makes errors stay errors: an initializer-string for
-  a char array too long, `char c[2] = "abc";`, besides C's excess elements.
+- CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
+  record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
+  braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;
+  C++'s braces after a `>` or after a name not the declaration's own are an unsure list's, with no stop in them (the
+  record of the stopped read); and clang's warnings that this compiler makes errors stay errors: an initializer-string
+  for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.
