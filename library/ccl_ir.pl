@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(255).   % 255 (1.6.90): an array of no constant bound where C takes none (ck_vla_kind/3, ck_vla_bound/2), C++'s member of an incomplete class and an abstract one at its line (cpp_incomplete_members_check/2, cpp_member_line/4), a VLA's initializer in clang's words
+ccl_lowering_version(256).   % 256 (1.6.91): a coroutine's promise asked in clang++'s order (cpp_coro_members_check/2), a global array of records' items with their braces elided (cpp_dyn_elements/4), a const floating object's name in a global's initializer (ir_fp_value/2), an alignment builtin's class operand as written
+%% ccl_lowering_version(255).   % 255 (1.6.90): an array of no constant bound where C takes none (ck_vla_kind/3, ck_vla_bound/2), C++'s member of an incomplete class and an abstract one at its line (cpp_incomplete_members_check/2, cpp_member_line/4), a VLA's initializer in clang's words
 %% ccl_lowering_version(254).   % 254 (1.6.89): the bit counts over their parameter's type and folded (ccl_bit_fold/4), a generic count's operands and a record operand's words (ir_bitg_operands/3, ir_operand_aka/4), C++17's parenthesized aggregate refused, a reference member bound to a temporary refused, an elaborated name with a scope keyed
 %% ccl_lowering_version(253).   % 253 (1.6.88): GCC's nand builtins, a weak alias, a raw literal operator's and a literal operator template's calls, an override over a template-id's base
 %% ccl_lowering_version(252).   % 252 (1.6.86): an array of void and a block's array of no size (ck_void_fault_item/3, ck_decl_fault/3), an integer for a pointer before the safe part (ck_int_valued/1), a string literal by its array's type (ir_str_arr_text/2), a bit-field's address in clang's words
@@ -2539,6 +2540,8 @@ ir_fp_value(ccast(_, T, E), V) :- !, ir_fp_value(E, V0), ir_fp_cast(T, V0, V).
 ir_fp_value(neg(E), V) :- !, ir_fp_value(E, V0), ir_fp_neg(V0, V).
 ir_fp_value(pos(E), V) :- !, ir_fp_value(E, V).
 ir_fp_value(paren(E), V) :- !, ir_fp_value(E, V).
+ir_fp_value(id(N), V) :- atom(N), nb_current('$ccl_consts', L), memberchk(N-fconst(E), L), !, ir_fp_value(E, V0),   % A CONST FLOATING OBJECT'S NAME (1.6.91): its initializer's value, rounded to its type
+    ( catch(ccl_declared(N, T), _, fail), ir_fp_global(T, _) -> ir_fp_cast(T, V0, V) ; V = V0 ).
 ir_fp_value(bin(Op, A, B), V) :- memberchk(Op, ['+', '-', '*', '/']), !, ir_fp_value(A, VA), ir_fp_value(B, VB), ir_fp_op(Op, VA, VB, V0),
     ( ir_binary_fp_type(bin(Op, A, B), F), F \== double -> ir_fp_to(F, V0, V) ; V = V0 ).   % a float's operation rounds to a float, its overflow the infinity (0.132)
 ir_fp_value(E, V) :- ccl_const_eval(E, V0), ( number(V0) -> V = V0 ; V0 = big(_), ccl_w_float(V0, V) ).   % an integer past 2^60, a double rounded to nearest (0.129): `double d = (double) ((__int128) 1 << 100)'
@@ -3882,7 +3885,7 @@ ir_call(id(B), [A, C, R], V, T) :- ccl_typed_overflow(B, G, PT), !, ir_typed_fit
 %% `(x & (a - 1)) == 0', a pointer's address tested
 ir_call(id(B), [X, A], V, RT) :- memberchk(B-K, ['__builtin_align_up'-up, '__builtin_align_down'-down, '__builtin_is_aligned'-is]), !,
     ir_expr(X, XV, XT, XL), ccl_unref(XT, XT1), ( catch(ccl_resolve_type(XT1, R), _, fail) -> true ; R = XT1 ),
-    ( XL == ptr ; ccl_is_integer(R) -> true ; ir_type_aka(XT1, XS), ir_fail(align_operand(XS)) ),   % clang's words of an operand of no integer and no pointer, and of a constant alignment of no power of 2
+    ( XL == ptr ; ccl_is_integer(R) -> true ; ir_operand_aka(X, XT1, keep, XS), ir_fail(align_operand(XS)) ),   % clang's words of an operand of no integer and no pointer, and of a constant alignment of no power of 2
     ( catch(ccl_const_eval(A, AK), _, fail) -> ( AK < 1 -> ir_fail(align_min_one) ; AK /\ (AK - 1) =\= 0 -> ir_fail(alloca_align_pow2) ; true ) ; true ),
     ( XL == ptr -> IL = i64, MT = base([], [unsigned, long]) ; IL = XL, MT = R ),
     ir_expr(A, AV0, AT, AL), ir_convert(AV0, AT, AL, MT, IL, AV), ir_fresh(M), ir_ins([M, ' = sub ', IL, ' ', AV, ', 1']),

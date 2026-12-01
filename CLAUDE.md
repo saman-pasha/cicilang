@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.90 the versions are: the module 1.6.90 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 246 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 255 (`ccl_lowering_version/1`,
+At 1.6.91 the versions are: the module 1.6.91 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 246 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 256 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -682,7 +682,12 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             place in an argument, the library's own storage -- and the handles that closedir, pclose,
                             dlclose and freelocale consume, and gnuspell.c, GCC's __thread and transparent unions
                             (1.6.83); gnusync.c, GCC's __sync builtins, clang's __builtin_assume, GCC's #pragma weak,
-                            and C23's fixed enum type, attributes and GNU's __typeof_unqual__ under -std=c17 (1.6.84)
+                            and C23's fixed enum type, attributes and GNU's __typeof_unqual__ under -std=c17 (1.6.84);
+                            syncnand.c, GCC's nand builtins, and weakalias.c, GCC's weak pragmas and their aliases
+                            (1.6.88); bitcounts.c, the bit counts over their parameter's type, at run time and in a
+                            constant (1.6.89); memberkept.c over memberkept.h, the members that the rules of a member's
+                            faults keep (1.6.90); constfloats.c, globals whose initializers name const floating objects
+                            (1.6.91)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1081,7 +1086,11 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             constkept.cpp, the const overloads that a typedef's const object and a const member choose,
                             caserangescpp.cpp, GNU's case ranges whose bounds the desugaring folds, and narrowfolds.cpp,
                             braced casts of a scalar type in constant expressions (1.6.83); nsconsts.cpp, a namespace's
-                            constants in case labels, case ranges and enumerators (1.6.84)
+                            constants in case labels, case ranges and enumerators (1.6.84); literalops.cpp, a raw
+                            literal operator and a numeric literal operator template (1.6.88); elabscoped.cpp,
+                            elaborated names with a scope where the bare names stand (1.6.89); memberkept.cpp, the
+                            members that the rules of a member's faults keep in C++ (1.6.90); elidedglobals.cpp, global
+                            arrays of records whose items' braces are elided (1.6.91)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

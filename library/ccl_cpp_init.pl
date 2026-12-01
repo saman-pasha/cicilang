@@ -176,10 +176,28 @@ cpp_dyn_record_value(_, X, X).
 cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
     atom(N), Sto \== extern, I = init(_), \+ ( B = base(Q, _), memberchk(thread_local, Q) ), I0 = init(Raw), Raw \== [],
     cpp_in_class_if(Ctx, ( ccl_resolve_type(T, arr(Bd, ET)), ( cpp_dyn_scalar_type(ET) -> K = scalar ; cpp_dyn_record_type(ET) -> K = record ) )),
-    cpp_runtime_init(I), forall(member(It, Raw), ( compound(It), It = item([], X), \+ ( K == scalar, compound(X), X = init(_) ) )), length(Raw, Cnt),
+    cpp_runtime_init(I), forall(member(It, Raw), ( compound(It), It = item([], X), \+ ( K == scalar, compound(X), X = init(_) ) )),
+    cpp_in_class_if(Ctx, cpp_dyn_elements(K, ET, Raw, Es)), length(Es, Cnt),   % the items' elements, their braces elided (1.6.91)
     ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
-    findall(S, ( nth0(Ix, Raw, item([], X0)), ( K == record -> cpp_dyn_record_value(ET, X0, E) ; cpp_unbrace(X0, E) ),
+    findall(S, ( nth0(Ix, Es, E),
                  S0 = expr(L, assign('=', index(id(N), int(Ix)), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
+%% THE ITEMS' ELEMENTS, EACH A VALUE OF THE ELEMENT'S TYPE ([dcl.init.aggr]/16; 1.6.91): a scalar's item unbraced; for a record, a
+%% braced item or a value of the record is one element, and a run of scalar items fills one element's members in order -- a
+%% record whose members are scalars, a union's first --, its braces elided: `P t[2] = { { gv }, gv };' was `t[1] = gv', refused
+%% `no viable overloaded '='', and `Q t[2] = { gv, 2, gv, 4 };' kept the constant road, its items past the bound. A record of
+%% another record or of an array elides nothing (its items one to an element, as before)
+cpp_dyn_elements(scalar, _, Raw, Es) :- !, findall(E, ( member(item([], X0), Raw), cpp_unbrace(X0, E) ), Es).
+cpp_dyn_elements(record, ET, Raw, Es) :- ( cpp_dyn_record_width(ET, W) -> true ; W = 0 ), cpp_dyn_elide(Raw, ET, W, Es).
+cpp_dyn_elide([], _, _, []) :- !.
+cpp_dyn_elide([item([], X)|Is], ET, W, [E|Es]) :- W > 0, \+ ( compound(X), X = init(_) ), cpp_dyn_scalar_item(X), !,
+    cpp_dyn_take(W, [item([], X)|Is], Run, Rest), cpp_dyn_record_value(ET, init(Run), E), cpp_dyn_elide(Rest, ET, W, Es).
+cpp_dyn_elide([item([], X)|Is], ET, W, [E|Es]) :- cpp_dyn_record_value(ET, X, E), cpp_dyn_elide(Is, ET, W, Es).
+cpp_dyn_take(0, Is, [], Is) :- !.
+cpp_dyn_take(_, [], [], []) :- !.
+cpp_dyn_take(K, [I|Is], [I|Run], Rest) :- K1 is K - 1, cpp_dyn_take(K1, Is, Run, Rest).
+cpp_dyn_scalar_item(X) :- catch(( ccl_type_of(X, T), T \== unknown, cpp_dyn_scalar_type(T) ), _, fail).
+cpp_dyn_record_width(ET, 1) :- catch(ccl_resolve_type(ET, base(_, [union(_, _)])), _, fail), !.
+cpp_dyn_record_width(ET, W) :- catch(ccl_members_of(ET, Ms), _, fail), Ms \== [], forall(member(member(MT, _, _), Ms), cpp_dyn_scalar_type(MT)), length(Ms, W).
 cpp_in_class_if(none, G) :- !, call(G).
 cpp_in_class_if(C, G) :- cpp_in_class(C, G).
 cpp_dyn_scalar_type(T) :- cpp_braced_scalar_type(T), ccl_resolve_type(T, R), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = fn(_, _, _).

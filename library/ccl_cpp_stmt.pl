@@ -419,10 +419,27 @@ cpp_binding_vt(_, VT, VT).
 cpp_coro_ret(return(L, E), coro_ret(L, E)) :- !.
 cpp_coro_ret(block(Ss0), block(Ss)) :- append(Front, [Last0], Ss0), cpp_coro_ret(Last0, Last), !, append(Front, [Last], Ss).
 cpp_promise_class(C) :- ccl_declared('$promise', T), cpp_class_of_type(T, C).
+%% A COROUTINE'S PROMISE IS ASKED FOR ITS MEMBERS IN CLANG++'S ORDER (1.6.91; [dcl.fct.def.coroutine]/5-/9), before the skeleton
+%% calls them: initial_suspend, final_suspend, the first co_return's return_void or return_value, unhandled_exception and
+%% get_return_object, each at the function's line but the co_return's at its own; a missing unhandled_exception is clang++'s
+%% `'promise_type' is required to declare the member 'unhandled_exception()''. They were named in the skeleton's order by the
+%% lowering's `no member named', get_return_object first. A library's promise is not asked
+cpp_coro_members_check(PT, Ss) :- catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), \+ cpp_lib_class(C), !,
+    ( nb_current('$cpp_item_line', FL), integer(FL) -> true ; FL = 0 ),
+    (   cpp_coro_member_missing(C, Ss, FL, M, ML, K)
+    ->  ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ),
+        ( K == required -> atomic_list_concat(Ps, '::', A), last(Ps, P), cpp_refuse(ML, coro_required_member(P, M)) ; cpp_refuse(ML, member_ref_none(M, A)) )
+    ;   true ).
+cpp_coro_members_check(_, _).
+cpp_coro_member_missing(C, _, FL, M, FL, named) :- member(M, [initial_suspend, final_suspend]), \+ cpp_has_member(C, M), !.
+cpp_coro_member_missing(C, Ss, _, M, RL, named) :- cpp_first_co_return(Ss, RL, E), ( E == none -> M = return_void ; M = return_value ), \+ cpp_has_member(C, M), !.
+cpp_coro_member_missing(C, _, FL, unhandled_exception, FL, required) :- \+ cpp_has_member(C, unhandled_exception), !.
+cpp_coro_member_missing(C, _, FL, get_return_object, FL, named) :- \+ cpp_has_member(C, get_return_object), !.
+cpp_first_co_return(T, L, E) :- compound(T), ( T = co_return(L, E) -> true ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(X, As), cpp_first_co_return(X, L, E) ), !.
 %% the body is a coroutine's when it holds one of the three forms outside a lambda
 cpp_has_coro(T) :- compound(T), \+ T = lambda(_, _, _, _), ( ( T = co_return(_, _) ; T = co_await(_) ; T = co_yield(_) ) -> true ; T =.. [_|As], member(A, As), cpp_has_coro(A) ), !.
 cpp_coro_skeleton(_, _, Body, Body) :- \+ cpp_has_coro(Body), !.
-cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- ( cpp_promise_type(Ret, Params, PT) -> true ; cpp_refuse(0, coroutine_result(Ret)) ),
+cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- ( cpp_promise_type(Ret, Params, PT) -> true ; cpp_refuse(0, coroutine_result(Ret)) ), cpp_coro_members_check(PT, Ss),
     ( Ss = [S1|_], arg(1, S1, L), integer(L) -> true ; L = 0 ), P = id('$promise'), append(Ss, [coro_falloff(L)], Ss2),
     cpp_promise_init(PT, Params, Init), cpp_coro_guard(L, P, block(Ss2), Guarded),
     findall(A, ( member(Pm, Params), cpp_coro_param_arg(Pm, A) ), AllocArgs),

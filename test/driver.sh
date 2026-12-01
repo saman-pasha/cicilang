@@ -13,6 +13,130 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A LEXICAL STOP AND A STOPPED READ IN CLANG'S WORDS -- A CHARACTER THAT BEGINS NO TOKEN, A LITERAL LEFT OPEN, TWO VALUES OR TWO NAMES SIDE BY
+# SIDE, A GROUP'S ) BEFORE A VALUE, A LITERAL BEFORE = IN A SUBSCRIPT, asm UNDER -std=c17 -- A COROUTINE'S PROMISE ASKED IN
+# CLANG++'S ORDER AND AN ALIGNMENT BUILTIN'S CLASS OPERAND AS WRITTEN (1.6.91; dr_lex_stop_words/3, dr_syn_next_statement/3,
+# dr_syn_paren_kind/2, cpp_coro_members_check/2, ir_operand_aka/4): each was `lexical error', `syntax error: could not read this
+# item', the promise's members named in the skeleton's order, or the class's bare name. The lexical stop's places: a declaration's
+# after a typedef's name, an attribute, a tag, `*', `,', a cast and a record's closed body; a parameter list's; a block's
+# statements after a condition, `do', `case', `default', `break', `continue' and `goto'; C23's; and C++'s, in clang++'s words
+check "C: a character that begins no token and a literal left open, at file scope and in a block, in parentheses, a subscript, a braced list, a record and an enumeration, in clang's words of the place (1.6.91)" "$(for nb in 'a91_1:int @x;\nint main(void) { return 0; }\n' 'a91_2:int x = @1;\nint main(void) { return 0; }\n' 'a91_3:int x = 1 @ 2;\nint main(void) { return 0; }\n' 'a91_4:int f(@);\nint main(void) { return 0; }\n' 'a91_5:int f(int @);\nint main(void) { return 0; }\n' 'a91_6:int x[2 @];\nint main(void) { return 0; }\n' 'a91_7:int x[3] = { 1 @ };\nint main(void) { return 0; }\n' 'a91_8:struct S { int a @; };\nint main(void) { return 0; }\n' 'a91_9:struct S { int @a; };\nint main(void) { return 0; }\n' 'a91_10:enum E { A @ };\nint main(void) { return 0; }\n' 'a91_11:char *s = "abc;\nint main(void) { return 0; }\n' 'a91_12:int x = `1;\nint main(void) { return 0; }\n' 'a91_13:int g(int);\nint main(void) {\n  int y = 0;\n  int x = 1 @ 2;\n  return y;\n}\n' 'a91_14:int g(int);\nint main(void) {\n  int y = 0;\n  y = 1 @ 2;\n  return y;\n}\n' 'a91_15:int g(int);\nint main(void) {\n  int y = 0;\n  return 1 @;\n  return y;\n}\n' 'a91_16:int g(int);\nint main(void) {\n  int y = 0;\n  g(1 @);\n  return y;\n}\n' 'a91_17:int g(int);\nint main(void) {\n  int y = 0;\n  @;\n  return y;\n}\n' 'a91_18:#define N 3\n@\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "a91_1.c:1: error: expected identifier or '('
+a91_2.c:1: error: expected expression
+a91_3.c:1: error: expected ';' after top level declarator
+a91_4.c:1: error: expected parameter declarator
+a91_5.c:1: error: expected ')'
+a91_6.c:1: error: expected ']'
+a91_7.c:1: error: expected '}'
+a91_8.c:1: error: expected ';' at end of declaration list
+a91_9.c:1: error: expected member name or ';' after declaration specifiers
+a91_10.c:1: error: expected '= constant-expression' or end of enumerator definition
+a91_11.c:1: error: expected expression
+a91_12.c:1: error: expected expression
+a91_13.c:4: error: expected ';' at end of declaration
+a91_14.c:4: error: expected ';' after expression
+a91_15.c:4: error: expected ';' after return statement
+a91_16.c:4: error: expected ')'
+a91_17.c:4: error: expected expression
+a91_18.c:2: error: expected identifier or '('"
+check "C: two values side by side, a group's ) before a value, a literal before = in a subscript and two names side by side in a declaration, in clang's words, and the forms beside them that clang takes (1.6.91)" "$(for nb in 'b91_1:int x = 1 2;\nint main(void) { return 0; }\n' 'b91_2:int x = sizeof(int) 1;\nint main(void) { return 0; }\n' 'b91_3:int x = (1) 2;\nint main(void) { return 0; }\n' 'b91_4:char *s = "a" 1;\nint main(void) { return 0; }\n' 'b91_5:char *s = "a" "b";\nint main(void) { return 0; }\n' 'b91_6:int g(int);\nint main(void) {\n  int y = 0;\n  int a[3];\n  a[0 = 1;\n  return y;\n}\n' 'b91_7:int g(int);\nint main(void) {\n  int y = 0;\n  y = 1 2;\n  return y;\n}\n' 'b91_8:int x y;\nint main(void) { return 0; }\n' 'b91_9:int *p q;\nint main(void) { return 0; }\n' 'b91_10:int x, y z;\nint main(void) { return 0; }\n' 'b91_11:int g(int);\nint main(void) {\n  int y = 0;\n  int x z;\n  return y;\n}\n' 'b91_12:struct S { int a; };\nint g(int);\nint main(void) {\n  int y = 0;\n  struct S s t;\n  return y;\n}\n' 'b91_13:int x __attribute__((unused)) = 1;\nint main(void) { return 0; }\n' 'b91_14:struct S { int a; };\nstruct S s;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "b91_1.c:1: error: expected ';' after top level declarator
+b91_2.c:1: error: expected ';' after top level declarator
+b91_3.c:1: error: expected ';' after top level declarator
+b91_4.c:1: error: expected ';' after top level declarator
+b91_5.c: builds
+b91_6.c:5: error: expression is not assignable
+b91_7.c:4: error: expected ';' after expression
+b91_8.c:1: error: expected ';' after top level declarator
+b91_9.c:1: error: expected ';' after top level declarator
+b91_10.c:1: error: expected ';' after top level declarator
+b91_11.c:4: error: expected ';' at end of declaration
+b91_12.c:5: error: expected ';' at end of declaration
+b91_13.c: builds
+b91_14.c: builds"
+check "C17: asm after a declarator, a name of the program's under -std=c17, in clang's words, and __asm__ beside it (1.6.91)" "$(for nb in 'c91_1:int x asm("y") = 5;\nint main(void) { return 0; }\n' 'c91_2:int x __asm__("y") = 5;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -std=c17 -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "c91_1.c:1: error: expected ';' after top level declarator
+c91_2.c: builds"
+check "GNU C17: asm after a declarator, a keyword under -std=gnu17, as clang takes it (1.6.91)" "$(for nb in 'd91_1:int x asm("y") = 5;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -std=gnu17 -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "d91_1.c: builds"
+check "C++20: a coroutine's promise asked for its members in clang++'s order and at its lines, the suspends, return_void and return_value, unhandled_exception and get_return_object (1.6.91)" "$(for nb in 'e91_1:#include <coroutine>\nstruct Task { struct promise_type {  }; };\nTask count() { co_return; }\nint main() { return 0; }\n' 'e91_2:#include <coroutine>\nstruct Task { struct promise_type { Task get_return_object() { return {}; } std::suspend_never initial_suspend() { return {}; }  }; };\nTask count() { co_return; }\nint main() { return 0; }\n' 'e91_3:#include <coroutine>\nstruct Task { struct promise_type { std::suspend_never initial_suspend() { return {}; } std::suspend_never final_suspend() noexcept { return {}; }  }; };\nTask count() { co_return; }\nint main() { return 0; }\n' 'e91_4:#include <coroutine>\nstruct Task { struct promise_type { Task get_return_object() { return {}; } std::suspend_never initial_suspend() { return {}; } std::suspend_never final_suspend() noexcept { return {}; } void return_void() {}  }; };\nTask count() { co_return; }\nint main() { return 0; }\n' 'e91_5:#include <coroutine>\nstruct Task { struct promise_type { std::suspend_never initial_suspend() { return {}; } std::suspend_never final_suspend() noexcept { return {}; } void return_void() {} void unhandled_exception() {}  }; };\nTask count() { co_return; }\nint main() { return 0; }\n' 'e91_6:#include <coroutine>\nstruct Task { struct promise_type { Task get_return_object() { return {}; } std::suspend_never initial_suspend() { return {}; } std::suspend_never final_suspend() noexcept { return {}; } void unhandled_exception() {}  }; };\nTask count(int n) {\n  int x = n;\n  co_return x;\n}\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -std=c++20 -c $n.cpp -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "e91_1.cpp:3: error: no member named 'initial_suspend' in 'Task::promise_type'
+e91_2.cpp:3: error: no member named 'final_suspend' in 'Task::promise_type'
+e91_3.cpp:3: error: no member named 'return_void' in 'Task::promise_type'
+e91_4.cpp:3: error: 'promise_type' is required to declare the member 'unhandled_exception()'
+e91_5.cpp:3: error: no member named 'get_return_object' in 'Task::promise_type'
+e91_6.cpp:5: error: no member named 'return_value' in 'Task::promise_type'"
+check "C++: an alignment builtin's operand of a class, its name as written, struct S or S, in clang++'s words (1.6.91)" "$(for nb in 'f91_1:struct S { int a; };\nint main() {\n  struct S s = {1};\n  return __builtin_is_aligned(s, 4);\n}\n' 'f91_2:struct S { int a; };\nint main() {\n  S s = {1};\n  return __builtin_is_aligned(s, 4);\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "f91_1.cpp:4: error: operand of type 'struct S' where arithmetic or pointer type is required
+f91_2.cpp:4: error: operand of type 'S' where arithmetic or pointer type is required"
+check "C: a lexical stop at a declaration's places -- after a typedef's name, an attribute, a tag, a star, a comma, a cast and a record's closed body, in a parameter list after (*name), and after a function's declarator -- in clang's words (1.6.91)" "$(for nb in 'g91_1:typedef int T;\nT @x;\nint main(void) { return 0; }\n' 'g91_2:__attribute__((unused)) int @x;\nint main(void) { return 0; }\n' 'g91_3:struct S { int a; } @;\nint main(void) { return 0; }\n' 'g91_4:int x = (int)@;\nint main(void) { return 0; }\n' 'g91_5:struct S { int a; };\nstruct S @s;\nint main(void) { return 0; }\n' 'g91_6:int (*@fp)(void);\nint main(void) { return 0; }\n' 'g91_7:typedef struct { int a; } P;\nP @p;\nint main(void) { return 0; }\n' 'g91_8:int f(int a) {\n  return a;\n}\nint x = f(@);\nint main(void) { return 0; }\n' 'g91_9:int a, @b;\nint main(void) { return 0; }\n' 'g91_10:union U { int a; } @;\nint main(void) { return 0; }\n' 'g91_11:enum E { A } @;\nint main(void) { return 0; }\n' 'g91_12:int x = sizeof(int) @;\nint main(void) { return 0; }\n' 'g91_13:struct S { int a; } s, @t;\nint main(void) { return 0; }\n' 'g91_14:typedef int T;\nT a, @b;\nint main(void) { return 0; }\n' 'g91_15:_Alignas(8) int @x;\nint main(void) { return 0; }\n' 'g91_16:int x = (unsigned long)@;\nint main(void) { return 0; }\n' 'g91_17:int f(void) @;\nint main(void) { return 0; }\n' 'g91_18:int (*fp)(@);\nint main(void) { return 0; }\n' 'g91_19:int *f(@);\nint main(void) { return 0; }\n' 'g91_20:static int f(int a) @\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "g91_1.c:2: error: expected identifier or '('
+g91_2.c:1: error: expected identifier or '('
+g91_3.c:1: error: expected ';' after struct
+g91_4.c:1: error: expected expression
+g91_5.c:2: error: expected identifier or '('
+g91_6.c:1: error: expected identifier or '('
+g91_7.c:2: error: expected identifier or '('
+g91_8.c:4: error: expected expression
+g91_9.c:1: error: expected identifier or '('
+g91_10.c:1: error: expected ';' after union
+g91_11.c:1: error: expected ';' after enum
+g91_12.c:1: error: expected ';' after top level declarator
+g91_13.c:1: error: expected identifier or '('
+g91_14.c:2: error: expected identifier or '('
+g91_15.c:1: error: expected identifier or '('
+g91_16.c:1: error: expected expression
+g91_17.c:1: error: expected function body after function declarator
+g91_18.c:1: error: expected parameter declarator
+g91_19.c:1: error: expected parameter declarator
+g91_20.c:1: error: expected function body after function declarator"
+check "C: a lexical stop in a block's, a record's and an enumeration's declarations -- a typedef's name, a comma, a bit-field's width, an empty enumerator, a member after a star and a comma, a record's closed body in a record, a parameter list in a block and in a record, a typedef of a pointer to a function -- in clang's words (1.6.91)" "$(for nb in 'h91_1:int main(void) {\n  typedef int T;\n  T @x;\n  return 0;\n}\n' 'h91_2:int main(void) {\n  int a = 1, @b = 2;\n  return a;\n}\n' 'h91_3:struct S { int a : @; };\nint main(void) { return 0; }\n' 'h91_4:enum E { @ };\nint main(void) { return 0; }\n' 'h91_5:enum E { A, @ };\nint main(void) { return 0; }\n' 'h91_6:struct S { int *@p; };\nint main(void) { return 0; }\n' 'h91_7:struct S { int a, @b; };\nint main(void) { return 0; }\n' 'h91_8:struct S { struct T { int a; } @; };\nint main(void) { return 0; }\n' 'h91_9:int main(void) {\n  int f(@);\n  return 0;\n}\n' 'h91_10:int main(void) {\n  int (*fp)(@);\n  return 0;\n}\n' 'h91_11:struct S { int (*fp)(@); };\nint main(void) { return 0; }\n' 'h91_12:typedef int (*F)(void);\nF @fp;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "h91_1.c:3: error: expected identifier or '('
+h91_2.c:2: error: expected identifier or '('
+h91_3.c:1: error: expected expression
+h91_4.c:1: error: expected identifier
+h91_5.c:1: error: expected identifier
+h91_6.c:1: error: expected member name or ';' after declaration specifiers
+h91_7.c:1: error: expected member name or ';' after declaration specifiers
+h91_8.c:1: error: expected ';' after struct
+h91_9.c:2: error: expected parameter declarator
+h91_10.c:2: error: expected parameter declarator
+h91_11.c:1: error: expected parameter declarator
+h91_12.c:2: error: expected identifier or '('"
+check "C: a lexical stop in a block's statements -- after goto, a postfix step, a dot, a condition, a typedef's object, a group, return (x), do and its while, case, default, break, continue and goto L -- in clang's words (1.6.91)" "$(for nb in 'i91_1:int main(void) {\n  goto @;\n}\n' 'i91_2:int main(void) {\n  int x = 1;\n  x++ @;\n  return 0;\n}\n' 'i91_3:int main(void) {\n  struct S { int a; } s;\n  s.@ = 1;\n  return 0;\n}\n' 'i91_4:int main(void) {\n  int x = 0;\n  while (x) @\n  return 0;\n}\n' 'i91_5:int main(void) {\n  int x = 0;\n  if (x) @\n  return 0;\n}\n' 'i91_6:int main(void) {\n  for (;;) @\n  return 0;\n}\n' 'i91_7:int main(void) {\n  int y = 0;\n  y-- @;\n  return 0;\n}\n' 'i91_8:typedef int T;\nint main(void) {\n  T a = 0;\n  a @;\n  return 0;\n}\n' 'i91_9:int main(void) {\n  int x = 0;\n  switch (x) @\n  return 0;\n}\n' 'i91_10:int main(void) {\n  int x = 0;\n  x = (x) @;\n  return 0;\n}\n' 'i91_11:int main(void) {\n  int *p = 0;\n  *p @;\n  return 0;\n}\n' 'i91_12:int main(void) {\n  int x = 0;\n  return (x) @;\n}\n' 'i91_13:int main(void) {\n  int x = 0;\n  do { } while (x) @\n  return 0;\n}\n' 'i91_14:int main(void) {\n  do { } @\n  return 0;\n}\n' 'i91_15:int main(void) {\n  switch (1) { case 1 @ break; }\n  return 0;\n}\n' 'i91_16:int main(void) {\n  switch (1) { default @ break; }\n  return 0;\n}\n' 'i91_17:int main(void) {\n  for (;;) { break @ }\n}\n' 'i91_18:int main(void) {\n  for (;;) { continue @ }\n}\n' 'i91_19:int main(void) {\n  goto L @\n  L: return 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "i91_1.c:2: error: expected identifier
+i91_2.c:3: error: expected ';' after expression
+i91_3.c:3: error: expected identifier
+i91_4.c:3: error: expected expression
+i91_5.c:3: error: expected expression
+i91_6.c:2: error: expected expression
+i91_7.c:3: error: expected ';' after expression
+i91_8.c:4: error: expected ';' after expression
+i91_9.c:3: error: expected expression
+i91_10.c:3: error: expected ';' after expression
+i91_11.c:3: error: expected ';' after expression
+i91_12.c:3: error: expected ';' after return statement
+i91_13.c:3: error: expected ';' after do/while statement
+i91_14.c:2: error: expected 'while' in do/while loop
+i91_15.c:2: error: expected ':' after 'case'
+i91_16.c:2: error: expected ':' after 'default'
+i91_17.c:2: error: expected ';' after break statement
+i91_18.c:2: error: expected ';' after continue statement
+i91_19.c:2: error: expected ';' after goto statement"
+check "C23: a lexical stop after an attribute [[...]] and in an enumeration of a fixed type, in clang's words (1.6.91)" "$(for nb in 'j91_1:[[deprecated]] int @x;\nint main(void) { return 0; }\n' 'j91_2:enum E : int { @ };\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -std=c23 -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "j91_1.c:1: error: expected identifier or '('
+j91_2.c:1: error: expected identifier"
+check "C++: a lexical stop in clang++'s words -- expected unqualified-id for a declarator and for a member's name, a record's empty member, a parameter list's first read as an initializer out of a record, a tag's name and a reference's as types (1.6.91)" "$(for nb in 'k91_1:int @x;\nint main(void) { return 0; }\n' 'k91_2:struct S { @ };\nint main(void) { return 0; }\n' 'k91_3:int f(@);\nint main(void) { return 0; }\n' 'k91_4:int main(void) {\n  struct S { int a; } s;\n  s.@ = 1;\n  return 0;\n}\n' 'k91_5:int (*fp)(@);\nint main(void) { return 0; }\n' 'k91_6:struct S { int (*fp)(@); };\nint main(void) { return 0; }\n' 'k91_7:typedef int T;\nT @x;\nint main(void) { return 0; }\n' 'k91_8:struct S { int a; };\nS @s;\nint main() { return 0; }\n' 'k91_9:struct S { int a; };\nint main() {\n  S s = {1};\n  s.@ = 2;\n  return 0;\n}\n' 'k91_10:int main() {\n  int y = 0;\n  int &@r = y;\n  return 0;\n}\n' 'k91_11:enum E { A, B };\nE @e;\nint main() { return 0; }\n' 'k91_12:struct S { int a; } s, @t;\nint main(void) { return 0; }\n' 'k91_13:int main(void) {\n  goto @;\n}\n' 'k91_14:struct S { int a; } @;\nint main(void) { return 0; }\n' 'k91_15:int main(void) {\n  int f(@);\n  return 0;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "k91_1.cpp:1: error: expected unqualified-id
+k91_2.cpp:1: error: expected member name or ';' after declaration specifiers
+k91_3.cpp:1: error: expected expression
+k91_4.cpp:3: error: expected unqualified-id
+k91_5.cpp:1: error: expected expression
+k91_6.cpp:1: error: expected parameter declarator
+k91_7.cpp:2: error: expected unqualified-id
+k91_8.cpp:2: error: expected unqualified-id
+k91_9.cpp:4: error: expected unqualified-id
+k91_10.cpp:3: error: expected unqualified-id
+k91_11.cpp:2: error: expected unqualified-id
+k91_12.cpp:1: error: expected unqualified-id
+k91_13.cpp:2: error: expected identifier
+k91_14.cpp:1: error: expected ';' after struct
+k91_15.cpp:2: error: expected expression"
+check "C: a stopped read after a compound literal's list in a block, after a tag and its object, and after an attribute between a declarator and its value, at the line clang names (1.6.91)" "$(for nb in 'l91_1:struct P { int a, b; };\nint main(void) {\n  struct P p = (struct P){1 2};\n  return p.a;\n}\n' 'l91_2:struct P { int a, b; };\nint main(void) {\n  struct P p;\n  p = (struct P){1, 2};\n  int x = 1 2;\n  return p.a + x;\n}\n' 'l91_3:struct S { int a; };\nint main(void) {\n  struct S s;\n  int x y;\n  return s.a;\n}\n' 'l91_4:int main(void) {\n  int x __attribute__((unused)) = 1;\n  int y = 1 2;\n  return 0;\n}\n' 'l91_5:struct S { int a; };\nstruct S s;\nint x y;\nint main(void) { return 0; }\n' 'l91_6:int g(void);\nint main(void) {\n  int x = (int){3};\n  int y = 1 2;\n  return x + y;\n}\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x91.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "l91_1.c:3: error: expected '}'
+l91_2.c:5: error: expected ';' at end of declaration
+l91_3.c:4: error: expected ';' at end of declaration
+l91_4.c:3: error: expected ';' at end of declaration
+l91_5.c:3: error: expected ';' after top level declarator
+l91_6.c:4: error: expected ';' at end of declaration"
 # A RECORD'S MEMBER'S FAULTS AT ITS OWN LINE -- A MEMBER OF VOID, OF AN ARRAY OF VOID OR OF A NEGATIVE SIZE, OF A FUNCTION, OF AN INCOMPLETE
 # RECORD, OF AN ABSTRACT CLASS, A MUTABLE CONST ONE, AN ARRAY OF REFERENCES, A BIT-FIELD'S WIDTH AND TYPE, A FLEXIBLE ARRAY MEMBER
 # THAT ANOTHER FOLLOWS -- AND AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE, IN CLANG'S WORDS (1.6.90; ccl_member_faults/2,

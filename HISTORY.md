@@ -407,6 +407,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.88 | clang's words of an anonymous member that redeclares the record's, a member's name's line, a do's, a case's, a default's, a declaration's and a condition's stops; GCC's nand and weak aliases; C++'s raw and template literal operators; an override over a template-id's base | member of anonymous union redeclares; duplicate member at the name's line; expected ';' after do/while statement, expected ':' after 'case', expected unqualified-id, expected ')' before '{'; atomicrmw nand; weak alias; operator""_r("42") and operator""_t<'1', '2'>(); cpp_base_known -- two driver checks of 25 forms and three run fixtures against clang 23 and clang++ 23 (reader 244, lowering 253) |
 | 1.6.89 | clang's words of an else's, a postfix step's and an assignment's stops and of an asked condition's numbers; C++'s floating named constants in a braced list, C++17's parenthesized aggregate and a reference member bound to a temporary; the bit counts over their parameter's type, folded, and their operands' words; an elaborated name with a scope | expected ';' after expression; invalid digit '8' in octal constant, expected value in expression at an asked #elif; float f{cd}; no matching constructor for initialization of 'B'; reference member 'c' binds to a temporary object; __builtin_popcount over unsigned int, 1st argument must be a scalar unsigned integer type, 2nd argument must be a scalar 'int' type; struct n::S, enum n::E -- six driver checks of 70 forms and two run fixtures against clang 23 and clang++ 23 (reader 245, lowering 254) |
 | 1.6.90 | clang's words of a record's member's faults at its own line -- void, an array of void or of a negative size, a function, an incomplete record, an abstract class, a mutable const one, an array of references, a bit-field's width and type, a flexible array member that another follows -- and of an array of no constant bound where C takes none | field has incomplete type 'struct I'; field 'f' declared as a function; bit-field 'b' has negative width; width of bit-field exceeds the width of its type; flexible array member is not at the end of struct; variable length array declaration not allowed at file scope, cannot have 'static' storage duration; fields must have a constant size -- four driver checks of 50 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 255) |
+| 1.6.91 | clang's words of a lexical stop -- a character that begins no token, a literal left open -- at a declaration's, a value's, a parameter list's, a record's, an enumeration's and a statement's places, in C and in C++, and of two values or two names side by side, a group's ) before a value and a literal before = in a subscript; a coroutine's promise asked in clang++'s order; an alignment builtin's class operand as written; a global array of records whose items' braces are elided; a const floating object's name in a global's initializer | expected identifier or '('; expected expression; expected ';' after top level declarator; expected parameter declarator; expected unqualified-id; expected ';' after do/while statement; expression is not assignable; no member named 'initial_suspend' in 'Task::promise_type'; operand of type 'struct S' -- twelve driver checks of 117 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 256) |
 
 ## M5 — the C++ mode
 
@@ -30790,3 +30791,85 @@ step's checks and its two run fixtures: 38 caught in 1.6.90's chain and the cont
 AL38 caught once the checks held four forms more, the control run again missing nothing; AL11 and AL39 not caught --
 tests that no program reaches (above). Over the work tree after the port: the toolchain check strict GREEN. No CI job
 ran (the owner's rule of 0.271).
+
+## 1.6.91 — clang's words of a lexical stop and of a stopped read, a coroutine's promise in clang++'s order, a global array of records' elided braces, and a const floating object's name in a global's initializer
+
+**1.6.91: at the user's word "Do all not done and Next", the record that 1.6.90 wrote of what the probes of 1.6.75 to
+1.6.90 found with no record: its fifteen forms and the forms beside them, 314 probes of a lexical stop beside clang 23
+and clang++ 23 -- 59 in C, 92 more of its places in C, 163 in C++ --, and the probes of a stopped read, a coroutine's
+promise, a global array of records and a const floating object. Eleven of the fifteen forms are done; four stay
+recorded, with the forms that 1.6.90's copies showed and those that this step's probes found. cocolog's master is
+3.78.22 (8e5c335) still. Its chain is 1.6.95's, over a tree that holds 1.6.75 to 1.6.95.**
+
+1. A LEXICAL STOP IN CLANG'S WORDS (`dr_lex_stop_words/3`, `dr_lex_words/5`): a character that begins no token, `@`, a
+   backquote, a `\` out of a literal, or a literal left open, was `lexical error`; clang reads it as a token that fits
+   no place and says what the place wanted. The driver lexes the file to the stop, its directive lines aside, and walks
+   the tokens before it with a stack of what they opened and the statement's tokens, its attributes left out; a name's
+   kind is the file's own, a typedef's name a type and a name after a type an object's. The words of a declarator's
+   place, of a record's closed body, of a function's declarator with no body, of a value's end at file scope and in a
+   block, of a cast's and a condition's `)`, of a parameter list, of `goto`, `.` and `->`, of a record's and an
+   enumeration's places, and of `break`, `continue`, `goto L`, `do`, a `do`'s `while`, `case` and `default`.
+2. THE LEXICAL STOP IN C++ (`dr_lex_lang_words/4`, `dr_lex_cpp_only/1`): clang++'s words are C's but at four places --
+   `expected unqualified-id` for a declarator's and a member's name, a record's empty member's, and `expected
+   expression` at a parameter list's first place out of a record --, and a form of C++'s alone before the stop is said
+   as before.
+3. TWO VALUES OR TWO NAMES SIDE BY SIDE, A GROUP'S `)` BEFORE A VALUE, A LITERAL BEFORE `=` IN A SUBSCRIPT
+   (`dr_syn_next_statement/3`, `dr_syn_paren_kind/2`, `dr_syn_attr_name/1`): `int x = 1 2;`, `int x = sizeof(int) 1;`,
+   `int x y;`, and under `-std=c17` `int x asm("y") = 5;` are `expected ';' after top level declarator`, and `a[0 = 1;`
+   is `expression is not assignable` at its line; each was `syntax error: could not read this item`.
+4. A COROUTINE'S PROMISE ASKED IN CLANG++'S ORDER (the lowering 256; `cpp_coro_members_check/2`): `initial_suspend`,
+   `final_suspend`, the first `co_return`'s `return_void` or `return_value`, `unhandled_exception`, `get_return_object`,
+   each at clang++'s line; they were named in the skeleton's order, `get_return_object` first.
+5. AN ALIGNMENT BUILTIN'S OPERAND OF A CLASS AS WRITTEN (`ir_operand_aka/4`): `'struct S'` where it was `'S'`.
+6. A GLOBAL ARRAY OF RECORDS WHOSE ITEMS THE RUN TIME MAKES, ITS ITEMS' BRACES ELIDED (`cpp_dyn_elements/4`): `P t[2] =
+   { { gv }, gv };` was refused `no viable overloaded '='`, and items that outnumbered the bound kept the constant road;
+   a run of scalar items fills one element's members in order.
+7. A CONST FLOATING OBJECT'S NAME IN A GLOBAL'S INITIALIZER (`ir_fp_value/2`): `double y = kd;` over `const double kd =
+   2.0;` was `not lowered yet: global_init(id(kd))`; the name is its initializer's value, rounded to the object's type.
+
+FOUND BEFORE THE CHAIN. The walk's first form held the 59 probes of a lexical stop, and 34 forms more beside them found
+18 that it named in words that are not clang's -- a typedef's name at a declaration's head, an attribute before it, a
+cast's and a condition's `)`, `goto` and a member's name, a postfix step, a declarator after `,`, a record's closed
+body, C23's enumeration of a fixed type, a parameter list after `=` --, where the reader had said `lexical error`
+before. The walk's second form (1 and 2 above) holds them and 20 forms more beside them, the statements' words among
+them: 149 of 151 C probes and 152 of 163 C++ probes give clang's first error, and each of the other thirteen says
+`lexical error` as before, a place that the walk does not know (the record below).
+
+FOUND BY ITS COPIES. Four of its 56 broken copies were caught by no check: AM23, a group's `)` before a compound
+literal's brace taken for no list's in a block; AM25, a tag's word before a name taken for a declaration's head; AM26,
+an attribute's word after a declarator taken for a name; and AM28, a const float's value not rounded to its own type. No
+form had a stop after them: a twelfth check holds six forms more -- a stopped read after a compound literal's list in a
+block, after `struct S s;`, after `int x __attribute__((unused)) = 1;` --, and `constfloats.c` a const float of a
+double's value, `const float kq = 0.1;` read by `double wq = kq;`. The probes for them found a form more, which 1.6.92
+did: a compound literal's list at file scope was `expected ';' after expression`.
+
+THE FIXTURES. Twelve checks of the driver gate, 117 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error, the forms beside them that clang takes among them: two strings side by side, `__asm__`, `asm`
+under `-std=gnu17`. Two run fixtures held to clang's and clang++'s outputs: `constfloats.c`, globals whose initializers
+name const floating objects, a const float of a double's value among them, and `elidedglobals.cpp`, global arrays of
+records whose items' braces are elided.
+
+THE RECORD OF NOT DONE. `WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD` loses the forms that this step did
+and keeps a literal operator template's call with its arguments written, a C++ global array's items on a later line than
+its brace, and the forms of 1.6.90's copies; a new record, `THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 LEAVES`,
+keeps the places that the walk does not know, `int f(void) 1;`, `int x = g() 1;`, a typedef's `T a b;` in a block, and a
+coroutine whose function's name stands on a later line than its type.
+
+THE VERSIONS. The module 1.6.91, the reader 246 (no change), the lowering 256 (the coroutine's promise, the elided
+braces of a global array of records, a const floating object's name in a global's initializer, an alignment builtin's
+operand as written).
+
+MENDED AFTER THE CHAIN'S FIRST C++ GATE. 1.6.95's chain found the C++ gate's refusal of `coro.cpp` stale: the gate held
+its old words, `no member named 'get_return_object'`, and the step gives clang++'s first, `no member named
+'initial_suspend' in 'Task::promise_type'`, the words of clang++ over the file with `<coroutine>` included. The gate's
+line and the fixture's comment hold the new words, and the chain ran the C++ gate again over the mended tree.
+
+THE NETS. 1.6.95's chain over its tree wt75, which holds 1.6.75 to 1.6.95: the flow gate GREEN (633 s), the reader GREEN
+(174, 5 s), the C++ gate GREEN (2118, 3003 s), the driver GREEN (296, 611 s), the compile gate GREEN (524, 51 s), the
+library read GREEN (24, 318 s), the ccllib gate GREEN (625, 1691 s).
+
+THE BROKEN COPIES. 56 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks and its two run fixtures: 52 caught at first and the control AM0 missing nothing; AM23, AM25, AM26 and
+AM28 caught by no check, which the twelfth check's six forms and `constfloats.c`'s const float came for; run again in
+1.6.95's chain, each is caught, the control missing nothing. Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).

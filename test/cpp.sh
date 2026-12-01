@@ -219,8 +219,8 @@ for pair in "concept_fail:constraint_not_satisfied" "constrained_fail:constraint
 done
 flags=$(cat "$ROOT/test/cpp/modhidden.flags" 2>/dev/null); got=$("$ROOT/bin/cicilang++" $flags -c "$ROOT/test/cpp/modhidden.cpp" -o modhidden.o 2>&1; echo "exit $?")   # a name the module does not export: clang++'s words since 1.6.27
 case "$got" in *"use of undeclared identifier 'hidden'"*"exit 1"*) echo "ok   modhidden.cpp is refused: use of undeclared identifier 'hidden'" ;; *) echo "FAIL modhidden.cpp should be refused with 'use of undeclared identifier 'hidden''"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
-echo "-- and three refusals of the earlier steps, in clang++'s words since 1.6.76: a promise with no get_return_object, an abstract class's variable, a non-const member called in a lambda over a const object"
-for pair in "coro:coro.cpp:3: error: no member named 'get_return_object' in 'Task::promise_type'" "abstract:abstract.cpp:5: error: variable type 'Shape' is an abstract class" "lambda_method:lambda_method.cpp:4: error: 'this' argument to member function 'bump' has type 'const Counter', but function is not marked const"; do
+echo "-- and three refusals of the earlier steps, in clang++'s words since 1.6.76: a promise with none of its members (its initial_suspend since 1.6.91), an abstract class's variable, a non-const member called in a lambda over a const object"
+for pair in "coro:coro.cpp:3: error: no member named 'initial_suspend' in 'Task::promise_type'" "abstract:abstract.cpp:5: error: variable type 'Shape' is an abstract class" "lambda_method:lambda_method.cpp:4: error: 'this' argument to member function 'bump' has type 'const Counter', but function is not marked const"; do
   n=${pair%%:*}; what=${pair#*:}
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$what"*"exit 1"*) echo "ok   $n.cpp is refused: $what" ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac

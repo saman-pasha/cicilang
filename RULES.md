@@ -676,7 +676,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
   | Fixture (`test/cpp/`) | What | Since |
   |---|---|---|
-  | `coro.cpp` | `no_member(get_return_object` | 0.108 |
+  | `coro.cpp` | clang++'s `no member named 'initial_suspend' in 'Task::promise_type'` (1.6.91) | 0.108 |
   | `concept_fail.cpp` | `constraint_not_satisfied` | 0.42 |
   | `constrained_fail.cpp` | `constraint_not_satisfied` | 0.93 |
   | `lambda_const.cpp` | `assign_to_capture(n)` | 0.117 |
@@ -1388,6 +1388,41 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before `return x;`, and `x++` before `y = x;`, are said there; and an assignment's or an operation's name before a
   name on a later line, `a = b` and `b = a;`, ends its statement as a literal before a name does (1.6.88). Each was
   `syntax error: could not read this item`, in C and C++.
+- A LEXICAL STOP IN CLANG'S WORDS (1.6.91; C17 6.4/2-/3, [lex.pptoken]/2; `dr_lex_stop_words/3`, `dr_lex_words/5`,
+  `dr_lex_lang_words/4`): a character that begins no token, `@`, a backquote, a `\` out of a literal, or a literal left
+  open, is a token that fits no place to clang, which says what the place wanted; it was `lexical error`. The driver
+  lexes the file to the stop -- which must be the reader's line --, its directive lines aside, and walks the tokens
+  before it with a stack of what they opened: a block's, a record's, an enumeration's or a braced list's brace, C23's
+  enumeration of a fixed type among them; a parenthesis, a declaration's parameters after a declarator's name or
+  `(*name)` at file scope, in a block and in a record; a subscript; and the current statement's tokens without their
+  attributes, `__attribute__((...))`, `_Alignas(...)`, `[[...]]`. A name's kind is the file's own: a typedef's names, in
+  C++ a tag's too, are types, and a name after a type's word, a typedef's name, `*` or a tag is an object's. The words:
+  `expected identifier or '('` at a declarator's place -- after a declaration's specifiers, a typedef's name, `*`, `(*`
+  or a `,` at its outer level --; `expected ';' after struct` (`union`, `enum`) after a record's closed body; `expected
+  function body after function declarator` after a file-scope function's declarator; `expected ';' after top level
+  declarator` after a file-scope value, and in a block the words of a missing `;`; `expected expression` where a value
+  must begin -- after `=`, an operator, `(`, `,`, a cast's `)` and a condition's `)` --; `expected ')'`, `expected ']'`
+  and `expected '}'` after a value in parentheses, a subscript and a braced list; `expected parameter declarator` at a
+  parameter list's first place and after its `,`; `expected identifier` after `goto`, `.` and `->`, and in an
+  enumeration's empty place; a record's and an enumeration's own words; and the words after `break`, `continue`, `goto
+  L`, `do` (`expected 'while' in do/while loop`), a `do`'s `while (...)`, `case` and `default`. A statement that a name
+  of no known kind begins, a `while` in a file with a `do` whose body is no block, and a parameter list inside another
+  are `lexical error` still. IN C++ the words are clang++'s: `expected unqualified-id` for a declarator's and a member's
+  name, `expected member name or ';' after declaration specifiers` for a record's empty member, and `expected
+  expression` at a parameter list's first place out of a record, clang++ reading `int f(@` as an initializer; a form of
+  C++'s alone before the stop -- a word that C has not, `::`, a linkage's string, a base's `:`, a `[` after no value --
+  and a reference's name are `lexical error` still (`dr_lex_cpp_only/1`). The driver gate's checks of 1.6.91 hold 86
+  forms beside clang 23 and clang++ 23; 151 C probes and 163 C++ probes found no other words. (1.6.91)
+- TWO VALUES OR TWO NAMES SIDE BY SIDE, A GROUP'S `)` BEFORE A VALUE AND A LITERAL BEFORE `=` IN A SUBSCRIPT, AT A STOP,
+  IN CLANG'S WORDS (1.6.91; `dr_syn_next_statement/3`, `dr_syn_paren_kind/2`, `dr_syn_attr_name/1`): two literals side
+  by side, `int x = 1 2;`, `int x = 1.5 2;` and `char *s = "a" 1;` -- not two strings, which C joins --; a group's `)`
+  before a value at file scope, `int x = sizeof(int) 1;` and `int x = (1) 2;`, a parenthesis after `sizeof`, `=` or an
+  operator being a group's; and in C two names side by side in a declaration, `int x y;`, `int *p q;`, `int x, y z;`,
+  and under `-std=c17` and `-std=c23`, where `asm` is a name of the program's, `int x asm("y") = 5;`, are `expected ';'
+  after top level declarator` at file scope and the words of a missing `;` in a block. A tag after `struct`, `union` or
+  `enum` is no declarator, and an attribute's word, `asm` where it is a keyword among them, follows one. A literal
+  before `=` in a subscript, `a[0 = 1;`, is `expression is not assignable` at its line. Each was `syntax error: could
+  not read this item`. (1.6.91)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -6155,6 +6190,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   initializer(2, ...)`: the member took two of the items, and three were left for the one member after it. The rule of
   an instance's birth met it: `array<point, 2> ps;` is `= {0}` now. `test/c/run/elideagg.c`, a local's and a static's,
   against clang's output. Lowering 157. (0.91, 0.110, 0.164, 0.285, 0.310)
+- C++: A GLOBAL ARRAY OF RECORDS WHOSE ITEMS THE RUN TIME MAKES, ITS ITEMS' BRACES ELIDED (1.6.91; [dcl.init.aggr]/16;
+  `cpp_dyn_elements/4`, `cpp_dyn_elide/4`, `cpp_dyn_take/4`): `P t[2] = { { gv }, gv };`, `Q t[2] = { gv, 2, gv, 4 };`,
+  `P t[2] = { gv, mk() };` and `static P t[3] = { gv };` over a global `gv` gave each item to one element, refused `no
+  viable overloaded '='`, or kept the constant road where the items outnumbered the bound, `not lowered yet:
+  global_init(id(gv))`; a run of scalar items fills one element's members in order -- a record whose members are
+  scalars, a union's first --, and a braced item or a value of the record is one element.
+  `test/cpp/run/elidedglobals.cpp`. (1.6.91)
 - `return { a, b }` builds the RESULT type's object: through its constructor, else member by member where a member
   constructs, else the compound literal (`cpp_stmt_` on `return(L, init(Items))`); it is elided. A designated list
   takes the designated road above. (0.72, 0.83, 0.112)
@@ -11319,9 +11361,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - libc++'s `coroutine_handle` builtins (`__builtin_coro_resume`, `destroy`, `done`, `promise`, `noop`,
   `__builtin_coro_frame`) are LLVM's intrinsics (`ir_coro_builtin`). The embedded LLVM runs `default<O0>` at `-O0` too,
   for its CoroSplit (`module/ccl_llvm.cicili`). (0.108)
-- A promise with no `get_return_object` is refused (`test/cpp/coro.cpp`); a result with no promise type refuses
-  `coroutine_result(R)`. `cogenerator.cpp`, `cotask.cpp`, `coeager.cpp`, `coawait.cpp`, `cotemplate.cpp` (C++20).
-  (0.108)
+- A promise with none of its members is refused at the first that clang++ asks, `initial_suspend` since 1.6.91
+  (`test/cpp/coro.cpp`); a result with no promise type refuses `coroutine_result(R)`. `cogenerator.cpp`, `cotask.cpp`,
+  `coeager.cpp`, `coawait.cpp`, `cotemplate.cpp` (C++20). (0.108)
+- A COROUTINE'S PROMISE IS ASKED IN CLANG++'S ORDER (1.6.91; [dcl.fct.def.coroutine]/5-/9; `cpp_coro_members_check/2`,
+  `cpp_coro_member_missing/6`, `cpp_first_co_return/3`): the program's promise class is asked for its members before the
+  skeleton calls them, in the order that clang++ asks them -- `initial_suspend`, `final_suspend`, the first
+  `co_return`'s `return_void` or `return_value`, `unhandled_exception`, `get_return_object` --, the two suspends,
+  `unhandled_exception` and `get_return_object` at the function's line, `return_void` and `return_value` at the
+  `co_return`'s: `no member named 'initial_suspend' in 'Task::promise_type'`, and a missing `unhandled_exception` is
+  `'promise_type' is required to declare the member 'unhandled_exception()'`. They were named in the skeleton's order,
+  `get_return_object` first, by the lowering's `no member named`. A library's promise is not asked. (1.6.91)
 - The ramp's return object lies OUTSIDE the frame by a rule (0.136): its alloca carries `!coro.outside.frame`
   (`ir_alloca_outside/3` in `ir_stmt(coro_ret(...))`), as clang marks its `coro.gro`; it had stayed out by LLVM's choice.
 
@@ -15852,6 +15902,11 @@ in the first topic (The ccllib gate).
   (`ccl_w_float/2`: `double d = (double) ((__int128) 1 << 100)` was refused); an INTEGER global from a floating initializer
   converts (C 6.3.1.4; `ir_int_of_float/3`): `int g = 2.5;` and `unsigned __int128 g = 3e38;` were spelled as a double's hex,
   which LLVM refuses for an integer, and `int g = -2.5;` was refused, `global_init`. `test/c/run/floatglobal.c`. (0.129)
+- A CONST FLOATING OBJECT'S NAME IN A GLOBAL'S INITIALIZER IS ITS VALUE (1.6.91; GNU's folding, which clang takes in C;
+  `ir_fp_value/2`): `double y = kd;`, `int z = kd;` and `double t = s * 2;` over `const double kd = 2.0;` fold the name
+  to its initializer -- the reader's note `N-fconst(E)` of a C const or a C++ constexpr floating object (1.6.89) --,
+  rounded to the object's own type; they were `not lowered yet: global_init(id(kd))`. `test/c/run/constfloats.c`.
+  (1.6.91)
 - AN INTEGER OPERATION IN A FLOATING GLOBAL'S FOLD IS AN INTEGER OPERATION (C 6.3.1.8; 0.154): an operand whose type is an
   integer type is the integer evaluator's value of the whole operand (`ccl_const_eval/2`: its type's arithmetic, its
   wrap, its unsigned rules), exact, maybe big(_), and converted once where a floating operand meets it or the global's
@@ -16357,11 +16412,11 @@ in the first topic (The ccllib gate).
   `llvm.ptrmask`, as clang emits it, after a step of a - 1 bytes for the way up, an integer `(x + a - 1) & ~(a - 1)` and
   `x & ~(a - 1)` in its own width; `__builtin_is_aligned(x, a)` is the bool `(x & (a - 1)) == 0`, a pointer's address
   tested. CLANG'S WORDS: an operand of no integer and no pointer, `operand of type 'double' where arithmetic or pointer
-  type is required`; a constant alignment below 1, `requested alignment must be 1 or greater`, and of no power of 2,
-  `requested alignment is not a power of 2`. TO THE SAFE PART each answers a place in its first operand's object, as
-  `strchr` does (`ck_library_borrow/1`), and so does `__builtin_assume_aligned` and `__builtin_launder`: `q =
-  __builtin_align_up(p, 16)` was `plain pointer not consumed`. `test/c/run/builtinhints.c`,
-  `test/cpp/builtin_align.cpp`. (1.6.81)
+  type is required`, a class's named as written, `'struct S'` or `'S'` (1.6.91, `ir_operand_aka/4`); a constant
+  alignment below 1, `requested alignment must be 1 or greater`, and of no power of 2, `requested alignment is not a
+  power of 2`. TO THE SAFE PART each answers a place in its first operand's object, as `strchr` does
+  (`ck_library_borrow/1`), and so does `__builtin_assume_aligned` and `__builtin_launder`: `q = __builtin_align_up(p,
+  16)` was `plain pointer not consumed`. `test/c/run/builtinhints.c`, `test/cpp/builtin_align.cpp`. (1.6.81)
 - CLANG'S ELEMENTWISE BUILTINS (1.6.81; clang's LanguageExtensions, `Vector Builtins`; `ccl_elementwise/4`, one table,
   which the inference and the lowering's `ir_call/4` read): `__builtin_elementwise_F(x, ...)` over a scalar or a vector
   is LLVM's intrinsic over the first operand's own type, with no promotion -- a `signed char`'s abs is a `signed char`
@@ -19500,26 +19555,32 @@ Declarations topic of the C++ reader).
   of no constant bound at file scope, as a static and as a member are not asked (clang++'s words are other); a member of
   an incomplete class in a C++ record of a header read apart may be said at the record's line, the lines kept by name
   and type alone.
-- WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; the lexers' topic, the C reader's, the
-  C++ reader's and the driver's): a character that no token takes or a literal left open, `int @x;`, `` int x = `1; ``,
-  `int x = 1 \ 2;`, `"abc;` and `'a;`, is `lexical error` where clang says `expected expression`, `expected identifier
-  or '('` or `expected ';' after top level declarator`, and `int x = sizeof(int) 1;` a syntax error where clang says the
-  last; `int x asm("y") = 5;` under -std=c17, where `asm` is no keyword, a syntax error where clang says `expected ';'
-  after top level declarator`; `a[0 = 1;` a syntax error at the statement's first line where clang says `expression is
-  not assignable` at its own; a literal operator template called with its arguments written, `operator""_t<(char)49,
-  (char)50>()`, a syntax error where clang++ builds it; a coroutine's promise type with no member, named by
-  `get_return_object` where clang++ names `initial_suspend`; in C++ a global array's items on a later line than its
-  brace, a class's value for an `int` said as an assignment, `assigning to 'int' from incompatible type 'P'`, at the
-  first line where clang++ says `no viable conversion from 'P' to 'int'` at the item's, an `int` for a pointer said at
-  the first line, and a class's item whose braces are elided, `P t[2] = { { gv }, gv };`, refused `no viable overloaded
-  '='` where clang++ builds it; and a builtin's operand of a class written `struct S` named `'S'`, where clang++ keeps
-  `'struct S'`. And what the broken copies of 1.6.89 and 1.6.90 showed beside them (1.6.90): in C an enumerator's value
-  that does not fold is `syntax error: could not read this item` -- a `g` form's signed operand and `popcount` of a
-  pointer, where clang names the operand, and `(int)kd` over a `const double kd`, which clang folds --; a C global's
-  initializer that names a const floating object is `not lowered yet`; a C++ reference member bound to `{{7}}`, `({7})`
-  or `{{1.5}}` is `not lowered yet`, and one bound to `int{7}` or `(int{7})` builds; a C++ record defined in an object's
-  or a typedef's declaration is not asked for its members; and a static local's bound that a const local and a bit count
-  make is refused as of no constant bound, where clang folds it.
+- WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; narrowed at 1.6.91; the C reader's
+  topic, the C++ reader's, the Classes topic): a literal operator template called with its arguments written,
+  `operator""_t<(char)49, (char)50>()`, is `syntax error: could not read this item` where clang++ builds it; and in C++
+  a global array's items on a later line than its brace are said at the brace's line -- a class's value for an `int` as
+  an assignment, `assigning to 'int' from incompatible type 'P'`, where clang++ says `no viable conversion from 'P' to
+  'int'` at the item's line, and an `int` for a pointer. And what the broken copies of 1.6.89 and 1.6.90 showed beside
+  them (1.6.90): in C an enumerator's value that does not fold is `syntax error: could not read this item` -- a `g`
+  form's signed operand and `popcount` of a pointer, where clang names the operand, and `(int)kd` over a `const double
+  kd`, which clang folds --; a C++ reference member bound to `{{7}}`, `({7})` or `{{1.5}}` is `not lowered yet`, and one
+  bound to `int{7}` or `(int{7})` builds; a C++ record defined in an object's or a typedef's declaration is not asked
+  for its members; and a static local's bound that a const local and a bit count make is refused as of no constant
+  bound, where clang folds it. 1.6.91 did the rest: the lexical stops, a group's `)` before a value, `asm` under
+  `-std=c17`, a literal before `=` in a subscript, the coroutine's promise, the elided braces of a class's item, the
+  builtin's operand as written, and a C global's initializer that names a const floating object (the driver's topic, the
+  Exceptions topic, the Classes topic and the lowering's).
+- THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 LEAVES (the driver's topic, the Exceptions topic): the lexical stop
+  says `lexical error` as before where the walk does not know the place -- in C a `while` after a `do` whose body is no
+  block, `do x++; while (x) @`, where clang says `expected ';' after do/while statement`, a parameter list inside a
+  parameter list, `int f(int (*g)(@));`, where clang says `expected parameter declarator`, and a statement that a name
+  of no known kind begins, a header's typedef or a macro's; in C++ a form of C++'s alone before the stop -- a
+  namespace's, a class's, a base's, a lambda's, a template's, `extern "C"`, a C99 designator, a C23 attribute -- and a
+  reference's name, where clang++ names the place. The stopped read: `int f(void) 1;` and `int x = g() 1;` are `syntax
+  error: could not read this item` where clang says `expected function body after function declarator` and `initializer
+  element is not a compile-time constant`, and in a block `T a b;` over a typedef `T` is that syntax error at the line
+  before, where clang says `expected ';' at end of declaration`. And a coroutine whose function's name stands on a later
+  line than its result's type is asked at the type's line, where clang++ names the name's line.
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
