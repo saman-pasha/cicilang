@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
+ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
+%% ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
 %% ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
 %% ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
 %% ccl_reader_version(243).   % 243 (1.6.87): a record's or an enumeration's definition that no `;' ends before a basic type's word refused at its read (ccl_after_def/4), and C's last member with no `;' before its `}' taken (ccl_member_end//0)

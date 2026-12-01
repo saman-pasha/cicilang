@@ -575,7 +575,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_temps(L, Data0, Inits),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_temps(L, Data0, Inits),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
@@ -841,6 +841,23 @@ cpp_ref_temp_arg(X) :- compound(X), functor(X, F, 1), memberchk(F, [int, uint, l
 cpp_ref_temp_arg(X) :- atom(X), memberchk(X, [true, false, nullptr]), !.
 cpp_ref_temp_arg(neg(X)) :- !, cpp_ref_temp_arg(X).
 cpp_ref_temp_arg(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%']), cpp_ref_temp_arg(A), cpp_ref_temp_arg(B).
+%% A LIST OR A CAST FOR A REFERENCE MEMBER, ITS MEM-INITIALIZER AS WRITTEN (1.6.92; [dcl.init.ref]/5): `c({7})', a parenthesized braced
+%% list, is clang++'s `cannot initialize reference type 'const int &' with a parenthesized initializer list'; a braced list inside the
+%% braces, `c{{7}}', makes a temporary, which a non-const lvalue reference cannot take, `non-const lvalue reference to type 'int'
+%% cannot bind to an initializer list temporary'; a functional cast of a scalar, `c(int{7})', and `c{true}' make one for a const or
+%% an rvalue reference. The lists were `not lowered yet' and the casts built. The raw form tells `c{{7}}' from `c({7})', which the
+%% desugaring's braces taken off (cpp_braced_args/3) do not
+cpp_ref_member_lists(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
+    memberchk(init(N, [A]), Inits), cpp_ref_init_fault(RT, N, A, F), !, cpp_refuse(L, F).
+cpp_ref_member_lists(_, _, _).
+cpp_ref_init_fault(RT, _, init(_), ref_paren_list(A)) :- !, ir_type_aka(RT, A).
+cpp_ref_init_fault(ref(_, T), _, '$braced'(init(_)), ref_list_temp(A)) :- \+ cpp_ref_const_target(T), !, ir_type_aka(T, A).
+cpp_ref_init_fault(_, N, '$braced'(init(_)), ref_member_temp(N)) :- !.
+cpp_ref_init_fault(RT, N, X, ref_member_temp(N)) :- ( RT = rref(_, _) ; RT = ref(_, T), cpp_ref_const_target(T) ), cpp_ref_new_temp(X), !.
+cpp_ref_const_target(T) :- catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q).
+cpp_ref_new_temp('$braced'(X)) :- !, cpp_ref_new_temp(X).
+cpp_ref_new_temp(bool(_)) :- !.
+cpp_ref_new_temp(ccast(functional, T, _)) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), \+ ( member(E, S), compound(E) ), !.
 cpp_member_inits([], _, _, _, Body, Body).
 cpp_member_inits([member(_, '$vptr', _)|Ds], Inits, Defaults, L, Pre, Body) :- !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).
 %% AN ANONYMOUS UNION'S MEMBER INITIALIZED BY NAME: optional's storage writes `union { char __null_state_; value_type

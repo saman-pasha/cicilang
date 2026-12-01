@@ -462,6 +462,11 @@ cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms)
     ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ), cpp_member_line(L, N, T, ML),
     cpp_refuse(ML, incomplete_field(A)).
 cpp_incomplete_members_check(_, _).
+%% A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION (1.6.92): `struct M { I i; } m;' and `typedef struct { I i; } T;' -- a plain
+%% struct, a union, a class with members of its own, an unnamed one -- are asked for their members as a record's own declaration is:
+%% an unknown type, an incomplete class, an abstract one. They were not asked, and built
+cpp_decl_record_members(base(_, [R]), Ms) :- compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ; R = class(_, _, _, Ms) ), is_list(Ms), !.
+cpp_decl_record_checks(L, Ms) :- cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms).
 cpp_nests_class(Ms, C) :- member(nested(base(_, [X])), Ms), compound(X), ( X = class(_, C0, _, _) ; X =.. [K, C0|_], memberchk(K, [struct, union, class]) ), C0 == C, !.
 %% the line of a member that the reader noted, the first at the record's line or after it; else the record's
 cpp_member_line(L, N, T, ML) :- nb_current('$ccl_mlines', Ls), integer(L), findall(X, ( member(m(N, T0, X), Ls), T0 =@= T, X >= L ), Xs), Xs \== [], !, min_list(Xs, ML).
@@ -533,7 +538,13 @@ cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), I =.. [_|As], me
 cpp_il_conflict(Items, SA, SB) :- findall(T-K, ( member(item(_, E), Items), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, cpp_il_elem(T0, T), catch(ccl_type_canon(T, K), _, fail) ), [TA-KA|Ts]),
     member(TB-KB, Ts), KB \== KA, catch(ir_type_aka(TA, SA), _, fail), catch(ir_type_aka(TB, SB), _, fail), !.
 cpp_il_elem(T0, T) :- ccl_unref(T0, T1), ( catch(once(ccl_resolve_type(T1, R)), _, fail), R = arr(_, X) -> T = ptr([], X) ; T1 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T = T1 ).
-cpp_unknown_members_check(L, Ms) :- ( nb_getval('$cpp_in_lib', no), is_list(Ms), cpp_members_own_names(Ms, Ex), member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W) -> cpp_refuse(L, W) ; true ).
+cpp_unknown_members_check(L, Ms) :- ( nb_getval('$cpp_in_lib', no), is_list(Ms), cpp_members_own_names(Ms, Ex), member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W) -> cpp_unknown_member_line(L, M, ML), cpp_refuse(ML, W) ; true ).   % at the member's line (1.6.92)
+%% the line of a member whose type no declaration names (1.6.92): a data member's as the reader noted it, a member function's and a
+%% constructor's own
+cpp_unknown_member_line(L, member(T, N, _), ML) :- !, cpp_member_line(L, N, T, ML).
+cpp_unknown_member_line(_, method(ML, _, _, _, _, _, _), ML) :- integer(ML), !.
+cpp_unknown_member_line(_, ctor(ML, _, _, _, _), ML) :- integer(ML), !.
+cpp_unknown_member_line(L, _, L).
 cpp_member_type(member(T, _, _), T).
 cpp_member_type(method(_, _, R, _, Ps, V, _), fn(R, Ps, V)).
 cpp_member_type(ctor(_, _, Ps, _, _), fn(base([], [void]), Ps, false)).
@@ -881,6 +892,7 @@ cpp_item(function(L, nxif(E, Sto), Ret, N, Ps, V, Body), Out) :- !, ( cpp_class_
 %% -- its class found through the whole path, as a qualified type's is (cpp_scope_class/2), and the item taken as the
 %% one-segment definition below. Only `C::m' was taken: the others reached the lowering, `member_of_class(scoped([n, 'C'], m))'.
 cpp_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), Out) :- cpp_member_path_class(Path, C), !, cpp_item(function(L, Sto, Ret, scoped([C], M), Ps, V, Body), Out).
+cpp_item(declaration(L, _, B, _), _) :- nb_getval('$cpp_in_lib', no), cpp_decl_record_members(B, Ms), cpp_decl_record_checks(L, Ms), fail.   % A RECORD DEFINED IN AN OBJECT'S DECLARATION, ITS MEMBERS ASKED (1.6.92, cpp_decl_record_members/2); then the declaration's own road
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), cpp_alias_targets(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % GCC's alias of the program's mangled name (1.6.58, cpp_alias_targets/2)
 cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, ctor(As)), Vs0), cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- ccl_std_at_least(20), cpp_paren_agg_vars(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % C++20'S PARENTHESIZED AGGREGATE INITIALIZATION AT NAMESPACE SCOPE (cpp_paren_aggregate/2, 0.197): `P g(1, 2);' reached the lowering as `global_init(ctor([1, 2]))'
@@ -932,6 +944,7 @@ cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- !, cpp_at_line(L, cpp_global_decl(L, Sto, B, Vs, Out)).   % at the declaration's line, as the reader noted the calls it saw (1.6.74, ccl_externals/4)
+cpp_item(typedef(L, Vs), _) :- nb_getval('$cpp_in_lib', no), member(var(_, T, _), Vs), cpp_decl_record_members(T, Ms), cpp_decl_record_checks(L, Ms), fail.   % ... and in a typedef's (1.6.92)
 cpp_item(typedef(L, Vs), [typedef(L, Vs1)]) :- !, cpp_unknown_decl_check(L, Vs), cpp_vars(none, Vs, Vs1), ccl_note_typedefs(Vs1).   % the table learns the instance's name at once
 cpp_item(template(_, _, _), []) :- !.
 cpp_item(concept(_, _, _), []) :- !.                                                               % C++20: a constraint, checked where a template is instantiated

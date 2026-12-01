@@ -210,6 +210,7 @@ ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E
 ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
 ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ck_runtime_term(B, Cs), !.
 ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ( nb_current('$ccl_consts', K), memberchk(N-fconst(_), K) ).
+ck_runtime_term(call(id(F), As), _) :- atom(F), ( catch(ccl_bit_builtin(F, _), _, fail) ; catch(ccl_bit_builtin2(F, _, _), _, fail) ), catch(ccl_const_eval(call(id(F), As), _), _, fail), !, fail.   % a bit count that folds, as clang folds it, is no run time (1.6.92); a count of zero, undefined, folds not
 ck_runtime_term(call(_, _), _) :- !.
 ck_runtime_term(X, Cs) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, '_Alignof']), X =.. [_|As], member(A, As), ck_runtime_term(A, Cs), !.
 ck_const_locals(Body, Cs) :- findall(N, ( ck_sub_term(D, Body), compound(D), D = declaration(_, _, base(Q, _), Vs), is_list(Q), memberchk(const, Q), member(var(N, _, _), Vs), atom(N) ), Cs).

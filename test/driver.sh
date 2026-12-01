@@ -13,6 +13,74 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A REFERENCE MEMBER'S LIST OR CAST, A RECORD DEFINED IN A DECLARATION, A BIT COUNT IN A BOUND, A FUNCTION'S DECLARATOR BEFORE A
+# VALUE, A TYPEDEF'S NAME AT A STATEMENT'S HEAD, A COMPOUND LITERAL'S LIST AT FILE SCOPE AND AN ENUMERATOR OVER A CONST FLOATING
+# OBJECT, IN CLANG'S WORDS (1.6.92; cpp_ref_member_lists/3, cpp_decl_record_members/2, ck_runtime_term/2, dr_syn_fn_body/3,
+# dr_syn_types_note/1, dr_syn_brace_kind/4, ccl_float_shaped/1): each was `not lowered yet', built, refused, or `syntax error:
+# could not read this item'
+check "C++: a reference member's mem-initializer of a list or a cast -- a parenthesized braced list, a braced list inside the braces, for a const, a non-const and an rvalue reference, a functional cast of a scalar, a literal true -- in clang++'s words (1.6.92)" "$(for nb in 'a92_1:struct R { const int &c; R() : c{{7}} {} };\nint main() { R r; return 0; }\n' 'a92_2:struct R { const int &c; R() : c({7}) {} };\nint main() { R r; return 0; }\n' 'a92_3:struct R { const int &c; R() : c{int{7}} {} };\nint main() { R r; return 0; }\n' 'a92_4:struct R { const int &c; R() : c(int{7}) {} };\nint main() { R r; return 0; }\n' 'a92_5:struct R { const double &c; R() : c{{1.5}} {} };\nint main() { R r; return 0; }\n' 'a92_6:struct R { int &c; int v; R() : c({v}) {} };\nint main() { R r; return 0; }\n' 'a92_7:struct R { const double &c; R() : c((1.5)) {} };\nint main() { R r; return 0; }\n' 'a92_8:struct R { const int &c; R() : c{true} {} };\nint main() { R r; return 0; }\n' 'a92_9:struct R { const long &c; R() : c(long(7)) {} };\nint main() { R r; return 0; }\n' 'a92_10:struct R { const int &c; int v = 1; R() : c{{v}} {} };\nint main() { R r; return 0; }\n' 'a92_11:struct R { int &c; R() : c{{7}} {} };\nint main() { R r; return 0; }\n' 'a92_12:struct R { int &&c; R() : c{{7}} {} };\nint main() { R r; return 0; }\n' 'a92_13:struct R { const int &c; int v; R() : c({v, 2}) {} };\nint main() { R r; return 0; }\n' 'a92_14:struct R { const int &c; R() : c(double(7)) {} };\nint main() { R r; return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "a92_1.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_2.cpp:1: error: cannot initialize reference type 'const int &' with a parenthesized initializer list
+a92_3.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_4.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_5.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_6.cpp:1: error: cannot initialize reference type 'int &' with a parenthesized initializer list
+a92_7.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_8.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_9.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_10.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_11.cpp:1: error: non-const lvalue reference to type 'int' cannot bind to an initializer list temporary
+a92_12.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object
+a92_13.cpp:1: error: cannot initialize reference type 'const int &' with a parenthesized initializer list
+a92_14.cpp:1: error: reference member 'c' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object"
+check "C++: a record defined in an object's or a typedef's declaration asked for its members -- an incomplete class, an abstract one, an unknown type, a union, a class with a member function, an unnamed one --, and an unknown type's member at its own line, in clang++'s words (1.6.92)" "$(for nb in 'b92_1:struct I;\nstruct M {\n  int a;\n  I i;\n} m;\nint main() { return 0; }\n' 'b92_2:struct I;\ntypedef struct M {\n  int a;\n  I i;\n} MT;\nint main() { return 0; }\n' 'b92_3:struct A { virtual void f() = 0; };\nstruct M {\n  int a;\n  A x;\n} m;\nint main() { return 0; }\n' 'b92_4:struct M {\n  int a;\n  Q q;\n} m;\nint main() { return 0; }\n' 'b92_5:struct I;\nunion U {\n  int a;\n  I i;\n} u;\nint main() { return 0; }\n' 'b92_6:struct I;\nstruct M {\n  int a;\n  I i;\n  void f() {}\n} m;\nint main() { return 0; }\n' 'b92_7:struct I;\nstatic struct M {\n  int a;\n  I i;\n} m;\nint main() { return 0; }\n' 'b92_8:struct I;\nstruct {\n  int a;\n  I i;\n} m;\nint main() { return 0; }\n' 'b92_9:struct I;\ntypedef struct {\n  int a;\n  I i;\n} T;\nint main() { return 0; }\n' 'b92_10:struct I { int v; };\nstruct M {\n  int a;\n  I i;\n} m;\nint main() { return m.a + m.i.v; }\n' 'b92_11:struct I;\nstruct M {\n  int a;\n  I *p;\n} m, *pm;\ntypedef struct N { I *q; } NT;\nint main() { return 0; }\n' 'b92_12:struct M {\n  int a;\n  Q q;\n};\nint main() { return 0; }\n' 'b92_13:struct M {\n  int a;\n  Q q;\n  void f() {}\n};\nint main() { return 0; }\n' 'b92_14:struct M {\n  int a;\n  Q f();\n};\nint main() { return 0; }\n' 'b92_15:struct M {\n  int a;\n  M(Q q);\n};\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "b92_1.cpp:4: error: field has incomplete type 'I'
+b92_2.cpp:4: error: field has incomplete type 'I'
+b92_3.cpp:4: error: field type 'A' is an abstract class
+b92_4.cpp:3: error: unknown type name 'Q'
+b92_5.cpp:4: error: field has incomplete type 'I'
+b92_6.cpp:4: error: field has incomplete type 'I'
+b92_7.cpp:4: error: field has incomplete type 'I'
+b92_8.cpp:4: error: field has incomplete type 'I'
+b92_9.cpp:4: error: field has incomplete type 'I'
+b92_10.cpp: builds
+b92_11.cpp: builds
+b92_12.cpp:3: error: unknown type name 'Q'
+b92_13.cpp:3: error: unknown type name 'Q'
+b92_14.cpp:3: error: unknown type name 'Q'
+b92_15.cpp:3: error: unknown type name 'Q'"
+check "C: a bit count that folds in an array's bound, a static's and a file's, beside a const local, and one that folds not, a count of zero or of a run-time value, in clang's words (1.6.92)" "$(for nb in 'c92_1:int main(void) {\n  const int n = 2;\n  static int a[n * __builtin_ctz(8u)];\n  return (int)sizeof a / 4 - 6;\n}\n' 'c92_2:int main(void) {\n  const int n = 2;\n  static int a[n + __builtin_popcount(7u)];\n  return (int)sizeof a / 4 - 5;\n}\n' 'c92_3:int g(void);\nint main(void) {\n  static int a[__builtin_ctz((unsigned)g())];\n  return 0;\n}\n' 'c92_4:int main(void) {\n  int m = 3;\n  static int a[__builtin_popcount(m)];\n  return 0;\n}\n' 'c92_5:int a[__builtin_ffs(8) * 2];\nint main(void) { return (int)sizeof a / 4 - 8; }\n' 'c92_6:int main(void) {\n  const int n = 4;\n  static int a[__builtin_clz(1u) - 30 + n];\n  return (int)sizeof a / 4 - 5;\n}\n' 'c92_7:int z[__builtin_clz(0u) + 1];\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "c92_1.c: builds
+c92_2.c: builds
+c92_3.c:3: error: variable length array declaration cannot have 'static' storage duration
+c92_4.c:3: error: variable length array declaration cannot have 'static' storage duration
+c92_5.c: builds
+c92_6.c: builds
+c92_7.c:1: error: variable length array declaration not allowed at file scope"
+check "C: a typedef's name and two names after it at file scope and in a block, and a function's declarator before a value, attributes between them, in clang's words (1.6.92)" "$(for nb in 'd92_1:struct S { int a; };\ntypedef int T;\nint main(void) {\n  T a b;\n  return 0;\n}\n' 'd92_2:typedef int T;\nT a b;\nint main(void) { return 0; }\n' 'd92_3:typedef int T;\nint main(void) {\n  T a b;\n  return 0;\n}\n' 'd92_4:typedef int T;\nint main(void) {\n  T a = 1 b;\n  return 0;\n}\n' 'd92_5:typedef int T;\nint main(void) {\n  int y = 0;\n  T a b;\n  return y;\n}\n' 'd92_6:int f(void) 1;\nint main(void) { return 0; }\n' 'd92_7:int f(int a) 2;\nint main(void) { return 0; }\n' 'd92_8:static int *f(void) x;\nint main(void) { return 0; }\n' 'd92_9:int f(void)\n  1;\nint main(void) { return 0; }\n' 'd92_10:typedef int T;\nT f(void) x;\nint main(void) { return 0; }\n' 'd92_11:int f(void) __attribute__((unused)) 1;\nint main(void) { return 0; }\n' 'd92_12:int g(void);\nint f(void) 1;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "d92_1.c:4: error: expected ';' at end of declaration
+d92_2.c:2: error: expected ';' after top level declarator
+d92_3.c:3: error: expected ';' at end of declaration
+d92_4.c:3: error: expected ';' at end of declaration
+d92_5.c:4: error: expected ';' at end of declaration
+d92_6.c:1: error: expected function body after function declarator
+d92_7.c:1: error: expected function body after function declarator
+d92_8.c:1: error: expected function body after function declarator
+d92_9.c:2: error: expected function body after function declarator
+d92_10.c:2: error: expected function body after function declarator
+d92_11.c:1: error: expected function body after function declarator
+d92_12.c:2: error: expected function body after function declarator"
+check "C++: a function's declarator before a value, in clang++'s words (1.6.92)" "$(for nb in 'e92_1:int f(void) 1;\nint main(void) { return 0; }\n' 'e92_2:int f(void)\n  1;\nint main(void) { return 0; }\n' 'e92_3:typedef int T;\nT f(void) x;\nint main(void) { return 0; }\n' 'e92_4:int f(void) __attribute__((unused)) 1;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "e92_1.cpp:1: error: expected function body after function declarator
+e92_2.cpp:2: error: expected function body after function declarator
+e92_3.cpp:2: error: expected function body after function declarator
+e92_4.cpp:1: error: expected function body after function declarator"
+check "C: a compound literal's list at file scope and in a block, and an enumerator's value over a const floating object, a cast of one and a group before a name, in clang's words (1.6.92)" "$(for nb in 'f92_1:struct P { int a, b; };\nstruct P p = (struct P){1 2};\nint main(void) { return 0; }\n' 'f92_2:int a[] = (int[]){1 2};\nint main(void) { return 0; }\n' 'f92_3:struct P { int a, b; };\nint main(void) {\n  struct P p = (struct P){1 2};\n  return p.a;\n}\n' 'f92_4:struct P { int a, b; };\nint main(void) {\n  struct P p;\n  p = (struct P){1, 2};\n  int x = 1 2;\n  return p.a + x;\n}\n' 'f92_e1:const double kd = 2.0; enum { E = (int)kd };\nint main(void) { return 0; }\n' 'f92_e2:const double kd = 2.0; int a[(int)kd];\nint main(void) { return 0; }\n' 'f92_e3:enum { E = (int)2.5 };\nint main(void) { return E - 2; }\n' 'f92_e4:enum { A = (1) B };\nint main(void) { return 0; }\n' 'f92_e5:enum { A = 1 B };\nint main(void) { return 0; }\n' 'f92_e6:const double kd = 2.5;\nenum { E = (int)(kd * 2), F = (int)-kd };\nint main(void) { return E * 10 + F + 3; }\n' 'f92_e7:const float kf = 1.75f;\nenum { E = (int)(kf + kf) };\nint main(void) { return E - 3; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x92.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "f92_1.c:2: error: expected '}'
+f92_2.c:1: error: expected '}'
+f92_3.c:3: error: expected '}'
+f92_4.c:5: error: expected ';' at end of declaration
+f92_e1.c: builds
+f92_e2.c: builds
+f92_e3.c: builds
+f92_e4.c:1: error: missing ',' between enumerators
+f92_e5.c:1: error: missing ',' between enumerators
+f92_e6.c: builds
+f92_e7.c: builds"
 # A LEXICAL STOP AND A STOPPED READ IN CLANG'S WORDS -- A CHARACTER THAT BEGINS NO TOKEN, A LITERAL LEFT OPEN, TWO VALUES OR TWO NAMES SIDE BY
 # SIDE, A GROUP'S ) BEFORE A VALUE, A LITERAL BEFORE = IN A SUBSCRIPT, asm UNDER -std=c17 -- A COROUTINE'S PROMISE ASKED IN
 # CLANG++'S ORDER AND AN ALIGNMENT BUILTIN'S CLASS OPERAND AS WRITTEN (1.6.91; dr_lex_stop_words/3, dr_syn_next_statement/3,

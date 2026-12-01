@@ -748,6 +748,7 @@ dr_syn_walk([V, T|_], P, St, H, _, L, ['expected '';'' after do/while statement'
 dr_syn_walk([tok(kw, default, L), T|_], _, [B|_], _, _, L, ['expected '':'' after ''default''']) :- ( B == b ; B == do ), \+ ( T = tok(p, P, _), memberchk(P, [':', ';', ',', ')']) ), !.   % a switch's default with no `:' (1.6.88); C++'s `= default;' and _Generic's `default:' are taken
 dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], _, St, H, _, L, [Wd]) :- dr_syn_type_word(W), \+ ( St = [X|_], X = p(_) ), \+ H = [tok(_, template, _)|_], !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).   % a declaration's name lost, `int = 3;' (1.6.88); C++'s parameter `int = 3' and a template's `<int = 0>' are taken
 dr_syn_walk([V, tok(p, '{', L)|R], P, St, H, _, L, ['expected '')''']) :- dr_syn_stack(V, P, St, H, [p(C)|_], K), memberchk(C, [cond, for]), dr_syn_cond_end(V, K, L, R), !.   % a condition's or a for's value before its block's `{' with no `)' (1.6.88)
+dr_syn_walk([V, tok(id, _, _)|_], s(tok(kw, W, _), _, _), [p(grp), e(_)|_], _, _, _, _) :- V = tok(p, ')', _), dr_lex_spec_word(W), !, fail.   % a cast's `)' before a name in an enumerator's value (1.6.92): no words of the walk's
 dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec(T, P, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
@@ -811,6 +812,7 @@ dr_syn_brace_kind(s(_, _, R), _, _, B) :- R \== none, !, B = R.
 dr_syn_brace_kind(s(tok(p, '=', _), _, _), _, _, i) :- !.
 dr_syn_brace_kind(s(tok(p, P, _), _, _), [i(_)|_], _, i) :- memberchk(P, [',', '{']), !.
 dr_syn_brace_kind(s(tok(p, ')', _), closed(K), _), St, _, i) :- memberchk(K, [other, grp]), \+ ccl_lang(cpp), St \== [], !.
+dr_syn_brace_kind(s(tok(p, ')', _), closed(grp), _), [], _, i) :- \+ ccl_lang(cpp), !.   % a compound literal's list at file scope, after a group (1.6.92)
 dr_syn_brace_kind(s(tok(p, ']', _), closed(arr), _), _, _, i) :- !.
 dr_syn_brace_kind(s(Prev, _, _), St, H, i) :- ccl_lang(cpp), dr_syn_cpp_list(Prev, St, H), !.
 dr_syn_brace_kind(_, _, _, b).
@@ -855,12 +857,25 @@ dr_syn_end_words([tok(kw, return, _)|_], ['expected '';'' after return statement
 dr_syn_end_words(H, ['expected '';'' at end of declaration']) :- dr_syn_decl_head(H), !.
 dr_syn_end_words(_, ['expected '';'' after expression']).
 dr_syn_decl_head([tok(kw, W, _)|_]) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, struct, union, enum, const, volatile, static, extern, typedef, register, auto]), !.
+dr_syn_decl_head([tok(id, Ty, _)|_]) :- \+ ccl_lang(cpp), nb_current('$dr_syn_types', Tys), memberchk(Ty, Tys), !.   % a typedef's name of the file's, one token of the head (1.6.92, dr_syn_types_note/1)
 dr_syn_decl_head([tok(id, _, _), tok(id, _, _)]).
 dr_syn_type_word(W) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, auto, wchar_t, char8_t, char16_t, char32_t]), !.
 dr_syn_attr_name(W) :- ( memberchk(W, ['__attribute__', '__attribute', '__declspec', '__extension__']) -> true ; catch(ccl_attr_word(W), _, fail) ).   % a word that follows a declarator: an attribute's, `asm' where it is a keyword (ccl_asm_keyword/0)
 dr_syn_binop(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '+', '-', '/', '%', '|', '^', '&&', '||', '==', '!=', '<=', '>=', '<<']), !.
 dr_syn_binop(Op) :- \+ ccl_lang(cpp), memberchk(Op, ['<', '>', '>>']), !.
 dr_syn_value(tok(K, V, _)) :- ( memberchk(K, [int, uint, long, ulong, float, double, chr, str]) -> true ; K == id, atom(V) ), !.
+%% A FUNCTION'S DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.92): the stopped item's specifiers -- a typedef's name of the file's among
+%% them --, a declarator's prefix and name, and its parameters' group, then a value with only attributes between, `int f(void) 1;',
+%% are clang's and clang++'s `expected function body after function declarator' at the value's line. A declarator after `,' or
+%% `=', and one that a group holds, `int (*f(void))(int)', are the walk's as before
+dr_syn_fn_body(File, Ts, L) :- dr_syn_file_types(File, Tys), dr_lex_strip(Ts, Ts1), dr_lex_decl_head(Ts1, Tys), dr_lex_specs(Ts1, Tys, no, _, D0),
+    append(Pfx, [tok(id, _, _), tok(p, '(', L0)|R], D0), forall(member(T, Pfx), dr_lex_prefix_tok(T)), dr_lex_group([tok(p, '(', L0)|R], 0, After), !,
+    After = [V|_], dr_syn_fn_value(V), V = tok(_, _, L), integer(L).
+dr_syn_fn_value(tok(K, _, _)) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
+dr_syn_fn_value(tok(id, W, _)) :- \+ dr_syn_attr_name(W).
+%% the file's typedef names for the walk of a stopped read (1.6.92): its own, its directives' lines aside; a header's are not known
+dr_syn_types_note(File) :- dr_syn_file_types(File, Tys), nb_setval('$dr_syn_types', Tys).
+dr_syn_file_types(File, Tys) :- ( catch(( read_file_to_codes(File, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), dr_lex_types(Ts, Tys0) ), _, fail) -> Tys = Tys0 ; Tys = [] ).
 %% A LEXICAL STOP IN CLANG'S WORDS (1.6.91): a character that begins no token, `@', a backquote, a `\' out of a literal, or a literal
 %% left open, is a token that fits no place to clang, which says what the place wanted -- it was `lexical error'. The file is lexed
 %% to the stop, which must be the reader's line; its directive lines are no statement's; the tokens before the stop are walked with
@@ -1044,7 +1059,8 @@ dr_lex_cpp_only(Ts) :- append(_, [T, tok(p, '[', _)|_], [none|Ts]), \+ ( T = tok
 dr_lex_c_word(W) :- memberchk(W, [auto, break, case, char, const, continue, default, do, double, else, enum, extern, float, for, goto, if, inline, int, long, register, restrict, return, short, signed, sizeof, static, struct, switch, typedef, union, unsigned, void, volatile, while, '_Alignas', '_Alignof', '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local', bool, true, false, nullptr, alignas, alignof, constexpr, static_assert, thread_local]).
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- catch(dr_lex_stop_words(File, L, Ws), _, fail), !, dr_error(File, L, Ws).   % A LEXICAL STOP IN CLANG'S WORDS (1.6.91, dr_lex_stop_words/3)
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- !, dr_error(File, L, ['lexical error']).
@@ -1392,6 +1408,8 @@ dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
+dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
+dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
 dr_value_text(ref_member_temp(N), ['reference member ''', N, ''' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object']).   % (1.6.89, cpp_ref_member_temps/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)

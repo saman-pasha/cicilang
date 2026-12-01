@@ -356,6 +356,7 @@ ccl_float_shaped(neg(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(pos(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(paren(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/']), ( ccl_float_shaped(A) -> true ; ccl_float_shaped(B) ).
+ccl_float_shaped(id(N)) :- atom(N), nb_current('$ccl_consts', L), memberchk(N-fconst(_), L), !.   % a const floating object's name (1.6.92; ir_fp_value/2 of 1.6.91 gives its value)
 ccl_float_cast_type(T) :- catch(ccl_resolve_type(T, RT), _, fail), ccl_is_float(RT), !.
 ccl_float_folded(X, X) :- float(X), !.
 ccl_float_folded(X, X) :- X = bv(_, _, _).

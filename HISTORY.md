@@ -408,6 +408,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.89 | clang's words of an else's, a postfix step's and an assignment's stops and of an asked condition's numbers; C++'s floating named constants in a braced list, C++17's parenthesized aggregate and a reference member bound to a temporary; the bit counts over their parameter's type, folded, and their operands' words; an elaborated name with a scope | expected ';' after expression; invalid digit '8' in octal constant, expected value in expression at an asked #elif; float f{cd}; no matching constructor for initialization of 'B'; reference member 'c' binds to a temporary object; __builtin_popcount over unsigned int, 1st argument must be a scalar unsigned integer type, 2nd argument must be a scalar 'int' type; struct n::S, enum n::E -- six driver checks of 70 forms and two run fixtures against clang 23 and clang++ 23 (reader 245, lowering 254) |
 | 1.6.90 | clang's words of a record's member's faults at its own line -- void, an array of void or of a negative size, a function, an incomplete record, an abstract class, a mutable const one, an array of references, a bit-field's width and type, a flexible array member that another follows -- and of an array of no constant bound where C takes none | field has incomplete type 'struct I'; field 'f' declared as a function; bit-field 'b' has negative width; width of bit-field exceeds the width of its type; flexible array member is not at the end of struct; variable length array declaration not allowed at file scope, cannot have 'static' storage duration; fields must have a constant size -- four driver checks of 50 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 255) |
 | 1.6.91 | clang's words of a lexical stop -- a character that begins no token, a literal left open -- at a declaration's, a value's, a parameter list's, a record's, an enumeration's and a statement's places, in C and in C++, and of two values or two names side by side, a group's ) before a value and a literal before = in a subscript; a coroutine's promise asked in clang++'s order; an alignment builtin's class operand as written; a global array of records whose items' braces are elided; a const floating object's name in a global's initializer | expected identifier or '('; expected expression; expected ';' after top level declarator; expected parameter declarator; expected unqualified-id; expected ';' after do/while statement; expression is not assignable; no member named 'initial_suspend' in 'Task::promise_type'; operand of type 'struct S' -- twelve driver checks of 117 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 256) |
+| 1.6.92 | a reference member's mem-initializer of a list or a cast, a record defined in an object's or a typedef's declaration asked for its members, an unknown member type at its line, a bit count that folds in an array's bound, a function's declarator before a value, a typedef's name at a statement's head, a compound literal's list at file scope, an enumerator over a const floating object | cannot initialize reference type 'const int &' with a parenthesized initializer list; non-const lvalue reference to type 'int' cannot bind to an initializer list temporary; field has incomplete type 'I'; unknown type name 'Q'; expected function body after function declarator; expected '}' -- six driver checks of 63 forms and two run fixtures against clang 23 and clang++ 23 (reader 247, lowering 257) |
 
 ## M5 — the C++ mode
 
@@ -30873,3 +30874,69 @@ step's checks and its two run fixtures: 52 caught at first and the control AM0 m
 AM28 caught by no check, which the twelfth check's six forms and `constfloats.c`'s const float came for; run again in
 1.6.95's chain, each is caught, the control missing nothing. Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.92 — a reference member's list or cast, a record defined in a declaration, a bit count in a bound, a function's declarator before a value, a typedef's name at a statement's head, and an enumerator over a const floating object, in clang's words
+
+**1.6.92: at the user's word "Do all not done and Next", what 1.6.90's broken copies and 1.6.91's probes left with a
+record: 89 probes beside clang 23 and clang++ 23 -- 17 of a reference member's mem-initializer, 15 of a record defined
+in a declaration and of an unknown member type, 7 of an array's bound, 25 of a stopped read in C and C++, 11 of a
+compound literal's list and of the stopped read's neighbours, 13 of an enumerator's value, and the kept members' program
+-- found eight rules to make, and the forms that stay recorded. cocolog's master is 3.78.22 (8e5c335) still. Its chain
+is 1.6.95's, over a tree that holds 1.6.75 to 1.6.95.**
+
+1. A REFERENCE MEMBER'S MEM-INITIALIZER OF A LIST OR A CAST (the lowering 257; `cpp_ref_member_lists/3`,
+   `cpp_ref_init_fault/4`): `c({7})` is `cannot initialize reference type 'const int &' with a parenthesized initializer
+   list`; `c{{7}}` and `c{{1.5}}` bind to a temporary, and a non-const lvalue reference's is `non-const lvalue reference
+   to type 'int' cannot bind to an initializer list temporary`; `c(int{7})`, `c(long(7))` and `c{true}` bind to a
+   temporary. The lists were `not lowered yet` and the casts built. The rule reads the mem-initializers as written: the
+   desugaring takes a braced initializer's braces off, and `c{{7}}` and `c({7})` were one form to it.
+2. A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION (`cpp_decl_record_members/2`): `struct M { I i; } m;` and
+   `typedef struct { I i; } T;` -- a union, a class with a member function, an unnamed one, a static object's among them
+   -- are asked for their members as a record's own declaration is; they built.
+3. AN UNKNOWN TYPE'S MEMBER AT ITS OWN LINE (`cpp_unknown_member_line/3`): `unknown type name 'Q'` of a data member, a
+   member function and a constructor was said at the record's first line, its own declaration's and a declaration's.
+4. A BIT COUNT THAT FOLDS IN A BOUND (`ck_runtime_term/2`): `static int a[n * __builtin_ctz(8u)];` over `const int n =
+   2;` was refused, a call being run time to the bound's rule; a count that folds is no run time, and a count of zero,
+   undefined, stays run time, `int z[__builtin_clz(0u) + 1];` at file scope still a VLA.
+5. A FUNCTION'S DECLARATOR BEFORE A VALUE (`dr_syn_fn_body/3`): `int f(void) 1;`, `T f(int a) x;`, attributes between,
+   are clang's and clang++'s `expected function body after function declarator` at the value's line.
+6. A TYPEDEF'S NAME AT A STATEMENT'S HEAD (the reader's walk, `dr_syn_types_note/1`): `T a b;` over `typedef int T;` is
+   `expected ';' after top level declarator` at file scope and `expected ';' at end of declaration` in a block; the walk
+   keeps a statement's first two tokens, and a typedef's name, one token, made no declaration's head to it.
+7. A COMPOUND LITERAL'S LIST AT FILE SCOPE (`dr_syn_brace_kind/4`): `struct P p = (struct P){1 2};` is `expected '}'`,
+   where it was `expected ';' after expression`; and a cast's `)` before a name in an enumerator's value gets no words
+   of the walk's, where it was `missing ',' between enumerators`.
+8. A CONST FLOATING OBJECT'S NAME IN A CONSTANT CAST (the reader 247; `ccl_float_shaped/1`): `enum { E = (int)kd };` and
+   `(int)(kd * 2)` over `const double kd` fold, by 1.6.91's `ir_fp_value/2`, as clang folds them; the enumerator was
+   refused.
+
+FOUND BEFORE THE CHAIN. The driver checks of 1.6.85 to 1.6.91, 38 of them, run over the work copy, found that the first
+form of 4 above took a count of zero for a constant: 1.6.90's `int z[__builtin_clz(0u) + 1];` built. The rule asks the
+count's fold now, not its operands.
+
+THE FIXTURES. Six checks of the driver gate, 63 forms written by `printf` in the gate and held to clang 23's and clang++
+23's first error, the forms beside them that clang takes among them: a record defined in a declaration with a complete
+member and with pointers, bounds of counts that fold, a group before a name in an enumerator. Two run fixtures held to
+clang's and clang++'s outputs: `constfolds.c`, enumerators over const floating objects and bounds of bit counts, and
+`refkept.cpp`, reference members that their initializers bind to an object.
+
+THE RECORD OF NOT DONE. `WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD` loses the forms that this step did
+and keeps a literal operator template's call, a C++ global array's items on later lines, and an enumerator's `g` count
+of a signed operand; `THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 AND 1.6.92 LEAVE` loses `int f(void) 1;` and
+C's `T a b;`, and keeps the forms beside them that the probes found with other words: a declarator that a group holds, a
+function's declarator after `,`, C++'s typedef head, a value after a file-scope list, a list after `&(...)`, a cast of a
+plain global in an enumerator, and a reference member's `c{}` and `c()`.
+
+THE VERSIONS. The module 1.6.92, the reader 247 (a const floating object's name in the constant fold), the lowering 257
+(a reference member's list or cast, a record defined in a declaration, an unknown member type's line, a bit count in a
+bound).
+
+THE NETS. 1.6.95's chain over its tree wt75, which holds 1.6.75 to 1.6.95: the flow gate GREEN (633 s), the reader GREEN
+(174, 5 s), the C++ gate GREEN (2118, 3003 s), the driver GREEN (296, 611 s), the compile gate GREEN (524, 51 s), the
+library read GREEN (24, 318 s), the ccllib gate GREEN (625, 1691 s).
+
+THE BROKEN COPIES. 27 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's checks and its two run fixtures: 26 caught in 1.6.95's chain and the control AN0 missing nothing; AN26 not caught
+(AN26 undoes the guard of a specifier word before a `)` in the lexical walk (`dr_lex_spec_word/1`), which no check's
+form holds; the record of Not done names it). Over the work tree after the port: the toolchain check strict GREEN. No CI
+job ran (the owner's rule of 0.271).
