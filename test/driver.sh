@@ -13,6 +13,35 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# C++: A MEMBER OF ITS OWN RECORD'S TYPE AND AN ARRAY OF NO CONSTANT BOUND AT FILE SCOPE AND AS A MEMBER, IN CLANG++'S WORDS (1.6.95;
+# cpp_self_members/1, ck_decl_fault/3, ccl_mf_fault/4): the first was a stack overflow, the others built, where clang++ 23 refuses
+# them; the forms beside them that clang++ takes build
+check "C++: a member of its own record's type -- by value, an array of it, a nested record's of its own and of the outer one, a nested record's that no member holds, a record's defined in an object's declaration, a union's, a class's, in a namespace, by its elaborated name -- and records that hold pointers to their type, a static member of it and another record that holds it, in clang++'s words (1.6.95)" "$(for nb in 'a95_1:struct M {\n  int a;\n  M self;\n};\nint main() { return 0; }\n' 'a95_2:struct M {\n  int a;\n  M self[2];\n};\nint main() { return 0; }\n' 'a95_3:struct N { struct M { M m; } x; };\nint main() { return 0; }\n' 'a95_4:struct N {\n  struct M {\n    N n;\n  } x;\n};\nint main() { return 0; }\n' 'a95_5:union U {\n  int i;\n  U u;\n};\nint main() { return 0; }\n' 'a95_6:class C {\npublic:\n  int a;\n  C c;\n};\nint main() { return 0; }\n' 'a95_7:namespace q {\n  struct M {\n    M m;\n  };\n}\nint main() { return 0; }\n' 'a95_8:struct M {\n  struct M m;\n};\nint main() { return 0; }\n' 'a95_10:struct N {\n  struct M {\n    M m;\n  };\n  int a;\n};\nint main() { return 0; }\n' 'a95_11:struct M {\n  int a;\n  M x;\n} m;\nint main() { return 0; }\n' 'a95_9:struct M { int v; M *next; static M inst; M &self() { return *this; } };\nM M::inst = { 7, nullptr };\nstruct A;\nstruct B { A *a; int k; };\nstruct A { B b; int z; };\nint main() { A a = { { nullptr, 8 }, 9 }; return a.b.k + a.z + M::inst.v - 24; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x95.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "a95_1.cpp:3: error: field has incomplete type 'M'
+a95_2.cpp:3: error: field has incomplete type 'M'
+a95_3.cpp:1: error: field has incomplete type 'M'
+a95_4.cpp:3: error: field has incomplete type 'N'
+a95_5.cpp:3: error: field has incomplete type 'U'
+a95_6.cpp:4: error: field has incomplete type 'C'
+a95_7.cpp:3: error: field has incomplete type 'M'
+a95_8.cpp:2: error: field has incomplete type 'struct M'
+a95_10.cpp:3: error: field has incomplete type 'M'
+a95_11.cpp:3: error: field has incomplete type 'M'
+a95_9.cpp: builds"
+check "C++: an array of no constant bound at file scope -- a global's, a static's, a pointer's to one, a typedef's, a namespace's, an extern's bound, a call's, a static member's definition and declaration -- and a member's, and the bounds beside them that C++ takes, in clang++'s words (1.6.95)" "$(for nb in 'b95_1:int n = 3;\nint a[n];\nint main() { return 0; }\n' 'b95_2:int n = 2;\nstatic int a[n];\nint main() { return 0; }\n' 'b95_3:int n = 2;\nint (*p)[n];\nint main() { return 0; }\n' 'b95_4:int n = 2;\ntypedef int T[n];\nint main() { return 0; }\n' 'b95_5:int n = 2;\nnamespace q { int a[n]; }\nint main() { return 0; }\n' 'b95_6:extern int n;\nint a[n];\nint main() { return 0; }\n' 'b95_7:int f();\nint a[f()];\nint main() { return 0; }\n' 'b95_8:struct S { static int a[]; };\nint n = 2;\nint S::a[n];\nint main() { return 0; }\n' 'b95_9:int n = 2;\nstruct S {\n  int a[n];\n};\nint main() { return 0; }\n' 'b95_11:int n = 2;\nstruct S {\n  static int a[n];\n};\nint main() { return 0; }\n' 'b95_10:const int n1 = 3;\nconstexpr int n2 = 4;\nenum { N3 = 5 };\nint a1[n1], a2[n2], a3[N3], a4[sizeof(int)];\nstruct S { static const int n = 2; int a[n]; };\ntemplate <int N> struct T { int a[N]; };\nT<6> t6;\nint main() { S s; return (int)(sizeof a1 + sizeof a2 + sizeof a3 + sizeof a4 + sizeof s.a + sizeof t6.a) - 104; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x95.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "b95_1.cpp:2: error: variable length array declaration not allowed at file scope
+b95_2.cpp:2: error: variable length array declaration not allowed at file scope
+b95_3.cpp:2: error: variably modified type declaration not allowed at file scope
+b95_4.cpp:2: error: variable length array declaration not allowed at file scope
+b95_5.cpp:2: error: variable length array declaration not allowed at file scope
+b95_6.cpp:2: error: variable length array declaration not allowed at file scope
+b95_7.cpp:2: error: variable length array declaration not allowed at file scope
+b95_8.cpp:3: error: variable length array declaration not allowed at file scope
+b95_9.cpp:3: error: fields must have a constant size: 'variable length array in structure' extension will never be supported
+b95_11.cpp:3: error: variable length array declaration not allowed at file scope
+b95_10.cpp: builds"
+check "C++: a member of a class that a namespace declares and has not defined, named with its scope from outside -- by value, an array of it, in another namespace -- and a complete class of the scope beside an incomplete one of the file's, in clang++'s words (1.6.95)" "$(for nb in 'c95_1:namespace q { struct I; }\nstruct M { q::I i; };\nint main() { return 0; }\n' 'c95_2:namespace q { struct I; }\nstruct M {\n  int a;\n  q::I i[2];\n};\nint main() { return 0; }\n' 'c95_3:namespace q { struct I; }\nnamespace r {\n  struct M {\n    q::I i;\n  };\n}\nint main() { return 0; }\n' 'c95_4:struct I;\nnamespace q { struct I { int v; }; }\nstruct M { q::I i; };\nint main() { M m; m.i.v = 3; return m.i.v - 3; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x95.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "c95_1.cpp:2: error: field has incomplete type 'q::I'
+c95_2.cpp:4: error: field has incomplete type 'q::I'
+c95_3.cpp:4: error: field has incomplete type 'q::I'
+c95_4.cpp: builds"
 # A NAMESPACE'S ITEMS, A LITERAL FOR A PARAMETER, A VALUE AFTER A LIST'S `}', C'S `&(' AND `!(', A C ENUMERATOR THAT IS NO
 # CONSTANT AND TWO LEXICAL STOPS, IN CLANG'S WORDS (1.6.94; dr_syn_scope_fault/5, dr_syn_param_fault/3, dr_syn_list_end_words/3,
 # dr_syn_enum_fault/3, dr_lex_step/6): each form was `syntax error: could not read this item', `lexical error' or other words,

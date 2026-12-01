@@ -411,6 +411,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.92 | a reference member's mem-initializer of a list or a cast, a record defined in an object's or a typedef's declaration asked for its members, an unknown member type at its line, a bit count that folds in an array's bound, a function's declarator before a value, a typedef's name at a statement's head, a compound literal's list at file scope, an enumerator over a const floating object | cannot initialize reference type 'const int &' with a parenthesized initializer list; non-const lvalue reference to type 'int' cannot bind to an initializer list temporary; field has incomplete type 'I'; unknown type name 'Q'; expected function body after function declarator; expected '}' -- six driver checks of 63 forms and two run fixtures against clang 23 and clang++ 23 (reader 247, lowering 257) |
 | 1.6.93 | two values side by side in a parenthesis, a postfix step and two names before a statement's end, C++'s lists whose braces are surely a list's, a namespace's braces as file scope, C++'s class names and aliases as type names, a member function's qualifier before a value, a declarator before a value at file scope, a call in a C initializer | expected ')'; expected ';' after expression; expected '}'; expected ';' after top level declarator; expected ';' at end of declaration list; expected function body after function declarator; initializer element is not a compile-time constant -- ten driver checks of 103 forms against clang 23 and clang++ 23 (reader 247, lowering 257) |
 | 1.6.94 | a namespace's and a linkage block's items asked as a file's item is, a literal for a parameter, a value after a list's `}`, C's `&(` as a group, a C enumerator that is no constant, a do's statement and a parameter list inside a parameter list at a lexical stop, a compound literal at file scope | expected function body after function declarator; expected parameter declarator; expected ';' after top level declarator; expected '}'; expression is not an integer constant expression; expected ';' after do/while statement -- seven driver checks of 40 forms and a run fixture against clang 23 and clang++ 23 (reader 247, lowering 258) |
+| 1.6.95 | C++: a member of its own record's type, a stack overflow before; an array of no constant bound at file scope and as a member, which built; a member of a namespace's incomplete class named with its scope | field has incomplete type 'M'; variable length array declaration not allowed at file scope; fields must have a constant size: 'variable length array in structure' extension will never be supported -- three driver checks of 26 forms and a run fixture against clang++ 23 (reader 248, lowering 259) |
 
 ## M5 — the C++ mode
 
@@ -31082,3 +31083,64 @@ fault, a namespace's empty items, the group of `!` and `~` in C, an enumerator's
 of an enumerator that is no constant, a builtin's name in an enumerator and a do's `while` in the lexical walk, which no
 check's form tells apart; the record of Not done names them). Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.95 — C++: a member of its own record's type, and arrays of no constant bound at file scope and as a member, in clang++'s words
+
+**1.6.95: at the user's word "Do all not done and Next", the record `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT
+BOUND, WHAT 1.6.90 LEAVES` and the probes of four records beside it: 23 probes beside clang 23 and clang++ 23 -- 3 of a
+member of its own record's type, 10 of an array of no constant bound at file scope and as a member, 5 of an incomplete
+class in a namespace, 5 of other records -- found a stack overflow and nine forms that built where clang++ refuses them.
+20 of the 23 give clang's first error now; the other three stay recorded. cocolog's master is 3.78.22 (8e5c335) still.
+Its chain is 1.6.95's, over a tree that holds 1.6.75 to 1.6.95.**
+
+1. A C++ MEMBER OF ITS OWN RECORD'S TYPE (the lowering 259; `cpp_self_members/1`): `struct M { M self; };`, an array of
+   it, a nested record's of its own and of the outer one, a union's, a class's, one in a namespace, one defined in an
+   object's declaration, ended in a stack overflow, `resource_error(stack)`, the layout recursing with no end; it is
+   clang++'s `field has incomplete type 'M'` at the member's line, asked when the classes are registered, before any
+   layout, the record named as the member writes it, `'struct M'` by its elaborated name.
+2. C++'S ARRAY OF NO CONSTANT BOUND AT FILE SCOPE (`ck_decl_fault/3`): `int n = 3; int a[n];` -- a static's, a
+   namespace's, a typedef's, a pointer's to one, an extern's bound, a call's, a static member's definition -- built; it
+   is clang++'s `variable length array declaration not allowed at file scope`, as C's (1.6.90).
+3. C++'S MEMBER ARRAY OF NO CONSTANT BOUND (the reader 248; `ccl_mf_fault/4`): `struct S { int a[n]; };` built; it is
+   `fields must have a constant size: 'variable length array in structure' extension will never be supported`, as C's,
+   and a static member's, which is no field, `variable length array declaration not allowed at file scope`, as clang++
+   says it.
+4. A C++ MEMBER OF A CLASS THAT A NAMESPACE DECLARES AND HAS NOT DEFINED, NAMED WITH ITS SCOPE
+   (`cpp_incomplete_members_check/2`): `struct M { q::I i; };` built; it is `field has incomplete type 'q::I'`, the
+   class's tag spelled bare and its qualified name no class of the program's.
+
+FOUND BEFORE THE CHAIN. The step's checks found the record of a namespace named by the aka's qualified name, `'q::M'`,
+where clang++ writes the name as the member writes it, `'M'`; and the probes beside them found a member of a class
+declared in a namespace and named with its scope from outside, `q::I i;`, built (4 above).
+
+THE FIXTURES. Three checks of the C++ gate's forms in the driver gate, 26 forms written by `printf` and held to clang++
+23's first error, the forms beside them that clang++ takes among them; a run fixture held to clang++'s output,
+`boundkept.cpp`, the bounds that C++ takes -- a const's, a constexpr's, an enumerator's, a static member's, a template's
+argument, sizeof -- and records that hold pointers to their type, a static member of it and another record that holds
+one.
+
+THE RECORD OF NOT DONE. `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE` loses the
+stack overflow and C++'s arrays of no constant bound, and keeps the unnamed record's bit-field, the member's bound by
+the reader's types, a header's member line and a member of its own type through a typedef.
+
+THE VERSIONS. The module 1.6.95, the reader 248 (C++'s member array of no constant bound), the lowering 259 (a member of
+its own record's type, C++'s array of no constant bound at file scope).
+
+MENDED AFTER THE CHAIN'S FIRST C++ GATE. 1.6.95's chain found `memtypecall.cpp` refused, `fields must have a constant
+size`: libc++'s hh_mm_ss form, a class template's member `int buf_[pow10(2)]` over the class's own static constexpr
+function. The member's bound took every call as one of no constant, as C does. In C++ a template's call is its
+instance's to ask, and outside a template a call is a bound of no constant where it calls no function of the file that
+the program's text defines with constexpr (`ccl_mf_constexpr_callee/1`): clang++ refuses a member function's call there,
+as its class is not complete yet, and so does the step. A function declared only and called in a member's bound is
+taken, where clang++ refuses it (the record of Not done). The reader stays 248, a version that no commit carried before.
+The chain ran the flow gate, the reader and the C++ gate again over the mended tree.
+
+THE NETS. 1.6.95's chain over its tree wt75, which holds 1.6.75 to 1.6.95: the flow gate GREEN (633 s), the reader GREEN
+(174, 5 s), the C++ gate GREEN (2118, 3003 s), the driver GREEN (296, 611 s), the compile gate GREEN (524, 51 s), the
+library read GREEN (24, 318 s), the ccllib gate GREEN (625, 1691 s).
+
+THE BROKEN COPIES. 21 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's two checks and its run fixture: 19 caught in 1.6.95's chain and the control AQ0 missing nothing; AQ17 and AQ19
+not caught (AQ17 and AQ19 undo a nested record's member of its own type (`cpp_self_member/3`) and the class test of a
+member named with its scope, which no check's form tells apart; the record of Not done names them). Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

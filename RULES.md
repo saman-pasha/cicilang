@@ -3508,6 +3508,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   is `field has incomplete type 'I'` at its line, an array of one too, a static member and a class that the record nests
   none -- it was taken --; and `field type 'A' is an abstract class` is said at the member's line, where it was the
   record's. `memberkept.c`, `memberkept.cpp`.
+- C++: A MEMBER OF ITS OWN RECORD'S TYPE IS INCOMPLETE THERE (1.6.95; [class.mem]/7, [basic.types]/5; lowering 259;
+  `cpp_self_members/1`): a data member, or an array's element, of the type of the record that holds it or of a record
+  that holds that one, by value -- `struct M { M self; };`, `M self[2];`, a nested record's of its own, `struct N {
+  struct M { M m; } x; };`, and of the outer one, `N n;` in `M`, a union's, a class's, a record's in a namespace, one
+  defined in an object's declaration --, is clang++'s `field has incomplete type 'M'` at the member's line, the record
+  named as the member writes it, `'struct M'` by its elaborated name; it was a stack overflow, `resource_error(stack)`,
+  the record's layout recursing with no end. It is asked when the program's classes are registered, before any layout. A
+  pointer, a reference and a static member are no such member. AND A MEMBER OF A CLASS THAT A NAMESPACE DECLARES AND HAS
+  NOT DEFINED, NAMED WITH ITS SCOPE (`cpp_incomplete_members_check/2`), `struct M { q::I i; };` over `namespace q {
+  struct I; }`, built; it is `field has incomplete type 'q::I'` at the member's line, the class's tag spelled bare, as
+  the lowering keeps tags, and its qualified name no class of the program's, so that a complete `q::I` beside the file's
+  incomplete `I` builds. `boundkept.cpp` holds the records that hold pointers and a static member of their type.
+  (1.6.95)
 - C++: A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION IS ASKED FOR ITS MEMBERS (1.6.92; [class.mem]/7,
   [class.abstract]/3; `cpp_decl_record_members/2`, `cpp_decl_record_checks/2`): `struct M { int a; I i; } m;`, `typedef
   struct M { ... } MT;`, an unnamed one, a union, a class with a member function and a static object's were not asked --
@@ -15209,7 +15222,17 @@ in the first topic (The ccllib gate).
   1.5;`, found by the probes run again before the step's chain) -- or a call, `__builtin_clz(0u) + 1` among them,
   outside sizeof and alignof, but a bit count that folds, as clang folds it (1.6.92: `static int a[n *
   __builtin_ctz(8u)];` over `const int n = 2;` was refused; a count of zero, undefined, folds not and stays run time).
-  Each was taken, a file's array laid at some size. C's alone.
+  Each was taken, a file's array laid at some size. C's, and since 1.6.95 C++'s (lowering 259): a global's, a static's,
+  a namespace's, a typedef's, a pointer's to one and a static member's definition, `int n = 3; int a[n];`, built, where
+  clang++ says the same words; and C++'s member array of a bound of no constant (reader 248, `ccl_mf_fault/4`), `struct
+  S { int a[n]; };`, is `fields must have a constant size: 'variable length array in structure' extension will never be
+  supported`, as C's, and a static member's, which is no field, `variable length array declaration not allowed at file
+  scope`, as clang++ says it (`ccl_mf_static/1`). A call in such a bound is one of no constant where it calls no
+  function of the file that the program's text defines with constexpr (`ccl_mf_constexpr_callee/1`): a template's call
+  is its instance's to ask -- libc++'s hh_mm_ss names `pow10(2)` in a class template's member (`memtypecall.cpp`) --,
+  and a member function's, which its class does not define yet, is refused, as clang++ refuses it. `boundkept.cpp` holds
+  the bounds that C++ takes: a const's, a constexpr's, an enumerator's, a static member's, a template's argument and
+  sizeof.
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -19649,14 +19672,15 @@ Declarations topic of the C++ reader).
   it cannot be followed` (1.6.89's probe), where `ck_plain_value/3` asks a conditional's arms not; in C++ an elaborated
   name with a scope keeps no tag in a builtin's words (1.6.89), `'n::S'` where clang++ keeps `'struct n::S'`; and (since
   1.6.90) a file-scope array whose bound a bit count does not fold is refused in clang's words.
-- A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 LEAVES (the C reader's topic and the Classes
-  topic): a C++ member of its own record's type, `struct M { M self; };`, ends in a stack overflow before the members'
-  checks run (`resource_error(stack)`), where clang++ says `field has incomplete type 'M'`; a bit-field of an unnamed
-  record's type is taken, where clang names the record by its place, `'struct (unnamed at b8.c:3:3)'`; a member's bound
-  of no constant is asked where the reader types its names, so a name that the read cannot type is taken; C++'s arrays
-  of no constant bound at file scope, as a static and as a member are not asked (clang++'s words are other); a member of
-  an incomplete class in a C++ record of a header read apart may be said at the record's line, the lines kept by name
-  and type alone.
+- A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE (the C reader's topic and the
+  Classes topic): a bit-field of an unnamed record's type is taken, where clang names the record by its place, `'struct
+  (unnamed at b8.c:3:3)'`, the tokens holding no column; a member's bound of no constant is asked where the reader types
+  its names, so a name that the read cannot type is taken; a member of an incomplete class in a C++ record of a header
+  read apart may be said at the record's line, the lines kept by name and type alone; a member of its own record's type
+  through a typedef of it is not asked; and a C++ member's bound that calls a function declared only, `int f(); struct S
+  { int a[f()]; };`, is taken, where clang++ refuses it. (1.6.95 did C++'s member of its own record's type, a member of
+  a namespace's incomplete class named with its scope, and C++'s arrays of no constant bound at file scope and as a
+  member.)
 - WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; narrowed at 1.6.91 and 1.6.92; the C
   reader's topic, the C++ reader's): a literal operator template called with its arguments written,
   `operator""_t<(char)49, (char)50>()`, is `syntax error: could not read this item` where clang++ builds it; in C++ a
@@ -19711,6 +19735,16 @@ Declarations topic of the C++ reader).
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.
+- TWENTY-ONE TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK TELLS APART (found by their broken copies in 1.6.95's chain; the
+  driver's topic, the Classes topic): AN26, the guard of a specifier word before a `)` in the lexical walk
+  (`dr_lex_spec_word/1`); AO9, AO18, AO19, AO20, AO25, AO26, AO34, AO41, AO57, AO64 and AO65, guards of the stopped read
+  -- a user-defined literal's suffix and its chrono words (`dr_syn_udl/2`), two literals joined (`dr_syn_joined/2`), a
+  sure list's head (`dr_syn_sure_list/3`), a brace's kind, an initializer's skip; AP5, AP8, AP20, AP24, AP27, AP28 and
+  AP32, the stop before a namespace's fault, a namespace's empty items, the group of `!` and `~` in C, an enumerator's
+  name known before its value, the words of an enumerator that is no constant, a builtin's name in an enumerator and a
+  do's `while` in the lexical walk; AQ17 and AQ19, a nested record's member of its own type (`cpp_self_member/3`) and
+  the class test of a member named with its scope. Each copy built and refused as the tree does over every check's form:
+  a form that tells it apart is a check to write.
 - TWO TESTS OF 1.6.86 THAT NO PROGRAM REACHES (found at chain87 by its broken copies AH20 and AH23; the lowering's topic
   of arrays, the safe part's): a block's array of no bound is refused only where it has no initializer, and `int z[] =
   {1, 2};` reaches the test with the bound that its items gave it already; and a character constant among

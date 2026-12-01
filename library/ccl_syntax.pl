@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
+ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
+%% ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
 %% ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
 %% ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
 %% ccl_reader_version(244).   % 244 (1.6.88): a member of an anonymous struct or union that redeclares the record's refused at the read (ccl_member_anon_dups/5), a member declared twice at its name's line, GCC's `#pragma weak A = B' and `_Pragma("weak X")' (pp_weak_words/2)
@@ -3788,19 +3789,25 @@ ccl_mf_anon_record(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), comp
 ccl_mf_fault(T, N, M, at_first(['''mutable'' and ''const'' cannot be mixed'])) :- ccl_lang(cpp), memberchk(mutable(N), M), compound(T), T = base(Q, _), is_list(Q), memberchk(const, Q), !.
 ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_mf_void(T), !, ccl_mf_text(T, A).
 ccl_mf_fault(fn(_, _, _), N, _, ['field ''', N, ''' declared as a function']) :- ccl_lang(c), !.
-ccl_mf_fault(arr(B, _), _, _, ['fields must have a constant size: ''variable length array in structure'' extension will never be supported']) :- ccl_lang(c), ccl_mf_vla_bound(B), !.
+ccl_mf_fault(arr(B, E), _, _, ['variable length array declaration not allowed at file scope']) :- ccl_lang(cpp), ccl_mf_static(E), ccl_mf_vla_bound(B), !.   % C++'s static member is no field (1.6.95)
+ccl_mf_fault(arr(B, E), _, _, ['fields must have a constant size: ''variable length array in structure'' extension will never be supported']) :- \+ ccl_mf_static(E), ccl_mf_vla_bound(B), !.   % C's (1.6.90) and C++'s (1.6.95)
 ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_lang(c), ccl_mf_incomplete(T), !, ccl_mf_text(T, A).
 ccl_mf_fault(arr(B, E), N, _, W) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> W = ['''', N, ''' declared as an array with a negative size']
     ;   ccl_mf_void(E) -> ccl_mf_text(E, A), W = ['array has incomplete element type ''', A, '''']
     ;   ccl_lang(cpp), compound(E), ( E = ref(_, _) ; E = rref(_, _) ) -> ccl_mf_text(E, A), W = ['''', N, ''' declared as array of references of type ''', A, '''']
     ;   ccl_lang(c), ccl_mf_incomplete(E) -> ccl_mf_text(E, A), W = ['array has incomplete element type ''', A, ''''] ), !.
 ccl_mf_void(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [void])), _, fail).
+ccl_mf_static(E) :- compound(E), E = base(Q, _), is_list(Q), memberchk(static, Q).
 %% ... a member's bound of no constant (1.6.90): it does not fold and it names an object that the reader types as no const one, or a call,
 %% outside sizeof and alignof; a name that the reader cannot type is taken
 ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ccl_mf_runtime(B), !.
 ccl_mf_runtime(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(Q, _)), _, fail), \+ ( is_list(Q), memberchk(const, Q) ).
-ccl_mf_runtime(call(_, _)) :- !.
+ccl_mf_runtime(call(F, _)) :- !, ( ccl_lang(c) -> true ; ccl_use_in_tmpl -> fail ; \+ ccl_mf_constexpr_callee(F) ).   % C++: a template's is the instance's to ask (1.6.95's mend)
 ccl_mf_runtime(X) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, '_Alignof']), X =.. [_|As], member(A, As), ccl_mf_runtime(A), !.
+%% ... A CALL IN C++ (1.6.95's mend, found by its chain's memtypecall.cpp: libc++'s hh_mm_ss names `pow10(2)' in a class template's
+%% member) is a bound of no constant where it calls no function of the file that the program's text defines with constexpr: a
+%% template's call is its instance's to ask, and a member function's, which its class does not define yet, is none
+ccl_mf_constexpr_callee(id(N)) :- atom(N), \+ catch('$ccl_plainfn'(_, N), _, fail), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
 ccl_mf_incomplete(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none], memberchk(K, [struct, union]),
     atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail).
 ccl_mf_text(T, A) :- ( catch(ir_type_aka(T, A0), _, fail), atom(A0) -> A = A0 ; catch(ck_c_type_text(T, A0), _, fail) -> A = A0 ; A = T ).

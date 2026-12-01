@@ -178,8 +178,8 @@ ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
-ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- ccl_lang(c), once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
-ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- ccl_lang(c), once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, vla_storage(Sto)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),

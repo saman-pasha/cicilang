@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
+ccl_lowering_version(259).   % 259 (1.6.95): a C++ member of its own record's type (cpp_self_members/1), C++'s array of no constant bound at file scope (ck_decl_fault/3)
+%% ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
 %% ccl_lowering_version(257).   % 257 (1.6.92): a reference member's list or cast (cpp_ref_member_lists/3), a record defined in a declaration asked for its members (cpp_decl_record_members/2), an unknown member type at its line (cpp_unknown_member_line/3), a bit count that folds in a bound (ck_runtime_term/2)
 %% ccl_lowering_version(256).   % 256 (1.6.91): a coroutine's promise asked in clang++'s order (cpp_coro_members_check/2), a global array of records' items with their braces elided (cpp_dyn_elements/4), a const floating object's name in a global's initializer (ir_fp_value/2), an alignment builtin's class operand as written
 %% ccl_lowering_version(255).   % 255 (1.6.90): an array of no constant bound where C takes none (ck_vla_kind/3, ck_vla_bound/2), C++'s member of an incomplete class and an abstract one at its line (cpp_incomplete_members_check/2, cpp_member_line/4), a VLA's initializer in clang's words
