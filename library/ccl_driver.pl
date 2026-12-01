@@ -749,6 +749,7 @@ dr_syn_walk([tok(kw, default, L), T|_], _, [B|_], _, _, L, ['expected '':'' afte
 dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], _, St, H, _, L, [Wd]) :- dr_syn_type_word(W), \+ ( St = [X|_], X = p(_) ), \+ H = [tok(_, template, _)|_], !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).   % a declaration's name lost, `int = 3;' (1.6.88); C++'s parameter `int = 3' and a template's `<int = 0>' are taken
 dr_syn_walk([V, tok(p, '{', L)|R], P, St, H, _, L, ['expected '')''']) :- dr_syn_stack(V, P, St, H, [p(C)|_], K), memberchk(C, [cond, for, for2, for3]), dr_syn_cond_end(V, K, L, R), !.   % a condition's or a for's value before its block's `{' with no `)' (1.6.88)
 dr_syn_walk([V, tok(id, _, _)|_], s(tok(kw, W, _), _, _), [p(grp), e(_)|_], _, _, _, _) :- V = tok(p, ')', _), dr_lex_spec_word(W), !, fail.   % a cast's `)' before a name in an enumerator's value (1.6.92): no words of the walk's
+dr_syn_walk([tok(p, '}', L), T|_], _, [i(Hi)|St1], _, _, L, Ps) :- dr_syn_begin(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), dr_syn_list_end_words(St1, Hi, Ps), !.   % a list's `}' before a value, `(struct P){1, 2} 3;' (1.6.94)
 dr_syn_walk([tok(p, ')', _), tok(kw, Q, L), T|_], _, [p(_), r(_)|_], H, _, L, ['expected '';'' at end of declaration list']) :- ccl_lang(cpp), H \== [], memberchk(Q, [const, volatile]), dr_syn_fn_value(T), \+ dr_syn_decl_word(T), !.   % a member function's qualifier before a value, `int f() const 1;' (1.6.93)
 dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec(T, P, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
@@ -790,6 +791,12 @@ dr_syn_joined(V, T) :- dr_syn_udl(V, T).
 %% the standard library's are chrono's, complex's, string's and string_view's
 dr_syn_udl(tok(K, _, L1), tok(id, W, L2)) :- ccl_lang(cpp), dr_syn_lit(K), L1 == L2, ( sub_atom(W, 0, 1, _, '_') -> true ; memberchk(W, [h, min, s, ms, us, ns, d, y, i, il, if, sv]) ).
 dr_syn_open_none(St) :- \+ member(p(_), St).
+%% the words of a value after a list's `}', by what holds the list (1.6.94)
+dr_syn_list_end_words([], _, ['expected '';'' after top level declarator']) :- !.
+dr_syn_list_end_words([n|_], _, ['expected '';'' after top level declarator']) :- !.
+dr_syn_list_end_words([b|_], Hi, Ps) :- !, dr_syn_end_words(Hi, Ps).
+dr_syn_list_end_words([i(_)|_], _, ['expected ''}''']) :- !.
+dr_syn_list_end_words([r(_)|_], _, ['expected '';'' at end of declaration list']).
 dr_syn_pop_brace([B|St], St) :- dr_syn_brace(B), !.
 dr_syn_pop_brace([_|St0], St) :- !, dr_syn_pop_brace(St0, St).
 dr_syn_pop_brace([], []).
@@ -819,6 +826,7 @@ dr_syn_paren_kind(tok(_, W, _), cond) :- memberchk(W, [if, while, switch, conste
 dr_syn_paren_kind(tok(_, W, _), attr) :- memberchk(W, ['__attribute__', '__attribute', alignas, '_Alignas', '__declspec', decltype, typeof, '__typeof__', '__typeof', typeof_unqual, '_Atomic', noexcept, '__asm__', '__asm', asm, throw, requires, '_Generic', '_Static_assert', static_assert, alignof, '_Alignof', '__alignof__']), !.
 dr_syn_paren_kind(tok(kw, sizeof, _), grp) :- !.   % A GROUP IN AN EXPRESSION (1.6.91): a parenthesis after `sizeof', `=' or an operator, whose `)' ends a value
 dr_syn_paren_kind(tok(p, P, _), grp) :- dr_syn_binop(P), !.
+dr_syn_paren_kind(tok(p, P, _), grp) :- \+ ccl_lang(cpp), memberchk(P, ['&', '!', '~']), !.   % C's `&(', `!(' and `~(' (1.6.94): `&(struct P){1 2}' at file scope
 dr_syn_paren_kind(_, other).
 %% ... a `[' after a name, a type's word, a `)', a `]' or a `>' is a subscript's or a bound's, any other a lambda's or an
 %% attribute's
@@ -925,11 +933,43 @@ dr_syn_types_note(File) :- dr_syn_file_types(File, Tys), nb_setval('$dr_syn_type
 %% function before a value or a `,', `int x = g() 1;', is `initializer element is not a compile-time constant' at the call's
 %% line -- a builtin's, which clang folds, and a C++ one are the declarator's. A fault inside a group or in two values of an
 %% initializer is the walk's
-dr_syn_decl_fault(File, Ts, N, L, Ps) :- dr_syn_file_types(File, Tys), dr_lex_strip(Ts, Ts1), dr_lex_decl_head(Ts1, Tys), dr_lex_specs(Ts1, Tys, no, _, D0),
-    dr_syn_decls(D0, Tys, first, L, Ps), integer(L), ( integer(N) -> L =< N ; true ), !.
+dr_syn_decl_fault(File, Ts, N, L, Ps) :- dr_syn_file_types(File, Tys), nb_setval('$dr_syn_types', Tys), dr_lex_strip(Ts, Ts1), dr_syn_scope_fault(Ts1, Tys, N, L, Ps),
+    integer(L), dr_syn_at_stop(Ts1, L, N, Ps), !.
+%% the stop's line (1.6.94): a fault at the reader's last line or before, or a literal for a parameter that is the token right after
+%% the last that the reader read, `int f(T a,' and `2);' on the next line
+dr_syn_at_stop(_, _, N, _) :- \+ integer(N), !.
+dr_syn_at_stop(_, L, N, _) :- L =< N, !.
+dr_syn_at_stop(Ts, L, N, ['expected parameter declarator']) :- append(_, [tok(_, _, Lp), tok(_, _, L)|_], Ts), integer(Lp), Lp =< N, !.
+%% A NAMESPACE'S AND A LINKAGE BLOCK'S ITEMS (1.6.94): each is asked in order as a file's item is -- the walk of a stopped read over its
+%% tokens first, then its declarators --, and one with no fault of either is passed to its `;' or its body's `}'
+dr_syn_scope_fault(Ts, Tys, N, L, Ps) :- ccl_lang(cpp), dr_syn_ns_open(Ts, Ts1), !, dr_syn_ns_items(Ts1, Tys, N, L, Ps).
+dr_syn_scope_fault(Ts1, Tys, _, L, Ps) :- dr_lex_decl_head(Ts1, Tys), dr_lex_specs(Ts1, Tys, no, _, D0), dr_syn_decls(D0, Tys, first, L, Ps).
+dr_syn_ns_open([tok(_, namespace, _)|Ts], R) :- !, dr_syn_ns_name(Ts, [tok(p, '{', _)|R]).
+dr_syn_ns_open([tok(_, inline, _), tok(_, namespace, _)|Ts], R) :- !, dr_syn_ns_name(Ts, [tok(p, '{', _)|R]).
+dr_syn_ns_open([tok(_, extern, _), tok(str, _, _), tok(p, '{', _)|R], R).
+dr_syn_ns_name([tok(id, _, _), tok(p, '::', _)|Ts], R) :- !, dr_syn_ns_name(Ts, R).
+dr_syn_ns_name([tok(id, _, _)|R], R) :- !.
+dr_syn_ns_name(R, R).
+dr_syn_ns_items([tok(p, '}', _)|_], _, _, _, _) :- !, fail.
+dr_syn_ns_items(Ts, Tys, N, L, Ps) :- dr_syn_item_end(Ts, 0, R), append(It, R, Ts), !,
+    ( dr_syn_stop(It, N, L, Ps) -> true ; dr_syn_scope_fault(It, Tys, N, L, Ps) -> true ; dr_syn_ns_items(R, Tys, N, L, Ps) ).
+dr_syn_item_end([tok(p, ';', _)|R], 0, R) :- !.
+dr_syn_item_end([tok(p, '}', _)|R0], 1, R) :- !, ( R0 = [tok(p, ';', _)|R] -> true ; R = R0 ).
+dr_syn_item_end([T|Ts], D0, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_item_end(Ts, D, R).
+dr_syn_decls(D, Tys, _, L, ['expected parameter declarator']) :- dr_syn_param_fault(D, Tys, L), !.   % a literal for a parameter (1.6.94)
 dr_syn_decls(D, Tys, Nth, L, Ps) :- dr_syn_declarator(D, 0, Tys, Fn, R), append(B, R, D), last(B, Lt), dr_syn_decl_next(R, Tys, Nth, Fn, Lt, L, Ps).
 dr_syn_declarator([T|Ts], O, Tys, Fn, R) :- dr_lex_prefix_tok(T), !, ( T = tok(p, '(', _) -> O1 is O + 1 ; O1 = O ), dr_syn_declarator(Ts, O1, Tys, Fn, R).
 dr_syn_declarator([tok(id, _, _)|Ts], O, Tys, Fn, R) :- ( Ts = [tok(p, '(', _)|Ps] -> ( dr_syn_params_like(Ps, Tys) -> Fn = yes ; ccl_lang(cpp), Fn = no ) ; Fn = no ), dr_syn_post(Ts, O, R).
+%% A LITERAL FOR A PARAMETER (1.6.94): a declarator's group whose first parameter is a literal, in C, `int f(1) 2;' -- C++ reads an
+%% object's initializer there --, or whose later one is after a first that a specifier's word or a type's name begins, `int f(int
+%% a, 1);', is `expected parameter declarator' at the literal's line
+dr_syn_param_fault(D, Tys, L) :- append(Pfx, [tok(id, _, _), tok(p, '(', L0)|R], D), forall(member(T, Pfx), dr_lex_prefix_tok(T)), !,
+    dr_lex_group([tok(p, '(', L0)|R], 0, After), append(G, After, [tok(p, '(', L0)|R]), append([_|In], [_], G), dr_syn_params_split(In, 0, [], Pas),
+    Pas = [P1|_], ( P1 = [F|_], dr_syn_lit_first(F), \+ ccl_lang(cpp) -> true ; dr_syn_params_like(P1, Tys), member([F|_], Pas), dr_syn_lit_first(F) ), F = tok(_, _, L).
+dr_syn_params_split([], _, Cur, [P]) :- reverse(Cur, P).
+dr_syn_params_split([tok(p, ',', _)|Ts], 0, Cur, [P|Ps]) :- !, reverse(Cur, P), dr_syn_params_split(Ts, 0, [], Ps).
+dr_syn_params_split([T|Ts], D0, Cur, Ps) :- dr_syn_depth(T, D0, D), dr_syn_params_split(Ts, D, [T|Cur], Ps).
+dr_syn_lit_first(tok(K, _, _)) :- dr_syn_lit(K).
 dr_syn_params_like([tok(p, P, _)|_], _) :- memberchk(P, [')', '...']), !.
 dr_syn_params_like([tok(kw, W, _)|_], _) :- dr_lex_spec_word(W), !.
 dr_syn_params_like([tok(id, W, _)|_], Tys) :- ( memberchk(W, Tys) -> true ; \+ ccl_lang(cpp) ), !.   % C's K&R list of names
@@ -956,6 +996,27 @@ dr_syn_init_skip([T|Ts], D0, _, D) :- dr_syn_depth(T, D0, D1), D1 >= 0, dr_syn_i
 dr_syn_depth(tok(p, O, _), D0, D) :- memberchk(O, ['(', '[', '{']), !, D is D0 + 1.
 dr_syn_depth(tok(p, C, _), D0, D) :- memberchk(C, [')', ']', '}']), !, D is D0 - 1.
 dr_syn_depth(_, D, D).
+%% A C ENUMERATOR THAT IS NO CONSTANT (1.6.94; C17 6.7.2.2/2): the reader refuses the item (ccl_declare_enumerators/4); the stopped
+%% item's first enumeration is read again here, each value read and folded as the reader folds it, the enumerators before it put in;
+%% the first that does not fold is `expression is not an integer constant expression' at the line of its first name that is no
+%% enumerator, `E = (int)g', `B = A +' with `g' on the next line. A value that names a builtin is the walk's
+dr_syn_enum_fault(Ts, N, L) :- append(Pre, [tok(kw, enum, _)|R0], Ts), \+ ( member(tok(p, P, _), Pre), memberchk(P, [';', '{', '}']) ), !,
+    dr_syn_enum_body(R0, B), dr_syn_enumerators(B, 0, [], L), integer(L), ( integer(N) -> L =< N ; true ).
+dr_syn_enum_body([tok(p, '{', _)|B], B) :- !.
+dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B).
+dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], _, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
+    \+ ( member(tok(id, W, _), V), sub_atom(W, 0, _, _, '__builtin') ), catch(phrase(ccl_cond_expr(X), V), _, fail), !,
+    (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
+    ;   dr_syn_nonconst_line(V, So, L) ).
+dr_syn_enumerators([tok(id, E, _), tok(p, ',', _)|R], Nx0, So, L) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enumerators(R, Nx, [E-Nx0|So], L).
+dr_syn_enum_value([tok(p, P, _)|R], 0, Cur, V, [tok(p, P, _)|R]) :- memberchk(P, [',', '}']), !, reverse(Cur, V).
+dr_syn_enum_value([T|Ts], D0, Cur, V, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_enum_value(Ts, D, [T|Cur], V, R).
+dr_syn_nonconst_line(V, So, L) :- member(tok(id, W, L0), V), \+ memberchk(W-_, So), \+ ( nb_current('$ccl_enums', Es), memberchk(W-_, Es) ), !, L = L0.
+dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
+%% a C++ enumerator's value that does not fold, read again from the file: the line of the value's first token, as clang++ names it,
+%% where C names the first name that is no enumerator (1.6.94)
+dr_enum_value_line(F, M, L, L2) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), append(_, [tok(id, M, Lm), tok(p, '=', _)|R], Ts0), integer(Lm), Lm >= L, !,
+    R = [tok(_, _, L2)|_], integer(L2).
 %% a word after a declarator that is no value: an asm label's, C++'s virt-specifiers and a function's tail
 dr_syn_decl_word(tok(id, W, _)) :- memberchk(W, [asm, '__asm__', '__asm', override, final, noexcept, throw, requires, try]).
 dr_syn_file_types(File, Tys) :- ( catch(( read_file_to_codes(File, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), dr_lex_types(Ts, Tys0) ), _, fail) -> Tys = Tys0 ; Tys = [] ).
@@ -975,10 +1036,10 @@ dr_lex_walk([T|Ts], Tys, K0, S0, K, S) :- dr_lex_step(T, Tys, K0, S0, K1, S1), d
 %% a block's `}' ends its statement, but a `do' block's leaves the `do' for its `while'
 dr_lex_step(tok(p, '{', L), _, K0, S0, [brace(B, S0)|K0], S) :- !, dr_lex_brace(K0, S0, B), ( B == init -> S = [tok(p, '{', L)|S0] ; S = [] ).
 dr_lex_step(tok(p, '}', L), _, [brace(B, Sv)|K], S0, K, S) :- !, ( B == init -> S = [tok(p, '}', L)|S0] ; B == block -> ( Sv = [tok(kw, do, Ld)] -> S = [tok(kw, do, Ld)] ; S = [] ) ; S = [tok(p, '}', L)|Sv] ).
-dr_lex_step(tok(p, '(', L), Tys, K0, S0, [paren(P)|K0], [tok(p, '(', L)|S0]) :- !, ( K0 = [paren(params)|_] -> P = nested ; dr_lex_params(K0, S0, Tys) -> P = params ; P = expr ).
+dr_lex_step(tok(p, '(', L), Tys, K0, S0, [paren(P)|K0], [tok(p, '(', L)|S0]) :- !, ( K0 = [paren(params)|_] -> ( \+ ccl_lang(cpp), ( S0 = [tok(p, ')', _)|_] ; S0 = [tok(id, _, _)|_] ) -> P = params ; P = nested ) ; dr_lex_params(K0, S0, Tys) -> P = params ; P = expr ).
 dr_lex_step(tok(p, '[', L), _, K0, S0, [bracket|K0], [tok(p, '[', L)|S0]) :- !.
 dr_lex_step(tok(p, C, L), _, [O|K], S0, K, [tok(p, C, L)|S0]) :- memberchk(C-O0, [')'-paren(_), ']'-bracket]), O = O0, !.
-dr_lex_step(tok(p, ';', L), _, K, S0, K, S) :- !, ( K = [paren(_)|_] -> S = [tok(p, ';', L)|S0] ; S = [] ).
+dr_lex_step(tok(p, ';', L), _, K, S0, K, S) :- !, ( K = [paren(_)|_] -> S = [tok(p, ';', L)|S0] ; last(S0, tok(kw, do, Ld)), \+ memberchk(tok(kw, while, _), S0) -> S = [tok(kw, do, Ld)] ; S = [] ).   % a do's statement that no block holds leaves the do for its while (1.6.94)
 dr_lex_step(T, _, K, S0, K, [T|S0]).
 %% a brace's kind: a braced list's after `=', or after `{' or `,' in one; a record's or an enumeration's after its word and tag, its
 %% attributes aside, and C23's enumeration of a fixed type; a block's
@@ -1145,6 +1206,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !, dr_error(File, L, ['expression is not an integer constant expression']).   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- catch(dr_lex_stop_words(File, L, Ws), _, fail), !, dr_error(File, L, Ws).   % A LEXICAL STOP IN CLANG'S WORDS (1.6.91, dr_lex_stop_words/3)
@@ -1242,6 +1304,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
+dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
 dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B)), where(_, line(L))) :- !, dr_int_conv_site(Site, A, B, Ps), ( K == function -> W = 'incompatible function pointer types ' ; W = 'incompatible pointer types ' ), dr_error(F, L, [W|Ps]).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
@@ -1495,6 +1558,7 @@ dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
+dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
 dr_value_text(ref_member_temp(N), ['reference member ''', N, ''' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object']).   % (1.6.89, cpp_ref_member_temps/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)

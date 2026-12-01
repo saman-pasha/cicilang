@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.93 the versions are: the module 1.6.93 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 247 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 257 (`ccl_lowering_version/1`,
+At 1.6.94 the versions are: the module 1.6.94 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 247 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 258 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -688,7 +688,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             constant (1.6.89); memberkept.c over memberkept.h, the members that the rules of a member's
                             faults keep (1.6.90); constfloats.c, globals whose initializers name const floating objects
                             (1.6.91); constfolds.c, enumerators over const floating objects and bounds of bit counts
-                            that clang folds (1.6.92)
+                            that clang folds (1.6.92); complitglobals.c, compound literals at file scope, each an object
+                            of static storage (1.6.94)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;

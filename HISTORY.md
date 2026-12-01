@@ -410,6 +410,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.91 | clang's words of a lexical stop -- a character that begins no token, a literal left open -- at a declaration's, a value's, a parameter list's, a record's, an enumeration's and a statement's places, in C and in C++, and of two values or two names side by side, a group's ) before a value and a literal before = in a subscript; a coroutine's promise asked in clang++'s order; an alignment builtin's class operand as written; a global array of records whose items' braces are elided; a const floating object's name in a global's initializer | expected identifier or '('; expected expression; expected ';' after top level declarator; expected parameter declarator; expected unqualified-id; expected ';' after do/while statement; expression is not assignable; no member named 'initial_suspend' in 'Task::promise_type'; operand of type 'struct S' -- twelve driver checks of 117 forms and two run fixtures against clang 23 and clang++ 23 (reader 246, lowering 256) |
 | 1.6.92 | a reference member's mem-initializer of a list or a cast, a record defined in an object's or a typedef's declaration asked for its members, an unknown member type at its line, a bit count that folds in an array's bound, a function's declarator before a value, a typedef's name at a statement's head, a compound literal's list at file scope, an enumerator over a const floating object | cannot initialize reference type 'const int &' with a parenthesized initializer list; non-const lvalue reference to type 'int' cannot bind to an initializer list temporary; field has incomplete type 'I'; unknown type name 'Q'; expected function body after function declarator; expected '}' -- six driver checks of 63 forms and two run fixtures against clang 23 and clang++ 23 (reader 247, lowering 257) |
 | 1.6.93 | two values side by side in a parenthesis, a postfix step and two names before a statement's end, C++'s lists whose braces are surely a list's, a namespace's braces as file scope, C++'s class names and aliases as type names, a member function's qualifier before a value, a declarator before a value at file scope, a call in a C initializer | expected ')'; expected ';' after expression; expected '}'; expected ';' after top level declarator; expected ';' at end of declaration list; expected function body after function declarator; initializer element is not a compile-time constant -- ten driver checks of 103 forms against clang 23 and clang++ 23 (reader 247, lowering 257) |
+| 1.6.94 | a namespace's and a linkage block's items asked as a file's item is, a literal for a parameter, a value after a list's `}`, C's `&(` as a group, a C enumerator that is no constant, a do's statement and a parameter list inside a parameter list at a lexical stop, a compound literal at file scope | expected function body after function declarator; expected parameter declarator; expected ';' after top level declarator; expected '}'; expression is not an integer constant expression; expected ';' after do/while statement -- seven driver checks of 40 forms and a run fixture against clang 23 and clang++ 23 (reader 247, lowering 258) |
 
 ## M5 — the C++ mode
 
@@ -31012,5 +31013,72 @@ step's ten checks: 56 caught in 1.6.95's chain and the control AO0 missing nothi
 AO34, AO41, AO57, AO64 and AO65 not caught (AO9, AO18, AO19, AO20, AO25, AO26, AO34, AO41, AO57, AO64 and AO65 undo
 guards of the stopped read -- a user-defined literal's suffix and its chrono words (`dr_syn_udl/2`), two literals joined
 (`dr_syn_joined/2`), a sure list's head (`dr_syn_sure_list/3`), a brace's kind, an initializer's skip --, which no
+check's form tells apart; the record of Not done names them). Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.94 — a namespace's items, a literal for a parameter, a value after a list's end, a C enumerator that is no constant and two lexical stops, in clang's words, and a compound literal at file scope
+
+**1.6.94: at the user's word "Do all not done and Next", the stopped reads that 1.6.93 left with a record: 22 probes
+beside clang 23 and clang++ 23 -- 16 of a namespace's items, a parameter, a list's end, an enumerator and two lexical
+stops, 5 of their neighbours, 1 of a compound literal at file scope that one of them found not lowered -- and the 32 of
+1.6.93's stops again. 53 of the 54 give clang's first error now; the other stays recorded. cocolog's master is 3.78.22
+(8e5c335) still. Its chain is 1.6.95's, over a tree that holds 1.6.75 to 1.6.95.**
+
+1. A NAMESPACE'S ITEMS (`dr_syn_scope_fault/5`): a namespace's, an inline namespace's, an unnamed one's and a linkage
+   block's items are asked in order as a file's item is, the walk over the item's tokens first, then its declarators:
+   `namespace n { int f() 1; }` is `expected function body after function declarator`, where it was `syntax error: could
+   not read this item`.
+2. A LITERAL FOR A PARAMETER (`dr_syn_param_fault/3`): in C a first parameter, `int f(1) 2;`, and in C and C++ a later
+   one after a typed first, `int f(int a, 1);`, are `expected parameter declarator`; C++'s `S s(1) 2;` stays an
+   object's.
+3. A VALUE AFTER A LIST'S `}` (`dr_syn_list_end_words/3`): by what holds the list -- `(struct P){1, 2} 3;` `expected ';'
+   after top level declarator`, a block's statement's end words, `expected '}'` in a list.
+4. C'S `&(`, `!(` AND `~(`: a group, so that `&(struct P){1 2}` at file scope is `expected '}'`, where it was `expected
+   ';' after expression`.
+5. A C ENUMERATOR THAT IS NO CONSTANT (`dr_syn_enum_fault/3`): the stopped item's first enumeration read again, each
+   value folded as the reader folds it, the first that does not fold `expression is not an integer constant expression`
+   at the line of its first name that is no enumerator; C++'s `enumerator_not_constant` is clang++'s `expression is not
+   an integral constant expression` at its value's first line (`dr_enum_value_line/4`).
+6. TWO LEXICAL STOPS IN C (`dr_lex_step/6`): a do's statement that no block holds leaves the `do` for its `while`, `do
+   x++; while (x) @` `expected ';' after do/while statement`, and a parameter list after a parameter's name or its
+   group's `)` is a parameter list, `int f(int (*g)(@));` `expected parameter declarator`; each was `lexical error`.
+7. A COMPOUND LITERAL AT FILE SCOPE (the lowering 258; `ir_complit_global/3`): its address, `struct P *q = &(struct
+   P){1, 2};`, and an array's that decays were `not lowered yet: global_init(addr(compound_lit(...)))`; each is an
+   internal global of its own, `@.compoundliteral.K`, as clang makes it.
+
+FOUND BEFORE THE CHAIN. The step's checks found two faults of its first form: a check's title with a backquote, which sh
+read as a command, and a literal for a parameter on the line after the reader's last, `int f(T a,` and `2);` on the
+next, which the stop's line refused: a literal for a parameter is said at the token right after the last that the reader
+read too (`dr_syn_at_stop/4`). The first form of that took any fault there, and 1.6.93's checks over the work copy found
+a later declarator said before the walk's earlier fault, `int f(int a 1),` with `g(void) 2;` on the next line. The form
+beside 4 that C takes, `&(struct P){1, 2}` at file scope, was not lowered (7 above).
+
+THE FIXTURES. Seven checks of the driver gate, 40 forms written by `printf` in the gate and held to clang 23's and
+clang++ 23's first error, the forms beside them that clang takes among them: a namespace whose items build, a const
+object, an enumerator of another enumeration and `sizeof` in a value. A run fixture held to clang's output:
+`complitglobals.c`, compound literals at file scope, a struct's, an array's, one in a struct's initializer and an array
+of pointers'.
+
+THE RECORD OF NOT DONE. `THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE` loses the do's statement,
+C's parameter list inside a parameter list, a namespace's function declarator, a value after a file-scope list's `}`, a
+list after `&(struct P)`, `int f(1) 2;` and a cast of a plain global in an enumerator, and keeps C++'s parameter list
+inside a parameter list, which clang++ reads as an expression.
+
+THE VERSIONS. The module 1.6.94, the reader 247 (no change), the lowering 258 (a compound literal at file scope).
+
+MENDED AFTER THE CHAIN'S FIRST C++ GATE. 1.6.95's chain found the C++ gate's refusal of `enumnotconst.cpp` stale: the
+gate held `not lowered yet: enumerator_not_constant('B')`, and the step gives clang++'s words, `expression is not an
+integral constant expression`, at the enumerator's line. The gate's line moves to the refusals in clang++'s words, and
+the chain ran the C++ gate again over the mended tree.
+
+THE NETS. 1.6.95's chain over its tree wt75, which holds 1.6.75 to 1.6.95: the flow gate GREEN (633 s), the reader GREEN
+(174, 5 s), the C++ gate GREEN (2118, 3003 s), the driver GREEN (296, 611 s), the compile gate GREEN (524, 51 s), the
+library read GREEN (24, 318 s), the ccllib gate GREEN (625, 1691 s).
+
+THE BROKEN COPIES. 37 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's seven checks and its run fixture: 30 caught in 1.6.95's chain and the control AP0 missing nothing; AP5, AP8,
+AP20, AP24, AP27, AP28 and AP32 not caught (AP5, AP8, AP20, AP24, AP27, AP28 and AP32 undo the stop before a namespace's
+fault, a namespace's empty items, the group of `!` and `~` in C, an enumerator's name known before its value, the words
+of an enumerator that is no constant, a builtin's name in an enumerator and a do's `while` in the lexical walk, which no
 check's form tells apart; the record of Not done names them). Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).

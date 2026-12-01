@@ -13,6 +13,50 @@ check() { if [ "$2" = "$3" ]; then printf 'ok   %-56s %s\n' "$1" "$(echo "$2" | 
 cd "$D"    # the store is the user's, from test/config.sh
 CICILI="$ROOT/bin/cicilang"; R="$ROOT/test/c"
 
+# A NAMESPACE'S ITEMS, A LITERAL FOR A PARAMETER, A VALUE AFTER A LIST'S `}', C'S `&(' AND `!(', A C ENUMERATOR THAT IS NO
+# CONSTANT AND TWO LEXICAL STOPS, IN CLANG'S WORDS (1.6.94; dr_syn_scope_fault/5, dr_syn_param_fault/3, dr_syn_list_end_words/3,
+# dr_syn_enum_fault/3, dr_lex_step/6): each form was `syntax error: could not read this item', `lexical error' or other words,
+# where clang 23 and clang++ 23 say what the place wanted; the forms beside them that clang takes build
+check "C++: a namespace's, an inline namespace's, an unnamed one's, a nested one's and a linkage block's items, each asked as a file's item is -- a function's declarator and a pointer's before a value after items that build, a fault of the walk's first -- and items that build, in clang++'s words (1.6.94)" "$(for nb in 'a94_1:namespace n { int f() 1; }\nint main() { return 0; }\n' 'a94_2:namespace n {\n  int g();\n  int f() 1;\n}\nint main() { return 0; }\n' 'a94_3:namespace n {\n  int x = 1;\n  int (*fp)() 2;\n}\nint main() { return 0; }\n' 'a94_4:extern \042C\042 {\n  int f(void) 1;\n}\nint main() { return 0; }\n' 'a94_5:namespace a::b {\n  struct S { int v; };\n  int h(S s) { return s.v; }\n  int f() 1;\n}\nint main() { return 0; }\n' 'a94_6:inline namespace v {\n  int y = 2;\n  int f() 1;\n}\nint main() { return 0; }\n' 'a94_7:namespace n {\n  int x = 1 2;\n  int f() 3;\n}\nint main() { return 0; }\n' 'a94_8:namespace n {\n  namespace m { int g(); }\n  int f() 1;\n}\nint main() { return 0; }\n' 'a94_9:namespace {\n  int f() 1;\n}\nint main() { return 0; }\n' 'a94_10:namespace n {\n  int g() { return 1; }\n  struct S { int a; };\n  int y = g();\n}\nint main() { return n::y - 1; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "a94_1.cpp:1: error: expected function body after function declarator
+a94_2.cpp:3: error: expected function body after function declarator
+a94_3.cpp:3: error: expected ';' after top level declarator
+a94_4.cpp:2: error: expected function body after function declarator
+a94_5.cpp:4: error: expected function body after function declarator
+a94_6.cpp:3: error: expected function body after function declarator
+a94_7.cpp:2: error: expected ';' after top level declarator
+a94_8.cpp:3: error: expected function body after function declarator
+a94_9.cpp:2: error: expected function body after function declarator
+a94_10.cpp: builds"
+check "C: a literal for a declarator's first parameter and for a later one, and a function's declarator before a value beside them, the second on a later line than a fault, in clang's words (1.6.94)" "$(for nb in 'b94_1:int f(1) 2;\nint main(void) { return 0; }\n' 'b94_2:int f(int a, 1);\nint main(void) { return 0; }\n' 'b94_3:typedef int T;\nint f(T a,\n  2);\nint main(void) { return 0; }\n' 'b94_4:int f(int a, int b) 1;\nint main(void) { return 0; }\n' 'b94_5:int f(int a 1),\n  g(void) 2;\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "b94_1.c:1: error: expected parameter declarator
+b94_2.c:1: error: expected parameter declarator
+b94_3.c:3: error: expected parameter declarator
+b94_4.c:1: error: expected function body after function declarator
+b94_5.c:1: error: expected ')'"
+check "C++: a literal for a later parameter, and an object's initializer, in clang++'s words (1.6.94)" "$(for nb in 'c94_1:int f(int a, 1);\nint main() { return 0; }\n' 'c94_2:struct S { S(int); };\nS s(1) 2;\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "c94_1.cpp:1: error: expected parameter declarator
+c94_2.cpp:2: error: expected ';' after top level declarator"
+check "C: a value after a list's closing brace at file scope, in a block, in an assignment and in a list, and a list after &( and a group after !( at file scope, and the forms beside them that C takes, in clang's words (1.6.94)" "$(for nb in 'd94_1:struct P { int a, b; };\nstruct P p = (struct P){1, 2} 3;\nint main(void) { return 0; }\n' 'd94_2:struct P { int a, b; };\nint main(void) {\n  struct P p = (struct P){1, 2} 3;\n  return p.a;\n}\n' 'd94_3:int a[2] = {1, 2} 3;\nint main(void) { return 0; }\n' 'd94_4:struct P { int a, b; };\nint main(void) {\n  struct P p;\n  p = (struct P){1, 2} x;\n  return p.a;\n}\n' 'd94_5:struct P { int a, b; };\nstruct P q[2] = { {1, 2} 3 };\nint main(void) { return 0; }\n' 'd94_6:struct P { int a, b; };\nstruct P *q = &(struct P){1 2};\nint main(void) { return 0; }\n' 'd94_7:int x = !(1 2);\nint main(void) { return 0; }\n' 'd94_8:struct P { int a, b; };\nstruct P *q = &(struct P){1, 2};\nint a[2] = {1, 2}, b = !(0), c = ~(0);\nint main(void) { return q->b + a[1] + b + c - 4; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "d94_1.c:2: error: expected ';' after top level declarator
+d94_2.c:3: error: expected ';' at end of declaration
+d94_3.c:1: error: expected ';' after top level declarator
+d94_4.c:4: error: expected ';' after expression
+d94_5.c:2: error: expected '}'
+d94_6.c:2: error: expected '}'
+d94_7.c:1: error: expected ')'
+d94_8.c: builds"
+check "C: an enumerator's value that is no constant -- a cast of an object, an operation over one, a call, after sizeof's, on the value's later line, in a typedef's enumeration, after another enumeration's enumerator -- and the values beside them that C takes, in clang's words (1.6.94)" "$(for nb in 'e94_1:int g = 1;\nenum { E = (int)g };\nint main(void) { return 0; }\n' 'e94_2:int g = 1;\nenum { E = g + 1 };\nint main(void) { return 0; }\n' 'e94_3:int f(void);\nenum { E = f() };\nint main(void) { return 0; }\n' 'e94_4:int g = 1;\nenum { A = 1, B = sizeof g, C = g };\nint main(void) { return 0; }\n' 'e94_5:int g = 1;\nenum {\n  A = 1,\n  B = A +\n    g\n};\nint main(void) { return 0; }\n' 'e94_6:int g = 1;\ntypedef enum T { X, Y = X + 2, Z = g } T;\nint main(void) { return 0; }\n' 'e94_7:enum O { P = 3 };\nint g = 1;\nenum { A = P + 1, B = g };\nint main(void) { return 0; }\n' 'e94_8:const int n = 2;\nint g = 1;\nenum O { P = 3 };\nenum { A = P + n, B = sizeof g, C };\nint main(void) { return A + B + C - 14; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "e94_1.c:2: error: expression is not an integer constant expression
+e94_2.c:2: error: expression is not an integer constant expression
+e94_3.c:2: error: expression is not an integer constant expression
+e94_4.c:2: error: expression is not an integer constant expression
+e94_5.c:5: error: expression is not an integer constant expression
+e94_6.c:2: error: expression is not an integer constant expression
+e94_7.c:3: error: expression is not an integer constant expression
+e94_8.c: builds"
+check "C++: an enumerator's value that is no constant, on one line and its name on a later line than its enumeration's, in clang++'s words (1.6.94)" "$(for nb in 'f94_1:int g = 1;\nenum { E = (int)g };\nint main() { return 0; }\n' 'f94_2:int f();\nenum { E = f() };\nint main() { return 0; }\n' 'f94_3:int g = 1;\nenum E {\n  A = 1,\n  B = A +\n    g\n};\nint main() { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.cpp; o=$("$ROOT/bin/cicilang++" -c $n.cpp -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.cpp: builds}"; done)" "f94_1.cpp:2: error: expression is not an integral constant expression
+f94_2.cpp:2: error: expression is not an integral constant expression
+f94_3.cpp:4: error: expression is not an integral constant expression"
+check "C: a lexical stop after a do's statement that no block holds and its while, in a parameter list inside a parameter list, and after a do's whole statement, in clang's words (1.6.94)" "$(for nb in 'g94_1:int main(void) {\n  int x = 0;\n  do x++; while (x) @\n  return 0;\n}\n' 'g94_2:int f(int (*g)(@));\nint main(void) { return 0; }\n' 'g94_3:int main(void) {\n  int x = 0;\n  do x++; while (x < 3);\n  x @\n  return 0;\n}\n' 'g94_4:int f(int g(@));\nint main(void) { return 0; }\n'; do n=${nb%%:*}; printf "${nb#*:}" > $n.c; o=$("$CICILI" -c $n.c -o x94.o < /dev/null 2>&1 | grep -m1 "error:"); echo "${o:-$n.c: builds}"; done)" "g94_1.c:3: error: expected ';' after do/while statement
+g94_2.c:1: error: expected parameter declarator
+g94_3.c:4: error: expected ';' after expression
+g94_4.c:1: error: expected parameter declarator"
 # TWO VALUES SIDE BY SIDE IN A PARENTHESIS, A POSTFIX STEP AND TWO NAMES BEFORE A STATEMENT'S END, A C++ LIST'S BRACES, A
 # NAMESPACE'S BRACES, C++'S TYPE NAMES AT A STATEMENT'S HEAD, A DECLARATOR BEFORE A VALUE AT FILE SCOPE AND A CALL IN A C
 # INITIALIZER, IN CLANG'S WORDS (1.6.93; dr_syn_pair/3, dr_syn_sure_list/3, dr_syn_ns_head/1, dr_syn_has_type/1,

@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(257).   % 257 (1.6.92): a reference member's list or cast (cpp_ref_member_lists/3), a record defined in a declaration asked for its members (cpp_decl_record_members/2), an unknown member type at its line (cpp_unknown_member_line/3), a bit count that folds in a bound (ck_runtime_term/2)
+ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
+%% ccl_lowering_version(257).   % 257 (1.6.92): a reference member's list or cast (cpp_ref_member_lists/3), a record defined in a declaration asked for its members (cpp_decl_record_members/2), an unknown member type at its line (cpp_unknown_member_line/3), a bit count that folds in a bound (ck_runtime_term/2)
 %% ccl_lowering_version(256).   % 256 (1.6.91): a coroutine's promise asked in clang++'s order (cpp_coro_members_check/2), a global array of records' items with their braces elided (cpp_dyn_elements/4), a const floating object's name in a global's initializer (ir_fp_value/2), an alignment builtin's class operand as written
 %% ccl_lowering_version(255).   % 255 (1.6.90): an array of no constant bound where C takes none (ck_vla_kind/3, ck_vla_bound/2), C++'s member of an incomplete class and an abstract one at its line (cpp_incomplete_members_check/2, cpp_member_line/4), a VLA's initializer in clang's words
 %% ccl_lowering_version(254).   % 254 (1.6.89): the bit counts over their parameter's type and folded (ccl_bit_fold/4), a generic count's operands and a record operand's words (ir_bitg_operands/3, ir_operand_aka/4), C++17's parenthesized aggregate refused, a reference member bound to a temporary refused, an elaborated name with a scope keyed
@@ -5821,6 +5822,8 @@ ir_gconst(cast(T, E), _, Text) :- ccl_resolve_type(T, memptr(_, _, F)), ccl_reso
     ; E = memfn(PE, AE), ccl_const_eval(PE, K), ccl_const_eval(AE, A) -> atomic_list_concat(['{ ptr inttoptr (i64 ', K, ' to ptr), i64 ', A, ' }'], Text)   % ARM's form on arm64 (0.161)
     ; ccl_const_eval(E, K) -> atomic_list_concat(['{ ptr inttoptr (i64 ', K, ' to ptr), i64 0 }'], Text) ).
 ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref).
+ir_gconst(addr(compound_lit(CT, I)), _, Ref) :- !, ir_complit_global(CT, I, Ref).   % A COMPOUND LITERAL'S ADDRESS AT FILE SCOPE (1.6.94)
+ir_gconst(compound_lit(CT, I), T, Ref) :- ccl_resolve_type(CT, arr(_, _)), nonvar(T), ccl_resolve_type(T, ptr(_, _)), !, ir_complit_global(CT, I, Ref).   % ... and an array's, which decays
 ir_gconst(addr(member(id(N), F)), _, C) :- ccl_declared(N, T), ir_type(T, LL), nb_getval('$ir_maps', Maps), memberchk(LL-shape(_, Map), Maps), memberchk(m(F, Idx, _, none), Map), integer(Idx), !,   % THE ADDRESS OF A GLOBAL'S MEMBER (0.172): a table's slots, `&D.ctvtable$base.$vt', as the VTT holds them
     ir_sym_text(N, NS), atomic_list_concat(['getelementptr inbounds (', LL, ', ptr @', NS, ', i32 0, i32 ', Idx, ')'], C).
 ir_gconst(chr(C), _, C) :- !.
@@ -5926,6 +5929,10 @@ ir_gconst_t(V0, T, LL0, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true 
 ir_gconst_t(V0, T, _, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true ; V = V0 ), nonvar(V), ccl_resolve_type(T, arr(none, E)), ir_flex_count(V, K), !,
     ir_type(arr(int(K), E), LL1), ( V = init(Items) -> ir_gconst_agg(arr(int(K), E), Items, LL1, LL, C) ; LL = LL1, ir_gconst(V, arr(int(K), E), C) ).
 ir_gconst_t(V, T, LL0, LL0, C) :- ir_gconst(V, T, C).
+%% A COMPOUND LITERAL AT FILE SCOPE (1.6.94; C17 6.5.2.5/5, static storage): an internal global of its own, its constant the one
+%% a global of its type would have; its name is clang's, `.compoundliteral', with the unit's count of such texts
+ir_complit_global(CT, I, Ref) :- ir_type(CT, LL0), ir_gconst_t(compound_lit(CT, I), CT, LL0, LL, C), nb_getval('$ir_strings', Ss), length(Ss, K),
+    atomic_list_concat(['@.compoundliteral.', K], Ref), atomic_list_concat([Ref, ' = internal global ', LL, ' ', C], Def), nb_setval('$ir_strings', [Def|Ss]).
 ir_flex_count(init(Items), K) :- Items \== [], forall(member(I, Items), I = item([], _)), length(Items, K).
 ir_flex_count(str(S), K) :- is_list(S), length(S, K0), K is K0 + 1.
 ir_gconst_aggregate(arr(NE, _)) :- ir_arr_count(NE, _).

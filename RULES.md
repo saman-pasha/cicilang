@@ -696,7 +696,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   | `access_operator.cpp` | `access(private,'Money',operator(<))` | 0.127 |
   | `lambda_method.cpp` | `non_const_member_on_const(bump,'Counter')` | 0.127 |
   | `bind_const.cpp` | `binds_const(r)` | 0.127 |
-  | `enumnotconst.cpp` | `enumerator_not_constant('B')` | 0.160 |
+  | `enumnotconst.cpp` | clang++'s `expression is not an integral constant expression` (1.6.94) | 0.160 |
   | `fmtindex.cpp` (C++20) | `consteval_call_not_constant('basic_format_string.char.int','Argument index outside the valid range')` | 0.164 |
   | `fmttype.cpp` (C++20) | `consteval_call_not_constant('basic_format_string.char.double','__throw_invalid_type_format_error: a floating-point')` | 0.164 |
   | `typeidnortti.cpp` (`-fno-rtti`) | `typeid_requires_rtti` | 0.191 |
@@ -1474,6 +1474,30 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `initializer element is not a compile-time constant` at the call's line, and a builtin's, which clang folds, and C++'s
   are the declarator's. A fault in a group or two values of an initializer are the walk's. Each was `syntax error: could
   not read this item`. (1.6.93)
+- A NAMESPACE'S ITEMS, A LITERAL FOR A PARAMETER, A VALUE AFTER A LIST'S `}` AND C'S `&(`, AT A STOP, IN CLANG'S WORDS
+  (1.6.94; `dr_syn_scope_fault/5`, `dr_syn_param_fault/3`, `dr_syn_list_end_words/3`, `dr_syn_at_stop/4`): a
+  namespace's, an inline namespace's, an unnamed one's and a linkage block's items are asked in order as a file's item
+  is -- the walk of a stopped read over the item's tokens first, then its declarators -- and one with no fault is passed
+  to its `;` or its body's `}`, so that `namespace n { int f() 1; }` is `expected function body after function
+  declarator` and a pointer's declarator before a value there `expected ';' after top level declarator`; a declarator's
+  first parameter that is a literal, in C, `int f(1) 2;`, and a later one after a first that a specifier's word or a
+  type's name begins, `int f(int a, 1);`, are `expected parameter declarator` at the literal's line; a value after a
+  list's `}` is said by what holds the list -- `expected ';' after top level declarator` at file scope, `(struct P){1,
+  2} 3;`, the statement's end words in a block, `expected '}'` in a list --; and C's `&(`, `!(` and `~(` open a group,
+  so that `&(struct P){1 2}` at file scope is `expected '}'`. A fault is said at the reader's last line or before, and a
+  literal for a parameter at the token right after the last that it read, on the next line. And two lexical stops in C:
+  a do's statement that no block holds leaves the `do` for its `while`, `do x++; while (x) @` `expected ';' after
+  do/while statement`, and a parameter list after a parameter's name or its group's `)` is a parameter list, `int f(int
+  (*g)(@));` `expected parameter declarator`. Each was `syntax error: could not read this item`, `lexical error` or
+  other words. (1.6.94)
+- A C ENUMERATOR THAT IS NO CONSTANT IS CLANG'S WORDS (1.6.94; C17 6.7.2.2/2; `dr_syn_enum_fault/3`): the reader refuses
+  the item (`ccl_declare_enumerators/4`), and the driver reads the stopped item's first enumeration again, each value
+  read and folded as the reader folds it, the enumerators before it put in; the first that does not fold is `expression
+  is not an integer constant expression` at the line of its first name that is no enumerator -- `E = (int)g`, `E = g +
+  1`, `E = f()`, `B = A +` with `g` on the next line, after `sizeof g`'s value. A value that names a builtin is the
+  walk's (Not done). C++'s, `enumerator_not_constant(N)`, is clang++'s `expression is not an integral constant
+  expression` at the line of its value's first token, as clang++ names it (`dr_enum_value_line/4`). Each was `syntax
+  error: could not read this item` or `not lowered yet`. (1.6.94)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -3007,8 +3031,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   where it gave up; in C++ the reader keeps the value after the one before as a placeholder, and the desugaring folds
   the initializer through the constexpr evaluator, the enumerators before it put in as their values
   (`cpp_fold_enumerators/5`, `cpp_enum_unfolded/3`: `enum { A = f(), B }` over `constexpr int f()` was 0 and 1 where
-  clang++ has 7 and 8), else refuses the program's own by name, `enumerator_not_constant(N)`
-  (`test/cpp/enumnotconst.cpp`), as clang++ refuses it; it took the value after the one before it, silently. The next
+  clang++ has 7 and 8), else refuses the program's own, in clang++'s words since 1.6.94, `expression is not an integral
+  constant expression` (`test/cpp/enumnotconst.cpp`); it took the value after the one before it, silently. The next
   value is wide (`ccl_w_add/3`), past 2^60 a `big(_)`, and an enumerator of a value no int holds is typed as a literal
   of it, an int else (`ccl_enumerator_type/3`, `ir_expr(id(N))` over `ir_expr(int(V))`): `i32 18446744073709551600`
   reached LLVM. `enumconstexpr.cpp`, `test/c/run/enumfloat.c`. (0.100, 0.127, 0.160)
@@ -15979,6 +16003,12 @@ in the first topic (The ccllib gate).
   to its initializer -- the reader's note `N-fconst(E)` of a C const or a C++ constexpr floating object (1.6.89) --,
   rounded to the object's own type; they were `not lowered yet: global_init(id(kd))`. `test/c/run/constfloats.c`.
   (1.6.91)
+- A COMPOUND LITERAL AT FILE SCOPE IS AN INTERNAL GLOBAL OF ITS OWN (1.6.94; C17 6.5.2.5/5, static storage;
+  `ir_complit_global/3`): a struct's address, `struct P *q = &(struct P){1, 2};`, an array's that decays, `int *p =
+  (int[]){3, 4};`, an array's address, one inside a struct's initializer and an array of pointers' are each
+  `@.compoundliteral.K`, clang's name with the unit's count of such texts, its constant the one a global of its type
+  would have, and the pointer's constant its address; they were `not lowered yet: global_init(addr(compound_lit(...)))`.
+  `test/c/run/complitglobals.c` holds them. (1.6.94)
 - AN INTEGER OPERATION IN A FLOATING GLOBAL'S FOLD IS AN INTEGER OPERATION (C 6.3.1.8; 0.154): an operand whose type is an
   integer type is the integer evaluator's value of the whole operand (`ccl_const_eval/2`: its type's arithmetic, its
   wrap, its unsigned rules), exact, maybe big(_), and converted once where a floating operand meets it or the global's
@@ -19640,29 +19670,22 @@ Declarations topic of the C++ reader).
   members' lists and casts, the records defined in a declaration, a static's bound of a bit count and an enumerator over
   a const floating object (the driver's topic, the Exceptions topic, the Classes topic, the lowering's and the constant
   evaluation's).
-- THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.93 LEAVE (the driver's topic, the Exceptions topic, the
-  Classes topic): the lexical stop says `lexical error` as before where the walk does not know the place -- in C a
-  `while` after a `do` whose body is no block, `do x++; while (x) @`, where clang says `expected ';' after do/while
-  statement`, a parameter list inside a parameter list, `int f(int (*g)(@));`, where clang says `expected parameter
-  declarator`, and a statement that a name of no known kind begins, a header's typedef or a macro's; in C++ a form of
-  C++'s alone before the stop -- a namespace's, a class's, a base's, a lambda's, a template's, `extern "C"`, a C99
-  designator, a C23 attribute -- and a reference's name, where clang++ names the place. The stopped read: a value after
-  a file-scope list's `}`, `(struct P){1, 2} 3;`, and a list after `&(struct P)` are said as before, where clang says
-  `expected ';' after top level declarator` and `expected '}'`; a cast of a plain global in an enumerator's value, `enum
-  { E = (int)g };`, is `syntax error: could not read this item` where clang says `expression is not an integer constant
-  expression`; a function's declarator before a value in a namespace, `namespace n { int f() 1; }`, is that syntax error
-  where clang++ says `expected function body after function declarator`, and in C a literal first in a declarator's
-  parameters, `int f(1) 2;`, where clang says `expected parameter declarator`; two values in a C++ list whose braces are
-  not surely a list's -- after a `>` or a name not the declaration's own, `V<int>{1 2}`, `x = T{1 2}`, and a brace after
-  `{` in one -- and in a block of a lambda's body after `-> T {` are that syntax error where clang++ says `expected '}'`
-  and `expected ';' at end of declaration`; a header's typedef name at a statement's head is no type's to the walk; and
-  the C++ reader takes a name after a literal for its suffix with white space or a line between, the tokens holding no
-  column, so that `y = g(1 x, 2);` is `not lowered yet: undeclared('op.literal_x.1')` and `g(1` with `_y, 2)` on the
-  next line `no matching literal operator for call to 'operator_y' ...`, where clang++ says `expected ';' after
-  expression` and `expected ')'`. A reference member's `c{}` and `c()`, one raw form, build where clang++ says
-  `reference member 'c' binds to a temporary object ...` and `reference to type 'const int' requires an initializer`.
-  And a coroutine whose function's name stands on a later line than its result's type is asked at the type's line, where
-  clang++ names the name's line.
+- THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
+  Classes topic): the lexical stop says `lexical error` as before where the walk does not know the place -- a statement
+  that a name of no known kind begins, a header's typedef or a macro's; in C++ a form of C++'s alone before the stop --
+  a namespace's, a class's, a base's, a lambda's, a template's, `extern "C"`, a C99 designator, a C23 attribute --, a
+  reference's name, and a parameter list inside a parameter list, `int f(int (*g)(@));`, where clang++ names the place
+  or reads an expression, `use of undeclared identifier 'g'`. The stopped read: two values in a C++ list whose braces
+  are not surely a list's -- after a `>` or a name not the declaration's own, `V<int>{1 2}`, `x = T{1 2}`, and a brace
+  after `{` in one -- and in a block of a lambda's body after `-> T {` are `syntax error: could not read this item`
+  where clang++ says `expected '}'` and `expected ';' at end of declaration`; a header's typedef name at a statement's
+  head is no type's to the walk; the C++ reader takes a name after a literal for its suffix with white space or a line
+  between, the tokens holding no column, so that `y = g(1 x, 2);` is `not lowered yet: undeclared('op.literal_x.1')` and
+  `g(1` with `_y, 2)` on the next line `no matching literal operator for call to 'operator""_y' ...`, where clang++ says
+  `expected ')'`. A reference member's `c{}` and `c()`, one raw form, build where clang++ says `reference member 'c'
+  binds to a temporary object ...` and `reference to type 'const int' requires an initializer`. And a coroutine whose
+  function's name stands on a later line than its result's type is asked at the type's line, where clang++ names the
+  name's line.
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
