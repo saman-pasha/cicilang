@@ -1476,6 +1476,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   2; ... }`, `expected ';' at end of declaration`. Any other token ends the kind: a lambda's `]` and a parameter list's
   `)`. A record's head keeps its kind across its bases' `,`, `struct X : A, B {`, whose body was no record's to the
   walk. Each was `syntax error: could not read this item`. (1.6.100)
+- ... AND A BLOCK'S STATEMENT THAT A TYPE'S BRACES OR A NAME AND A LITERAL BEGIN (1.6.101; `dr_syn_rec_in/5`,
+  `dr_syn_first_pair/3`): in C++ a block's statement's first name is a type's, so that its brace is surely a list's,
+  `T{1 2};`, `n::T{1 2};`, `V<int>{1 2};` and an if's body, each `expected '}'`; and a block's statement that a name and
+  a literal begin, `x 2;` alone on its line, in C and C++, is `expected ';' after expression`, and a type's name and a
+  literal, `I 2;`, `expected identifier or '('`, in C++ `expected unqualified-id`, where each was `syntax error: could
+  not read this item` -- the walk asks a pair with the head before its first value, which a statement's first name
+  leaves empty. (1.6.101)
 - A DECLARATOR BEFORE A VALUE AT FILE SCOPE, A QUALIFIER AFTER A C FUNCTION'S DECLARATOR AND A CALL IN A C INITIALIZER,
   AT A STOP, IN CLANG'S WORDS (1.6.93; C17 6.7.9/4, 6.9.1/2; `dr_syn_decl_fault/5`): the stopped item's specifiers, then
   its declarators in order -- a prefix of `*`, `(` and qualifiers, a name, its groups and the prefix's `)`, an asm label
@@ -2015,13 +2022,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_weak_pp/2` over `pp_weak_words/2`, `ccl_weak_any/1`): `#pragma weak absent_fn` there left `absent_fn` strong,
   and the link failed. `weakorphans.c` over `weakorphans.h`; the driver gate's check of 1.6.96. (1.6.96)
 - ... AND OF A NAME THAT THE FILE'S SCOPE NAMES BEFORE THE PRAGMA, AMBIGUOUS AFTER IT (1.6.98; reader 251;
-  `ccl_weak_top/4` in `ccl_weak_pass/3`, `ccl_weak_amb/3` in `ccl_use_note/3` and `ccl_use_value/4`): clang 23 makes the
-  alias a second declaration that does not merge with the first, so that a use after the pragma that names the file's is
-  `call to 'w1' is ambiguous` -- `(w1)()` too -- and an object's `reference to 'v1' is ambiguous`, at the use's line; it
-  built. The name is found among the tokens before the pragma's line outside every brace, bracket and parenthesis, so a
-  block's declaration, a parameter and a member are none; a declaration after the pragma alone, a use before it and a
-  local of the name build, as clang builds them. C alone. A function's name taken as a value is not refused (Not done).
-  `driver.sh`'s checks. (1.6.98)
+  `ccl_weak_top/4` in `ccl_weak_pass/3`, `ccl_weak_amb/3` in `ccl_use_note/3`): clang 23 makes the alias a second
+  declaration that does not merge with the first, so that a use after the pragma that names the file's is `call to 'w1'
+  is ambiguous` -- `(w1)()` too, a call whose callee the call names (`ccl_use_call/4`; 1.6.101: a test of its own
+  changed nothing) -- and an object's `reference to 'v1' is ambiguous`, at the use's line; it built. The name is found
+  among the tokens before the pragma's line outside every brace, bracket and parenthesis, so a block's declaration, a
+  parameter and a member are none; a declaration after the pragma alone, a use before it and a local of the name build,
+  as clang builds them -- a member's and a parameter's name before the pragma, and a local object and a local pointer to
+  a function after it, which the depth of the tokens' brackets and the frames of the scope tell apart, the 1.6.101
+  check. C alone. A function's name taken as a value is not refused (Not done). `driver.sh`'s checks. (1.6.98)
 - A NUMBER THAT IS NO CONSTANT IS REFUSED IN CLANG'S WORDS (1.6.85; C17 6.4.4.1/1, 6.4.4.2/1, [lex.icon]/1,
   [lex.fcon]/1; the steps of clang's NumericLiteralParser; `pp_num_fault/2`, `pp_num_common/3`, `pp_num_hex/2`,
   `pp_num_suffix/3`, `pp_ud_suffix/1` in `pp_toks/6`): a pp-number of the text, not one that `#` spells nor one of a
@@ -2071,8 +2080,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   it was named (1.6.82; `pp_builtin_obj/3`); each was `use of undeclared identifier`. IN THE PROGRAM'S OWN HEADER, READ
   IN A RUN OF ITS OWN, THEY COUNT FROM ITS INCLUDER (1.6.97; `ccl_pp_outer_run/2` around the header's run on both roads,
   `ccl_pp_own_parse/3` and `ccl_pp_parse/4`, and `pp_own_outer/2`): the run counted from 0 and named the header, `0` and
-  `./lv.h` where clang has `1` and `lv.c`; a header that the own header includes is one deeper. `ownlevel.c` over
-  `ownlevel.h` and `ownlevel2.h`. `pragmapack.c`.
+  `./lv.h` where clang has `1` and `lv.c`; a header that the own header includes is one deeper. The own header's prescan
+  and the read of its tokens are in its run's depth too (1.6.101; reader 253; `ccl_pp_own_parse/3`): the reader reads
+  each header that it includes apart, in a run of its own where it is the program's -- each in C++, one whose text a raw
+  read is not in C -- first in the prescan, and its `__INCLUDE_LEVEL__` was 1 where clang's is 2. `ownlevel.c` over
+  `ownlevel.h` and `ownlevel2.h`; `ownlevel3.c` and `ownlevelcpp.cpp` over three headers each (1.6.101). `pragmapack.c`.
 - In the user's file `#error` throws `pp_error(L, Text)`, and `#warning` goes to `'$pp_warnings'`, printed by the
   driver after the read (`dr_pp_warnings`). In a header `#error` stops that file (`'$pp_errors'`, unread) and
   `#warning` is nothing. Why: a program's own `#error` compiled to `cicilang: ok`. (0.93)
@@ -3604,14 +3616,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   complete `q::I` beside the file's incomplete `I` builds; and a `q::I` that a namespace declares and no namespace
   defines, beside a complete class of its bare name, `struct I { int z; };`, is asked by its qualified name, noted
   before the walk (`cpp_ns_fwds_note/1`, `cpp_ns_fwd/1`; 1.6.100: the lowering keeps the tags by their bare names, and
-  it built) -- a struct's, a class's, a union's and a nested namespace's; one that a later namespace defines is
-  complete. `boundkept.cpp` holds the records that hold pointers and a static member of their type. (1.6.95)
+  it built) -- a struct's, a class's, a union's and a nested namespace's; one that a namespace defines before the record
+  is complete, and one that a later namespace defines after it incomplete there, by the definitions' lines
+  (`cpp_ns_def/2`, 1.6.101). `boundkept.cpp` holds the records that hold pointers and a static member of their type.
+  (1.6.95)
 - ... AND THROUGH A TYPEDEF OR AN ALIAS OF THE RECORD (1.6.98; lowering 262; `cpp_self_alias_of/3`,
   `cpp_self_tds_open/2`): the file's, a namespace's and the class's own typedefs and aliases in scope,
   `'$cpp_self_tds'`, are followed to the record, a chain of them too -- `typedef S T;` then `T s;`, `typedef S Me;` in
   S, `using U = S;` then `U u[2];` --, clang++'s `field has incomplete type 'T' (aka 'S')` at the member's line. The
   layout recursed with no end, `resource_error(stack)`, and an alias's array built. A pointer through one is no such
   member. `driver.sh`'s checks. (1.6.98)
+- C++: A CLASS DEFINED BY ITS QUALIFIED NAME (1.6.101; [class.pre]/3, [class.nest]/3; lowering 264; `cpp_qual_defs/2`,
+  `cpp_qd_nested/2`, `cpp_nested_name/3`): `struct q::I { ... };` at file scope, after `namespace q { struct I; }`, is
+  the namespace's own definition, `namespace q { struct I { ... }; }` at its line, a nested namespace's, a class's and a
+  union's too; and `struct A::B { ... };`, after a file-scope class A that declares `struct B;`, stands where A declared
+  it. Each was no class of its scope's -- `variable has incomplete type 'I'`, `not lowered yet: no_member_type('A','B')`
+  -- where clang++ builds it. One that its namespace declared not before it is `no struct named 'I' in namespace 'q'` (a
+  class's, a union's by its key), one that its class declared not `no struct named 'C' in 'A'`, and one that its scope
+  defined already `redefinition of 'B'`. A nested struct that its class declares only, `struct B;`, is a type of the
+  class, as `class B;` is, so `A::B *p` builds. (1.6.101)
 - C++: A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION IS ASKED FOR ITS MEMBERS (1.6.92; [class.mem]/7,
   [class.abstract]/3; `cpp_decl_record_members/2`, `cpp_decl_record_checks/2`): `struct M { int a; I i; } m;`, `typedef
   struct M { ... } MT;`, an unnamed one, a union, a class with a member function and a static object's were not asked --
@@ -15868,6 +15891,14 @@ in the first topic (The ccllib gate).
   instance's fault goes through the walk that caught the registration's own refusal. It was `not lowered yet:
   typedef('T.P')` at the use's line. An instance over a base that has the virtual builds, and a library's instance is
   not asked. `driver.sh`'s checks. (1.6.98)
+- ... AND AN INSTANCE WHOSE BODY WAS REFUSED IS NO BASE, BY ITS REFUSAL (1.6.101; lowering 264; `cpp_inst_fault_note/3`
+  in `cpp_instantiate_class__/3`, `cpp_base_fault/1` in `cpp_base_name/2`): an instance's name stays once it is asked
+  ('$cpp_iname'), so a refusal of its body under a catch that fails -- the choice of a primary virtual base asks each
+  base's name first (`cpp_vprim_select/3`) -- left a name with no class, and `struct U : T<P> {}` was `not lowered yet:
+  base_not_registered('T.P','U')`, a virtual base `undeclared('$vb')`. The first refusal of an instance's body is noted,
+  '$cpp_inst_fault'(Name, Error), and a base's name that has no class gives it: clang++'s `only virtual member functions
+  can be marked 'override'` at the member's line, as a class's base, a virtual base, a class template's base and beside
+  a pure member. Only the words of a refusal that came anyway change. `driver.sh`'s check. (1.6.101)
 - C++: A MEMBER'S AUTO RESULT DEDUCED TWICE, A DEFINITION'S PARAMETER OF AN ABSTRACT CLASS TYPE AND FUNCTIONS THAT
   DIFFER IN THEIR RESULT ALONE (1.6.78; [dcl.spec.auto.general]/11, [class.abstract]/3, [over.load]/2.1;
   `'$cpp_auto_member'/2`, `cpp_auto_fn_now/1`, `cpp_abstract_params_check/3`, `cpp_redef_ret/6`), in clang++'s words: a
@@ -16466,8 +16497,11 @@ in the first topic (The ccllib gate).
   `EmitAArch64CpuSupports`; lowering 260; `ir_cpu_supports/3`, `ir_cpu_is_value/2`): on x86-64 `__builtin_cpu_init()`
   calls `__cpu_indicator_init`; `__builtin_cpu_supports("F")` is a bit of `__cpu_model`'s fourth word or of a word of
   `__cpu_features2`, every bit of its mask set, and `__builtin_cpu_is("N")` a word of `__cpu_model` -- the vendor, the
-  type or the subtype -- equal to its number, each an `int`; the C runtime's tables are libgcc's, which the link through
-  cc brings. On aarch64 a feature string, one name or several joined by `+`, is a mask of `__aarch64_cpu_features`, the
+  type or the subtype -- equal to its number, each a bool, `_Bool` in C, as clang's Builtins.td types them and as the
+  overflow builtins' are (1.6.101; lowering 264: each was an `int`, so that `_Generic` and `sizeof` named an int;
+  `cpubool.c`, `cpubool.cpp`), and a bool's constant widened is the constant, as clang's IR folds it (`ir_convert/6`'s
+  widening), so that an unknown name's is `ret i32 0`; the C runtime's tables are libgcc's, which the link through cc
+  brings. On aarch64 a feature string, one name or several joined by `+`, is a mask of `__aarch64_cpu_features`, the
   features that each name implies among its bits, and the init and a CPU name are clang's `builtin is not supported on
   this target`. The tables -- 106 features and levels of x86-64 (`ir_cpu_feature(x86, Name, Word, Mask)`), 77 CPU names
   (`ir_cpu_is(Name, Word, Number)`), 45 features of aarch64 (`ir_cpu_feature(aarch64, Name, 0, Mask)`) -- are clang 23's
@@ -19858,12 +19892,20 @@ Declarations topic of the C++ reader).
   Classes topic): a bit-field of an unnamed record's type is taken, where clang names the record by its place, `'struct
   (unnamed at b8.c:3:3)'`, the tokens holding no column; a member's bound of no constant is asked where the reader types
   its names, so a name that the read cannot type is taken; a member of an incomplete class in a C++ record of a header
-  read apart may be said at the record's line, the lines kept by name and type alone; and a namespace's class declared
-  only and defined by a later namespace after a member of it is complete to the member, where clang++ says it is
-  incomplete there. (1.6.95 did C++'s member of its own record's type, a member of a namespace's incomplete class named
-  with its scope, and C++'s arrays of no constant bound at file scope and as a member; 1.6.98 a C++ member of its own
-  record's type through a typedef or an alias; 1.6.100 a C++ member's bound that calls a function declared with no
-  constexpr, and a namespace's class declared only beside a complete class of its bare name.)
+  read apart may be said at the record's line, the lines kept by name and type alone. (1.6.95 did C++'s member of its
+  own record's type, a member of a namespace's incomplete class named with its scope, and C++'s arrays of no constant
+  bound at file scope and as a member; 1.6.98 a C++ member of its own record's type through a typedef or an alias;
+  1.6.100 a C++ member's bound that calls a function declared with no constexpr, and a namespace's class declared only
+  beside a complete class of its bare name; 1.6.101 a namespace's class defined after a member of it.)
+- C++: A CLASS DEFINED BY ITS QUALIFIED NAME, WHAT 1.6.101 LEAVES (the Classes topic): a nested class of a namespace's
+  class defined by its qualified name, `struct q::A::B { ... };`, one defined out of its class inside the namespace,
+  `namespace q { ... struct A::B { ... }; }`, and a class template's nested class defined out of it, `template <class T>
+  struct A<T>::B { ... };`, are `not lowered yet: typedef('A.B')` where clang++ builds them; a qualified definition's
+  scope is followed through the program's named namespaces alone, no inline one.
+- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS (the Templates topic): a class template's instance is made where its name
+  is written, so `T<P> *p = nullptr;` over a T whose member is marked override where P has no virtual of the name is
+  refused at the member's line, where clang++ makes no instance ([temp.inst]/2: a pointer needs no complete type) and
+  builds; an instance made only to be named is refused by its body's faults. (Found at 1.6.101.)
 - WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; narrowed at 1.6.91, 1.6.92, 1.6.98 and
   1.6.100; the C reader's topic, the C++ reader's): in C an enumerator's value that does not fold is `syntax error:
   could not read this item` -- a `g` form's signed operand and `popcount` of a pointer, where clang names the operand
@@ -19879,17 +19921,17 @@ Declarations topic of the C++ reader).
   that a name of no known kind begins, a header's typedef or a macro's; in C++ a form of C++'s alone before the stop --
   a namespace's, a class's, a base's, a lambda's, a template's, `extern "C"`, a C99 designator, a C23 attribute --, a
   reference's name, and a parameter list inside a parameter list, `int f(int (*g)(@));`, where clang++ names the place
-  or reads an expression, `use of undeclared identifier 'g'`. The stopped read: two values in a C++ list whose braces
-  follow a name that no `=`, `(` or later declarator's `,` begins, a statement's `T{1 2};`, and in a brace after `{` in
-  one are `syntax error: could not read this item` where clang++ says `expected '}'`; a header's typedef name at a
-  statement's head is no type's to the walk; the C++ reader takes a name after a literal for its suffix with white space
-  or a line between, the tokens holding no column, so that `y = g(1 x, 2);` is `not lowered yet:
-  undeclared('op.literal_x.1')` and `g(1` with `_y, 2)` on the next line `no matching literal operator for call to
-  'operator""_y' ...`, where clang++ says `expected ')'`. (1.6.98 did a reference member's `c{}` and `c()` and a
-  coroutine's declarator line; 1.6.99 a builtin's and an offsetof's name in a C enumerator's value, an earlier
+  or reads an expression, `use of undeclared identifier 'g'`. The stopped read: two values in a brace after `{` in a C++
+  list whose braces are not surely a list's are `syntax error: could not read this item` where clang++ says `expected
+  '}'`; a header's typedef name at a statement's head is no type's to the walk; the C++ reader takes a name after a
+  literal for its suffix with white space or a line between, the tokens holding no column, so that `y = g(1 x, 2);` is
+  `not lowered yet: undeclared('op.literal_x.1')` and `g(1` with `_y, 2)` on the next line `no matching literal operator
+  for call to 'operator""_y' ...`, where clang++ says `expected ')'`. (1.6.98 did a reference member's `c{}` and `c()`
+  and a coroutine's declarator line; 1.6.99 a builtin's and an offsetof's name in a C enumerator's value, an earlier
   enumeration's names, a C++ enumerator's name through a macro's parenthesis, and a while's body after a do-while;
   1.6.100 the braces after a type's name, of a later declarator and of a trailing result's body, a class's body after
-  its bases, and a name in a `__builtin_choose_expr`.)
+  its bases, and a name in a `__builtin_choose_expr`; 1.6.101 a block's statement that a type's braces or a name and a
+  literal begin.)
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave the
   includer's structs uncapped; `pack(show)` says nothing, where clang warns with the cap. (1.6.97 did the own header's
@@ -19912,9 +19954,9 @@ Declarations topic of the C++ reader).
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
   record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
   braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;
-  C++'s braces after a name that no `=`, `(` or later declarator's `,` begins are an unsure list's, with no stop in them
-  (the record of the stopped read; 1.6.100 took the others); and clang's warnings that this compiler makes errors stay
-  errors: an initializer-string for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
+  C++'s braces after `{` in an unsure list are an unsure list's, with no stop in them (the record of the stopped read;
+  1.6.100 and 1.6.101 took the others); and clang's warnings that this compiler makes errors stay errors: an
+  initializer-string for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.

@@ -444,6 +444,7 @@ cpp_named_params([P|Ps], I, [P1|Ps1], [id(N)|As]) :-
 %% own under the mangled name `Enclosing.Nested'; the enclosing class's typedefs are in scope inside it, as C++ has it
 cpp_nested_name(nested(base(_, [class(_, N, _, Ms)])), N, Ms) :- atom(N), Ms \== none.
 cpp_nested_name(nested(base(_, [class(N, none)])), N, none) :- atom(N).     % `class facet;' inside its holder: the NAME of a class defined out of it, a type of the holder all the same
+cpp_nested_name(nested(base(_, [struct(N, none)])), N, none) :- atom(N).   % ... and `struct B;', as `class B;' (1.6.101): `A::B *p' was `no_member_type('A','B')'
 cpp_nested_name(nested(base(_, [struct(N, Ms)])), N, Ms) :- atom(N), Ms \== none.
 cpp_nested_name(nested(base(_, [union(N, Ms)])), N, Ms) :- atom(N), Ms \== none.     % a nested UNION: a type of the class, no class of its own
 %% the TYPE a nested name has: a union's is a union's, or its layout would be a struct's -- libc++'s `__rep' holds

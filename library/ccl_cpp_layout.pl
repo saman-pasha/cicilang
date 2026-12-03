@@ -439,12 +439,17 @@ cpp_base_name(B0, B) :- ( B0 = decltype(E) -> T0 = base([], [decltype(E)]) ; T0 
     ;   T = base(_, [S]), cpp_tag_name(S, B1) -> B = B1                                      % a name the tag table resolved to its STRUCT: `__tuple_leaf<_Ip, _Hp, true> : private _Hp' with _Hp an empty class (libc++'s tuple, the empty base optimization)
     ;   cpp_alias_class(B0, B1) -> B = B1                                                    % AN ALIAS OF A CLASS (0.117): `using ZA = Z; struct Y : ZA' -- cpp_type leaves the alias as it is, and `ZA' was refused base_not_registered
     ;   T = base(_, [typedef(B1)]), atom(B1) -> B = B1
-    ;   cpp_refuse(0, base_shape(T)) ).
+    ;   cpp_refuse(0, base_shape(T)) ),
+    cpp_base_fault(B).
 cpp_base_name(B0, _) :- cpp_template_id(B0, N, Args), !,                                  % say WHICH half failed: the arguments, or the instantiation
     (   \+ cpp_targ_values(Args, _) -> cpp_refuse(0, base_arguments(N))
     ;   cpp_targ_values(Args, As), \+ cpp_instantiate_class(N, As, _) -> cpp_refuse(0, base_instance(N))
     ;   cpp_refuse(0, base_not_a_class(N)) ).
 cpp_base_name(B0, _) :- cpp_refuse(0, base_not_a_class(B0)).
+%% ... AN INSTANCE WHOSE BODY WAS REFUSED IS NO BASE, BY ITS REFUSAL (1.6.101; cpp_inst_fault_note/3): its name has no class, and the
+%% base was `base_not_registered', or a virtual one lost (`undeclared('$vb')'), where the first ask stood under a catch that fails
+cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), \+ catch(cpp_class_l(B, _), _, fail), !, throw(E).
+cpp_base_fault(_).
 cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A.
 cpp_tag_name(struct(N, _), N) :- atom(N).
 cpp_tag_name(union(N, _), N) :- atom(N).

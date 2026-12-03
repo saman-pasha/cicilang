@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
+ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)
+%% ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
 %% ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
 %% ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds
 %% ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
@@ -1329,7 +1330,7 @@ ccl_library_file(F) :- ccl_library_dirs(Ds), member(D, Ds), atom_concat(D, '/', 
 %% `for (int i = 0, j = i; ...)', `int z = sizeof z;' and `void g(int n, int a[n]);' were refused where a declaration
 %% at file scope named the name too. Each declarator's name, a parameter's among them, is the item's at once
 %% (ccl_use_pend/1), in a third backtrackable global, p(Names), which the item's end takes back with its notes
-ccl_use_value(N, L, S, S) :- ( S = [tok(p, '(', _)|_] -> true ; S = [tok(p, ')', _), tok(p, '(', _)|_], ccl_weak_amb(N, L, _) -> ccl_use_note(call, N, L) ; ccl_use_note(value, N, L) ).   % `(w1)()' (1.6.98)
+ccl_use_value(N, L, S, S) :- ( S = [tok(p, '(', _)|_] -> true ; ccl_use_note(value, N, L) ).   % `(w1)()' is a call's, whose callee the call names (ccl_use_call/4; 1.6.101: a test of its own changed nothing)
 ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> ccl_use_note(dep, N, L) ; ccl_use_note(call, N, L), ccl_call_seen(N, L) ).   % a dependent call's name noted apart (1.6.71, ccl_uses_check/1), and what a call saw (1.6.72)
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.100 the versions are: the module 1.6.100 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 252 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 263 (`ccl_lowering_version/1`,
+At 1.6.101 the versions are: the module 1.6.101 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 253 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 264 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -696,7 +696,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             that a goto enters, intptrs.c, integers narrower than a pointer widened by their sign, and
                             ownlevel.c over ownlevel.h and ownlevel2.h, __INCLUDE_LEVEL__ and __BASE_FILE__ in the
                             program's own headers (1.6.97); placeconds.c, the C library's place calls over a conditional
-                            (1.6.98)
+                            (1.6.98); cpubool.c, clang's CPU builtins a _Bool, float128more.c, __float128 beside a long
+                            double, its Q literals' type, globals and complex parts, and ownlevel3.c over ownlv3a.h,
+                            ownlv3b.h and ownlv3c.h, __INCLUDE_LEVEL__ through three of the program's own headers, each
+                            read in a run of its own (1.6.101)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1110,7 +1113,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             and bitnarrow.cpp, bit-fields whose width the target holds in braced lists (1.6.97);
                             litoptmpl.cpp, a literal operator template called by its name with its arguments written
                             (1.6.98); rawspell.cpp, a raw literal operator's and a template's text of an integer's own
-                            spelling (1.6.100)
+                            spelling (1.6.100); cpubool.cpp, clang's CPU builtins a bool in C++, and ownlevelcpp.cpp
+                            over ownlvcpp.h, ownlvcpp2.h and ownlvcpp3.h, __INCLUDE_LEVEL__ and __BASE_FILE__ through
+                            three of the program's own headers in C++ (1.6.101)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

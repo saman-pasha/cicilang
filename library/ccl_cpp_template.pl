@@ -534,7 +534,15 @@ cpp_deeper(What) :- nb_getval('$cpp_depth', D), D1 is D + 1, nb_setval('$cpp_dep
 cpp_shallower :- nb_getval('$cpp_depth', D), D1 is D - 1, nb_setval('$cpp_depth', D1).
 cpp_instantiate_class(N, Args, Name) :- cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)).
 cpp_instantiate_class__(N, Args, Name) :-
-    cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E, (cpp_shallower, throw(E))) -> cpp_shallower ; cpp_shallower, fail ).
+    cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E, (cpp_shallower, cpp_inst_fault_note(N, Args, E), throw(E))) -> cpp_shallower ; cpp_shallower, fail ).
+%% AN INSTANCE WHOSE BODY WAS REFUSED KEEPS ITS REFUSAL (1.6.101): its name stays ('$cpp_iname'), and a later ask answers it with no
+%% class behind it, so a class whose base it is was `base_not_registered' (cpp_slots/5) where the first ask stood under a catch that
+%% fails -- `struct U : T<P> {}' over a T whose member is marked override where P has no virtual of the name, which the choice of a
+%% primary virtual base asks first (cpp_vprim_select/3). The refusal is noted, '$cpp_inst_fault'(Name, Error), the first one, and a
+%% base's name gives it (cpp_base_fault/1)
+cpp_inst_fault_note(N, Args, E) :- E = error(not_lowered(_), _), '$cpp_iname'(N, A, Nm), A == Args, \+ catch('$cpp_inst_fault'(Nm, _), _, fail), !,
+    assertz('$cpp_inst_fault'(Nm, E)).
+cpp_inst_fault_note(_, _, _).
 %% AN INSTANCE ASKED FOR AGAIN ANSWERS ITS NAME AND NOTHING ELSE. A clause retrieval COPIES the term it answers
 %% (the finding below, for globals; a fact's body is no different), and a template's item is its whole class --
 %% hundreds of members for one of libc++'s containers. Every ask fetched that item to compute a name it had

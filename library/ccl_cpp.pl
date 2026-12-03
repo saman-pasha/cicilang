@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_kind_clashes(Units0s), cpp_ns_fwds_note(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0q), cpp_qual_defs(Units0q, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_kind_clashes(Units0s), cpp_ns_fwds_note(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_register_units(Units1), cpp_units(Units1, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure.
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
@@ -101,6 +101,54 @@ ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0r),
 %% program compiled. A library header's failure is reported only where its throw comes out: what this compiler instantiates beyond
 %% what clang does is no error of the program's.
 cpp_kept_assert_failure :- ( '$cpp_assert_failed'(Err, L) -> throw(error(Err, here(none, L))) ; true ).   % Err: static_assert_failed(Text), or static_assert_unfolded (0.257)
+%% A CLASS DEFINED BY ITS QUALIFIED NAME AT FILE SCOPE, ITS SCOPE A NAMESPACE OF THE PROGRAM'S (1.6.101; [class.pre]/3), `struct q::I {
+%% int a; };' after `namespace q { struct I; }', is the namespace's own definition, `namespace q { struct I { int a; }; }', at its
+%% line: it was no class of the namespace's, `variable has incomplete type 'I'' and a member's `field has incomplete type 'q::I''
+%% where clang++ builds it. One that the namespace declared not before it is clang++'s `no struct named 'I' in namespace 'q'' (a
+%% class's, a union's by its key). A scope that is a class's, a nested class defined out of its class, stays as it was
+cpp_qual_defs([], []).
+cpp_qual_defs([unit(Is)|Us], [unit(Js)|Vs]) :- !, findall(P, cpp_qd_nspath(Is, [], P), Ps0), sort(Ps0, Ps), findall(d(P, T, L), cpp_qd_tagdecl(Is, [], P, T, L), Ds),
+    cpp_qd_items(Is, Ps-Ds, Js0), cpp_qd_nested(Js0, Js), cpp_qual_defs(Us, Vs).
+cpp_qual_defs([U|Us], [U|Vs]) :- cpp_qual_defs(Us, Vs).
+cpp_qd_nspath(Is, P0, P) :- member(namespace(_, N, Js), Is), is_list(Js), atom(N), N \== anon, append(P0, [N], P1), ( P = P1 ; cpp_qd_nspath(Js, P1, P) ).
+cpp_qd_items([], _, []).
+cpp_qd_items([I|Is], Ps, [J|Js]) :- ( cpp_qd_item(I, Ps, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, Ps, Js).
+cpp_qd_item(declare(L, base(Q, [S])), Ps-Ds, J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), memberchk(Qs, Ps), !,
+    ( member(d(Qs, T, Ld), Ds), integer(Ld), integer(L), Ld < L -> cpp_qd_wrap(Qs, L, declare(L, base(Q, [S1])), J)
+    ; cpp_qd_key(S, K), atomic_list_concat(Qs, '::', NsN), throw(error(not_lowered(qual_def_undeclared(K, T, NsN)), where(file, line(L)))) ).   % before the walk, whose trace is not open
+cpp_qd_tagdecl(Is, P0, P, T, L) :- member(I, Is), ( I = namespace(_, N, Js), is_list(Js), atom(N), N \== anon -> append(P0, [N], P1), cpp_qd_tagdecl(Js, P1, P, T, L)
+    ; I = declare(L, base(_, [S])), P0 \== [], compound(S), cpp_ns_fwd_tag(S, T, _), atom(T), P = P0 ).
+cpp_qd_key(struct(_, _), struct).
+cpp_qd_key(union(_, _), union).
+cpp_qd_key(class(K, _, _, _), K).
+cpp_qd_split(struct(scoped(Qs, T), Ms), Qs, T, struct(T, Ms)) :- Ms \== none.
+cpp_qd_split(union(scoped(Qs, T), Ms), Qs, T, union(T, Ms)) :- Ms \== none.
+cpp_qd_split(class(K, scoped(Qs, T), Bs, Ms), Qs, T, class(K, T, Bs, Ms)) :- Ms \== none.
+%% ... AND A NESTED CLASS DEFINED OUT OF ITS CLASS (1.6.101; [class.nest]/3), `struct A { struct B; };' then `struct A::B { int x; };',
+%% its class a file-scope class that declares it: the definition stands where the class declared it, and its item is gone; `A::B b;'
+%% was `not lowered yet: no_member_type('A','B')' where clang++ builds it
+cpp_qd_nested(Is, _) :- member(declare(L, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, _), atom(A), atom(T), cpp_qd_class_item(Is, A, Ms),
+    \+ ( member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, _) ), !, cpp_qd_key(S, K),
+    throw(error(not_lowered(qual_def_undeclared_in(K, T, A)), where(file, line(L)))).   % one that the class declared not, `no struct named 'C' in 'A''
+cpp_qd_nested(Is, _) :- member(declare(L, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, _), atom(A), atom(T), cpp_qd_class_item(Is, A, Ms),
+    member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, B), B \== none, !,
+    throw(error(not_lowered(redefinition(T)), where(file, line(L)))).   % ... and one that the class defined, `redefinition of 'B''
+cpp_qd_nested(Is, Js) :- findall(nd(A, T, S1), ( member(declare(_, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, S1), atom(A), atom(T),
+        cpp_qd_class_item(Is, A, Ms), cpp_qd_has_nested(Ms, T) ), NDs),
+    ( NDs == [] -> Js = Is ; cpp_qd_nest_items(Is, NDs, Js) ).
+cpp_qd_class_item(Is, A, Ms) :- member(declare(_, base(_, [C])), Is), cpp_qd_class_of(C, A, Ms, _, _), !.
+cpp_qd_has_nested(Ms, T) :- member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, none), !.
+cpp_qd_nest_items([], _, []).
+cpp_qd_nest_items([I|Is], NDs, Js) :-
+    (   I = declare(_, base(_, [S])), compound(S), cpp_qd_split(S, [A], T, _), memberchk(nd(A, T, _), NDs) -> Js = Js1
+    ;   I = declare(L, base(Q, [C])), cpp_qd_class_of(C, A, Ms, C1, Ms1), memberchk(nd(A, _, _), NDs) -> cpp_qd_fill(Ms, A, NDs, Ms1), Js = [declare(L, base(Q, [C1]))|Js1]
+    ;   Js = [I|Js1] ), cpp_qd_nest_items(Is, NDs, Js1).
+cpp_qd_class_of(class(K, A, Bs, Ms), A, Ms, class(K, A, Bs, Ms1), Ms1) :- atom(A), is_list(Ms).
+cpp_qd_class_of(struct(A, Ms), A, Ms, struct(A, Ms1), Ms1) :- atom(A), is_list(Ms).
+cpp_qd_fill([], _, _, []).
+cpp_qd_fill([M|Ms], A, NDs, [M1|Ms1]) :- ( M = nested(base(Q, [F])), compound(F), cpp_ns_fwd_tag(F, T, none), memberchk(nd(A, T, S1), NDs) -> M1 = nested(base(Q, [S1])) ; M1 = M ), cpp_qd_fill(Ms, A, NDs, Ms1).
+cpp_qd_wrap([], _, I, I).
+cpp_qd_wrap([N|Ns], L, I, namespace(L, N, [J])) :- cpp_qd_wrap(Ns, L, I, J).
 %% A NAMED CLASS DEFINED IN ITS OBJECT'S DECLARATION AT FILE SCOPE (1.6.69; [dcl.dcl]/1, [class.pre]/1), `struct Gm { int get()
 %% const; } gm, gm2;', in a namespace, an `extern "C"' block or the program's own header too, is the class, then the declaration of
 %% its objects by its name, as a block's is since 1.6.22 (cpp_stmts/3): `gm.get()' was `not lowered yet: no_member(get, ...)' and
@@ -465,18 +513,21 @@ cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms)
     cpp_refuse(ML, incomplete_field(A)).
 cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
     ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0),
-    append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ catch(cpp_class_l(C, _), _, fail), ( catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
+    append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ cpp_ns_def(C, L), ( \+ catch(cpp_class_l(C, _), _, fail), catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
 cpp_incomplete_members_check(_, _).
 %% ... A CLASS THAT A NAMESPACE DECLARES AND DOES NOT DEFINE, BESIDE A COMPLETE CLASS OF ITS BARE NAME (1.6.100): the lowering keeps the
 %% tags by their bare names, so `q::I' declared only beside a complete `::I' was complete to the test, and the member built; each
-%% namespace's declaration of a class with no body that no namespace's definition of it follows, `q::I' by its qualified name, is
-%% noted before the walk ('$cpp_ns_fwds')
+%% namespace's declaration of a class with no body, `q::I' by its qualified name, is noted before the walk ('$cpp_ns_fwds')
 cpp_ns_fwd(C) :- nb_current('$cpp_ns_fwds', Ks), memberchk(C, Ks), !.
-cpp_ns_fwds_note(Us) :- findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', fwd, K) ), Ks0), findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', def, K) ), Ds),
-    sort(Ks0, Ks1), subtract(Ks1, Ds, Ks), nb_setval('$cpp_ns_fwds', Ks).
+%% ... AND A NAMESPACE'S DEFINITION OF IT BEFORE THE RECORD'S LINE (1.6.101), '$cpp_ns_defs' of K-Line: a `q::I' that a later
+%% namespace defines after the member is incomplete there, as clang++ says it; a qualified definition, `struct q::I { ... };', is
+%% the namespace's own by then (cpp_qual_defs/2)
+cpp_ns_def(C, L) :- nb_current('$cpp_ns_defs', Ds), member(C-Ld, Ds), ( integer(L), integer(Ld) -> Ld < L ; true ), !.
+cpp_ns_fwds_note(Us) :- findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', fwd, K-_) ), Ks0), sort(Ks0, Ks), nb_setval('$cpp_ns_fwds', Ks),
+    findall(KL, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', def, KL) ), Ds), nb_setval('$cpp_ns_defs', Ds).
 cpp_ns_fwd_in(Is, P, W, K) :- is_list(Is), member(I, Is), cpp_ns_fwd_item(I, P, W, K).
 cpp_ns_fwd_item(namespace(_, N, Is), P, W, K) :- ( atom(N), N \== anon -> atomic_list_concat([P, N, '::'], P1) ; N = inline(N1), atom(N1) -> atomic_list_concat([P, N1, '::'], P1) ), cpp_ns_fwd_in(Is, P1, W, K).
-cpp_ns_fwd_item(declare(_, base(_, [S])), P, W, K) :- P \== '', compound(S), cpp_ns_fwd_tag(S, T, B), atom(T), ( W == fwd -> B == none ; B \== none ), atomic_list_concat([P, T], K).
+cpp_ns_fwd_item(declare(L, base(_, [S])), P, W, K-L) :- P \== '', compound(S), cpp_ns_fwd_tag(S, T, B), atom(T), ( W == fwd -> B == none ; B \== none ), atomic_list_concat([P, T], K).
 cpp_ns_fwd_tag(struct(T, B), T, B).
 cpp_ns_fwd_tag(union(T, B), T, B).
 cpp_ns_fwd_tag(class(T, B), T, B).
@@ -775,7 +826,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)

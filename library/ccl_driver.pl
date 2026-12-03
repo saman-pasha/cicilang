@@ -771,11 +771,17 @@ dr_syn_side([i(_)|_], V, T, _, _, L, ['expected ''}''']) :- dr_syn_begin(T), \+ 
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
+dr_syn_side([b|_], V, T, [], _, L, Ps) :- dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).
 dr_syn_side([do|St], V, T, H, K, L, Ps) :- !, dr_syn_side(St, V, T, H, K, L, Ps).   % a do's statement that no block holds
 dr_syn_side([n|_], V, T, H, K, L, Ps) :- !, dr_syn_side([], V, T, H, K, L, Ps).   % a namespace's or a linkage block's braces are file scope (1.6.93)
 dr_syn_side([], tok(p, ')', L), T, H, closed(grp), L, ['expected '';'' after top level declarator']) :- H \== [], dr_syn_begin(T), !.   % a group's `)' before a value at file scope, `int x = sizeof(int) 1;' (1.6.91)
 dr_syn_side([], V, T, H, none, L, ['expected '';'' after top level declarator']) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % a `)' that closes a call ends a statement in a block, never at file scope, where a function's head ends so
+%% A BLOCK'S STATEMENT THAT A NAME AND A LITERAL BEGIN (1.6.101): `x 2;' alone on its line was `syntax error: could not read this
+%% item', the head before the first value empty; it is clang's `expected ';' after expression', and a type's name before a
+%% literal, `I 2;', a declaration's `expected identifier or '('', in C++ `expected unqualified-id'
+dr_syn_first_pair(tok(id, W, _), tok(K, _, _), Ps) :- memberchk(K, [int, uint, long, ulong, float, double, chr]), \+ dr_syn_attr_name(W), !,
+    ( dr_syn_type_name(W), ccl_lang(cpp) -> Ps = ['expected unqualified-id'] ; dr_syn_type_name(W) -> Ps = ['expected identifier or ''('''] ; Ps = ['expected '';'' after expression'] ).
 %% TWO VALUES SIDE BY SIDE IN A PARENTHESIS (1.6.93): two literals, a name and a literal, a postfix step and a value, and in C a literal
 %% and a name, and two names in a condition's or a group's; two strings are one, as C joins them, and C++'s literal before a name
 %% is a user-defined literal's
@@ -884,6 +890,7 @@ dr_syn_rec(_, s(_, _, R), R).
 %% ... AND A C++ DECLARATION'S LATER DECLARATOR (1.6.100): its `,' at a block's, the file's or a class's top, in a declaration that a
 %% type begins and no record's head, is `ty0' as an `=' is, so that `int a = 1, b{1 2};' has its list's words, `expected '}''
 dr_syn_rec_in(tok(p, ',', _), s(_, _, R0), St, H, ty0) :- ccl_lang(cpp), \+ memberchk(R0, [r, e]), dr_syn_decl_top(St), dr_syn_decl_head(H), !.
+dr_syn_rec_in(tok(id, _, _), _, [b|_], [], i) :- ccl_lang(cpp), !.   % ... AND A BLOCK'S STATEMENT'S FIRST NAME (1.6.101): `T{1 2};', `V<int>{1 2};', a braced temporary
 dr_syn_rec_in(T, P, _, _, R) :- dr_syn_rec(T, P, R).
 dr_syn_decl_top([]) :- !.
 dr_syn_decl_top([b|_]) :- !.
@@ -1577,6 +1584,8 @@ dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in func
 dr_value_text(incomplete_sizeof(N), ['invalid application of ''sizeof'' to an incomplete type ''', N, '''']).   % ... sizeof of it (1.6.61)
 dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, ''' that is never completed']).   % ... C's global of it (1.6.61)
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
+dr_value_text(qual_def_undeclared(K, N, Ns), ['no ', K, ' named ''', N, ''' in namespace ''', Ns, '''']).
+dr_value_text(qual_def_undeclared_in(K, N, C), ['no ', K, ' named ''', N, ''' in ''', C, '''']).   % ... and `struct A::C { ... };' that A declared not   % C++'s `struct q::I { ... };' that q declared not (1.6.101)
 dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
 dr_value_text(array_value_init, ['array types cannot be value-initialized']).   % C++'s `A3()' of an array type (1.6.62)
 dr_value_text(ref_member_uninit(A), ['reference member of type ''', A, ''' uninitialized']).   % an aggregate's reference member that a braced list gives no item (1.6.62)

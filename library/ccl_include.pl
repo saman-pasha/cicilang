@@ -693,10 +693,10 @@ ccl_pp_own_parse(Path, unit(Is), Info) :-
     ( nb_current('$pp_inc_cfgs', C0) -> true ; C0 = [] ), ( nb_current('$pp_cfg_lib', L0) -> true ; L0 = none ),
     ccl_global('$ccl_instances', I0, []), ccl_global('$ccl_inst_making', M0, []), ccl_global('$ccl_hoist', H0, []),
     ( nb_current('$pp_own_read', O0) -> true ; O0 = no ), ( nb_current('$ccl_cfgs_of', F0) -> true ; F0 = none ),
-    (   catch(( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_outer_run(Path, ccl_pp_top_run(Path, [], Tokens, _)), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),   % ITS RUN UNDER THE CONFIGURATION AT ITS #include (0.298): the macros that its includer defined before it (pp_inc_user_macros/4)
+    (   catch(( ccl_pp_outer_run(Path, ( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_top_run(Path, [], Tokens, _), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),   % ITS RUN UNDER THE CONFIGURATION AT ITS #include (0.298): the macros that its includer defined before it (pp_inc_user_macros/4)
                 ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text its run put in place (0.310)
                 nb_setval('$ccl_instances', I0), nb_setval('$ccl_inst_making', M0), nb_setval('$ccl_hoist', H0), nb_setval('$ccl_cfgs_of', Path),
-                ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) )), ccl_with_spliced(Sp, U0, unit(Is)) ), E, true)
+                ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) )), ccl_with_spliced(Sp, U0, unit(Is)) )) ), E, true)   % its prescan and the read of its tokens in its run's depth (1.6.101)
     ->  R = ok ; R = failed ),
     nb_setval('$pp_inc_cfgs', C0), nb_setval('$pp_cfg_lib', L0), nb_setval('$pp_own_read', O0), nb_setval('$ccl_cfgs_of', F0), nb_setval('$pp_warnings', W0),
     ( nonvar(E) -> throw(E) ; R == ok ).
@@ -1035,7 +1035,10 @@ ccl_rest_info([], whole) :- !.
 ccl_rest_info([tok(_, _, L)|_], stopped(L, near(F))) :- ccl_farthest(F).
 %% THE PROGRAM'S OWN HEADER'S RUN COUNTS FROM ITS INCLUDER (1.6.97): around the run of a header of the program's, not the file compiled,
 %% `$pp_own_outer' holds o(Base, Depth) -- the file compiled, `none' for the source file's name, and one more than the run that holds
-%% it -- which `__INCLUDE_LEVEL__' and `__BASE_FILE__' read (pp_own_outer/2); every other run sees none
+%% it -- which `__INCLUDE_LEVEL__' and `__BASE_FILE__' read (pp_own_outer/2); every other run sees none. The reads of an own header's
+%% prescan and of its tokens are in its run's depth too (1.6.101): the reader reads each header that it includes apart, a header of the
+%% program's in a run of its own -- each in C++, one whose text a raw read is not in C --, first in the prescan, and its
+%% `__INCLUDE_LEVEL__' was 1 where clang's is 2
 ccl_pp_outer_run(Path, G) :- ( nb_current('$pp_own_outer', X0) -> true ; X0 = none ),
     ( ccl_own_header(Path), \+ nb_current('$ccl_src_file', Path) -> ( X0 = o(B0, D0) -> D1 is D0 + 1 ; B0 = none, D1 = 1 ), nb_setval('$pp_own_outer', o(B0, D1)) ; nb_setval('$pp_own_outer', none) ),
     ( catch(G, E, ( nb_setval('$pp_own_outer', X0), throw(E) )) -> nb_setval('$pp_own_outer', X0) ; nb_setval('$pp_own_outer', X0), fail ).

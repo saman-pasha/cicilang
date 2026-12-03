@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(263).   % 263 (1.6.100): a raw literal operator's call over the literal's spelling (cpp_udl_raw/4), a C++ global array's run-time items assigned at their lines (cpp_item_line/3), an item's checks at its line (cpp_item_at/2), a scalar's braced item asked for narrowing (cpp_narrow_item/2), a namespace's class declared only (cpp_ns_fwd/1), a member's bound that calls a function declared with no constexpr
+ccl_lowering_version(264).   % 264 (1.6.101): a class defined by its qualified name in its namespace (cpp_qual_defs/2) and a nested class defined out of its class in it (cpp_qd_nested/2), a nested struct declared only a type of its holder (cpp_nested_name/3), a namespace's class defined after a member incomplete there (cpp_ns_def/2), clang's CPU builtins a bool (ir_call/4)
+%% ccl_lowering_version(263).   % 263 (1.6.100): a raw literal operator's call over the literal's spelling (cpp_udl_raw/4), a C++ global array's run-time items assigned at their lines (cpp_item_line/3), an item's checks at its line (cpp_item_at/2), a scalar's braced item asked for narrowing (cpp_narrow_item/2), a namespace's class declared only (cpp_ns_fwd/1), a member's bound that calls a function declared with no constexpr
 %% ccl_lowering_version(262).   % 262 (1.6.98): a C++ class template instance's member specifiers (cpp_member_specs_check/4), a qualified elaborated name's key kept, `struct n::S' (cpp_type/2), a place call over a conditional plain (ck_plain_value/3), a class's value for a scalar global (cpp_dyn_init_fits/2), a literal operator template called by name, a member of its own record's type through a typedef (cpp_self_alias_of/3), a reference member's empty initializer (cpp_ref_empty_words/5), a coroutine's declarator line
 %% ccl_lowering_version(261).   % 261 (1.6.97): an integer narrower than a pointer widened by its sign before it is one (ir_convert/6); the check's loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer; a bit-field's braced narrowing
 %% ccl_lowering_version(260).   % 260 (1.6.96): GNU's __float128, LLVM's fp128 (ir_base/2), and its `Q' literal (quad/1); clang's CPU builtins (ir_cpu_supports/3); a __builtin_ name that clang does not know, its words (unknown_builtin/1)
@@ -1021,10 +1022,12 @@ ir_cpu_supports(_, _, '0').
 ir_cpu_masks([], M, M).
 ir_cpu_masks([N|Ns], M0, M) :- ir_cpu_feature(aarch64, N, _, M1), M2 is M0 \/ M1, ir_cpu_masks(Ns, M2, M).
 ir_cpu_test(LL, Al, A, M, V) :- ir_fresh(X), ir_ins([X, ' = load ', LL, ', ptr ', A, ', align ', Al]), ir_fresh(Y), ir_ins([Y, ' = and ', LL, ' ', X, ', ', M]),
-    ir_fresh(Z), ir_ins([Z, ' = icmp eq ', LL, ' ', Y, ', ', M]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i32']).
+    ir_fresh(Z), ir_ins([Z, ' = icmp eq ', LL, ' ', Y, ', ', M]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i8']).
+%% ... each a bool of LLVM's i8, as clang's Builtins.td types them and as the overflow builtins' are (1.6.101: `_Generic' and sizeof
+%% named an int)
 ir_cpu_is_value(S, V) :- ( ir_cpu_is(S, F, X) -> true ; ir_fail(cpu_name(S)) ), ir_cpu_model, Off is 4 * F,
     ( Off =:= 0 -> A = '@__cpu_model' ; atomic_list_concat(['getelementptr inbounds (i8, ptr @__cpu_model, i64 ', Off, ')'], A) ),
-    ir_fresh(R), ir_ins([R, ' = load i32, ptr ', A, ', align 4']), ir_fresh(Z), ir_ins([Z, ' = icmp eq i32 ', R, ', ', X]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i32']).
+    ir_fresh(R), ir_ins([R, ' = load i32, ptr ', A, ', align 4']), ir_fresh(Z), ir_ins([Z, ' = icmp eq i32 ', R, ', ', X]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i8']).
 %% x86-64's features: ir_cpu_feature(x86, Name, Word, Mask), Word 0 `__cpu_model''s fourth, 1 to 3 `__cpu_features2''s
 ir_cpu_feature(x86, 'cmov', 0, 1). ir_cpu_feature(x86, 'mmx', 0, 2). ir_cpu_feature(x86, 'popcnt', 0, 4).
 ir_cpu_feature(x86, 'sse', 0, 8). ir_cpu_feature(x86, 'sse2', 0, 16). ir_cpu_feature(x86, 'sse3', 0, 32).
@@ -2001,6 +2004,7 @@ ir_convert(V, From, FL, To, TL, V1) :-
     ;   TL == ptr -> ir_op1(inttoptr, FL, V, TL, V1)
     ;   ir_bits(FL, FB), ir_bits(TL, TB), FB > TB -> ir_op1(trunc, FL, V, TL, V1)
     ;   ir_signed(From) -> ir_op1(sext, FL, V, TL, V1)
+    ;   ir_is_bool(From), memberchk(V, ['0', '1', 0, 1]) -> V1 = V   % a bool's constant widened is the constant, as clang's IR folds it (1.6.101: `__builtin_cpu_supports("nosuch")')
     ;   ir_op1(zext, FL, V, TL, V1) ).
 %% A VALUE OF A RECORD TYPE HAS NO CONVERSION TO ANOTHER TYPE, NOR A VALUE OF ANOTHER TYPE TO A RECORD (0.286; C17
 %% 6.5.16.1/1, 6.5.2.2/7, 6.8.6.4/1): `a = b' over two structs of two types and `struct A a = b;' went to the integer
@@ -4141,8 +4145,8 @@ ir_call(id('__builtin_assume'), [E], none, base([], [void])) :- !,   % CLANG'S `
     ( ir_assume_effects(E) -> true ; ir_cond(E, C), ir_note_extern('llvm.assume', raw('declare void @llvm.assume(i1)')), ir_ins(['call void @llvm.assume(i1 ', C, ')']) ).
 ir_call(id('__builtin_cpu_init'), [], none, base([], [void])) :- !,   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
     ( ir_cpu_arch(x86) -> ir_note_extern('__cpu_indicator_init', raw('declare void @__cpu_indicator_init()')), ir_ins(['call void @__cpu_indicator_init()']) ; ir_fail(builtin_target(cpu)) ).
-ir_call(id('__builtin_cpu_supports'), [E], V, base([], [int])) :- !, ir_cpu_text(E, S), ir_cpu_arch(A), ( A == none -> ir_fail(builtin_target(cpu)) ; ir_cpu_supports(A, S, V) ).
-ir_call(id('__builtin_cpu_is'), [E], V, base([], [int])) :- !, ir_cpu_text(E, S), ( ir_cpu_arch(x86) -> ir_cpu_is_value(S, V) ; ir_fail(builtin_target(cpu)) ).
+ir_call(id('__builtin_cpu_supports'), [E], V, base([], [bool])) :- !, ir_cpu_text(E, S), ir_cpu_arch(A), ( A == none -> ir_fail(builtin_target(cpu)) ; ir_cpu_supports(A, S, V) ).
+ir_call(id('__builtin_cpu_is'), [E], V, base([], [bool])) :- !, ir_cpu_text(E, S), ( ir_cpu_arch(x86) -> ir_cpu_is_value(S, V) ; ir_fail(builtin_target(cpu)) ).
 ir_call(id('__sync_lock_release'), [P], V, ET) :- !, ir_call(id('__atomic_store_n'), [P, int(0), int(3)], V, ET).
 ir_call(id('__sync_synchronize'), [], V, ET) :- !, ir_call(id('__atomic_thread_fence'), [int(5)], V, ET).
 ir_call(id(B), [P, O, N], V, T) :- memberchk(B, ['__sync_val_compare_and_swap', '__sync_bool_compare_and_swap']), !,

@@ -1055,7 +1055,7 @@ ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__sync_lock_rele
 ccl_type_of(call(id('__sync_bool_compare_and_swap'), _), base([], [bool])) :- !.
 ccl_type_of(call(id('__builtin_assume'), [_]), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_cpu_init'), []), base([], [void])) :- !.   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
-ccl_type_of(call(id(B), [_]), base([], [int])) :- memberchk(B, ['__builtin_cpu_supports', '__builtin_cpu_is']), !.   % clang's assumption (1.6.84)
+ccl_type_of(call(id(B), [_]), T) :- memberchk(B, ['__builtin_cpu_supports', '__builtin_cpu_is']), !, ( ccl_lang(cpp) -> T = base([], [bool]) ; T = base([], ['_Bool']) ).   % a bool, as clang's Builtins.td has it; C's _Generic names it _Bool (1.6.101: it was an int)
 ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ( ccl_sync_builtin(B, _, _) ; B == '__sync_val_compare_and_swap' ), !,   % ... the others answer the pointer's element
     ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), T = T0.
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)

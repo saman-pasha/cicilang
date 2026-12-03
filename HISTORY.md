@@ -417,6 +417,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.98 | a class template's instance's specifiers, a weak alias that the file named before its pragma, a class's value for a scalar global, a reference member's c() and c{}, which built; a member of its own type through a typedef, a stack overflow; a literal operator template by its name, a syntax error; a qualified elaborated name's key and a coroutine's line in clang++'s words; a place call over a conditional, which the safe part refused | only virtual member functions can be marked 'override'; call to 'w1' is ambiguous; no viable conversion from 'P' to 'int'; field has incomplete type 'T' (aka 'S'); reference to type 'const int' requires an initializer -- eight driver checks, two run fixtures and a refusal against clang 23 (reader 251, lowering 262) |
 | 1.6.99 | checks that tell apart 17 of the 21 tests of 1.6.92 to 1.6.95; a builtin's and an offsetof's name in a C enumerator's value, which gave up, an earlier enumeration's names and a C++ enumerator through a macro's parenthesis, said at the wrong line; a while's body after a do-while, a lexical error; C++'s `int f(;` in C's words | expression is not an integer constant expression; expected ';' after expression; expected expression -- three driver checks against clang 23 (reader 251, lowering 262) |
 | 1.6.100 | a member's bound that calls a function declared with no constexpr, a namespace's class declared only and a braced item that narrows, which built; two values in a list after a type's name, a later declarator's braces, a trailing result's body and a class's body after two bases, which gave up; a raw literal's text, decimal digits; an array's item's line, a name in a __builtin_choose_expr and an explicit conversion's words | fields must have a constant size; field has incomplete type 'q::I'; expected '}'; no viable conversion from 'P' to 'int'; type 'double' cannot be narrowed to 'int' in initializer list -- four driver checks and a run fixture against clang 23 (reader 252, lowering 263) |
+| 1.6.101 | a block's statement that a type's braces or a name and a literal begin, which gave up; a class defined by its qualified name in its namespace or its class and a nested struct declared only, refused or not lowered; one that its scope declared not or defined, and a namespace's class defined after a member, which built ; the CPU builtins an int; an own header's included header's __INCLUDE_LEVEL__ 1; an instance whose body is refused, as a base, base_not_registered | expected '}'; expected ';' after expression; expected unqualified-id; no struct named 'I' in namespace 'q'; redefinition of 'B'; field has incomplete type 'q::I'; _Bool; 2; only virtual member functions can be marked 'override' -- five driver checks and five run fixtures against clang 23 (reader 253, lowering 264) |
 
 ## M5 — the C++ mode
 
@@ -31503,3 +31504,98 @@ line's first spelling where its spellings of one value differ, is told apart by 
 both texts are not clang++'s there. The first run left three more: AV4 and AV13, whose forms now stand in the checks,
 and the assignments' line of an array's run-time items, which no form reached and which is removed. Over the work tree
 after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.101 — a block's statement that a type's braces or a name and a literal begin, a class defined by its qualified name in its namespace or its class, a nested struct declared only, a namespace's class defined after a member, clang's CPU builtins a bool, an own header's level through the headers that it includes, and an instance's refusal as a base
+
+**1.6.101: at the user's word "Do all not done and Next", the records `THE LEXICAL STOP AND THE STOPPED READ`, `CLANG'S
+WORDS OF A STOP` and `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND`, and the copies of 1.6.96 to 1.6.98 that
+no check caught: their forms and the forms beside them were built by clang 23 or clang++ 23 and by the tree, and twelve
+faults are mended -- three programs that clang++ builds, refused or not lowered, three that clang++ refuses, built, four
+words that were not clang's and two values that were not clang's -- and two tests that changed nothing are gone.
+cocolog's master is 3.78.22 (8e5c335) still. Its chain is its own, over a tree that holds 1.6.99 to 1.6.101.**
+
+1. C++: A BLOCK'S STATEMENT THAT A TYPE'S BRACES BEGIN (`dr_syn_rec_in/5`): `T{1 2};`, `n::T{1 2};`, `V<int>{1 2};` and
+   an if's body were `syntax error: could not read this item`; a block's statement's first name is a type's, so its
+   brace is surely a list's, and each is clang++'s `expected '}'`.
+2. A BLOCK'S STATEMENT THAT A NAME AND A LITERAL BEGIN (`dr_syn_first_pair/3`): `x 2;` alone on its line was `could not
+   read this item` in C and C++, because the walk asks a pair with the head before its first value, which a statement's
+   first name leaves empty; it is `expected ';' after expression`, in an if's body too.
+3. A TYPE'S NAME AND A LITERAL (`dr_syn_first_pair/3`): `I 2;` over a typedef is `expected identifier or '('`, in C++
+   `expected unqualified-id`, a class's name too.
+4. C++: A CLASS DEFINED BY ITS QUALIFIED NAME IN ITS NAMESPACE (`cpp_qual_defs/2`): `struct q::I { int a; };` after
+   `namespace q { struct I; }` was no class of the namespace's -- `variable has incomplete type 'I'`, and a member's
+   `field has incomplete type 'q::I'` -- where clang++ builds it; it is the namespace's own definition at its line, a
+   nested namespace's, a class's and a union's too.
+5. C++: ONE THAT ITS NAMESPACE DECLARED NOT (`cpp_qd_item/3`): `struct q::I { ... };` over a namespace that declares no
+   `I` built; it is clang++'s `no struct named 'I' in namespace 'q'`, `no class named` and `no union named` by its key.
+6. C++: A NESTED CLASS DEFINED OUT OF ITS CLASS (`cpp_qd_nested/2`): `struct A::B { int x; };` after `struct A { struct
+   B; };` was `not lowered yet: no_member_type('A','B')`; the definition stands where A declared it, with A's access.
+7. C++: ONE THAT ITS CLASS DECLARED NOT OR DEFINED (`cpp_qd_nested/2`): `struct A::C { ... };` over an A with no `C` and
+   `struct A::B { ... };` over an A that defines B built; they are `no struct named 'C' in 'A'` and `redefinition of
+   'B'`.
+8. C++: A NESTED STRUCT DECLARED ONLY (`cpp_nested_name/3`): `A::B *p` over `struct A { struct B; };` was `not lowered
+   yet: no_member_type('A','B')`; `struct B;` is a type of the class, as `class B;` was.
+9. C++: A NAMESPACE'S CLASS DEFINED AFTER A MEMBER (`cpp_ns_def/2`): `struct M { q::I i; };` before a later `namespace q
+   { struct I { ... }; }` built; the namespaces' notes keep each definition's line, and the member is `field has
+   incomplete type 'q::I'` there, as clang++ says it. A definition before the record is complete to it.
+10. C++: THE NAMESPACES' NOTES ASK A QUALIFIED DEFINITION NO MORE: the rewrite of item 4 leaves none, and a test that
+    the copy AW14 showed redundant is gone.
+11. CLANG'S CPU BUILTINS ARE A BOOL (`ccl_type_of/2`, `ir_call/4`): `__builtin_cpu_supports` and `__builtin_cpu_is` were
+    an int, so that `_Generic` chose `int:` and `sizeof` was 4, where clang's Builtins.td types them bool, `_Bool` in C;
+    the lowering's value is an i8, as the overflow builtins' is, and a bool's constant widened is the constant, as
+    clang's IR folds it -- `__builtin_cpu_supports("nosuch")` returned `zext i8 0 to i32`, which 1.6.96's check of the
+    IR found in this step's chain. 1.6.96's copy AR21, which no check caught, showed the type.
+12. THE PROGRAM'S OWN HEADER'S PRESCAN AND THE READ OF ITS TOKENS ARE IN ITS RUN'S DEPTH (`ccl_pp_own_parse/3`): the
+    reader reads each header that an own header includes apart, in a run of its own where it is the program's -- each in
+    C++, one whose text a raw read is not in C --, first in its includer's prescan, which stood outside the includer's
+    depth; such a header's `__INCLUDE_LEVEL__` was 1 where clang's is 2, and a third one's 1 where clang++'s is 3.
+    1.6.97's copies AS13 and AS16 showed it: its fixture was C over two headers, which the flattened read answers.
+13. C++: AN INSTANCE WHOSE BODY WAS REFUSED, AS A BASE (`cpp_inst_fault_note/3`, `cpp_base_fault/1`): `struct U : T<P>
+    {};` over a T whose member is marked override where P has no virtual of the name was `not lowered yet:
+    base_not_registered('T.P','U')`, and a virtual base `undeclared('$vb')`: the first ask of the base's name stood
+    under a catch that fails, in the choice of a primary virtual base, and the instance's name stayed with no class
+    behind it. The refusal is noted, and a base's name gives it: clang++'s `only virtual member functions can be marked
+    'override'` at the member's line. 1.6.98's copy AT1 showed it.
+14. A WEAK ALIAS'S NAME THAT A MEMBER, A PARAMETER OR A LOCAL NAMES: the tree builds each as clang does, and no check
+    held the brackets' depth or the frames' test, which 1.6.98's copies AT8 and AT12 broke unseen; a check holds them
+    now.
+15. A TEST THAT CHANGED NOTHING: `(w1)()`'s own test in `ccl_use_value/4` (1.6.98's copy AT11): the callee is the call's
+    name, which the call's rule asks; the test is gone.
+
+THE CHECKS. Five checks of the driver gate, each form's first error against clang's or clang++'s: the C++ statements'
+braces and pairs (nine forms); C's pairs (three forms); the qualified definitions, the nested classes and the
+namespaces' classes (twenty-two forms, eleven of them built); the weak aliases' names that a member, a parameter and a
+local name (five forms, each built and run); the instances whose body is refused, as a base (five forms, one built).
+Five run fixtures: `cpubool.c` and `cpubool.cpp`, the CPU builtins' types; `float128more.c`, the forms that 1.6.96's
+copies AR18, AR20, AR26 and AR27 left apart -- a __float128 beside a long double in the usual arithmetic conversions, a
+Q literal's type, Q literals in globals' initializers, a complex __float128 global's parts; `ownlevel3.c` and
+`ownlevelcpp.cpp`, three own headers deep. The nets: a pool of 46 C++ run fixtures -- namespaces, nested classes,
+qualified definitions, access, friends -- built over the work copy, each to its `.expect` (one, `elabscoped.cpp`, prints
+its `argc`, which the pool's script set to 3), and the driver gate's checks of 1.6.100 and 1.6.101; the 44 run fixtures
+that include headers of their own, 33 C and 11 C++, built over the work copy, each to its `.expect`; and 47 C++ run
+fixtures with templates and bases, each to its `.expect`.
+
+THE RECORD OF NOT DONE. `THE LEXICAL STOP AND THE STOPPED READ` keeps a brace after `{` in an unsure list; `CLANG'S
+WORDS OF A STOP` narrows its unsure lists again; `A RECORD'S MEMBERS` loses the namespace's class defined after a
+member. A new record, `C++: A CLASS DEFINED BY ITS QUALIFIED NAME, WHAT 1.6.101 LEAVES`, holds a nested class of a
+namespace's class by its qualified name, one defined out of its class inside the namespace and a class template's nested
+class, each `not lowered yet`, and the inline namespaces, which the rewrite does not follow. A new record, `C++: AN
+INSTANCE THAT NO COMPLETE TYPE NEEDS`, holds `T<P> *p` over a T whose body is refused, refused where clang++ makes no
+instance.
+
+THE VERSIONS. The module 1.6.101. The reader 253 (the own header's reads in its run's depth, a weak name's call in
+parentheses asked once); the lowering 264 (the qualified definitions, the nested classes, the nested struct declared
+only, the namespace's class by its lines, the CPU builtins a bool, an instance's refusal as a base).
+
+THE NETS. 1.6.101's chain over its tree wt81, which holds 1.6.99 to 1.6.101: the flow gate GREEN (828 s), the reader
+GREEN (174, 4 s), the C++ gate GREEN (2125, 2247 s), the driver GREEN (326, 738 s), the compile gate GREEN (538, 54 s),
+the library read GREEN (24, 258 s), the ccllib gate GREEN (625, 1386 s).
+
+THE BROKEN COPIES. 27 copies of the work copy, the control and 26 with one of the step's rules undone or broken, run
+against the step's five checks and four run fixtures: 26 caught, and the control missing nothing. The first run left
+one, AW14, whose test the members' clause asks before it; the test is gone, and its copy breaks the namespace's note
+instead. The copies of 1.6.96 to 1.6.98 that their chains left, made over the work copy: AR18, AR20, AR26 and AR27 fail
+`float128more.c`; AS13 fails `ownlevel3.c` and `ownlevelcpp.cpp`, and AS16's text is gone with the mend, its form
+failing both over the copy before it; AT1 fails the instances' check, AT8 and AT12 the weak aliases' check; AR21's and
+AT11's texts are gone with what they broke. Over the work tree after the port: the toolchain check strict GREEN. No CI
+job ran (the owner's rule of 0.271).
