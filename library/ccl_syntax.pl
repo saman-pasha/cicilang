@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)
+ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
+%% ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)
 %% ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
 %% ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
 %% ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds

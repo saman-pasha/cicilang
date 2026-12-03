@@ -418,6 +418,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.99 | checks that tell apart 17 of the 21 tests of 1.6.92 to 1.6.95; a builtin's and an offsetof's name in a C enumerator's value, which gave up, an earlier enumeration's names and a C++ enumerator through a macro's parenthesis, said at the wrong line; a while's body after a do-while, a lexical error; C++'s `int f(;` in C's words | expression is not an integer constant expression; expected ';' after expression; expected expression -- three driver checks against clang 23 (reader 251, lowering 262) |
 | 1.6.100 | a member's bound that calls a function declared with no constexpr, a namespace's class declared only and a braced item that narrows, which built; two values in a list after a type's name, a later declarator's braces, a trailing result's body and a class's body after two bases, which gave up; a raw literal's text, decimal digits; an array's item's line, a name in a __builtin_choose_expr and an explicit conversion's words | fields must have a constant size; field has incomplete type 'q::I'; expected '}'; no viable conversion from 'P' to 'int'; type 'double' cannot be narrowed to 'int' in initializer list -- four driver checks and a run fixture against clang 23 (reader 252, lowering 263) |
 | 1.6.101 | a block's statement that a type's braces or a name and a literal begin, which gave up; a class defined by its qualified name in its namespace or its class and a nested struct declared only, refused or not lowered; one that its scope declared not or defined, and a namespace's class defined after a member, which built ; the CPU builtins an int; an own header's included header's __INCLUDE_LEVEL__ 1; an instance whose body is refused, as a base, base_not_registered | expected '}'; expected ';' after expression; expected unqualified-id; no struct named 'I' in namespace 'q'; redefinition of 'B'; field has incomplete type 'q::I'; _Bool; 2; only virtual member functions can be marked 'override' -- five driver checks and five run fixtures against clang 23 (reader 253, lowering 264) |
+| 1.6.102 | struct q::A::B, not lowered; a qualified name through an inline namespace and a nested union, refused; a nested class's faults in a namespace, a scoped static's and an enumerator's access, built; a member of a nested class's type, refused; a template's nested class's members, not linked; access as not lowered; -w unknown; #warning lost over the store; an own header's weak alias, a segmentation fault, and GCC's alias, not linked | built; no struct named 'C' in 'q::A'; 'x' is a private member of 'A'; [-W#warnings]; the alias -- five driver checks and a changed one against clang 23 (reader 254, lowering 265) |
 
 ## M5 — the C++ mode
 
@@ -31599,3 +31600,99 @@ instead. The copies of 1.6.96 to 1.6.98 that their chains left, made over the wo
 failing both over the copy before it; AT1 fails the instances' check, AT8 and AT12 the weak aliases' check; AR21's and
 AT11's texts are gone with what they broke. Over the work tree after the port: the toolchain check strict GREEN. No CI
 job ran (the owner's rule of 0.271).
+
+## 1.6.102 — a class defined by a namespace's and a class's qualified name and through an inline namespace, a nested class's faults and a union in a namespace, a member of a nested class's type, a member named where its access forbids it, a class template's nested class's members defined out of class, an own header's `#pragma weak A = B` and GCC's alias, -w, and #warning in clang's words
+
+**1.6.102: at the user's word "Do all not done and Next", the record `C++: A CLASS DEFINED BY ITS QUALIFIED NAME, WHAT
+1.6.101 LEAVES` and the forms beside it, built by clang++ 23 and by the tree, the records `CLANG'S WORDS OF A FAULT` and
+`GCC'S AND CLANG'S EXTENSIONS` probed again, and what the probes found beside them: eleven faults are mended -- seven
+programs that clang and clang++ build, refused, not lowered, not linked or stopped, two that clang++ refuses, built, and
+two kinds of words that were not clang's --, the record of the qualified definitions is gone, and the record of the
+extensions names the cause that its probe found. cocolog's master is 3.78.22 (8e5c335) still. Its chain is its own, over
+a tree that holds 1.6.96 to 1.6.102.**
+
+1. C++: A CLASS DEFINED BY A NAMESPACE'S AND A CLASS'S QUALIFIED NAME (`cpp_qd_item/3`): `struct q::A::B { ... };` after
+   `namespace q { struct A { struct B; }; }` was `not lowered yet: typedef('A.B')`; it is `namespace q { struct A::B {
+   ... }; }` at its line, two namespaces deep too, and a member function defined through it builds.
+2. C++: A QUALIFIED NAME THROUGH AN INLINE NAMESPACE (`cpp_qd_match/2`): `struct q::I` and `struct q::v1::I` over
+   `namespace q { inline namespace v1 { struct I; } }` were `no struct named 'I' in namespace 'q'` and `variable has
+   incomplete type 'I'`.
+3. C++: A NESTED CLASS'S FAULTS IN A NAMESPACE (`cpp_qd_faults/3`): `struct A::C { ... };` and a second `struct A::B {
+   ... };` in a namespace, and `struct q::A::C { ... };`, built; they are `no struct named 'C' in 'q::A'` and
+   `redefinition of 'B'`.
+4. C++: A NESTED UNION (`cpp_nested_name/3`, `cpp_qd_nested/2`): `union U;` in a class was `no_member_type('A','U')`,
+   and `union A::U { ... };` in a namespace `variable has incomplete type 'union A.U'`: the class's road takes a
+   struct's alone, and the definition now stands where its class declared it in every namespace's block.
+5. C++: A MEMBER OF A COMPLETE NESTED CLASS'S TYPE (`cpp_nested_complete/2`): `struct M { A::B b; };` over `struct A {
+   struct B { int x; }; };`, at file scope too, was `field has incomplete type 'A::B'`: 1.6.95's check named the class
+   `A::B`, which is `A.B`.
+6. C++: A MEMBER NAMED WHERE ITS ACCESS FORBIDS IT, IN CLANG++'S WORDS (`dr_value_text/2`): every access fault was `not
+   lowered yet: access(private,'A',x)`; it is `'x' is a private member of 'A'`, `'q::A'` by its namespace, the class
+   that declares the member (`dr_decl_class/3`: a public member of a private base is the base's), an operator by its
+   spelling, `'operator<'`, and a constructor's and a destructor's in their own words, `calling a private constructor of
+   class 'A'` and `variable of type 'A' has private destructor`.
+7. C++: A SCOPED STATIC'S VALUE, A STATIC FUNCTION'S AND AN ENUMERATOR, ASKED THEIR ACCESS (`cpp_expr/3`,
+   `cpp_access_decl/3`): `A::s`, `A::f` as a value and `A::e1` of a private section built.
+8. C++: A CLASS TEMPLATE'S NESTED CLASS'S MEMBERS DEFINED OUT OF CLASS (`cpp_mdef_nested_path/1`): `template <class T> T
+   A<T>::B::f() const { ... }` reached no instance, and the link named `A<int>::B::f`; the first clause took `B` for the
+   class.
+9. `-w` IS CLANG'S (`bin/cicilang`, `dr_pp_warnings/0`): it was `unknown argument: '-w'`; it says no warning.
+10. `#warning` IN CLANG'S WORDS, AND NOT KEPT IN THE STORE (`dr_pp_warnings/0`, `ccl_read_file_/3`): its line ends with
+    clang's `[-W#warnings]`, and a C file whose run said one was kept in the store, whose served read runs no directive
+    -- the next build said nothing.
+11. C: `#pragma weak A = B` AND GCC'S `alias` ON A DECLARATION IN THE PROGRAM'S OWN HEADER (`ir_hdr_item/7`,
+    `ir_hdr_alias/2`): the lowering took the header's declaration of the alias as a declaration -- `w1()` over `#pragma
+    weak w1 = t1` and `int w1(void);` in the header called a weak declaration that nothing defines and stopped with a
+    segmentation fault, and `a2()` over `int a2(void) __attribute__((alias("t2")));` met the link as an undefined `a2`;
+    each is the alias of its target, as clang emits it, and the declaration's other declarators go on as before, an
+    object beside a function's alias, `int x, f(void) __attribute__((alias("g")));`, among them.
+
+FOUND BEFORE THE CHAIN. `struct A::B` and a class template's nested class defined out of it in a namespace, which the
+record named, built already; the qualified definitions' forms found 3, 4 and 5 beside them, the private nested class's
+words found 6 and 7, a member function of the nested class found 8, the probes' own `-w` found 9, and its second build
+over one store found 10. The record of GCC's extensions gave 11. Its poison, probed again, is not the store's: a
+`#pragma GCC poison` in a header that `#include <...>` finds poisons nothing in the includer, in C and in C++, the
+header read raw or preprocessed, with the store or without, where a header of the program's own keeps it -- three roads
+of the read, for 1.6.103 -- and `-isystem DIR`, clang's, is `unknown argument`; the record says both now. The C17 digit
+separator wants the native lexer to tell C17 from C23, and C's excess elements are twelve refusals in the lowering that
+would each drop their items: both stay in the record.
+
+THE MENDS OF EARLIER STEPS FOUND IN THEIR CHAINS. 1.6.98's chain found 1.6.97's `_Bool` refused in a ccllib macro's C
+text, and 1.6.101's found 1.6.101's constant bool widened by a `zext`; each step's entry says its mend.
+
+FOUND IN ITS OWN CHAIN. The C++ gate's first run found its twelve refusals of access asking the old words, which the
+step had changed for every fault but an operator's, and four of the new words not clang++'s: the constructor and the
+destructor named by the desugaring's own names, `'$ctor'` and `'$dtor'`, a public member of a private base named by the
+derived class, and an operator's fault refused by name still. Each is clang++'s now, and the gate holds the twelve in
+clang++'s words. The flow gate's run over that mend found its helper `dr_decl_class/3` between two clauses of
+`dr_value_text/2`, which a move of the helper, unchanged, after the last clause mended.
+
+THE CHECKS. Five checks of the driver gate, each form's first error or exit against clang's or clang++'s: the qualified
+definitions, the nested classes and their members' types (seventeen forms, ten built); the access (twenty forms, five
+built); a class template's nested class's members (three forms, each built); the own header's weak alias, GCC's alias
+and an object declared beside a function's alias, each built and run; and `#warning` in C++ with `-w`. The `#warning`
+check holds clang's words, a second build, which the store would serve, and `-w`.
+
+THE RECORD OF NOT DONE. `C++: A CLASS DEFINED BY ITS QUALIFIED NAME, WHAT 1.6.101 LEAVES` is gone; `CLANG'S WORDS OF A
+FAULT` says why its two forms stay; `GCC'S AND CLANG'S EXTENSIONS` loses the own header's aliases and names the poison's
+cause and `-isystem`.
+
+THE VERSIONS. The module 1.6.102. The reader 254 (a file whose run said a `#warning` is not kept); the lowering 265 (the
+qualified definitions, the nested classes, the access, the nested class's members, the own header's aliases).
+
+THE NETS. A net of 46 C++ run fixtures -- access sections, nested classes, enumerations and scoped names -- built over
+the work copy, each to its `.expect` (one, `elabscoped.cpp`, prints its `argc`, which the net's script set to 3). Its
+chain over its tree wt82: the flow gate GREEN (567 s), the reader GREEN (174, 4 s), the C++ gate GREEN (2125, 2513 s),
+the driver GREEN (331, 672 s), the compile gate GREEN (538, 42 s), the library read GREEN (24, 367 s), the ccllib gate
+GREEN (625, 1765 s).
+
+THE BROKEN COPIES. 26 copies of the final work copy, the control and 25 with one of the step's rules undone or broken,
+run against the step's six checks: 25 caught, and the control missing nothing. Three copies are of the own header's
+aliases: the header's clause disabled, the alias found by the specifiers' type alone, and the declaration's other
+declarators dropped, which a first form of the mend did -- `int x, f(void) __attribute__((alias("g")));` met the link as
+an undefined `x`. The sixth check first caught the control: its formats held `\\n` for `\n`, and each header was one
+line. The first run of the copies, before the aliases, left two: AX13, a nested union declared only, which a pointer to
+it now tells apart; and AX20, the access test in the enumerator's first clause, which no form reaches -- the clause
+after it asks the access in each case found, from another class, a nested class and a derived class too -- and the test
+is gone. The run before that read titles whose backquotes the shell took for commands, and every copy missed nothing.
+Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

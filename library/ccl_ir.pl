@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(264).   % 264 (1.6.101): a class defined by its qualified name in its namespace (cpp_qual_defs/2) and a nested class defined out of its class in it (cpp_qd_nested/2), a nested struct declared only a type of its holder (cpp_nested_name/3), a namespace's class defined after a member incomplete there (cpp_ns_def/2), clang's CPU builtins a bool (ir_call/4)
+ccl_lowering_version(265).   % 265 (1.6.102): a class defined by a namespace's and a class's qualified name and through an inline namespace (cpp_qual_defs/2), a nested class's faults in a namespace (cpp_qd_faults/3), a nested union declared only, a member of a complete nested class's type (cpp_nested_complete/2), the access of a scoped static's value and of an enumerator in clang++'s words (cpp_check_access/4), a class template's nested class's members defined out of class (cpp_mdef_nested_path/1), an alias that the program's own header declares (ir_hdr_item/7, ir_hdr_alias/2)
+%% ccl_lowering_version(264).   % 264 (1.6.101): a class defined by its qualified name in its namespace (cpp_qual_defs/2) and a nested class defined out of its class in it (cpp_qd_nested/2), a nested struct declared only a type of its holder (cpp_nested_name/3), a namespace's class defined after a member incomplete there (cpp_ns_def/2), clang's CPU builtins a bool (ir_call/4)
 %% ccl_lowering_version(263).   % 263 (1.6.100): a raw literal operator's call over the literal's spelling (cpp_udl_raw/4), a C++ global array's run-time items assigned at their lines (cpp_item_line/3), an item's checks at its line (cpp_item_at/2), a scalar's braced item asked for narrowing (cpp_narrow_item/2), a namespace's class declared only (cpp_ns_fwd/1), a member's bound that calls a function declared with no constexpr
 %% ccl_lowering_version(262).   % 262 (1.6.98): a C++ class template instance's member specifiers (cpp_member_specs_check/4), a qualified elaborated name's key kept, `struct n::S' (cpp_type/2), a place call over a conditional plain (ck_plain_value/3), a class's value for a scalar global (cpp_dyn_init_fits/2), a literal operator template called by name, a member of its own record's type through a typedef (cpp_self_alias_of/3), a reference member's empty initializer (cpp_ref_empty_words/5), a coroutine's declarator line
 %% ccl_lowering_version(261).   % 261 (1.6.97): an integer narrower than a pointer widened by its sign before it is one (ir_convert/6); the check's loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer; a bit-field's braced narrowing
@@ -192,8 +193,15 @@ ir_hdr_items([I|Is], Lib, Src, S0, S, C0, C) :- ir_hdr_item(I, Lib, Src, S0, S1,
 ir_hdr_item(I, Lib, s(Top, _, _), S0, S, C0, C) :- I = include(_, _, _), !, ir_hdr_incs([I], Lib, Top, S0, S, C0, C).
 ir_hdr_item('$splice'(Is), Lib, Src, S0, S, C0, C) :- !, ir_hdr_items(Is, Lib, Src, S0, S, C0, C).
 ir_hdr_item(I, Lib, Src, S0, [N|S0], [c(N, fn, I, Lib, Src)|C], C) :- I = function(_, _, _, N, _, _, B), atom(N), B \== none, \+ memberchk(N, S0), !.
+ir_hdr_item(declaration(GL, Sto, T, Vs), no, Src, S0, S, C0, C) :- Sto \== typedef, member(var(N, VT, _), Vs), atom(N), ir_hdr_alias(T, VT), !,   % AN ALIAS THAT THE PROGRAM'S OWN HEADER DECLARES (1.6.102):
+    findall(c(N1, obj, declaration(GL, Sto, T, [V]), no, Src), ( member(V, Vs), V = var(N1, VT1, _), atom(N1), ir_hdr_alias(T, VT1) ), Cs), append(Cs, C1, C0),   % GCC's alias and `#pragma weak A = B', its alias emitted
+    findall(V, ( member(V, Vs), \+ ( V = var(N2, VT2, _), atom(N2), ir_hdr_alias(T, VT2) ) ), Os),   % the declaration's other declarators, `int x, f(void) __attribute__((alias("g")));'
+    ( Os == [] -> S = S0, C1 = C ; ir_hdr_item(declaration(GL, Sto, T, Os), no, Src, S0, S, C1, C) ).
 ir_hdr_item(declaration(GL, Sto, T, Vs), Lib, Src, S, S, C0, C) :- Sto \== extern, Sto \== typedef, !, ir_hdr_objs(Vs, GL, Sto, T, Lib, Src, C0, C).
 ir_hdr_item(_, _, _, S, S, C, C).
+%% ... its declarator's type or its specifiers' name a target, `alias(T)' (ir_globals/2's ir_alias_def/4); it was a declaration,
+%% `declare extern_weak', and a call of it met a null pointer -- a program that clang builds crashed, or its link named the alias
+ir_hdr_alias(T, VT) :- ( catch(ccl_resolve_type(VT, T1), _, fail), ccl_gattr_of(T1, alias(_)) -> true ; catch(ccl_resolve_type(T, T2), _, fail), ccl_gattr_of(T2, alias(_)) ), !.
 ir_hdr_objs([], _, _, _, _, _, C, C).
 ir_hdr_objs([V|Vs], GL, Sto, T, Lib, Src, C0, C) :-
     (   V = var(N, VT, _), atom(N), \+ catch(ccl_resolve_type(VT, fn(_, _, _)), _, fail)

@@ -105,19 +105,41 @@ cpp_kept_assert_failure :- ( '$cpp_assert_failed'(Err, L) -> throw(error(Err, he
 %% int a; };' after `namespace q { struct I; }', is the namespace's own definition, `namespace q { struct I { int a; }; }', at its
 %% line: it was no class of the namespace's, `variable has incomplete type 'I'' and a member's `field has incomplete type 'q::I''
 %% where clang++ builds it. One that the namespace declared not before it is clang++'s `no struct named 'I' in namespace 'q'' (a
-%% class's, a union's by its key). A scope that is a class's, a nested class defined out of its class, stays as it was
+%% class's, a union's by its key). A scope that is a class's, a nested class defined out of its class, stays as it was.
+%% ... ITS SCOPE A NAMESPACE, THEN A CLASS OF IT (1.6.102), `struct q::A::B { ... };' after `namespace q { struct A { struct B; }; }',
+%% is the namespace's nested definition, `namespace q { struct A::B { ... }; }' at its line, which the namespace's own road takes:
+%% it was `not lowered yet: typedef('A.B')'. The longest head of the name that is a namespace's path is the namespace. A path goes
+%% through an inline namespace written or not, `struct q::I' over `namespace q { inline namespace v1 { struct I; } }' the
+%% definition of `q::v1::I' ([namespace.def]/7): it was `no struct named 'I' in namespace 'q'', and `struct q::v1::I { ... };'
+%% `variable has incomplete type 'I''
 cpp_qual_defs([], []).
 cpp_qual_defs([unit(Is)|Us], [unit(Js)|Vs]) :- !, findall(P, cpp_qd_nspath(Is, [], P), Ps0), sort(Ps0, Ps), findall(d(P, T, L), cpp_qd_tagdecl(Is, [], P, T, L), Ds),
-    cpp_qd_items(Is, Ps-Ds, Js0), cpp_qd_nested(Js0, Js), cpp_qual_defs(Us, Vs).
+    cpp_qd_items(Is, c(Ps, Ds, Is), Js0), cpp_qd_faults(Js0, Js0, []), cpp_qd_nested(Js0, Js), cpp_qual_defs(Us, Vs).
 cpp_qual_defs([U|Us], [U|Vs]) :- cpp_qual_defs(Us, Vs).
-cpp_qd_nspath(Is, P0, P) :- member(namespace(_, N, Js), Is), is_list(Js), atom(N), N \== anon, append(P0, [N], P1), ( P = P1 ; cpp_qd_nspath(Js, P1, P) ).
+cpp_qd_nspath(Is, P0, P) :- member(namespace(_, N0, Js), Is), is_list(Js), cpp_qd_seg(N0, N), append(P0, [N], P1), ( P = P1 ; cpp_qd_nspath(Js, P1, P) ).
+%% a path's segment: a named namespace's name, an inline one's inline(Name)
+cpp_qd_seg(N, N) :- atom(N), N \== anon, !.
+cpp_qd_seg(inline(N), inline(N)) :- atom(N).
+%% the names written, Qs, name the path P: each its segment, an inline one's written or not
+cpp_qd_match([], []).
+cpp_qd_match(Qs, [inline(_)|P]) :- cpp_qd_match(Qs, P).
+cpp_qd_match([Q|Qs], [S|P]) :- ( S == Q -> true ; S == inline(Q) ), cpp_qd_match(Qs, P).
 cpp_qd_items([], _, []).
-cpp_qd_items([I|Is], Ps, [J|Js]) :- ( cpp_qd_item(I, Ps, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, Ps, Js).
-cpp_qd_item(declare(L, base(Q, [S])), Ps-Ds, J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), memberchk(Qs, Ps), !,
-    ( member(d(Qs, T, Ld), Ds), integer(Ld), integer(L), Ld < L -> cpp_qd_wrap(Qs, L, declare(L, base(Q, [S1])), J)
+cpp_qd_items([I|Is], C, [J|Js]) :- ( cpp_qd_item(I, C, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, C, Js).
+cpp_qd_item(declare(L, base(Q, [S])), c(Ps, Ds, _), J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), member(P, Ps), cpp_qd_match(Qs, P), !,
+    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), Ld < L -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J)
     ; cpp_qd_key(S, K), atomic_list_concat(Qs, '::', NsN), throw(error(not_lowered(qual_def_undeclared(K, T, NsN)), where(file, line(L)))) ).   % before the walk, whose trace is not open
-cpp_qd_tagdecl(Is, P0, P, T, L) :- member(I, Is), ( I = namespace(_, N, Js), is_list(Js), atom(N), N \== anon -> append(P0, [N], P1), cpp_qd_tagdecl(Js, P1, P, T, L)
+cpp_qd_item(declare(L, base(Q, [S])), c(Ps, _, Is), J) :- compound(S), cpp_qd_split(S, Qs, T, _), is_list(Qs), atom(T),
+    findall(N-P-Rest, ( append(Q1, Rest, Qs), Q1 \== [], Rest = [A|_], member(P, Ps), cpp_qd_match(Q1, P), length(Q1, N0), ( cpp_qd_class_at(Is, P, A, _) -> N = N0-1 ; N = N0-0 ) ), Cs),
+    Cs \== [], msort(Cs, Cs1), last(Cs1, _-P-Rest), !, cpp_qd_rescope(S, Rest, S2), cpp_qd_wrap(P, L, declare(L, base(Q, [S2])), J).   % the longest namespace's head, where its class is
+cpp_qd_tagdecl(Is, P0, P, T, L) :- member(I, Is), ( I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> append(P0, [N], P1), cpp_qd_tagdecl(Js, P1, P, T, L)
     ; I = declare(L, base(_, [S])), P0 \== [], compound(S), cpp_ns_fwd_tag(S, T, _), atom(T), P = P0 ).
+cpp_qd_rescope(struct(scoped(_, T), Ms), Qs, struct(scoped(Qs, T), Ms)).
+cpp_qd_rescope(union(scoped(_, T), Ms), Qs, union(scoped(Qs, T), Ms)).
+cpp_qd_rescope(class(K, scoped(_, T), Bs, Ms), Qs, class(K, scoped(Qs, T), Bs, Ms)).
+%% the class A of the path P, a list of members, in any block of the path
+cpp_qd_class_at(Is, [], A, Ms) :- cpp_qd_class_item(Is, A, Ms).
+cpp_qd_class_at(Is, [N|P], A, Ms) :- member(namespace(_, N0, Js), Is), is_list(Js), cpp_qd_seg(N0, N), cpp_qd_class_at(Js, P, A, Ms), !.
 cpp_qd_key(struct(_, _), struct).
 cpp_qd_key(union(_, _), union).
 cpp_qd_key(class(K, _, _, _), K).
@@ -126,29 +148,44 @@ cpp_qd_split(union(scoped(Qs, T), Ms), Qs, T, union(T, Ms)) :- Ms \== none.
 cpp_qd_split(class(K, scoped(Qs, T), Bs, Ms), Qs, T, class(K, T, Bs, Ms)) :- Ms \== none.
 %% ... AND A NESTED CLASS DEFINED OUT OF ITS CLASS (1.6.101; [class.nest]/3), `struct A { struct B; };' then `struct A::B { int x; };',
 %% its class a file-scope class that declares it: the definition stands where the class declared it, and its item is gone; `A::B b;'
-%% was `not lowered yet: no_member_type('A','B')' where clang++ builds it
-cpp_qd_nested(Is, _) :- member(declare(L, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, _), atom(A), atom(T), cpp_qd_class_item(Is, A, Ms),
-    \+ ( member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, _) ), !, cpp_qd_key(S, K),
-    throw(error(not_lowered(qual_def_undeclared_in(K, T, A)), where(file, line(L)))).   % one that the class declared not, `no struct named 'C' in 'A''
-cpp_qd_nested(Is, _) :- member(declare(L, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, _), atom(A), atom(T), cpp_qd_class_item(Is, A, Ms),
-    member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, B), B \== none, !,
-    throw(error(not_lowered(redefinition(T)), where(file, line(L)))).   % ... and one that the class defined, `redefinition of 'B''
-cpp_qd_nested(Is, Js) :- findall(nd(A, T, S1), ( member(declare(_, base(_, [S])), Is), compound(S), cpp_qd_split(S, [A], T, S1), atom(A), atom(T),
-        cpp_qd_class_item(Is, A, Ms), cpp_qd_has_nested(Ms, T) ), NDs),
-    ( NDs == [] -> Js = Is ; cpp_qd_nest_items(Is, NDs, Js) ).
+%% was `not lowered yet: no_member_type('A','B')' where clang++ builds it. One that the class declared not is `no struct named 'C'
+%% in 'A'', and one that it defined `redefinition of 'B'' (cpp_qd_faults/3), in a namespace too, `no struct named 'C' in 'q::A''
+%% (1.6.102: a namespace's built). IN A NAMESPACE TOO (1.6.102): the definition stands where its class declared it, in any block of the
+%% namespace -- `struct q::A::B' becomes a block of its own, above -- and a union's as a struct's: `namespace q { struct A { union U;
+%% }; union A::U { ... }; }' was `variable has incomplete type 'union A.U'', since the class's road takes a struct's alone
+cpp_qd_nested(Is, Js) :- findall(nd(P, A, T, S1), ( cpp_qd_def_at(Is, [], P, S), cpp_qd_split(S, [A], T, S1), atom(A), atom(T),
+        cpp_qd_class_at(Is, P, A, Ms), cpp_qd_has_nested(Ms, T) ), NDs),
+    ( NDs == [] -> Js = Is ; cpp_qd_nest_items(Is, [], NDs, Js) ).
+%% a definition by a qualified name, S, at the path P: at file scope or in a namespace's block
+cpp_qd_def_at(Is, P0, P, S) :- member(I, Is),
+    (   I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> append(P0, [N], P1), cpp_qd_def_at(Js, P1, P, S)
+    ;   I = declare(_, base(_, [S])), compound(S), P = P0 ).
 cpp_qd_class_item(Is, A, Ms) :- member(declare(_, base(_, [C])), Is), cpp_qd_class_of(C, A, Ms, _, _), !.
 cpp_qd_has_nested(Ms, T) :- member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, none), !.
-cpp_qd_nest_items([], _, []).
-cpp_qd_nest_items([I|Is], NDs, Js) :-
-    (   I = declare(_, base(_, [S])), compound(S), cpp_qd_split(S, [A], T, _), memberchk(nd(A, T, _), NDs) -> Js = Js1
-    ;   I = declare(L, base(Q, [C])), cpp_qd_class_of(C, A, Ms, C1, Ms1), memberchk(nd(A, _, _), NDs) -> cpp_qd_fill(Ms, A, NDs, Ms1), Js = [declare(L, base(Q, [C1]))|Js1]
-    ;   Js = [I|Js1] ), cpp_qd_nest_items(Is, NDs, Js1).
+cpp_qd_nest_items([], _, _, []).
+cpp_qd_nest_items([I|Is], P, NDs, Js) :-
+    (   I = declare(_, base(_, [S])), compound(S), cpp_qd_split(S, [A], T, _), memberchk(nd(P, A, T, _), NDs) -> Js = Js1
+    ;   I = declare(L, base(Q, [C])), cpp_qd_class_of(C, A, Ms, C1, Ms1), memberchk(nd(P, A, _, _), NDs) -> cpp_qd_fill(Ms, P, A, NDs, Ms1), Js = [declare(L, base(Q, [C1]))|Js1]
+    ;   I = namespace(L, N0, Ks), is_list(Ks), cpp_qd_seg(N0, N) -> append(P, [N], P1), cpp_qd_nest_items(Ks, P1, NDs, Ks1), Js = [namespace(L, N0, Ks1)|Js1]
+    ;   Js = [I|Js1] ), cpp_qd_nest_items(Is, P, NDs, Js1).
 cpp_qd_class_of(class(K, A, Bs, Ms), A, Ms, class(K, A, Bs, Ms1), Ms1) :- atom(A), is_list(Ms).
 cpp_qd_class_of(struct(A, Ms), A, Ms, struct(A, Ms1), Ms1) :- atom(A), is_list(Ms).
-cpp_qd_fill([], _, _, []).
-cpp_qd_fill([M|Ms], A, NDs, [M1|Ms1]) :- ( M = nested(base(Q, [F])), compound(F), cpp_ns_fwd_tag(F, T, none), memberchk(nd(A, T, S1), NDs) -> M1 = nested(base(Q, [S1])) ; M1 = M ), cpp_qd_fill(Ms, A, NDs, Ms1).
+cpp_qd_fill([], _, _, _, []).
+cpp_qd_fill([M|Ms], P, A, NDs, [M1|Ms1]) :- ( M = nested(base(Q, [F])), compound(F), cpp_ns_fwd_tag(F, T, none), memberchk(nd(P, A, T, S1), NDs) -> M1 = nested(base(Q, [S1])) ; M1 = M ), cpp_qd_fill(Ms, P, A, NDs, Ms1).
 cpp_qd_wrap([], _, I, I).
 cpp_qd_wrap([N|Ns], L, I, namespace(L, N, [J])) :- cpp_qd_wrap(Ns, L, I, J).
+%% the faults of a nested class defined out of its class, at file scope and in each namespace's block, its class found in any block of
+%% the namespace (a qualified definition's own, above)
+cpp_qd_faults(Is0, Is, P) :- forall(member(I, Is), cpp_qd_fault(Is0, P, I)).
+cpp_qd_fault(Is0, P, namespace(_, N0, Js)) :- is_list(Js), cpp_qd_seg(N0, N), !, append(P, [N], P1), cpp_qd_faults(Is0, Js, P1).
+cpp_qd_fault(Is0, P, declare(L, base(_, [S]))) :- compound(S), cpp_qd_split(S, [A], T, _), atom(A), atom(T), cpp_qd_class_at(Is0, P, A, Ms), !, cpp_qd_key(S, K),
+    (   \+ ( member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, _) )
+    ->  findall(X, ( member(X0, P), ( X0 = inline(X) -> true ; X = X0 ) ), Xs), append(Xs, [A], Cs), atomic_list_concat(Cs, '::', CN),
+        throw(error(not_lowered(qual_def_undeclared_in(K, T, CN)), where(file, line(L))))   % one that the class declared not, `no struct named 'C' in 'A''
+    ;   member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, B), B \== none
+    ->  throw(error(not_lowered(redefinition(T)), where(file, line(L))))   % ... and one that the class defined, `redefinition of 'B''
+    ;   true ).
+cpp_qd_fault(_, _, _).
 %% A NAMED CLASS DEFINED IN ITS OBJECT'S DECLARATION AT FILE SCOPE (1.6.69; [dcl.dcl]/1, [class.pre]/1), `struct Gm { int get()
 %% const; } gm, gm2;', in a namespace, an `extern "C"' block or the program's own header too, is the class, then the declaration of
 %% its objects by its name, as a block's is since 1.6.22 (cpp_stmts/3): `gm.get()' was `not lowered yet: no_member(get, ...)' and
@@ -512,9 +549,14 @@ cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms)
     ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ), cpp_member_line(L, N, T, ML),
     cpp_refuse(ML, incomplete_field(A)).
 cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
-    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0),
+    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0), \+ cpp_nested_complete(Qs, C0),
     append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ cpp_ns_def(C, L), ( \+ catch(cpp_class_l(C, _), _, fail), catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
 cpp_incomplete_members_check(_, _).
+%% ... A CLASS'S NESTED CLASS, COMPLETE, IS NONE (1.6.102): `A::B' and `q::A::B' name the class `A.B' of the class that its scope names,
+%% so a member `A::B b;' over `struct A { struct B { int x; }; };' was `field has incomplete type 'A::B'' where clang++ builds it
+cpp_nested_complete(Qs, C0) :- append(Q0, [Last], Qs), ( Q0 == [] -> T0 = base([], [typedef(Last)]) ; T0 = base([], [typedef(scoped(Q0, Last))]) ),
+    catch(cpp_type(T0, base(_, [typedef(A)])), _, fail), atom(A), catch(cpp_class_l(A, _), _, fail), atomic_list_concat([A, '.', C0], N),
+    ( catch(cpp_class_l(N, _), _, fail) -> true ; catch(ccl_tag(N, Ms), _, fail), is_list(Ms) ), !.
 %% ... A CLASS THAT A NAMESPACE DECLARES AND DOES NOT DEFINE, BESIDE A COMPLETE CLASS OF ITS BARE NAME (1.6.100): the lowering keeps the
 %% tags by their bare names, so `q::I' declared only beside a complete `::I' was complete to the test, and the member built; each
 %% namespace's declaration of a class with no body, `q::I' by its qualified name, is noted before the walk ('$cpp_ns_fwds')

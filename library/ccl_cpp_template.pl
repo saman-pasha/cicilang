@@ -643,7 +643,7 @@ cpp_instance_body_(N, Name, FullArgs, Item1) :-
 %% them (`template <class _Tp> template <class... _Args> ... vector<_Tp>::emplace_back(_Args &&...)'), whose own
 %% parameters shadow the class's and wait for the call.
 cpp_mdef_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), C, Pat, method(L, Qs, Ret, M, Ps, V, Body)) :-
-    Body \== none, cpp_mdef_class(Path, C, Pat), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs).
+    Body \== none, \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs).   % a nested class's member is below (1.6.102)
 cpp_mdef_item(template(L, TPs, I), C, Pat, template(L, TPs, M)) :- cpp_mdef_item(I, C, Pat, M).
 %% A STATIC DATA MEMBER OF A CLASS TEMPLATE DEFINED OUT OF ITS CLASS (0.117): `template <class _V, ..., _D _BlockSize> const _D
 %% __deque_iterator<_V, ..., _BlockSize>::__block_size = _BlockSize;' while the class declares `static const difference_type
@@ -678,6 +678,10 @@ cpp_sto_quals(S, [], S).
 %% the class's template-id of an out-of-class constructor or destructor travels as the qualifier pattern(Args) (the reader, 0.117)
 cpp_take_pattern(Qs0, Pat, Qs) :- ( memberchk(pattern(P), Qs0) -> Pat = P, ccl_delete_one(Qs0, pattern(P), Qs) ; Pat = none, Qs = Qs0 ).
 cpp_mdef_class(Path, C, Pat) :- ccl_last(Path, S), ( S = tmpl(C, Pat) -> true ; atom(S), C = S, Pat = none ).
+%% A PATH THAT NAMES A NESTED CLASS OF A CLASS TEMPLATE'S, `A<T>::B' (1.6.102): a member defined out of its class there is the nested
+%% class's (in_nested, above); the first clause took `B' for the class, with no pattern, and `template <class T> T A<T>::B::f() const'
+%% reached no instance -- a link that named `A<int>::B::f'
+cpp_mdef_nested_path(Path) :- append(Front, [N], Path), atom(N), Front \== [], ccl_last(Front, tmpl(_, _)), !.
 cpp_mdef_name(M) :- ( atom(M) -> true ; M = operator(_) ).
 cpp_mdef_put(C, TPs, Pat, Member) :- cpp_member_shape(Member, K, _, _), assertz('$cpp_mdef'(C, K, TPs, Pat, Member)).
 %% a member's key, its parameters and its body, the member template's own wrapper looked through

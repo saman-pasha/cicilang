@@ -103,7 +103,9 @@ cpp_auto_waits(error(not_lowered(_), _), C, Ret0, Rec) :- cpp_auto_result(Ret0),
 %% `access(private, Owner, m)'. An access in a library function (`$cpp_in_lib') is the library's own and never asked.
 %% What is not asked, so is accepted (the rule is applied where it is cheap and certain): an inheritance's own access
 %% (`class D : private B' leaves B's public members public here), a pointer to member, a nested type's name, a
-%% destructor, an operator used as one, and a protected member's object type ([class.protected]).
+%% destructor, an operator used as one, and a protected member's object type ([class.protected]). An unscoped enum's enumerators have
+%% its access, and a static member's value, a static function's and an enumerator named by its class are asked too (1.6.102: `A::s',
+%% `A::e1' of a private section built)
 cpp_note_access(K, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), !, ( K == class -> A0 = private ; A0 = public ), cpp_note_access_(Ms, C, A0).
 cpp_note_access(_, _, _).
 cpp_note_access_([], _, _).
@@ -111,7 +113,7 @@ cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A ; cpp_access_decl(M
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
 cpp_access_decl(member(_, N, _), C, A) :- atom(N), !, cpp_acc_put(C, N, A).
 cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(Op), \+ Op = conv(_) ), !, cpp_acc_put(C, M, A).   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
-cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
+cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too
 cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
 cpp_access_decl(ctor(_, _, _, _, _), C, A) :- !, cpp_acc_put(C, '$ctor', A).
@@ -447,6 +449,7 @@ cpp_nested_name(nested(base(_, [class(N, none)])), N, none) :- atom(N).     % `c
 cpp_nested_name(nested(base(_, [struct(N, none)])), N, none) :- atom(N).   % ... and `struct B;', as `class B;' (1.6.101): `A::B *p' was `no_member_type('A','B')'
 cpp_nested_name(nested(base(_, [struct(N, Ms)])), N, Ms) :- atom(N), Ms \== none.
 cpp_nested_name(nested(base(_, [union(N, Ms)])), N, Ms) :- atom(N), Ms \== none.     % a nested UNION: a type of the class, no class of its own
+cpp_nested_name(nested(base(_, [union(N, none)])), N, none) :- atom(N).   % ... and `union U;', as `struct B;' (1.6.102): `q::A::U u' was `no_member_type('A','U')'
 %% the TYPE a nested name has: a union's is a union's, or its layout would be a struct's -- libc++'s `__rep' holds
 %% the short and the long representation of a string in the same bytes, and as a struct it was their sum
 cpp_nested_spec(M, Name, base([], [union(Name, none)])) :- M = nested(base(_, [union(_, _)])), \+ cpp_nested_union_class(M), !.

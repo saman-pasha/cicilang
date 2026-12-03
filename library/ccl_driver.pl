@@ -57,6 +57,7 @@ dr_setup(Options, Flags) :-
     ( memberchk(target(Tg1), Options) -> atom_concat('--target=', Tg1, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
+    ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
@@ -1471,6 +1472,10 @@ dr_value_text(override_hides, ['non-virtual member function marked ''override'' 
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).
+dr_value_text(access(A, C, '$ctor'), ['calling a ', A, ' constructor of class ''', S, '''']) :- !, atom(A), dr_class_spelled(C, S).   % a constructor's and a destructor's own words, an operator by its spelling (1.6.102)
+dr_value_text(access(A, C, '$dtor'), ['variable of type ''', S, ''' has ', A, ' destructor']) :- !, atom(A), dr_class_spelled(C, S).
+dr_value_text(access(A, C, operator(Op)), ['''operator', Op, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), atom(Op), dr_class_spelled(C, S).
+dr_value_text(access(A, C, N), ['''', N, ''' is a ', A, ' member of ''', S, '''']) :- atom(A), atom(N), ( catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ), dr_class_spelled(D, S).   % a member named where its access forbids it, in clang++'s words (1.6.102: it was `not lowered yet: access(...)')
 dr_value_text(overrides_final(M), ['declaration of ''', M, ''' overrides a ''final'' function']).
 dr_value_text(mutable_const, ['''mutable'' and ''const'' cannot be mixed']).
 dr_value_text(igoto_scope, ['cannot jump from this indirect goto statement to one of its possible targets']).   % GNU's computed goto (1.6.79)
@@ -1646,6 +1651,10 @@ dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A,
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
+%% the class that declares member N, C or one of its bases: a public member of a private base is the base's to clang++'s words
+dr_decl_class(C, N, C) :- catch('$cpp_acc'(C, N, _), _, fail), !.
+dr_decl_class(C, N, D) :- ( catch(cpp_class_l(C, cls(B, _, _, _, _)), _, fail), atom(B), B \== none -> Bs0 = [B] ; Bs0 = [] ), ( catch('$cpp_extra'(C, Es), _, fail) -> true ; Es = [] ),
+    append(Bs0, Es, Bs), member(X, Bs), atom(X), dr_decl_class(X, N, D), !.
 %% ... the tail of its words by the literal's kind (1.6.85)
 dr_udl_tail(int, ' with argument of type ''unsigned long long'' or ''const char *'', and no matching literal operator template').
 dr_udl_tail(float, ' with argument of type ''long double'' or ''const char *'', and no matching literal operator template').
@@ -1727,9 +1736,9 @@ dr_kind(longjmp_fn_value, 'a function that may longjmp, taken as a value (only a
 dr_kind(K, K).
 %% the user's file's `#warning' lines, printed after its read in clang's shape (they count as no error)
 dr_pp_warnings :-
-    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), reverse(Ws, Ws1), dr_pp_warnings_(Ws1) ; true ).
+    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_pp_warnings_(Ws1) ) ; true ).
 dr_pp_warnings_([]).
-dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), nl, dr_pp_warnings_(Ws).
+dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
