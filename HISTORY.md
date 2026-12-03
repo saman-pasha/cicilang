@@ -420,6 +420,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.101 | a block's statement that a type's braces or a name and a literal begin, which gave up; a class defined by its qualified name in its namespace or its class and a nested struct declared only, refused or not lowered; one that its scope declared not or defined, and a namespace's class defined after a member, which built ; the CPU builtins an int; an own header's included header's __INCLUDE_LEVEL__ 1; an instance whose body is refused, as a base, base_not_registered | expected '}'; expected ';' after expression; expected unqualified-id; no struct named 'I' in namespace 'q'; redefinition of 'B'; field has incomplete type 'q::I'; _Bool; 2; only virtual member functions can be marked 'override' -- five driver checks and five run fixtures against clang 23 (reader 253, lowering 264) |
 | 1.6.102 | struct q::A::B, not lowered; a qualified name through an inline namespace and a nested union, refused; a nested class's faults in a namespace, a scoped static's and an enumerator's access, built; a member of a nested class's type, refused; a template's nested class's members, not linked; access as not lowered; -w unknown; #warning lost over the store; an own header's weak alias, a segmentation fault, and GCC's alias, not linked | built; no struct named 'C' in 'q::A'; 'x' is a private member of 'A'; [-W#warnings]; the alias -- five driver checks and a changed one against clang 23 (reader 254, lowering 265) |
 | 1.6.103 | GCC's mode refused or dropped; a weak alias's ambiguous value, built; init_priority dropped; -isystem, -iquote, -idirafter unknown; an earlier build's -I kept in the store; a header's poison lost; a poisoned directive, built; a goto-entered loop that breaks, not_checked; an enumerator's builtin operand and pack(show), not clang's | a type of the mode's size; '<overloaded function type>'; ordered; searched as clang's; this build's alone, keyed; attempt to use a poisoned identifier; checked; clang's words -- eleven driver checks and four fixtures against clang 23 (reader 255, lowering 266) |
+| 1.6.104 | a header's structs uncapped at a capped #include, and a cap that a header leaves not its includer's, no warning; C's excess items and a long literal errors; a global's designator after its excess item placed; incompatible pointers with no flag, a function by its pointer's type; a C++ virtual call and a member address of an unavailable function, built; an enumerator's builtin over a global, no words of the operand | the cap of the #include and the cap left, clang's warning; clang's warnings, the items dropped; cut; clang's flags and type; refused; clang's words -- ten driver checks and four fixtures against clang 23 (reader 256, lowering 267) |
 
 ## M5 — the C++ mode
 
@@ -31788,3 +31789,93 @@ integer signed, which a byte's wrap to zero hid until the check asked `(uq)200 >
 tells it apart now. The copy that keeps an earlier build's `-I` and the copy that keys the store with no search
 directories are each caught by the check of the search options, which found the fault. Over the work tree after the
 port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.104 — #pragma pack's cap across the program's own headers and its warning, C's excess items of an initializer as clang's warnings, C's incompatible pointers' flags and a function by its type, C++'s unavailable virtual call and member address, and an enumerator's bit builtin over a global's name
+
+**1.6.104: at the user's word "Do all not done and Next", the records `GCC'S PRAGMAS`, `CLANG'S WORDS OF A FAULT`,
+`CLANG'S WORDS OF A STOP`, `GCC'S ATTRIBUTES` and the probes' record of an enumerator, probed again over the tree and
+clang 23, and what the probes found beside them: eleven faults are mended -- four layouts and values that were not
+clang's, five kinds of words that were not clang's or were errors where clang warns, and two programs that clang
+refuses, built --, and five records lose what they named. cocolog's master is 3.78.22 (8e5c335) still. Its chain is its
+own, over a tree that holds 1.6.96 to 1.6.104. Its driver gate's first run was RED in one check of 1.6.24: this step's
+update of the wants to the words that end with their group had given `aka11.c`'s want `[-Wincompatible-pointer-types]`,
+which that check's command strips from what it gets; the want was mended in the trees of 1.6.104 to 1.6.112
+(`mendaka.py`) and the driver gate run again.**
+
+1. `#pragma pack`'S CAP AT THE PROGRAM'S OWN HEADER'S `#include` (`pp_pack_before/2`, `ccl_pack_start/2`): each file's
+   read began with no cap, so the structs of a header that `#pragma pack(push, 2)` precedes were laid naturally -- 8
+   bytes for `struct { char c; int i; }`, where clang lays 6. The top run keeps the cap and the stack at the header's
+   `#include`, and the header's read starts from them.
+2. THE CAP THAT A HEADER LEAVES (`pp_pack_after/4`, `ccl_pack_walk/4`): a push in a header left its includer's structs
+   uncapped, and a header's pop of its includer's push left them capped; a token after the `#include` carries the cap
+   and the stack that the header left, and the includer's walk takes them.
+3. CLANG'S WARNING OF A CAP THAT AN INCLUDED FILE CHANGES: `the current #pragma pack alignment value is modified in the
+   included file [-Wpragma-pack]` at the `#include`'s line; it said nothing.
+4. A HEADER THAT A CAPPED HEADER INCLUDES, AND THE CACHES (`ccl_pack_header/1`, `pp_pack_inc/1`): the cap reaches a
+   header through another one, and a header's own cap around its `#include` of another is that one's; a read kept before
+   the top run, with no cap, was served to the unit, and the outer header's kept read held the inner one's uncapped. A
+   header read from a cap, each own header whose run holds such an `#include`, and the file's read are kept in no cache.
+5. C: AN INITIALIZER'S EXCESS ITEMS ARE CLANG'S WARNINGS (`ir_init_excess/1`, `ir_init_list/3`, `ir_excess_warn/1`): an
+   element past an array's bound, a member past a struct's last, a union's second item and a scalar's second value were
+   errors, where clang warns, `[-Wexcess-initializers]`; each object holds what clang's holds, and the items from the
+   excess one on are not lowered -- a call among them never runs.
+6. C: A LITERAL LONGER THAN ITS ARRAY (`ir_string_bound/3`, `ir_string_cut/3`): `char c[2] = "abc";` was an error; it is
+   clang's warning, and the array holds the bound's characters, here and at file scope.
+7. C: A GLOBAL'S DESIGNATOR AFTER ITS EXCESS ITEM (`ir_gexcess_cut/3`): `int g[2] = {1, 2, 3, [0] = 9};` kept g[0] 9
+   once the excess was a warning -- the list was made positional before the bound was met --, where clang drops the
+   designator and keeps 1; the list is cut at its excess item, a struct's too.
+8. THE LOWERING'S WARNINGS IN THE DRIVER (`dr_ir_warnings/1`): said after the lowering in clang's words and flag, an own
+   header's in the header's name after the include that brought it, once for the warnings of one file; `-w` says none,
+   and a unit whose lowering said one is not kept in the IR store, so that each build says it.
+9. C: INCOMPATIBLE POINTERS' FLAGS AND A FUNCTION BY ITS TYPE (`dr_diag/3`, `ir_ptr_clash/4`'s site): the words lacked
+   clang's `[-Wincompatible-pointer-types]` and `[-Wincompatible-function-pointer-types]`, and a function's name was
+   named by its pointer's type, `'int (*)(int)'`, where clang names the function's, `'int (int)'`.
+10. C++: A VIRTUAL CALL OF A FUNCTION MARKED UNAVAILABLE, AND ITS MEMBER'S ADDRESS (`cpp_unavailable_use/1`,
+    `cpp_unavailable_address/1`): `s.f()` over `S &s` built and called the overrider, and `&S::g` built; each is clang's
+    `'f' is unavailable: no` and its note.
+11. C: AN ENUMERATOR'S BIT BUILTIN OVER A GLOBAL'S NAME (`dr_syn_global_type/2`): `A = __builtin_popcount(p)` over `int
+    *p;` was `expression is not an integer constant expression`; the global's type is its declaration's, read again
+    alone after the stopped read, and the words are clang's of the operand.
+
+FOUND BEFORE THE CHAIN. The records' forms gave 1, 2, 3, 5, 6, 10 and 11, the checks of 1 to 3 over nested headers and
+over the store gave 4, a form beside 5 gave 7, the header's form of 5 gave 8, and the probes of clang's warnings beside
+5 gave 9. Two names that an edit reused in their clause cost two runs each: a global's name bound to the walk's goal
+(11), and the cut list bound to the elided list (7); each was read from the clause as the file had it. The probes found
+clang's warnings that this compiler does not say -- a qualifier discarded, a pointer compared with an integer, a shift
+past the width, a constant's overflow and narrowing, a constant index past the bound, a missing return, a constant
+division by zero --, a global's elided list with a designator after its excess item, and C17's digit separator, which
+the native lexer reads as C23's; each stays in the records. The comparison of every C run fixture with clang's warnings,
+a probe of the next step, found 7's cut wrong: a global's designated item that its element's braces elide, `int gc[2][3]
+= {[1] = 7, 8, 9};`, was cut as an excess item, and its element lost 8 and 9 (`test/c/run/elidenest.c`); the cut stops
+at such an item now (`ir_gcut/6`), its form in check 4.
+
+THE CHECKS. Ten checks of the driver gate, each form's warning, error or exit against clang 23's: the pack caps across
+headers in C (eight forms) and in C++ (four), and over the store (four builds, one under `-g` and a command of two
+files); the excess items in C (twelve forms, a global scalar's and a global's elided designated items among them), an
+own header's, and under `-w` and over the IR store; the excess items in C++ (five forms); the pointers' flags (nine
+forms); the unavailable member in C++ (seven forms); the enumerator's bit builtin (five forms). The driver gate's checks
+of 0.302 and 0.310 hold clang's warnings now, and eighteen lines of its pointer checks hold the flags. Four fixtures:
+`packheaders.c` over `packheaders1.h` to `packheaders4.h`, `excessinits.c`, `packheaderscpp.cpp` and `unavailkept.cpp`.
+
+THE RECORD OF NOT DONE. `GCC'S PRAGMAS`, `CLANG'S WORDS OF A FAULT`, `CLANG'S WORDS OF A STOP`, `GCC'S ATTRIBUTES` and
+the probes' record lose what 1.6.104 did; `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` is new.
+
+THE VERSIONS. The module 1.6.104. The reader 256 (a header's read from its `#include`'s cap, the reads that are not
+kept, the cap that a header leaves); the lowering 267 (C's excess items, C++'s unavailable virtual call and member
+address).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (773 s, no finding that `test/flow.expect` does
+not hold). The net, 53 run fixtures -- 33 C of initializers, pragmas, attributes, builtins and own headers, and 20 C++
+of conversions, initialization, defaults, attributes and pragmas, the step's four fixtures among them -- built over it
+with no cache and held to their `.expect`: 53 right. Its chain over its tree wt84: the flow gate GREEN (1355 s), the
+reader GREEN (174, 4 s), the C++ gate GREEN (2128, 2602 s), the driver GREEN (352, 601 s), the compile gate GREEN (543,
+56 s), the library read GREEN (24, 433 s), the ccllib gate GREEN (625, 1389 s).
+
+THE BROKEN COPIES. 38 copies of the work copy, the control and 37 with one of the step's rules undone or broken, run
+against the step's ten checks: 37 caught, and the control missing nothing. The first run left four: BZ9 and BZ10, a
+file's read kept in the store and the caps of a command's first file kept for its second, which the IR store hid -- the
+IR it served was right -- until the check of the store built under `-g` and two files in one command; BZ11, a header's
+read begun with no stack, which only a pop of the second of two pushes tells apart; and BZ16, a global scalar's excess
+item, which no form had. BZ37, the cut of a global's designated item that its element's braces elide, is caught by check
+4's form of it. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of
+0.271).

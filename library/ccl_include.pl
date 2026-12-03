@@ -174,7 +174,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, retractall('$ccl_ast'(Path, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(Path, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds') ; true ), ccl_read_file_(File, AST, Rest).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds') ; true ), ccl_read_file_(File, AST, Rest).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -202,7 +202,7 @@ ccl_read_file_(File, AST, Rest) :-
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
-    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$ccl_weak_amb', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing, and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1)
+    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1)
 %% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a
 %% second definition: in C '$ccl_live' (ccl_redefinitions/3), in C++ '$cpp_live', which the desugaring's walks of the kinds
 %% and of the definitions read after the parse (1.6.42, cpp_live_units/2); a run that throws or fails records nothing, and
@@ -529,8 +529,8 @@ ccl_items_macros([_|T], Ms) :- ccl_items_macros(T, Ms).
 %% kept made no such form, met no instance, and was served to the parse (`not_a_pointer'). Read again in its place, it
 %% makes them, meets the instance, and no cache keeps it (ccl_inst_since/1); a header that makes none is kept again
 ccl_include_read(Path, cyclic(Path)) :- ccl_reading(Path), !.
-ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), ccl_unit_cached(Path, How, Unit), !.
-ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
+ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_unit_cached(Path, How, Unit), !.
+ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
 ccl_include_read(Path, file(Path, How, Unit)) :-
     ccl_reading_push(Path), ccl_inst_mark(IM), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ),
     ( nb_current('$ccl_cfg_inner', CI0) -> true ; CI0 = no ), nb_setval('$ccl_cfg_inner', no),
@@ -541,7 +541,7 @@ ccl_include_read(Path, file(Path, How, Unit)) :-
     ( Sc == yes -> ccl_inscope_pop(Path) ; true ),
     ccl_reading_pop(Path),
     ( nonvar(RE) -> throw(RE) ; true ),   % A REFUSAL IN THE PROGRAM'S OWN HEADER IS THE BUILD'S, at the header's line (0.298): it was the header `could not be read', and the build failed at a name that the header declares, `undeclared(t)'
-    (   ( ccl_inst_since(IM) ; Sc == yes ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), is the unit's: kept in neither cache
+    (   ( ccl_inst_since(IM) ; Sc == yes ; ccl_pack_header(Path) ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), is the unit's: kept in neither cache
     ;   ccl_unit_cache(Path, How, Unit),
         ( How == unreadable -> true ; How == summary -> true ; ccl_lang(cpp), How == preprocessed -> true ; Inner == yes -> true ; ccl_kb_remember(Path, included(How), Unit) ) ).   % ... or one that read a header of its own under its own run's configuration (0.298, ccl_inc_cfg_at/2): in the process only
 %% the unit has an instance where it includes the program's own header (ccl_own_header/1), and the read is not a
@@ -554,6 +554,10 @@ ccl_inst_context(Path) :- \+ nb_current('$ccl_lib_unit', yes), ccl_own_header(Pa
 %% `template_without_body(vector)') -- the finding of a program over 0.284
 ccl_user_macro_files :- nb_current('$ccl_macros', Ms), Ms \== [],
     ( nb_current('$ccl_std_macros', P), P \== none, ccl_macro_loaded(P, Std) -> true ; Std = [] ), member(M, Ms), \+ memberchk(M, Std), !.
+%% ... OR A READ OF THE PROGRAM'S OWN HEADER THAT STARTS FROM A #pragma pack CAP OF ITS INCLUDER (1.6.104, ccl_pack_start/2): its
+%% structs' layouts are the includer's, and a read kept with no cap was served to a unit that includes the header under `#pragma
+%% pack(push, 1)' -- clang's 5 bytes for `struct { char c; int i; }' were 8
+ccl_pack_header(Path) :- nb_current('$ccl_pack_incs', Is), Is \== [], memberchk(Path-_, Is), !.
 ccl_inscope_push(P) :- ( nb_current('$ccl_inscope', Ps) -> true ; Ps = [] ), nb_setval('$ccl_inscope', [P|Ps]).
 ccl_inscope_pop(P) :- ( nb_current('$ccl_inscope', Ps), selectchk(P, Ps, Ps1) -> nb_setval('$ccl_inscope', Ps1) ; true ).
 %% a preprocessed C++ header stays in the process: <cstdio> alone is 2700

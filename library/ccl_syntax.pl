@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
+ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
+%% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
 %% ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)
 %% ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
@@ -627,9 +628,11 @@ ccl_unit(Tokens, unit(Items), Rest) :-
 %% name and a brace follows as the attribute `__ccl_pack__(N)', which the layout's note takes (ccl_layout_scan/1) and the
 %% struct's marker `pack(N)' keeps: each member's alignment is its own or N, the lesser (ccl_member_align/4). `#pragma
 %% pack(1)' was dropped, a struct of a char and an int eight bytes where clang lays five
+ccl_pack_pass(Ts0, Ts) :- ccl_pack_start(C0, St0), ( C0 \== none ; St0 \== [] ), !, ccl_pack_walk(Ts0, C0, St0, Ts).   % a header's read from the cap at its #include (1.6.104, ccl_pack_start/2)
 ccl_pack_pass(Ts0, Ts) :- ( member(tok(K, V, _), Ts0), ( K == pragma ; K == pp, atom(V), sub_atom(V, _, _, _, pack) ), ! -> ccl_pack_walk(Ts0, none, [], Ts) ; Ts = Ts0 ).   % a raw read's own header keeps the directive, `tok(pp, Text, L)'
 ccl_pack_walk([], _, _, []).
 ccl_pack_walk([tok(pragma, pack(As), _)|Ts0], Cur, St, Ts) :- !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts).
+ccl_pack_walk([tok(pragma, pack_state(pk(C1, Ps)), _)|Ts0], _, _, Ts) :- !, findall(C, member(p(C, _, _), Ps), St1), ccl_pack_walk(Ts0, C1, St1, Ts).   % the cap that the program's own header left (1.6.104, the preprocessor's pp_pack_after/4)
 ccl_pack_walk([tok(pp, Text, L)|Ts0], Cur, St, [tok(pp, Text, L)|Ts]) :- ccl_pack_pp(Text, As), !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts).
 ccl_pack_walk([tok(kw, K, L)|Ts0], Cur, St, [tok(kw, K, L)|Ts]) :- integer(Cur), memberchk(K, [struct, union, class]), ccl_pack_defines(Ts0), !,
     ccl_pack_attr(Cur, L, As), append(As, Ts1, Ts), ccl_pack_walk(Ts0, Cur, St, Ts1).
@@ -644,6 +647,11 @@ ccl_pack_set(_, Cur, St, Cur, St).
 ccl_pack_defines([tok(p, '{', _)|_]) :- !.
 ccl_pack_defines([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, ['{', ':']), !.
 ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
+%% ... A PROGRAM'S OWN HEADER'S READ STARTS FROM THE CAP AT ITS #include (1.6.104): the top run kept it by the header's path
+%% ('$ccl_pack_incs', the preprocessor's pp_pack_before/2), and the header's structs take it -- `#pragma pack(push, 1)' before an
+%% #include left them uncapped. Such a read is neither served from a cache nor kept (ccl_include_read/2)
+ccl_pack_start(C, St) :- nb_current('$ccl_pack_incs', Is), Is \== [], nb_current('$ccl_file', F), memberchk(F-pk(C, Ps), Is), !, findall(X, member(p(X, _, _), Ps), St).
+ccl_pack_start(none, []).
 %% GCC'S `#pragma weak NAME' (1.6.84; GCC's manual, Weak Pragmas, which clang reads): each such token taken out before the read,
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a

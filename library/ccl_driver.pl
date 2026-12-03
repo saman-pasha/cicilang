@@ -167,9 +167,9 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   dr_catch(dr_ir(F, AST, IR), E2, (dr_report(F, E2), fail))
-            ->  dr_emit(F, IR, Options, Flags, Objs, Objs1)
-            ;   ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
+            (   nb_setval('$ir_warnings', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), fail))
+            ->  dr_ir_warnings(F), dr_emit(F, IR, Options, Flags, Objs, Objs1)
+            ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
     ;   Objs = Objs1 ).
 %% A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS (0.290): the include layer keeps
@@ -550,7 +550,7 @@ dr_ir(F, AST, IR) :- ccl_lang(cpp), dr_cxx_ir_on, dr_cxx_ir_file(F, AST, P), !,
 dr_ir(F, AST, IR) :-
     dr_ir_ready, dr_ir_sig(F, AST, Sig),
     (   dr_ir_cached(F, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
-    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), dr_ir_remember(F, Sig, IR) ).
+    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( nb_current('$ir_warnings', [_|_]) -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
 dr_ir_ready :- ccl_kb_ready, dynamic('$ccl_irmeta'/3).                % cheap; an unset global would throw
 dr_ir_pred(F, P) :- atom_concat('$ccl_ir:', F, P), dynamic(P/2).
 dr_ir_sig(F, AST, Sig) :-
@@ -1047,13 +1047,26 @@ dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
 %% integer type, `1st argument must be a scalar unsigned integer type (was 'int')', and a fixed form's of its parameter's,
 %% `incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int'' -- where the value was `expression
 %% is not an integer constant expression', as clang names the operand
-dr_syn_bit_fault(call(id(B), [A|Rest]), W) :- atom(B), ccl_bit_builtin(B, _), catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, ccl_unref(T0, T),
+dr_syn_bit_fault(call(id(B), [A|Rest]), W) :- atom(B), ccl_bit_builtin(B, _), ( catch(ccl_type_of(A, T0), _, fail), T0 \== unknown -> true ; A = id(GN), dr_syn_global_type(GN, T0) ), ccl_unref(T0, T),
     ( sub_atom(B, _, 1, 0, g) -> G = ir_bitg_operands(A, T, Rest) ; dr_bit_param(B, PT), G = ir_builtin_param(A, T, PT) ),
     forall(member(K, ['$ir_fn', '$ir_line']), ( nb_current(K, _) -> true ; nb_setval(K, 0) )),   % the place that the lowering's refusal names, which no lowering set
     catch(G, error(not_lowered(W0), _), true), nonvar(W0), !, W = W0.
 dr_bit_param(B, base([], [unsigned, long, long])) :- sub_atom(B, _, 2, 0, ll), !.
 dr_bit_param(B, base([], [unsigned, long])) :- sub_atom(B, _, 1, 0, l), !.
 dr_bit_param(_, base([], [unsigned, int])).
+%% ... A GLOBAL'S NAME AS THE OPERAND (1.6.104): the stopped read kept no scope, and `__builtin_popcount(p)' over `int *p;' was
+%% `expression is not an integer constant expression'; the global's type is its declaration's, the file's statement at file scope
+%% that declares the name, read again alone (its types the reader's own, a typedef of a header's left out), as clang names it,
+%% `incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int''
+dr_syn_global_type(G, T) :- atom(G), nb_current('$dr_syn_fault_file', F), atom(F),
+    catch(( read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _) ), _, fail), exclude(dr_lex_directive, Ts0, Ts),
+    dr_top_stmt(Ts, 0, [], St), memberchk(tok(id, G, _), St), \+ memberchk(tok(p, '{', _), St), append(St, [tok(p, ';', 0)], Item),
+    catch(phrase(ccl_external([], _, D), Item), _, fail), D = declaration(_, Sto, _, Vs), Sto \== typedef, member(var(G, T, _), Vs), !.
+dr_top_stmt([], _, Cur, St) :- Cur \== [], reverse(Cur, St).
+dr_top_stmt([tok(p, P, _)|Ts], 0, Cur, St) :- memberchk(P, [';', '}']), !, ( Cur \== [], reverse(Cur, St) ; dr_top_stmt(Ts, 0, [], St) ).
+dr_top_stmt([T|Ts], D0, Cur, St) :- dr_syn_depth(T, D0, D), dr_top_next(T, D0, D, Ts, Cur, St).
+dr_top_next(T, D0, D, Ts, _, St) :- ( D0 > 0 ; D > 0 ; T = tok(p, '}', _) ), !, ( D < 0 -> D1 = 0 ; D1 = D ), dr_top_stmt(Ts, D1, [], St).   % a brace's tokens, a body's or a record's, begin no statement of the walk's
+dr_top_next(T, _, D, Ts, Cur, St) :- dr_top_stmt(Ts, D, [T|Cur], St).
 %% ... the builtin whose group the tokens before the name leave open
 dr_syn_choose_around(Pre, Lc) :- append(_, [tok(id, '__builtin_choose_expr', Lc), tok(p, '(', _)|After], Pre), dr_syn_open_after(After, 1), !.
 dr_syn_open_after([], _).
@@ -1283,7 +1296,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
     ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_error(File, L, ['expression is not an integer constant expression']) ).   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
@@ -1384,7 +1397,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
-dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B)), where(_, line(L))) :- !, dr_int_conv_site(Site, A, B, Ps), ( K == function -> W = 'incompatible function pointer types ' ; W = 'incompatible pointer types ' ), dr_error(F, L, [W|Ps]).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4)
+dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B)), where(_, line(L))) :- !, dr_int_conv_site(Site, A, B, Ps), ( K == function -> W = 'incompatible function pointer types ', Fl = ' [-Wincompatible-function-pointer-types]' ; W = 'incompatible pointer types ', Fl = ' [-Wincompatible-pointer-types]' ), append([W|Ps], [Fl], Ps1), dr_error(F, L, Ps1).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4), with clang's flag of an error that a warning's group makes (1.6.104)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
 dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), ( H == remove_amp -> append(Ps0, ['; remove &'], Ps) ; Ps = Ps0 ), dr_error(F, L, Ps).   % C: a value of another type at a site, in clang's words (1.6.26)
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
@@ -1751,6 +1764,17 @@ dr_kind(K, K).
 %% the user's file's `#warning' lines, printed after its read in clang's shape (they count as no error)
 dr_pp_warnings :-
     (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_pp_warnings_(Ws1) ) ; true ).
+%% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
+%% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
+%% in the file of the one before it does not say again, as clang's do not; -w says none
+dr_ir_warnings(F) :-
+    (   nb_current('$ir_warnings', Ws), Ws \== [] -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_ir_warnings_(Ws1, F, none) )
+    ;   true ).
+dr_ir_warnings_([], _, _).
+dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warning(F, Last, What, L) :- dr_excess_words(What, M), ( F == Last -> true ; dr_included_from(F) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(' [-Wexcess-initializers]'), nl.
+dr_excess_words(excess_elements(K), M) :- atomic_list_concat(['excess elements in ', K, ' initializer'], M).
+dr_excess_words(string_too_long, 'initializer-string for char array is too long').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
 dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)

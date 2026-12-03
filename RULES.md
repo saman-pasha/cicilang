@@ -1533,16 +1533,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parameter does not take is the lowering's words of it (1.6.103, `dr_syn_bit_fault/2`, the lowering's
   `ir_bitg_operands/3` and `ir_builtin_param/3` asked): a `g` form's `1st argument must be a scalar unsigned integer
   type (was 'int')` and a fixed form's `incompatible pointer to integer conversion passing 'int *' to parameter of type
-  'unsigned int'`, where each was `expression is not an integer constant expression`; a named global's type is no
-  table's after the stopped read, and its value is that. A value that names a builtin is walked too, the builtin's own
-  name none that the value reads, so that `B = __builtin_popcount(g)` names g's line, a later line's too, and a value
-  whose names stand only in an offsetof, which the walk has no layout to fold, is a constant (`dr_syn_layout_only/2`;
-  the walk reads the preprocessed tokens, where `offsetof` is `__builtin_offsetof`); each was `syntax error: could not
-  read this item` until 1.6.99. An earlier enumeration's names are enumerators to the walk, read again from the file's
-  tokens (`dr_enum_names_note/1`, `dr_file_enumerator/1`): `A = Q +` with `g` on the next line, over an earlier `enum F
-  { Q = 1 };`, was said at Q's line until 1.6.99, the reader's table empty where the walk runs, and its test dead. A
-  name that stands in a `__builtin_choose_expr` whose group the tokens before it leave open is said at the builtin's
-  line, as clang says it (`dr_syn_choose_around/2`; 1.6.100: it was the name's line). C++'s,
+  'unsigned int'`, where each was `expression is not an integer constant expression`; a named global's type is its
+  declaration's, the file's statement at file scope that declares it read again alone (1.6.104, `dr_syn_global_type/2`,
+  `dr_top_stmt/4`), where the stopped read kept no scope and its value was that. A value that names a builtin is walked
+  too, the builtin's own name none that the value reads, so that `B = __builtin_popcount(g)` names g's line, a later
+  line's too, and a value whose names stand only in an offsetof, which the walk has no layout to fold, is a constant
+  (`dr_syn_layout_only/2`; the walk reads the preprocessed tokens, where `offsetof` is `__builtin_offsetof`); each was
+  `syntax error: could not read this item` until 1.6.99. An earlier enumeration's names are enumerators to the walk,
+  read again from the file's tokens (`dr_enum_names_note/1`, `dr_file_enumerator/1`): `A = Q +` with `g` on the next
+  line, over an earlier `enum F { Q = 1 };`, was said at Q's line until 1.6.99, the reader's table empty where the walk
+  runs, and its test dead. A name that stands in a `__builtin_choose_expr` whose group the tokens before it leave open
+  is said at the builtin's line, as clang says it (`dr_syn_choose_around/2`; 1.6.100: it was the name's line). C++'s,
   `enumerator_not_constant(N)`, is clang++'s `expression is not an integral constant expression` at the line of its
   value's first token, as clang++ names it (`dr_enum_value_line/4`), a macro's `)` between the name and its `=` too,
   `NM(B) = seed()` (`dr_enum_eq/2`, 1.6.99). Each was `syntax error: could not read this item` or `not lowered yet`.
@@ -2018,6 +2019,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Wignored-pragmas]`, and a push left at the run's end `unterminated '#pragma pack (push, ...)' at end of file
   [-Wpragma-pack]` at the push's line, each said at every build, as a `#warning` is, and none under `-w`; they said
   nothing. The structs' caps are the reader's pass's still. The driver gate's check of 1.6.103. (1.6.103)
+- ... AND ACROSS THE PROGRAM'S OWN HEADERS (1.6.104; `pp_pack_before/2`, `pp_pack_after/4`, `ccl_pack_start/2`,
+  `ccl_pack_header/1`): the cap and the stack at a header's `#include` in the top run are its read's start
+  (`'$pp_pack_incs'`, kept as `'$ccl_pack_incs'` by the header's path), and so are they for each own header that the run
+  runs inside a capped one, whose walk had begun with no cap: the structs of a header that `#pragma pack(push, 2)`
+  precedes were laid naturally, 8 bytes for `struct { char c; int i; }`, where clang lays 6. A cap or a stack that the
+  header leaves changed is a token after the `#include`, `tok(pragma, pack_state(pk(Cap, Pushes)), L)`, which the
+  includer's walk takes (`ccl_pack_walk/4`) -- a push in a header left the includer's structs uncapped, and a header's
+  pop of the includer's push left them capped -- with clang's warning `the current #pragma pack alignment value is
+  modified in the included file [-Wpragma-pack]` at the `#include`'s line. A header whose read starts from a cap, and
+  every own header whose run holds such an `#include`, is read again at each build, neither the process's cache nor the
+  store serving it, and the file's read that recorded the caps is not kept either: a read kept with no cap was served to
+  a unit that includes the header under one. `test/c/run/packheaders.c` over `packheaders1.h` to `packheaders4.h`,
+  `test/cpp/run/packheaderscpp.cpp`; the driver gate's checks of 1.6.104. (1.6.104)
 - GCC'S `#pragma weak NAME` AND `#pragma GCC poison` (1.6.84; GCC's manual, Weak Pragmas and Diagnostic Pragmas, which
   clang reads): `#pragma weak NAME` is a token of the preprocessor's (`tok(pragma, weak(N), L)`, which `-E` spells
   back), and so are `#pragma weak NAME = TARGET` (`weak(N, Tg)`, 1.6.88) and both as `_Pragma("weak ...")`
@@ -2929,6 +2943,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   BRACKETS IT IS `clang::`'S ALONE (1.6.33, reader 218; `ccl_clang_scope//0` in `ccl_skip_attr//0`):
   `[[unavailable("m")]]` and `[[gnu::unavailable]]`, which clang ignores (`unknown attribute ... ignored`), were each
   noted and a call refused; `[[_Clang::unavailable]]` is clang's too. (1.6.25, 1.6.26, 1.6.33)
+- ... A VIRTUAL CALL OF IT AND ITS MEMBER'S ADDRESS IN C++ (1.6.104; `cpp_unavailable_use/1` in `cpp_dispatch/6`,
+  `cpp_unavailable_address/1` in `cpp_member_address/3`): the function that a virtual call's static type chooses, by its
+  mangled name's declaration, and the one member function that `&S::g` names, are refused in clang's words and note, as
+  a call by name is -- through the table the lowering met no name, so `s.f()` over `S &s` built and called the
+  overrider, and `&S::g` built. A call of the overrider through the derived class and its address build.
+  `test/cpp/run/unavailkept.cpp`; the driver gate's check of 1.6.104. (1.6.104)
 - A FUNCTION MARKED WITH GCC'S `error("msg")` (1.6.29, reader 215; `ccl_error_attr_note/1`, `ir_error_attr_call/1`): the
   attribute, before the declarator or after it and spelled `__error__` too, is a note beside unavailable's, and the
   result takes the qualifier `error_attr(M)`; a call of the function is clang's `call to 'f' declared with 'error'
@@ -15839,6 +15859,12 @@ in the first topic (The ccllib gate).
   `wchar_t` `int`, `char16_t` `unsigned short`, `char32_t` `unsigned int`). C alone: C++'s conversions are the
   overloads'. The driver gate's eighteen bodies. AN INTEGER TYPE IN A MESSAGE IS CLANG'S SPELLING (`ck_int_spelling/2`):
   `unsigned` is `unsigned int`, `long int` `long`, in C and C++. (1.6.23)
+- ... WITH CLANG'S FLAG, AND A FUNCTION BY ITS TYPE (1.6.104; `dr_diag/3`, `ir_ptr_clash/4`'s site): each is an error of
+  a warning's group to clang, and its words end with the group, `[-Wincompatible-pointer-types]` and
+  `[-Wincompatible-function-pointer-types]`, which they lacked; a function's name for a pointer to another function's
+  type is named by the function's type, `'int (int)'`, at an initializer, an assignment, a call and a return, where it
+  was named by its pointer's, `'int (*)(int)'` -- a function's address, `&g`, is the pointer still. The driver gate's
+  checks of 1.6.23 and 1.6.104. (1.6.104)
 - A TYPE THAT A TYPEDEF NAMES HAS CLANG'S `(aka ...)` WHERE THE WORDS ARE CLANG'S (1.6.24; `ir_type_aka/2`, closed by the
   driver's `dr_aka_close/2`): a void value's, a const place's, an integer's and a pointer's conversions, a redefinition's
   -- the type as written and then, where its typedefs taken away spell it otherwise, as they leave it: `'I' (aka 'int')`,
@@ -16391,18 +16417,30 @@ in the first topic (The ccllib gate).
   or below zero (6.7.9/6; `ir_at_index/3`), a literal longer than its array -- in clang's words, which are a C program's
   warnings and a C++ program's errors: `excess elements in array initializer`, `... in struct initializer`, `... in
   union initializer`, `... in scalar initializer`, `array designator index (5) exceeds array bounds (2)`, `array
-  designator value '-1' is negative`, `initializer-string for char array is too long` (`dr_diag/3`). This compiler has
-  no warning channel, and the object it would write is not there. A local's elements were written past the array -- `int
-  a[2] = {1, 2, 3};` faulted, and so did a struct's array member and a compound literal --, a global's array counted its
-  bound down past zero and made zeros until the stack was gone (finding 33: two minutes and 1.3 GB for `static const
-  struct { const char *n; int v; } defs[2] = { {"a", 0}, {"b", 1}, {"c", 0} };`, refused `resource_error(stack)`), a
-  union's second item went over its first, a global union's was dropped, and a struct's member past its last was refused
-  by no name. A refusal at file scope is at its declaration's line (`$ir_gline`), one after a function's definition too:
-  `'$ir_fn'` is `file` at each file-scope declaration (0.310), where it kept the last function's name and `static int
-  t[1] = {1, 2};` after a function was refused at the function's line. An array of no bound that an earlier declaration
-  bounds is held to that bound (0.310, the C reader's topic of initializers). The driver gate holds nine forms in C,
-  each at its line, and two in C++; and three of 0.310 -- a table whose rows an `#include` puts in place, one whose
-  bound an earlier declaration gives, and one after a function's definition. Lowering 169, 173. (0.302, 0.310)
+  designator value '-1' is negative`, `initializer-string for char array is too long` (`dr_diag/3`). A local's elements
+  were written past the array -- `int a[2] = {1, 2, 3};` faulted, and so did a struct's array member and a compound
+  literal --, a global's array counted its bound down past zero and made zeros until the stack was gone (finding 33: two
+  minutes and 1.3 GB for `static const struct { const char *n; int v; } defs[2] = { {"a", 0}, {"b", 1}, {"c", 0} };`,
+  refused `resource_error(stack)`), a union's second item went over its first, a global union's was dropped, and a
+  struct's member past its last was refused by no name. A refusal at file scope is at its declaration's line
+  (`$ir_gline`), one after a function's definition too: `'$ir_fn'` is `file` at each file-scope declaration (0.310),
+  where it kept the last function's name and `static int t[1] = {1, 2};` after a function was refused at the function's
+  line. An array of no bound that an earlier declaration bounds is held to that bound (0.310, the C reader's topic of
+  initializers). The driver gate holds nine forms in C, each at its line, and two in C++; and three of 0.310 -- a table
+  whose rows an `#include` puts in place, one whose bound an earlier declaration gives, and one after a function's
+  definition. Lowering 169, 173. (0.302, 0.310)
+- ... AND IN C THEY ARE CLANG'S WARNINGS, `[-Wexcess-initializers]` (1.6.104; `ir_init_excess/1`, `ir_excess_warn/1`,
+  `ir_init_list/3`, `ir_gexcess_cut/3`, the driver's `dr_ir_warnings/1`): an excess element or member ends its list -- a
+  local's list is walked under a catch of the excess item (`ir_init_list/3`), and no later item is lowered, so a call
+  among them never runs, as clang's object has it --, a scalar's braces keep their first item, a literal the bound's
+  characters, a global's constant its items in the bound, and a global's list that a designator follows past its excess
+  item is cut there before the list is made positional (`int g[2] = {1, 2, 3, [0] = 9};` keeps g[0] 1), and a designated
+  item that its element's braces elide ends no such cut (`ir_gcut/6`: `int gc[2][3] = {[1] = 7, 8, 9};` keeps gc[1] 7,
+  8, 9). The words are noted at the object's line (`'$ir_warnings'`, the global's own header's file where it has one)
+  and said by the driver after the lowering, an own header's after the include that brought it, once for warnings of one
+  file; `-w` says none, and a unit whose lowering said one is not kept in the IR store, so that each build says it. A
+  designator out of the bound stays an error, and C++ refuses each in clang++'s words, as before.
+  `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104)
 - **A STRING LITERAL THAT INITIALIZES AN ARRAY FITS ITS BOUND** (0.302; C17 6.7.9/14, [dcl.init.string]/2;
   `ir_string_bound/3`, a local's `ir_init_string/3` and wide `ir_init/3`, a global's `ir_gconst/3`): its characters, and
   the terminator where there is room. C takes a literal that fills the bound with none, `char s[3] = "abc"`, and C++
@@ -19626,17 +19664,17 @@ Declarations topic of the C++ reader).
   `elemborrow.c`, over `tvector.pl`, sorts before `hdrinst.c`, over `<vector.pl>`, and a run fixture over `<vector.pl>`
   that sorts before `elemborrow.c` breaks the six over `tvector.pl` (1.1.2's `declorder.c` takes `<deque.pl>` so).
 
-- GCC'S ATTRIBUTES, WHAT 1.6.8 AND 1.6.103 LEAVE (the C reader's topic; a jump into a cleanup's scope is clang's words
-  since 1.6.25, the safe part's topic): A CLEANUP THAT FREES THROUGH ITS PARAMETER, `void free_str(char **p) { free(*p);
-  }`, is refused by the safe part, `a borrow consumed`, as the same defer written by hand is -- a callee consumes no
-  borrow, the safe part's own rule. An alias of a member function that is not static, of a template's instance or of a
-  class nested in a class goes on as written, and the lowering refuses it; and C++'s `unavailable` on a virtual function
-  and on a member whose address is taken, `&S::g`, builds, where clang refuses the use. (The other attributes that the
-  probes took, `p113/forms` s02 to s08, are done: `section`, `weak` and `alias` since 1.6.40, an alias of the Itanium
-  name of a C++ program's function, object or static since 1.6.58, an alias of nothing that the unit defines in clang's
-  words since 1.6.58, which `-fsyntax-only` asks not since 1.6.59; `error` in C since 1.6.29 and in C++ since 1.6.44, a
-  call in a branch that clang's code generation drops none since 1.6.39; `unavailable` since 1.6.25 and 1.6.26;
-  transparent unions since 1.6.83; GCC's mode and C++'s init_priority since 1.6.103.)
+- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103 AND 1.6.104 LEAVE (the C reader's topic; a jump into a cleanup's scope is
+  clang's words since 1.6.25, the safe part's topic): A CLEANUP THAT FREES THROUGH ITS PARAMETER, `void
+  free_str(char **p) { free(*p); }`, is refused by the safe part, `a borrow consumed`, as the same defer written by hand
+  is -- a callee consumes no borrow, the safe part's own rule. An alias of a member function that is not static, of a
+  template's instance or of a class nested in a class goes on as written, and the lowering refuses it. (The other
+  attributes that the probes took, `p113/forms` s02 to s08, are done: `section`, `weak` and `alias` since 1.6.40, an
+  alias of the Itanium name of a C++ program's function, object or static since 1.6.58, an alias of nothing that the
+  unit defines in clang's words since 1.6.58, which `-fsyntax-only` asks not since 1.6.59; `error` in C since 1.6.29 and
+  in C++ since 1.6.44, a call in a branch that clang's code generation drops none since 1.6.39; `unavailable` since
+  1.6.25 and 1.6.26; transparent unions since 1.6.83; GCC's mode and C++'s init_priority since 1.6.103; C++'s
+  `unavailable` on a virtual function and on a member whose address is taken since 1.6.104.)
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
@@ -19991,16 +20029,15 @@ Declarations topic of the C++ reader).
   refused at the member's line, where clang++ makes no instance ([temp.inst]/2: a pointer needs no complete type) and
   builds; an instance made only to be named is refused by its body's faults. (Found at 1.6.101.)
 - WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; narrowed at 1.6.91, 1.6.92, 1.6.98 and
-  1.6.100; the C reader's topic, the C++ reader's): in C an enumerator's bit builtin over a global's name, `popcount` of
-  `int *p`, is `expression is not an integer constant expression`, where clang names the operand: the walk after the
-  stopped read finds no type of the global (1.6.103 did a `g` form's operand and a fixed form's literal or cast
-  pointer). 1.6.91 did the lexical stops, a group's `)` before a value, `asm` under `-std=c17`, a literal before `=` in
-  a subscript, the coroutine's promise, the elided braces of a class's item, the builtin's operand as written and a C
-  global's initializer that names a const floating object; 1.6.92 did the reference members' lists and casts, the
-  records defined in a declaration, a static's bound of a bit count and an enumerator over a const floating object (the
-  driver's topic, the Exceptions topic, the Classes topic, the lowering's and the constant evaluation's); 1.6.98 did the
-  literal operator template called by its name and the words of a class's value for a scalar global; 1.6.100 a C++
-  array's items at their lines.
+  1.6.100; the C reader's topic, the C++ reader's): nothing that stays (1.6.103 did an enumerator's bit builtin over a
+  `g` form's operand and a fixed form's literal or cast pointer, and 1.6.104 over a global's name). 1.6.91 did the
+  lexical stops, a group's `)` before a value, `asm` under `-std=c17`, a literal before `=` in a subscript, the
+  coroutine's promise, the elided braces of a class's item, the builtin's operand as written and a C global's
+  initializer that names a const floating object; 1.6.92 did the reference members' lists and casts, the records defined
+  in a declaration, a static's bound of a bit count and an enumerator over a const floating object (the driver's topic,
+  the Exceptions topic, the Classes topic, the lowering's and the constant evaluation's); 1.6.98 did the literal
+  operator template called by its name and the words of a class's value for a scalar global; 1.6.100 a C++ array's items
+  at their lines.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` as before where the walk does not know the place -- a statement
   that a name of no known kind begins, a header's typedef or a macro's; in C++ a form of C++'s alone before the stop --
@@ -20017,25 +20054,35 @@ Declarations topic of the C++ reader).
   1.6.100 the braces after a type's name, of a later declarator and of a trailing result's body, a class's body after
   its bases, and a name in a `__builtin_choose_expr`; 1.6.101 a block's statement that a type's braces or a name and a
   literal begin.)
-- GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
-  read; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave the
-  includer's structs uncapped; and the warning of a cap that an included file changes, `the current #pragma pack
-  alignment value is modified in the included file`, is not said. (1.6.97 did the own header's `__INCLUDE_LEVEL__` and
-  `__BASE_FILE__`; 1.6.103 `pack(show)`'s warning and the stack's.)
+- GCC'S PRAGMAS, WHAT 1.6.82 AND 1.6.104 LEAVE (the Preprocessor's topic, the Object layout topic): a LIBRARY header
+  that `#include <...>` finds under a cap keeps its structs' layout, where clang caps them too (glibc's under
+  `pack(1)`), and a cap that a library header leaves changed is not its includer's; an own header included twice under
+  two caps, with no guard, is read from the first one's; and clang's note under the warning of a cap that an included
+  file changes, `previous '#pragma pack' directive that modifies alignment is here`, is not said. (1.6.84 did GCC's
+  poison; 1.6.97 the own header's `__INCLUDE_LEVEL__` and `__BASE_FILE__`; 1.6.103 `pack(show)`'s warning and the
+  stack's; 1.6.104 the cap across the program's own headers and its warning.)
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a digit
   separator in C17, `1'000`, is read as C23's, where clang warns of a character literal's missing `'` and stops at a
   `;`; a raw literal operator's text of an integer that a macro makes, or whose line spells its value two ways with its
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
-  broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s); and C's
-  `excess elements in array initializer` stays an error, where clang warns. (Probed again at 1.6.102: the separator
-  wants the native lexer to tell C17 from C23, and the excess elements' twelve refusals in the lowering would each drop
-  their items.)
+  broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
+  again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
+  warnings.)
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY (found at 1.6.104; the driver's topic, the lowering's): the
+  lowering's warnings are C's excess items alone, and the preprocessor's a `#warning` and `#pragma pack`'s; a pointer
+  initialized from one of fewer qualifiers (`discards qualifiers`, at a nested level too), a pointer compared with an
+  integer, a shift count past the width, a constant's overflow, a constant converted to a narrower type, an array's
+  constant index past its bound, a non-void function that may end with no return and a constant division by zero each
+  build with no word, as clang's do with its warning -- the last a program that traps at run time where clang's folds it
+  away. A warning has no column, and clang's `N warnings generated.` line is not said. A global's list whose items are
+  elided into its elements' braces, with a designator after its excess item, places the designator (`struct p g[2] = {1,
+  2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no elided list).
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
   record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
   braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;
   C++'s braces after `{` in an unsure list are an unsure list's, with no stop in them (the record of the stopped read;
-  1.6.100 and 1.6.101 took the others); and clang's warnings that this compiler makes errors stay errors: an
-  initializer-string for a char array too long, `char c[2] = "abc";`, besides C's excess elements.
+  1.6.100 and 1.6.101 took the others). (1.6.104 made an initializer-string too long for its array and C's excess
+  elements clang's warnings.)
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.

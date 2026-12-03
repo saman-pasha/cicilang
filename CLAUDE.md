@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.103 the versions are: the module 1.6.103 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 255 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 266 (`ccl_lowering_version/1`,
+At 1.6.104 the versions are: the module 1.6.104 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 256 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 267 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -701,7 +701,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             ownlv3b.h and ownlv3c.h, __INCLUDE_LEVEL__ through three of the program's own headers, each
                             read in a run of its own (1.6.101); gccmodes.c over gccmodes.h, GCC's mode in the file, in
                             its own header read preprocessed and in glibc's register_t, and gotoloops.c, loops that only
-                            a goto enters, whose bodies break or continue (1.6.103)
+                            a goto enters, whose bodies break or continue (1.6.103); packheaders.c over packheaders1.h,
+                            packheaders2.h, packheaders3.h and packheaders4.h, #pragma pack's cap across the program's
+                            own headers, and excessinits.c, an initializer's excess items, clang's warnings in C
+                            (1.6.104)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1119,7 +1122,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             spelling (1.6.100); cpubool.cpp, clang's CPU builtins a bool in C++, and ownlevelcpp.cpp
                             over ownlvcpp.h, ownlvcpp2.h and ownlvcpp3.h, __INCLUDE_LEVEL__ and __BASE_FILE__ through
                             three of the program's own headers in C++ (1.6.101); initpriority.cpp, GCC's init_priority
-                            over globals of three priorities and none (1.6.103)
+                            over globals of three priorities and none (1.6.103); packheaderscpp.cpp over
+                            ../../c/run/packheaders1.h and packheaders3.h, the pack caps across the program's own
+                            headers in C++, and unavailkept.cpp, the calls and addresses that the rules of an
+                            unavailable member keep (1.6.104)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
