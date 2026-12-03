@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.96 the versions are: the module 1.6.96 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 249 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 260 (`ccl_lowering_version/1`,
+At 1.6.97 the versions are: the module 1.6.97 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 250 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 261 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -691,7 +691,11 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             that clang folds (1.6.92); complitglobals.c, compound literals at file scope, each an object
                             of static storage (1.6.94); float128.c, GNU's __float128 and its Q literals, weakorphans.c
                             over weakorphans.h, weak aliases of names that the unit does not declare and the weak pragma
-                            in the program's own header, and cpubuiltins.c, clang's CPU builtins on x86-64 (1.6.96)
+                            in the program's own header, and cpubuiltins.c, clang's CPU builtins on x86-64 (1.6.96);
+                            handles.c, a handle's failure value (T)-1 tested as a null is, munmap a closer, and loops
+                            that a goto enters, intptrs.c, integers narrower than a pointer widened by their sign, and
+                            ownlevel.c over ownlevel.h and ownlevel2.h, __INCLUDE_LEVEL__ and __BASE_FILE__ in the
+                            program's own headers (1.6.97)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -753,7 +757,9 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             returned or read after its string's free, the library's storage freed, getcwd's and
                             realpath's new memory and popen's stream leaked, a directory and a handle closed twice or
                             read after the close, and igoto_leak.c, new memory that one road of a computed goto leaves
-                            (1.6.83)
+                            (1.6.83); mmap_leak.c and iconv_leak.c, a handle that the success road leaves open, and
+                            goto_loop_leak.c, a loop that a goto enters, its first pass's memory replaced in the next
+                            (1.6.97)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1098,7 +1104,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             that their initializers bind to an object (1.6.92); boundkept.cpp, the bounds that C++ takes
                             and records that hold pointers and a static member of their own type (1.6.95);
                             float128cpp.cpp, GNU's __float128 in C++, its overloads, its template's instance and its
-                            Itanium name (1.6.96)
+                            Itanium name (1.6.96); intptrscpp.cpp, C++'s casts of an integer narrower than a pointer,
+                            and bitnarrow.cpp, bit-fields whose width the target holds in braced lists (1.6.97)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

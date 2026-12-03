@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
+ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds
+%% ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
 %% ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
 %% ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
 %% ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
@@ -1708,7 +1709,7 @@ ccl_ctext_restore([K-V|Ss]) :- nb_setval(K, V), ccl_ctext_restore(Ss).
 %% is read again at its own lines, for the line that the error names; the names that it uses are no uses of the
 %% program's file, which a C text's functions may call in any order (1.1.2, ccl_use_quiet/1)
 ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
-    ccl_use_quiet(Q),
+    ccl_use_quiet(Q), ( nb_current('$ccl_in_ctext', C0) -> true ; C0 = no ), b_setval('$ccl_in_ctext', yes),   % a macro's C text, whose `_Bool' C++ takes (ccl_specs/10)
     ( catch(ccl_tokens(Cs, Ts0, R), _, fail) -> true ; R = Cs ),
     ( R == [] -> true ; ( ccl_line_of(Cs, R, TL0) -> true ; TL0 = 1 ), ccl_ctext_fail(['C text: the text does not lex (its line ', TL0, ')']) ),
     ccl_ctext_at(Ts0, L, Ts1), ccl_ctext_unread(Ts1, Stands, Ts),
@@ -1720,7 +1721,7 @@ ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
         (   Again == read, memberchk(_-unread(_), Stands)   % the text reads with its stand-ins: the argument does not
         ->  ccl_ctext_fail(['C text: an argument taken unread does not read where the text puts it, in ', KW])
         ;   ccl_ctext_fail(['C text: the text does not read as ', KW, ' (its line ', TL, ')']) ) ),
-    b_setval('$ccl_use_off', o(Q)).
+    b_setval('$ccl_use_off', o(Q)), b_setval('$ccl_in_ctext', C0).
 ccl_ctext_fail(Parts) :- atomic_list_concat(Parts, M), ccl_ctext_error(M).
 ccl_ctext_error(M) :- throw(error(ctext_error(M), _)).
 ccl_ctext_at([], _, []).
@@ -2423,7 +2424,7 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
     { ccl_run_notes_start(Scope) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
-    { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_lead_layout(Scope, Quals0, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
+    { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_lead_layout(Scope, Quals0, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
 %% clang's words. `unsigned _BitInt(0)' reached LLVM as `i0', which it refused, and one past 128 bits on arm64 was lowered
@@ -2439,6 +2440,9 @@ ccl_bitint_spec_check(_).
 %% clang's words, at the declaration (pp_predef/3 gives __FLOAT128__ and __SIZEOF_FLOAT128__ to the one target)
 ccl_float128_spec_check(S) :- memberchk('__float128', S), \+ ccl_float128_target, !, ccl_refuse(['__float128 is not supported on this target']).
 ccl_float128_spec_check(_).
+%% C23'S DECIMAL FLOATING TYPES IN C++ (1.6.97) are clang++'s `GNU decimal type extension not supported' in the program's own text
+ccl_decimal_spec_check(Sc, S) :- ccl_lang(cpp), ( memberchk('_Decimal32', S) ; memberchk('_Decimal64', S) ; memberchk('_Decimal128', S) ), nb_getval('$ccl_file', F), ccl_prog_file(F), !, ( Sc == block -> ccl_refuse(['expected expression']) ; ccl_refuse(['GNU decimal type extension not supported']) ).   % a block's: clang++ reads an expression there
+ccl_decimal_spec_check(_, _).
 ccl_float128_target :- catch(pp_arch(x86_64), _, fail), catch(pp_os(linux), _, fail), !.
 %% AN ATTRIBUTE AMONG THE DECLARATION SPECIFIERS IS EVERY DECLARATOR'S (0.203; GCC's manual, Attribute Syntax: it relates to the
 %% declaration as a whole, as clang reads it): its `aligned' joins the qualifiers, as `_Alignas' does, and a member's `packed'
@@ -2480,6 +2484,7 @@ ccl_atomic_spec(T, S0, [typeof(T)|S0]).                                         
 %% clauses one after another: 251,025 calls and 1.35 s of their own in a read of <thread>'s flattened text, 0.79 s with
 %% the look. The farthest line is noted where a clause's test of the token noted it (ccl_far/1).
 ccl_specs(_, _, St, Q0, S0, St, Q, S, T0, T0) :- ccl_specs_done(T0, S0), !, reverse(Q0, Q), reverse(S0, S).
+ccl_specs(_, _, _, _, _, _, _, _, [tok(kw, '_Bool', L)|_], _) :- ccl_lang(cpp), nb_getval('$ccl_file', F), ccl_prog_file(F), \+ nb_current('$ccl_in_ctext', yes), !, ccl_far(L), ccl_refuse(['unknown type name \'_Bool\'']).   % C's `_Bool' is no word of C++'s (1.6.97), as clang++ reads the program's text
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S, [tok(kw, K, L)|T1], T) :- ccl_spec_fast(K, How), !, ccl_far(L), ccl_specs_fast(How, K, Env, Sc, St0, Q0, S0, St, Q, S, T1, T).   % a storage word, a qualifier, a basic type: its action at once (0.188)
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> ccl_cpp, ccl_id(N), ccl_p('...'), ccl_p('['), !, ccl_expr(I), ccl_p(']'), ccl_specs(Env, Sc, St0, Q0, [pack_index(N, I)], St, Q, S).   % C++26's PACK INDEXING as a type, `Ts...[0]': the desugaring picks the element once the pack is bound
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> ccl_cpp, ccl_qname_ahead(auto), { G = genv }, ccl_qname(G, type, C0), { ccl_concept_name(C0, C, As) }, ccl_kw(auto), !, ccl_specs(Env, Sc, St0, [constrained(C, As)|Q0], [auto], St, Q, S).   % KEPT as a qualifier (0.93): the desugaring checks the deduced type against it   % C++20: a CONSTRAINED auto, `__integer_like auto f()', `std::integral auto x': the auto to deduce, its concept dropped (a template's name before `auto' is a concept)
@@ -5259,6 +5264,8 @@ ccl_primary_(id, own, _, [tok(id, own, L), tok(p, P, _)|_], _) :-
     ccl_far(L),
     ccl_refuse(['`own'' is the owner''s word and names no object: a parameter written `T *own'' is an own pointer with no name (write `T *own NAME'', ',
                 'or another name for a plain pointer)']).
+%% C'S `_Generic' IN C++ (1.6.97): clang++'s extension, read before the clause of a qualified name below, which took the word
+ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_pick(C, As, E) }.
 ccl_primary_(id, '__null', cast(ptr([], base([], [void])), long(0))) --> ccl_cpp, !, ccl_id('__null').   % C++'s NULL, which the compiler's <stddef.h> gives as `__null' as clang's does (1.6.68): a null pointer of a long zero, told from a written `(void *)0', which C++ takes for no null pointer constant (cpp_void_null/1)
 ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ) }, ( { atom(Q) } -> ccl_use_value(Q, L) ; [] ).   % a bare name's use is noted, as C's (1.6.70)
 ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ) }.
@@ -5268,7 +5275,6 @@ ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_qname(Env, expr, Q), !
 %% the specifiers canonical, `unsigned' being `unsigned int' -- replaces the whole form, else `default', so the
 %% check and the lowering never meet the node; a controlling expression the table cannot type keeps `generic/2',
 %% which the lowering refuses by name. `<stdbit.h>''s type-generic functions are written on it.
-ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_pick(C, As, E) }.
 %% EXPLICIT TYPES FOR A FUNCTION MACRO (0.261; CCLLIB.md's phase 0.2): in C, `max<double>(a, b)' is the macro max called
 %% with types([double]) first, then its arguments -- a name that the registry holds as a macro, `<' types or constants `>'
 %% (ccl_targs//2), then `('. C reads no `name < type', and a macro's name is no variable's, so it is never a comparison.

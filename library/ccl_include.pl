@@ -693,7 +693,7 @@ ccl_pp_own_parse(Path, unit(Is), Info) :-
     ( nb_current('$pp_inc_cfgs', C0) -> true ; C0 = [] ), ( nb_current('$pp_cfg_lib', L0) -> true ; L0 = none ),
     ccl_global('$ccl_instances', I0, []), ccl_global('$ccl_inst_making', M0, []), ccl_global('$ccl_hoist', H0, []),
     ( nb_current('$pp_own_read', O0) -> true ; O0 = no ), ( nb_current('$ccl_cfgs_of', F0) -> true ; F0 = none ),
-    (   catch(( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_top_run(Path, [], Tokens, _), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),   % ITS RUN UNDER THE CONFIGURATION AT ITS #include (0.298): the macros that its includer defined before it (pp_inc_user_macros/4)
+    (   catch(( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_outer_run(Path, ccl_pp_top_run(Path, [], Tokens, _)), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),   % ITS RUN UNDER THE CONFIGURATION AT ITS #include (0.298): the macros that its includer defined before it (pp_inc_user_macros/4)
                 ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text its run put in place (0.310)
                 nb_setval('$ccl_instances', I0), nb_setval('$ccl_inst_making', M0), nb_setval('$ccl_hoist', H0), nb_setval('$ccl_cfgs_of', Path),
                 ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) )), ccl_with_spliced(Sp, U0, unit(Is)) ), E, true)
@@ -1033,12 +1033,18 @@ ccl_parse_file(Path, unit(Is), Info) :-
     ccl_with_file(Path, ( ccl_unit(Tokens, unit(Is), Rest), ccl_rest_info(Rest, Info) )).
 ccl_rest_info([], whole) :- !.
 ccl_rest_info([tok(_, _, L)|_], stopped(L, near(F))) :- ccl_farthest(F).
+%% THE PROGRAM'S OWN HEADER'S RUN COUNTS FROM ITS INCLUDER (1.6.97): around the run of a header of the program's, not the file compiled,
+%% `$pp_own_outer' holds o(Base, Depth) -- the file compiled, `none' for the source file's name, and one more than the run that holds
+%% it -- which `__INCLUDE_LEVEL__' and `__BASE_FILE__' read (pp_own_outer/2); every other run sees none
+ccl_pp_outer_run(Path, G) :- ( nb_current('$pp_own_outer', X0) -> true ; X0 = none ),
+    ( ccl_own_header(Path), \+ nb_current('$ccl_src_file', Path) -> ( X0 = o(B0, D0) -> D1 is D0 + 1 ; B0 = none, D1 = 1 ), nb_setval('$pp_own_outer', o(B0, D1)) ; nb_setval('$pp_own_outer', none) ),
+    ( catch(G, E, ( nb_setval('$pp_own_outer', X0), throw(E) )) -> nb_setval('$pp_own_outer', X0) ; nb_setval('$pp_own_outer', X0), fail ).
 
 %% the file through the preprocessor (library(ccl_pp)): its directives run,
 %% its includes pulled in, its macros expanded -- one token stream, read by
 %% the same grammar; Files are every file it pulled, the includer first
 ccl_pp_parse(Path, unit(Is), Info, Files) :-
-    catch(ccl_pp_file(Path, Tokens, Files), pp_error(PL, PM), throw(error(pp_error(PM), here(Path, PL)))),   % a header's #embed of nothing
+    catch(ccl_pp_outer_run(Path, ccl_pp_file(Path, Tokens, Files)), pp_error(PL, PM), throw(error(pp_error(PM), here(Path, PL)))),   % a header's #embed of nothing
     ccl_flat_read(ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) ))),
     ( ccl_own_header(Path) -> findall(F, ( member(F, Files), F \== Path, ccl_own_header(F) ), Own) ; Own = [] ), ccl_with_spliced(Own, U0, unit(Is)).
 %% A FLATTENED READ (1.6.8): the text of each header that its run included stands under the read's own file -- glibc's

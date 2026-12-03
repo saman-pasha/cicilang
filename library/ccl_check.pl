@@ -759,6 +759,7 @@ ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).
 ck_null(ccast(_, _, E)) :- ck_null(E).
+ck_minus_one(cast(T, X)) :- ( X == neg(int(1)) ; X == int(-1) ; X == neg(long(1)) ), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer type's `(T)-1' (1.6.97, ck_null_test/3)
 %% C++ (M6): the check sees a reference as the pointer it is -- a parameter a
 %% borrow, a local bound to an lvalue a borrow of its address (an anchor, an
 %% array's element); one bound to a call's result is not followed (no state)
@@ -1952,6 +1953,13 @@ ck_merge_state(_, _, partial).
 
 %% ---- statements: ck_stmt(+S, +St0, -St), St dead when the path ends here --------------
 ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dead, StT), ( E == none -> StE = dead ; ck_stmt(E, dead, StE) ), ck_merge(StT, StE, St).   % a dead if's branch that holds a label (1.6.80), its condition never evaluated
+%% A LOOP WHOSE BODY HOLDS A LABEL IS WALKED IN DEAD CODE (1.6.97): `goto in; while (c) { in: n++; c--; }' was `not_checked', the
+%% body that only the goto reaches never walked, where clang builds it; the body is walked from the goto's edge, as a block's is
+%% (1.6.79), and the loop from where that pass ends, a for's step first and a do's condition with it. A body that breaks or
+%% continues, and a for that declares its variable, stay `not_checked'
+ck_stmt(while(L, C, S), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
+ck_stmt(do(L, S, C), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
+ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_loop_label(S), !, ck_stmt(S, dead, St1), ( Step == none -> St2 = St1 ; ck_expr(Step, St1, St2) ), ck_stmt(for(L, none, C, Step, S), St2, St).
 ck_stmt(S, dead, dead) :- S \= label(_, _, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
@@ -2038,6 +2046,7 @@ ck_stmt(S, _, _) :- functor(S, F, _), nb_getval('$ck_fn', Fn), nb_getval('$ck_li
 %% that only the goto reaches never walked; its label takes the goto's edge, as one at the function's own level does
 ck_block_label(block(Is)) :- is_list(Is), ck_sub_term(X, Is), nonvar(X), X = label(_, _, _), !.
 ck_holds_label(T) :- ck_sub_term(X, T), nonvar(X), X = label(_, _, _), !.
+ck_loop_label(S) :- ck_holds_label(S), \+ ( ck_sub_term(X, S), nonvar(X), ( X = break(_) ; X = continue(_) ) ).   % a loop's body of a label and no exit of its own (1.6.97)
 %% A JUMP OVER A CLEANUP'S OR A C++ DESTRUCTOR'S DEFER IS CLANG'S WORDS (1.6.25; C17 6.8.6.1 and GCC's cleanup, [stmt.dcl]/3):
 %% such a defer is marked where the frame keeps it, `'$jumpless'(Body)', and a forward goto past one, or a case label
 %% after one, is `cannot jump from this goto statement to its label' at the goto's line and `cannot jump from switch
@@ -2183,6 +2192,10 @@ ck_null_test(bin('==', E, N), E, null) :- ck_null(N), !.
 ck_null_test(bin('==', N, E), E, null) :- ck_null(N), !.
 ck_null_test(bin('!=', E, N), E, live) :- ck_null(N), !.
 ck_null_test(bin('!=', N, E), E, live) :- ck_null(N), !.
+ck_null_test(bin('==', E, N), E, null) :- ck_minus_one(N), !.   % A HANDLE'S FAILURE VALUE `(T)-1' (1.6.97): iconv_open's `(iconv_t)-1', mmap's MAP_FAILED,
+ck_null_test(bin('==', N, E), E, null) :- ck_minus_one(N), !.   % shmat's `(void *)-1' -- tested as a null is; `if (cd == (iconv_t)-1) return 1;' was
+ck_null_test(bin('!=', E, N), E, live) :- ck_minus_one(N), !.   % `plain pointer not consumed' at the return
+ck_null_test(bin('!=', N, E), E, live) :- ck_minus_one(N), !.
 ck_null_test(E, E, live) :- ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ; E = assign('=', _, _) ), !.
 %% THE NULL TEST OF AN ASSIGNMENT TESTS ITS LEFT OPERAND (1.6.34; C17 6.5.16/3: its value is the left operand's after
 %% the assignment): `if ((q = malloc(n)) == NULL) return 1;' was `plain pointer not consumed: 'q'' at the return
@@ -2297,7 +2310,7 @@ ck_plain_copy(St, P, How) :- atom(P), ( ck_state(St, P, S) -> ( memberchk(S, [nu
 %% an owner, of a loose pointer or of a borrow is not this one: each is a borrow of what it holds (ck_borrows_from/3),
 %% and a pointer that a free left `none' stays as it was
 ck_plain_value(_, id(N), null) :- atom(N), ccl_lang(c), ck_undeclared_name(N), !.   % A NAME THAT NOTHING DECLARES (1.6.85) holds no memory to the check: the lowering's `use of undeclared identifier' comes first, as clang's does -- `void *p = foo;' was `plain pointer not consumed: 'p''
-ck_plain_value(_, E, null) :- ccl_lang(c), ck_int_valued(E), \+ catch(ccl_const_eval(E, 0), _, fail), !.   % AN INTEGER FOR A POINTER (1.6.86) holds no memory to the check: the lowering's clang words, `incompatible integer to pointer conversion', come -- `char *s = 'a';' and `int *p = 5;' were `plain pointer not consumed'
+ck_plain_value(_, E, null) :- ck_int_valued(E), \+ catch(ccl_const_eval(E, 0), _, fail), !.   % AN INTEGER FOR A POINTER (1.6.86; in C++, through its cast, since 1.6.97) holds no memory to the check: the lowering's clang words, `incompatible integer to pointer conversion', come -- `char *s = 'a';' and `int *p = 5;' were `plain pointer not consumed'
 ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
@@ -3430,7 +3443,7 @@ ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 %% A C LIBRARY FUNCTION THAT CLOSES WHAT ITS FIRST ARGUMENT HOLDS FREES IT (C17 7.21.5.1; POSIX's closedir, pclose, dlclose,
 %% freelocale and iconv_close; 1.6.83): `fclose' alone did, and `DIR *d = opendir("."); ... closedir(d);' was `plain
 %% pointer not consumed: 'd'', as was each handle that dlopen, popen, newlocale and iconv_open answer and its closer took
-ck_lib_closer(F) :- memberchk(F, [fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent]).
+ck_lib_closer(F) :- memberchk(F, [fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent, munmap, shmdt]).   % munmap and shmdt (1.6.97)
 %% ---- THE DEFER RULE (0.237; the owner's decision, from 0.221's record) -----------------------------------------------
 %% In C++ an owner live where a call that may throw is made, outside every `try' of its function, is freed by a defer
 %% that the unwinding runs, or the program is refused, `owner_across_throw': the unwinding leaves the function through

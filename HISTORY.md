@@ -413,6 +413,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.94 | a namespace's and a linkage block's items asked as a file's item is, a literal for a parameter, a value after a list's `}`, C's `&(` as a group, a C enumerator that is no constant, a do's statement and a parameter list inside a parameter list at a lexical stop, a compound literal at file scope | expected function body after function declarator; expected parameter declarator; expected ';' after top level declarator; expected '}'; expression is not an integer constant expression; expected ';' after do/while statement -- seven driver checks of 40 forms and a run fixture against clang 23 and clang++ 23 (reader 247, lowering 258) |
 | 1.6.95 | C++: a member of its own record's type, a stack overflow before; an array of no constant bound at file scope and as a member, which built; a member of a namespace's incomplete class named with its scope | field has incomplete type 'M'; variable length array declaration not allowed at file scope; fields must have a constant size: 'variable length array in structure' extension will never be supported -- three driver checks of 26 forms and a run fixture against clang++ 23 (reader 248, lowering 259) |
 | 1.6.96 | GNU's __float128 and its Q suffix, which were no type and no literal; GCC's #pragma weak A = B of a name that the unit does not declare and in the program's own header, which were dropped; a __builtin_ name that clang does not know; clang's CPU builtins, which were undeclared | __float128 is not supported on this target; alias must point to a defined variable or function; use of unknown builtin; invalid cpu name for builtin; builtin is not supported on this target -- six driver checks and four run fixtures against clang 23 (reader 249, lowering 260) |
+| 1.6.97 | an integer narrower than a pointer, which was made one with no sign; loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer, which the safe part refused; an own header's include level and base file; a bit-field's braced narrowing; C's words in C++ | unknown type name '_Bool'; GNU decimal type extension not supported; expected expression -- four driver checks, five run fixtures and three refusals against clang 23 (reader 250, lowering 261) |
 
 ## M5 — the C++ mode
 
@@ -31216,3 +31217,65 @@ float128more.c -- a __float128 beside a long double in the usual arithmetic conv
 in globals' initializers, a complex __float128 global's parts --, and AR21 by its cpubool.c, after a fault that the
 copy's form showed, the CPU builtins typed int where clang types them bool, which 1.6.101 mends). Over the work tree
 after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.97 — an integer narrower than a pointer widened by its sign, loops that a goto enters, a handle's (T)-1, an own header's include level, a bit-field's narrowing, and C's words in C++
+
+**1.6.97: at the user's word "Do all not done and Next", the records `GNU'S LABELS AS VALUES, WHAT 1.6.79 LEAVES`, `THE
+C LIBRARY'S RESULTS, WHAT 1.6.83 LEAVES`, `GCC'S PRAGMAS, WHAT 1.6.82 LEAVES` and `NARROWING, WHAT 1.6.75 LEAVES`: 34
+probes beside clang 23 and clang++ 23 found 17 forms that differ -- and among them a silent wrong value, an `int` made a
+pointer with no sign. 15 of the 17 give clang's output now; two stay recorded. cocolog's master is 3.78.22 (8e5c335)
+still. Its chain is 1.6.98's, over a tree that holds 1.6.96 to 1.6.98.**
+
+1. AN INTEGER NARROWER THAN A POINTER IS WIDENED BY ITS SIGN BEFORE IT IS ONE (the lowering 261; `ir_convert/6`), in C
+   and C++: `inttoptr i32` zero-extends, so `(void *)-1` of an `int` was `0xffffffff` where clang has
+   `0xffffffffffffffff`, and iconv_open's failure was never equal to the program's own `(iconv_t)-1`. Found by the probe
+   of iconv's test below.
+2. A LOOP WHOSE BODY HOLDS A LABEL IS WALKED IN DEAD CODE (`ck_loop_label/1`): `goto in; while (c) { in: ... }`, a for's
+   and a do's, were `not_checked`; the body is walked from the goto's edge, then the loop. A body that breaks or
+   continues stays `not_checked`.
+3. A HANDLE'S FAILURE VALUE `(T)-1` IS TESTED AS A NULL IS (`ck_minus_one/1`): `if (cd == (iconv_t)-1) return 1;` and
+   mmap's `MAP_FAILED` were `plain pointer not consumed` at the return; and `munmap` and `shmdt` are closers.
+4. AN INTEGER FOR A POINTER HOLDS NO MEMORY IN C++ TOO (`ck_plain_value/3`): `(void *)static_cast<int>(E::minus)` in an
+   array of pointers was `no owner behind`.
+5. THE PROGRAM'S OWN HEADER'S `__INCLUDE_LEVEL__` AND `__BASE_FILE__` COUNT FROM ITS INCLUDER (the reader 250;
+   `ccl_pp_outer_run/2`, `pp_own_outer/2`): its run counted from 0 and named the header.
+6. C++: A BIT-FIELD WHOSE WIDTH THE TARGET HOLDS NARROWS NOT ([dcl.init.list]/7.4; `cpp_bitfield_width/2`): `signed char
+   c{b.x};` over `int x : 4` was refused.
+7. C++: C'S WORDS AS CLANG++ READS THEM: `_Generic` was `syntax error: could not read this item`, a clause of a
+   qualified name taking the word first; `_Bool` was taken, where clang++ says `unknown type name '_Bool'`; C23's
+   decimal types were taken, where clang++ says `GNU decimal type extension not supported`, and `expected expression` in
+   a block. A macro file's C text, read in the program's file, keeps `_Bool` (`ccl_ctext_read/5` marks its read): the
+   ccllib gate of 1.6.98's chain found `atomic.c` and `iostreams.c` refused as C++, whose type macros' C text holds
+   `_Bool`.
+
+FOUND BEFORE THE CHAIN. The first probe of iconv found the wrong value of 1 above; the driver check's first form found
+`_Bool` taken in C++, and the probe beside it `_Generic` and the decimal types (7 above); and a probe of the narrowing
+record found its parenthesized aggregate's braced list refused in clang++'s words already.
+
+THE FIXTURES. Four checks in the driver gate -- the integers made pointers in C and C++ against clang's values, the
+loops that a goto enters in C and C++ against clang's builds, the bit-fields' braced lists and C's words in C++ against
+clang++'s words -- and five run fixtures held to clang's and clang++'s outputs: `handles.c` and `intptrs.c`
+(`defined(__GLIBC__)`), `ownlevel.c` over `ownlevel.h` and `ownlevel2.h`, `intptrscpp.cpp`, `bitnarrow.cpp`; and three
+refusals of the safe part, `mmap_leak.c`, `iconv_leak.c` and `goto_loop_leak.c`.
+
+THE RECORD OF NOT DONE. `GNU'S LABELS AS VALUES` keeps a loop's body that breaks or continues; `THE C LIBRARY'S RESULTS,
+WHAT 1.6.83 AND 1.6.97 LEAVE` loses iconv's failure value; `GCC'S PRAGMAS` loses the own header's include level and base
+file; `NARROWING` loses the bit-field and the parenthesized aggregate's braced list, and keeps the pack's expansion in a
+braced mem-initializer, whose braces the reader does not mark.
+
+THE VERSIONS. The module 1.6.97, the reader 250 (the own header's include level, `_Generic`, `_Bool` and the decimal
+types in C++), the lowering 261 (the integer's sign, the safe part's loops, failure values and closers, the bit-field's
+narrowing).
+
+THE NETS. 1.6.98's chain over its tree wt78, which holds 1.6.96 to 1.6.98: the flow gate GREEN over wt76 (1396 s), over
+wt77 (593 s) and over wt78 (598 s), the reader GREEN (174, 3 s), the C++ gate GREEN (2122, 2026 s), the driver GREEN
+(314, 622 s), the compile gate GREEN (535, 53 s), the library read GREEN (24, 378 s), the ccllib gate GREEN (625, 1373
+s).
+
+THE BROKEN COPIES. 23 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's four checks, its five run fixtures and its three refusals: 21 caught in 1.6.98's chain and the control AS0
+missing nothing; AS13 and AS16 not caught (1.6.101 tells both apart by its run fixtures ownlevel3.c and ownlevelcpp.cpp,
+three own headers deep in C and in C++, after a fault that they showed -- a header that an own header includes counted
+its __INCLUDE_LEVEL__ from 1 -- which 1.6.101 mends; this step's fixture was C over two headers, which the flattened
+read answers). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of
+0.271).

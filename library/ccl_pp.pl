@@ -789,10 +789,15 @@ pp_builtin_obj('__FILE__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), ccl_at
 %% libc++ 23's `_LIBCPP_ASSERT' writes it where libc++ 22's wrote `__FILE__', and a hardened `<vector>' lost its class
 pp_builtin_obj('__FILE_NAME__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), atomic_list_concat(Ps, '/', F), last(Ps, B), ccl_atom_bytes(B, Cs).
 pp_builtin_obj('__COUNTER__', L, [tok(int, C, L)]) :- nb_getval('$pp_counter', C), C1 is C + 1, nb_setval('$pp_counter', C1).
-pp_builtin_obj('__INCLUDE_LEVEL__', L, [tok(int, D, L)]) :- nb_getval('$pp_stack', St), length(St, N), D is max(0, N - 1).   % clang's (1.6.82): the depth of the #include, 0 in the file compiled
-pp_builtin_obj('__BASE_FILE__', L, [tok(str, Cs, L)]) :- nb_getval('$pp_stack', St), last(St, B), atom(B), ccl_atom_bytes(B, Cs).   % ... and the file compiled, as it was named
+pp_builtin_obj('__INCLUDE_LEVEL__', L, [tok(int, D, L)]) :- nb_getval('$pp_stack', St), length(St, N), pp_own_outer(_, Off), D is max(0, N - 1) + Off.   % clang's (1.6.82): the depth of the #include, 0 in the file compiled
+pp_builtin_obj('__BASE_FILE__', L, [tok(str, Cs, L)]) :- nb_getval('$pp_stack', St), ( pp_own_outer(B, Off), Off > 0, atom(B) -> true ; last(St, B) ), atom(B), ccl_atom_bytes(B, Cs).   % ... and the file compiled, as it was named
 pp_builtin_obj('__DATE__', L, [tok(str, Cs, L)]) :- atom_codes('Jan  1 2026', Cs).
 pp_builtin_obj('__TIME__', L, [tok(str, Cs, L)]) :- atom_codes('00:00:00', Cs).
+%% THE PROGRAM'S OWN HEADER, READ IN A RUN OF ITS OWN (1.6.97; ccl_pp_own_parse/3 keeps o(Base, Depth) in `$pp_own_outer'): its
+%% `__INCLUDE_LEVEL__' counts from its includer's depth and its `__BASE_FILE__' is the file compiled, as clang has them -- the run
+%% counted from 0 and named the header, `0' and `./lv.h' where clang has `1' and `lv.c'
+pp_own_outer(B, Off) :- nb_current('$pp_own_outer', o(B0, Off)), !, ( B0 == none -> ( nb_current('$ccl_src_file', B) -> true ; B = none ) ; B = B0 ).
+pp_own_outer(none, 0).
 pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']).   % the questions clang answers in a text line too; `__has_include' is #if's alone
 %% `#line N "file"' (C 6.10.4) and GNU's `# N "file"': the PRESUMED line and file from the next line on, per file --
 %% what __LINE__ and __FILE__ answer (0.108); a diagnostic still names the physical place

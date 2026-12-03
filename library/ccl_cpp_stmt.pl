@@ -1344,6 +1344,7 @@ cpp_narrow_kind(RX, RT, _, type) :- ccl_is_float(RX), \+ ccl_is_float(RT), !.
 cpp_narrow_kind(RX, RT, _, type) :- ( RX = ptr(_, _) ; RX = arr(_, _) ; RX = memptr(_, _, _) ), cpp_bool_res(RT), !.
 cpp_narrow_kind(RX, RT, X, K) :- ccl_is_float(RX), ccl_is_float(RT), !, ccl_size_of(RX, SX), ccl_size_of(RT, ST), SX > ST, ( cpp_fp_const(X, F) -> \+ cpp_fp_fits(F, ST), format(atom(V), '~6e', [F]), K = const(V) ; K = nonconst ).
 cpp_narrow_kind(RX, RT, X, K) :- cpp_int_like(RX), ccl_is_float(RT), !, ( cpp_int_const(X, V) -> ccl_size_of(RT, ST), \+ cpp_int_exact_in_float(V, ST), K = const(V) ; K = nonconst ).
+cpp_narrow_kind(RX, RT, X, _) :- ccl_is_integer(RX), ccl_is_integer(RT), cpp_bitfield_width(X, W), cpp_bits_fit(RX, W, RT), !, fail.   % A BIT-FIELD WHOSE WIDTH THE TARGET HOLDS (1.6.97; [dcl.init.list]/7.4) narrows not
 cpp_narrow_kind(RX, RT, X, K) :- cpp_int_like(RX), ( ccl_is_integer(RT) ; cpp_bool_res(RT) ), \+ cpp_int_subset(RX, RT), !, ( cpp_int_const(X, V) -> \+ cpp_int_in(V, RT), K = const(V) ; K = nonconst ).
 cpp_narrow_term(type, XT0, T, narrow_type(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).   % the source's type as an rvalue's, its top-level qualifiers off: `double' for a `const double'
 cpp_narrow_term(nonconst, XT0, T, narrow_nonconst(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).
@@ -1352,6 +1353,11 @@ cpp_narrow_spell(T, ST) :- T = base([], [decltype(_)]), catch(cpp_written_words(
 cpp_narrow_spell(T, ST) :- ir_type_aka(T, ST).
 cpp_bool_res(R) :- R = base(_, S), is_list(S), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 cpp_int_like(R) :- ( ccl_is_integer(R) ; cpp_enum_type(R, _) ), !.
+%% ... a bit-field's width: a member named through an object or a pointer, whose declaration in its record gives a width that folds
+cpp_bitfield_width(X, W) :- ( X = member(O, F) -> catch(ccl_type_of(O, OT0), _, fail) ; X = arrow(P, F), catch(ccl_type_of(P, PT), _, fail), catch(ccl_resolve_type(PT, ptr(_, OT0)), _, fail) ),
+    atom(F), ccl_unref(OT0, OT), catch(ccl_members_of(OT, Ms), _, fail), memberchk(member(_, F, W0), Ms), W0 \== none, catch(ccl_const_eval(W0, W), _, fail), integer(W).
+%% ... and whether the target holds every value of an integer of that width and of the source's sign
+cpp_bits_fit(RX, W, RT) :- ccl_size_of(RX, SX), W < 8 * SX, ccl_size_of(RT, ST), N is 8 * ST, ( ir_signed(RX) -> ir_signed(RT), W =< N ; ir_signed(RT) -> W =< N - 1 ; W =< N ).
 cpp_int_const(X, V) :- catch(ccl_const_eval(X, V0), _, fail), integer(V0), V = V0.
 cpp_int_in(V, RT) :- cpp_bool_res(RT), !, ( V =:= 0 ; V =:= 1 ).
 cpp_int_in(V, RT) :- ccl_size_of(RT, ST), B is 8 * ST, ( B >= 64 -> ( ir_signed(RT) -> true ; V >= 0 ) ; ir_signed(RT) -> Lo is -(2 ** (B - 1)), Hi is 2 ** (B - 1) - 1, V >= Lo, V =< Hi ; Hi is 2 ** B - 1, V >= 0, V =< Hi ).   % a 64-bit type's bounds are cocolog's own, whose integers stop there

@@ -2035,7 +2035,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   libc++ 23's `_LIBCPP_ASSERT` writes it where libc++ 22's wrote `__FILE__`, and under the fast hardening mode
   `<vector>` lost its class, `template_without_body(vector)` (`hardening.cpp` over libc++ 23). `srcbuiltins.c`. Clang's
   `__INCLUDE_LEVEL__` is the depth of the `#include`, 0 in the file compiled, and `__BASE_FILE__` the file compiled as
-  it was named (1.6.82; `pp_builtin_obj/3`); each was `use of undeclared identifier`. `pragmapack.c`.
+  it was named (1.6.82; `pp_builtin_obj/3`); each was `use of undeclared identifier`. IN THE PROGRAM'S OWN HEADER, READ
+  IN A RUN OF ITS OWN, THEY COUNT FROM ITS INCLUDER (1.6.97; `ccl_pp_outer_run/2` around the header's run on both roads,
+  `ccl_pp_own_parse/3` and `ccl_pp_parse/4`, and `pp_own_outer/2`): the run counted from 0 and named the header, `0` and
+  `./lv.h` where clang has `1` and `lv.c`; a header that the own header includes is one deeper. `ownlevel.c` over
+  `ownlevel.h` and `ownlevel2.h`. `pragmapack.c`.
 - In the user's file `#error` throws `pp_error(L, Text)`, and `#warning` goes to `'$pp_warnings'`, printed by the
   driver after the read (`dr_pp_warnings`). In a header `#error` stops that file (`'$pp_errors'`, unread) and
   `#warning` is nothing. Why: a program's own `#error` compiled to `cicilang: ok`. (0.93)
@@ -2594,6 +2598,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   typedef's `aligned` and a place's alignment say where an object lies, not what it is, `ccl_layout_free/2`, 0.203),
   else `default` is taken. An expression that cannot be typed stays `generic/2`, which the lowering refuses. It is a
   primary, so `_Generic(...)(x)` calls the pick (<stdbit.h>). Reader `k90`. (0.93)
+- C++: C'S WORDS AS CLANG++ READS THEM (1.6.97; reader 250): `_Generic`, clang++'s extension, is read before the clause
+  of a qualified name, which took the word -- `return _Generic(1, int: 0, default: 3);` was `syntax error: could not
+  read this item`; C's `_Bool` is no word of C++'s, `unknown type name '_Bool'` in the program's own text, where it was
+  taken -- a macro file's C text, read in the program's file, keeps it (`ccl_ctext_read/5` marks its read,
+  `'$ccl_in_ctext'`); and C23's decimal floating types there are clang++'s `GNU decimal type extension not supported`,
+  and `expected expression` in a block (`ccl_decimal_spec_check/2`), where they were taken. A library header keeps its
+  reading. The driver gate's check of 1.6.97. (1.6.97)
 - GCC'S `__builtin_types_compatible_p(T1, T2)` IS READ IN C (0.258, reader 170; `ccl_postfix_p//3`,
   `ccl_types_compat/3`) as the integer constant 1 where the two types, their top-level qualifiers set aside, are
   compatible (C17 6.2.7), else 0, as GCC and clang give it: their canonical forms one (`ccl_type_canon/2`,
@@ -13791,6 +13802,12 @@ in the first topic (The ccllib gate).
   in: ... }` was `not_checked`; each branch is walked from the dead state, its condition never evaluated, and the label
   takes the goto's edge -- in C++ the jump past an initialization in it is refused by the scopes, as clang++ refuses it.
   `test/c/run/gnuforms.c`, `test/cpp/jumpinit_deadif.cpp`. (1.6.80)
+- ... AND A LOOP WHOSE BODY HOLDS A LABEL (1.6.97; `ck_stmt/3`'s dead `while`, `do` and `for`, `ck_loop_label/1`): `goto
+  in; while (c) { in: n++; c--; }` was `not_checked`, the body that only the goto reaches never walked, where clang
+  builds it; the body is walked from the goto's edge, as a block's is, and the loop from where that pass ends -- a for's
+  step first, a do's condition with the loop. A body that breaks or continues, and a for that declares its variable,
+  stay `not_checked`. `handles.c`, `goto_loop_leak.c` (the memory of a first pass replaced in the next, refused); the
+  driver gate's check of 1.6.97. (1.6.97)
 - `ck_consume/6` consumes by its `How`. `free` needs the own fields consumed first (`owner_leaked` names the field).
   `move` needs them live or null (`owner_unset`, `use_after_move`) and moves them along. Then the owner's borrows
   dangle (`ck_dangle/3`). (M3)
@@ -13811,6 +13828,12 @@ in the first topic (The ccllib gate).
   `ck_null_test/3`): `if ((q = malloc(n)) == NULL) return 1;`, `if (!(f = fopen(...))) return 1;` and `if ((r =
   malloc(n))) free(r);` were `plain pointer not consumed` at the return, the new memory of the null path not refined
   (`test/c/run/reallocs.c`). (M3, 0.290, 1.6.18, 1.6.34)
+- A HANDLE'S FAILURE VALUE `(T)-1` IS TESTED AS A NULL IS (1.6.97; `ck_null_test/3`, `ck_minus_one/1`): iconv_open's
+  `(iconv_t)-1`, mmap's `MAP_FAILED`, shmat's `(void *)-1` -- a cast of -1 to a pointer type --, `==` and `!=` either
+  way round: `if (cd == (iconv_t)-1) return 1;` was `plain pointer not consumed: 'cd'` at the return, the handle live on
+  the road where it is none. And `munmap` and `shmdt` are closers of their first argument (`ck_lib_closer/1`), as
+  `closedir` and `iconv_close` are. `handles.c`; `mmap_leak.c` and `iconv_leak.c`, a handle that the success road leaves
+  open, refused. (1.6.97)
 - A statement expression's last value is consumed when it is an owner. That is how `clone`'s copy leaves its block.
   (M3)
 
@@ -14995,6 +15018,12 @@ in the first topic (The ccllib gate).
   `inttoptr` of `[5 x i8]`); a class pointer to its base by the base's offset, null kept null by a `select`
   ([conv.ptr]/3; `nullbase.cpp`); a member-function pointer's `adj` grown by a base's offset; a complex value; the
   scalar rules. (0.61, 0.72, 0.84, 0.99, 0.108, 0.167)
+- AN INTEGER NARROWER THAN A POINTER IS WIDENED BY ITS SIGN BEFORE IT IS ONE (1.6.97; C17 6.3.2.3/5,
+  implementation-defined, and [expr.reinterpret.cast]/5 as clang does it; lowering 261; `ir_convert/6`): `sext` for a
+  signed type, `zext` for an unsigned one, to `i64`, then `inttoptr`. `inttoptr i32` zero-extends, so `(void *)-1` and
+  `(iconv_t)-1` of an `int` were `0xffffffff` where clang has `0xffffffffffffffff` -- a silent wrong value: iconv_open's
+  failure was never equal to the program's own `(iconv_t)-1`. In C and C++; a constant at file scope was right already
+  (`ir_gconst/3`). `intptrs.c`, `intptrscpp.cpp`; the driver gate's check of 1.6.97. (1.6.97)
 - The scalar rules first convert to `bool` or `_Bool` (`ir_to_bool/4`): `icmp ne`, `fcmp une`, or a member-function
   pointer's `ptr` against null, then `zext` to `i8`. `bool` and `char8_t` are `i8`. (0.32, 0.108)
 - **A RECORD WHERE ANOTHER TYPE IS NEEDED HAS NO CONVERSION, AND IS REFUSED BY NAME** (0.286; C17 6.5.16.1/1, 6.5.2.2/7,
@@ -15479,9 +15508,10 @@ in the first topic (The ccllib gate).
   declares -- `void *p = nullptr;` below C23, `int x = undeclared_thing + 1;` -- held no memory to the check, which
   refused it `plain pointer not consumed` or `untied` before the lowering's `use of undeclared identifier` could come;
   it is a null now, and clang's words come.
-- **AN INTEGER FOR A POINTER BEFORE THE SAFE PART** (1.6.86; `ck_int_valued/1` in `ck_plain_value/3`): in C a value of
-  an integer type -- a literal, a character constant, a cast to an integer type, a local -- holds no memory to the
-  check, so `char *s = 'a';`, `int *p = 5;` and `int *p = k;` reach the lowering's `incompatible integer to pointer
+- **AN INTEGER FOR A POINTER BEFORE THE SAFE PART** (1.6.86; `ck_int_valued/1` in `ck_plain_value/3`): in C, and since
+  1.6.97 in C++, where it comes only through a cast (`(void *)static_cast<int>(E::minus)` was `no owner behind`), a
+  value of an integer type -- a literal, a character constant, a cast to an integer type, a local -- holds no memory to
+  the check, so `char *s = 'a';`, `int *p = 5;` and `int *p = k;` reach the lowering's `incompatible integer to pointer
   conversion` in clang's words, where the check refused them `plain pointer not consumed`; a null pointer constant, `0`
   or C's `NULL`, `(void *)0`, which clang takes, is no such integer and the check follows it as before (mended after
   chain87's compile gate: twelve fixtures of the safe part, `loop_pass_leak.c` among them, changed their words). And A
@@ -15843,6 +15873,12 @@ in the first topic (The ccllib gate).
   `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter (`cpp_copies_/3`), a default member
   initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The program's C++ alone
   (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
+- C++: A BIT-FIELD WHOSE WIDTH THE TARGET HOLDS NARROWS NOT (1.6.97; [dcl.init.list]/7.4; `cpp_bitfield_width/2`,
+  `cpp_bits_fit/3` in `cpp_narrow_kind/4`): a source that is a bit-field, named through an object or a pointer, whose
+  width is less than its type's and whose every value the target holds -- a signed one of w bits in a signed target of w
+  bits or more, an unsigned one in an unsigned target of w bits or more or a signed one of w + 1 -- is no narrowing:
+  `signed char c{b.x};` over `int x : 4` was `non-constant-expression cannot be narrowed from type 'int' to 'signed
+  char'`, where clang++ takes it. `bitnarrow.cpp`; the driver gate's check of 1.6.97. (1.6.97)
 - ... IN A BRACED MEM-INITIALIZER AND A BRACED FUNCTIONAL CAST (1.6.79; [class.base.init]/7, [expr.type.conv]/2; the
   reader's `'$braced'(X)` and `'$narrow_checked'(T, X)`, `cpp_braced_args/3`): `S() : m{2.5} {}` over `int m`, and
   `int{d}`, built, the reader keeping each as its parenthesized form, in which narrowing is allowed. The reader marks
@@ -19428,9 +19464,10 @@ Declarations topic of the C++ reader).
   line, where clang++ says `no viable conversion from 'P' to 'int'` at the item's.
 - GNU'S LABELS AS VALUES, WHAT 1.6.79 LEAVES (the lowering's topic of a goto, the safe part's): a computed goto is
   refused wherever a defer, a drop or a destructor is pending at it, or at a label whose address the function takes,
-  where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches --
-  `goto in; while (c) { in: ... }` -- is not walked, `not_checked`, where clang builds it (a block's is walked since
-  1.6.79, an if's branch's since 1.6.80).
+  where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches is
+  walked since 1.6.97 (a block's since 1.6.79, an if's branch's since 1.6.80), but not where the body breaks or
+  continues or a for declares its variable, `goto in; while (c) { in: if (d) break; c--; }`, which is `not_checked`
+  where clang builds it.
 - A STATEMENT'S FAULTS, WHAT 1.6.76 LEAVES (the lowering's topic and the Classes topic): GNU's case range and the
   address of a label, found at 1.6.78 not read at all, are read since 1.6.79; a member's faults are said at its own line
   since 1.6.90.
@@ -19441,12 +19478,11 @@ Declarations topic of the C++ reader).
   caught (found at 1.6.80). (An override over a template-id's base is asked since 1.6.88.)
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): (A mem-initializer's braces and a basic type's functional cast are
   asked since 1.6.79, a type's name's and a decltype's since 1.6.80, a floating constant that names a program's variable
-  since 1.6.89.) A BIT-FIELD'S SOURCE, which [dcl.init.list]/7.4 takes where its width fits the target, is asked by its
-  declared type. A LIBRARY'S BODY is not asked. A braced list nested in a parenthesized aggregate's value, `Q q(3, {4.5,
-  5});` over an aggregate class, builds at C++20, where clang++ refuses its narrowing (found at 1.6.80; below C++20 it
-  is `no matching constructor` since 1.6.89). A pack's expansion in a braced mem-initializer of a scalar, `a{t...}` made
-  over one double, builds, where clang++ refuses its narrowing in the instance (found at 1.6.80; a reference member
-  bound to a temporary is refused since 1.6.89).
+  since 1.6.89.) A LIBRARY'S BODY is not asked. (A braced list nested in a parenthesized aggregate's value, `Q q(3,
+  {4.5, 5});`, is refused in clang++'s words at C++20, found so at 1.6.97; a bit-field's source is asked by its width
+  since 1.6.97.) A pack's expansion in a braced mem-initializer of a scalar, `a{t...}` made over one double, builds,
+  where clang++ refuses its narrowing in the instance (found at 1.6.80; a reference member bound to a temporary is
+  refused since 1.6.89).
 ### C++ language
 
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only
@@ -19767,10 +19803,9 @@ Declarations topic of the C++ reader).
   function's name stands on a later line than its result's type is asked at the type's line, where clang++ names the
   name's line.
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
-  read; in the program's own header, read raw, `__INCLUDE_LEVEL__` is 0 and `__BASE_FILE__` the header's own name, where
-  clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
-  `pop` in the includer leave the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the
-  cap.
+  read; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave the
+  includer's structs uncapped; `pack(show)` says nothing, where clang warns with the cap. (1.6.97 did the own header's
+  `__INCLUDE_LEVEL__` and `__BASE_FILE__`.)
 - GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 AND 1.6.96 LEAVE (the Preprocessor's, the C reader's and the Builtins
   topics): `#pragma weak A = B` in the program's own header, read raw, marks A weak and an alias of B, but the lowering
   takes the header's declaration as a declaration, `extern_weak`, where clang emits the alias, and so it takes GCC's
@@ -19940,15 +19975,15 @@ Declarations topic of the C++ reader).
   the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so
   is a decision of the language: refused as neither, the owner's. (A POINTER READ OUT OF A PLAIN SLOT of the program's
   global object, freed, is refused since 1.6.31; one through a pointer is not followed.)
-- THE C LIBRARY'S RESULTS, WHAT 1.6.83 LEAVES (the safe part's topic): `iconv_open`'s failure is `(iconv_t)-1`, no null,
-  so a test of it leaves the handle live on that road and a program that returns there is refused, `plain pointer not
-  consumed`; `dirname` and POSIX's `basename` answer the library's "." for a path with no slash, and GNU's `strerror_r`
-  the library's text, each taken as a borrow of the argument, so its return out of the argument's function is refused
-  where it may not dangle; the handles that `getaddrinfo`, `getifaddrs`, `scandir`, `glob` and `regcomp` give through an
-  out-parameter, and their closers `freeaddrinfo`, `freeifaddrs`, `globfree` and `regfree`, are not followed, as
-  getline's memory is not (the record above); a library function the tables do not name answers new memory still. In C++
-  the const of a typedef's name and of a class's const member are the program's code's alone (`cpp_type_const/1`,
-  `cpp_member_own_const_/3`), as 1.6.51's mutable member is: a library template's body keeps its old reading.
+- THE C LIBRARY'S RESULTS, WHAT 1.6.83 AND 1.6.97 LEAVE (the safe part's topic): `dirname` and POSIX's `basename` answer
+  the library's "." for a path with no slash, and GNU's `strerror_r` the library's text, each taken as a borrow of the
+  argument, so its return out of the argument's function is refused where it may not dangle; the handles that
+  `getaddrinfo`, `getifaddrs`, `scandir`, `glob` and `regcomp` give through an out-parameter, and their closers
+  `freeaddrinfo`, `freeifaddrs`, `globfree` and `regfree`, are not followed, as getline's memory is not (the record
+  above); a library function the tables do not name answers new memory still. In C++ the const of a typedef's name and
+  of a class's const member are the program's code's alone (`cpp_type_const/1`, `cpp_member_own_const_/3`), as 1.6.51's
+  mutable member is: a library template's body keeps its old reading. (1.6.97 did a handle's failure value `(T)-1`,
+  iconv_open's and mmap's, and munmap and shmdt.)
 - MEMORY THAT A LIBRARY FUNCTION WRITES THROUGH AN OUT-PARAMETER IS NOT FOLLOWED (probed at 0.299, as on 0.298):
   `getline(&line, &n, f)` gives new memory through the address of a plain local, which is an anchor
   (`ck_anchor_addrs/3`), and a program that never frees `line` is built. Until 0.299 a copy of such a pointer into a

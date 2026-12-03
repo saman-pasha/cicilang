@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(260).   % 260 (1.6.96): GNU's __float128, LLVM's fp128 (ir_base/2), and its `Q' literal (quad/1); clang's CPU builtins (ir_cpu_supports/3); a __builtin_ name that clang does not know, its words (unknown_builtin/1)
+ccl_lowering_version(261).   % 261 (1.6.97): an integer narrower than a pointer widened by its sign before it is one (ir_convert/6); the check's loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer; a bit-field's braced narrowing
+%% ccl_lowering_version(260).   % 260 (1.6.96): GNU's __float128, LLVM's fp128 (ir_base/2), and its `Q' literal (quad/1); clang's CPU builtins (ir_cpu_supports/3); a __builtin_ name that clang does not know, its words (unknown_builtin/1)
 %% ccl_lowering_version(259).   % 259 (1.6.95): a C++ member of its own record's type (cpp_self_members/1), C++'s array of no constant bound at file scope (ck_decl_fault/3)
 %% ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
 %% ccl_lowering_version(257).   % 257 (1.6.92): a reference member's list or cast (cpp_ref_member_lists/3), a record defined in a declaration asked for its members (cpp_decl_record_members/2), an unknown member type at its line (cpp_unknown_member_line/3), a bit count that folds in a bound (ck_runtime_term/2)
@@ -1994,6 +1995,7 @@ ir_convert(V, From, FL, To, TL, V1) :-
     ;   ir_fp_ll(TL) -> ( ir_signed(From) -> Op = sitofp ; Op = uitofp ), ir_op1(Op, FL, V, TL, V1)
     ;   ( FL == ptr ; ir_isfn(From) ), TL == ptr -> V1 = V
     ;   FL == ptr -> ir_op1(ptrtoint, FL, V, TL, V1)
+    ;   TL == ptr, ir_bits(FL, FB), FB < 64 -> ( ir_signed(From) -> Op = sext ; Op = zext ), ir_op1(Op, FL, V, i64, V0), ir_op1(inttoptr, i64, V0, TL, V1)   % widened by its sign first, as clang widens it (1.6.97)
     ;   TL == ptr -> ir_op1(inttoptr, FL, V, TL, V1)
     ;   ir_bits(FL, FB), ir_bits(TL, TB), FB > TB -> ir_op1(trunc, FL, V, TL, V1)
     ;   ir_signed(From) -> ir_op1(sext, FL, V, TL, V1)
