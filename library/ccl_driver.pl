@@ -167,7 +167,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), fail))
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), dr_late_warnings(F), fail))
             ->  dr_ir_warnings(F), dr_emit(F, IR, Options, Flags, Objs, Objs1)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -1350,6 +1350,7 @@ dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_erro
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
 dr_diag(F, not_lowered(deleted_call(K, N, Why)), where(_, line(L))) :- !, dr_deleted_text(K, N, T0),   % A CALL OF A DELETED FUNCTION (0.257), in clang's words, its reason after
     ( Why == none -> T = T0 ; atomic_list_concat([T0, ': ', Why], T) ), dr_error(F, L, [T]).
+dr_diag(F, not_lowered(not_constant_init), where(_, line(L))) :- !, dr_error(F, L, ['initializer element is not a compile-time constant']).   % C's static object (1.6.105, ir_gconst/3)
 dr_diag(F, not_lowered(no_conversion(From, To)), where(_, line(L))) :- !, dr_error(F, L, ['no conversion from ''', From, ''' to ''', To, '''']).   % A RECORD WHERE ANOTHER TYPE IS NEEDED (0.286, ir_no_conversion/2): the program's error, no form that is not done
 dr_diag(F, not_lowered(jump_bypass(goto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this goto statement to its label']).   % a jump over a cleanup's or a destructor's scope (1.6.25)
 dr_diag(F, not_lowered(jump_bypass(switch)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from switch statement to this case label']).
@@ -1768,13 +1769,65 @@ dr_pp_warnings :-
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
 dr_ir_warnings(F) :-
-    (   nb_current('$ir_warnings', Ws), Ws \== [] -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_ir_warnings_(Ws1, F, none) )
+    (   nb_current('$ck_return_warns', [_|_]) -> nb_getval('$ck_return_warns', Rs), nb_setval('$ck_return_warns', []), findall(W, member(_-W, Rs), RWs0), reverse(RWs0, RWs),   % a body's end that no lowering of its function said (1.6.105): after the rest
+        ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(RWs, RWs1), append(RWs1, Ws0, Ws2), nb_setval('$ir_warnings', Ws2)
+    ;   true ),
+    (   nb_current('$ir_warnings', Ws), Ws \== [] -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_ir_warnings_(Ws1, F, none) )
     ;   true ).
+dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
+dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
+dr_ptr_warn_tail(discards, ' discards qualifiers', ' [-Wincompatible-pointer-types-discards-qualifiers]').
+dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ir_warnings_([], _, _).
+dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
+    dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
-dr_ir_warning(F, Last, What, L) :- dr_excess_words(What, M), ( F == Last -> true ; dr_included_from(F) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(' [-Wexcess-initializers]'), nl.
-dr_excess_words(excess_elements(K), M) :- atomic_list_concat(['excess elements in ', K, ' initializer'], M).
-dr_excess_words(string_too_long, 'initializer-string for char array is too long').
+%% the line of the `}' that closes the body begun at or after line L0 of F: the file's tokens from that line, the braces counted
+dr_close_line(F, L0, L) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, dr_close_from(Rest, 1, L).
+dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1, L).
+dr_close_from([tok(p, '}', L1)|Ts], D, L) :- !, ( D =:= 1 -> L = L1 ; D1 is D - 1, dr_close_from(Ts, D1, L) ).
+dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
+dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
+    ( F == Last -> true ; dr_included_from(F) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(Fl), nl, dr_warn_note(What, F, L).
+dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl.
+dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl.
+dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(Nm, DL)) ; W = index_before(_, note(Nm, DL)) ), !, write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl.
+dr_warn_note(_, _, _).
+%% the warnings of a declaration that an error refused, said after the error (ir_late_warns/1)
+dr_late_warnings(F) :- ( nb_current('$ir_late_warns', [_|_]), \+ nb_current('$dr_no_warnings', yes) -> nb_getval('$ir_late_warns', Ws), nb_setval('$ir_late_warns', []), reverse(Ws, Ws1), dr_ir_warnings_(Ws1, F, F) ; true ).
+%% THE LOWERING'S WARNINGS IN THE ORDER OF THE TEXT (1.6.105): the lowering takes an own header's definitions first, a unit of
+%% their own (ir_header_defs/2), and clang says a header's words where its #include stands. Each warning of a header is placed
+%% by the line of the main file's #include that brought it, each of the main file by its line between such lines; the order
+%% within a place is the lowering's (ir_warn_order/2)
+dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, P), P \== F, dr_top_include_line(P, IL) ), ILs0), sort(ILs0, ILs),
+    (   ILs == [] -> Ws1 = Ws
+    ;   findall(k(B, I)-W, ( nth1(I, Ws, W), dr_warn_key(W, F, ILs, B) ), KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
+dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
+    (   P \== F -> ( dr_top_include_line(P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
+    ;   W = w(_, _, L), findall(I, ( member(I, ILs), I < L ), Is), length(Is, C), B is 2 * C + 1 ).
+dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
+dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
+dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
+dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
+dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
+dr_warn_words(ptr_int_cmp(equality, A, B), M, ' [-Wpointer-integer-compare]') :- !, atomic_list_concat(['comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).   % C's pointer and integer compared (1.6.105, ir_cmp_warn/5)
+dr_warn_words(ptr_int_cmp(ordered, A, B), M, '') :- !, atomic_list_concat(['ordered comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).
+dr_warn_words(const_conv(A, B, V, V1, _), M, ' [-Wconstant-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes value from ', V, ' to ', V1], M).   % C's integer constant that its target does not hold (1.6.105, ir_const_conv_warn/3)
+dr_warn_words(index_past(N, S, _), M, ' [-Warray-bounds]') :- !, atomic_list_concat(['array index ', N, ' is past the end of the array (that has type \'', S, '\')'], M).   % C's constant index outside its array (1.6.105, ir_index_warn/2)
+dr_warn_words(index_before(N, _), M, ' [-Warray-bounds]') :- !, atomic_list_concat(['array index ', N, ' is before the beginning of the array'], M).
+dr_warn_words(return_type(none), 'non-void function does not return a value', ' [-Wreturn-type]') :- !.   % C's body end that a path reaches (1.6.105)
+dr_warn_words(return_type(some), 'non-void function does not return a value in all control paths', ' [-Wreturn-type]') :- !.
+dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
+dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
+dr_warn_words(comma_left, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
+dr_warn_words(overflow(G, S), M, ' [-Winteger-overflow]') :- !, atomic_list_concat(['overflow in expression; result is ', G, ' with type \'', S, '\''], M).   % C's constant overflow and signed shift (1.6.105, ir_arith_warn/5)
+dr_warn_words(shift_result(H, B, S, W), M, ' [-Wshift-overflow]') :- !, atomic_list_concat(['signed shift result (', H, ') requires ', B, ' bits to represent, but \'', S, '\' only has ', W, ' bits'], M).
+dr_warn_words(shift_neg_value, 'shifting a negative signed value is undefined', ' [-Wshift-negative-value]') :- !.
+dr_warn_words(shift_overflow, 'shift count >= width of type', ' [-Wshift-count-overflow]') :- !.   % C's shift and division (1.6.105, ir_arith_warn/4)
+dr_warn_words(shift_negative, 'shift count is negative', ' [-Wshift-count-negative]') :- !.
+dr_warn_words(div_zero(K), M, ' [-Wdivision-by-zero]') :- !, atomic_list_concat([K, ' by zero is undefined'], M).
+dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
+dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, dr_int_conv_site(Site, A, B, Ps), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
 dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)

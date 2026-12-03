@@ -421,6 +421,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.102 | struct q::A::B, not lowered; a qualified name through an inline namespace and a nested union, refused; a nested class's faults in a namespace, a scoped static's and an enumerator's access, built; a member of a nested class's type, refused; a template's nested class's members, not linked; access as not lowered; -w unknown; #warning lost over the store; an own header's weak alias, a segmentation fault, and GCC's alias, not linked | built; no struct named 'C' in 'q::A'; 'x' is a private member of 'A'; [-W#warnings]; the alias -- five driver checks and a changed one against clang 23 (reader 254, lowering 265) |
 | 1.6.103 | GCC's mode refused or dropped; a weak alias's ambiguous value, built; init_priority dropped; -isystem, -iquote, -idirafter unknown; an earlier build's -I kept in the store; a header's poison lost; a poisoned directive, built; a goto-entered loop that breaks, not_checked; an enumerator's builtin operand and pack(show), not clang's | a type of the mode's size; '<overloaded function type>'; ordered; searched as clang's; this build's alone, keyed; attempt to use a poisoned identifier; checked; clang's words -- eleven driver checks and four fixtures against clang 23 (reader 255, lowering 266) |
 | 1.6.104 | a header's structs uncapped at a capped #include, and a cap that a header leaves not its includer's, no warning; C's excess items and a long literal errors; a global's designator after its excess item placed; incompatible pointers with no flag, a function by its pointer's type; a C++ virtual call and a member address of an unavailable function, built; an enumerator's builtin over a global, no words of the operand | the cap of the #include and the cap left, clang's warning; clang's warnings, the items dropped; cut; clang's flags and type; refused; clang's words -- ten driver checks and four fixtures against clang 23 (reader 256, lowering 267) |
+| 1.6.105 | C's default warnings -- a pointer's qualifiers and sign, a pointer and an integer compared, shifts, overflow, a division by zero, a constant's conversion, an index out of the bound, a body's end, a value thrown away -- built with no word; a qualified cast of 0 a null pointer constant; a static object's initializer that is no constant refused by name | clang's warnings and notes, in clang's order, none in code no path reaches; no null pointer constant; clang's error at its line -- eleven driver checks and one fixture against clang 23 (lowering 268) |
 
 ## M5 — the C++ mode
 
@@ -31879,3 +31880,103 @@ read begun with no stack, which only a pop of the second of two pushes tells apa
 item, which no form had. BZ37, the cut of a global's designated item that its element's braces elide, is caught by check
 4's form of it. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of
 0.271).
+
+## 1.6.105 — C's warnings as clang's: a pointer's qualifiers and sign, a pointer compared with an integer, shifts, a constant's overflow and conversion, an index out of the bound, a body's end, a value thrown away, their order and code that no path reaches; and a static object's initializer that is no constant
+
+**1.6.105: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.104, probed over the tree and clang 23, and what the probes found beside it: twelve faults are mended -- eight
+kinds of clang's default warnings that built with no word, a null pointer constant that was not C17's, the order that
+clang says the warnings in, the code where it says none, and an error that was a refusal by name -- and the record loses
+what it named. cocolog's master is 3.78.22 (8e5c335) still. Its chain is its own, over a tree that holds 1.6.96 to
+1.6.105. Before its driver gate ran, the gate that 1.6.112 ran over its own tree found 1.6.23's check of incompatible
+pointers RED since this step: it wanted `builds` of four forms that clang only warns of, which this step says now in
+clang's words (`-Wpointer-sign` and the discarded qualifiers, the same as clang 23's); its wants are those four warnings
+in the trees of 1.6.105 to 1.6.112 (`mendipc.py`).**
+
+1. C: A POINTER OF FEWER QUALIFIERS OR OF ANOTHER SIGN (`ir_ptr_warn/4`, `ir_ptr_warn_kind/4`): at an initializer, an
+   assignment, an argument and a return, `discards qualifiers [-Wincompatible-pointer-types-discards-qualifiers]`,
+   `discards qualifiers in nested pointer types`, `converts between pointers to integer types with different sign
+   [-Wpointer-sign]` and its words of the plain char; the source by its typedef's name, a string literal by its array's
+   type, `'char[4]'`. Each built with no word.
+2. C: A NULL POINTER CONSTANT IS C17'S (`ir_null_ptr_const/1`): `(const char *)0` and `(const void *)0` are none, and
+   clang warns of the qualifiers that they drop; any constant 0 of a pointer type was taken for one.
+3. C: A POINTER COMPARED WITH AN INTEGER (`ir_cmp_warn/5`): `comparison between pointer and integer ('int *' and 'long')
+   [-Wpointer-integer-compare]`, the ordered one's words with no flag, and a null character constant's
+   `[-Wpointer-compare]`.
+4. C: A SHIFT (`ir_arith_warn/5`): a count past the width and a negative count, a negative left operand, a signed result
+   wider than its type (`signed shift result (0x100000000) requires 34 bits to represent`), a compound shift, a global's
+   initializer, and an operand through a typedef's cast, `-(lg)1 << 3`, which no rule asked.
+5. C: A CONSTANT'S OVERFLOW AND A DIVISION BY ZERO (`ir_arith_warn_kind/6`, `ir_neg_warn/2`): `overflow in expression;
+   result is -2'147'483'648 with type 'int' [-Winteger-overflow]`, the value in clang 23's groups of three digits, a
+   negation's too; `division by zero is undefined` and `remainder by zero is undefined [-Wdivision-by-zero]`.
+6. C: A CONSTANT THAT ITS TARGET DOES NOT HOLD (`ir_const_conv/4`): `implicit conversion from 'int' to 'unsigned char'
+   changes value from 300 to 44 [-Wconstant-conversion]` at each site and at file scope, the target named with no
+   qualifier and by its typedef, `'u8' (aka 'unsigned char')` -- the driver closes a warning's `(aka ...)`
+   (`dr_aka_close/2`), which it left open.
+7. C: A CONSTANT INDEX OUT OF THE BOUND (`ir_index_warn/2`, `ir_index_note/4`): `array index 3 is past the end of the
+   array (that has type 'int[2]') [-Warray-bounds]` and `before the beginning`, with clang's note `array 'a' declared
+   here` at the line where the array's declaration begins, a row's too; none for the address one past the end, nor for a
+   struct's trailing array.
+8. C: A NON-VOID FUNCTION WHOSE END A PATH REACHES (`ck_return_type_warn/3`, `ck_return_type_inferred/4`): `non-void
+   function does not return a value [-Wreturn-type]`, and `... in all control paths` where a path returns, at the body's
+   closing brace; also where the safe part's path ends at a call of a function whose body returns never, which clang
+   knows not (`ck_cl_ends/1`, `ck_cl_scan/3`: a switch's statements by the paths that reach them).
+9. C: A VALUE THROWN AWAY (`ir_unused_warn/1`, `ir_comma_warn/1`, `ir_cmp_note/3`): `equality comparison result unused
+   [-Wunused-comparison]` with clang's note `use '=' to turn this equality comparison into an assignment` where the left
+   operand is an lvalue (`'|='` for `!=`), `expression result unused [-Wunused-value]`, and a comma's left operand
+   wherever the comma stands, in an argument and a macro's argument too, where only a statement's comma said it.
+10. THE ORDER OF THE WARNINGS (`ir_warn_order/2`, `dr_warn_by_place/3`): in a function, those that clang's parse says at
+    once, then those that it holds to the body's end, then the body's end -- the check's word came first of all; an own
+    header's at its `#include`, where the lowering takes a header's definitions first.
+11. CODE THAT NO PATH REACHES (`ir_warn/1`, `ir_stmts/1`, `ir_dead_when/3`, `ir_reached_label/1`): no held warning after
+    a return, a jump or a declared call that does not return up to a label that a path reaches, in a branch that a
+    constant drops, in `while (0)`, nor in the operand that `0 &&`, `1 ||` and a constant conditional do not take; and
+    none in GCC's cleanup's call, which the attribute makes (`'$ir_quiet'`).
+12. C: A STATIC OBJECT'S INITIALIZER THAT IS NO CONSTANT (`ir_gconst/3`, `ir_gnot_constant/1`, `ir_late_warns/1`): a
+    variable's value, a call of the program's function, a division or a remainder by zero, of a global and of a static
+    local, is clang's `initializer element is not a compile-time constant` at its line, the declaration's warnings and
+    the function's held ones said after it, as clang says them; it was `not lowered yet: global_init(...)` at no line. A
+    static local's initializer is warned of as a global's.
+
+FOUND BEFORE THE CHAIN. The record's forms gave 1 and 3 to 9, a comparison of every C run fixture's warnings with clang
+23's (288 fixtures) gave the rest of 9 (`c23pp.c`'s comma in a macro's argument), the rest of 6 (`fileconst.c`'s const
+target), the typedef's cast of 4 (`int128.c`), the inferred call of 8 (`noreturnbody.c`) and 11's cleanup (`cleanup.c`,
+which clang 18 refuses and clang 23 builds with no word), and 1.6.104's fault of a designated item elided into its
+element's braces, which that step's entry names. The probes of the order and of clang's notes gave 10, 11 and 7's note,
+a probe of string literals and of casts of 0 gave 2 and the rest of 1, and the probes' record of a global's `8 / 0` gave
+12. A test of a `findall/3` over a disjunction gave the held warning twice; it is one choice now. The probes found what
+    stays: `-Wparentheses` and `-Wformat`, `-Wliteral-conversion`, a bit-field's truncation, a 64-bit constant's
+    overflow, a comparison in parentheses, the notes of a passed argument's parameter, of a member's array and of a
+    macro's expansion, C++'s warnings, and clang's column and count line.
+
+THE CHECKS. Eleven checks of the driver gate, each form's warnings, notes and exit against clang 23's: the pointers
+(four forms); the shifts, the overflow and the divisions (two); the conversions (one); the indexes and their notes
+(one); the bodies' ends (three); the values thrown away (two); the order, an own header among it (two); the code that no
+path reaches and a cleanup's call (one); the qualified targets and the typedefs' shifts (two); `-w` and the IR store;
+and the static objects' initializers (four). One fixture: `warnkept.c`, the values of programs that clang builds with
+its warnings.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses what 1.6.105 did and names what stays.
+
+THE VERSIONS. The module 1.6.105. The reader 256; the lowering 268 (C's warnings, the check's among them, which a kept
+IR would serve with no word -- a unit whose build says one is not kept, as at 1.6.104 --, and a static object's
+initializer that is no constant).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (1072 s, no finding that `test/flow.expect`
+does not hold); its first run found the step's helpers between two clauses of `ir_lval_/4`, which a move of the helpers,
+unchanged, after its last clause mended. The comparison of every C run fixture's warnings with clang 23's, 288 fixtures
+under `-fsyntax-only` at their levels: 288 the same. The net, 59 run fixtures -- 44 C of warnings, initializers,
+cleanups, bodies that do not return, constants, dead code and statements, and 15 C++ of the same forms, the step's
+fixture among them -- built over it with no cache and held to their `.expect`: 56 right, and three (`trapscpp.cpp`,
+`noreturncpp.cpp`, `noreturnthrow.cpp`) whose children's `libc++abi: terminating` on the standard error the net reads
+beside the output, as it does over 1.6.104's tree; their output is their `.expect`. Its chain over its tree wt85: the
+flow gate GREEN (1024 s), the reader GREEN (174, 5 s), the C++ gate GREEN (2128, 2418 s), the driver GREEN (363, 782 s),
+the compile gate GREEN (544, 49 s), the library read GREEN (24, 463 s), the ccllib gate GREEN (625, 1366 s).
+
+THE BROKEN COPIES. 65 copies of the work copy, the control and 64 with one of the step's rules undone or broken, run
+against the step's eleven checks: 64 caught, and the control missing nothing. The first run left three: BY9, a pointer
+compared with an integer as a value, where every form compared it in a condition; BY24, a constant's conversion from a
+typedef's source, which no form had; and BY33, a row's index, `m[1][5]`, whose note no form asked. A form of each holds
+it now; the form of BY24 found that clang names such a source by its typedef, which the step does since, and BY64, that
+rule undone, is caught by it. The control, the three and BY64 ran again over the final tree. Over the work tree after
+the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

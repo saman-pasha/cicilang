@@ -16441,6 +16441,55 @@ in the first topic (The ccllib gate).
   file; `-w` says none, and a unit whose lowering said one is not kept in the IR store, so that each build says it. A
   designator out of the bound stays an error, and C++ refuses each in clang++'s words, as before.
   `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104)
+- C'S DEFAULT WARNINGS ARE CLANG'S: POINTERS (1.6.105; the lowering's `ir_warn/1` into `'$ir_warnings'`, said by the
+  driver's `dr_ir_warnings/1`; `ir_ptr_warn/4`, `ir_ptr_warn_kind/4`, `ir_null_ptr_const/1`, `ir_cmp_warn/5`): a pointer
+  of fewer qualifiers at an initializer, an assignment, an argument and a return is `discards qualifiers
+  [-Wincompatible-pointer-types-discards-qualifiers]`, at a nested level `discards qualifiers in nested pointer types`,
+  and one of another sign `converts between pointers to integer types with different sign [-Wpointer-sign]`, the plain
+  char's in its own words; the source is named by its typedef's name and a string literal by its array's type,
+  `'char[4]'`. A null pointer constant is C17 6.3.2.3/3's, an integer constant expression of 0 or one cast to `void *`
+  with no qualifier, so `(const char *)0` warns. A pointer compared with an integer is `comparison between pointer and
+  integer ('int *' and 'long') [-Wpointer-integer-compare]`, the ordered one's words with no flag, and a null character
+  constant `[-Wpointer-compare]`. Each built with no word. `test/c/run/warnkept.c`; the driver gate's checks of 1.6.105.
+  (1.6.105)
+- ... SHIFTS, OVERFLOW, DIVISION, CONVERSIONS AND BOUNDS (1.6.105; `ir_arith_warn/5`, `ir_neg_warn/2`,
+  `ir_const_conv/4`, `ir_index_warn/2`): a shift count past the width or negative, a negative left operand, a signed
+  result wider than its type (`signed shift result (0x100000000) requires 34 bits to represent, but 'int' only has 32
+  bits [-Wshift-overflow]`), a constant's overflow in clang 23's groups of three digits, a negation's too, a division
+  and a remainder by zero -- each over the operands' types resolved, a typedef's cast among them, in a compound
+  assignment and in a global's and a static local's initializer (`ir_ginit_warns/1`); a constant that its target does
+  not hold, `implicit conversion from 'int' to 'unsigned char' changes value from 300 to 44 [-Wconstant-conversion]`, at
+  each site, the target named with no qualifier and by its typedef, `'u8' (aka 'unsigned char')`, whose aka the driver
+  closes (`dr_aka_close/2`); a constant index past the bound or before it, `array index 3 is past the end of the array
+  (that has type 'int[2]') [-Warray-bounds]`, with clang's note `array 'a' declared here` at the line where the
+  declaration of the array begins (`'$ir_ldecl'`, `'$ir_gdecl'`), a row's too, and none for the address one past the end
+  nor for a struct's trailing array. (1.6.105)
+- ... A BODY'S END AND A VALUE THROWN AWAY (1.6.105; the check's `ck_return_type_warn/3` and `ck_return_type_inferred/4`
+  into `'$ck_return_warns'`, `ir_unused_warn/1`, `ir_comma_warn/1`, `ir_cmp_note/3`): a non-void function whose end a
+  path reaches is `non-void function does not return a value [-Wreturn-type]`, `... in all control paths` where a path
+  returns, at the body's closing brace (`dr_close_line/3`), `main` none -- also where the safe part's path ends at a
+  call of a function whose body returns never, which clang knows not, the end found by clang's rules (`ck_cl_ends/1`; a
+  switch's statements by the paths that reach them, `ck_cl_scan/3`); a comparison thrown away is `equality comparison
+  result unused [-Wunused-comparison]` with clang's note `use '=' to turn this equality comparison into an assignment`
+  where its left operand is an lvalue (`'|='` for `!=`), a value of no effect `expression result unused
+  [-Wunused-value]`, and a comma's left operand `left operand of comma operator has no effect` wherever the comma
+  stands, each said after its operands' own words. (1.6.105)
+- ... IN CLANG'S ORDER AND WHERE A PATH REACHES THEM (1.6.105; `ir_warn_order/2`, `dr_warn_by_place/3`, `ir_warn/1`,
+  `ir_stmts/1`, `ir_dead_when/3`, `ir_reached_label/1`): a function's warnings that clang's parse says at once -- an
+  excess item, a pointer's, a comparison's, an overflow, a signed shift's result, a conversion that changes the sign
+  alone -- come first, then those that clang holds to the body's end (Sema's DiagRuntimeBehavior), then the body's end;
+  an own header's at its `#include` in the main file, though the lowering takes a header's definitions first. The held
+  ones are not said in code that no path reaches: after a return, a jump or a call of a function declared not to return
+  (`ir_ends/1`), up to a label that a goto at or before its line names or whose address the function takes, in a branch
+  that a constant drops, in `while (0)` and a for whose condition is 0, and in the operand that `0 &&`, `1 ||` and a
+  constant conditional do not take; and no warning is said in GCC's cleanup's call (`'$ir_quiet'`), whose argument is
+  the attribute's. (1.6.105)
+- C: A STATIC OBJECT'S INITIALIZER THAT IS NO CONSTANT IS CLANG'S ERROR (1.6.105; C17 6.7.9/4; `ir_gconst/3`,
+  `ir_gnot_constant/1`, `ir_late_warns/1`, the driver's `dr_late_warnings/1`): a variable's value, a call of the
+  program's function, a division or a remainder by zero, in a global's or a static local's initializer, is `initializer
+  element is not a compile-time constant` at the declaration's line, the declaration's own warnings and the function's
+  held ones said after it, as clang says them; it was `not lowered yet: global_init(...)` at no line. Another form that
+  the lowering takes not is refused by name still. (1.6.105)
 - **A STRING LITERAL THAT INITIALIZES AN ARRAY FITS ITS BOUND** (0.302; C17 6.7.9/14, [dcl.init.string]/2;
   `ir_string_bound/3`, a local's `ir_init_string/3` and wide `ir_init/3`, a global's `ir_gconst/3`): its characters, and
   the terminator where there is room. C takes a literal that fills the bound with none, `char s[3] = "abc"`, and C++
@@ -20068,15 +20117,19 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY (found at 1.6.104; the driver's topic, the lowering's): the
-  lowering's warnings are C's excess items alone, and the preprocessor's a `#warning` and `#pragma pack`'s; a pointer
-  initialized from one of fewer qualifiers (`discards qualifiers`, at a nested level too), a pointer compared with an
-  integer, a shift count past the width, a constant's overflow, a constant converted to a narrower type, an array's
-  constant index past its bound, a non-void function that may end with no return and a constant division by zero each
-  build with no word, as clang's do with its warning -- the last a program that traps at run time where clang's folds it
-  away. A warning has no column, and clang's `N warnings generated.` line is not said. A global's list whose items are
-  elided into its elements' braces, with a designator after its excess item, places the designator (`struct p g[2] = {1,
-  2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no elided list).
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.105 LEAVES (found at 1.6.104; the driver's topic, the
+  lowering's): `-Wparentheses` (an assignment as a condition, `&&` within `||`), whose groups the read keeps not, and
+  `-Wformat`; `-Wliteral-conversion` (`int x = 3.5;`) and a bit-field's truncation (`-Wbitfield-constant-conversion`); a
+  64-bit constant's overflow, the host's integers being inexact past 2^52; a comparison in parentheses, `(x == 1);`,
+  which takes the comparison's words where clang says `expression result unused`, and `x && (g(), 1);`, of which clang
+  says it; clang's notes `passing argument to parameter 'p' here`, `array 'arr' declared here` of a member's array and
+  `expanded from macro`; C++'s warnings, none of which is said; a label that only a later goto names, taken for no
+  path's though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the warnings
+  that clang says after an error, the build ending at its first. A global's list whose items are elided into its
+  elements' braces, with a designator after its excess item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5,
+  [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no elided list). (1.6.105 did the pointers'
+  qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and conversion, the bounds, a body's
+  end, a constant division by zero and the values thrown away.)
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
   record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
   braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;

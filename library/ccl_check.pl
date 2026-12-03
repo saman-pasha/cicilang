@@ -139,8 +139,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units) :- ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units) :- ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_units(Units).   % on the table the caller built
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
 ck_units([]).
@@ -236,6 +236,7 @@ ck_library_fn(Name) :- ( ccl_lang(cpp) -> cpp_library_function(Name) ; catch('$i
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
+    nb_setval('$ck_live_return', no),                                    % a return that a path reaches, for C's warning of a body's end (1.6.105)
     ck_lib_calls(Body0, Body),                                           % C: a library builtin is its function (1.6.47), below
     ck_ref_params(Params0, Params),                                      % C++: a reference parameter is a borrow, as a pointer is
     nb_setval('$ck_fn', Name), nb_setval('$ck_reallocs', []), nb_setval('$ck_static_copies', []), nb_setval('$ck_ret', Ret), nb_setval('$ck_line', L), nb_setval('$ck_loops', []), nb_setval('$ck_trys', []), nb_setval('$ck_ties', []), nb_setval('$ck_statics', []), nb_setval('$ck_arrays', []),
@@ -259,10 +260,52 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_param_dtors(Params, Body, Body1),
     ( ck_declared_noreturn(Name, Ret) -> NR = yes, ck_noreturn_no_return(Name, Body1) ; NR = no ),
     ck_walk_body(Body1, St0, St1),
-    (   St1 == dead -> true
+    (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end)
-    ;   St1 = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1, function_end) ),
+    ;   ck_return_type_warn(Name, Ret, L), St1 = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1, function_end) ),
     ccl_scope_pop.
+%% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
+%% walk): `non-void function does not return a value [-Wreturn-type]' where no path returns, `... in all control paths' where
+%% one does -- `main' none, its end returning 0 -- said at the body's closing brace, which the driver finds from the function's
+%% line in its file (dr_close_line/3); it built with no word
+ck_return_type_warn(Name, Ret, L) :- ccl_lang(c), Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
+    ( nb_current('$ck_live_return', yes) -> K = some ; K = none ),
+    ( nb_current('$ck_return_warns', Ws) -> true ; Ws = [] ), nb_setval('$ck_return_warns', [Name-w(return_type(K, Name, L), none, L)|Ws]).   % said at the function's end of the lowering's words (ir_warn_order/2)
+ck_return_type_warn(_, _, _).
+%% ... AND WHERE THE SAFE PART'S PATH ENDS AT A CALL OF A FUNCTION WHOSE BODY RETURNS NEVER (1.6.105, '$ck_noreturn_fns'): clang knows
+%% no such function but a declared one, walks on to the body's end and warns. The end is clang's where the body ends by such a
+%% call by the safe part's rules and not by clang's (ck_cl_ends/1: a return, a call that does not return -- a declared one alone
+%% for clang --, an `if' whose two branches end so, a loop that never ends, a block one of whose statements ends so, a switch
+%% with a `default' and no break out of it whose last statement ends so), and no label is in the body.
+%% `static int first(int x) { ... die(9); }' built with no word
+ck_return_type_inferred(Name, Ret, L, B) :- ccl_lang(c), nb_current('$ck_noreturn_fns', [_|_]), \+ ( ck_sub_term(T, B), compound(T), T = label(_, _, _) ), catch(ck_cl_ends(B), _, fail),
+    nb_getval('$ck_noreturn_fns', Fs), nb_setval('$ck_noreturn_fns', []), ( catch(ck_cl_ends(B), _, fail) -> E = yes ; E = no ), nb_setval('$ck_noreturn_fns', Fs), E == no, !,
+    ck_return_type_warn(Name, Ret, L).
+ck_return_type_inferred(_, _, _, _).
+ck_cl_ends(return(_)) :- !.
+ck_cl_ends(return(_, _)) :- !.
+ck_cl_ends(expr(_, E)) :- !, ck_noreturn_call(E).
+ck_cl_ends(block(Is)) :- !, ck_cl_ends_list(Is).
+ck_cl_ends(if(_, _, T, E)) :- !, ck_cl_ends(T), ck_cl_ends(E).
+ck_cl_ends(case(_, _, S)) :- !, ck_cl_ends(S).
+ck_cl_ends(default(_, S)) :- !, ck_cl_ends(S).
+ck_cl_ends(switch(_, _, block(Is))) :- !, ck_cl_default(Is), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
+ck_cl_ends(S) :- ( S = while(_, _, _) ; S = do(_, _, _) ; S = for(_, _, _, _, _) ), ck_never(S).
+ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), \+ ck_free_jump(S, continue), ck_cl_ends_list(Ss) ).
+%% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
+%% break that a path reaches leaves the switch (brk); the end is `no' where no path falls past the last
+ck_cl_scan([], L, L).
+ck_cl_scan([I|Is], L0, L) :- ck_cl_unlabel(I, S, L0, L1), ( L1 == yes, ck_cl_brk(S) -> L = brk ; ( L1 == yes, \+ ck_cl_ends(S) -> L2 = yes ; L2 = no ), ck_cl_scan(Is, L2, L) ).
+ck_cl_unlabel(case(_, _, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
+ck_cl_unlabel(default(_, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
+ck_cl_unlabel(S, S, L, L).
+ck_cl_brk(break(_)) :- !.
+ck_cl_brk(block(Is)) :- !, ck_cl_brk_list(Is).
+ck_cl_brk(if(_, _, T, E)) :- !, ( ck_cl_brk(T) -> true ; ck_cl_brk(E) ).
+ck_cl_brk(S) :- ck_free_jump(S, break).
+ck_cl_brk_list([S|Ss]) :- ( ck_cl_brk(S) -> true ; \+ ck_cl_ends(S), ck_cl_brk_list(Ss) ).
+ck_cl_default(default(_, _)) :- !.
+ck_cl_default(T) :- compound(T), \+ T = switch(_, _, _), T =.. [_|As], member(A, As), ck_cl_default(A), !.
 %% THE FUNCTION'S FORM, BEFORE THE WALK (1.6.76), in clang's words at the first by its line (a stable sort keeps a line's
 %% order): a name that one block declares twice, or that the body's own block declares again beside a parameter of the
 %% name -- `redefinition of 'a'' (C17 6.7/3, [basic.scope.block]/2; C++'s for-statement's declaration beside its body's
@@ -2016,6 +2059,7 @@ ck_stmt(for(L, Init, C, Step, S), St0, St) :- !, ck_line(L), ck_sj_loop(for(L, n
     ( C == none -> St3 = St2 ; ck_cond_expr(C, St2, St3) ),
     ck_loop_ends(C, Ends), ck_loop_with_step(S, Step, C, Ends, St3, St4),
     ck_scope_end(St4, St), ck_bpath_pop, ccl_scope_pop.
+ck_stmt(R, St0, _) :- ( R = return(_) ; R = return(_, _) ), St0 \== dead, nb_setval('$ck_live_return', yes), fail.   % a return that a path reaches (1.6.105, ck_return_type_warn/3)
 ck_stmt(return(L), St0, dead) :- !, ck_line(L), ck_exit_all(St0, return).
 %% a coroutine's skeleton (0.108): co_return leaves every scope as a return does; the promise, the frame and the
 %% suspensions are the lowering's, their expressions read as any
