@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds
+ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
+%% ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds
 %% ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
 %% ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
 %% ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
@@ -643,7 +644,8 @@ ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
-ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws).
+ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws),
+    findall(N-Lp, ( member(w(N, _, Lp), Ws), ccl_weak_top(Ts0, N, Lp, 0) ), As), nb_setval('$ccl_weak_amb', As).
 ccl_weak_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, compound(V), functor(V, weak, _) ; K == pp, ccl_weak_pp(V, _) ), !.
 ccl_weak_walk([], [], []).
 ccl_weak_walk([tok(pp, Text, L)|Ts0], [tok(pp, Text, L)|Ts], Ns) :- ccl_weak_pp(Text, Wk), !, ( Wk = weak(N, Tg) -> Ns = [N=Tg|Ns1] ; Wk = weak(N), Ns = [N|Ns1] ), ccl_weak_walk(Ts0, Ts, Ns1).   % the program's own header, read raw (1.6.96)
@@ -659,6 +661,16 @@ ccl_weak_lines([], []).
 ccl_weak_lines([tok(pragma, weak(N, Tg), L)|Ts], [w(N, Tg, L)|Ws]) :- !, ccl_weak_lines(Ts, Ws).
 ccl_weak_lines([tok(pp, Text, L)|Ts], [w(N, Tg, L)|Ws]) :- ccl_weak_pp(Text, weak(N, Tg)), !, ccl_weak_lines(Ts, Ws).
 ccl_weak_lines([_|Ts], Ws) :- ccl_weak_lines(Ts, Ws).
+%% A WEAK ALIAS WHOSE NAME THE FILE'S SCOPE NAMES BEFORE ITS PRAGMA (1.6.98): clang 23 makes the alias a second declaration that
+%% does not merge with the first, so that a use after the pragma that names the file's is ambiguous, `call to 'w1' is
+%% ambiguous' and `reference to 'v1' is ambiguous' (ccl_use_note/3); a block's declaration, a parameter, a member and a name
+%% after the pragma alone are none. The name is found among the tokens before the pragma's line, outside every brace, bracket
+%% and parenthesis
+ccl_weak_top([T|Ts], N, Lp, D) :- ( T = tok(K, V, L) -> true ; T = h(tok(K, V, L), _) -> true ; K = none, V = none, L = 0 ), ( integer(L), L >= Lp -> fail ; true ),
+    ( K == id, V == N, D =:= 0 -> true ; ccl_weak_depth(K, V, D, D1), ccl_weak_top(Ts, N, Lp, D1) ).
+ccl_weak_depth(p, V, D, D1) :- memberchk(V, ['(', '{', '[']), !, D1 is D + 1.
+ccl_weak_depth(p, V, D, D1) :- memberchk(V, [')', '}', ']']), !, D1 is max(0, D - 1).
+ccl_weak_depth(_, _, D, D).
 %% AN ALIAS THAT THE UNIT DOES NOT DECLARE (1.6.96; clang's Sema::DeclApplyPragmaWeak): its name is known once its target is
 %% declared (ccl_use_known/1), and the unit gains its declaration at the pragma's line, of the target's type, weak and the
 %% target's alias, which the lowering emits as an alias of a declaration (ir_alias_*): `@A = weak alias' where the target is
@@ -1316,13 +1328,19 @@ ccl_library_file(F) :- ccl_library_dirs(Ds), member(D, Ds), atom_concat(D, '/', 
 %% `for (int i = 0, j = i; ...)', `int z = sizeof z;' and `void g(int n, int a[n]);' were refused where a declaration
 %% at file scope named the name too. Each declarator's name, a parameter's among them, is the item's at once
 %% (ccl_use_pend/1), in a third backtrackable global, p(Names), which the item's end takes back with its notes
-ccl_use_value(N, L, S, S) :- ( S = [tok(p, '(', _)|_] -> true ; ccl_use_note(value, N, L) ).
+ccl_use_value(N, L, S, S) :- ( S = [tok(p, '(', _)|_] -> true ; S = [tok(p, ')', _), tok(p, '(', _)|_], ccl_weak_amb(N, L, _) -> ccl_use_note(call, N, L) ; ccl_use_note(value, N, L) ).   % `(w1)()' (1.6.98)
 ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> ccl_use_note(dep, N, L) ; ccl_use_note(call, N, L), ccl_call_seen(N, L) ).   % a dependent call's name noted apart (1.6.71, ccl_uses_check/1), and what a call saw (1.6.72)
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).
+ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_refuse_line(L, ['call to ''', N, ''' is ambiguous']).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
+ccl_use_note(value, N, L) :- ccl_weak_amb(N, L, T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ccl_refuse_line(L, ['reference to ''', N, ''' is ambiguous']).
 ccl_use_note(K, N, L) :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), \+ ccl_weak_known(N, L), !,
     ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), b_setval('$ccl_uses', u([use(K, N, L)|Us])).
 ccl_use_note(_, _, _).
+%% ... a function's name taken as a value has the words of its site, `initializing 'int (*)(void)' with an expression of incompatible
+%% type '<overloaded function type>'', and it is not refused (1.6.98)
+ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp,
+    nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), nb_getval('$ccl_scope', Ls), \+ ccl_in_frames(Ls, N, _), catch(ccl_gdeclared(N, T), _, fail), !.
 %% a weak alias's name (1.6.96, ccl_weak_orphans/2), after its pragma, once its target is declared
 ccl_weak_known(N, L) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], member(w(N, Tg, Lp), Ws), integer(L), Lp =< L, catch(ccl_declared(Tg, _), _, fail), !.
 ccl_use_known(N) :- catch(ccl_declared(N, _), _, fail), !.
@@ -2365,13 +2383,13 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto1) :- ( memberchk(const, MQs) -> Sto1 = const(Sto) ; Sto1 = Sto ).
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_declarator(Env, Base, Name, Type00), { Type00 = fn(_, _, _) }, ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00), { Type00 = fn(_, _, _) }, ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
     ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
-    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L) }.
+    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L), ccl_fn_line_note(L, NL) }.
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
 %% and marked as no prototype (0.302, ccl_empty_params/1): a call of another count is undefined (C17 6.5.2.2/6), not
@@ -2393,6 +2411,10 @@ ccl_external_rest(Env, Env, L, _, Base, declare(L, Base)) --> ccl_p(';'), { ccl_
 ccl_note_plain_fn(base(Q, _), Name, L) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !,
     ccl_fn_key(Name, K), assertz('$ccl_plainfn'(L, K)).
 ccl_note_plain_fn(_, _, _).
+%% A FUNCTION'S DECLARATOR ON A LATER LINE THAN ITS ITEM'S FIRST TOKEN (1.6.98), `Task\ncount() { co_return; }': the line that clang++
+%% names for the function itself, a coroutine's promise's members among its words (cpp_coro_members_check/2), kept by the item's line
+ccl_fn_line_note(L, NL) :- integer(L), integer(NL), NL > L, ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ( nb_current('$ccl_fnlines', F0) -> true ; F0 = [] ), nb_setval('$ccl_fnlines', [fl(L, NL)|F0]).
+ccl_fn_line_note(_, _).
 ccl_fn_key(scoped(_, X), K) :- !, ccl_fn_key(X, K).
 ccl_fn_key(K, K).
 %% a function's body, `{' or a function-try-block's `try {' (0.201, ccl_ctor_rest//4): `{ try Body Handlers }', which it is
@@ -3816,6 +3838,10 @@ ccl_member_faults(M, Sp) :- ccl_mf_fam_note(M, Sp), ccl_mlines_note(M, Sp).
 ccl_mlines_note(M, Sp) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(M), !,
     forall(( member(member(T, N, _), M), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ memberchk(N, [anon, none, '']) ), ( ccl_member_line(Sp, N, L), ( nb_current('$ccl_mlines', L0) -> true ; L0 = [] ), nb_setval('$ccl_mlines', [m(N, T, L)|L0]) )).
 ccl_mlines_note(_, _).
+%% AN EMPTY MEM-INITIALIZER'S BRACES OR PARENTHESES (1.6.98): `c{}' and `c()' read as one form, `init(c, [])', and the note keeps
+%% which it was, e(Name, Line, Kind), for the words of a reference member's (cpp_ref_member_lists/3)
+ccl_einit_note(N, [], L, K) :- atom(N), integer(L), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ( nb_current('$ccl_einits', E0) -> true ; E0 = [] ), nb_setval('$ccl_einits', [e(N, L, K)|E0]).
+ccl_einit_note(_, _, _, _).
 %% ... C's flexible array member, which waits for a member after it in its record ('$ccl_fam': its name, its type's words and its line)
 ccl_mf_fam_note(M, Sp) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(T, N, none), M), atom(N), compound(T), T = arr(none, _), !,
     ccl_member_line(Sp, N, L), ccl_mf_text(T, A), b_setval('$ccl_fam', fam(N, A, L)).
@@ -4011,7 +4037,7 @@ ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
 ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_catches(Env, Cs), ccl_pop_scope.
 ccl_ctor_inits(Env, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
 ccl_ctor_inits(_, []) --> [].
-ccl_init_list(Env, [I|Is]) --> ccl_qname(Env, type, N), ( ccl_p('('), !, ccl_args(As), ccl_p(')') ; ccl_designated_list(As) ; ccl_p('{'), ccl_args(As0), ccl_p('}'), { As0 = [X], X \= pack(_) -> As = ['$braced'(X)] ; As = As0 } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2)   % Base<T>(args)...: a pack of bases
+ccl_init_list(Env, [I|Is]) --> ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X], X \= pack(_) -> As = ['$braced'(X)] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
 %% A MEMBER INITIALIZER'S DESIGNATED BRACED LIST (C++20, [class.base.init]/7, [dcl.init.aggr]/3.1; 0.201): `__containers_{.keys =
 %% std::move(__key_cont), .values = std::move(__mapped_cont)}' of libc++ 21's flat_map is ONE argument, the list itself with its
@@ -5224,7 +5250,7 @@ ccl_primary_(id, true, bool(true)) --> ccl_c23, !, [_].                         
 ccl_primary_(id, false, bool(false)) --> ccl_c23, !, [_].
 ccl_primary_(id, nullptr, nullptr) --> ccl_c23, !, [_].
 ccl_primary_(kw, this, this) --> ccl_cpp, !, ccl_kw(this).
-ccl_primary_(kw, operator, id(operator(Op))) --> ccl_cpp, !, ccl_kw(operator), ccl_op_name(Op).                  % operator*() called by its name
+ccl_primary_(kw, operator, E) --> ccl_cpp, !, ccl_kw(operator), ccl_op_name(Op), ( { Op = literal(_) }, ccl_peek(p, '<'), ccl_targs(genv, As) -> { E = tmpl(operator(Op), As) } ; { E = id(operator(Op)) } ).   % operator*() called by its name; a literal operator template with its arguments written, `operator""_t<'1', '2'>()' (1.6.98)
 ccl_primary_(kw, true, bool(true)) --> ccl_cpp, !, ccl_kw(true).
 ccl_primary_(kw, false, bool(false)) --> ccl_cpp, !, ccl_kw(false).
 ccl_primary_(kw, nullptr, nullptr) --> ccl_cpp, !, ccl_kw(nullptr).

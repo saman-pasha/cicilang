@@ -2316,10 +2316,16 @@ ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_poi
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
 ck_plain_value(St, ccast(_, _, E), How) :- ck_plain_value(St, E, How).
 ck_plain_value(St, call(id(F), As), How) :- atom(F), ck_library_place(F, As, A), ck_plain_value(St, A, How).   % a place in an argument's object, as plain as that argument (1.6.81, 1.6.83)
+%% A CONDITIONAL WHOSE ARMS HOLD NO MEMORY THAT THE CHECK FOLLOWS (1.6.98): each arm plain or static storage, the value plain --
+%% an anchor where an arm is one, else null. `q = strchr(q ? q : g, 'y')' with q null and g a global array was new memory to
+%% the check, `plain pointer not consumed', as no rule asked a conditional's arms
+ck_plain_value(St, cond(_, A, B), How) :- ck_plain_arm(St, A, HA), ck_plain_arm(St, B, HB), !, ( ( HA == anchor ; HB == anchor ) -> How = anchor ; How = null ).
 %% AN INTEGER PLUS A POINTER IS THE POINTER MOVED (C17 6.5.6/8; 1.6.80): `p = 2 + p' was `plain pointer not consumed', the rules taking
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
 ck_undeclared_name(N) :- \+ ck_local_type(N, _), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_enum_value(N, _).   % (1.6.85, ck_plain_value/3)
+ck_plain_arm(_, E, null) :- ( ck_null(E) ; ck_static_value(E) ), !.   % a conditional's arm (1.6.98, ck_plain_value/3)
+ck_plain_arm(St, E, How) :- ck_plain_value(St, E, How).
 %% ... no null pointer constant, `0' or C's NULL, `(void *)0', which clang takes and the check follows as before 1.6.86 (mended after
 %% chain87's compile gate: twelve fixtures of the safe part, loop_pass_leak.c among them, changed their words)
 ck_int_valued(E) :- compound(E), functor(E, F, 1), memberchk(F, [int, uint, long, ulong, chr]), !.

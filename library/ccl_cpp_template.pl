@@ -235,6 +235,11 @@ cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- atom(N), !,
 %% struct(scoped([n],'Fo'))' and `specs([class(tmpl('B',...),none)])'), a class's nested class named in the class, `class In
 %% i;', its nested type (`no_member(i, ...)' at its use); clang++ builds each. The key `class' before a bare name is the
 %% resolver's (ccl_resolve_base/3), so the type keeps the key that the program wrote, for the words
+%% ... AND A QUALIFIED NAME OF A CLASS KEEPS ITS KEY AS A BARE ONE DOES (1.6.98): `struct n::S s' is `struct S' over the class's flat
+%% name, so that clang++'s words keep the key, `no viable conversion from 'struct n::S' to 'unsigned int''; it was the class's
+%% typedef, `'n::S''. A template-id goes on as the typedef
+cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, X), X = scoped(_, N), atom(N), E =.. [Tag, _, none], memberchk(Tag, [struct, class, union]),
+    cpp_type(base(Q, [typedef(X)]), base(Q1, [typedef(K)])), atom(K), !, E1 =.. [Tag, K, none], T = base(Q1, [E1]).
 cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, X), \+ atom(X), !, cpp_type(base(Q, [typedef(X)]), T).
 cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, N), atom(N), cpp_class_ctx(C), cpp_class_typedef(C, N, _, _), !, cpp_type(base(Q, [typedef(N)]), T).
 %% A NESTED TYPE NAMED AS A TYPE is registered on the first ask, whatever its kind: its tag must be in the table
@@ -610,6 +615,7 @@ cpp_instance_body_(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
     ( K == union -> ( '$cpp_union'(Name) -> true ; assertz('$cpp_union'(Name)) ) ; true ),                          % A UNION TEMPLATE'S INSTANCE is a union class: its members share storage (0.121)
     cpp_promote_plain_bases(Bases),                                                       % a plain struct bound to a base-clause parameter is a class from here (below)
+    ( Lib == no -> cpp_member_specs_check(L, Name, Bases, Ms0) ; true ),   % the program's template's instance: its members' specifiers over its bases, as a class's (1.6.98)
     ( cpp_nonabi_bases(Bases) -> nb_setval('$cpp_nonabi', yes) ; nb_setval('$cpp_nonabi', no) ),   % the layout is not the ABI's (below): no member of it is the shipped library's
     cpp_member_defs(N, Name, FullArgs, Ms0, Ms),                                          % the members DEFINED out of the class: their bodies, substituted with this instance's arguments
     nb_setval('$cpp_nonabi', no),

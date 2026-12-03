@@ -1563,6 +1563,7 @@ dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambi
 dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
 dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
+dr_value_text(ref_requires_init(A), ['reference to type ''', A, ''' requires an initializer']).   % C++: a reference member's `c()' (1.6.98, cpp_ref_empty_words/5)
 dr_value_text(ref_member_temp(N), ['reference member ''', N, ''' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object']).   % (1.6.89, cpp_ref_member_temps/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(no_constructor(C, _), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).   % C++: a construction that no constructor takes, at the statement's line (1.6.65)

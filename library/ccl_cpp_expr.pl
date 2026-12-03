@@ -42,6 +42,9 @@ cpp_expr(Ctx, '$narrow_checked'(T, X), X1) :- !, cpp_expr(Ctx, X, X1), cpp_narro
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- memberchk(Sfx, [i, if, il]), \+ cpp_cplxlit_visible(Sfx), !, cpp_udl_imag(Sfx, Lit, G), cpp_expr(Ctx, G, E).   % `3i', `2.0i': GNU's imaginary literal where no literal operator of <complex> is visible (0.179, cpp_cplxlit_visible/1)
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- cpp_udl_raw(Sfx, Lit, G), !, cpp_expr(Ctx, G, E).
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), cpp_udl_check(Sfx, Lit), cpp_expr(Ctx, call(id(Name), As), E).
+%% A LITERAL OPERATOR TEMPLATE CALLED BY ITS NAME WITH ITS ARGUMENTS WRITTEN ([over.literal]/5; 1.6.98), `operator""_t<'1', '2'>()', is
+%% the template keyed as a free operator of no parameter, as `12_t' calls it (cpp_udl_raw/3); its read was `syntax error'
+cpp_expr(Ctx, call(tmpl(operator(literal(Sfx)), Ts), As), E) :- atom(Sfx), cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail), !, cpp_expr(Ctx, call(tmpl(TN, Ts), As), E).
 cpp_expr(Ctx, this, _) :- cpp_static_body_now(Ctx), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below

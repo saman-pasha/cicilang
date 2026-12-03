@@ -414,6 +414,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.95 | C++: a member of its own record's type, a stack overflow before; an array of no constant bound at file scope and as a member, which built; a member of a namespace's incomplete class named with its scope | field has incomplete type 'M'; variable length array declaration not allowed at file scope; fields must have a constant size: 'variable length array in structure' extension will never be supported -- three driver checks of 26 forms and a run fixture against clang++ 23 (reader 248, lowering 259) |
 | 1.6.96 | GNU's __float128 and its Q suffix, which were no type and no literal; GCC's #pragma weak A = B of a name that the unit does not declare and in the program's own header, which were dropped; a __builtin_ name that clang does not know; clang's CPU builtins, which were undeclared | __float128 is not supported on this target; alias must point to a defined variable or function; use of unknown builtin; invalid cpu name for builtin; builtin is not supported on this target -- six driver checks and four run fixtures against clang 23 (reader 249, lowering 260) |
 | 1.6.97 | an integer narrower than a pointer, which was made one with no sign; loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer, which the safe part refused; an own header's include level and base file; a bit-field's braced narrowing; C's words in C++ | unknown type name '_Bool'; GNU decimal type extension not supported; expected expression -- four driver checks, five run fixtures and three refusals against clang 23 (reader 250, lowering 261) |
+| 1.6.98 | a class template's instance's specifiers, a weak alias that the file named before its pragma, a class's value for a scalar global, a reference member's c() and c{}, which built; a member of its own type through a typedef, a stack overflow; a literal operator template by its name, a syntax error; a qualified elaborated name's key and a coroutine's line in clang++'s words; a place call over a conditional, which the safe part refused | only virtual member functions can be marked 'override'; call to 'w1' is ambiguous; no viable conversion from 'P' to 'int'; field has incomplete type 'T' (aka 'S'); reference to type 'const int' requires an initializer -- eight driver checks, two run fixtures and a refusal against clang 23 (reader 251, lowering 262) |
 
 ## M5 — the C++ mode
 
@@ -31279,3 +31280,73 @@ three own headers deep in C and in C++, after a fault that they showed -- a head
 its __INCLUDE_LEVEL__ from 1 -- which 1.6.101 mends; this step's fixture was C over two headers, which the flattened
 read answers). Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of
 0.271).
+
+## 1.6.98 — a class template's instance's specifiers, a qualified elaborated name's key, a weak alias made ambiguous, a class's value for a scalar global, a literal operator template by its name, a member of its own type through a typedef, a reference member's empty initializer, a coroutine's declarator line, and a place call over a conditional
+
+**1.6.98: at the user's word "Do all not done and Next", the records `DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES`,
+`CLANG'S BUILTINS, WHAT 1.6.81 AND 1.6.96 LEAVE`, `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND`, `WHAT THE
+PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD`, `THE LEXICAL STOP AND THE STOPPED READ` and `GCC'S AND CLANG'S
+EXTENSIONS`: the probes of their forms beside clang 23 and clang++ 23 found the nine below and the tenth, which is no
+fault -- two of them a stack overflow, and five a program that clang refuses, built; and eight of the records' forms
+stay recorded. cocolog's master is 3.78.22 (8e5c335) still. Its chain is its own, over a tree that holds 1.6.96 to
+1.6.98.**
+
+1. C++: A CLASS TEMPLATE'S INSTANCE'S MEMBER SPECIFIERS ARE ASKED AS A CLASS'S ARE (`cpp_member_specs_check/4` in
+   `cpp_instance_body_/4`, `cpp_spec_fault_word/1`): `int z() override` in a template made over a base with no virtual
+   `z` was `not lowered yet: typedef('T.P')` at the use's line.
+2. C++: A QUALIFIED ELABORATED NAME KEEPS ITS KEY (`cpp_type/2`, `ir_elab_text/2`): `struct n::S` was the class's
+   typedef, so that a builtin's words said `'n::S'` where clang++ says `'struct n::S'`.
+3. A PLACE CALL OVER A CONDITIONAL OF PLAIN ARMS IS PLAIN (`ck_plain_value/3`, `ck_plain_arm/3`): `q = strchr(q ? q : g,
+   'y')` with q null was new memory to the check, `plain pointer not consumed`.
+4. A WEAK ALIAS WHOSE NAME THE FILE NAMED BEFORE ITS PRAGMA IS AMBIGUOUS AFTER IT (the reader 251; `ccl_weak_top/4`,
+   `ccl_weak_amb/3`): a call and an object's use built, where clang 23 says `call to 'w1' is ambiguous` and `reference
+   to 'v1' is ambiguous`.
+5. C++: A CLASS'S VALUE FOR A SCALAR GLOBAL IS `no viable conversion` (`cpp_dyn_init_fits/2`): a global's, an array's
+   item's, a pointer's and a static member's definition's were the assignment's words, the static member's with no line.
+6. C++: A LITERAL OPERATOR TEMPLATE CALLED BY ITS NAME WITH ITS ARGUMENTS WRITTEN builds (`ccl_primary_//3`): its read
+   was `syntax error: could not read this item`.
+7. C++: A MEMBER OF ITS OWN RECORD'S TYPE THROUGH A TYPEDEF OR AN ALIAS (`cpp_self_alias_of/3`) is clang++'s `field has
+   incomplete type 'T' (aka 'S')`: the file's typedef and the class's own were a stack overflow,
+   `resource_error(stack)`, and an alias's array built.
+8. C++: A REFERENCE MEMBER'S EMPTY MEM-INITIALIZER (`ccl_einit_note/4`, `cpp_ref_empty_words/5`): `c()` and `c{}` read
+   as one form and built; each is clang++'s words now, by the kind of the reference.
+9. C++: A COROUTINE'S PROMISE IS ASKED AT ITS DECLARATOR'S LINE (`ccl_fn_line_note/2`): `Task` then `count() {
+   co_return; }` was said at the result type's line.
+10. AN UNQUALIFIED `isgreater(a, b)` WITH `<cmath>` ALONE BUILDS OVER LIBC++, as `clang++ -stdlib=libc++` builds it: the
+    record's words were a clang++'s over libstdc++, and the probes of library forms pass `-stdlib=libc++` since.
+
+FOUND BEFORE THE CHAIN. The probe of the global's class value found the static member's definition said with no line,
+its check run where no line was set (`cpp_at_line/2` around it); the probe of the typedef found a namespace's and a
+chain's forms beside the record's own; and the probes of the weak alias found that clang 23 refuses only a use after the
+pragma, of a name that the file's scope named before it.
+
+THE FIXTURES. Eight checks in the driver gate -- the instances' specifiers, the elaborated names, the weak aliases, the
+globals' class values, the literal operator templates, the members through a typedef, the reference members' empty
+initializers and the coroutines' lines, each against clang's or clang++'s words and builds -- two run fixtures held to
+clang's and clang++'s outputs, `placeconds.c` and `litoptmpl.cpp`, and a refusal of the safe part, `place_cond_leak.c`.
+
+THE RECORD OF NOT DONE. `DECLARATIONS' FAULTS, WHAT 1.6.77 LEAVES` is gone; `CLANG'S BUILTINS` loses the place call, the
+elaborated name and `isgreater`; `A RECORD'S MEMBERS` loses the typedef; `WHAT THE PROBES ... FOUND` loses the literal
+operator template and keeps the item's line; `THE LEXICAL STOP AND THE STOPPED READ` loses the reference member and the
+coroutine; `GCC'S AND CLANG'S EXTENSIONS` keeps a function's name taken as a value of an ambiguous alias. The forms that
+stay: a C17 digit separator, a raw literal operator's hexadecimal text, `#pragma pack` across files, C's excess items, a
+C enumerator's builtin operand, two values in an unsure C++ list -- each in its record, with a global array's item's
+line and the weak alias's function value.
+
+THE VERSIONS. The module 1.6.98, the reader 251 (the weak alias's ambiguity, the literal operator template's arguments,
+the empty mem-initializers' notes, the function's declarator line), the lowering 262 (the instances' specifiers, the
+elaborated key, the place over a conditional, the globals' class values, the literal operator template's call, the
+member through a typedef, the reference member's empty initializer, the coroutine's line).
+
+THE NETS. 1.6.98's chain over its tree wt78, which holds 1.6.96 to 1.6.98: the flow gate GREEN over wt76 (1396 s), over
+wt77 (593 s) and over wt78 (598 s), the reader GREEN (174, 3 s), the C++ gate GREEN (2122, 2026 s), the driver GREEN
+(314, 622 s), the compile gate GREEN (535, 53 s), the library read GREEN (24, 378 s), the ccllib gate GREEN (625, 1373
+s).
+
+THE BROKEN COPIES. 27 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's eight checks, its two run fixtures and its refusal: 23 caught in 1.6.98's chain and the control AT0 missing
+nothing; AT1, AT8, AT11 and AT12 not caught (1.6.101 tells three apart: AT8 and AT12 by its check of a weak alias's name
+that a member, a parameter and a local name, and AT1 by its check of the instances as a class's base, after a fault that
+it showed -- such an instance's refusal was lost, base_not_registered -- which 1.6.101 mends; AT11's test changed
+nothing, since the call's own rule asks a callee in parentheses, and 1.6.101 drops it). Over the work tree after the
+port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

@@ -349,6 +349,8 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 %% ... its instance made as clang++ makes it: a static assertion of the class that fails comes out, where it was caught and the
 %% instance kept, so no later use asked it again (`std::optional<int &> o;', libassert2.cpp); another error fails, no type of the name
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ), !, throw(error(E, W)).
+cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
+cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides]), !.
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _).
 cpp_object_dtor_gone(struct(_, Ms)) :- cpp_struct_dtor_gone(Ms).
 cpp_object_dtor_gone(union(_, Ms)) :- cpp_union_dtor_gone(Ms).
@@ -469,7 +471,7 @@ cpp_incomplete_members_check(_, _).
 %% that holds it or of one that holds that, by value, `struct M { M self; };', `struct N { struct M { M m; } x; };', is clang++'s `field
 %% has incomplete type 'M'' at the member's line; it was a stack overflow, the record's layout recursing with no end. A pointer, a
 %% reference and a static member are no such member
-cpp_self_members(Is) :- nb_getval('$cpp_in_lib', no), member(I, Is), cpp_self_item(I), fail.
+cpp_self_members(Is) :- nb_getval('$cpp_in_lib', no), !, cpp_self_tds_open(Is, P0), ( member(I, Is), cpp_self_item(I), fail ; true ), nb_setval('$cpp_self_tds', P0).
 cpp_self_members(_).
 cpp_self_item(declare(L, base(_, [R]))) :- cpp_self_record(R, N, Ms), !, cpp_self_record_check(L, [N], Ms).
 cpp_self_item(declaration(L, _, base(_, [R]), _)) :- cpp_self_record(R, N, Ms), !, cpp_self_record_check(L, [N], Ms).
@@ -477,10 +479,10 @@ cpp_self_item(namespace(_, _, Js)) :- is_list(Js), !, cpp_self_members(Js).
 cpp_self_record(struct(N, Ms), N, Ms) :- atom(N), is_list(Ms), !.
 cpp_self_record(union(N, Ms), N, Ms) :- atom(N), is_list(Ms), !.
 cpp_self_record(class(_, N, _, Ms), N, Ms) :- atom(N), is_list(Ms).
-cpp_self_record_check(L, Ns, Ms) :- member(M, Ms), cpp_self_member(L, Ns, M), fail.
-cpp_self_record_check(_, _, _).
+cpp_self_record_check(L, Ns, Ms) :- cpp_self_tds_open(Ms, P0), ( member(M, Ms), cpp_self_member(L, Ns, M), fail ; true ), nb_setval('$cpp_self_tds', P0).
 cpp_self_member(L, Ns, member(T, Mn, _)) :- atom(Mn), ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [X]), \+ memberchk(static, Q), !,
     (   cpp_self_type_name(X, C), memberchk(C, Ns) -> cpp_self_type_words(X, C, A), cpp_member_line(L, Mn, T, ML), cpp_refuse(ML, incomplete_field(A))
+    ;   cpp_self_alias_of(X, Ns, A) -> cpp_member_line(L, Mn, T, ML), cpp_refuse(ML, incomplete_field(A))   % through a typedef or an alias of the record (1.6.98)
     ;   cpp_self_record(X, N2, Ms2) -> cpp_self_record_check(L, [N2|Ns], Ms2)
     ;   true ).
 cpp_self_member(L, Ns, nested(base(_, [X]))) :- cpp_self_record(X, N2, Ms2), !, cpp_self_record_check(L, [N2|Ns], Ms2).
@@ -488,6 +490,15 @@ cpp_self_type_name(typedef(C), C) :- !.
 cpp_self_type_name(X, C) :- compound(X), X =.. [K, C, none], memberchk(K, [struct, union]), atom(C).
 cpp_self_type_words(typedef(C), C, A) :- !, atomic_list_concat(Ps, '::', C), last(Ps, A).   % the record's own name as the member writes it, a namespace's too
 cpp_self_type_words(X, C, A) :- functor(X, K, _), atomic_list_concat([K, ' ', C], A).   % an elaborated name keeps its word, `'struct M''
+%% ... AND THROUGH A TYPEDEF OR AN ALIAS OF THE RECORD (1.6.98), the file's, a namespace's or the class's own -- `typedef S T;' then
+%% `T s;', `typedef S Me;' in S, `using U = S;' then `U u[2];' --, clang++'s `field has incomplete type 'T' (aka 'S')'; the layout
+%% recursed with no end, `resource_error(stack)', and an alias's array built. The typedefs in scope stand in '$cpp_self_tds' as
+%% Name-Type pairs, the innermost first
+cpp_self_tds_open(Is, P0) :- findall(N-T, ( member(typedef(_, Vs), Is), is_list(Vs), member(var(N, T, _), Vs), atom(N) ), Ls),
+    ( nb_current('$cpp_self_tds', P0) -> true ; P0 = [] ), append(Ls, P0, P1), nb_setval('$cpp_self_tds', P1).
+cpp_self_alias_of(typedef(TN), Ns, A) :- atom(TN), cpp_self_alias_target(typedef(TN), Ns, 8, C), !, char_code(K, 1), atomic_list_concat([TN, ''' (aka ''', C, K], A).
+cpp_self_alias_target(typedef(TN), Ns, D, C) :- D > 0, nb_current('$cpp_self_tds', Ps), memberchk(TN-T0, Ps), compound(T0), T0 = base(_, [Y]),
+    ( cpp_self_type_name(Y, C), memberchk(C, Ns) -> true ; D1 is D - 1, cpp_self_alias_target(Y, Ns, D1, C) ).
 %% A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION (1.6.92): `struct M { I i; } m;' and `typedef struct { I i; } T;' -- a plain
 %% struct, a union, a class with members of its own, an unnamed one -- are asked for their members as a record's own declaration is:
 %% an unknown type, an incomplete class, an abstract one. They were not asked, and built
@@ -755,7 +766,7 @@ cpp_register_units(Units) :-
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_extern_var'/1), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
-    forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
+    nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
     cpp_reset('$cpp_hdr_pre'/2), forall(member(unit(Is), Units), cpp_register_(Is)),
     cpp_alloc_declare_implicit,                                                          % the replaceable allocation functions, where the program declared none (0.202)
     forall(member(unit(Is), Units), cpp_include_fns(Is)),                                % the program's own headers' functions, once every name is registered

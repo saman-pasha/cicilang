@@ -141,7 +141,7 @@ cpp_dynamic_scalars(_, _, _, _, [], [], []).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, none)|Ws]) :- cpp_dyn_array(L, Ctx, Sto, B, R, N, T, I, Ss), !,   % an array's items (1.6.74, cpp_dyn_array/9)
     cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_array_init(N)), cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
-    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none
+    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
     ;   I1 = I ),
     cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 %% A CONSTEXPR VARIABLE WHOSE INITIALIZER CALLS A FUNCTION THAT IS NOT CONSTEXPR IS REFUSED ([dcl.constexpr]/10: its
@@ -178,6 +178,7 @@ cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
     cpp_in_class_if(Ctx, ( ccl_resolve_type(T, arr(Bd, ET)), ( cpp_dyn_scalar_type(ET) -> K = scalar ; cpp_dyn_record_type(ET) -> K = record ) )),
     cpp_runtime_init(I), forall(member(It, Raw), ( compound(It), It = item([], X), \+ ( K == scalar, compound(X), X = init(_) ) )),
     cpp_in_class_if(Ctx, cpp_dyn_elements(K, ET, Raw, Es)), length(Es, Cnt),   % the items' elements, their braces elided (1.6.91)
+    ( K == scalar -> forall(member(E1, Es), cpp_in_class_if(Ctx, cpp_dyn_init_fits(ET, E1))) ; true ),   % a class's item for a scalar (1.6.98)
     ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
     findall(S, ( nth0(Ix, Es, E),
                  S0 = expr(L, assign('=', index(id(N), int(Ix)), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
@@ -207,6 +208,15 @@ cpp_unbrace(X, X).
 cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
     S0 = expr(L, assign('=', id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),
     cpp_ginit_add(Sto, N, [S]), cpp_trace(dynamic_scalar_init(N)).
+%% A CLASS'S VALUE FOR A SCALAR GLOBAL OR A SCALAR ELEMENT THAT THE RUN TIME INITIALIZES ([dcl.init]/17.7, [over.match.conv]; 1.6.98) is
+%% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an
+%% assignment in the unit's initialization function, and its words were an assignment's, `assigning to 'int' from incompatible
+%% type 'P''. A class that has a conversion function goes on, its conversion the assignment's
+cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET) ), _, fail), cpp_record_type(ET),
+    \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_out(C) ),
+    catch(ccl_resolve_type(T, R), _, fail), \+ cpp_record_type(T), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = arr(_, _),
+    catch(( ir_type_aka(ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
+cpp_dyn_init_fits(_, _).
 %% the test: a node that reads or computes at run time. A name is a constant when it is a function, an enumerator or a
 %% constant that folds; an address is a constant when it is a name's (`&g', `&f'); a `sizeof' is never walked into.
 cpp_runtime_init(I) :- compound(I), cpp_rt_node(I), !.
@@ -377,7 +387,7 @@ cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_typ
     ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'
     ;   cpp_static_floating(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])
     ;   cpp_static_floating_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E)
-    ;   cpp_static_scalar_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E)
+    ;   cpp_static_scalar_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, C, linkonce, Name, E)
     ;   cpp_static_dynamic(C, N, T, E, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, E)
     ;   \+ cpp_sinit(C, N, _), catch('$cpp_sinline'(C, N), _, fail) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_static_default_init(C, Name, T)   % an inline one with no initializer (0.218, below)
     ;   D = declaration(L, extern, T, [var(Name, T, none)]) ).
@@ -848,13 +858,23 @@ cpp_ref_temp_arg(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%']), cpp
 %% an rvalue reference. The lists were `not lowered yet' and the casts built. The raw form tells `c{{7}}' from `c({7})', which the
 %% desugaring's braces taken off (cpp_braced_args/3) do not
 cpp_ref_member_lists(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
-    memberchk(init(N, [A]), Inits), cpp_ref_init_fault(RT, N, A, F), !, cpp_refuse(L, F).
+    ( memberchk(init(N, [A]), Inits) -> true ; memberchk(init(N, []), Inits), cpp_ref_empty_kind(L, N, K), A = '$empty'(K) ), cpp_ref_init_fault(RT, N, A, F), !, cpp_refuse(L, F).
 cpp_ref_member_lists(_, _, _).
 cpp_ref_init_fault(RT, _, init(_), ref_paren_list(A)) :- !, ir_type_aka(RT, A).
+cpp_ref_init_fault(RT, N, '$empty'(K), F) :- !, ( RT = ref(_, T) ; RT = rref(_, T) ), !, cpp_ref_empty_words(K, RT, T, N, F).
 cpp_ref_init_fault(ref(_, T), _, '$braced'(init(_)), ref_list_temp(A)) :- \+ cpp_ref_const_target(T), !, ir_type_aka(T, A).
 cpp_ref_init_fault(_, N, '$braced'(init(_)), ref_member_temp(N)) :- !.
 cpp_ref_init_fault(RT, N, X, ref_member_temp(N)) :- ( RT = rref(_, _) ; RT = ref(_, T), cpp_ref_const_target(T) ), cpp_ref_new_temp(X), !.
 cpp_ref_const_target(T) :- catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q).
+%% AN EMPTY MEM-INITIALIZER OF A REFERENCE MEMBER (1.6.98; [dcl.init.ref]/1, [dcl.init.list]/3.10): `c()' is clang++'s `reference to
+%% type 'const int' requires an initializer'; `c{}' makes a temporary, which a const or an rvalue reference binds,
+%% `reference member 'c' binds to a temporary object ...', and a non-const lvalue reference cannot, `non-const lvalue reference
+%% to type 'int' cannot bind to an initializer list temporary'. Both built. The reader's note says which was written, the one
+%% nearest the constructor's line (ccl_einit_note/4)
+cpp_ref_empty_kind(L, N, K) :- integer(L), nb_current('$ccl_einits', Es), findall(X-K0, ( member(e(N, X, K0), Es), X >= L ), Ps), Ps \== [], keysort(Ps, [_-K|_]).
+cpp_ref_empty_words(paren, _, T, _, ref_requires_init(A)) :- !, ir_type_aka(T, A).
+cpp_ref_empty_words(brace, ref(_, T), T, _, ref_list_temp(A)) :- \+ cpp_ref_const_target(T), !, ir_type_aka(T, A).
+cpp_ref_empty_words(brace, _, _, N, ref_member_temp(N)).
 cpp_ref_new_temp('$braced'(X)) :- !, cpp_ref_new_temp(X).
 cpp_ref_new_temp(bool(_)) :- !.
 cpp_ref_new_temp(ccast(functional, T, _)) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), \+ ( member(E, S), compound(E) ), !.

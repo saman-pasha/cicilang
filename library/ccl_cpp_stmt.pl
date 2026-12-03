@@ -425,7 +425,7 @@ cpp_promise_class(C) :- ccl_declared('$promise', T), cpp_class_of_type(T, C).
 %% `'promise_type' is required to declare the member 'unhandled_exception()''. They were named in the skeleton's order by the
 %% lowering's `no member named', get_return_object first. A library's promise is not asked
 cpp_coro_members_check(PT, Ss) :- catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), \+ cpp_lib_class(C), !,
-    ( nb_current('$cpp_item_line', FL), integer(FL) -> true ; FL = 0 ),
+    ( nb_current('$cpp_item_line', FL0), integer(FL0) -> ( nb_current('$ccl_fnlines', Fs), memberchk(fl(FL0, NL), Fs) -> FL = NL ; FL = FL0 ) ; FL = 0 ),   % the declarator's line (1.6.98, ccl_fn_line_note/2)
     (   cpp_coro_member_missing(C, Ss, FL, M, ML, K)
     ->  ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ),
         ( K == required -> atomic_list_concat(Ps, '::', A), last(Ps, P), cpp_refuse(ML, coro_required_member(P, M)) ; cpp_refuse(ML, member_ref_none(M, A)) )

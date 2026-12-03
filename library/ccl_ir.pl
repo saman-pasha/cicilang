@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(261).   % 261 (1.6.97): an integer narrower than a pointer widened by its sign before it is one (ir_convert/6); the check's loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer; a bit-field's braced narrowing
+ccl_lowering_version(262).   % 262 (1.6.98): a C++ class template instance's member specifiers (cpp_member_specs_check/4), a qualified elaborated name's key kept, `struct n::S' (cpp_type/2), a place call over a conditional plain (ck_plain_value/3), a class's value for a scalar global (cpp_dyn_init_fits/2), a literal operator template called by name, a member of its own record's type through a typedef (cpp_self_alias_of/3), a reference member's empty initializer (cpp_ref_empty_words/5), a coroutine's declarator line
+%% ccl_lowering_version(261).   % 261 (1.6.97): an integer narrower than a pointer widened by its sign before it is one (ir_convert/6); the check's loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer; a bit-field's braced narrowing
 %% ccl_lowering_version(260).   % 260 (1.6.96): GNU's __float128, LLVM's fp128 (ir_base/2), and its `Q' literal (quad/1); clang's CPU builtins (ir_cpu_supports/3); a __builtin_ name that clang does not know, its words (unknown_builtin/1)
 %% ccl_lowering_version(259).   % 259 (1.6.95): a C++ member of its own record's type (cpp_self_members/1), C++'s array of no constant bound at file scope (ck_decl_fault/3)
 %% ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
@@ -4420,7 +4421,7 @@ ir_bitg_operands(X, XT0, Rest) :- ccl_unref(XT0, XT), ( ccl_bit_unsigned(XT) -> 
 ir_operand_aka(X, XT0, Cv, A) :- ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown -> true ; T0 = XT0 ), ccl_unref(T0, T1), ( Cv == keep -> T = T1 ; ir_unqual(T1, T) ),
     ( ir_elab_text(T, A0) -> A = A0 ; ir_type_aka(T, A) ).
 ir_elab_text(base(Q, [X]), A) :- ccl_lang(cpp), compound(X), X =.. [Tag, N, none], memberchk(Tag, [struct, class, union]),
-    ( atom(N) -> S = N ; N = scoped(Ns, M), is_list(Ns), atom(M) -> append(Ns, [M], Ps), atomic_list_concat(Ps, '::', S) ),
+    ( atom(N) -> ( catch(ck_c_type_text(base([], [typedef(N)]), S0), _, fail), atom(S0) -> S = S0 ; S = N ) ; N = scoped(Ns, M), is_list(Ns), atom(M) -> append(Ns, [M], Ps), atomic_list_concat(Ps, '::', S) ),   % a class's flat name as the program spells it, `n::S' (1.6.98)
     findall(W, ( member(W, [const, volatile]), is_list(Q), memberchk(W, Q) ), Ws), atomic_list_concat(Ws, ' ', Cv), ( Cv == '' -> P = '' ; atom_concat(Cv, ' ', P) ),
     atomic_list_concat([P, Tag, ' ', S], A).
 ir_bit_width(LL, W) :- atom(LL), atom_concat(i, A, LL), atom_number(A, W), integer(W), W > 0.   % any integer width (0.129): an `unsigned __int128' is `i128' -- libc++ 21's __countl_zero calls __builtin_clzg on one, libc++ 18 split it in two 64-bit calls -- and a `_BitInt(N)' its own `iN'
