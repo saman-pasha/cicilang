@@ -415,6 +415,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.96 | GNU's __float128 and its Q suffix, which were no type and no literal; GCC's #pragma weak A = B of a name that the unit does not declare and in the program's own header, which were dropped; a __builtin_ name that clang does not know; clang's CPU builtins, which were undeclared | __float128 is not supported on this target; alias must point to a defined variable or function; use of unknown builtin; invalid cpu name for builtin; builtin is not supported on this target -- six driver checks and four run fixtures against clang 23 (reader 249, lowering 260) |
 | 1.6.97 | an integer narrower than a pointer, which was made one with no sign; loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer, which the safe part refused; an own header's include level and base file; a bit-field's braced narrowing; C's words in C++ | unknown type name '_Bool'; GNU decimal type extension not supported; expected expression -- four driver checks, five run fixtures and three refusals against clang 23 (reader 250, lowering 261) |
 | 1.6.98 | a class template's instance's specifiers, a weak alias that the file named before its pragma, a class's value for a scalar global, a reference member's c() and c{}, which built; a member of its own type through a typedef, a stack overflow; a literal operator template by its name, a syntax error; a qualified elaborated name's key and a coroutine's line in clang++'s words; a place call over a conditional, which the safe part refused | only virtual member functions can be marked 'override'; call to 'w1' is ambiguous; no viable conversion from 'P' to 'int'; field has incomplete type 'T' (aka 'S'); reference to type 'const int' requires an initializer -- eight driver checks, two run fixtures and a refusal against clang 23 (reader 251, lowering 262) |
+| 1.6.99 | checks that tell apart 17 of the 21 tests of 1.6.92 to 1.6.95; a builtin's and an offsetof's name in a C enumerator's value, which gave up, an earlier enumeration's names and a C++ enumerator through a macro's parenthesis, said at the wrong line; a while's body after a do-while, a lexical error; C++'s `int f(;` in C's words | expression is not an integer constant expression; expected ';' after expression; expected expression -- three driver checks against clang 23 (reader 251, lowering 262) |
 
 ## M5 — the C++ mode
 
@@ -31350,3 +31351,73 @@ that a member, a parameter and a local name, and AT1 by its check of the instanc
 it showed -- such an instance's refusal was lost, base_not_registered -- which 1.6.101 mends; AT11's test changed
 nothing, since the call's own rule asks a callee in parentheses, and 1.6.101 drops it). Over the work tree after the
 port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.99 — checks that tell apart seventeen of the twenty-one tests of 1.6.92 to 1.6.95, and the faults that their forms found: a builtin's and an offsetof's name in a C enumerator's value, an earlier enumeration's names, a C++ enumerator's name through a macro's parenthesis, a while's body after a do-while, and C++'s `int f(;`
+
+**1.6.99: at the user's word "Do all not done and Next", the record `TWENTY-ONE TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK
+TELLS APART`: each copy was made again over 1.6.98's tree with its one edit, and forms around its test were built by
+clang 23 or clang++ 23, by the tree and by the copy. Seventeen are told apart now: fourteen by a check of the forms,
+three by the removal or the replacement of their texts. The forms found six faults of the tree, and a clause that
+changed nothing. cocolog's master is 3.78.22 (8e5c335) still. Its chain is 1.6.101's, over a tree that holds 1.6.99 to
+1.6.101.**
+
+1. A BUILTIN'S NAME IN A C ENUMERATOR'S VALUE IS WALKED (`dr_syn_enumerators/4`, `dr_syn_nonconst_line/3`): the test of
+   the copy AP28 made the walk give up, and `B = __builtin_popcount(g)` was `syntax error: could not read this item
+   (gave up near line 3)` at the enumeration's line. It is clang's `expression is not an integer constant expression` at
+   g's line now: the builtin's own name is no name that the value reads, and g on a later line is said at its line.
+2. AN OFFSETOF'S VALUE IS A CONSTANT TO THE WALK (`dr_syn_layout_only/2`, `dr_syn_outside_offsetof/2`,
+   `dr_syn_skip_group/3`): `A = __builtin_offsetof(struct S, b), B = g` was `could not read this item`. The walk has no
+   layout to fold it, so a value whose names stand only in an offsetof is passed, and B is said at its line. The walk
+   reads the preprocessed tokens, where the `offsetof` of `<stddef.h>` is `__builtin_offsetof`.
+3. AN EARLIER ENUMERATION'S NAMES ARE ENUMERATORS TO THE WALK (`dr_enum_names_note/1`, `dr_file_enumerator/1`,
+   `dr_enum_names/2`, `dr_enum_name_in/2`, `dr_enum_open/2`, `dr_enum_body_names/4`): the test of the reader's table,
+   the copy AP24's, was dead -- the table is empty where the walk runs --, and `A = Q +` with `g` on the next line, over
+   an earlier `enum F { Q = 1 };`, was said at Q's line. The driver reads the file's tokens again and takes the names of
+   each enumeration, a named one's and a later enumerator's too.
+4. A C++ ENUMERATOR'S NAME THROUGH A MACRO'S PARENTHESIS (`dr_enum_value_line/4`, `dr_enum_eq/2`): `NM(B) = seed()` was
+   said at the enumeration's line, because the value's line was not found after the `)`. It is clang++'s `expression is
+   not an integral constant expression` at the value's line now.
+5. A WHILE'S BODY HAS A STATEMENT'S WORDS, AFTER A DO-WHILE TOO (`dr_lex_while_body/2`, `dr_lex_close_split/3`): the
+   rule of a do's own `while` is asked when a `do` stands anywhere in the file, so after a do-while `while (x) @` and
+   `while (x) x @` were `lexical error`. They are `expected expression` and `expected ';' after expression` now, and a
+   while's in the body is the same. The first form of the rule named `if`, `for` and `switch` beside `while`; its copy
+   AU13 showed that those reach their words by the rules after it, and the rule names the while alone. Its copy AU10
+   found the body's fault.
+6. C++'S `int f(;` IS `expected expression` AT FILE SCOPE AND IN A BLOCK (`dr_syn_walk/7`): it was C's `expected
+   parameter declarator`. In a class's body it stays `expected parameter declarator`, as clang++ says it there: the
+   first form of the rule took the class's body too, and the net of the driver gate's checks of 1.6.87 to 1.6.99 over
+   the work copy found it in a check of 1.6.87 (`struct S { int h(; };`). The C++ check of the step holds a class's form
+   now.
+7. A CLAUSE THAT CHANGED NOTHING IS GONE (`cpp_self_member/3`): the copy AQ17 broke the clause that asked a nested
+   record that no member holds, and no form told it apart. The walk asks such a record when it meets the record itself,
+   so the clause asked it again; it is removed.
+
+THE CHECKS. Three checks of the driver gate, each form's first error against clang's or clang++'s: the C++ stopped read
+beside user-defined literals, joined strings, a lambda's typed body and a nested namespace, and `int f(;` at file scope,
+in a block and in a class (ten forms); C's groups, an initializer's two values, the do-while and the while's body, the
+enumerators of an earlier enumeration, of a builtin and of an offsetof (nineteen forms); C++'s enumerators that do not
+fold, by a name, through a macro's parenthesis and made by a macro (three forms). Of the twenty-one copies, eleven of
+the stopped read's guards (AO9, AO18, AO19, AO20, AO25, AO26, AO34, AO41, AO57, AO64, AO65), the group of `!` and `~`
+(AP20), the do's `while` (AP32) and the enumerator of no constant (AP27) are caught by them; AP24, AP28 and AQ17 are not
+made, their texts replaced or removed.
+
+THE RECORD OF NOT DONE. `TWENTY-ONE TESTS` becomes `FOUR TESTS`: AN26, AP5, AP8 and AQ19, each with the reason that no
+form tells it apart. `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND` gains a member of a namespace's class
+declared only beside a complete class of its bare name, which builds where clang++ refuses it (AQ19's probe). `THE
+LEXICAL STOP AND THE STOPPED READ` gains a C enumerator's `__builtin_choose_expr`, said at its chosen name's line where
+clang names the builtin's.
+
+THE VERSIONS. The module 1.6.99. The reader 251 and the lowering 262 stay: the step changes the driver's words, and the
+clause that it removes from the desugaring is a check's, which changed nothing.
+
+THE NETS. 1.6.101's chain over its tree wt81, which holds 1.6.99 to 1.6.101: the flow gate GREEN (828 s), the reader
+GREEN (174, 4 s), the C++ gate GREEN (2125, 2247 s), the driver GREEN (326, 738 s), the compile gate GREEN (538, 54 s),
+the library read GREEN (24, 258 s), the ccllib gate GREEN (625, 1386 s).
+
+THE BROKEN COPIES. 15 copies of the work copy, the control and 14 with one of the step's rules undone or broken, run
+against the step's three checks: the 14 caught, and the control missing nothing. The first run left three not caught:
+AU7, the builtin's test of the line, whose forms held the builtin and the name on one line -- two forms of a later line
+are in the C check now --; and the name `offsetof` and the `if`, `for` and `switch` of the closed condition's rule,
+which no form reaches -- both removed. The twenty-one copies of 1.6.92 to 1.6.95, made again over the work copy: 14
+caught, 3 not made, 4 not caught (their reasons in the record). Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).

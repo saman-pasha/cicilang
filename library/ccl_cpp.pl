@@ -470,7 +470,9 @@ cpp_incomplete_members_check(_, _).
 %% ... AND A MEMBER OF ITS OWN RECORD'S TYPE (1.6.95; [class.mem]/7): a data member, or an array's element, of the type of the record
 %% that holds it or of one that holds that, by value, `struct M { M self; };', `struct N { struct M { M m; } x; };', is clang++'s `field
 %% has incomplete type 'M'' at the member's line; it was a stack overflow, the record's layout recursing with no end. A pointer, a
-%% reference and a static member are no such member
+%% reference and a static member are no such member. A nested record that no member holds is asked when it is registered
+%% (cpp_incomplete_members_check/2): its clause here, a second road, is gone (1.6.99; its broken copy AQ17 built and refused as
+%% the tree does over every form)
 cpp_self_members(Is) :- nb_getval('$cpp_in_lib', no), !, cpp_self_tds_open(Is, P0), ( member(I, Is), cpp_self_item(I), fail ; true ), nb_setval('$cpp_self_tds', P0).
 cpp_self_members(_).
 cpp_self_item(declare(L, base(_, [R]))) :- cpp_self_record(R, N, Ms), !, cpp_self_record_check(L, [N], Ms).
@@ -485,7 +487,6 @@ cpp_self_member(L, Ns, member(T, Mn, _)) :- atom(Mn), ( T = arr(_, E) -> true ; 
     ;   cpp_self_alias_of(X, Ns, A) -> cpp_member_line(L, Mn, T, ML), cpp_refuse(ML, incomplete_field(A))   % through a typedef or an alias of the record (1.6.98)
     ;   cpp_self_record(X, N2, Ms2) -> cpp_self_record_check(L, [N2|Ns], Ms2)
     ;   true ).
-cpp_self_member(L, Ns, nested(base(_, [X]))) :- cpp_self_record(X, N2, Ms2), !, cpp_self_record_check(L, [N2|Ns], Ms2).
 cpp_self_type_name(typedef(C), C) :- !.
 cpp_self_type_name(X, C) :- compound(X), X =.. [K, C, none], memberchk(K, [struct, union]), atom(C).
 cpp_self_type_words(typedef(C), C, A) :- !, atomic_list_concat(Ps, '::', C), last(Ps, A).   % the record's own name as the member writes it, a namespace's too

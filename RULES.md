@@ -1413,6 +1413,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   C++'s alone before the stop -- a word that C has not, `::`, a linkage's string, a base's `:`, a `[` after no value --
   and a reference's name are `lexical error` still (`dr_lex_cpp_only/1`). The driver gate's checks of 1.6.91 hold 86
   forms beside clang 23 and clang++ 23; 151 C probes and 163 C++ probes found no other words. (1.6.91)
+- ... AND IN A WHILE'S BODY, AFTER A DO-WHILE TOO (1.6.99; `dr_lex_while_body/2`): a stop after a while's closed
+  condition is in its body, which has a statement's words -- `while (x) @` is `expected expression`, `while (x) x @` and
+  `while (x) (x) @` `expected ';' after expression`, a while's in the body the same --, and the rule of a do's own
+  `while`, which a `do` anywhere in the file asked, is not asked for it: after a do-while each was `lexical error`. An
+  if's, a for's and a switch's closed head reach their words by the rules after it. C++'s `int f(;`, at file scope and
+  in a block, is `expected expression`, as clang++ says it; `expected parameter declarator` is C's, and C++'s in a
+  class's body (`dr_syn_walk/7`). (1.6.99)
 - TWO VALUES OR TWO NAMES SIDE BY SIDE, A GROUP'S `)` BEFORE A VALUE AND A LITERAL BEFORE `=` IN A SUBSCRIPT, AT A STOP,
   IN CLANG'S WORDS (1.6.91; `dr_syn_next_statement/3`, `dr_syn_paren_kind/2`, `dr_syn_attr_name/1`): two literals side
   by side, `int x = 1 2;`, `int x = 1.5 2;` and `char *s = "a" 1;` -- not two strings, which C joins --; a group's `)`
@@ -1494,10 +1501,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the item (`ccl_declare_enumerators/4`), and the driver reads the stopped item's first enumeration again, each value
   read and folded as the reader folds it, the enumerators before it put in; the first that does not fold is `expression
   is not an integer constant expression` at the line of its first name that is no enumerator -- `E = (int)g`, `E = g +
-  1`, `E = f()`, `B = A +` with `g` on the next line, after `sizeof g`'s value. A value that names a builtin is the
-  walk's (Not done). C++'s, `enumerator_not_constant(N)`, is clang++'s `expression is not an integral constant
-  expression` at the line of its value's first token, as clang++ names it (`dr_enum_value_line/4`). Each was `syntax
-  error: could not read this item` or `not lowered yet`. (1.6.94)
+  1`, `E = f()`, `B = A +` with `g` on the next line, after `sizeof g`'s value. A value that names a builtin is walked
+  too, the builtin's own name none that the value reads, so that `B = __builtin_popcount(g)` names g's line, a later
+  line's too, and a value whose names stand only in an offsetof, which the walk has no layout to fold, is a constant
+  (`dr_syn_layout_only/2`; the walk reads the preprocessed tokens, where `offsetof` is `__builtin_offsetof`); each was
+  `syntax error: could not read this item` until 1.6.99. An earlier enumeration's names are enumerators to the walk,
+  read again from the file's tokens (`dr_enum_names_note/1`, `dr_file_enumerator/1`): `A = Q +` with `g` on the next
+  line, over an earlier `enum F { Q = 1 };`, was said at Q's line until 1.6.99, the reader's table empty where the walk
+  runs, and its test dead. C++'s, `enumerator_not_constant(N)`, is clang++'s `expression is not an integral constant
+  expression` at the line of its value's first token, as clang++ names it (`dr_enum_value_line/4`), a macro's `)`
+  between the name and its `=` too, `NM(B) = seed()` (`dr_enum_eq/2`, 1.6.99). Each was `syntax error: could not read
+  this item` or `not lowered yet`. (1.6.94, 1.6.99)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -3571,12 +3585,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   defined in an object's declaration --, is clang++'s `field has incomplete type 'M'` at the member's line, the record
   named as the member writes it, `'struct M'` by its elaborated name; it was a stack overflow, `resource_error(stack)`,
   the record's layout recursing with no end. It is asked when the program's classes are registered, before any layout. A
-  pointer, a reference and a static member are no such member. AND A MEMBER OF A CLASS THAT A NAMESPACE DECLARES AND HAS
-  NOT DEFINED, NAMED WITH ITS SCOPE (`cpp_incomplete_members_check/2`), `struct M { q::I i; };` over `namespace q {
-  struct I; }`, built; it is `field has incomplete type 'q::I'` at the member's line, the class's tag spelled bare, as
-  the lowering keeps tags, and its qualified name no class of the program's, so that a complete `q::I` beside the file's
-  incomplete `I` builds. `boundkept.cpp` holds the records that hold pointers and a static member of their type.
-  (1.6.95)
+  pointer, a reference and a static member are no such member. A nested record that no member holds is asked when the
+  walk meets its own record, so a second clause for it, which asked it again, is gone (1.6.99). AND A MEMBER OF A CLASS
+  THAT A NAMESPACE DECLARES AND HAS NOT DEFINED, NAMED WITH ITS SCOPE (`cpp_incomplete_members_check/2`), `struct M {
+  q::I i; };` over `namespace q { struct I; }`, built; it is `field has incomplete type 'q::I'` at the member's line,
+  the class's tag spelled bare, as the lowering keeps tags, and its qualified name no class of the program's, so that a
+  complete `q::I` beside the file's incomplete `I` builds. `boundkept.cpp` holds the records that hold pointers and a
+  static member of their type. (1.6.95)
 - ... AND THROUGH A TYPEDEF OR AN ALIAS OF THE RECORD (1.6.98; lowering 262; `cpp_self_alias_of/3`,
   `cpp_self_tds_open/2`): the file's, a namespace's and the class's own typedefs and aliases in scope,
   `'$cpp_self_tds'`, are followed to the record, a chain of them too -- `typedef S T;` then `T s;`, `typedef S Me;` in
@@ -19817,10 +19832,12 @@ Declarations topic of the C++ reader).
   (unnamed at b8.c:3:3)'`, the tokens holding no column; a member's bound of no constant is asked where the reader types
   its names, so a name that the read cannot type is taken; a member of an incomplete class in a C++ record of a header
   read apart may be said at the record's line, the lines kept by name and type alone; and a C++ member's bound that
-  calls a function declared only, `int f(); struct S { int a[f()]; };`, is taken, where clang++ refuses it. (1.6.95 did
-  C++'s member of its own record's type, a member of a namespace's incomplete class named with its scope, and C++'s
-  arrays of no constant bound at file scope and as a member; 1.6.98 a C++ member of its own record's type through a
-  typedef or an alias.)
+  calls a function declared only, `int f(); struct S { int a[f()]; };`, is taken, where clang++ refuses it; and a member
+  of a namespace's class declared only, named with its scope, beside a complete class of its bare name, `struct I { int
+  z; }; namespace q { struct I; } struct M { q::I i; };`, builds where clang++ refuses it, `field has incomplete type
+  'q::I'`, the lowering keeping the tags by their bare names (found at 1.6.99). (1.6.95 did C++'s member of its own
+  record's type, a member of a namespace's incomplete class named with its scope, and C++'s arrays of no constant bound
+  at file scope and as a member; 1.6.98 a C++ member of its own record's type through a typedef or an alias.)
 - WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD (run again at 1.6.90; narrowed at 1.6.91, 1.6.92 and 1.6.98;
   the C reader's topic, the C++ reader's): in C++ a global array's items on a later line than its brace are said at the
   brace's line -- a class's value for an `int`, clang++'s `no viable conversion from 'P' to 'int'` at the item's line,
@@ -19844,7 +19861,10 @@ Declarations topic of the C++ reader).
   head is no type's to the walk; the C++ reader takes a name after a literal for its suffix with white space or a line
   between, the tokens holding no column, so that `y = g(1 x, 2);` is `not lowered yet: undeclared('op.literal_x.1')` and
   `g(1` with `_y, 2)` on the next line `no matching literal operator for call to 'operator""_y' ...`, where clang++ says
-  `expected ')'`. (1.6.98 did a reference member's `c{}` and `c()` and a coroutine's declarator line.)
+  `expected ')'`. A C enumerator's value of `__builtin_choose_expr` that does not fold, its chosen name on a later line,
+  is said at that name's line, where clang names the builtin's. (1.6.98 did a reference member's `c{}` and `c()` and a
+  coroutine's declarator line; 1.6.99 a builtin's and an offsetof's name in a C enumerator's value, an earlier
+  enumeration's names, a C++ enumerator's name through a macro's parenthesis, and a while's body after a do-while.)
 - GCC'S PRAGMAS, WHAT 1.6.82 LEAVES (the Preprocessor's topic, the Object layout topic): since 1.6.84 GCC's poison is
   read; `#pragma pack`'s state is each file's own read, so a `push` in a header and its `pop` in the includer leave the
   includer's structs uncapped; `pack(show)` says nothing, where clang warns with the cap. (1.6.97 did the own header's
@@ -19872,16 +19892,16 @@ Declarations topic of the C++ reader).
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
   head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
   statement's word, the only tokens after a `>` that end a statement.
-- TWENTY-ONE TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK TELLS APART (found by their broken copies in 1.6.95's chain; the
-  driver's topic, the Classes topic): AN26, the guard of a specifier word before a `)` in the lexical walk
-  (`dr_lex_spec_word/1`); AO9, AO18, AO19, AO20, AO25, AO26, AO34, AO41, AO57, AO64 and AO65, guards of the stopped read
-  -- a user-defined literal's suffix and its chrono words (`dr_syn_udl/2`), two literals joined (`dr_syn_joined/2`), a
-  sure list's head (`dr_syn_sure_list/3`), a brace's kind, an initializer's skip; AP5, AP8, AP20, AP24, AP27, AP28 and
-  AP32, the stop before a namespace's fault, a namespace's empty items, the group of `!` and `~` in C, an enumerator's
-  name known before its value, the words of an enumerator that is no constant, a builtin's name in an enumerator and a
-  do's `while` in the lexical walk; AQ17 and AQ19, a nested record's member of its own type (`cpp_self_member/3`) and
-  the class test of a member named with its scope. Each copy built and refused as the tree does over every check's form:
-  a form that tells it apart is a check to write.
+- FOUR TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK TELLS APART (found by their broken copies in 1.6.95's chain; the driver's
+  topic, the Classes topic; 1.6.99 told apart seventeen of the twenty-one, three by a check of its forms, eleven of them
+  the stopped read's guards, and three whose texts it replaced or removed): AN26, the guard of a specifier word before a
+  cast's `)` in an enumerator's value, `dr_syn_walk/7`'s -- the clauses after it give that form no words either; AP5,
+  the stop asked before a namespace's fault (`dr_syn_stop/4` before `dr_syn_scope_fault/5`) -- no form that both answer,
+  and differently, was found; AP8, the cut of a namespace's `}` (`dr_syn_ns_items/5`) -- the clauses after it take no
+  `}`; AQ19, the class test of a member named with its scope (`cpp_incomplete_members_check/2`) -- the lowering keeps
+  the tags by their bare names, so a complete `q::I` beside the file's `struct I;` builds with the test and without it,
+  and a `q::I` declared only beside a complete `::I` builds with both (Not done, `A RECORD'S MEMBERS ...`). Each copy
+  built and refused as the tree does over every check's form: a form that tells it apart is a check to write.
 - TWO TESTS OF 1.6.86 THAT NO PROGRAM REACHES (found at chain87 by its broken copies AH20 and AH23; the lowering's topic
   of arrays, the safe part's): a block's array of no bound is refused only where it has no initializer, and `int z[] =
   {1, 2};` reaches the test with the bound that its items gave it already; and a character constant among
