@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
+ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
+%% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
 %% ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)
 %% ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
 %% ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
@@ -1719,7 +1720,7 @@ ccl_ctext_put(Name, Paste, Q, Hs, Codes, Used) :-
     ;   ( V = type(_) ; V = expr(_) ; V = stmt(_) ; V = unread(_) ) -> atomic_list_concat([ccl_hole_, Q, '_', Name], H), atom_codes(H, Codes), Used = [H-V]
     ;   atomic_list_concat(['C text: the hole @', Name, ' is bound to none of type(T), expr(E), stmt(S), name(A), unread(Tokens)'], M3), ccl_ctext_error(M3) ).
 %% the globals of the item that the reader reads now, which a read inside it changes
-ccl_ctext_keys(['$ccl_item', '$ccl_vec', '$ccl_envlog', '$ccl_envlog_n', '$ccl_packed', '$ccl_packn', '$ccl_transparent', '$ccl_galign', '$ccl_abitag', '$ccl_far',
+ccl_ctext_keys(['$ccl_item', '$ccl_vec', '$ccl_mode', '$ccl_envlog', '$ccl_envlog_n', '$ccl_packed', '$ccl_packn', '$ccl_transparent', '$ccl_galign', '$ccl_abitag', '$ccl_far',
     '$ccl_targ', '$ccl_hidden', '$ccl_hidden_lead', '$ccl_class', '$ccl_nx', '$ccl_nxc', '$ccl_alias_rhs', '$ccl_tt_pending',
     '$ccl_tt_frames', '$ccl_vhead', '$ccl_tmpl_depth', '$ccl_ptreq', '$ccl_nua', '$ccl_asm']).
 ccl_ctext_save([], []).
@@ -1919,7 +1920,7 @@ ccl_farthest(L) :- nb_getval('$ccl_far', L).
 ccl_externals(Env, Items, S0, S) :-
     (   S0 = [tok(pp, T, _)|S1], ccl_line_marker(T) -> ccl_externals(Env, Items, S1, S)   % clang -E's `# 93 "file"', dropped
     ;   ccl_hoist_open(H0),
-        (   nb_setval('$ccl_vec', none), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
+        (   nb_setval('$ccl_vec', none), nb_setval('$ccl_mode', none), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
         ->  nb_getval('$ccl_item', item(I0, N)), nb_setval('$ccl_item', none), ccl_hoist_close(H0, I0, I), ccl_skip(N, S0, S1),
             ccl_externals(genv, More, S1, S), ccl_splice(I, More, Items)
         ;   nb_setval('$ccl_hoist', H0), Items = [], S = S0 ) ).
@@ -3300,6 +3301,7 @@ ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_cleanup_word(W) }, ( ccl
     { b_setval('$ccl_cleanup', cl(c(Ts, L))) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_init_word(W, K) }, ( ccl_p('('), ccl_attr_inner(Ts), ccl_p(')') -> [] ; { Ts = [] } ), !,
     { ccl_init_note(K, Ts, L) }, ccl_skip_attr.
+ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W) }, ccl_p('('), [tok(id, M0, _)], ccl_p(')'), !, { ccl_mode_note(M0, L) }, ccl_skip_attr.   % GCC's mode, noted (1.6.103, ccl_mode_note/2)
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W), ccl_mode_here }, !, { ccl_mode_refuse(W, L) }.
 ccl_skip_attr --> [tok(K, W, L)], { ccl_noreturn_word(K, W) }, ccl_no_paren, !, { ccl_noreturn_note(L) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_clang_scope, [tok(id, W, L)], { ccl_unavailable_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !, { ccl_unavailable_note(L, M) }, ccl_skip_attr.
@@ -3329,7 +3331,7 @@ ccl_vec_word(vector_size, size).
 ccl_vec_word('__vector_size__', size).
 ccl_vec_word(ext_vector_type, ext).
 ccl_vec_word('__ext_vector_type__', ext).
-ccl_vec_take(T0, T) :- ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).
+ccl_vec_take(T00, T) :- ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).   % GCC's mode first, as GCC takes `mode(SI), vector_size(16)' (1.6.103)
 ccl_vec_type(K, E, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
 ccl_vec_type(_, _, T, T).
 %% GCC'S `packed' AND `aligned' ATTRIBUTES (0.203; GCC's manual, Common Type and Variable Attributes, which clang reads) are
@@ -3356,12 +3358,14 @@ ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- ccl_init_word(W, K), ccl_
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_init_word(W, K), \+ R = [tok(p, '(', _)|_], !, ccl_init_note(K, [], L), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_noreturn_word(id, W), \+ R = [tok(p, '(', _)|_], !, ccl_noreturn_note(L), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [gnu_inline, '__gnu_inline__']), \+ R = [tok(p, '(', _)|_], !, b_setval('$ccl_gnu_inline', yes), ccl_layout_scan(R).   % GCC's gnu_inline (1.6.39, ccl_gnu_inline_item/3)
+ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(int, P, _), tok(p, ')', _)|R]) :- memberchk(W, [init_priority, '__init_priority__']), integer(P), !, ccl_gattr_note(init_priority(P)), ccl_layout_scan(R).   % C++'s init_priority (1.6.103, cpp_ginit_put/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).   % GCC's noreturn (1.6.15, ccl_noreturn_note/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_unavailable_word(W), !, atom_codes(M, Cs), ccl_unavailable_note(L, M), ccl_layout_scan(R).   % unavailable (1.6.25)
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_unavailable_word(W), \+ R = [tok(p, '(', _)|_], !, ccl_unavailable_note(L, none), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_error_attr_word(W), !, atom_codes(M, Cs), ccl_error_attr_note(M), ccl_layout_scan(R).   % GCC's error (1.6.29, ccl_error_attr_note/1)
-ccl_layout_scan([tok(id, W, L)|_]) :- ccl_mode_word(W), ccl_mode_here, !, ccl_mode_refuse(W, L).   % GCC's mode (1.6.8, ccl_mode_refuse/2)
+ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(id, M0, _), tok(p, ')', _)|R]) :- ccl_mode_word(W), !, ccl_mode_note(M0, L), ccl_layout_scan(R).   % GCC's mode, noted (1.6.103, ccl_mode_note/2)
+ccl_layout_scan([tok(id, W, L)|R]) :- ccl_mode_word(W), ccl_mode_here, !, ( R = [tok(p, '(', _)|_] -> ccl_mode_refuse(W, L) ; ccl_refuse_line(L, ['\'', W, '\' attribute takes one argument']) ).   % GCC's mode (1.6.8, ccl_mode_refuse/2)
 ccl_layout_scan(R0) :- ccl_attr_skip(R0, R), R \== R0, !, ccl_layout_scan(R).
 ccl_layout_scan(_).
 ccl_attr_skip([], []).
@@ -3392,6 +3396,54 @@ ccl_mode_word(mode).
 ccl_mode_word('__mode__').
 ccl_mode_here :- ccl_prog_text, \+ nb_current('$ccl_flat', yes).
 ccl_mode_refuse(W, L) :- ccl_refuse_line(L, ['not lowered yet: the \'', W, '\' attribute, a type of a machine mode\'s size']).
+%% ... AND TAKEN (1.6.103; clang's Sema, handleModeAttr): an integer or a floating mode is noted as the attribute goes past, as
+%% `vector_size' is, and the declarator's or the alias's type becomes the type of the mode's size (ccl_mode_take/2) -- QI, HI,
+%% SI, DI and TI, `byte', `word' and `pointer' an integer of 8 to 128 bits of the base's sign, SF, DF, XF and TF a float, a
+%% double, x86's long double and the quad -- in every read: `typedef int i8 __attribute__((mode(QI)))' in an own header read
+%% preprocessed and glibc's `register_t' of mode `word' were four bytes where clang has one and eight. A complex or a vector
+%% mode, and a base that names a type, are refused in the program's own text as before; a fault is clang's words there
+ccl_mode_note(M0, L) :- ccl_mode_bare(M0, M), ( ccl_mode_kind(M, _, _) -> nb_setval('$ccl_mode', mode(M, L)) ; ccl_mode_here -> ccl_mode_fault(M, L) ; true ).
+ccl_mode_bare(M0, M) :- ( atom_concat('__', M1, M0), atom_concat(M, '__', M1) -> true ; M = M0 ).
+ccl_mode_kind('QI', int, 8).
+ccl_mode_kind('HI', int, 16).
+ccl_mode_kind('SI', int, 32).
+ccl_mode_kind('DI', int, 64).
+ccl_mode_kind('TI', int, 128).
+ccl_mode_kind(byte, int, 8).
+ccl_mode_kind(word, int, 64).
+ccl_mode_kind(pointer, int, 64).
+ccl_mode_kind('SF', float, 32).
+ccl_mode_kind('DF', float, 64).
+ccl_mode_kind('XF', float, 80) :- catch(pp_arch(x86_64), _, fail).
+ccl_mode_kind('TF', float, 128) :- ( ccl_float128_target -> true ; catch(pp_arch(arm64), _, fail), catch(pp_os(linux), _, fail) ).
+ccl_mode_fault(M, L) :- ( ccl_mode_later(M) -> ccl_mode_refuse(mode, L) ; ccl_refuse_line(L, ['unknown machine mode \'', M, '\'']) ).
+ccl_mode_later(M) :- memberchk(M, ['QF', 'HF', 'KF', 'IF', 'BF', 'SC', 'DC', 'XC', 'TC', 'KC', 'XF', 'TF', unwind_word, libgcc_cmp_return, libgcc_shift_count]), !.
+ccl_mode_later(M) :- sub_atom(M, 0, 1, _, 'V').
+%% the type that a noted mode gives: a base of the mode's kind takes the mode's size, one of the other kind or a record is
+%% clang's words, and any other the program's own text refuses by name; a library header's is left as it was
+ccl_mode_take(T0, T) :- ( nb_current('$ccl_mode', mode(M, L)) -> nb_setval('$ccl_mode', none), ccl_mode_type(M, L, T0, T) ; T = T0 ).
+ccl_mode_type(M, L, T0, T) :- ccl_mode_kind(M, K, B),
+    (   T0 = base(Q, S), ccl_mode_base(S, K0, U)
+    ->  (   K0 == K -> ccl_mode_spec(K, B, U, S1), T = base(Q, S1)
+        ;   ccl_mode_here -> ccl_refuse_line(L, ['type of machine mode does not match type of base type'])
+        ;   T = T0 )
+    ;   ccl_mode_here, ccl_mode_record(T0) -> ccl_refuse_line(L, ['mode attribute only supported for integer and floating-point types'])
+    ;   ccl_mode_here -> ccl_mode_refuse(mode, L)
+    ;   T = T0 ).
+ccl_mode_base(S, float, none) :- memberchk(S, [[float], [double], [long, double], ['__float128']]), !.
+ccl_mode_base(S, int, U) :- S \== [], forall(member(W, S), memberchk(W, [signed, unsigned, char, short, int, long, '__int128', '__int64'])), !,
+    ( memberchk(unsigned, S) -> U = unsigned ; S == [char], ccl_char_unsigned -> U = unsigned ; U = signed ).
+ccl_mode_record(base(_, [R])) :- compound(R), functor(R, F, _), memberchk(F, [struct, union]), !.
+ccl_mode_record(T) :- \+ T = base(_, _).
+ccl_mode_spec(int, 8, U, [U, char]).
+ccl_mode_spec(int, 16, U, S) :- ( U == unsigned -> S = [unsigned, short] ; S = [short] ).
+ccl_mode_spec(int, 32, U, S) :- ( U == unsigned -> S = [unsigned, int] ; S = [int] ).
+ccl_mode_spec(int, 64, U, S) :- ( U == unsigned -> S = [unsigned, long] ; S = [long] ).
+ccl_mode_spec(int, 128, U, S) :- ( U == unsigned -> S = [unsigned, '__int128'] ; S = ['__int128'] ).
+ccl_mode_spec(float, 32, _, [float]).
+ccl_mode_spec(float, 64, _, [double]).
+ccl_mode_spec(float, 80, _, [long, double]).
+ccl_mode_spec(float, 128, _, S) :- ( ccl_float128_target -> S = ['__float128'] ; S = [long, double] ).
 %% a constructor's or a destructor's priority: none, the last of all (65535), or an integer constant, in clang's words where
 %% it is neither (clang's Sema, handleConstructorAttr)
 ccl_init_note(K, Ts, L) :- ccl_init_prio(K, Ts, L, P), ( nb_current('$ccl_inits', i(Is)) -> true ; Is = [] ), append(Is, [init(K, P, L)], Is1), b_setval('$ccl_inits', i(Is1)).

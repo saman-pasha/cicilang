@@ -61,7 +61,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; opts=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; opts=""; sysinc=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 q() { case $1 in *\'*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
@@ -81,6 +81,12 @@ while [ $# -gt 0 ]; do
     -o) need "$@"; shift; out="$1" ;;
     -o*) out="${1#-o}" ;;
     -O0|-O1|-O2|-O3|-Os|-Oz) opt="$1" ;;
+    -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
+    -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
+    -idirafter) need "$@"; shift; opts="$opts after_include($(q "$1"))," ;;
+    -idirafter?*) opts="$opts after_include($(q "${1#-idirafter}"))," ;;
+    -isystem) need "$@"; shift; sysinc="$sysinc include($(q "$1"))," ;;   # a system directory, searched after every -I one, as clang searches it (1.6.103: it was `unknown argument')
+    -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}"))," ;;
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
     -I*) opts="$opts include($(q "${1#-I}"))," ;;
     -march=*|-mcpu=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
@@ -129,6 +135,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+opts="$opts$sysinc"
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level

@@ -77,14 +77,21 @@ cpp_fold_ctor_value(T, C, I, I1) :-
 cpp_global_ctor_init(Sto, Raw, N, T, C, I, I1) :- cpp_global_ctor_init(none, Sto, Raw, N, T, C, I, I1).
 cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the class whose static data member N is, else none
     ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; IF = I, ID = I00 ),
-    (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_add(Sto, N, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
+    (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
     ;   Sto \== extern -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
     ;   cpp_refuse(0, dynamic_initialization_of_global(N, C)) ).
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     S0 = expr(0, new_at([addr(id(N))], new(T0, As))), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
-    cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_init(N, C)).
+    cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
+%% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an
+%% initialization function of their priority, `$cpp_ginit.P', an entry of `llvm.global_ctors' at P of its own, which runs before
+%% the unit's `$cpp_ginit' (65535) and the lower priority first, as clang orders them (cpp_ginit_items/2, ir_item/1). The
+%% attribute was dropped, and the globals were constructed in the order of their definitions
+cpp_ginit_put(Sto, N, T0, Ss) :- \+ cpp_once_storage(Sto), catch(ccl_gattr_of(T0, init_priority(P)), _, fail), integer(P), !,
+    ( nb_current('$cpp_ginit_prio', Ps0) -> true ; Ps0 = [] ), append(Ps0, [P-Ss], Ps1), nb_setval('$cpp_ginit_prio', Ps1), cpp_trace(init_priority(N, P)).
+cpp_ginit_put(Sto, N, _, Ss) :- cpp_ginit_add(Sto, N, Ss).
 %% AN OBJECT CONSTRUCTED AT COMPILE TIME IS DESTROYED AT EXIT TOO ([basic.start.term]/1, /3: one initialized statically is destroyed as
 %% if it had been initialized dynamically, in its declaration's place; 0.192): its destructor is registered with `atexit' where the
 %% unit's initialization function reaches the declaration, as a dynamically initialized one's is, a wrapper `$cpp_gdtor.N' that
@@ -254,8 +261,11 @@ cpp_ginit_items(Is0, Is) :- ( nb_current('$cpp_ginit', Ss1) -> true ; Ss1 = [] )
     (   Ss == [] -> Fn = []
     ;   Void = base([], [void]), ccl_declare('$cpp_ginit', fn(Void, [], false)),
         cpp_ginit_walk(Ss, Void, Body1), Fn = [function(0, static, Void, '$cpp_ginit', [], false, Body1)] ),
+    ( nb_current('$cpp_ginit_prio', PSs) -> true ; PSs = [] ), findall(P, member(P-_, PSs), Ps0), sort(Ps0, Ps),   % ... and one function of each init_priority (1.6.103, cpp_ginit_put/4)
+    findall(function(0, static, base([], [void]), F, [], false, B), ( member(P, Ps), atom_concat('$cpp_ginit.', P, F), findall(S, ( member(P-PS, PSs), member(S, PS) ), PB),
+        ccl_declare(F, fn(base([], [void]), [], false)), cpp_ginit_walk(PB, base([], [void]), B) ), PFns),
     ( nb_current('$cpp_ginit_fns', Fs) -> true ; Fs = [] ),                       % the wrappers a static local array registers (0.117) stand without the unit's initialization function; read after its walk
-    append(Is0, Fs, Is1), append(Is1, Fn, Is), cpp_ginit_reset.                  % ... and the lists emptied for the next unit (0.192)
+    append(Is0, Fs, Is1), append(Is1, PFns, Is2), append(Is2, Fn, Is), cpp_ginit_reset.   % ... and the lists emptied for the next unit (0.192)
 %% the walk of its statements marked (1.6.22): a const global's dynamic initialization is an assignment of the
 %% desugaring's own, `ch = h()' for `const int ch = h();', which the rule of a const place (cpp_const_assign/2) passes over
 cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),

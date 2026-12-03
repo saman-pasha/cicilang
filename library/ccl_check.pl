@@ -1960,6 +1960,14 @@ ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dea
 ck_stmt(while(L, C, S), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
 ck_stmt(do(L, S, C), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
 ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_loop_label(S), !, ck_stmt(S, dead, St1), ( Step == none -> St2 = St1 ; ck_expr(Step, St1, St2) ), ck_stmt(for(L, none, C, Step, S), St2, St).
+%% ... AND ONE WHOSE BODY BREAKS OR CONTINUES (1.6.103): the loop is walked as a live one is, its first pass from the dead state, so
+%% that the goto's edge at the label starts the pass; a break's and a continue's frames are closed to the depth of the loop's
+%% start, which a dead state does not hold, so the loop's record keeps the length of the frames' path there (ck_loop_enter/2,
+%% ck_loop_depth/3). `goto in; while (c) { in: n++; if (d) break; c--; }' and a do's and a for's were `not_checked', where clang
+%% builds them; a for that declares its variable stays so
+ck_stmt(while(L, C, S), dead, St) :- ck_holds_label(S), !, ck_line(L), ck_sj_loop(while(L, C, S)), ck_loop_ends(C, Ends), ck_loop_with_step(S, none, C, Ends, dead, St).
+ck_stmt(do(L, S, C), dead, St) :- ck_holds_label(S), !, ck_line(L), ck_sj_loop(do(L, S, C)), ck_loop_ends(C, Ends), ck_do_loop(S, C, Ends, dead, St).
+ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_holds_label(S), !, ck_line(L), ck_sj_loop(for(L, none, C, Step, S)), ck_loop_ends(C, Ends), ck_loop_with_step(S, Step, C, Ends, dead, St).
 ck_stmt(S, dead, dead) :- S \= label(_, _, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
@@ -2571,14 +2579,16 @@ ck_do_passes(S, C, Ends, At, In, N, [F|Fs], Exits) :-
 %% what the call wrote through the address was the state before it
 ck_cond_expr(C, St0, St) :- ck_anchor_addrs(C, St0, St1), ck_expr(C, St1, St).
 ck_refine_cond(none, St, St, St) :- !.
+ck_refine_cond(_, dead, dead, dead) :- !.   % a dead state refines to itself: a loop that a goto enters starts so (1.6.103)
 ck_refine_cond(C, St, StT, StF) :- ck_refine(C, St, StT, StF).
 ck_loop_ends(none, never) :- !.
 ck_loop_ends(C, Ends) :- catch(ccl_const_eval(C, V), _, fail), number(V), !, ( V =\= 0 -> Ends = never ; Ends = once ).
 ck_loop_ends(_, cond).
-ck_loop_enter(St, Kind) :- nb_getval('$ck_loops', L), nb_setval('$ck_loops', [lp(Kind, St, [], [])|L]).
+ck_loop_enter(St, Kind) :- nb_getval('$ck_loops', L), ( St == dead -> ( nb_current('$ck_bpath', BP) -> true ; BP = [] ), length(BP, BL), S1 = dead(BL) ; S1 = St ), nb_setval('$ck_loops', [lp(Kind, S1, [], [])|L]).   % a dead start keeps its frames' depth (1.6.103, ck_loop_depth/3)
 ck_loop_leave(Exits) :- nb_getval('$ck_loops', [lp(_, _, Exits, _)|L]), nb_setval('$ck_loops', L).
 ck_loop_leave(Exits, Conts) :- nb_getval('$ck_loops', [lp(_, _, Exits, Conts)|L]), nb_setval('$ck_loops', L).
 ck_no_moves_across(_, dead, _) :- !.
+ck_no_moves_across(dead, _, _) :- !.   % a first pass from a dead start, a goto's edge in its body (1.6.103): nothing of the start to move
 ck_no_moves_across(st(Before), st(After), S) :- ck_frames_kept(Before, After, S).
 ck_frames_kept([], _, _).
 ck_frames_kept([fr(Ob, _)|Bs], [fr(Oa, _)|As], S) :-
@@ -2594,12 +2604,16 @@ ck_exit_to_loop(St0, continue) :- !, nb_getval('$ck_loops', Ls), ck_continue_to(
 ck_exit_to_loop(_, break) :- nb_getval('$ck_loops', []), !, ck_fail(break_outside, break, break).   % A BREAK OUTSIDE A LOOP OR A SWITCH (1.6.76; C17 6.8.6.3/1, [stmt.break]/1), clang's words
 ck_exit_to_loop(St0, _) :-
     nb_getval('$ck_loops', [lp(LKind, StIn, Exits, Conts)|L]),
-    st(FrsIn) = StIn, length(FrsIn, Depth), ck_close_to(St0, Depth, St1),
+    ck_loop_depth(StIn, St0, Depth), ck_close_to(St0, Depth, St1),
     nb_setval('$ck_loops', [lp(LKind, StIn, [St1|Exits], Conts)|L]).
 ck_continue_to([lp(switch, StIn, Exits, Conts)|L], St0, [lp(switch, StIn, Exits, Conts)|L1]) :- !, ck_continue_to(L, St0, L1).
 ck_continue_to([lp(K, StIn, Exits, Conts)|L], St0, [lp(K, StIn, Exits, [St1|Conts])|L]) :- !,   % a continue rejoins the head: its state joins the pass's end, which the test after it leaves from and the next pass starts from (1.6.19)
-    st(FrsIn) = StIn, length(FrsIn, Depth), ck_close_to(St0, Depth, St1).
+    ck_loop_depth(StIn, St0, Depth), ck_close_to(St0, Depth, St1).
 ck_continue_to([], _, _) :- ck_fail(continue_outside, continue, continue).   % A CONTINUE OUTSIDE A LOOP (1.6.76; C17 6.8.6.2/1, [stmt.cont]/1), a switch's included, clang's words
+%% the depth of a loop's start: its state's frames, or, where the start was dead (1.6.103), the frames' path's length there and the
+%% frames that the exit's state holds past its own path -- a frame and its path's entry are pushed together
+ck_loop_depth(st(Frs), _, D) :- !, length(Frs, D).
+ck_loop_depth(dead(BL), st(Frs0), D) :- ( nb_current('$ck_bpath', BP) -> true ; BP = [] ), length(BP, BN), length(Frs0, FN), D is BL + FN - BN.
 %% close the frames opened inside the loop: their defers run, their owners must be consumed
 ck_close_to(St, Depth, St) :- st(Frs) = St, length(Frs, Depth), !.
 ck_close_to(St0, Depth, St) :- ck_in_state_scope(St0, ck_scope_end(St0, St1)), ck_close_to(St1, Depth, St).

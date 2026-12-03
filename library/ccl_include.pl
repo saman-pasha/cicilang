@@ -202,7 +202,7 @@ ccl_read_file_(File, AST, Rest) :-
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
-    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing, and the next build said none
+    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$ccl_weak_amb', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing, and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1)
 %% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a
 %% second definition: in C '$ccl_live' (ccl_redefinitions/3), in C++ '$cpp_live', which the desugaring's walks of the kinds
 %% and of the definitions read after the parse (1.6.42, cpp_live_units/2); a run that throws or fails records nothing, and
@@ -216,7 +216,15 @@ ccl_live_top(File, Tokens) :-
         ;   pp_live_end(_), fail )
     ;   ccl_pp_top(File, Tokens, _) ).
 
-ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V = cpp(V0, L) ; L == '17' -> V = V0 ; V = c(V0, L) ).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
+ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
+%% ... AND THE BUILD'S SEARCH DIRECTORIES (1.6.103): -I's, $CICILANG_INCLUDE's, -iquote's and -idirafter's, each absolute, where any is
+%% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
+%% and under none, where clang finds no file. A build with none keeps the key as it was
+ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -> true ; Q = [] ), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ),
+    append([U, [q|Q], [a|A]], Raw),
+    (   Raw == [q, a] -> V = V1
+    ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs)
+    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a]) -> X = D ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).
 ccl_std(S) :- ( nb_current('$ccl_std', S0) -> S = S0 ; S = 17 ).   % a C++ read is not the C read; the time asked every time (0.4 ms): the gate touches a file mid-process and expects the miss
 ccl_kb_forget :- ccl_kb_ready, findall(P, '$ccl_ast'(P, _, _), Ps), ccl_kb_forget_each(Ps), retractall('$ccl_ast'(_, _, _)).
 ccl_kb_forget_each([]).
@@ -1201,6 +1209,7 @@ ccl_resolve_include(path(P), _, P) :- !, exists_file(P).                       %
 ccl_resolve_include(Spec, _, N) :- ( Spec = local(N) ; Spec = system(N) ), sub_atom(N, 0, 1, _, '/'), !, exists_file(N).   % AN ABSOLUTE PATH, as it is written (0.260), as clang and gcc take it (the place is the implementation's, C17 6.10.2/2-3): it was joined to the includer's directory and never found
 ccl_resolve_include(local(N), From, Path) :-
     From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0), !, Path = P0.
+ccl_resolve_include(local(N), _, Path) :- nb_current('$ccl_quote_dirs', Qs), member(D, Qs), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.   % -iquote's directories, for a quoted name alone, after the includer's and before -I's, as clang searches them (1.6.103: each was `unknown argument')
 ccl_resolve_include(Spec, _, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), member(D, Dirs), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.
@@ -1218,7 +1227,7 @@ ccl_dirs_after([_|Ds], From, Rest) :- ccl_dirs_after(Ds, From, Rest).
 
 ccl_include_path(Dirs) :-
     (   ccl_global('$ccl_incpath', D0, none), D0 \== none -> Dirs = D0
-    ;   ccl_user_dirs(U), ccl_library_dirs(Ls), ccl_ccllib_dirs(Ls, Cs), ccl_toolchain_dirs(T), append([U, Ls, Cs, T], Dirs), nb_setval('$ccl_incpath', Dirs) ).
+    ;   ccl_user_dirs(U), ccl_library_dirs(Ls), ccl_ccllib_dirs(Ls, Cs), ccl_toolchain_dirs(T), ( nb_current('$ccl_after_dirs', As) -> true ; As = [] ), append([U, Ls, Cs, T, As], Dirs), nb_setval('$ccl_incpath', Dirs) ).   % -idirafter's last of all, as clang searches them (1.6.103)
 %% the cocolog library directories, so `#include <ccl_format.pl>' finds the
 %% macro files this repository ships beside its grammars; and CCLLIB'S (0.274; CCLLIB.md): each one's ccllib/, so
 %% `#include <vector.pl>' finds library/ccllib/vector.pl -- behind the user's directories and before the toolchain's

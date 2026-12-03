@@ -419,6 +419,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.100 | a member's bound that calls a function declared with no constexpr, a namespace's class declared only and a braced item that narrows, which built; two values in a list after a type's name, a later declarator's braces, a trailing result's body and a class's body after two bases, which gave up; a raw literal's text, decimal digits; an array's item's line, a name in a __builtin_choose_expr and an explicit conversion's words | fields must have a constant size; field has incomplete type 'q::I'; expected '}'; no viable conversion from 'P' to 'int'; type 'double' cannot be narrowed to 'int' in initializer list -- four driver checks and a run fixture against clang 23 (reader 252, lowering 263) |
 | 1.6.101 | a block's statement that a type's braces or a name and a literal begin, which gave up; a class defined by its qualified name in its namespace or its class and a nested struct declared only, refused or not lowered; one that its scope declared not or defined, and a namespace's class defined after a member, which built ; the CPU builtins an int; an own header's included header's __INCLUDE_LEVEL__ 1; an instance whose body is refused, as a base, base_not_registered | expected '}'; expected ';' after expression; expected unqualified-id; no struct named 'I' in namespace 'q'; redefinition of 'B'; field has incomplete type 'q::I'; _Bool; 2; only virtual member functions can be marked 'override' -- five driver checks and five run fixtures against clang 23 (reader 253, lowering 264) |
 | 1.6.102 | struct q::A::B, not lowered; a qualified name through an inline namespace and a nested union, refused; a nested class's faults in a namespace, a scoped static's and an enumerator's access, built; a member of a nested class's type, refused; a template's nested class's members, not linked; access as not lowered; -w unknown; #warning lost over the store; an own header's weak alias, a segmentation fault, and GCC's alias, not linked | built; no struct named 'C' in 'q::A'; 'x' is a private member of 'A'; [-W#warnings]; the alias -- five driver checks and a changed one against clang 23 (reader 254, lowering 265) |
+| 1.6.103 | GCC's mode refused or dropped; a weak alias's ambiguous value, built; init_priority dropped; -isystem, -iquote, -idirafter unknown; an earlier build's -I kept in the store; a header's poison lost; a poisoned directive, built; a goto-entered loop that breaks, not_checked; an enumerator's builtin operand and pack(show), not clang's | a type of the mode's size; '<overloaded function type>'; ordered; searched as clang's; this build's alone, keyed; attempt to use a poisoned identifier; checked; clang's words -- eleven driver checks and four fixtures against clang 23 (reader 255, lowering 266) |
 
 ## M5 — the C++ mode
 
@@ -31696,3 +31697,94 @@ it now tells apart; and AX20, the access test in the enumerator's first clause, 
 after it asks the access in each case found, from another class, a nested class and a derived class too -- and the test
 is gone. The run before that read titles whose backquotes the shell took for commands, and every copy missed nothing.
 Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.103 — GCC's mode a type, a weak alias's ambiguous name as a value, C++'s init_priority, -isystem, -iquote and -idirafter, this build's -I alone and the search directories in the store's key, a library header's poison and a poisoned name in a directive, a loop that a goto enters and whose body breaks, an enumerator's bit builtin operand, and #pragma pack's warnings
+
+**1.6.103: at the user's word "Do all not done and Next", the records `GCC'S ATTRIBUTES, WHAT 1.6.8 LEAVES`, `GCC'S AND
+CLANG'S EXTENSIONS`, `GCC'S PRAGMAS`, `GNU'S LABELS AS VALUES`, `CLANG'S LIBRARY BUILTINS` and the probes' record of an
+enumerator, probed again over the tree and clang 23, and what the probes found beside them: eleven faults are mended --
+five programs that clang builds, refused, built otherwise or `not_checked`, three that clang refuses, built, a store
+that kept an earlier build's search path, and two kinds of words that were not clang's --, and three records lose what
+they named. cocolog's master is 3.78.22 (8e5c335) still. Its chain is its own, over a tree that holds 1.6.96 to
+1.6.103.**
+
+1. C: GCC'S `mode` IS A TYPE OF THE MODE'S SIZE (`ccl_mode_note/2`, `ccl_mode_take/2`): QI, HI, SI, DI and TI, `byte`,
+   `word` and `pointer` an integer of the base's sign, SF and DF a float and a double, XF and TF x86's long double and
+   quad (TF the long double on arm64 Linux), in every read: 1.6.8 refused it in the program's own text, and a header's
+   was dropped -- `typedef int i8 __attribute__((mode(QI)));` in the program's own header read preprocessed was four
+   bytes, and glibc's `register_t` of mode `word` four, where clang has one and eight. An unknown mode, a base of the
+   other kind, a record and no argument are clang's words; a complex or a vector mode stays refused by name in the
+   program's text, as reader check `k171` holds it now over `mode_attr.c`, whose scalar mode is a type.
+2. C: A FUNCTION'S NAME THAT A WEAK ALIAS MAKES AMBIGUOUS, AS A VALUE (`ir_weak_amb_value/1`): `int (*p)(void) = w1;`
+   after `#pragma weak w1 = t1` built; it is clang 23's `initializing 'int (*)(void)' with an expression of incompatible
+   type '<overloaded function type>'`, and an assignment's, an argument's and a return's words, a local of the name and
+   a use before the pragma built as before. The read is not kept in the store, which would serve it with no list of the
+   names.
+3. C++: GCC'S `init_priority` (`cpp_ginit_put/4`, `cpp_ginit_items/2`, `ir_item/1`): the attribute was dropped, and the
+   globals were constructed in the order of their definitions; each priority's are an initialization function of their
+   own, an entry of `llvm.global_ctors` at the priority, before the unit's own and the lower first, destroyed in the
+   reverse order.
+4. `-isystem DIR` (`bin/cicilang`): it was `unknown argument`; its directories are searched after every `-I` one, as
+   clang searches them.
+5. `-iquote DIR` AND `-idirafter DIR` (`ccl_resolve_include/3`, `ccl_include_path/1`): each was `unknown argument`; the
+   first is searched for a quoted name alone, after the includer's directory, and the second after every other
+   directory.
+6. THIS BUILD'S `-I` ALONE, AND THE SEARCH DIRECTORIES IN THE STORE'S KEY (`dr_drive/2`, `ccl_kb_dirs_key/2`): the facts
+   of `-I` are the store's, kept from build to build, so that a build with `-I a` gave every later build a's directory
+   -- a file that `-I b` built found a/h.h, and one with no `-I` too, where clang finds no file --; and a read kept
+   under one search path was served under another. Each build's `-I` replaces the last's, and the directories, made
+   absolute, are in the store's key where any is given.
+7. A LIBRARY HEADER'S `#pragma GCC poison` (`pp_hdr_poison/2`, `ccl_pp_macros/1`): a header that `#include <...>` finds,
+   read raw or preprocessed, in C and in C++, with the store or without, poisoned nothing in its includer, its table
+   holding its macros alone; its poison stands in its table now, and its `#include` adds it to the run's.
+8. A POISONED NAME IN A LIVE DIRECTIVE (`pp_dir_poison/3`): a `#define`'s name, parameters or body, an `#undef`, an
+   `#ifdef`, a `defined` and an `#if` passed; each is clang's `attempt to use a poisoned identifier`.
+9. A LOOP THAT ONLY A GOTO ENTERS, ITS BODY BREAKING OR CONTINUING (`ck_loop_depth/3`): `goto in; while (c) { in: ... if
+   (d) break; ... }`, a `do`'s and a `for`'s with no declaration were `not_checked`, where clang builds them; the loop
+   is walked as a live one is, its first pass from the goto's edge, its record keeping the frames' depth of a dead
+   start.
+10. AN ENUMERATOR'S BIT BUILTIN OPERAND (`dr_syn_bit_fault/2`): `A = __builtin_popcountg(-1)` was `expression is not an
+    integer constant expression`; a `g` form's operand and a fixed form's pointer are clang's words of the operand.
+11. `#pragma pack`'S WARNINGS (`pp_pack_note/2`, `pp_pack_end/0`): `pack(show)`, a `pop` of an empty stack and a push
+    left at the end said nothing; each is clang's warning, said at every build, and `-w` says none.
+
+FOUND BEFORE THE CHAIN. The records' forms gave 1, 2, 3, 7, 9, 10 and 11, a form beside 7 gave 8, the probes' own
+`-isystem` gave 4 and 5, and the check of 4 and 5, which builds over one store with several search paths, gave 6. Parts
+of the records were stale: a transparent union builds since 1.6.83, a builtin taken as a value is clang's words, and an
+enumerator's value that does not fold is not a `syntax error` since 1.6.94. #pragma pack's state across a header and its
+includer, the warning of a cap that an included file changes, a cleanup that frees through its parameter (the safe
+part's own rule), a named global's type in an enumerator's walk and a for that declares its variable stay in the
+records.
+
+THE CHECKS. Eleven checks of the driver gate, each form's first error, exit or warning against clang 23's: GCC's mode
+(eleven forms), and in the program's own header read preprocessed; the weak alias's ambiguous value (eight forms), and
+twice over the store; C++'s init_priority (three forms, a GCC constructor between two priorities among them); the three
+search options (fourteen builds over one store); a library header's poison (six forms, a second build among them); a
+poisoned name in a directive (nine forms); the loops that a goto enters (five forms); an enumerator's bit builtin (six
+forms); and #pragma pack's warnings with `-w`. Four fixtures: `gccmodes.c` over `gccmodes.h`, `gotoloops.c`,
+`initpriority.cpp` and the safe part's `gotoloop_leak.c`.
+
+THE RECORD OF NOT DONE. `GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84, 1.6.96, 1.6.98 AND 1.6.102 LEAVE` is gone; `GCC'S
+ATTRIBUTES`, `GCC'S PRAGMAS`, `GNU'S LABELS AS VALUES`, `CLANG'S LIBRARY BUILTINS` and the probes' record say what
+stays.
+
+THE VERSIONS. The module 1.6.103. The reader 255 (GCC's mode in every read, init_priority noted, a header's table with
+its poison, a read with a weak alias's ambiguous name not kept, the search directories in the store's key); the lowering
+266 (the weak alias's value, init_priority, the loops that a goto enters).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (795 s, no finding that `test/flow.expect` does
+not hold). The net, 51 run fixtures -- 31 C of GCC's attributes, pragmas, gotos, loops and own headers, and 20 C++ of
+the globals' initialization, the attributes and the pragmas -- built over it with no cache and held to their `.expect`:
+51 right. The net's harness gives each program two arguments, and `trapscpp` prints values of `argc`: its line was not
+the same, and run as the C++ gate runs it, with no argument, it is. `gccmodes.c` and `gotoloops.c` built for aarch64
+Linux and run under qemu: the same output as on this machine. Its chain over its tree wt83: the flow gate GREEN (950 s),
+the reader GREEN (174, 4 s), the C++ gate GREEN (2126, 1758 s), the driver GREEN (342, 756 s), the compile gate GREEN
+(541, 55 s), the library read GREEN (24, 516 s), the ccllib gate GREEN (625, 1360 s).
+
+THE BROKEN COPIES. 39 copies of the work copy, the control and 38 with one of the step's rules undone or broken, run
+against the step's eleven checks: 38 caught, and the control missing nothing. The first run left two: BY4, each mode's
+integer signed, which a byte's wrap to zero hid until the check asked `(uq)200 > 100`; and BY18, each init_priority at
+65535, whose order the functions' own order in the array kept -- a GCC constructor of a priority between two globals
+tells it apart now. The copy that keeps an earlier build's `-I` and the copy that keys the store with no search
+directories are each caught by the check of the search options, which found the fault. Over the work tree after the
+port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

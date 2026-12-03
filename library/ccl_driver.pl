@@ -52,7 +52,8 @@ dr_setup(Options, Flags) :-
     ( memberchk(no_exceptions, Options) -> nb_setval('$ccl_exceptions', no) ; nb_setval('$ccl_exceptions', yes) ),                     % -fno-exceptions (0.193): libc++'s no-exceptions configuration, the program's throw and try refused
     ( memberchk(target(Tg), Options) -> dr_set_target(Tg) ; true ),                % --target=TRIPLE (0.131): another machine's macros, headers, types, ABI, back end and linker
     findall(D, ( member(O, Options), ( O = define(_) ; O = undef(_) ), D = O ), Ds), ccl_pp_cmdline(Ds),                       % -D and -U (0.112): the macros the command line defines and undefines, before every file's own
-    forall(member(include(D), Options), assertz(ccl_include_dir(D))),
+    retractall(ccl_include_dir(_)), forall(member(include(D), Options), assertz(ccl_include_dir(D))),   % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
+    findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ),
     ( memberchk(target(Tg1), Options) -> atom_concat('--target=', Tg1, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
@@ -1034,6 +1035,7 @@ dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], _, So, L) :- !, dr_syn_enu
     catch(phrase(ccl_cond_expr(X), V), _, fail), !,
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
     ;   dr_syn_layout_only(V, So) -> Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, 1, [E-0|So], L)   % an offsetof's value, which the walk has no layout to fold (1.6.99)
+    ;   X = call(id(B), _), dr_syn_bit_fault(X, W), member(tok(id, B, L), V) -> nb_setval('$dr_enum_fault', W)   % a bit builtin's operand that its parameter does not take (1.6.103)
     ;   dr_syn_nonconst_line(V, So, L) ).
 dr_syn_enumerators([tok(id, E, _), tok(p, ',', _)|R], Nx0, So, L) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enumerators(R, Nx, [E-Nx0|So], L).
 dr_syn_enum_value([tok(p, P, _)|R], 0, Cur, V, [tok(p, P, _)|R]) :- memberchk(P, [',', '}']), !, reverse(Cur, V).
@@ -1041,6 +1043,17 @@ dr_syn_enum_value([T|Ts], D0, Cur, V, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_s
 dr_syn_nonconst_line(V, So, L) :- append(Pre, [tok(id, W, L0)|_], V), \+ memberchk(W-_, So), \+ dr_file_enumerator(W), \+ sub_atom(W, 0, _, _, '__builtin'), !,
     ( dr_syn_choose_around(Pre, Lc) -> L = Lc ; L = L0 ).   % a name inside a __builtin_choose_expr, said at the builtin's line, as clang says it (1.6.100)
 dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
+%% A BIT BUILTIN'S OPERAND IN AN ENUMERATOR'S VALUE (1.6.103): the lowering's rules of the operand asked -- a `g' form's of an unsigned
+%% integer type, `1st argument must be a scalar unsigned integer type (was 'int')', and a fixed form's of its parameter's,
+%% `incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int'' -- where the value was `expression
+%% is not an integer constant expression', as clang names the operand
+dr_syn_bit_fault(call(id(B), [A|Rest]), W) :- atom(B), ccl_bit_builtin(B, _), catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, ccl_unref(T0, T),
+    ( sub_atom(B, _, 1, 0, g) -> G = ir_bitg_operands(A, T, Rest) ; dr_bit_param(B, PT), G = ir_builtin_param(A, T, PT) ),
+    forall(member(K, ['$ir_fn', '$ir_line']), ( nb_current(K, _) -> true ; nb_setval(K, 0) )),   % the place that the lowering's refusal names, which no lowering set
+    catch(G, error(not_lowered(W0), _), true), nonvar(W0), !, W = W0.
+dr_bit_param(B, base([], [unsigned, long, long])) :- sub_atom(B, _, 2, 0, ll), !.
+dr_bit_param(B, base([], [unsigned, long])) :- sub_atom(B, _, 1, 0, l), !.
+dr_bit_param(_, base([], [unsigned, int])).
 %% ... the builtin whose group the tokens before the name leave open
 dr_syn_choose_around(Pre, Lc) :- append(_, [tok(id, '__builtin_choose_expr', Lc), tok(p, '(', _)|After], Pre), dr_syn_open_after(After, 1), !.
 dr_syn_open_after([], _).
@@ -1270,7 +1283,8 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !, dr_error(File, L, ['expression is not an integer constant expression']).   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
+    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_error(File, L, ['expression is not an integer constant expression']) ).   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- catch(dr_lex_stop_words(File, L, Ws), _, fail), !, dr_error(File, L, Ws).   % A LEXICAL STOP IN CLANG'S WORDS (1.6.91, dr_lex_stop_words/3)
@@ -1739,6 +1753,7 @@ dr_pp_warnings :-
     (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_pp_warnings_(Ws1) ) ; true ).
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
+dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
