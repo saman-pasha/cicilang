@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
+ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
+%% ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
 %% ccl_reader_version(247).   % 247 (1.6.92): a const floating object's name in the constant fold (ccl_float_shaped/1), an enumerator's value over one
 %% ccl_reader_version(246).   % 246 (1.6.90): a record's member's faults at its own line (ccl_member_faults/2, ccl_mf_fault/4, ccl_mf_bits/4), a flexible array member that another follows ('$ccl_fam'), C++'s members' lines for the desugaring ('$ccl_mlines')
 %% ccl_reader_version(245).   % 245 (1.6.89): an #if's and an #elif's numbers checked where the run reads them and an empty #elif's condition (pp_cond_nums/2, pp_elif_asked/2), a floating named constant (ccl_note_own_constant/1), C++'s `enum n::E' (ccl_enum_c//2)
@@ -382,6 +383,7 @@ ccl_dec_kind(dec32). ccl_dec_kind(dec64). ccl_dec_kind(dec128).
 ccl_text_kind(K) :- ccl_dec_kind(K), !.
 ccl_text_kind(floatl).
 ccl_text_kind(imagl).
+ccl_text_kind(floatq).
 %% THE IMAGINARY LITERAL (GNU's, which clang and gcc both read; 0.101): `2.0i', `1.5if', `3i', `1.0fi', `j' for `i' --
 %% `tok(imag, F, L)' a `_Complex double' constant, `tok(imagf, F, L)' a `_Complex float' one, the value the float
 %% imaginary part; AN INTEGER'S, `3i', IS `tok(imagi, N, L)', a `_Complex int' constant (GNU's, 0.103), and its
@@ -468,7 +470,8 @@ ccl_int_l_count(no, yes).   ccl_int_l_count(yes, ll).   ccl_int_l_count(ll, ll).
 ccl_float_suffix(float) --> ccl_imag_udl_ahead, !.   % C++ (0.179): `2.0i', `1.5if', `1.0il' are a ud-suffix, as an integer's `i' is (ccl_int_end//4)
 ccl_float_suffix(K) --> ccl_imag_mark, !, ( ccl_float_suffix_f(_), !, { K = imagf } ; [C], { C =:= 0'l ; C =:= 0'L }, !, { K = imagl } ; { K = imag } ).   % `1.0if', `1.0il' (a `_Complex long double', 0.112), `1.0i'
 ccl_float_suffix(K) --> ccl_float_suffix_f(P), !, ( ccl_imag_mark, !, { K = imagf } ; { P == plain -> K = floatf ; K = float } ).   % `1.0f', `1.0fi'
-ccl_float_suffix(K) --> [C], { C =:= 0'l ; C =:= 0'L }, !, ( ccl_imag_mark, !, { K = imagl } ; { K = floatl } ).   % `1.0l', `1.0li' (a `_Complex long double', 0.112, as clang has it)
+ccl_float_suffix(K) --> [C], { C =:= 0'l ; C =:= 0'L }, !, ( ccl_imag_mark, !, { K = imagl } ; { K = floatl } ).
+ccl_float_suffix(floatq) --> [C], { C =:= 0'q ; C =:= 0'Q }, !.   % GNU's `1.5Q' (1.6.96): a __float128, its text kept as a long double's; the native lexer agrees   % `1.0l', `1.0li' (a `_Complex long double', 0.112, as clang has it)
 ccl_float_suffix(K) --> [D, C], { ccl_dec_suffix(D, C, K) }, !.   % C23's `df', `dd', `dl' and `DF', `DD', `DL' (0.129): _Decimal32, _Decimal64, _Decimal128
 ccl_float_suffix(float) --> [].
 ccl_imag_udl_ahead(S, S) :- ccl_lang(cpp), S = [0'i|T], ( T = [C|T1], ( C =:= 0'f ; C =:= 0'l ) -> R = T1 ; R = T ), \+ ( R = [C2|_], ccl_alnum(C2) ).
@@ -610,7 +613,7 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 ccl_unit(Tokens, unit(Items), Rest) :-
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
     ( ccl_global('$ccl_lib_unit', yes, no) -> true ; ccl_standard_macros ), ccl_unit_scope,   % a library header's read has no global macros (ccl_lib_unit, 0.99)
-    ccl_weak_pass(Tokens, Tokens0, Ws), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), ccl_unhole_items(Q0, Items0, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
+    ccl_weak_pass(Tokens, Tokens0, Ws), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), ccl_unhole_items(Q0, Items0, Items1a), ccl_weak_orphans(Items1a, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
     nb_getval('$ccl_expansions', Es0),
     ( Es0 == [] -> Items = Items1 ; reverse(Es0, Es), append(Items1, ['$expansions'(Es)], Items) ).
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas): the state that the pragmas leave, a cap of 1, 2, 4, 8
@@ -639,13 +642,44 @@ ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
-ccl_weak_pass(Ts0, Ts, Ns) :- ( member(tok(pragma, Wk, _), Ts0), functor(Wk, weak, _) -> ccl_weak_walk(Ts0, Ts, Ns) ; Ts = Ts0, Ns = [] ).
+ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws).
+ccl_weak_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, compound(V), functor(V, weak, _) ; K == pp, ccl_weak_pp(V, _) ), !.
 ccl_weak_walk([], [], []).
+ccl_weak_walk([tok(pp, Text, L)|Ts0], [tok(pp, Text, L)|Ts], Ns) :- ccl_weak_pp(Text, Wk), !, ( Wk = weak(N, Tg) -> Ns = [N=Tg|Ns1] ; Wk = weak(N), Ns = [N|Ns1] ), ccl_weak_walk(Ts0, Ts, Ns1).   % the program's own header, read raw (1.6.96)
 ccl_weak_walk([tok(pragma, weak(N), _)|Ts0], Ts, [N|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).
 ccl_weak_walk([tok(pragma, weak(N, Tg), _)|Ts0], Ts, [N=Tg|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).   % a weak alias of the target (1.6.88)
 ccl_weak_walk([T|Ts0], [T|Ts], Ns) :- ccl_weak_walk(Ts0, Ts, Ns).
 ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], ( memberchk(N=Tg, Ns) -> Gs = [weak, alias(Tg)] ; memberchk(N, Ns) -> Gs = [weak] ), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattrs(Gs, T0, T).
 ccl_weak_take(_, T, T).
+%% the pragma's text in a raw read, `#pragma weak N' or `#pragma weak N = T' (1.6.96), read by the preprocessor's words (pp_weak_words/2)
+ccl_weak_pp(Text, Wk) :- atom(Text), sub_atom(Text, _, _, _, weak), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_weak_words(R, Wk).
+%% each alias's pragma at its line, w(Alias, Target, Line)
+ccl_weak_lines([], []).
+ccl_weak_lines([tok(pragma, weak(N, Tg), L)|Ts], [w(N, Tg, L)|Ws]) :- !, ccl_weak_lines(Ts, Ws).
+ccl_weak_lines([tok(pp, Text, L)|Ts], [w(N, Tg, L)|Ws]) :- ccl_weak_pp(Text, weak(N, Tg)), !, ccl_weak_lines(Ts, Ws).
+ccl_weak_lines([_|Ts], Ws) :- ccl_weak_lines(Ts, Ws).
+%% AN ALIAS THAT THE UNIT DOES NOT DECLARE (1.6.96; clang's Sema::DeclApplyPragmaWeak): its name is known once its target is
+%% declared (ccl_use_known/1), and the unit gains its declaration at the pragma's line, of the target's type, weak and the
+%% target's alias, which the lowering emits as an alias of a declaration (ir_alias_*): `@A = weak alias' where the target is
+%% defined, clang's `alias must point to a defined variable or function' where it is declared alone. A static target, or none,
+%% gives no alias, as clang's warning gives none. C alone
+ccl_weak_orphans(Is0, Is) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], !, ccl_weak_orphans_(Ws, Is0, Add), append(Is0, Add, Is).
+ccl_weak_orphans(Is, Is).
+ccl_weak_orphans_([], _, []).
+ccl_weak_orphans_([w(N, Tg, L)|Ws], Is, [D|Ds]) :- \+ ccl_weak_declared(Is, N), ccl_weak_alias_decl(Is, N, Tg, L, D), !, ccl_weak_orphans_(Ws, Is, Ds).
+ccl_weak_orphans_([_|Ws], Is, Ds) :- ccl_weak_orphans_(Ws, Is, Ds).
+ccl_weak_declared(Is, N) :- member(I, Is), ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _, _, Vs), memberchk(var(N, _, _), Vs) ), !.
+ccl_weak_alias_decl(Is, N, Tg, L, declaration(L, extern, RT, [var(N, T, none)])) :- member(function(_, Sto, RT, Tg, Ps, Va, _), Is), Sto \== static, !, ccl_weak_alias_type(fn(RT, Ps, Va), Tg, T).
+ccl_weak_alias_decl(Is, N, Tg, L, declaration(L, extern, B, [var(N, T, none)])) :- member(declaration(_, Sto, B, Vs), Is), Sto \== static, memberchk(var(Tg, T0, _), Vs), !, ccl_weak_alias_type(T0, Tg, T).
+ccl_weak_alias_type(T0, Tg, T) :- ccl_weak_strip(T0, T1), ccl_add_gattrs([weak, alias(Tg)], T1, T).
+ccl_weak_strip(base(Q, B), base(Q1, B)) :- !, ccl_weak_quals(Q, Q1).   % the target's own attributes are none of the alias's
+ccl_weak_strip(ptr(Q, T), ptr(Q1, T)) :- !, ccl_weak_quals(Q, Q1).
+ccl_weak_strip(arr(K, T0), arr(K, T)) :- !, ccl_weak_strip(T0, T).
+ccl_weak_strip(fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_weak_strip(R0, R).
+ccl_weak_strip(T, T).
+ccl_weak_quals([], []).
+ccl_weak_quals([gattr(_)|Q0], Q) :- !, ccl_weak_quals(Q0, Q).
+ccl_weak_quals([X|Q0], [X|Q]) :- ccl_weak_quals(Q0, Q).
 ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L), tok(id, '__ccl_pack__', L), tok(p, '(', L), tok(int, N, L), tok(p, ')', L), tok(p, ')', L), tok(p, ')', L)]).
 %% A HEADER READ IN ITS INCLUDER'S SCOPE (0.293): the program's own header, where the unit has an instance when it
 %% includes it (ccl_inst_context/1, '$ccl_inscope'), is read as C reads an #include -- its text in the includer's place,
@@ -1285,9 +1319,11 @@ ccl_use_value(N, L, S, S) :- ( S = [tok(p, '(', _)|_] -> true ; ccl_use_note(val
 ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> ccl_use_note(dep, N, L) ; ccl_use_note(call, N, L), ccl_call_seen(N, L) ).   % a dependent call's name noted apart (1.6.71, ccl_uses_check/1), and what a call saw (1.6.72)
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).
-ccl_use_note(K, N, L) :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), !,
+ccl_use_note(K, N, L) :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), \+ ccl_weak_known(N, L), !,
     ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), b_setval('$ccl_uses', u([use(K, N, L)|Us])).
 ccl_use_note(_, _, _).
+%% a weak alias's name (1.6.96, ccl_weak_orphans/2), after its pragma, once its target is declared
+ccl_weak_known(N, L) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], member(w(N, Tg, Lp), Ws), integer(L), Lp =< L, catch(ccl_declared(Tg, _), _, fail), !.
 ccl_use_known(N) :- catch(ccl_declared(N, _), _, fail), !.
 ccl_use_known(N) :- nb_current('$ccl_use_pending', p(Ps)), memberchk(N, Ps), \+ ( nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds) ), !.   % ... a block's enumerator after its block is none (1.6.30)
 ccl_use_known(N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es), !.
@@ -1346,6 +1382,7 @@ ccl_uses_first_later([U|Us], V) :- U = use(K, N, _), ( ccl_use_later(K, N) -> V 
 ccl_use_later(dep, _) :- !, fail.   % a template's dependent call: its instance's (1.6.71)
 ccl_use_later(macro, N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns).
 ccl_use_later(_, N) :- ccl_tab_find('$ccl_gscope', N, _), !.
+ccl_use_later(_, N) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), memberchk(w(N, Tg, _), Ws), ccl_tab_find('$ccl_gscope', Tg, _), !.   % a weak alias's name used before its pragma (1.6.96, ccl_weak_orphans/2)
 ccl_use_later(_, N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es).
 ccl_use_later(_, N) :- nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds), !.   % a block's enumerator used after its block (1.6.30): clang's `use of undeclared identifier'
 ccl_uses_words(K, N, M) :- K \== value, \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], M).
@@ -2386,7 +2423,7 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
     { ccl_run_notes_start(Scope) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
-    { Specs \== [], ccl_bitint_spec_check(Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_lead_layout(Scope, Quals0, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
+    { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_lead_layout(Scope, Quals0, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
 %% clang's words. `unsigned _BitInt(0)' reached LLVM as `i0', which it refused, and one past 128 bits on arm64 was lowered
@@ -2398,6 +2435,11 @@ ccl_bitint_spec_check(S) :- memberchk(bitint(E), S), catch(ccl_const_eval(E, W),
     ;   W > Max -> ccl_refuse([K, ' _BitInt of bit sizes greater than ', Max, ' not supported'])
     ;   true ).
 ccl_bitint_spec_check(_).
+%% GNU'S __float128 IS x86-64 LINUX'S ALONE (1.6.96), as clang 23 takes it: on arm64 and on Apple's machines it is refused in
+%% clang's words, at the declaration (pp_predef/3 gives __FLOAT128__ and __SIZEOF_FLOAT128__ to the one target)
+ccl_float128_spec_check(S) :- memberchk('__float128', S), \+ ccl_float128_target, !, ccl_refuse(['__float128 is not supported on this target']).
+ccl_float128_spec_check(_).
+ccl_float128_target :- catch(pp_arch(x86_64), _, fail), catch(pp_os(linux), _, fail), !.
 %% AN ATTRIBUTE AMONG THE DECLARATION SPECIFIERS IS EVERY DECLARATOR'S (0.203; GCC's manual, Attribute Syntax: it relates to the
 %% declaration as a whole, as clang reads it): its `aligned' joins the qualifiers, as `_Alignas' does, and a member's `packed'
 %% too; a variable's `packed' means nothing. It was the first declarator's: `__attribute__((aligned(16))) int a, b;' aligned a alone
@@ -2888,6 +2930,7 @@ ccl_gnu_word('__volatile', volatile).  ccl_gnu_word('__volatile__', volatile).
 ccl_gnu_word('__restrict', restrict).  ccl_gnu_word('__restrict__', restrict).
 ccl_gnu_word('__inline', inline).      ccl_gnu_word('__inline__', inline).
 ccl_gnu_word('_Decimal32', '_Decimal32').   ccl_gnu_word('_Decimal64', '_Decimal64').   ccl_gnu_word('_Decimal128', '_Decimal128').   % C23's decimal floating types (0.129): type words, read here as C23's other new keywords are (the lexers' tables are the language's), at every level as gcc reads them
+ccl_gnu_word('__float128', '__float128').   % GNU's quad (1.6.96): a type word, LLVM's fp128
 ccl_gnu_word('__int128', '__int128').   % GNU's and clang's 128-bit integer (0.117): a type word like `long', so `unsigned __int128' and `(__int128) x' read; the lowering gives it LLVM's i128
 %% a C++ type name: `typename Q', `decltype(e)', or a qualified or template
 %% name -- typedef(scoped(Path, N)), typedef(tmpl(N, Args)); a plain name is
@@ -3015,7 +3058,7 @@ ccl_add_env(N) :- atom(N), ( ccl_set_add_new('$ccl_envs', N) -> ccl_env_log([N])
 
 ccl_storage(K) :- memberchk(K, [typedef, extern, static, auto, register, inline, '_Noreturn', mutable, explicit, virtual, friend]).   % _Thread_local and thread_local are the qualifier above
 ccl_qualifier(K) :- memberchk(K, [const, volatile, restrict, '_Atomic', constexpr, consteval, constinit]).
-ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', '_Complex', '_Float16', bool, wchar_t, char16_t, char32_t, char8_t, '_Decimal32', '_Decimal64', '_Decimal128', '__int128']).   % _Float16: the SDK's math.h, half; __int128 (0.117), GNU's 128-bit integer, read through ccl_gnu_word
+ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', '_Complex', '_Float16', bool, wchar_t, char16_t, char32_t, char8_t, '_Decimal32', '_Decimal64', '_Decimal128', '__int128', '__float128']).   % _Float16: the SDK's math.h, half; __int128 (0.117), GNU's 128-bit integer, read through ccl_gnu_word
 
 %% Scope is file, block, param, member or typename. `name x' is a type
 %% anywhere. `name *' is a type wherever an expression cannot stand: at file
@@ -3065,7 +3108,7 @@ ccl_stars_then_end(S, S) :- S = [tok(p, '*', _)|T], ccl_stars_end(T).
 ccl_stars_end([tok(p, '*', _)|T]) :- !, ccl_stars_end(T).
 ccl_stars_end([tok(kw, Q, _)|T]) :- ccl_qualifier(Q), !, ccl_stars_end(T).
 ccl_stars_end([tok(p, V, _)|_]) :- memberchk(V, [')', '[', ',']).
-ccl_cast_ahead(S, S) :- S = [tok(p, ')', _), tok(K, V, _)|_], ( K == p, V == '{' ; memberchk(K, [id, int, float, floatf, floatl, floatudl, dec32, dec64, dec128, str, chr, uint, long, ulong, llong, ullong]) ).
+ccl_cast_ahead(S, S) :- S = [tok(p, ')', _), tok(K, V, _)|_], ( K == p, V == '{' ; memberchk(K, [id, int, float, floatf, floatl, floatq, floatudl, dec32, dec64, dec128, str, chr, uint, long, ulong, llong, ullong]) ).
 ccl_array_type_ahead(S, S) :- S = [tok(p, '[', _), tok(p, ']', _)|_], !.
 ccl_array_type_ahead(S, S) :- S = [tok(p, '[', _)|T], ccl_skip_brackets(T, R), R = [tok(p, ')', _), tok(p, '{', _)|_].
 ccl_skip_brackets([tok(p, ']', _)|T], T) :- !.
@@ -5134,6 +5177,7 @@ ccl_primary_(ubitint, N, uwb(N)) --> !, [_].                               % 9uw
 ccl_primary_(float, F, float(F)) --> !, [_].                                 % past the largest double an infinity, as clang reads it (0.143)
 ccl_primary_(floatf, F, cast(base([], [float]), float(F))) --> !, [_].            % `1.5f' IS A FLOAT (0.108): typed as the cast it amounts to, so sizeof, _Generic and a template deduce float
 ccl_primary_(floatl, A, cast(base([], [long, double]), ldbl(A))) --> !, [_].     % `1.5L' a long double, its text kept (0.154)
+ccl_primary_(floatq, A, quad(A)) --> !, [_].                                    % GNU's `1.5Q' a __float128, its text kept (1.6.96)
 ccl_primary_(floatudl, fs(A, Sfx), udl(Sfx, ldbl(A))) --> !, [_].              % `0.1_v': a user-defined floating literal, its text kept (0.160), which the literal operator takes as a long double
 ccl_primary_(dec32, A, dec32(A)) --> !, [_].      % C23's decimal floating literals (0.129): `1.25df', `0.1dd', `10.0dl', the text kept
 ccl_primary_(dec64, A, dec64(A)) --> !, [_].

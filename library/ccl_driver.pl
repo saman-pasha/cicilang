@@ -1384,6 +1384,10 @@ dr_call_text(no_matching_call(Fn), ['no matching function for call to ''', S, ''
 dr_call_text(ambiguous_call(Fn), ['call to ''', S, ''' is ambiguous']) :- dr_short_name(Fn, S).   % two overloads of one key, the ellipsis's and the other's (1.6.38, cpp_free_call_/5)
 dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''', Tl]) :- ccl_implicit_tail(Tl).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
 dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
+dr_call_text(builtin_target(_), ['builtin is not supported on this target']).   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
+dr_call_text(cpu_name(_), ['invalid cpu name for builtin']).
+dr_call_text(not_string_literal(_), ['expression is not a string literal']).
+dr_call_text(unknown_builtin(N), ['use of unknown builtin ''', N, ''' [-Wimplicit-function-declaration]']).   % a `__builtin_' name that clang does not know, in C (1.6.96)
 dr_call_text(cleanup_not_single(F), ['''cleanup'' argument ''', F, ''' is not a single function']).   % C++'s overloads named by a cleanup (1.6.8, cpp_cleanup_single/2)
 dr_call_text(builtin_value(_), ['builtin functions must be directly called']).   % a trap or __builtin_unreachable taken as a value (1.6.10, ir_undeclared/1)
 dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must be a pointer to a constant string']).   % (1.6.10, ir_trap_strings/2, ir_trap_no_string/1)

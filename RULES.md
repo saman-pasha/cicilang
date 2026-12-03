@@ -1793,6 +1793,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   zeros, and `0.1L` a double's 0.1, where clang reads 1.18973e+4932, a finite 1e999, 3.3621e-4932, 3.6452e-4951 and
   0.100000000000000000001. `-E` spells the text with its suffix. Reader `k84` reads a line of them in both lexers. Reader
   130. `test/c/run/ldconst.c`, `test/cpp/run/ldlimits.cpp`. (0.154)
+- GNU'S `Q` SUFFIX IS A `__float128` LITERAL (1.6.96; GCC's manual, Floating Types; clang takes `q` and `Q` in C and
+  C++): `1.5Q`, `.5q`, `1e3Q`, `0x1.8p1Q` are `floatq`, a text kind as `floatl` is, in both lexers
+  (`ccl_float_suffix//1`, `ccl_lx_float_suffix`'s `fsfx` 6, `k_floatq`), spelled back with its `Q` (`pp_spell/2`,
+  `ccl_pp_spell_tok/4`); the reader makes `quad(Text)`, typed `__float128`, and the lowering rounds its text once to the
+  quad's format (`ir_ld_parts/3` over `fp128`), so `0.1Q` holds its 113 bits, not the double's 53 nor the x87's 64. It
+  was a literal and a name `Q`, `expected ';' at end of declaration`. `lexer.c` holds the forms that `k84` compares.
+  (1.6.96)
 - Both lexers read hex floats (`0x1.8p1`, the binary exponent required) and a leading dot (`.5f`). (0.108)
 - `f16`, `f32`, `f64`, `f128` and `bf16` (any case) are read in both lexers, and the literal stays a double. The
   native lexer reads the character after `b` again. (0.93)
@@ -1966,6 +1973,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing defines met the link. `#pragma GCC poison A B ...` names what the text after it may not use: a use is clang's
   `attempt to use a poisoned identifier` at its line (`pp_poison_use/1`); a macro defined before the pragma still
   expands to the name, as GCC has it. It was dropped. `gnusync.c`; the driver gate's check of 1.6.84. (1.6.84)
+- GCC'S `#pragma weak A = B` OF A NAME THAT THE UNIT DOES NOT DECLARE (1.6.96; clang's `Sema::DeclApplyPragmaWeak`;
+  reader 249): the name is the alias's own -- clang declares it where the pragma and the target's declaration both
+  stand, of the target's type, and emits `@A = weak alias` of the target. The reader keeps each alias's pragma at its
+  line (`ccl_weak_lines/2`, `w(A, B, Line)`), knows the name once its pragma's line is passed and its target declared
+  (`ccl_weak_known/2`, which `ccl_use_note/3` asks), and gives the unit a declaration of it at the pragma's line,
+  `extern`, of the target's type with the target's own attributes left out, weak and an alias of the target
+  (`ccl_weak_orphans/2`, `ccl_weak_alias_decl/5`, `ccl_weak_strip/2`), which the lowering spells as an alias of a
+  declaration (`ir_alias_def/4`): a function's, `@w1 = weak alias i32 (i32, ptr), ptr @f1`, and an object's, `@w2 = weak
+  alias [3 x i64], ptr @v2`, the pragma before its target or after it. A target declared and not defined is clang's
+  `alias must point to a defined variable or function` at the pragma's line, a static target or none gives no alias
+  (clang's warning), and a use of the name before its pragma is a later declaration's (`ccl_use_later/2`), clang's `call
+  to undeclared function`. The pragma was dropped: `twice_alias(21)` after `#pragma weak twice_alias = twice` was `call
+  to undeclared function`, and another unit's call of the alias met the link. C alone. AND THE PRAGMA IN THE PROGRAM'S
+  OWN HEADER, read raw, is its directive's text, `tok(pp, Text, L)`, which the pass reads as the preprocessor's words
+  (`ccl_weak_pp/2` over `pp_weak_words/2`, `ccl_weak_any/1`): `#pragma weak absent_fn` there left `absent_fn` strong,
+  and the link failed. `weakorphans.c` over `weakorphans.h`; the driver gate's check of 1.6.96. (1.6.96)
 - A NUMBER THAT IS NO CONSTANT IS REFUSED IN CLANG'S WORDS (1.6.85; C17 6.4.4.1/1, 6.4.4.2/1, [lex.icon]/1,
   [lex.fcon]/1; the steps of clang's NumericLiteralParser; `pp_num_fault/2`, `pp_num_common/3`, `pp_num_hex/2`,
   `pp_num_suffix/3`, `pp_ud_suffix/1` in `pp_toks/6`): a pp-number of the text, not one that `#` spells nor one of a
@@ -2902,6 +2925,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `long` never): `ccl_builtin_typedef/2` gives `__int128_t` and `__uint128_t` their types, integer rank 6 above `long
   long`, size and alignment 16, LLVM `i128` (`ir_base`), Itanium `n` and `o`. Reader `k92` over `test/c/run/int128.c`.
   The decimal floating types are the Lowering's topic (0.129). (0.71, 0.93, 0.117)
+- GNU'S `__float128` IS LLVM'S `fp128` (1.6.96; GCC's manual, Floating Types, which clang takes on x86-64 Linux; reader
+  249, lowering 260): a type word (`ccl_gnu_word/2`, `ccl_basic_type/1`), an IEEE quad of 16 bytes aligned to 16
+  (`ccl_basic_size/2`), a real floating type (`ccl_is_float/1`) of the highest rank, above `long double`
+  (`ccl_float_rank/2`, 4), so that a `long double` beside it converts to it (`ir_fp_wider(fp128, x86_fp80)`); its
+  globals are constants of its format (`ir_fp_global/2`), its debug type `DW_ATE_float`, its arithmetic and its
+  conversions LLVM's, whose soft-float calls libgcc answers through the link by cc; it crosses a call as the x86-64 ABI
+  passes it, in an SSE register, in records of one, two and three words, past the registers and through an ellipsis, as
+  clang has it; C++'s Itanium name of it is `g` (`cpp_mangle_basic/2`). It was `unknown type name '__float128'`. IT IS
+  x86-64 LINUX'S ALONE, as clang 23 takes it: on arm64 Linux, on Apple's arm64 and on Apple's x86-64 a declaration of it
+  is clang's `__float128 is not supported on this target` (`ccl_float128_spec_check/1`, `ccl_float128_target/0`), and
+  `__FLOAT128__` and `__SIZEOF_FLOAT128__` are that machine's macros alone (`pp_predef/3`); glibc's `floatn.h` reads
+  neither, clang's `__GNUC_MINOR__` 2 keeping its `__HAVE_FLOAT128` 0, and libc++'s headers read neither. C17's
+  `_Float128` stays unknown, as clang 23 has it. `float128.c`, `float128cpp.cpp` (each with `.needs`,
+  `defined(__SIZEOF_FLOAT128__)`); the driver gate's checks of 1.6.96. (1.6.96)
 - `_Thread_local` and `thread_local` (C++, C23) are the QUALIFIER `thread_local`, not storage; their clauses precede
   the storage clause, so `static _Thread_local` keeps both. Reader `k91`. (0.93)
 - A VECTOR TYPE (0.162): GCC's `__attribute__((vector_size(N)))` and clang's `__attribute__((ext_vector_type(N)))`, with
@@ -16287,6 +16324,26 @@ in the first topic (The ccllib gate).
   release, `__sync_synchronize` a fence; `__sync_val_compare_and_swap` and `__sync_bool_compare_and_swap` are one
   `cmpxchg`, the old value or whether it held the expected one. Each answers its pointer's element type, the boolean one
   a bool. Each was `call to undeclared function`. `gnusync.c`, `syncnand.c`. (1.6.84, 1.6.88)
+- CLANG'S CPU BUILTINS (1.6.96; clang's CGBuiltin, `EmitX86CpuInit`, `EmitX86CpuSupports`, `EmitX86CpuIs`,
+  `EmitAArch64CpuSupports`; lowering 260; `ir_cpu_supports/3`, `ir_cpu_is_value/2`): on x86-64 `__builtin_cpu_init()`
+  calls `__cpu_indicator_init`; `__builtin_cpu_supports("F")` is a bit of `__cpu_model`'s fourth word or of a word of
+  `__cpu_features2`, every bit of its mask set, and `__builtin_cpu_is("N")` a word of `__cpu_model` -- the vendor, the
+  type or the subtype -- equal to its number, each an `int`; the C runtime's tables are libgcc's, which the link through
+  cc brings. On aarch64 a feature string, one name or several joined by `+`, is a mask of `__aarch64_cpu_features`, the
+  features that each name implies among its bits, and the init and a CPU name are clang's `builtin is not supported on
+  this target`. The tables -- 106 features and levels of x86-64 (`ir_cpu_feature(x86, Name, Word, Mask)`), 77 CPU names
+  (`ir_cpu_is(Name, Word, Number)`), 45 features of aarch64 (`ir_cpu_feature(aarch64, Name, 0, Mask)`) -- are clang 23's
+  own IR for each name of LLVM's `X86TargetParser.def` and of the FMV list of `AArch64TargetParserDef.inc`, and the
+  driver gate holds every row to it. A feature string that names none is 0, as clang has it with a warning; a CPU name
+  that names none is clang's `invalid cpu name for builtin`, and an operand that is no string literal clang's
+  `expression is not a string literal`. Each was `call to undeclared function`. `cpubuiltins.c` (`.needs`,
+  `defined(__x86_64__)`). (1.6.96)
+- A `__builtin_` NAME THAT CLANG DOES NOT KNOW (1.6.96; lowering 260): its call in C is clang's `use of unknown builtin
+  'N' [-Wimplicit-function-declaration]` -- in a body (`ir_call/4`) and in a global's initializer (`ir_gconst/3`), where
+  it was `call to undeclared function` with C99's tail, and the second a `use of undeclared identifier` -- and in C++
+  clang++'s `use of undeclared identifier 'N'` (`ir_undeclared/1`), where it was `not lowered yet: undeclared(N)`. GCC's
+  quad builtins, `__builtin_infq()`, `__builtin_fabsq(x)` and kin, are such names to clang 23, and so are they here. The
+  driver gate's check of 1.6.96. (1.6.96)
 - GCC'S GENERIC ATOMIC BUILTINS (0.194): `__atomic_load(p, ret, mo)`, `__atomic_store(p, val, mo)`,
   `__atomic_exchange(p, val, ret, mo)` and `__atomic_compare_exchange(p, expected, desired, weak, success, failure)`
   move an object of any type through pointers, where the `_n` forms take and give values; libc++ 21's atomic_ref is
@@ -19664,14 +19721,13 @@ Declarations topic of the C++ reader).
   `plain pointer not consumed` (`void *p = (void *) __builtin_memcpy;`), which runs before the lowering's clang words.
   In C++ a C library function that the program declares with no `extern "C"`, `int printf(const char *, ...);`, is
   linked by its C name, where clang++ mangles it and the link fails.
-- CLANG'S BUILTINS, WHAT 1.6.81 LEAVES (the Builtins topic): `__builtin_cpu_init()`, `__builtin_cpu_supports("sse2")`
-  and `__builtin_cpu_is(...)` are `call to undeclared function`, where clang reads the C runtime's `__cpu_model` -- its
-  tables of the x86 features and of aarch64's, which 1.6.84 leaves --; in C++ an unqualified `isgreater(a, b)` with
+- CLANG'S BUILTINS, WHAT 1.6.81 AND 1.6.96 LEAVE (the Builtins topic): in C++ an unqualified `isgreater(a, b)` with
   `<cmath>` alone builds, where clang++ says `use of undeclared identifier 'isgreater'; did you mean 'std::isgreater'?`;
   and to the safe part a place call over a conditional, `q = strchr(q ? q : g, 'y')`, is refused, `a borrow stored where
   it cannot be followed` (1.6.89's probe), where `ck_plain_value/3` asks a conditional's arms not; in C++ an elaborated
   name with a scope keeps no tag in a builtin's words (1.6.89), `'n::S'` where clang++ keeps `'struct n::S'`; and (since
-  1.6.90) a file-scope array whose bound a bit count does not fold is refused in clang's words.
+  1.6.90) a file-scope array whose bound a bit count does not fold is refused in clang's words. (1.6.96 did the CPU
+  builtins.)
 - A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE (the C reader's topic and the
   Classes topic): a bit-field of an unnamed record's type is taken, where clang names the record by its place, `'struct
   (unnamed at b8.c:3:3)'`, the tokens holding no column; a member's bound of no constant is asked where the reader types
@@ -19715,12 +19771,14 @@ Declarations topic of the C++ reader).
   clang answers 1 and the file compiled; `#pragma pack`'s state is each file's own read, so a `push` in a header and its
   `pop` in the includer leave the includer's structs uncapped; `pack(show)` says nothing, where clang warns with the
   cap.
-- GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES (the Preprocessor's, the C reader's and the Builtins topics):
-  `#pragma weak A = B` whose name the unit does not declare is dropped, where clang emits the alias (1.6.88 takes it
-  beside a declaration), and so is `#pragma weak` in the program's own header, read raw; a `#pragma GCC poison` in a
-  header that the store serves poisons nothing in the includer, its read kept without the state; GNU's `__float128` is
-  no type, `use of undeclared identifier`, where clang lays an `fp128` (C17's `_Float128` clang refuses as well, probed
-  at 1.6.88).
+- GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 AND 1.6.96 LEAVE (the Preprocessor's, the C reader's and the Builtins
+  topics): `#pragma weak A = B` in the program's own header, read raw, marks A weak and an alias of B, but the lowering
+  takes the header's declaration as a declaration, `extern_weak`, where clang emits the alias, and so it takes GCC's
+  `alias` attribute on a declaration there; a `#pragma GCC poison` in a header that the store serves poisons nothing in
+  the includer, its read kept without the state; and a weak alias whose name a declaration names before its pragma
+  builds, where clang 23 refuses its call, `call to 'w1' is ambiguous`. (1.6.88 took `#pragma weak A = B` beside a
+  declaration; 1.6.96 did GNU's `__float128` and its `Q` suffix, the alias of a name that the unit does not declare and
+  the pragma in the program's own header.)
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a digit
   separator in C17, `1'000`, is read as C23's, where clang warns of a character literal's missing `'` and stops at a
   `;`; a raw literal operator's text of a hexadecimal, an octal or a binary integer is its value's decimal digits

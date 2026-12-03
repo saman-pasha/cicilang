@@ -958,7 +958,8 @@ pp_spell(tok(num, Cs, _), Cs) :- !.
 pp_spell(tok(int, N, _), Cs) :- !, pp_int_codes(N, Cs).
 pp_spell(tok(float, N, _), Cs) :- !, pp_float_codes(N, Cs).
 pp_spell(tok(floatf, N, _), Cs) :- !, pp_float_codes(N, Cs0), append(Cs0, [0'f], Cs).     % `1.5f' and `1.5L' spelled with their suffixes (0.108)
-pp_spell(tok(floatl, A, _), Cs) :- !, atom_codes(A, Cs0), append(Cs0, [0'L], Cs).          % a long double literal: its text (0.154)
+pp_spell(tok(floatl, A, _), Cs) :- !, atom_codes(A, Cs0), append(Cs0, [0'L], Cs).
+pp_spell(tok(floatq, A, _), Cs) :- !, atom_codes(A, Cs0), append(Cs0, [0'Q], Cs).          % a __float128 literal: its text (1.6.96)          % a long double literal: its text (0.154)
 pp_spell(tok(floatudl, fs(A, S), _), Cs) :- !, atom_codes(A, C1), atom_codes(S, C2), append(C1, C2, Cs).   % a user-defined floating literal: its text and its suffix, no space between (0.160)
 pp_spell(tok(K, A, _), Cs) :- pp_dec_suffix(K, Sfx), !, atom_codes(A, Cs0), append(Cs0, Sfx, Cs).   % a decimal literal: its text and its suffix (0.129)
 pp_spell(tok(imag, N, _), Cs) :- !, number_codes(N, Cs0), append(Cs0, [0'i], Cs).
@@ -1823,6 +1824,8 @@ pp_predef('__SIZEOF_FLOAT__', any, '4').
 %% 0.117: `__int128' lowers (LLVM's i128), and C asks the macro (`#ifdef __SIZEOF_INT128__'; glibc's headers do not), so C
 %% has it; C++ stays without it, libc++'s own no-int128 configuration by design, while a C++ program's `__int128' runs.
 pp_predef('__SIZEOF_INT128__', any, '16').
+pp_predef('__FLOAT128__', linux_x86_64, '1').   % GNU's quad (1.6.96): x86-64 Linux's alone, as clang's (ccl_float128_target/0)
+pp_predef('__SIZEOF_FLOAT128__', linux_x86_64, '16').
 pp_predef('__SIZEOF_INT__', any, '4').
 pp_predef('__SIZEOF_LONG_LONG__', any, '8').
 pp_predef('__SIZEOF_LONG__', any, '8').
@@ -2469,7 +2472,8 @@ ccl_pp_spell_tok(imagl, A, Out, Rest) :- !, atom_codes(A, Cs), append(Cs, [0'i, 
 ccl_pp_spell_tok(K, N, Out, Rest) :- pp_imag_suffix(K, Sfx), !, pp_int_codes(N, Cs), append(Sfx, Rest, Tail), append(Cs, Tail, Out).
 ccl_pp_spell_tok(floatf, F, Out, Rest) :- !, pp_float_codes(F, Cs), append(Cs, [0'f|Rest], Out).
 ccl_pp_spell_tok(K, A, Out, Rest) :- pp_dec_suffix(K, Sfx), !, atom_codes(A, Cs), append(Sfx, Rest, R1), append(Cs, R1, Out).
-ccl_pp_spell_tok(floatl, A, Out, Rest) :- !, atom_codes(A, Cs), append(Cs, [0'L|Rest], Out).   % a long double literal: its text (0.154)
+ccl_pp_spell_tok(floatl, A, Out, Rest) :- !, atom_codes(A, Cs), append(Cs, [0'L|Rest], Out).
+ccl_pp_spell_tok(floatq, A, Out, Rest) :- !, atom_codes(A, Cs), append(Cs, [0'Q|Rest], Out).   % a __float128 literal: its text (1.6.96)   % a long double literal: its text (0.154)
 ccl_pp_spell_tok(floatudl, fs(A, S), Out, Rest) :- !, atom_codes(A, C1), atom_codes(S, C2), append(C2, Rest, R1), append(C1, R1, Out).   % `0.1_v', the suffix right after the text (0.160)
 ccl_pp_spell_tok(float, F, Out, Rest) :- !, pp_float_codes(F, Cs), append(Cs, Rest, Out).
 ccl_pp_spell_tok(_, V, Out, Rest) :- ( atom(V) -> atom_codes(V, Cs) ; number_codes(V, Cs) ), append(Cs, Rest, Out).

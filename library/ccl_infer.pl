@@ -350,6 +350,7 @@ ccl_float_operand(pos(float(X)), X) :- float(X), !.
 ccl_float_operand(E, X) :- ccl_float_shaped(E), catch(ir_fp_value(E, X0), error(existence_error(procedure, _), _), fail), ccl_float_folded(X0, X).
 ccl_float_shaped(float(_)).
 ccl_float_shaped(ldbl(_)).
+ccl_float_shaped(quad(_)).
 ccl_float_shaped(cast(T, _)) :- ccl_float_cast_type(T).
 ccl_float_shaped(ccast(_, T, _)) :- ccl_float_cast_type(T).
 ccl_float_shaped(neg(E)) :- ccl_float_shaped(E).
@@ -704,7 +705,7 @@ ccl_anon_has(T, N) :- ccl_members_of(T, Ms), ( memberchk(member(_, N, _), Ms) ->
 ccl_null_constant(int(0)). ccl_null_constant(uint(0)). ccl_null_constant(long(0)). ccl_null_constant(ulong(0)).
 ccl_null_constant(cast(base([], [long, long]), long(0))). ccl_null_constant(cast(base([], [unsigned, long, long]), ulong(0))).   % `0ll', `0ull' (0.179)
 ccl_is_pointer(T) :- ccl_resolve_type(T, T1), ( T1 = ptr(_, _) ; T1 = arr(_, _) ; T1 = block(_, _) ), !.
-ccl_is_float(T) :- ccl_resolve_type(T, base(_, S)), \+ memberchk('_Complex', S), ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ), !.   % a complex type is no real floating type
+ccl_is_float(T) :- ccl_resolve_type(T, base(_, S)), \+ memberchk('_Complex', S), ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ; memberchk('__float128', S) ), !.   % a complex type is no real floating type
 %% C's COMPLEX TYPES (C11 6.2.5, Annex G; 0.100): `_Complex double' and `_Complex float', two components of the real type;
 %% the usual arithmetic conversions make a complex of the common real type where either operand is complex
 ccl_is_complex(T) :- ccl_resolve_type(T, base(_, S)), memberchk('_Complex', S), !.
@@ -832,7 +833,7 @@ ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_
 %% the base without GCC's marks (0.205): a promoted enum is no aligned type
 ccl_enum_base_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), X \= aligned(_), X \== packed_enum ), Q1).
 ccl_enum_base_plain(B, B).
-ccl_float_rank(T, R) :- ccl_resolve_type(T, base(_, S)), ( memberchk(double, S) -> ( memberchk(long, S) -> R = 3 ; R = 2 ) ; memberchk(float, S) -> R = 1 ; R = 0 ).
+ccl_float_rank(T, R) :- ccl_resolve_type(T, base(_, S)), ( memberchk('__float128', S) -> R = 4 ; memberchk(double, S) -> ( memberchk(long, S) -> R = 3 ; R = 2 ) ; memberchk(float, S) -> R = 1 ; R = 0 ).
 ccl_usual(A, B, T) :- ccl_usual_(A, B, T0), ( T0 = base(_, S) -> T = base([], S) ; T = T0 ).   % THE RESULT IS AN UNQUALIFIED VALUE (0.112): an operand's const stayed on it, and `false ? declval<const char32_t &>() : declval<const unsigned &>()' typed `const const char32_t'
 ccl_usual_(A, B, T) :-
     (   ( ccl_is_decimal(A) ; ccl_is_decimal(B) ) -> ccl_decimal_usual(A, B, T)   % a DECIMAL operand decides (C23 6.3.1.8/1): the wider decimal type, an integer converted to it (0.129)
@@ -1024,6 +1025,7 @@ ccl_type_of(bool(_), base([], [bool])) :- !.                          % C++
 %% was 0, `std::is_same_v<std::nullptr_t, void *>' 1, and C23's `_Generic(nullptr, nullptr_t: 1, void *: 2)' 2
 ccl_type_of(nullptr, base([], [nullptr_t])) :- !.
 ccl_type_of(float(_), base([], [double])) :- !.
+ccl_type_of(quad(_), base([], ['__float128'])) :- !.               % GNU's `1.5Q' (1.6.96)
 ccl_type_of(ldbl(_), base([], [long, double])) :- !.                  % a long double literal's text (0.154)
 ccl_type_of(imag(_), base([], ['_Complex', double])) :- !.
 ccl_type_of(imagf(_), base([], ['_Complex', float])) :- !.
@@ -1051,7 +1053,9 @@ ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', 
 ccl_type_of(call(id('__atomic_compare_exchange'), _), base([], [bool])) :- !.
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__sync_lock_release', '__sync_synchronize']), !.   % GCC's legacy builtins (1.6.84, ccl_sync_builtin/3)
 ccl_type_of(call(id('__sync_bool_compare_and_swap'), _), base([], [bool])) :- !.
-ccl_type_of(call(id('__builtin_assume'), [_]), base([], [void])) :- !.   % clang's assumption (1.6.84)
+ccl_type_of(call(id('__builtin_assume'), [_]), base([], [void])) :- !.
+ccl_type_of(call(id('__builtin_cpu_init'), []), base([], [void])) :- !.   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
+ccl_type_of(call(id(B), [_]), base([], [int])) :- memberchk(B, ['__builtin_cpu_supports', '__builtin_cpu_is']), !.   % clang's assumption (1.6.84)
 ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ( ccl_sync_builtin(B, _, _) ; B == '__sync_val_compare_and_swap' ), !,   % ... the others answer the pointer's element
     ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), T = T0.
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
@@ -1470,7 +1474,7 @@ ccl_plain_char_unsigned(S) :- ( memberchk(char, S) ; memberchk(wchar_t, S) ), \+
 %% `{ ptr, adj }' with the virtual mark in adj's low bit and adj twice the `this' adjustment, ptr the slot's byte offset for a
 %% virtual member -- where x86-64's marks ptr itself (1 + the offset), which an arm64 function's address may also be
 ccl_memptr_arm :- once(catch(pp_arch(arm64), _, fail)).
-ccl_basic_size(S, N) :- ( memberchk(nullptr_t, S) -> N = 8 ; memberchk(double, S) -> ( memberchk(long, S), ( ccl_long_double(x87) ; ccl_long_double(quad) ) -> N = 16 ; N = 8 ) ; memberchk(float, S) -> N = 4 ; memberchk('_Float16', S) -> N = 2 ; memberchk('_Decimal32', S) -> N = 4 ; memberchk('_Decimal64', S) -> N = 8 ; memberchk('_Decimal128', S) -> N = 16 ; ccl_count(long, S, 2) -> N = 8
+ccl_basic_size(S, N) :- ( memberchk(nullptr_t, S) -> N = 8 ; memberchk('__float128', S) -> N = 16 ; memberchk(double, S) -> ( memberchk(long, S), ( ccl_long_double(x87) ; ccl_long_double(quad) ) -> N = 16 ; N = 8 ) ; memberchk(float, S) -> N = 4 ; memberchk('_Float16', S) -> N = 2 ; memberchk('_Decimal32', S) -> N = 4 ; memberchk('_Decimal64', S) -> N = 8 ; memberchk('_Decimal128', S) -> N = 16 ; ccl_count(long, S, 2) -> N = 8
     ; memberchk('__int128', S) -> N = 16
     ; memberchk(long, S) -> N = 8 ; memberchk(short, S) -> N = 2 ; memberchk(char, S) -> N = 1 ; memberchk('_Bool', S) -> N = 1 ; memberchk(bool, S) -> N = 1 ; memberchk(char8_t, S) -> N = 1 ; memberchk(char16_t, S) -> N = 2 ; memberchk(wchar_t, S) -> N = 4 ; memberchk(char32_t, S) -> N = 4
     ; memberchk(int, S) -> N = 4 ; memberchk(unsigned, S) -> N = 4 ; memberchk(signed, S) -> N = 4 ; memberchk(void, S) -> N = 1 ; fail ).

@@ -412,6 +412,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.93 | two values side by side in a parenthesis, a postfix step and two names before a statement's end, C++'s lists whose braces are surely a list's, a namespace's braces as file scope, C++'s class names and aliases as type names, a member function's qualifier before a value, a declarator before a value at file scope, a call in a C initializer | expected ')'; expected ';' after expression; expected '}'; expected ';' after top level declarator; expected ';' at end of declaration list; expected function body after function declarator; initializer element is not a compile-time constant -- ten driver checks of 103 forms against clang 23 and clang++ 23 (reader 247, lowering 257) |
 | 1.6.94 | a namespace's and a linkage block's items asked as a file's item is, a literal for a parameter, a value after a list's `}`, C's `&(` as a group, a C enumerator that is no constant, a do's statement and a parameter list inside a parameter list at a lexical stop, a compound literal at file scope | expected function body after function declarator; expected parameter declarator; expected ';' after top level declarator; expected '}'; expression is not an integer constant expression; expected ';' after do/while statement -- seven driver checks of 40 forms and a run fixture against clang 23 and clang++ 23 (reader 247, lowering 258) |
 | 1.6.95 | C++: a member of its own record's type, a stack overflow before; an array of no constant bound at file scope and as a member, which built; a member of a namespace's incomplete class named with its scope | field has incomplete type 'M'; variable length array declaration not allowed at file scope; fields must have a constant size: 'variable length array in structure' extension will never be supported -- three driver checks of 26 forms and a run fixture against clang++ 23 (reader 248, lowering 259) |
+| 1.6.96 | GNU's __float128 and its Q suffix, which were no type and no literal; GCC's #pragma weak A = B of a name that the unit does not declare and in the program's own header, which were dropped; a __builtin_ name that clang does not know; clang's CPU builtins, which were undeclared | __float128 is not supported on this target; alias must point to a defined variable or function; use of unknown builtin; invalid cpu name for builtin; builtin is not supported on this target -- six driver checks and four run fixtures against clang 23 (reader 249, lowering 260) |
 
 ## M5 — the C++ mode
 
@@ -31143,4 +31144,75 @@ THE BROKEN COPIES. 21 copies of the work copy, each with one of the step's rules
 step's two checks and its run fixture: 19 caught in 1.6.95's chain and the control AQ0 missing nothing; AQ17 and AQ19
 not caught (AQ17 and AQ19 undo a nested record's member of its own type (`cpp_self_member/3`) and the class test of a
 member named with its scope, which no check's form tells apart; the record of Not done names them). Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.96 — GNU's __float128 and its Q suffix, GCC's weak alias of a name that the unit does not declare, clang's CPU builtins and an unknown builtin's words
+
+**1.6.96: at the user's word "Do all not done and Next", the records `GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 LEAVES`
+and `CLANG'S BUILTINS, WHAT 1.6.81 LEAVES`: 38 probes beside clang 23 and clang++ 23 -- 12 of `__float128`, its `Q`
+suffix, its targets, its ABI and its Itanium name, 11 of GCC's weak pragma, 5 of a `__builtin_` name that clang does not
+know, 10 of clang's CPU builtins -- each built where clang refuses it, refused where clang builds it, or refused in
+other words. 36 of the 38 give clang's output now; the other two stay recorded. cocolog's master is 3.78.22 (8e5c335)
+still. Its chain is 1.6.98's, over a tree that holds 1.6.96 to 1.6.98.**
+
+1. GNU'S `__float128` (the reader 249, the lowering 260): a type word, LLVM's `fp128`, 16 bytes aligned to 16, of the
+   highest floating rank, so that a `long double` beside it converts to it; its globals, its arithmetic, its conversions
+   to and from the integers, `double`, `float` and `long double`, as clang lowers them. It was `unknown type name
+   '__float128'`.
+2. ITS `Q` SUFFIX (both lexers, the module's and the DCG's; `floatq`, `quad(Text)`): `1.5Q`, `0.1q`, `0x1.8p1Q`, its
+   text rounded once to the quad's format, `0.1Q` its 113 bits; it was a literal and a name `Q`.
+3. ITS TARGETS (`ccl_float128_spec_check/1`): on arm64 Linux, Apple's arm64 and Apple's x86-64 it is clang's `__float128
+   is not supported on this target`, and `__FLOAT128__` and `__SIZEOF_FLOAT128__` are x86-64 Linux's macros alone.
+4. ITS ABI: it crosses a call to clang's code both ways, by value, in records of one, two and three words, past the
+   registers and through an ellipsis, as clang passes it; no change was needed, and the driver gate holds it now.
+5. ITS ITANIUM NAME IS `g` (`cpp_mangle_basic/2`): GCC's alias of `_Z4halfg` met no symbol.
+6. GCC'S `#pragma weak A = B` OF A NAME THAT THE UNIT DOES NOT DECLARE (`ccl_weak_orphans/2`, `ccl_weak_known/2`): the
+   alias of a function and of an object, the pragma before its target or after it, as clang emits it, the name known
+   once its pragma and its target stand; a target declared alone is clang's `alias must point to a defined variable or
+   function` at the pragma's line, and a use before the pragma `call to undeclared function`. The pragma was dropped.
+7. THE WEAK PRAGMA IN THE PROGRAM'S OWN HEADER, read raw (`ccl_weak_pp/2`): the directive's text is read as the
+   preprocessor's words; the names stayed strong and the link failed.
+8. A `__builtin_` NAME THAT CLANG DOES NOT KNOW: its call in C is `use of unknown builtin 'N'`, in a body and in a
+   global's initializer, where it was `call to undeclared function` with C99's tail, and in C++ `use of undeclared
+   identifier 'N'`, where it was `not lowered yet: undeclared(N)`.
+9. CLANG'S CPU BUILTINS (`ir_cpu_supports/3`, `ir_cpu_is_value/2`): `__builtin_cpu_init()`,
+   `__builtin_cpu_supports("F")` and `__builtin_cpu_is("N")` read libgcc's `__cpu_model` and `__cpu_features2` on
+   x86-64, and `__builtin_cpu_supports` the mask of `__aarch64_cpu_features` on aarch64, a `+` joining two names; the
+   tables, 106 x86-64 features and levels, 77 CPU names and 45 aarch64 features, are clang 23's own IR for each name of
+   LLVM's tables. Each was `call to undeclared function`.
+10. THEIR FAULTS IN CLANG'S WORDS: a CPU name that names none, `invalid cpu name for builtin`; an operand that is no
+    string literal, `expression is not a string literal`; the init and a CPU name on aarch64, `builtin is not supported
+    on this target`; a feature string that names none is 0, as clang has it.
+
+FOUND BEFORE THE CHAIN. The CPU tables' masks of bit 31, `-2147483648`, which the first generator read as no number; and
+clang 23's own fault beside the weak pragma: a weak alias whose name a declaration names before its pragma is clang's
+`call to 'w1' is ambiguous`, which is no error here (recorded).
+
+THE FIXTURES. Six checks in the driver gate -- `__float128`'s targets and macros over four triples, its ABI both ways
+with clang's code, the weak alias's IR, words and link, the unknown builtin's words in C and C++, the CPU builtins'
+every table row against clang's IR, their faults' words -- each held to clang 23's output; four run fixtures held to
+clang's and clang++'s outputs: `float128.c` and `float128cpp.cpp` (`defined(__SIZEOF_FLOAT128__)`), `weakorphans.c` over
+`weakorphans.h`, `cpubuiltins.c` (`defined(__x86_64__)`); and `lexer.c` holds the `Q` forms that the reader gate's `k84`
+compares between the two lexers.
+
+THE RECORD OF NOT DONE. `GCC'S AND CLANG'S EXTENSIONS, WHAT 1.6.84 AND 1.6.96 LEAVE` loses `__float128` and the weak
+alias of a name that the unit does not declare, and keeps the alias form of the pragma in the program's own header, the
+poison in a header that the store serves, and gains clang's `ambiguous` call beside a weak alias. `CLANG'S BUILTINS,
+WHAT 1.6.81 AND 1.6.96 LEAVE` loses the CPU builtins. The digit separator under C17 and the raw literal operator's text
+of a hexadecimal integer stay recorded: each needs the lexers to keep what they drop now.
+
+THE VERSIONS. The module 1.6.96 (its native lexer reads the `Q` suffix), the reader 249 (`__float128`, its `Q` suffix,
+the weak alias's declaration), the lowering 260 (`fp128`, the CPU builtins, the unknown builtin's words).
+
+THE NETS. 1.6.98's chain over its tree wt78, which holds 1.6.96 to 1.6.98: the flow gate GREEN over wt76 (1396 s), over
+wt77 (593 s) and over wt78 (598 s), the reader GREEN (174, 3 s), the C++ gate GREEN (2122, 2026 s), the driver GREEN
+(314, 622 s), the compile gate GREEN (535, 53 s), the library read GREEN (24, 378 s), the ccllib gate GREEN (625, 1373
+s).
+
+THE BROKEN COPIES. 42 copies of the work copy, each with one of the step's rules undone or broken, run against the
+step's six checks and its four run fixtures: 37 caught in 1.6.98's chain and the control AR0 missing nothing; AR18,
+AR20, AR21, AR26 and AR27 not caught (1.6.101 tells each apart: AR18, AR20, AR26 and AR27 by its run fixture
+float128more.c -- a __float128 beside a long double in the usual arithmetic conversions, a Q literal's type, Q literals
+in globals' initializers, a complex __float128 global's parts --, and AR21 by its cpubool.c, after a fault that the
+copy's form showed, the CPU builtins typed int where clang types them bool, which 1.6.101 mends). Over the work tree
 after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

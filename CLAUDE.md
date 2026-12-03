@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.95 the versions are: the module 1.6.95 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 248 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 259 (`ccl_lowering_version/1`,
+At 1.6.96 the versions are: the module 1.6.96 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 249 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 260 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -689,7 +689,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             faults keep (1.6.90); constfloats.c, globals whose initializers name const floating objects
                             (1.6.91); constfolds.c, enumerators over const floating objects and bounds of bit counts
                             that clang folds (1.6.92); complitglobals.c, compound literals at file scope, each an object
-                            of static storage (1.6.94)
+                            of static storage (1.6.94); float128.c, GNU's __float128 and its Q literals, weakorphans.c
+                            over weakorphans.h, weak aliases of names that the unit does not declare and the weak pragma
+                            in the program's own header, and cpubuiltins.c, clang's CPU builtins on x86-64 (1.6.96)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1094,7 +1096,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             members that the rules of a member's faults keep in C++ (1.6.90); elidedglobals.cpp, global
                             arrays of records whose items' braces are elided (1.6.91); refkept.cpp, reference members
                             that their initializers bind to an object (1.6.92); boundkept.cpp, the bounds that C++ takes
-                            and records that hold pointers and a static member of their own type (1.6.95)
+                            and records that hold pointers and a static member of their own type (1.6.95);
+                            float128cpp.cpp, GNU's __float128 in C++, its overloads, its template's instance and its
+                            Itanium name (1.6.96)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

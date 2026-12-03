@@ -378,6 +378,7 @@ cpp_mangle_basic(S, 'Ds') :- memberchk(char16_t, S), !.
 cpp_mangle_basic(S, 'Di') :- memberchk(char32_t, S), !.
 cpp_mangle_basic(S, 'Du') :- memberchk(char8_t, S), !.
 cpp_mangle_basic(S, C) :- memberchk('__int128', S), !, ( memberchk(unsigned, S) -> C = o ; C = n ).   % GNU's 128-bit integer (0.117): `n' and `o'
+cpp_mangle_basic(S, g) :- memberchk('__float128', S), !.   % GNU's quad (1.6.96): `g'
 cpp_mangle_basic(S, C) :- memberchk(char, S), !, ( memberchk(signed, S) -> C = a ; memberchk(unsigned, S) -> C = h ; C = c ).
 cpp_mangle_basic(S, C) :- memberchk(short, S), !, ( memberchk(unsigned, S) -> C = t ; C = s ).
 cpp_mangle_basic(S, C) :- ccl_count(long, S, 2), !, ( memberchk(unsigned, S) -> C = y ; C = x ).

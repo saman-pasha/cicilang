@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(259).   % 259 (1.6.95): a C++ member of its own record's type (cpp_self_members/1), C++'s array of no constant bound at file scope (ck_decl_fault/3)
+ccl_lowering_version(260).   % 260 (1.6.96): GNU's __float128, LLVM's fp128 (ir_base/2), and its `Q' literal (quad/1); clang's CPU builtins (ir_cpu_supports/3); a __builtin_ name that clang does not know, its words (unknown_builtin/1)
+%% ccl_lowering_version(259).   % 259 (1.6.95): a C++ member of its own record's type (cpp_self_members/1), C++'s array of no constant bound at file scope (ck_decl_fault/3)
 %% ccl_lowering_version(258).   % 258 (1.6.94): a compound literal's address at file scope, an internal global of its own (ir_complit_global/3)
 %% ccl_lowering_version(257).   % 257 (1.6.92): a reference member's list or cast (cpp_ref_member_lists/3), a record defined in a declaration asked for its members (cpp_decl_record_members/2), an unknown member type at its line (cpp_unknown_member_line/3), a bit count that folds in a bound (ck_runtime_term/2)
 %% ccl_lowering_version(256).   % 256 (1.6.91): a coroutine's promise asked in clang++'s order (cpp_coro_members_check/2), a global array of records' items with their braces elided (cpp_dyn_elements/4), a const floating object's name in a global's initializer (ir_fp_value/2), an alignment builtin's class operand as written
@@ -859,7 +860,7 @@ ir_dbg_encoding(T, E) :- ccl_resolve_type(T, base(_, S)),
     (   ( memberchk(bool, S) ; memberchk('_Bool', S) ) -> E = 'DW_ATE_boolean'
     ;   memberchk('_Complex', S) -> E = 'DW_ATE_complex_float'
     ;   catch(ccl_decimal_spec(S, _), _, fail) -> E = 'DW_ATE_decimal_float'
-    ;   ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ) -> E = 'DW_ATE_float'
+    ;   ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ; memberchk('__float128', S) ) -> E = 'DW_ATE_float'
     ;   ( memberchk(char8_t, S) ; memberchk(char16_t, S) ; memberchk(char32_t, S) ) -> E = 'DW_ATE_UTF'
     ;   memberchk(char, S) -> ( memberchk(unsigned, S) -> E = 'DW_ATE_unsigned_char' ; E = 'DW_ATE_signed_char' )
     ;   ir_signed(T) -> E = 'DW_ATE_signed'
@@ -990,12 +991,129 @@ ir_ut_outer(member(_, _, _), _) :- !, fail.
 ir_ut_outer(T, N) :- compound(T), T =.. [_|As], member(A, As), ir_ut_outer(A, N).
 ir_ut_known(_, _, _, N, _) :- catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]), !.
 ir_ut_known(P, Fn, L, N, K) :- ( P == none -> true ; nb_setval('$ir_fail_file', P) ), ( K == use -> W = undeclared_use(N) ; W = unknown_type(N) ), throw(error(not_lowered(W), where(Fn, line(L)))).
+%% CLANG'S CPU BUILTINS (1.6.96; clang's CGBuiltin, EmitX86CpuInit, EmitX86CpuSupports, EmitX86CpuIs and EmitAArch64CpuSupports):
+%% `__builtin_cpu_init()', `__builtin_cpu_supports("sse2")' and `__builtin_cpu_is("intel")' were `call to undeclared function'.
+%% On x86-64 they read the C runtime's tables, libgcc's, which the link through cc brings: the init calls `__cpu_indicator_init',
+%% a feature is a bit of `__cpu_model''s fourth word (word 0) or of a word of `__cpu_features2' (1 to 3), a CPU name a word of
+%% `__cpu_model' -- its vendor (0), its type (1) or its subtype (2) -- equal to its number. On aarch64 a feature string, one name
+%% or several joined by `+', is a mask of `__aarch64_cpu_features', every bit of it set, and the init and the name are clang's
+%% `builtin is not supported on this target'. The tables below are clang 23's own: its IR for each name of LLVM's
+%% X86TargetParser.def (X86_FEATURE_COMPAT, X86_MICROARCH_LEVEL, X86_VENDOR, X86_CPU_TYPE, X86_CPU_SUBTYPE) and of the FMV list
+%% of AArch64TargetParserDef.inc, and the driver gate holds them to it. A feature string that names none is 0, as clang has it
+%% (its warning), a CPU name that names none clang's `invalid cpu name for builtin', and an operand that is no string literal
+%% clang's `expression is not a string literal'
+ir_cpu_arch(A) :- ( dr_cpu_x86 -> A = x86 ; ( nb_current('$ccl_target', target(H, _, _)) -> true ; catch(ccl_host_arch(H), _, fail) ), memberchk(H, [arm64, aarch64]) -> A = aarch64 ; A = none ).
+ir_cpu_text(str(Cs), S) :- is_list(Cs), !, ( append(Cs0, [0], Cs) -> true ; Cs0 = Cs ), atom_codes(S, Cs0).
+ir_cpu_text(cast(_, E), S) :- !, ir_cpu_text(E, S).
+ir_cpu_text(_, _) :- ir_fail(not_string_literal(cpu)).
+ir_cpu_model :- ir_note_extern('__cpu_model', raw('@__cpu_model = external global { i32, i32, i32, [1 x i32] }')).
+ir_cpu_supports(x86, S, V) :- ir_cpu_feature(x86, S, W, M), !,
+    (   W =:= 0 -> ir_cpu_model, A = 'getelementptr inbounds (i8, ptr @__cpu_model, i64 12)'
+    ;   ir_note_extern('__cpu_features2', raw('@__cpu_features2 = external global [3 x i32]')), Off is 4 * (W - 1),
+        ( Off =:= 0 -> A = '@__cpu_features2' ; atomic_list_concat(['getelementptr inbounds (i8, ptr @__cpu_features2, i64 ', Off, ')'], A) ) ),
+    ir_cpu_test(i32, 4, A, M, V).
+ir_cpu_supports(aarch64, S, V) :- atomic_list_concat(Ns, '+', S), ir_cpu_masks(Ns, 0, M), !,
+    ir_note_extern('__aarch64_cpu_features', raw('@__aarch64_cpu_features = external global { i64 }')), ir_cpu_test(i64, 8, '@__aarch64_cpu_features', M, V).
+ir_cpu_supports(_, _, '0').
+ir_cpu_masks([], M, M).
+ir_cpu_masks([N|Ns], M0, M) :- ir_cpu_feature(aarch64, N, _, M1), M2 is M0 \/ M1, ir_cpu_masks(Ns, M2, M).
+ir_cpu_test(LL, Al, A, M, V) :- ir_fresh(X), ir_ins([X, ' = load ', LL, ', ptr ', A, ', align ', Al]), ir_fresh(Y), ir_ins([Y, ' = and ', LL, ' ', X, ', ', M]),
+    ir_fresh(Z), ir_ins([Z, ' = icmp eq ', LL, ' ', Y, ', ', M]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i32']).
+ir_cpu_is_value(S, V) :- ( ir_cpu_is(S, F, X) -> true ; ir_fail(cpu_name(S)) ), ir_cpu_model, Off is 4 * F,
+    ( Off =:= 0 -> A = '@__cpu_model' ; atomic_list_concat(['getelementptr inbounds (i8, ptr @__cpu_model, i64 ', Off, ')'], A) ),
+    ir_fresh(R), ir_ins([R, ' = load i32, ptr ', A, ', align 4']), ir_fresh(Z), ir_ins([Z, ' = icmp eq i32 ', R, ', ', X]), ir_fresh(V), ir_ins([V, ' = zext i1 ', Z, ' to i32']).
+%% x86-64's features: ir_cpu_feature(x86, Name, Word, Mask), Word 0 `__cpu_model''s fourth, 1 to 3 `__cpu_features2''s
+ir_cpu_feature(x86, 'cmov', 0, 1). ir_cpu_feature(x86, 'mmx', 0, 2). ir_cpu_feature(x86, 'popcnt', 0, 4).
+ir_cpu_feature(x86, 'sse', 0, 8). ir_cpu_feature(x86, 'sse2', 0, 16). ir_cpu_feature(x86, 'sse3', 0, 32).
+ir_cpu_feature(x86, 'ssse3', 0, 64). ir_cpu_feature(x86, 'sse4.1', 0, 128). ir_cpu_feature(x86, 'sse4.2', 0, 256).
+ir_cpu_feature(x86, 'avx', 0, 512). ir_cpu_feature(x86, 'avx2', 0, 1024). ir_cpu_feature(x86, 'sse4a', 0, 2048).
+ir_cpu_feature(x86, 'fma4', 0, 4096). ir_cpu_feature(x86, 'xop', 0, 8192). ir_cpu_feature(x86, 'fma', 0, 16384).
+ir_cpu_feature(x86, 'avx512f', 0, 32768). ir_cpu_feature(x86, 'bmi', 0, 65536). ir_cpu_feature(x86, 'bmi2', 0, 131072).
+ir_cpu_feature(x86, 'aes', 0, 262144). ir_cpu_feature(x86, 'pclmul', 0, 524288). ir_cpu_feature(x86, 'avx512vl', 0, 1048576).
+ir_cpu_feature(x86, 'avx512bw', 0, 2097152). ir_cpu_feature(x86, 'avx512dq', 0, 4194304).
+ir_cpu_feature(x86, 'avx512cd', 0, 8388608). ir_cpu_feature(x86, 'avx512vbmi', 0, 67108864).
+ir_cpu_feature(x86, 'avx512ifma', 0, 134217728). ir_cpu_feature(x86, 'avx512vpopcntdq', 0, 1073741824).
+ir_cpu_feature(x86, 'avx512vbmi2', 0, -2147483648). ir_cpu_feature(x86, 'gfni', 1, 1). ir_cpu_feature(x86, 'vpclmulqdq', 1, 2).
+ir_cpu_feature(x86, 'avx512vnni', 1, 4). ir_cpu_feature(x86, 'avx512bitalg', 1, 8). ir_cpu_feature(x86, 'avx512bf16', 1, 16).
+ir_cpu_feature(x86, 'avx512vp2intersect', 1, 32). ir_cpu_feature(x86, 'adx', 1, 256). ir_cpu_feature(x86, 'cldemote', 1, 1024).
+ir_cpu_feature(x86, 'clflushopt', 1, 2048). ir_cpu_feature(x86, 'clwb', 1, 4096). ir_cpu_feature(x86, 'clzero', 1, 8192).
+ir_cpu_feature(x86, 'cx16', 1, 16384). ir_cpu_feature(x86, 'enqcmd', 1, 65536). ir_cpu_feature(x86, 'f16c', 1, 131072).
+ir_cpu_feature(x86, 'fsgsbase', 1, 262144). ir_cpu_feature(x86, 'sahf', 1, 4194304). ir_cpu_feature(x86, '64bit', 1, 8388608).
+ir_cpu_feature(x86, 'lwp', 1, 16777216). ir_cpu_feature(x86, 'lzcnt', 1, 33554432). ir_cpu_feature(x86, 'movbe', 1, 67108864).
+ir_cpu_feature(x86, 'movdir64b', 1, 134217728). ir_cpu_feature(x86, 'movdiri', 1, 268435456).
+ir_cpu_feature(x86, 'mwaitx', 1, 536870912). ir_cpu_feature(x86, 'pconfig', 1, -2147483648). ir_cpu_feature(x86, 'pku', 2, 1).
+ir_cpu_feature(x86, 'prfchw', 2, 4). ir_cpu_feature(x86, 'ptwrite', 2, 8). ir_cpu_feature(x86, 'rdpid', 2, 16).
+ir_cpu_feature(x86, 'rdrnd', 2, 32). ir_cpu_feature(x86, 'rdseed', 2, 64). ir_cpu_feature(x86, 'rtm', 2, 128).
+ir_cpu_feature(x86, 'serialize', 2, 256). ir_cpu_feature(x86, 'sgx', 2, 512). ir_cpu_feature(x86, 'sha', 2, 1024).
+ir_cpu_feature(x86, 'shstk', 2, 2048). ir_cpu_feature(x86, 'tbm', 2, 4096). ir_cpu_feature(x86, 'tsxldtrk', 2, 8192).
+ir_cpu_feature(x86, 'vaes', 2, 16384). ir_cpu_feature(x86, 'waitpkg', 2, 32768). ir_cpu_feature(x86, 'wbnoinvd', 2, 65536).
+ir_cpu_feature(x86, 'xsave', 2, 131072). ir_cpu_feature(x86, 'xsavec', 2, 262144). ir_cpu_feature(x86, 'xsaveopt', 2, 524288).
+ir_cpu_feature(x86, 'xsaves', 2, 1048576). ir_cpu_feature(x86, 'amx-tile', 2, 2097152).
+ir_cpu_feature(x86, 'amx-int8', 2, 4194304). ir_cpu_feature(x86, 'amx-bf16', 2, 8388608).
+ir_cpu_feature(x86, 'uintr', 2, 16777216). ir_cpu_feature(x86, 'hreset', 2, 33554432). ir_cpu_feature(x86, 'kl', 2, 67108864).
+ir_cpu_feature(x86, 'widekl', 2, 268435456). ir_cpu_feature(x86, 'avxvnni', 2, 536870912).
+ir_cpu_feature(x86, 'avx512fp16', 2, 1073741824). ir_cpu_feature(x86, 'avxifma', 3, 8).
+ir_cpu_feature(x86, 'avxvnniint8', 3, 16). ir_cpu_feature(x86, 'avxneconvert', 3, 32). ir_cpu_feature(x86, 'cmpccxadd', 3, 64).
+ir_cpu_feature(x86, 'amx-fp16', 3, 128). ir_cpu_feature(x86, 'prefetchi', 3, 256). ir_cpu_feature(x86, 'raoint', 3, 512).
+ir_cpu_feature(x86, 'amx-complex', 3, 1024). ir_cpu_feature(x86, 'avxvnniint16', 3, 2048). ir_cpu_feature(x86, 'sm3', 3, 4096).
+ir_cpu_feature(x86, 'sha512', 3, 8192). ir_cpu_feature(x86, 'sm4', 3, 16384). ir_cpu_feature(x86, 'apxf', 3, 32768).
+ir_cpu_feature(x86, 'usermsr', 3, 65536). ir_cpu_feature(x86, 'avx10.1', 3, 262144).
+ir_cpu_feature(x86, 'avx10.2', 3, 1048576). ir_cpu_feature(x86, 'amx-avx512', 3, 2097152).
+ir_cpu_feature(x86, 'amx-fp8', 3, 16777216). ir_cpu_feature(x86, 'movrs', 3, 33554432).
+ir_cpu_feature(x86, 'amx-movrs', 3, 67108864). ir_cpu_feature(x86, 'avx512bmm', 3, 134217728).
+ir_cpu_feature(x86, 'x86-64', 2, -2147483648). ir_cpu_feature(x86, 'x86-64-v2', 3, 1). ir_cpu_feature(x86, 'x86-64-v3', 3, 2).
+ir_cpu_feature(x86, 'x86-64-v4', 3, 4).
+%% aarch64's features: ir_cpu_feature(aarch64, Name, 0, Mask), the mask with the features that the name implies
+ir_cpu_feature(aarch64, 'aes', 0, 33536). ir_cpu_feature(aarch64, 'bf16', 0, 134218496).
+ir_cpu_feature(aarch64, 'bti', 0, 1125899906842624). ir_cpu_feature(aarch64, 'crc', 0, 1024).
+ir_cpu_feature(aarch64, 'dit', 0, 131072). ir_cpu_feature(aarch64, 'dotprod', 0, 784).
+ir_cpu_feature(aarch64, 'dpb', 0, 262144). ir_cpu_feature(aarch64, 'dpb2', 0, 786432).
+ir_cpu_feature(aarch64, 'f32mm', 0, 18253676800). ir_cpu_feature(aarch64, 'f64mm', 0, 35433545984).
+ir_cpu_feature(aarch64, 'fcma', 0, 2097920). ir_cpu_feature(aarch64, 'flagm', 0, 2). ir_cpu_feature(aarch64, 'flagm2', 0, 6).
+ir_cpu_feature(aarch64, 'fp', 0, 256). ir_cpu_feature(aarch64, 'fp16', 0, 65792). ir_cpu_feature(aarch64, 'fp16fml', 0, 66312).
+ir_cpu_feature(aarch64, 'frintts', 0, 16777472). ir_cpu_feature(aarch64, 'i8mm', 0, 67109632).
+ir_cpu_feature(aarch64, 'jscvt', 0, 1048832). ir_cpu_feature(aarch64, 'lse', 0, 128).
+ir_cpu_feature(aarch64, 'memtag', 0, 17592186044416). ir_cpu_feature(aarch64, 'mops', 0, 576460752303423488).
+ir_cpu_feature(aarch64, 'rcpc', 0, 4194304). ir_cpu_feature(aarch64, 'rcpc2', 0, 12582912).
+ir_cpu_feature(aarch64, 'rcpc3', 0, 288230376164294656). ir_cpu_feature(aarch64, 'rdm', 0, 832).
+ir_cpu_feature(aarch64, 'rng', 0, 1). ir_cpu_feature(aarch64, 'sb', 0, 70368744177664).
+ir_cpu_feature(aarch64, 'sha2', 0, 4864). ir_cpu_feature(aarch64, 'sha3', 0, 13056). ir_cpu_feature(aarch64, 'simd', 0, 768).
+ir_cpu_feature(aarch64, 'sm4', 0, 800). ir_cpu_feature(aarch64, 'sme', 0, 4398180795136).
+ir_cpu_feature(aarch64, 'sme-f64f64', 0, 36033195199759104). ir_cpu_feature(aarch64, 'sme-i16i64', 0, 72061992218723072).
+ir_cpu_feature(aarch64, 'sme2', 0, 144119586256651008). ir_cpu_feature(aarch64, 'ssbs', 0, 562949953421312).
+ir_cpu_feature(aarch64, 'sve', 0, 1073807616). ir_cpu_feature(aarch64, 'sve2', 0, 69793284352).
+ir_cpu_feature(aarch64, 'sve2-aes', 0, 344671224576). ir_cpu_feature(aarch64, 'sve2-bitperm', 0, 619549098240).
+ir_cpu_feature(aarch64, 'sve2-sha3', 0, 1169304924928). ir_cpu_feature(aarch64, 'sve2-sm4', 0, 2268816540448).
+ir_cpu_feature(aarch64, 'wfxt', 0, 18014398509481984). ir_cpu_feature(aarch64, 'cssc', 0, 2048).
+%% x86-64's CPU names: ir_cpu_is(Name, Word, Number), Word 0 the vendor, 1 the type, 2 the subtype
+ir_cpu_is('intel', 0, 1). ir_cpu_is('amd', 0, 2). ir_cpu_is('other', 0, 5). ir_cpu_is('bonnell', 1, 1).
+ir_cpu_is('core2', 1, 2). ir_cpu_is('corei7', 1, 3). ir_cpu_is('amdfam10h', 1, 4). ir_cpu_is('amdfam15h', 1, 5).
+ir_cpu_is('silvermont', 1, 6). ir_cpu_is('knl', 1, 7). ir_cpu_is('btver1', 1, 8). ir_cpu_is('btver2', 1, 9).
+ir_cpu_is('amdfam17h', 1, 10). ir_cpu_is('knm', 1, 11). ir_cpu_is('goldmont', 1, 12). ir_cpu_is('goldmont-plus', 1, 13).
+ir_cpu_is('tremont', 1, 14). ir_cpu_is('amdfam19h', 1, 15). ir_cpu_is('zhaoxin_fam7h', 1, 16).
+ir_cpu_is('sierraforest', 1, 17). ir_cpu_is('grandridge', 1, 18). ir_cpu_is('clearwaterforest', 1, 19).
+ir_cpu_is('amdfam1ah', 1, 20). ir_cpu_is('hygonfam18h', 1, 21). ir_cpu_is('atom', 1, 1). ir_cpu_is('amdfam10', 1, 4).
+ir_cpu_is('amdfam15', 1, 5). ir_cpu_is('slm', 1, 6). ir_cpu_is('amdfam1a', 1, 20). ir_cpu_is('nehalem', 2, 1).
+ir_cpu_is('westmere', 2, 2). ir_cpu_is('sandybridge', 2, 3). ir_cpu_is('barcelona', 2, 4). ir_cpu_is('shanghai', 2, 5).
+ir_cpu_is('istanbul', 2, 6). ir_cpu_is('bdver1', 2, 7). ir_cpu_is('bdver2', 2, 8). ir_cpu_is('bdver3', 2, 9).
+ir_cpu_is('bdver4', 2, 10). ir_cpu_is('znver1', 2, 11). ir_cpu_is('ivybridge', 2, 12). ir_cpu_is('haswell', 2, 13).
+ir_cpu_is('broadwell', 2, 14). ir_cpu_is('skylake', 2, 15). ir_cpu_is('skylake-avx512', 2, 16). ir_cpu_is('cannonlake', 2, 17).
+ir_cpu_is('icelake-client', 2, 18). ir_cpu_is('icelake-server', 2, 19). ir_cpu_is('znver2', 2, 20).
+ir_cpu_is('cascadelake', 2, 21). ir_cpu_is('tigerlake', 2, 22). ir_cpu_is('cooperlake', 2, 23).
+ir_cpu_is('sapphirerapids', 2, 24). ir_cpu_is('alderlake', 2, 25). ir_cpu_is('znver3', 2, 26). ir_cpu_is('rocketlake', 2, 27).
+ir_cpu_is('zhaoxin_fam7h_lujiazui', 2, 28). ir_cpu_is('znver4', 2, 29). ir_cpu_is('graniterapids', 2, 30).
+ir_cpu_is('graniterapids-d', 2, 31). ir_cpu_is('arrowlake', 2, 32). ir_cpu_is('arrowlake-s', 2, 33).
+ir_cpu_is('pantherlake', 2, 34). ir_cpu_is('znver5', 2, 36). ir_cpu_is('diamondrapids', 2, 38). ir_cpu_is('novalake', 2, 39).
+ir_cpu_is('znver6', 2, 40). ir_cpu_is('c86-4g-m4', 2, 41). ir_cpu_is('c86-4g-m6', 2, 42). ir_cpu_is('c86-4g-m7', 2, 43).
+ir_cpu_is('c86-4g-m8', 2, 44). ir_cpu_is('emeraldrapids', 2, 24). ir_cpu_is('raptorlake', 2, 25).
+ir_cpu_is('meteorlake', 2, 25). ir_cpu_is('gracemont', 2, 25). ir_cpu_is('lunarlake', 2, 33). ir_cpu_is('wildcatlake', 2, 34).
 %% A NAME THAT NOTHING DECLARES (1.1.2): in C the program's error, in clang's words (dr_call_text/2) -- the reader refused
 %% a name that a later declaration names (ccl_uses_check/1), and a builtin is lowered before it is looked up; in C++ a
 %% name of the desugaring's that it did not settle, refused by name -- but a plain name of the program's, no implementation's
 %% `_', which is clang++'s words too (1.6.27): `return nowhere(1);' was `not lowered yet: undeclared(nowhere)'
 ir_undeclared(N) :- atom(N), ( ccl_trap_builtin(N, _, _, _) ; N == '__builtin_unreachable' ; ccl_lib_builtin(N, _, _) ), !, ir_fail(builtin_value(N)).   % a builtin that is only called, taken as a value: clang's words (1.6.10; a library builtin, 1.6.47)
 ir_undeclared(N) :- ccl_lang(c), atom(N), !, ir_fail(undeclared_use(N)).
+ir_undeclared(N) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), !, ir_fail(undeclared_use(N)).   % C++: a builtin's name that clang++ does not know (1.6.96)
 ir_undeclared(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), !, ir_fail(undeclared_use(N)).
 ir_undeclared(N) :- ir_fail(undeclared(N)).
 
@@ -1183,6 +1301,7 @@ ir_type_(T, _) :- ir_fail(type(T)).
 ir_base(S, void) :- memberchk(void, S), !.
 ir_base(S, ptr) :- memberchk(nullptr_t, S), !.   % `std::nullptr_t' (0.206): a null `ptr'
 ir_base(S, LL) :- memberchk('_Complex', S), !, ccl_complex_real(base([], S), R), ir_type(R, E), atomic_list_concat(['{ ', E, ', ', E, ' }'], LL).   % C's complex types: two components (0.100); `{ i32, i32 }' for a `_Complex int' (0.103)
+ir_base(S, fp128) :- memberchk('__float128', S), !.   % GNU's quad (1.6.96)
 ir_base(S, LL) :- memberchk(double, S), memberchk(long, S), !, ( ccl_long_double(x87) -> LL = x86_fp80 ; ccl_long_double(quad) -> LL = fp128 ; LL = double ).   % an IEEE quad on Linux aarch64 (0.131)   % LONG DOUBLE IS x87's 80-BIT TYPE on x86-64 (0.108), sixteen bytes aligned sixteen, as the SysV ABI and glibc have it; a double elsewhere
 ir_base(S, double) :- memberchk(double, S), !.
 ir_base(S, float) :- memberchk(float, S), !.
@@ -2510,6 +2629,8 @@ ir_hexd(D, A) :- ( D < 10 -> C is 0'0 + D ; C is 0'A + D - 10 ), atom_codes(A, [
 %% a double as LLVM's hex literal: sign, 11 exponent bits, 52 fraction bits
 ir_fp_text(K, LL, A) :- ir_fp_const(K, LL, A).   % spelled for its LLVM type (0.108): a float rounded, an x86_fp80 in its 0xK form
 ir_num_const(float(F), F) :- !.
+ir_num_const(quad(A), V) :- !, ir_ld_parts(A, fp128, V).            % a __float128's bits (1.6.96)
+ir_num_const(neg(quad(A)), V) :- !, ir_ld_parts(A, fp128, V0), ir_fp_neg(V0, V).
 ir_num_const(ldbl(A), V) :- !, ir_ld_value(A, V).                    % a long double's bits (0.154)
 ir_num_const(neg(float(F)), V) :- !, V is -F.
 ir_num_const(neg(cast(T, ldbl(A))), V) :- !, ir_num_const(cast(T, ldbl(A)), V0), ir_fp_neg(V0, V).
@@ -2532,6 +2653,7 @@ ir_double(F, A) :-
 %% constants, casts, the four operations and a sign -- the integer constant evaluator (ccl_const_eval) takes none of the
 %% floating forms, as an array bound or a case label must not
 ir_fp_value(float(F), F) :- !.
+ir_fp_value(quad(A), V) :- !, ir_ld_parts(A, fp128, V).                  % a __float128 literal: its text rounded once to the quad's format (1.6.96)
 ir_fp_value(ldbl(A), V) :- !, ir_ld_value(A, V).                          % a long double literal: its text rounded once to the long double's format (0.154)
 ir_fp_value(call(id(B), As), V) :- ir_fp_builtin_value(B, As, V), !.   % `INFINITY', `HUGE_VAL', `NAN' in a global's initializer (0.143)
 ir_fp_value(E, V) :- catch(ccl_type_of(E, T), _, fail), ccl_decimal_kind(T, K), !, ir_dec_fold(E, K, D), ir_dec_binary(D, V).   % a decimal constant, rounded to the nearest double (0.132)
@@ -2681,7 +2803,7 @@ ir_fp_to(_, nan(S), nan(S)) :- !.
 ir_fp_to(_, snan(S), nan(S)) :- !.
 ir_fp_to(float, V0, V) :- ir_fp_float(V0, F), ( abs(F) >= 3.4028235677973366e38 -> ccl_float_infinity(I), ( F > 0 -> V = I ; V is -I ) ; ir_float_round(F, V) ).
 ir_fp_to(half, V0, V) :- ir_fp_float(V0, F), ( abs(F) >= 65520.0 -> ccl_float_infinity(I), ( F > 0 -> V = I ; V is -I ) ; ir_half_round(F, V) ).
-ir_fp_global(T, LL) :- ccl_resolve_type(T, base(_, S)), \+ memberchk('_Complex', S), ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ), !, ir_type(T, LL).
+ir_fp_global(T, LL) :- ccl_resolve_type(T, base(_, S)), \+ memberchk('_Complex', S), ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ; memberchk('__float128', S) ), !, ir_type(T, LL).
 ir_fp_const(nan(S), LL, A) :- !, ir_fp_nan_text(LL, S, A).   % a NaN (0.143): the format's quiet NaN, its sign kept
 ir_fp_const(snan(S), LL, A) :- !, ir_fp_snan_text(LL, S, A).   % a signaling NaN (0.194): C23's FLT_SNAN, DBL_SNAN, LDBL_SNAN
 ir_fp_const(bv(S, T, L), LL, A) :- !, ir_fp_round_to(LL, x(S, T, L), V), ( V = bv(S1, T1, L1) -> ir_dec_binary_bits_text(LL, S1, T1, L1, A) ; ir_fp_const(V, LL, A) ).   % a long double's bits (0.154), rounded once to a narrower type
@@ -2787,6 +2909,7 @@ ir_expr_(ulong(N), N, base([], [unsigned, long]), i64) :- !.
 ir_expr_(wb(N), N, T, LL) :- !, ccl_type_of(wb(N), T), ir_type(T, LL).
 ir_expr_(uwb(N), N, T, LL) :- !, ccl_type_of(uwb(N), T), ir_type(T, LL).
 ir_expr_(float(F), A, base([], [double]), double) :- !, ir_double(F, A).
+ir_expr_(quad(A), V, T, fp128) :- !, T = base([], ['__float128']), ir_ld_parts(A, fp128, X), ir_fp_const(X, fp128, V).   % `1.5Q' (1.6.96)
 ir_expr_(ldbl(A), V, T, LL) :- !, T = base([], [long, double]), ir_type(T, LL), ir_ld_value(A, X), ir_fp_const(X, LL, V).   % `1.5L' (0.154): its text rounded once to the long double's format
 ir_expr_(imag(F), V, base([], ['_Complex', double]), LL) :- !, LL = '{ double, double }', ir_double(F, A), ir_complex_make(LL, '0.0', A, V).   % the imaginary literal `2.0i' (0.101): the constant { 0, F }
 ir_expr_(imagf(F), V, T, LL) :- !, ir_expr(imag(F), V0, T0, L0), T = base([], ['_Complex', float]), LL = '{ float, float }', ir_complex_convert(V0, T0, L0, T, LL, V).
@@ -3354,7 +3477,7 @@ ir_value_ll(LT, LL) :- ( sub_atom(LT, 0, 1, _, '[') -> LL = ptr ; LL = LT ).
 ir_fp_ll(double). ir_fp_ll(float). ir_fp_ll(half). ir_fp_ll(x86_fp80). ir_fp_ll(fp128).   % fp128: Linux aarch64's long double (0.131); a decimal's carrier is taken apart by its C type first
 ir_fp_wider(double, float). ir_fp_wider(double, half). ir_fp_wider(float, half).
 ir_fp_wider(x86_fp80, double). ir_fp_wider(x86_fp80, float). ir_fp_wider(x86_fp80, half).
-ir_fp_wider(fp128, double). ir_fp_wider(fp128, float). ir_fp_wider(fp128, half).
+ir_fp_wider(fp128, double). ir_fp_wider(fp128, float). ir_fp_wider(fp128, half). ir_fp_wider(fp128, x86_fp80).   % GNU's quad beside x86's long double (1.6.96)
 
 %% the label of the block the last instruction went into (for phis)
 ir_cur_label(L) :- nb_getval('$ir_body', B), ir_last_label(B, L).
@@ -4012,6 +4135,10 @@ ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atom
 ir_call(id(B), As, V, ET) :- atom(B), ccl_sync_builtin(B, A, O), !, append(As, [int(O)], As1), ir_call(id(A), As1, V, ET).
 ir_call(id('__builtin_assume'), [E], none, base([], [void])) :- !,   % CLANG'S `__builtin_assume(e)' (1.6.84), told to LLVM as C++23's [[assume(e)]] is; an operand with an effect -- a call, an assignment, a step -- is dropped, as clang drops it. It was `call to undeclared function'
     ( ir_assume_effects(E) -> true ; ir_cond(E, C), ir_note_extern('llvm.assume', raw('declare void @llvm.assume(i1)')), ir_ins(['call void @llvm.assume(i1 ', C, ')']) ).
+ir_call(id('__builtin_cpu_init'), [], none, base([], [void])) :- !,   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
+    ( ir_cpu_arch(x86) -> ir_note_extern('__cpu_indicator_init', raw('declare void @__cpu_indicator_init()')), ir_ins(['call void @__cpu_indicator_init()']) ; ir_fail(builtin_target(cpu)) ).
+ir_call(id('__builtin_cpu_supports'), [E], V, base([], [int])) :- !, ir_cpu_text(E, S), ir_cpu_arch(A), ( A == none -> ir_fail(builtin_target(cpu)) ; ir_cpu_supports(A, S, V) ).
+ir_call(id('__builtin_cpu_is'), [E], V, base([], [int])) :- !, ir_cpu_text(E, S), ( ir_cpu_arch(x86) -> ir_cpu_is_value(S, V) ; ir_fail(builtin_target(cpu)) ).
 ir_call(id('__sync_lock_release'), [P], V, ET) :- !, ir_call(id('__atomic_store_n'), [P, int(0), int(3)], V, ET).
 ir_call(id('__sync_synchronize'), [], V, ET) :- !, ir_call(id('__atomic_thread_fence'), [int(5)], V, ET).
 ir_call(id(B), [P, O, N], V, T) :- memberchk(B, ['__sync_val_compare_and_swap', '__sync_bool_compare_and_swap']), !,
@@ -4100,7 +4227,7 @@ ir_call(id(N), Args, V, RT) :- ccl_lang(cpp), atom(N), nb_getval('$ir_env', E), 
 %% `::k(6)' beside `int (*k)(int) = dbl;' called dbl
 ir_call(global_fn(N), Args, V, RT) :- atom(N), ccl_gdeclared(N, T0), ccl_resolve_type(T0, fn(_, _, _)), !, ir_global_call(N, T0, Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
-    ( ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
+    ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
 ir_call(F, Args, V, RT) :-
     ir_expr(F, FV, FT), ccl_resolve_type(FT, FT1),
     ( FT1 = ptr(_, FnT) -> true ; FnT = FT1 ), ccl_resolve_type(FnT, fn(RT, Ps, Var)), !, ir_arg_count(pointer, Ps, Var, Args),
@@ -5863,7 +5990,7 @@ ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT),
 %% 3e38;' were spelled as a double's hex, which LLVM refuses for an integer, and `int g = -2.5;' was refused, global_init
 ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT), catch(ir_fp_value(E, F), _, fail), ( number(F) ; F = bv(_, _, _) ; F = big(_) ), ir_int_of_float(T, F, C), !.   % a long double's value truncated exactly (0.154): `unsigned long long g = 18446744073709551615.0L;'
 ir_gconst(E, T, C) :- nonvar(T), ir_gptr_type(T), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C).   % an address constant (0.208, ir_gaddr/3)
-ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_undeclared(N).   % ... A NAME THAT NOTHING DECLARES (1.6.74)
+ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ( ccl_lang(c), sub_atom(N, 0, _, _, '__builtin_'), ck_sub_term(X, E), X = call(F, _), F == id(N) -> ir_fail(unknown_builtin(N)) ; ir_undeclared(N) ).   % ... A NAME THAT NOTHING DECLARES (1.6.74), a builtin's that clang does not know called in its words (1.6.96)
 ir_gconst(E, _, _) :- ir_fail(global_init(E)).
 %% A GLOBAL'S INITIALIZER THAT NAMES WHAT NOTHING DECLARES is clang's words at the declaration's line (1.6.74; C17 6.5.1/2,
 %% [basic.lookup]/1): `int g = undeclared_thing;' and an array's item of it were `not lowered yet: global_init(id(...))' at no line,
