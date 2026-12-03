@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_kind_clashes(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_kind_clashes(Units0s), cpp_ns_fwds_note(Units0s), cpp_error_attr_units(Units0s, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_register_units(Units1), cpp_units(Units1, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure.
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
@@ -465,8 +465,22 @@ cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms)
     cpp_refuse(ML, incomplete_field(A)).
 cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
     ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0),
-    append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ catch(cpp_class_l(C, _), _, fail), catch(ir_cpp_incomplete_name(C0), _, fail), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
+    append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ catch(cpp_class_l(C, _), _, fail), ( catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
 cpp_incomplete_members_check(_, _).
+%% ... A CLASS THAT A NAMESPACE DECLARES AND DOES NOT DEFINE, BESIDE A COMPLETE CLASS OF ITS BARE NAME (1.6.100): the lowering keeps the
+%% tags by their bare names, so `q::I' declared only beside a complete `::I' was complete to the test, and the member built; each
+%% namespace's declaration of a class with no body that no namespace's definition of it follows, `q::I' by its qualified name, is
+%% noted before the walk ('$cpp_ns_fwds')
+cpp_ns_fwd(C) :- nb_current('$cpp_ns_fwds', Ks), memberchk(C, Ks), !.
+cpp_ns_fwds_note(Us) :- findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', fwd, K) ), Ks0), findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', def, K) ), Ds),
+    sort(Ks0, Ks1), subtract(Ks1, Ds, Ks), nb_setval('$cpp_ns_fwds', Ks).
+cpp_ns_fwd_in(Is, P, W, K) :- is_list(Is), member(I, Is), cpp_ns_fwd_item(I, P, W, K).
+cpp_ns_fwd_item(namespace(_, N, Is), P, W, K) :- ( atom(N), N \== anon -> atomic_list_concat([P, N, '::'], P1) ; N = inline(N1), atom(N1) -> atomic_list_concat([P, N1, '::'], P1) ), cpp_ns_fwd_in(Is, P1, W, K).
+cpp_ns_fwd_item(declare(_, base(_, [S])), P, W, K) :- P \== '', compound(S), cpp_ns_fwd_tag(S, T, B), atom(T), ( W == fwd -> B == none ; B \== none ), atomic_list_concat([P, T], K).
+cpp_ns_fwd_tag(struct(T, B), T, B).
+cpp_ns_fwd_tag(union(T, B), T, B).
+cpp_ns_fwd_tag(class(T, B), T, B).
+cpp_ns_fwd_tag(class(_, T, _, B), T, B).
 %% ... AND A MEMBER OF ITS OWN RECORD'S TYPE (1.6.95; [class.mem]/7): a data member, or an array's element, of the type of the record
 %% that holds it or of one that holds that, by value, `struct M { M self; };', `struct N { struct M { M m; } x; };', is clang++'s `field
 %% has incomplete type 'M'' at the member's line; it was a stack overflow, the record's layout recursing with no end. A pointer, a

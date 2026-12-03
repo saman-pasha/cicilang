@@ -178,7 +178,7 @@ cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
     cpp_in_class_if(Ctx, ( ccl_resolve_type(T, arr(Bd, ET)), ( cpp_dyn_scalar_type(ET) -> K = scalar ; cpp_dyn_record_type(ET) -> K = record ) )),
     cpp_runtime_init(I), forall(member(It, Raw), ( compound(It), It = item([], X), \+ ( K == scalar, compound(X), X = init(_) ) )),
     cpp_in_class_if(Ctx, cpp_dyn_elements(K, ET, Raw, Es)), length(Es, Cnt),   % the items' elements, their braces elided (1.6.91)
-    ( K == scalar -> forall(member(E1, Es), cpp_in_class_if(Ctx, cpp_dyn_init_fits(ET, E1))) ; true ),   % a class's item for a scalar (1.6.98)
+    ( K == scalar -> forall(member(E1, Es), cpp_item_at(E1, cpp_in_class_if(Ctx, cpp_dyn_init_fits(ET, E1)))) ; true ),   % a class's item for a scalar (1.6.98), at its line (1.6.100)
     ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
     findall(S, ( nth0(Ix, Es, E),
                  S0 = expr(L, assign('=', index(id(N), int(Ix)), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
@@ -213,10 +213,13 @@ cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
 %% assignment in the unit's initialization function, and its words were an assignment's, `assigning to 'int' from incompatible
 %% type 'P''. A class that has a conversion function goes on, its conversion the assignment's
 cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET) ), _, fail), cpp_record_type(ET),
-    \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_out(C) ),
+    \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_implicitly(C) ),   % an explicit conversion is no copy-initialization's (1.6.100)
     catch(ccl_resolve_type(T, R), _, fail), \+ cpp_record_type(T), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = arr(_, _),
     catch(( ir_type_aka(ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
 cpp_dyn_init_fits(_, _).
+%% ... an item's own line where the reader noted one (1.6.100, ccl_item_line_note/2)
+cpp_item_at(E, G) :- catch('$ccl_item_line'(E, IL), _, fail), !, cpp_at_line(IL, G).
+cpp_item_at(_, G) :- call(G).
 %% the test: a node that reads or computes at run time. A name is a constant when it is a function, an enumerator or a
 %% constant that folds; an address is a constant when it is a name's (`&g', `&f'); a `sizeof' is never walked into.
 cpp_runtime_init(I) :- compound(I), cpp_rt_node(I), !.

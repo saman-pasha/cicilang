@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
+ccl_reader_version(252).   % 252 (1.6.100): an integer literal's own spelling before a user-defined suffix, `spelled(int(N), '0x1F')' (ccl_udl_spelled/4), a C++ function declared with no constexpr noted (ccl_note_plain_decls/2), a C++ item's later line noted (ccl_item_line_note/2)
+%% ccl_reader_version(251).   % 251 (1.6.98): a weak alias's name that the file's scope names before its #pragma weak, ambiguous after it (ccl_weak_top/4, ccl_weak_amb/3), a literal operator template's arguments after its name (ccl_primary_//3), an empty mem-initializer's braces or parentheses noted (ccl_einit_note/4), a function's declarator line noted (ccl_fn_line_note/2)
 %% ccl_reader_version(250).   % 250 (1.6.97): the program's own header's __INCLUDE_LEVEL__ and __BASE_FILE__ count from its includer (ccl_pp_outer_run/2, pp_own_outer/2), which a kept read holds
 %% ccl_reader_version(249).   % 249 (1.6.96): GNU's __float128, a type word (ccl_gnu_word/2, ccl_basic_type/1), refused off x86-64 Linux (ccl_float128_spec_check/1), and its `Q' suffix, `floatq' and quad(Text) (ccl_float_suffix//1); GCC's #pragma weak A = B of a name that the unit does not declare, a declaration of it (ccl_weak_orphans/2), and the pragma in the program's own header, read raw (ccl_weak_pp/2)
 %% ccl_reader_version(248).   % 248 (1.6.95): C++'s member array of no constant bound refused as C's (ccl_mf_fault/4)
@@ -2402,7 +2403,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     ccl_init_declarators(Env0, Base, Ds0), ccl_attrs, ccl_p(';'), !, { ccl_fix_bounds(Ds0, Ds) },
     { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
-    ; Env = Env0, Item = declaration(L, Sto, Base, Ds) }, { ccl_note_item(Item) }.
+    ; Env = Env0, Item = declaration(L, Sto, Base, Ds), ccl_note_plain_decls(Base, Ds) }, { ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, _, Base, declare(L, Base)) --> ccl_p(';'), { ccl_note_item(declare(L, Base)) }.
 %% A FUNCTION OF THE PROGRAM'S OWN TEXT DEFINED WITH NO `constexpr' AND NO `consteval' (0.258) is noted by its line and its
 %% name's last segment, '$ccl_plainfn'(L, K): the declarator's fold drops the word from the result's type (ccl_constexpr_fold/2),
@@ -2411,6 +2412,12 @@ ccl_external_rest(Env, Env, L, _, Base, declare(L, Base)) --> ccl_p(';'), { ccl_
 ccl_note_plain_fn(base(Q, _), Name, L) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !,
     ccl_fn_key(Name, K), assertz('$ccl_plainfn'(L, K)).
 ccl_note_plain_fn(_, _, _).
+%% ... AND ONE DECLARED WITH NO `constexpr' (1.6.100), '$ccl_plainfn'(decl, K): a later definition of it is no constexpr one
+%% ([dcl.constexpr]/1, the declarations agree), so a call of it in a member's bound is of no constant (ccl_mf_constexpr_callee/1),
+%% `int f(); struct S { int a[f()]; };', clang++'s `fields must have a constant size', where it was taken
+ccl_note_plain_decls(base(Q, _), Ds) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Q), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), is_list(Ds), !,
+    forall(( member(var(N, T, _), Ds), compound(T), T = fn(_, _, _) ), ( ccl_fn_key(N, K), assertz('$ccl_plainfn'(decl, K)) )).
+ccl_note_plain_decls(_, _).
 %% A FUNCTION'S DECLARATOR ON A LATER LINE THAN ITS ITEM'S FIRST TOKEN (1.6.98), `Task\ncount() { co_return; }': the line that clang++
 %% names for the function itself, a coroutine's promise's members among its words (cpp_coro_members_check/2), kept by the item's line
 ccl_fn_line_note(L, NL) :- integer(L), integer(NL), NL > L, ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ( nb_current('$ccl_fnlines', F0) -> true ; F0 = [] ), nb_setval('$ccl_fnlines', [fl(L, NL)|F0]).
@@ -4465,6 +4472,10 @@ ccl_initializer(init(Items)) --> ccl_p('{'), !, ccl_init_items(Items), ccl_init_
 ccl_initializer(E) --> ccl_assign_expr(E).
 ccl_init_items(L) --> ccl_init_pp, ccl_init_item(I), !, ( ccl_p(','), !, ccl_init_items(Is) ; { Is = [] } ), { ccl_range_item(I, Is, L) }.
 ccl_init_items([]) --> [].
+%% ... A C++ ITEM ON A LATER LINE THAN ITS ITEM'S FIRST TOKEN (1.6.100), '$ccl_item_line'(V, L): the desugaring says an array's
+%% item's fault at the item's line (cpp_item_at/2), `int g[] = { 1,' and `p };' on the next line, as clang++ names it
+ccl_item_line_note(V, IL) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), integer(IL), nb_current('$ccl_stmt_line', L0), integer(L0), IL > L0, !, assertz('$ccl_item_line'(V, IL)).
+ccl_item_line_note(_, _).
 ccl_label_names([N|Ns]) --> ccl_p(','), !, ccl_id(N), ccl_label_names(Ns).
 ccl_label_names([]) --> [].
 %% GNU'S RANGE DESIGNATOR (1.6.80; GCC's manual, Designated Inits): `int a[10] = { [2 ... 5] = 7 };' was `syntax error: could not
@@ -4478,7 +4489,7 @@ ccl_range_item(I, Is, [I|Is]).
 ccl_init_pp --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_pp.
 ccl_init_pp --> [].
 ccl_init_item(item(Ds, V)) --> ccl_designators(Ds), { Ds \== [] }, ( ccl_p('='), !, ccl_initializer(V) ; ccl_cpp, { \+ memberchk(at(_), Ds) }, ccl_peek(p, '{'), !, ccl_initializer(V) ).   % C++20's designated initializer takes a BRACED form too, `.__width_{__get_width(__ctx)}' -- a field's alone: `[k] { return k; }' is a LAMBDA, the item below (0.206: it read as the designator `[k]' and the list failed) (libc++ 18's <format>, in the C++20 closure of <set>; 0.93)
-ccl_init_item(item([], V)) --> ccl_initializer(V0), ccl_targ_pack(V0, V).                       % { xs[Is]... }: the pack expanded
+ccl_init_item(item([], V)) --> ccl_line(IL), ccl_initializer(V0), ccl_targ_pack(V0, V), { ccl_item_line_note(V, IL) }.                       % { xs[Is]... }: the pack expanded
 ccl_designators([D|Ds]) --> ccl_designator(D), !, ccl_designators(Ds).
 ccl_designators([]) --> [].
 ccl_designator(field(N)) --> ccl_p('.'), ccl_id(N).
@@ -5185,9 +5196,33 @@ ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
 %% (cpp_expr). The imaginary mark `i' after a number stays GNU's (the lexer takes it with the number).
-ccl_udl(E0, udl(Sfx, E0)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], !, { ccl_far(L) }.
+ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], !, { ccl_far(L), ccl_udl_spelled(E0, Sfx, L, E1) }.
 ccl_udl(E0, udl(if, E0)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(kw, if, L)], !, { ccl_far(L) }.   % `3if' (0.179): <complex>'s suffix, which lexes as the keyword
 ccl_udl(E, E) --> [].
+%% ... AN INTEGER'S SPELLING THAT IS NOT ITS VALUE'S DECIMAL DIGITS (1.6.100; [lex.ext]/3): a hexadecimal, an octal, a binary one
+%% and one with digit separators keep their text, `spelled(int(N), '0x1F')', found before the suffix on the suffix's line of the
+%% file that the read reads, so that the raw operator's call has it (cpp_udl_raw/4), as clang++ hands `"0x1F"'; it was `"31"'.
+%% The tokens keep the value alone and no column, so a literal that a macro makes, which no line of the file spells, and one whose
+%% line spells its value two ways with its suffix, `0x1F_r; 31_r;', keep their decimal digits
+ccl_udl_spelled(int(N), Sfx, L, spelled(int(N), A)) :- integer(N), integer(L), nb_current('$ccl_file', F), atom(F), atom(Sfx),
+    catch(ccl_udl_line(F, L, Cs), _, fail), atom_codes(Sfx, SC), findall(Sp, ccl_udl_spelling(Cs, SC, N, Sp), Sps0), sort(Sps0, [Sp]),
+    number_codes(N, Dec), Sp \== Dec, !, atom_codes(A, Sp).
+ccl_udl_spelled(E, _, _, E).
+ccl_udl_spelling(Cs, SC, N, Sp) :- append(Pre, Rest, Cs), append(SC, After, Rest), \+ ( After = [C|_], ccl_udl_idch(C) ),
+    reverse(Pre, RP), ccl_udl_run(RP, RS, Before), \+ ( Before = [C2|_], ccl_udl_idch(C2) ), reverse(RS, Sp), Sp = [D|_], D >= 0'0, D =< 0'9,
+    catch(ccl_udl_value(Sp, N), _, fail).
+ccl_udl_line(F, L, Cs) :- read_file_to_codes(F, All), ccl_udl_nth_line(All, 1, L, Cs).
+ccl_udl_nth_line(All, K, L, Cs) :- ( append(Ln, [10|R], All) -> true ; Ln = All, R = [] ), !, ( K =:= L -> Cs = Ln ; R \== [], K1 is K + 1, ccl_udl_nth_line(R, K1, L, Cs) ).
+ccl_udl_run([C|Cs], [C|R], B) :- ( ccl_udl_idch(C) ; C =:= 39 ), !, ccl_udl_run(Cs, R, B).
+ccl_udl_run(B, [], B).
+ccl_udl_idch(C) :- ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ), !.
+ccl_udl_value(Sp0, N) :- exclude(==(39), Sp0, Sp),
+    (   Sp = [0'0, X|H], memberchk(X, [0'x, 0'X]) -> ccl_udl_digits(H, 16, 0, N)
+    ;   Sp = [0'0, X|B], memberchk(X, [0'b, 0'B]) -> ccl_udl_digits(B, 2, 0, N)
+    ;   Sp = [0'0|O], O \== [] -> ccl_udl_digits(O, 8, 0, N)
+    ;   ccl_udl_digits(Sp, 10, 0, N) ).
+ccl_udl_digits([], _, N, N) :- !.
+ccl_udl_digits([C|Cs], B, A0, N) :- ( C >= 0'0, C =< 0'9 -> V is C - 0'0 ; C >= 0'a, C =< 0'f -> V is C - 0'a + 10 ; C >= 0'A, C =< 0'F -> V is C - 0'A + 10 ), V < B, A is A0 * B + V, ccl_udl_digits(Cs, B, A, N).
 ccl_udl_base(int(_)).    ccl_udl_base(uint(_)).   ccl_udl_base(long(_)).   ccl_udl_base(ulong(_)).   ccl_udl_base(float(_)).
 ccl_udl_base(str(_)).    ccl_udl_base(wstr(_)).   ccl_udl_base(u16str(_)). ccl_udl_base(u32str(_)).  ccl_udl_base(u8str(_)).
 ccl_udl_base(chr(_)).    ccl_udl_base(wchr(_)).   ccl_udl_base(u16chr(_)). ccl_udl_base(u32chr(_)).

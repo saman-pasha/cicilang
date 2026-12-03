@@ -416,6 +416,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.97 | an integer narrower than a pointer, which was made one with no sign; loops that a goto enters, a handle's (T)-1, munmap and shmdt, C++'s integer for a pointer, which the safe part refused; an own header's include level and base file; a bit-field's braced narrowing; C's words in C++ | unknown type name '_Bool'; GNU decimal type extension not supported; expected expression -- four driver checks, five run fixtures and three refusals against clang 23 (reader 250, lowering 261) |
 | 1.6.98 | a class template's instance's specifiers, a weak alias that the file named before its pragma, a class's value for a scalar global, a reference member's c() and c{}, which built; a member of its own type through a typedef, a stack overflow; a literal operator template by its name, a syntax error; a qualified elaborated name's key and a coroutine's line in clang++'s words; a place call over a conditional, which the safe part refused | only virtual member functions can be marked 'override'; call to 'w1' is ambiguous; no viable conversion from 'P' to 'int'; field has incomplete type 'T' (aka 'S'); reference to type 'const int' requires an initializer -- eight driver checks, two run fixtures and a refusal against clang 23 (reader 251, lowering 262) |
 | 1.6.99 | checks that tell apart 17 of the 21 tests of 1.6.92 to 1.6.95; a builtin's and an offsetof's name in a C enumerator's value, which gave up, an earlier enumeration's names and a C++ enumerator through a macro's parenthesis, said at the wrong line; a while's body after a do-while, a lexical error; C++'s `int f(;` in C's words | expression is not an integer constant expression; expected ';' after expression; expected expression -- three driver checks against clang 23 (reader 251, lowering 262) |
+| 1.6.100 | a member's bound that calls a function declared with no constexpr, a namespace's class declared only and a braced item that narrows, which built; two values in a list after a type's name, a later declarator's braces, a trailing result's body and a class's body after two bases, which gave up; a raw literal's text, decimal digits; an array's item's line, a name in a __builtin_choose_expr and an explicit conversion's words | fields must have a constant size; field has incomplete type 'q::I'; expected '}'; no viable conversion from 'P' to 'int'; type 'double' cannot be narrowed to 'int' in initializer list -- four driver checks and a run fixture against clang 23 (reader 252, lowering 263) |
 
 ## M5 — the C++ mode
 
@@ -31421,3 +31422,84 @@ are in the C check now --; and the name `offsetof` and the `if`, `for` and `swit
 which no form reaches -- both removed. The twenty-one copies of 1.6.92 to 1.6.95, made again over the work copy: 14
 caught, 3 not made, 4 not caught (their reasons in the record). Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.100 — a member's bound that calls a function declared with no constexpr, a namespace's class declared only, a name in a `__builtin_choose_expr`, the braces after a type's name and of a trailing result's body, a raw literal's spelling, an array's item at its line, an explicit conversion and a braced item that narrows
+
+**1.6.100: at the user's word "Do all not done and Next", the records `A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT
+BOUND`, `WHAT THE PROBES OF 1.6.75 TO 1.6.90 FOUND WITH NO RECORD`, `THE LEXICAL STOP AND THE STOPPED READ`, `CLANG'S
+WORDS OF A FAULT` and `CLANG'S WORDS OF A STOP`: their forms and the forms beside them were built by clang 23 or clang++
+23 and by the tree, and eleven faults of the tree are mended -- three programs that clang++ refuses built, seven words
+or lines that were not clang's, a raw literal's text --, and 1.6.99's own fault. cocolog's master is 3.78.22 (8e5c335)
+still. Its chain is 1.6.101's, over a tree that holds 1.6.99 to 1.6.101.**
+
+1. C++: A MEMBER'S BOUND THAT CALLS A FUNCTION DECLARED WITH NO CONSTEXPR IS OF NO CONSTANT (`ccl_note_plain_decls/2`):
+   `int f(); struct S { int a[f()]; };` built, because a function declared only was a constexpr callee to the test. A
+   later definition cannot make such a function constexpr ([dcl.constexpr]/1), so the reader notes it as the program's
+   plain functions are noted, `'$ccl_plainfn'(decl, K)`, and the bound is clang++'s `fields must have a constant size`.
+2. C++: A NAMESPACE'S CLASS DECLARED ONLY, BESIDE A COMPLETE CLASS OF ITS BARE NAME (`cpp_ns_fwds_note/1`,
+   `cpp_ns_fwd/1`): `q::I i;` over `namespace q { struct I; }` beside `struct I { int z; };` built, because the lowering
+   keeps the tags by their bare names. Each namespace's declaration of a class with no body is noted by its qualified
+   name before the walk, a struct's, a class's and a union's, in a nested namespace too, and one that a namespace
+   defines is left out; the member is `field has incomplete type 'q::I'`. (The probe of 1.6.99's copy AQ19 found it.)
+3. A NAME IN A `__builtin_choose_expr` IN A C ENUMERATOR'S VALUE (`dr_syn_choose_around/2`, `dr_syn_open_after/2`):
+   clang says the value of no constant at the builtin's line, where the walk named the name's line.
+4. C++: TWO VALUES IN A LIST'S BRACES AFTER A TYPE'S NAME (`dr_syn_rec/3`): `V<int> v = V<int>{1 2};`, `x = T{1 2};`,
+   `g(T{1 2})`, a default member initializer's, a qualified name's and a file's were `syntax error: could not read this
+   item`, the braces an unsure list's. After an `=` or a `(`, a type's name makes its brace surely a list's, and each is
+   clang++'s `expected '}'`.
+5. C++: A TRAILING RESULT TYPE'S BODY (`dr_syn_rec/3`): `[]() -> T { int k = 1 2; ... }`, a lambda's and a function's,
+   was `could not read this item`; its brace is a body's block, `expected ';' at end of declaration`. A lambda's body
+   with no parameters, `[x] { ... }`, stays a body: its `]` ends a type's name.
+6. C++: A LATER DECLARATOR'S BRACES (`dr_syn_rec_in/5`, `dr_syn_decl_top/1`): `int a = 1, b{1 2};` at a block's, the
+   file's and a class's top was `could not read this item`; it is `expected '}'`.
+7. C++: A CLASS'S BODY AFTER TWO BASES (`dr_syn_rec/3`): the `,` of `struct X : A, B {` ended the record's pending kind,
+   so that its body's stop was `could not read this item`; the kind stays across the bases, `expected ';' at end of
+   declaration list`. (A form beside the later declarator's found it.)
+8. C++: A RAW LITERAL OPERATOR'S TEXT IS THE INTEGER'S OWN SPELLING (`ccl_udl_spelled/4`, `ccl_udl_spelling/4`,
+   `cpp_udl_raw/4`): `0x1F_r` handed `"31"` to `operator""_r(const char *)`, and `0x1F_t` the characters `'3', '1'` to a
+   template, where clang++ hands `"0x1F"`; a hexadecimal, an octal, a binary integer and one with digit separators keep
+   their text, read on the suffix's line, `udl('_r', spelled(int(31), '0x1F'))`. The tokens keep no column: a literal
+   that a macro makes and one whose line spells its value two ways with its suffix keep the decimal digits.
+9. C++: AN ARRAY'S ITEM ON A LATER LINE IS SAID AT ITS LINE (`ccl_item_line_note/2`, `cpp_item_at/2`): a class's value
+   for an `int` item, an `int` for a pointer item and a double that narrows were said at the declaration's line; the
+   reader notes a C++ item on a later line than its item's first token, and the item's checks are said there.
+10. C++: A CLASS WHOSE CONVERSIONS ARE EACH EXPLICIT OR TO A CLASS, FOR A SCALAR (`cpp_converts_implicitly/1`,
+    `cpp_conv_to_class/1`): `int g = p;` and an item `p` went on to an assignment, `assigning to 'int' from incompatible
+    type 'P'`, because the class had a conversion function; a copy-initialization takes no explicit one and none to a
+    class ([dcl.init]/17.7, [over.match.conv]/1), and each is `no viable conversion from 'P' to 'int'`.
+11. C++: A SCALAR'S BRACED ITEM THAT NARROWS (`cpp_narrow_item/2`): `int a[] = {1, {d}};` and `P p = {{d}};` over a
+    double `d` built; the braced item is asked as the plain one is, `type 'double' cannot be narrowed to 'int' in
+    initializer list`.
+12. AND 1.6.99'S OWN FAULT: its words of C++'s `int f(;` took a class's body too, where clang++ says `expected parameter
+    declarator`; the net of the driver gate's checks of 1.6.87 to 1.6.99 over this step's copy found it in a check of
+    1.6.87, and 1.6.99's commit carries the mend.
+
+THE CHECKS. Four checks of the driver gate, each form's first error against clang's or clang++'s: the member's bound and
+the namespace's class (eleven forms, four of them built); the name in a `__builtin_choose_expr` (five forms); the lists,
+the bodies and the bases (eighteen forms); the items' lines, the explicit conversions and the braced narrowing (nineteen
+forms, six of them built). The run fixture `rawspell.cpp` holds the spellings to clang++'s output. A pool of 43 C++ run
+fixtures -- the user-defined literals, the braced lists, the conversions, the constant functions -- built over the work
+copy, each to its `.expect`, and the driver gate's 79 checks of 1.6.87 to 1.6.100.
+
+THE RECORD OF NOT DONE. `A RECORD'S MEMBERS` loses the member's bound and the namespace's class, and keeps a class that
+a later namespace defines after a member of it; `WHAT THE PROBES ... FOUND` loses the array's items' lines, and `C++: A
+DYNAMIC ARRAY'S REFUSED ITEM` (1.6.74's copy TA17) is gone, its call's item at its line in clang++'s words; `THE LEXICAL
+STOP AND THE STOPPED READ` keeps a statement's `T{1 2};` and loses the rest of its lists and the
+`__builtin_choose_expr`; `CLANG'S WORDS OF A FAULT` keeps the raw literal of a macro and of a line of two spellings;
+`CLANG'S WORDS OF A STOP` narrows its unsure lists. Two forms stay as they were: C17's digit separator `1'000`, which
+the native lexer reads at every level, and a weak alias's function value by its site.
+
+THE VERSIONS. The module 1.6.100, the reader 252 (the literal's spelling, the notes of a plain declaration and of an
+item's line), the lowering 263 (the raw call over the spelling, the items' lines, the braced narrowing, the namespace's
+class, the explicit conversions).
+
+THE NETS. 1.6.101's chain over its tree wt81, which holds 1.6.99 to 1.6.101: the flow gate GREEN (828 s), the reader
+GREEN (174, 4 s), the C++ gate GREEN (2125, 2247 s), the driver GREEN (326, 738 s), the compile gate GREEN (538, 54 s),
+the library read GREEN (24, 258 s), the ccllib gate GREEN (625, 1386 s).
+
+THE BROKEN COPIES. 28 copies of the work copy, the control and 27 with one of the step's rules undone or broken, run
+against the step's four checks and its run fixture: 27 caught, and the control missing nothing; AV19, which takes a
+line's first spelling where its spellings of one value differ, is told apart by no form whose output is clang++'s --
+both texts are not clang++'s there. The first run left three more: AV4 and AV13, whose forms now stand in the checks,
+and the assignments' line of an array's run-time items, which no form reached and which is removed. Over the work tree
+after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

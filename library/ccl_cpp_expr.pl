@@ -39,6 +39,7 @@ cpp_expr(Ctx, '$narrow_checked'(T, X), X1) :- !, cpp_expr(Ctx, X, X1), cpp_narro
 %% over its text, `operator""_r("42")', and else the NUMERIC LITERAL OPERATOR TEMPLATE's over its characters, `operator""_t<'1',
 %% '2', '3'>()' (cpp_udl_raw/3): each was `not lowered yet' or `no matching function'. An integer's text is its value's decimal
 %% digits, which a hexadecimal, an octal or a binary literal's spelling is not.
+cpp_expr(Ctx, udl(Sfx, spelled(Lit, A)), E) :- !, ( atom_codes(A, Cs), cpp_udl_raw(Sfx, Lit, Cs, G) -> cpp_expr(Ctx, G, E) ; cpp_expr(Ctx, udl(Sfx, Lit), E) ).   % an integer's own spelling, `0x1F_r' (1.6.100, ccl_udl_spelled/4)
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- memberchk(Sfx, [i, if, il]), \+ cpp_cplxlit_visible(Sfx), !, cpp_udl_imag(Sfx, Lit, G), cpp_expr(Ctx, G, E).   % `3i', `2.0i': GNU's imaginary literal where no literal operator of <complex> is visible (0.179, cpp_cplxlit_visible/1)
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- cpp_udl_raw(Sfx, Lit, G), !, cpp_expr(Ctx, G, E).
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), cpp_udl_check(Sfx, Lit), cpp_expr(Ctx, call(id(Name), As), E).
@@ -612,7 +613,8 @@ cpp_udl_kind(chr, chr).
 %% ... the suffix's operators, the program's and the headers' (`op.literal_<suffix>.<arity>' under any namespace's key)
 cpp_udl_fn(Sfx, Ps) :- atomic_list_concat(['op.literal_', Sfx, '.'], W), catch('$cpp_fn'(N, _, Ps, _, _), _, fail), atom(N), sub_atom(N, B, _, _, W), ( B == 0 -> true ; B1 is B - 1, sub_atom(N, B1, 1, _, '.') ).
 %% ... a numeric literal of no cooked operator: the raw one's call over its text, or the template's over its characters
-cpp_udl_raw(Sfx, Lit, G) :- functor(Lit, F, 1), cpp_udl_kind(F, K), memberchk(K, [int, float]), \+ ( cpp_udl_fn(Sfx, Ps), cpp_udl_param(Ps, K) ), cpp_udl_text(Lit, Cs),
+cpp_udl_raw(Sfx, Lit, G) :- cpp_udl_text(Lit, Cs), cpp_udl_raw(Sfx, Lit, Cs, G).
+cpp_udl_raw(Sfx, Lit, Cs, G) :- functor(Lit, F, 1), cpp_udl_kind(F, K), memberchk(K, [int, float]), \+ ( cpp_udl_fn(Sfx, Ps), cpp_udl_param(Ps, K) ),
     (   cpp_udl_fn(Sfx, Ps1), cpp_udl_param(Ps1, raw) -> cpp_free_operator(literal(Sfx), [_], Name), G = call(id(Name), [str(Cs)])
     ;   cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail) -> findall(chr(C), member(C, Cs), Ts), G = call(tmpl(TN, Ts), []) ), !.   % the template keyed as a free operator of no parameter (cpp_template_name/2)
 cpp_udl_param([P], K) :- ( P = param(PT, _) ; P = param(PT, _, _) ), catch(ccl_resolve_type(PT, RT), _, fail),
@@ -1882,6 +1884,15 @@ cpp_enum_type(base(_, S), E) :- member(X, S), compound(X), X = enum(E, _), !.
 cpp_converts_out(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, operator(conv(_)), _, _, _) ; M = template(_, _, method(_, _, _, operator(conv(_)), _, _, _)) ), !.
 cpp_converts_out(C) :- cpp_base_scope(C, B), cpp_converts_out(B), !.
 cpp_converts_out(C) :- cpp_generic_closure(C), !.   % A CAPTURELESS GENERIC LAMBDA'S CLOSURE converts to a pointer to function by its conversion template (1.6.31; [expr.prim.lambda.closure]/9, cpp_generic_closure/1): `apply([](auto v) { return v * 3; }, 5)' of `int apply(int (*)(int), int)' was 1.6.28's misfit, `no matching function for call to 'apply'' (`genericfp.cpp', found by 1.6.28's nets)
+%% ... A CONVERSION THAT IS NOT `explicit' AND TO NO CLASS (1.6.100; [dcl.init]/17.7, [class.conv.fct]/2, [over.match.conv]/1): a
+%% copy-initialization of a scalar takes no explicit one and no class's, so a class whose conversions are each explicit or to a
+%% class is `no viable conversion from 'P' to 'int'' for a scalar global or item (cpp_dyn_init_fits/2), where its item's words were
+%% an assignment's, `assigning to 'int' from incompatible type 'P''
+cpp_converts_implicitly(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, Q, _, operator(conv(CT)), _, _, _) ; M = template(_, _, method(_, Q, _, operator(conv(CT)), _, _, _)) ),
+    \+ ( is_list(Q), memberchk(explicit, Q) ), \+ cpp_conv_to_class(CT), !.
+cpp_converts_implicitly(C) :- cpp_base_scope(C, B), cpp_converts_implicitly(B), !.
+cpp_converts_implicitly(C) :- cpp_generic_closure(C), !.
+cpp_conv_to_class(CT) :- ( compound(CT), ( CT = ref(_, X) ; CT = rref(_, X) ) -> true ; X = CT ), catch(cpp_record_type(X), _, fail).
 %% A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION OF ANOTHER COUNT OF ARGUMENTS THAN ITS TYPE'S (0.302; [expr.call]/7) is
 %% refused in the program's code in clang++'s words, which are C's (ir_arg_count/4): `g(1)' of `int (*g)(int, int)' passed
 %% nothing for the second, and a struct's pointer member called with one too many passed it on

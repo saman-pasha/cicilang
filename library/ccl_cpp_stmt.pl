@@ -1308,7 +1308,7 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
-cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, forall(member(item(_, V), Items), ( cpp_elem_int_ptr(ET, V), cpp_narrow_item(ET, V) )), findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2)
+cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, forall(member(item(_, V), Items), cpp_item_at(V, ( cpp_elem_int_ptr(ET, V), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
     ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !,
     ( member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
@@ -1335,6 +1335,7 @@ cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_ty
 %% floating type's range --; and `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list'
 %% otherwise. A floating constant is one of literals and operators alone. The program's C++ alone (cpp_cxx_strict/0)
 cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, _)]), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, X) ; true ).
+cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_check(T, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
 cpp_narrow_item(T, V) :- ( V \= init(_), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, V) ; true ).
 cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_narrow_words(T, X, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
 cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT), _, fail), \+ cpp_class_of_type(T, _), \+ cpp_enum_type(RT, _), ( ccl_is_arith(RT) ; cpp_bool_res(RT) ),

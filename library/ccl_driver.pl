@@ -752,7 +752,7 @@ dr_syn_walk([V, tok(id, _, _)|_], s(tok(kw, W, _), _, _), [p(grp), e(_)|_], _, _
 dr_syn_walk([tok(p, '}', L), T|_], _, [i(Hi)|St1], _, _, L, Ps) :- dr_syn_begin(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), dr_syn_list_end_words(St1, Hi, Ps), !.   % a list's `}' before a value, `(struct P){1, 2} 3;' (1.6.94)
 dr_syn_walk([tok(p, ')', _), tok(kw, Q, L), T|_], _, [p(_), r(_)|_], H, _, L, ['expected '';'' at end of declaration list']) :- ccl_lang(cpp), H \== [], memberchk(Q, [const, volatile]), dr_syn_fn_value(T), \+ dr_syn_decl_word(T), !.   % a member function's qualifier before a value, `int f() const 1;' (1.6.93)
 dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
-dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec(T, P, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
+dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec_in(T, P, St, H, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
 dr_syn_side_at(_, V, T, [tok(kw, case, _)|_], _, L, ['expected '':'' after ''case''']) :- \+ ( T = tok(p, P, _), memberchk(P, [':', '...']) ), ( dr_syn_begin(T) ; T = tok(kw, _, _) ; T = tok(p, '}', _) ), V = tok(_, _, L), !.
 dr_syn_side_at(St, V, T, H, K, L, Ps) :- dr_syn_side(St, V, T, H, K, L, Ps).
@@ -837,7 +837,7 @@ dr_syn_bound_after(tok(kw, W, _)) :- memberchk(W, [int, char, short, long, float
 %% `)' in an expression (a compound literal), and in C++ after a `[' bound's `]', a call's `(' or `,', a `return', a name
 %% that no function's head ends with or a `>', a list; any other a block (a C++ list taken for a block makes a stop that
 %% clang++ makes not, a block taken for a list loses one)
-dr_syn_brace_kind(s(_, _, R), _, _, B) :- R \== none, !, B = R.
+dr_syn_brace_kind(s(_, _, R), _, _, B) :- R \== none, R \== ty0, !, ( R == rt -> B = b ; B = R ).   % a trailing result type's brace is a body's (1.6.100)
 dr_syn_brace_kind(_, _, H, n) :- ccl_lang(cpp), dr_syn_ns_head(H), !.   % a namespace's and a linkage block's braces (1.6.93)
 dr_syn_brace_kind(s(tok(p, '=', _), _, _), _, _, i) :- !.
 dr_syn_brace_kind(s(tok(p, P, _), _, _), [i(_)|_], _, i) :- memberchk(P, [',', '{']), !.
@@ -868,8 +868,26 @@ dr_syn_ns_head([tok(_, extern, _), tok(str, _, _)]).
 dr_syn_rec(tok(kw, W, _), s(_, _, e), e) :- memberchk(W, [class, struct]), !.   % `enum class'
 dr_syn_rec(tok(kw, W, _), _, r) :- memberchk(W, [struct, union, class]), !.
 dr_syn_rec(tok(kw, enum, _), _, e) :- !.
+%% ... A C++ TYPE'S NAME AFTER AN `=' OR A `(' (1.6.100): `ty0' after the word, `i' while a type's name follows -- names, `::', a
+%% template's `<', `>' and `,', a basic type's words --, so that its brace is surely a list's, `= V<int>{', `x = T{', `f(T{'; any
+%% other token ends it, a lambda's `]' and `->' and a parameter list's `)'. `V<int> v = V<int>{1 2};' and `x = T{1 2};' were
+%% `syntax error: could not read this item', where clang++ says `expected '}''
+dr_syn_rec(tok(p, P, _), _, ty0) :- memberchk(P, ['=', '(']), ccl_lang(cpp), !.
+dr_syn_rec(tok(p, '->', _), _, rt) :- ccl_lang(cpp), !.   % ... and `rt' after a trailing result type's `->', whose brace is a body's, `-> T {'
+dr_syn_rec(tok(id, _, _), s(_, _, R0), R) :- memberchk(R0, [ty0, i, rt]), !, ( R0 == rt -> R = rt ; R = i ).
+dr_syn_rec(tok(p, P, _), s(_, _, R0), R0) :- memberchk(R0, [i, rt]), memberchk(P, ['::', '<', '>', '>>', ',', '*', '&', '&&']), !.
+dr_syn_rec(tok(kw, W, _), s(_, _, R0), R0) :- memberchk(R0, [ty0, i, rt]), memberchk(W, [int, char, long, short, unsigned, signed, float, double, bool, const, void, auto]), !.
+dr_syn_rec(_, s(_, _, R0), none) :- memberchk(R0, [ty0, i, rt]), !.
+dr_syn_rec(tok(p, ',', _), s(_, _, r), r) :- !.   % a record's bases, `struct X : A, B {' (1.6.100): its body was no record's to the walk
 dr_syn_rec(tok(p, P, _), _, none) :- memberchk(P, ['(', ')', ';', '=', ',', '{', '}', '>', '>>']), !.
 dr_syn_rec(_, s(_, _, R), R).
+%% ... AND A C++ DECLARATION'S LATER DECLARATOR (1.6.100): its `,' at a block's, the file's or a class's top, in a declaration that a
+%% type begins and no record's head, is `ty0' as an `=' is, so that `int a = 1, b{1 2};' has its list's words, `expected '}''
+dr_syn_rec_in(tok(p, ',', _), s(_, _, R0), St, H, ty0) :- ccl_lang(cpp), \+ memberchk(R0, [r, e]), dr_syn_decl_top(St), dr_syn_decl_head(H), !.
+dr_syn_rec_in(T, P, _, _, R) :- dr_syn_rec(T, P, R).
+dr_syn_decl_top([]) :- !.
+dr_syn_decl_top([b|_]) :- !.
+dr_syn_decl_top([r(_)|_]).
 %% ... the statement's first two tokens: none after a `;', a `{' or a block's `}', nor after the `)' of a condition or a
 %% for's head; a list's, a record's or an enumeration's `}' gives back its declaration's head
 dr_syn_head(tok(p, '}', _), _, St, _, H1) :- !, ( member(B, St), dr_syn_brace(B) -> ( atom(B) -> H1 = [] ; arg(1, B, H1) ) ; H1 = [] ).
@@ -1012,8 +1030,13 @@ dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], _, So, L) :- !, dr_syn_enu
 dr_syn_enumerators([tok(id, E, _), tok(p, ',', _)|R], Nx0, So, L) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enumerators(R, Nx, [E-Nx0|So], L).
 dr_syn_enum_value([tok(p, P, _)|R], 0, Cur, V, [tok(p, P, _)|R]) :- memberchk(P, [',', '}']), !, reverse(Cur, V).
 dr_syn_enum_value([T|Ts], D0, Cur, V, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_enum_value(Ts, D, [T|Cur], V, R).
-dr_syn_nonconst_line(V, So, L) :- member(tok(id, W, L0), V), \+ memberchk(W-_, So), \+ dr_file_enumerator(W), \+ sub_atom(W, 0, _, _, '__builtin'), !, L = L0.
+dr_syn_nonconst_line(V, So, L) :- append(Pre, [tok(id, W, L0)|_], V), \+ memberchk(W-_, So), \+ dr_file_enumerator(W), \+ sub_atom(W, 0, _, _, '__builtin'), !,
+    ( dr_syn_choose_around(Pre, Lc) -> L = Lc ; L = L0 ).   % a name inside a __builtin_choose_expr, said at the builtin's line, as clang says it (1.6.100)
 dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
+%% ... the builtin whose group the tokens before the name leave open
+dr_syn_choose_around(Pre, Lc) :- append(_, [tok(id, '__builtin_choose_expr', Lc), tok(p, '(', _)|After], Pre), dr_syn_open_after(After, 1), !.
+dr_syn_open_after([], _).
+dr_syn_open_after([T|Ts], D0) :- dr_syn_depth(T, D0, D), D > 0, dr_syn_open_after(Ts, D).
 %% ... AND AN EARLIER ENUMERATION'S NAME IS NONE OF THEM (1.6.99): the reader's table is empty where the walk runs -- the test of it was
 %% dead, and `A = Q + g' over an earlier `enum F { Q = 1 };' was said at Q's line, where clang names g's --, so the file's tokens are
 %% read again and every enumeration's names taken (dr_enum_names/2), noted before the walk ('$dr_enum_names')
