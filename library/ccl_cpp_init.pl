@@ -84,7 +84,9 @@ cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the cl
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
-    S0 = expr(0, new_at([addr(id(N))], new(TN, As))), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
+    (   I0 \= ctor(_), I0 \= init(_), I0 \== none, nb_getval('$cpp_in_lib', no), catch(cpp_member_conv_fits(copy, TN, C, I0), _, fail)   % a COPY-initialization by the
+    ->  S0 = expr(0, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
+    ;   S0 = expr(0, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
 %% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.114 the versions are: the module 1.6.114 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 262 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 277 (`ccl_lowering_version/1`,
+At 1.6.115 the versions are: the module 1.6.115 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 263 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 278 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -717,7 +717,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             chkbuiltins.c, clang's _chk builtins built and run, a child's overflow stopped by the
                             library (1.6.112); designelide.c, globals' lists elided into their elements' and members'
                             braces before a designator (1.6.113); condmixed.c, conditionals of a pointer and an integer,
-                            the pointer, and of two incompatible pointers (1.6.114)
+                            the pointer, and of two incompatible pointers (1.6.114); initoverrides.c, initializers that
+                            override earlier ones, their side effects not evaluated, and positional items after a
+                            designator of two steps (1.6.115)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;

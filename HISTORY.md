@@ -431,6 +431,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.112 | the conversion warnings of a full expression in clang's order, a const object in the fortify check, a value thrown away by clang's rule, a comparison in parentheses, a for's step, clang's _chk builtins, _Generic's constraints and its qualified associations | a fault of the run time and a builtin that was refused mended, six faults of 1.6.104 to 1.6.108 that its driver gate found mended in their steps -- seventeen driver checks and two fixtures against clang 23 (reader 261, lowering 275) |
 | 1.6.113 | C++'s conversions of an initialization -- a new-expression's arguments, a global through a conversion function and from a cast to its own class, two user conversions refused, a value's conversion function --, a C global's list elided before its designator, a statement expression's value and a const or pure function's call thrown away | two faults of the run time and seven old refusals mended -- eleven driver checks and two fixtures against clang 23 (reader 262, lowering 276) |
 | 1.6.114 | a comparison in parentheses after a head, a label and a case; C++'s two user conversions at every site, a member by its value's conversion function, a conditional's arms of two types converted or refused; C's conditional of a pointer and an integer, of two incompatible pointers and of a record | four faults of the run time and six old refusals mended -- fifteen driver checks and three fixtures against clang 23 (reader 262, lowering 277) |
+| 1.6.115 | values thrown away that a macro's body writes and a macro's argument's note; sizeof's conditionals; _Generic's qualified association; C's initializers that override earlier ones, their side effects, a positional item after a deep designator, a GNU range with side effects; C++'s members and globals by a conversion function, __builtin_expect thrown away, a conditional bound to a reference; a string plus an integer in a macro | four faults of the run time and two old refusals mended -- fifteen driver checks and one fixture against clang 23 (reader 263, lowering 278) |
 
 ## M5 — the C++ mode
 
@@ -33065,3 +33066,114 @@ converted with and without its own temporaries (CF19) and a conversion function 
 forms found a conditional of two class prvalues bound to a reference parameter that destroyed none of its temporaries,
 which 1.6.115 mends; and the control missing nothing. Over the work tree after the port: the toolchain check strict
 GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.115 — values thrown away that a macro's body writes and a macro's argument's note; sizeof's conditionals; _Generic's qualified association; C's initializers that override earlier ones, their side effects, a positional item after a deep designator, a GNU range with side effects; C++'s members and globals by a conversion function, __builtin_expect thrown away, a conditional bound to a reference; a string plus an integer in a macro
+
+**1.6.115: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY,
+WHAT 1.6.114 LEAVES` and `C++: TWO USER CONVERSIONS, WHAT 1.6.114 LEAVES`, probed against clang 23's rules, and what the
+probes and the forms of 1.6.114's broken copies found beside them: seventeen faults are mended -- four of them of the
+run time and two old refusals of programs that clang takes -- and the two records lose seven items. Its checks tell
+apart five of the seven broken copies of 1.6.114 that no check caught. cocolog's master is 3.78.22 (8e5c335) still.
+Committed at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks,
+which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits,
+and the next commit carries its numbers.**
+
+1. C: A VALUE THROWN AWAY THAT A MACRO'S BODY WRITES SAYS NOTHING (the lowering's `ir_paren_pair_at/3` and
+   `ir_unused_tok/2`, the driver's `dr_macro_body_word/3` and `dr_line_own/2`; clang's DiagnoseUnusedExprResult,
+   `isMacroBodyExpansion`): each word names the token where clang's expression stands, and the driver says it only where
+   the file's line holds that token. `CMPB;` over `#define CMPB (x == 2)`, `VAL;` over `#define VAL x + 1` and `int y =
+   C2;` over `#define C2 (x, 3)` said their words.
+2. C: A FUNCTION-LIKE MACRO WHOSE BODY PUTS ITS ARGUMENT IN PARENTHESES (`dr_paren_cmp/3`): `CHECK(x == 1);` over
+   `#define CHECK(e) (e)` is a comparison in parentheses, `expression result unused`, as clang says; it took the
+   comparison's words.
+3. C: A MACRO'S ARGUMENT'S NOTE (`dr_macro_arg_note/4`, `dr_define_line/4`, `dr_mnote_say/0`; clang's
+   DiagnosticRenderer): a value thrown away that a function-like macro's argument writes, where clang's expression gives
+   one range -- a name, a literal, a unary operator, a comparison -- is followed by `note: expanded from macro 'P2'` at
+   the #define's line where the body uses the parameter, a continued #define's line by its newlines, after the warning
+   and after each of its notes.
+4. C: A COMMA'S VALUE THROWN AWAY IS ASKED BY THE COMMA ITSELF, which a macro's body may write while the file's `,`
+   separates the macro's arguments (`ir_unused_tok/2`); a value in parentheses brings no macro note, its operator's two
+   ranges.
+5. C++: AN ARRAY'S ELEMENT AND AN AGGREGATE'S MEMBER THAT ONLY THE VALUE'S CONVERSION FUNCTION MAKES
+   (`cpp_member_from/4`; [dcl.init]/17.6.2): `Plain a[] = {Both{1}};` and `A b = {Both{2}, 3};` over `Plain(int)`,
+   `Both::operator int()` and `Both::operator Plain()` take the conversion in place; each was refused, `no conversion
+   from 'Both' to 'int'` -- an old refusal, the record's item.
+6. C++: A GLOBAL COPY-INITIALIZED BY IT (`cpp_dynamic_init/4`): `Plain g = Both{8};` is the conversion's result; it was
+   the same refusal -- an old refusal.
+7. C++: `__builtin_expect(x, 1);` THROWN AWAY (`cpp_stmt_/3`) keeps its call, which the desugaring folded to its first
+   argument, so that the lowering says clang++'s `ignoring return value of function declared with const attribute`, as
+   of the bit counts and `__builtin_abs`; it said `expression result unused`.
+8. C: SIZEOF'S CONDITIONALS (`ir_unevaluated_conds/1`, `ir_sub_cond/2`): `sizeof(argc > 5 ? p : 7)` and `sizeof(argc > 5
+   ? (float *)p : p)` say clang's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch`; no walk of the lowering
+   reached them.
+9. C: _GENERIC'S ASSOCIATION OF A TYPE QUALIFIED AT ITS TOP (the driver's `dr_generic_warns/2`, `dr_generic_qual/3`,
+   `dr_top_qual/1`): `_Generic(ci, const int: 1, int: 2)` says clang's `due to lvalue conversion of the controlling
+   expression, association of type 'const int' will never be selected because it is qualified
+   [-Wunreachable-code-generic-assoc]` at the association's line, the associations read from the file's tokens, as the
+   read's pick keeps no word.
+10. C: AN ITEM THAT OVERRIDES AN EARLIER ONE OF THE SAME SUBOBJECT (`ir_io_check/4`, `ir_io_items/11`, `ir_io_put/10`;
+    C17 6.7.9/19, clang's `diagnoseInitOverride`): a member, an element, an item into a braced list, a braced list over
+    items, a union's other member and a GNU range's element, overridden, are clang's `initializer overrides prior
+    initialization of this subobject [-Winitializer-overrides]` with `note: previous initialization is here`, and an
+    item into a whole value `initializer partially overrides` each time it enters it; locals, static locals, globals and
+    compound literals, each item at its own line from the file's tokens (`dr_io_lines/5`). None was said.
+11. C: AN OVERRIDDEN ITEM'S SIDE EFFECTS ARE NOT EVALUATED (`ir_io_blank/5`): `{ [0] = f(), [0] = 2 }` and a union's
+    member over `f()` called f, where clang's `previous initialization with side effects is here (side effects will not
+    occur at run time)` says it does not -- a fault of the run time.
+12. C: A POSITIONAL ITEM AFTER A DESIGNATOR OF TWO STEPS (`ir_io_deep/3`; C17 6.7.9/17): `{ .x.a = 1, 2, 3 }` put 2 in c
+    and said 3 an excess element, where C puts 2 in x.b and 3 in c, a local's and a global's alike -- a fault of the run
+    time.
+13. C: A GNU RANGE WHOSE VALUE HAS SIDE EFFECTS (`ccl_range_effects/1`, reader 263; `ir_io_ranges/3`,
+    `ir_cg_fail_now/0`): `{ [0 ... 2] = f() }` called f once an element; it is clang's code generation error `cannot
+    compile this GNU array range designator extension yet`, said after the function's other words, and `-fsyntax-only`
+    takes it -- a fault of the run time.
+14. C: A COMPOUND LITERAL'S ITEMS THAT OVERRIDE EARLIER ONES have 10's words and 11's rule; none were said.
+15. C: THE OVERRIDE WORDS OF AN ITEM THAT AN OBJECT-LIKE MACRO WRITES (`dr_io_item/3`, `dr_io_mnote/3`,
+    `dr_obj_define_line/3`): `{ SETA, .a = 4 }` over `#define SETA .a = 1`, `{ 1, TWO, [1] = 9 }` over `#define TWO 2,
+    3` and `[1] = VAL` have their lines through the macro's body and clang's `note: expanded from macro 'SETA'` at the
+    #define's line.
+16. C: A STRING PLUS AN INTEGER IN A MACRO (`dr_str_plus_note/3`, `dr_define_plus_line/3`): its `+` in a macro's body or
+    in a function-like macro's argument has clang's `note: expanded from macro 'S'` after the warning and after its
+    note; the record said clang gives no warning there, which the probe found wrong.
+17. C++: A CONDITIONAL OF TWO CLASS PRVALUES BOUND TO A REFERENCE PARAMETER (`cpp_copies_/3` over `cpp_byval_arm/3`):
+    `use(b ? mk(2) : mk(3))` over `void use(const Noisy &)`, and two arms that a conversion function makes, destroyed
+    none of their temporaries; each arm's is flagged now, as a by-value argument's -- a fault of the run time, found by
+    the forms of 1.6.114's copies CF19 and CF21.
+
+THE FORMS OF 1.6.114'S UNCAUGHT COPIES. Of the eight that no check caught, CF0 is the copy with no edit. Forms tell
+apart CF5 (a class argument through two user conversions beside an ellipsis), CF18 (a conditional's class arm beside an
+int, overloaded and deduced), CF25 (NULL beside a pointer, overloaded and deduced), CF26 (sizeof of a conditional of an
+integer and a pointer) and CF35 (a derived class beside a conversion function to another class); each copy, made over
+the work, gives another output. CF19 and CF21 -- a conditional's arm converted with and without its own temporaries, and
+a conversion function over a conditional's arms -- give the same output in each form tried; their forms found 17.
+
+MENDED BEFORE THE CHAIN. Its flow gate's run over the tree had not ended at the commit; the next commit carries it. An
+edit of the step put a comment in the middle of a line of the lowering's clause of a compound literal, so that the rest
+of the clause was commented out and the clause failed on every call -- CLAUDE.md's rule, a comment ends the line; `sh
+test/why.sh` named `ir_expr_/4`'s last clause, and the edit was mended before the judge ran.
+
+THE CHECKS. Fifteen checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's:
+the values thrown away that a macro's body writes and the comma's and comparison's notes of a macro's argument (two),
+statement expressions in a macro (one), a string plus an integer in a macro (one), sizeof's conditionals and _Generic's
+qualified association (one), the override words (one) and their run with the side effects (one), a positional item after
+a deep designator (one), a GNU range with side effects with and without `-fsyntax-only` and the macros' notes (two), a
+member and a global by a conversion function (one), C++'s const builtins thrown away (one), a conditional bound to a
+reference (one), and the forms of 1.6.114's five copies (two). One fixture: `initoverrides.c`, held to clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.115 LEAVES` loses the macro body's
+words and the argument's note, C++'s `__builtin_expect`, the override words, sizeof's conditionals, _Generic's
+association and the false claim of a string plus an integer in a macro, and names what the probes found and leave:
+`-Wconditional-type-mismatch` of a conditional in a `_Generic`'s controlling expression, which the read's pick keeps
+not; the override words of an item that a function-like macro or a macro in a macro writes, said at the declaration's
+line with no note, and none of an item that brace elision places. `C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES` loses
+the element and the aggregate's member.
+
+THE VERSIONS. The module 1.6.115. The reader 263 (C's GNU range with side effects one item); the lowering 278 (the
+values' tokens and the macro body's words, sizeof's conditionals, C++'s `__builtin_expect`, the members and globals by a
+conversion function, the override words and their side effects, the deep designator's places, the range's refusal after
+the function's words, the compound literal's overrides, a conditional bound to a reference).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. Its broken copies had not run at the commit; the next commit carries them. Over the work tree after
+the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
