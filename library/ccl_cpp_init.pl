@@ -378,9 +378,17 @@ cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0
 cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> ccl_declare(Name, fn(Ret, Ps1, V)) ; true ).
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1), cpp_vars(Ctx, Vs, Ws).   % a reason the C passes never see (0.257)
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_init_int_ptr(N, T1, I10) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10c), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_init_int_ptr(N, T1, I10s) ) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_init_convs(T1, I10, I11), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
+%% ... a global's one item in parentheses or braces, of a scalar type, is the value that the rule asks (1.6.106): `U g(7);' and
+%% `U g{7};' reached the lowering's `not lowered yet: global_init(ctor([int(7)]))'
+cpp_scalar_item(I, T, X) :- ( I = ctor([X0]) ; I = init([item([], X0)]) ), catch(cpp_braced_scalar_type(T), _, fail), !, X = X0.
+cpp_scalar_item(I, _, I).
+%% ... and a global of a scalar type given its item in parentheses holds the item (1.6.106): `U g(two);' of an enumeration, which
+%% the reader cannot tell from a function's declaration by its type's name, was `not lowered yet: global_init(ctor([id(two)]))'
+cpp_scalar_ctor(ctor([X]), T, X) :- catch(cpp_braced_scalar_type(T), _, fail), !.
+cpp_scalar_ctor(I, _, I).
 %% AN OVERLOAD SET NAMED BY A NAMESPACE-SCOPE OBJECT'S INITIALIZER IS CHOSEN BY THE OBJECT'S TYPE ([over.over]; 0.181), as
 %% a local's is (cpp_conv_to/3): `int (*pm)(int) = m;' beside a defined `int m(long)' was refused, `global_init(id(m))',
 %% and beside a DECLARED one (cpp_fn_overloaded/1's third clause) it named the declaration
@@ -608,7 +616,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
 %% The destructor called is the one the class's own destructor calls for that sub-object (cpp_dtor_body/4); a virtual base the
 %% complete object built alike (cpp_vb_cleanup/4), and a delegating constructor's completed object by the class's destructor.
 cpp_member_inits_cl([], _, _, _, Body, Body).
-cpp_member_inits_cl([M|Ds], Inits, Defaults, L, Pre, Body) :- cpp_dmi_at(M, Inits, Defaults, cpp_member_inits([M], Inits, Defaults, L, Pre, Pre1)), cpp_member_cleanup(M, L, Pre1, Pre2),
+cpp_member_inits_cl([M|Ds], Inits, Defaults, L, Pre, Body) :- cpp_dmi_line_of(M, Inits, Defaults, L, LM), cpp_dmi_at(M, Inits, Defaults, cpp_member_inits([M], Inits, Defaults, LM, Pre, Pre1)), cpp_member_cleanup(M, L, Pre1, Pre2),
     cpp_member_inits_cl(Ds, Inits, Defaults, L, Pre2, Body).
 %% A MEMBER THAT ITS DEFAULT MEMBER INITIALIZER INITIALIZES IS INITIALIZED AT THE INITIALIZER'S LINE (1.6.65; the reader's
 %% `dmi_line(N, L)', '$cpp_dmi_line'/3): `X x{};' over `X() = delete' is clang++'s `call to deleted constructor of 'X'' at
@@ -617,6 +625,11 @@ cpp_dmi_at(member(_, N, _), Inits, Defaults, G) :- atom(N), \+ memberchk(init(N,
     catch('$cpp_dmi_line'(C, N, ML), _, fail), !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', ML),
     ( catch(G, E, ( nb_setval('$cpp_line', L0), throw(E) )) -> nb_setval('$cpp_line', L0) ; nb_setval('$cpp_line', L0), fail ).
 cpp_dmi_at(_, _, _, G) :- call(G).
+%% ... and its store's statement stands at that line (1.6.106): a bit-field's truncation that the initializer makes is clang++'s
+%% warning at the member's line, where it stood at the class's or the constructor's
+cpp_dmi_line_of(member(_, N, _), Inits, Defaults, _, ML) :- atom(N), \+ memberchk(init(N, _), Inits), memberchk(N-_, Defaults), nb_current('$cpp_class_ctx', C), atom(C),
+    catch('$cpp_dmi_line'(C, N, ML0), _, fail), integer(ML0), ML0 > 0, !, ML = ML0.
+cpp_dmi_line_of(_, _, _, L, L).
 cpp_member_cleanup(member(MT, N, _), L, [eh_cleanup(L, block(Ss))|Rest], Rest) :- atom(N), N \== '$vptr', cpp_member_dtor(MT, arrow(this, N), L, Ss), Ss \== [], !.
 cpp_member_cleanup(_, _, Rest, Rest).
 cpp_first_base_cleanup(L, C, B, [eh_cleanup(L, block([expr(L, call(id(BName), BArgs))]))]) :- \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), cpp_dtor(B, BName0), cpp_nv_dtor(C, B, BName0, BName), BName \== '$no_dtor', !,   % a virtual first base too where this constructor built it, a complete object's (0.201)

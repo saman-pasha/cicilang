@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
+ccl_reader_version(257).   % 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
+%% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
 %% ccl_reader_version(253).   % 253 (1.6.101): the program's own header's prescan and the read of its tokens in its run's depth, so a header that it includes counts its __INCLUDE_LEVEL__ from it (ccl_pp_own_parse/3), which a kept read holds; a weak alias's name in parentheses before a call asked once, as a call's (ccl_use_value/4)

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.105 the versions are: the module 1.6.105 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 256 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 268 (`ccl_lowering_version/1`,
+At 1.6.106 the versions are: the module 1.6.106 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 257 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 269 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -705,7 +705,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             packheaders2.h, packheaders3.h and packheaders4.h, #pragma pack's cap across the program's
                             own headers, and excessinits.c, an initializer's excess items, clang's warnings in C
                             (1.6.104); warnkept.c, the values of programs that clang builds with its default warnings
-                            (1.6.105)
+                            (1.6.105); enumtypes.c, enums with no written type, an unsigned int where no value is
+                            negative, and bitpromote.c, bit-fields promoted by their width (1.6.106)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1126,7 +1127,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             over globals of three priorities and none (1.6.103); packheaderscpp.cpp over
                             ../../c/run/packheaders1.h and packheaders3.h, the pack caps across the program's own
                             headers in C++, and unavailkept.cpp, the calls and addresses that the rules of an
-                            unavailable member keep (1.6.104)
+                            unavailable member keep (1.6.104); enumkept.cpp, what the rule of an integer for an
+                            enumeration keeps, an enum's values and a pseudo-destructor's call, and bitpromotecpp.cpp,
+                            bit-fields promoted by their width in C++ (1.6.106)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

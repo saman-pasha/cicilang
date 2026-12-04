@@ -268,7 +268,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
 %% walk): `non-void function does not return a value [-Wreturn-type]' where no path returns, `... in all control paths' where
 %% one does -- `main' none, its end returning 0 -- said at the body's closing brace, which the driver finds from the function's
 %% line in its file (dr_close_line/3); it built with no word
-ck_return_type_warn(Name, Ret, L) :- ccl_lang(c), Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
+ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
     ( nb_current('$ck_live_return', yes) -> K = some ; K = none ),
     ( nb_current('$ck_return_warns', Ws) -> true ; Ws = [] ), nb_setval('$ck_return_warns', [Name-w(return_type(K, Name, L), none, L)|Ws]).   % said at the function's end of the lowering's words (ir_warn_order/2)
 ck_return_type_warn(_, _, _).
@@ -278,7 +278,7 @@ ck_return_type_warn(_, _, _).
 %% for clang --, an `if' whose two branches end so, a loop that never ends, a block one of whose statements ends so, a switch
 %% with a `default' and no break out of it whose last statement ends so), and no label is in the body.
 %% `static int first(int x) { ... die(9); }' built with no word
-ck_return_type_inferred(Name, Ret, L, B) :- ccl_lang(c), nb_current('$ck_noreturn_fns', [_|_]), \+ ( ck_sub_term(T, B), compound(T), T = label(_, _, _) ), catch(ck_cl_ends(B), _, fail),
+ck_return_type_inferred(Name, Ret, L, B) :- nb_current('$ck_noreturn_fns', [_|_]), \+ ( ck_sub_term(T, B), compound(T), T = label(_, _, _) ), catch(ck_cl_ends(B), _, fail),
     nb_getval('$ck_noreturn_fns', Fs), nb_setval('$ck_noreturn_fns', []), ( catch(ck_cl_ends(B), _, fail) -> E = yes ; E = no ), nb_setval('$ck_noreturn_fns', Fs), E == no, !,
     ck_return_type_warn(Name, Ret, L).
 ck_return_type_inferred(_, _, _, _).

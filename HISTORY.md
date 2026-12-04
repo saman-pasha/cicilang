@@ -422,6 +422,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.103 | GCC's mode refused or dropped; a weak alias's ambiguous value, built; init_priority dropped; -isystem, -iquote, -idirafter unknown; an earlier build's -I kept in the store; a header's poison lost; a poisoned directive, built; a goto-entered loop that breaks, not_checked; an enumerator's builtin operand and pack(show), not clang's | a type of the mode's size; '<overloaded function type>'; ordered; searched as clang's; this build's alone, keyed; attempt to use a poisoned identifier; checked; clang's words -- eleven driver checks and four fixtures against clang 23 (reader 255, lowering 266) |
 | 1.6.104 | a header's structs uncapped at a capped #include, and a cap that a header leaves not its includer's, no warning; C's excess items and a long literal errors; a global's designator after its excess item placed; incompatible pointers with no flag, a function by its pointer's type; a C++ virtual call and a member address of an unavailable function, built; an enumerator's builtin over a global, no words of the operand | the cap of the #include and the cap left, clang's warning; clang's warnings, the items dropped; cut; clang's flags and type; refused; clang's words -- ten driver checks and four fixtures against clang 23 (reader 256, lowering 267) |
 | 1.6.105 | C's default warnings -- a pointer's qualifiers and sign, a pointer and an integer compared, shifts, overflow, a division by zero, a constant's conversion, an index out of the bound, a body's end, a value thrown away -- built with no word; a qualified cast of 0 a null pointer constant; a static object's initializer that is no constant refused by name | clang's warnings and notes, in clang's order, none in code no path reaches; no null pointer constant; clang's error at its line -- eleven driver checks and one fixture against clang 23 (lowering 268) |
+| 1.6.106 | C++'s default warnings, a literal's conversion and a bit-field's truncation built with no word; an enum with no written type and no negative value an int, a narrow unsigned bit-field promoted to an unsigned int -- both wrong at run time; C++'s integer for an enumeration built; `U g(two);` not lowered; a pseudo-destructor's zero thrown away | clang's and clang++'s warnings and notes; an unsigned int and clang's promotion; clang++'s words; built; void -- eleven driver checks and four fixtures against clang 23 (reader 257, lowering 269) |
 
 ## M5 — the C++ mode
 
@@ -31980,3 +31981,136 @@ typedef's source, which no form had; and BY33, a row's index, `m[1][5]`, whose n
 it now; the form of BY24 found that clang names such a source by its typedef, which the step does since, and BY64, that
 rule undone, is caught by it. The control, the three and BY64 ran again over the final tree. Over the work tree after
 the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.106 — C++'s warnings as clang++'s, a literal's conversion, a bit-field's truncation and its promotion, the notes of a parameter and of an array, an enum's type by its values, and C++'s integer for an enumeration's place
+
+**1.6.106: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.105, probed over the tree with clang 23, and what the probes found beside it: eleven faults are mended -- the
+record's C++ warnings, a literal's conversion, a bit-field's truncation and two of clang's notes, then two faults of the
+run time and four of C++ that the probes of the bit-fields found -- and the record loses what it named. cocolog's master
+is 3.78.22 (8e5c335) still. Committed at the user's word "Commit and push", before its chain ran: it claims nothing
+GREEN but its judge's checks, which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to
+1.6.116, runs after the commits, and the next commit carries its numbers.**
+
+1. C++: 1.6.105'S WARNINGS IN C++ (the guards `ccl_lang(c)` of `ir_const_conv/4`, `ir_arith_warn/5`, `ir_neg_warn/2`,
+   `ir_index_warn/2`, `ir_unused_warn/1`, `ir_comma_warn/1`, `ir_stmts/1`, `ir_dead_when/3`, `ck_return_type_warn/3` and
+   `ck_return_type_inferred/4` taken out): a constant's conversion and overflow, a shift, a division by zero, an index
+   out of the bound and its note, a value or a comparison thrown away and its note, a comma's left operand, a body's end
+   and code that no path reaches, each in clang++'s words; a constant's target by its own type, its qualifiers kept,
+   `'const unsigned char'`, as clang++ names it. None is said in the library's own code (`ir_warn/1` over
+   `ck_library_fn/1`): libc++'s `to_chars` threw a value away at the program's line 23. Each built with no word.
+2. C AND C++: A LITERAL'S CONVERSION (`ir_lit_conv/3`, `ir_float_lit/4`, `ir_lit_fp_text/3`, `ir_lit_bounds/3`):
+   `implicit conversion from 'double' to 'int' changes value from 2.5E-4 to 0 [-Wliteral-conversion]`, the value in
+   clang's text of the source's precision -- a float's eight digits, a double's and a long double's sixteen --, and
+   `implicit conversion of out of range value from 'double' to 'int' is undefined`, the range in floating numbers, since
+   the host's integers end at 2^63; at an initializer, an assignment, an argument, a return and a global; a bool's
+   target and a cast none.
+3. C AND C++: A BIT-FIELD'S TRUNCATION (`ir_bitfield_warn/4`, `ir_bf_width/4`, `ir_bitfield_source/3`,
+   `ir_scoped_enum_type/1`): `implicit truncation from 'int' to bit-field changes value from 5 to 1
+   [-Wbitfield-constant-conversion]`, and a signed field of one bit's `... to a one-bit wide bit-field changes value
+   from 1 to -1 [-Wsingle-bit-bitfield-constant-conversion]`, at an initializer's item, an assignment and a global's
+   braces; the source by its own type, as written -- `(char)5` a `'char'`, `(enum U)5` an `'enum U'`, an enumerator in
+   C++ its enumeration's, `'U'` --, and a scoped enumeration's field no signed type to the warning, as clang's
+   `isSignedIntegerType` has it: `Sg s : 2` given `Sg::m`, -2, is `changes value from -2 to 2`. None where the constant
+   is no wider than the field, as clang's `AnalyzeBitFieldAssignment` has it: the source's width is its type's, a bool's
+   one bit, and a negated or complemented constant's the significant bits of its value, `u = -1` over `unsigned u : 3`
+   one bit.
+4. C: THE NOTE OF A PASSED ARGUMENT'S PARAMETER (`ir_args_noted/3`, `ir_arg_note/2`, `ir_fdecl_note/2`,
+   `ir_fdecl_vars/2`, the driver's `dr_param_line/7`): under a pointer's warning at an argument, clang's `passing
+   argument to parameter 'p' here` at the line of the parameter in the callee's first declaration, a prototype's or a
+   definition's, by its name where it has one.
+5. C AND C++: THE NOTE OF A MEMBER'S ARRAY (`ir_index_base/2`, `ir_record_tag/2`, `dr_member_line/4`,
+   `ir_array_shown/2`): `array 'arr' declared here` at the member's line in its record's definition, through `.` and
+   `->`; an array of a typedef's type shown as its array, `'int[4]'`; and a local array's note in C++ too
+   (`ir_decl_lines_note/3`), which only C said.
+6. C AND C++: AN ENUM WITH NO WRITTEN TYPE AND NO NEGATIVE VALUE IS AN UNSIGNED INT (`ccl_enum_unsigned/1`,
+   `ccl_enum_tag_members/3`, `ir_signed_/1`), as clang's integer type of it: a bit-field of it was read with a sign --
+   `a.u = 2; return a.u;` over `enum U u : 2` gave -2, where clang gives 2 --, a conversion to a wider type took a sign,
+   `(long)(enum U)-1` -1 for 4294967295, and in C it promoted to an int, so `e > -1` was true, where clang's unsigned
+   int makes it false; C++ promotes it to an int still ([conv.prom]/3). C's `enum U x` names the enum by its tag alone,
+   and its members are the tag's now. A fault of the run time.
+7. C AND C++: A BIT-FIELD'S VALUE IS PROMOTED BY ITS WIDTH (`ir_bf_promote/7`; C17 6.3.1.1/2, [conv.prom]/5, as clang's
+   `isPromotableBitField`): one narrower than an int is an int, one of an int's width an int or an unsigned int by its
+   sign, a wider one, a `_BitInt`'s and a scoped enumeration's keep their type. `unsigned w : 3` holding 6 was an
+   unsigned int: `w > -1` was false and `w - 7 < 0` too. A fault of the run time.
+8. C++: AN INTEGER FOR AN ENUMERATION'S PLACE (`cpp_enum_place/2`, `cpp_enum_misfit/5`, `cpp_enum_source/3`,
+   `cpp_enum_words_value/2`, [conv.integral]/1, [dcl.enum]/10): an integer, a bool, a floating value, a sum of
+   enumerators and another enumeration's enumerator for an enumeration at an initializer, an assignment, a return, a
+   member's initializer, an array's element, a global, in braces and in parentheses, and a member function's argument,
+   are `cannot initialize a variable of type 'U' with an rvalue of type 'int'`, `assigning to 'U' from incompatible type
+   'int'` and their kin, an enumerator an rvalue; each built. An enumerator of the place's enumeration, a conditional
+   and a comma of them, a cast and braces that value-initialize (`cpp_value_init_braces/1`) are kept, and so are
+   (`cpp_enum_kept/3`) a class's own enumerator, which the desugaring folds to its value, where the place's enumeration
+   has that value (`cpp_enum_folded/2`), an anonymous enumeration's place, and C++17's braced item of an enumeration
+   with a fixed type ([dcl.init.list]/3.8; `cpp_enum_fixed/1`, `cpp_enum_list_call/1`): `std::byte b{0x0F};`, a member's
+   `E e{9};` and `: e{3}`.
+9. C++: A GLOBAL OF A SCALAR TYPE WITH ITS ITEM IN PARENTHESES (`cpp_scalar_ctor/3`, `cpp_scalar_item/3`): `U g(two);`
+   was `not lowered yet: global_init(ctor([id(two)]))`, the reader telling it from a function's declaration by the
+   type's name not; it holds the item.
+10. C++: A PSEUDO-DESTRUCTOR CALL IS VOID (`cpp_pseudo_dtor/2`, [expr.call]/5): `(--e)->~T()` over an int was the comma
+    `--e, 0`, and its zero `expression result unused`, which clang++ says not.
+11. C++: A DEFAULT MEMBER INITIALIZER'S STORE STANDS AT THE MEMBER'S LINE (`cpp_dmi_line_of/5`): its bit-field's
+    truncation stood at the class's or the constructor's line.
+
+FOUND BEFORE THE CHAIN. The record's forms gave 1 to 5. A comparison of every C++ run fixture's warnings with clang++
+23's (1026 fixtures under `-fsyntax-only`) gave 10 (`pseudodtor.cpp`) and 3's scoped enumeration and 11
+(`enumbits.cpp`), and its run with the library's rule taken out the form of 1's library (`charconvorder.cpp`). The
+probes of `enumbits.cpp`'s forms gave 6, the step's first fault of the run time; a probe of its fixture gave 7; the
+probes of 6 in C++ gave 8, and its kept forms 9. The probes found what stays: a call that the desugaring folds to a
+constant says no argument's conversion (`constexpr int d8 = f8(200);`); clang's repeats of a default member
+initializer's warning, twice in a class whose constructor is implicit and twice more in each instance of a template,
+with its notes; a comma in a reference's initializer, a literal's conversion in C++20's parenthesized aggregate and in a
+const reference's temporary; `-Wtautological-constant-out-of-range-compare`; and in C++ the notes of a parameter and of
+a candidate not viable.
+
+MENDED BEFORE THE CHAIN. The flow gate's first run over the work tree found three faults: the step's text of a literal
+had taken the name `ir_fp_text/3` of 0.108's text of a constant for its LLVM type, and its clause came first, so that a
+complex constant's text asked `is` over an LLVM type (renamed `ir_lit_fp_text/3`); `ir_ginit_conv/2`'s last clause was
+dead once its first lost the guard `ccl_lang(c)` (taken out); and 1.6.102's helper stood between two clauses of
+`dr_value_text/2`, which that step's entry names. The net's first run found nine fixtures that the step broke: a
+bit-field of 64 bits, `not lowered yet: ... int_overflow`, since `1 << 64` is past the host's integers (`bitfield64.c`,
+`memberkept.c`, `anonpacked.cpp`; the mask is made of `1 << (W - 1)` now), and six C++ programs that 8 refused: a
+class's own enumerators, which the desugaring folds to their values (`accessctl2.cpp`, `enumtype.cpp`,
+`outofclassnames.cpp`, `memberenum.cpp`), an anonymous enumeration (`memberenum.cpp`) and `std::byte`'s braces
+(`byteops.cpp`, `stdbyte.cpp`). The probes of those mends found that 3 warned where clang's width of the source says
+none, `u = -1` over `unsigned u : 3`. Each is mended, and the checks hold the forms.
+
+THE CHECKS. Eleven checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's:
+the literals' conversions (one); the notes (two); the bit-fields' truncation (one); an enum's type at C23, over the
+fixture (one); C++'s warnings (two); C++'s bit-fields (one); C++'s integer for an enumeration, twenty-three forms (one);
+what that rule keeps, the mends' forms among them, and a pseudo-destructor (one); and no warning of the library's own
+code (one). Four fixtures: `enumtypes.c` and `bitpromote.c`, `enumkept.cpp` and `bitpromotecpp.cpp`, each held to
+clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses what 1.6.106 did and names what stays,
+and a new record names what the rule of an enumeration and the bit-fields' truncation leave, and two faults of C++'s
+nested classes that the probes found beside them.
+
+THE VERSIONS. The module 1.6.106. The reader 257 (an enum's members by its tag and its type by its values, which a
+constant that a read folds asks); the lowering 269 (C++'s warnings, a literal's conversion, a bit-field's truncation and
+promotion, the notes, an enum's sign, a pseudo-destructor call and a default member initializer's line).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (706 s, no finding that `test/flow.expect` does
+not hold); its first run found three faults, which the step's entry names. The net, 250 run fixtures -- C and C++ of
+enumerations, bit-fields, pseudo-destructors, warnings and 1.6.105's forms -- built over the work tree with no cache and
+held to their `.expect`: 237 right, nine that the step broke, which its entry names, and four that the net's own runner
+or the standard error made: `elabscoped.cpp`, run with two arguments where the C++ gate gives none (the runner gives
+none now), and `trapscpp.cpp`, `noreturncpp.cpp` and `noreturnthrow.cpp`, whose children's `libc++abi: terminating` the
+net reads beside the output, as over 1.6.104's tree. The nine, `elabscoped.cpp` and the step's four fixtures built again
+over the final tree: 14 right.
+
+THE BROKEN COPIES. 67 copies of the work copy, the control and 66 with one of the step's rules undone or broken, run
+against the step's eleven checks: 60 caught, six that change nothing a program shows, and the control missing nothing.
+The first run, 52 copies over the work tree before its mends, left fourteen. Eight are caught by the checks' later
+forms: BW3, BW7, BW8 and BW11, C++'s negation's overflow, code after a return, a dead branch and the end of a body after
+a call that does not return, which no C++ form had; BW15, a float literal's text of eight digits; BW20, a bit-field's
+truncation in a global's braces; BW28 and BW32, the notes of a member's array through `->` and of a parameter by its
+name. Six change nothing a program shows: BW25, a prototype's note, whose line the driver's tokens find alone; BW39, a
+scoped enumeration's field kept from the promotion, whose value a cast must take anyway; and BW44, BW47, BW48 and BW49,
+the source of an enumeration's place by a conditional, an enumerator, a comma and a cast, where the source's type
+decides first. The mends before the chain added fifteen copies, BW53 to BW67; BW59, the guard of a field of 64 bits, was
+caught once a form gave an `__int128` constant, the one source wider than the field, and BW64, a negated literal's
+clause, changed nothing: a class's negative enumerator folds to its value, and the clause kept only a written `d = -2;`,
+which clang++ refuses, so the clause is taken out with its copy. The control, the copies of the bit-fields' truncation,
+of the rule of an enumeration and of the mends ran again over the final tree. Over the work tree after the port: the
+toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

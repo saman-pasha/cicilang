@@ -827,9 +827,18 @@ ccl_promote(T, P) :- ( ccl_resolve_type(T, base(_, S)), memberchk(char32_t, S) -
                      ; ccl_resolve_type(T, base(_, S)), memberchk(wchar_t, S) -> P = base([], [int])
                      ; ccl_resolve_type(T, base(_, [E])), compound(E), ccl_enum_spec_members(E, Ms) -> ccl_enum_underlying(Ms, U), ccl_promote(U, P)   % AN ENUM PROMOTES TO ITS UNDERLYING TYPE, promoted ([conv.prom]/3-4, C23 6.3.1.1; 0.127): it stayed itself, so `c + 1' of a Color was a Color
                      ; \+ ccl_is_bitint(T), ccl_int_rank(T, R, _), R < 3 -> P = base([], [int]) ; P = T ).   % a _BitInt is never promoted (C23 6.3.1.1/2)
-ccl_enum_spec_members(enum(_, Ms), Ms).
-ccl_enum_spec_members(enum_class(_, Ms), Ms).
-ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; U = base([], [int]) ).
+ccl_enum_spec_members(enum(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
+ccl_enum_spec_members(enum_class(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
+ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; \+ ccl_lang(cpp), ccl_enum_unsigned(Ms) -> U = base([], [unsigned, int]) ; U = base([], [int]) ).
+%% AN ENUM'S MEMBERS BY ITS TAG (1.6.106): C's `enum U x' names the enum by its tag alone, `enum(U, none)', and the members
+%% that its type and its sign ask are the tag's
+ccl_enum_tag_members(Tag, Ms0, Ms) :- ( Ms0 == none, atom(Tag), catch(ccl_tag(Tag, Ms1), _, fail), is_list(Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
+%% AN ENUM WITH NO WRITTEN TYPE AND NO NEGATIVE VALUE IS AN UNSIGNED INT (1.6.106), as clang's integer type of it: a bit-field of
+%% it is read with no sign, a conversion to a wider type takes no sign, and in C it promotes to an unsigned int, so that `e > -1'
+%% is false (C++ promotes it to an int, [conv.prom]/3). A value that no unsigned int holds keeps the int that it had
+ccl_enum_unsigned(Ms) :- is_list(Ms), member(enumerator(_, _), Ms), \+ ccl_enum_negative(Ms),
+    \+ ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), \+ ( integer(X), X =< 4294967295 ) ), !.
+ccl_enum_negative(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), number(X), X < 0, !.
 %% the base without GCC's marks (0.205): a promoted enum is no aligned type
 ccl_enum_base_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), X \= aligned(_), X \== packed_enum ), Q1).
 ccl_enum_base_plain(B, B).

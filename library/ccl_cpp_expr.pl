@@ -395,13 +395,15 @@ cpp_member_kept(C, [F|Rest], K) :- catch(cpp_class(C, cls(B, _, Ms, _, _, _)), _
 %% otherwise
 %% ... A MEMBER'S INITIALIZER is an initialization (1.6.29; [class.base.init]/7): `S(int a) : p(a)' is clang++'s `cannot
 %% initialize a member subobject of type 'int *' with an lvalue of type 'int'', where it had an assignment's words
-cpp_assign_int_ptr(B0, A, B) :- ( B0 = '$member_init'(_) -> Site = member_init ; Site = assigning ), ( catch(ccl_type_of(A, TA0), _, fail), TA0 \== unknown -> cpp_int_ptr_check(Site, TA0, B) ; true ).
+cpp_assign_int_ptr(B0, A, B) :- ( B0 = '$member_init'(_) -> Site = member_init ; Site = assigning ), ( catch(ccl_type_of(A, TA0), _, fail), TA0 \== unknown -> ( B0 = '$member_init'('$narrow_checked'(_, _)) -> cpp_enum_list_call(cpp_int_ptr_check(Site, TA0, B)) ; cpp_int_ptr_check(Site, TA0, B) ) ; true ).
 cpp_int_ptr_check(Site, TA0, B) :- ( \+ nb_current('$cpp_in_lib', yes), catch(cpp_int_ptr_words(Site, TA0, B, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
 cpp_int_ptr_words(Site, TA0, nullptr, W) :- !, ccl_unref(TA0, TA), ccl_resolve_type(TA, RA), cpp_nullptr_misfit(RA), cpp_nullptr_words(Site, TA, W).   % ... AND A NULL POINTER FOR NO POINTER (1.6.74)
 cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     cpp_int_ptr_source_type(B, TB0), TB0 \== unknown, ccl_unref(TB0, TB), ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB),
     (   ( cpp_plain_int_type(RA) ; cpp_enum_type(RA, _) ), \+ cpp_void_null(B), ( RB = ptr(_, _) -> K = ptr ; ( RB = arr(_, _) ; RB = fn(_, _, _) ) -> K = other )   % an enumeration too (1.6.29): `E e = &x;' built; NULL, `__null', for an integer is its zero, as clang++ takes it (1.6.68)
     ->  cpp_int_ptr_term(Site, K, ptr_int, TA, B, TB, W)
+    ;   cpp_enum_place(RA, EA), \+ cpp_enum_kept(B, RA, RB), cpp_enum_misfit(B, RB, EA, TB, TB1)   % ... AN INTEGER, A FLOATING VALUE OR ANOTHER ENUMERATION FOR AN ENUMERATION'S PLACE (1.6.106)
+    ->  cpp_enum_words_value(B, B1), cpp_int_ptr_term(Site, other, int_enum, TA, B1, TB1, W)
     ;   RA = ptr(_, _), RB = base(_, _), ccl_is_integer(RB), \+ cpp_null_literal(B), \+ cpp_ptr_sum_guess(B)
     ->  cpp_int_ptr_term(Site, ptr, int_ptr, TA, B, TB, W)
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_pointees_misfit(PA, PB)   % ... A POINTER TO ANOTHER TYPE (1.6.28; [conv.ptr])
@@ -419,6 +421,36 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
 %% the null pointer's bits the integer's, and a double's and a global's were the lowering's and LLVM's words; each is clang++'s,
 %% `std::nullptr_t' the source's type. A bool too, since copy-initialization takes no `nullptr' for it; `bool b(nullptr);',
 %% direct, holds no `nullptr' here, its item a constructor's argument
+%% ... C++: NO INTEGER CONVERTS TO AN ENUMERATION IMPLICITLY (1.6.106; [conv.integral]/1 takes an unscoped enumeration to an
+%% integer, never back, [dcl.enum]/10): `U x = 6;', `x = 7;', `return 1;' from a `U' function, a member's and an element's, of an
+%% integer, a bool, a floating value, an enumerator of another enumeration and a sum of enumerators, built, the value the
+%% enumeration's; each is clang++'s words, the source an enumerator's enumeration, `'N''. An enumerator of the place's enumeration
+%% and a conditional or a comma whose operands are, a cast and a value of the type are its own
+cpp_enum_place(base(_, [X]), Tag) :- compound(X), ( X = enum(Tag, _) ; X = enum_class(Tag, _) ), atom(Tag), Tag \== anon, !.
+cpp_enum_misfit(B, RB, EA, TB, TB1) :- \+ cpp_enum_source(B, RB, EA), RB = base(_, S), is_list(S), ( ccl_is_integer(RB) ; ccl_is_float(RB) ; memberchk(bool, S) ; cpp_enum_place(RB, _) ),
+    \+ memberchk(nullptr_t, S), ( B = id(N), atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, T2), atom(T2) -> TB1 = base([], [typedef(T2)]) ; TB1 = TB ).
+cpp_enum_source(_, RB, EA) :- cpp_enum_place(RB, E), E == EA, !.
+cpp_enum_source(id(N), _, EA) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, T), T == EA, !.
+cpp_enum_source(cast(T, _), _, EA) :- catch(ccl_resolve_type(T, R), _, fail), cpp_enum_place(R, E), E == EA, !.
+cpp_enum_source(cond(_, X, Y), _, EA) :- cpp_enum_arm(X, EA), cpp_enum_arm(Y, EA), !.
+cpp_enum_source(comma(_, Y), _, EA) :- cpp_enum_arm(Y, EA), !.
+cpp_enum_words_value(id(N), int(0)) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, _), !.   % an enumerator is a prvalue ([expr.prim.id.unqual]/3), `an rvalue of type 'N''
+cpp_enum_words_value(B, B).
+cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), cpp_enum_source(X, R, EA), !.
+%% ... WHAT THE RULE KEEPS BESIDE (mended before the chain, over the net's fixtures): an anonymous enumeration's place, which no
+%% name of clang++'s words names (cpp_enum_place/2); a class's own enumerator, in the class or in its member's declaration, which
+%% the desugaring folds to its value as a static
+%% member's (cpp_class_enums/2), so that the place's enumeration has the integer among its values (cpp_enum_folded/2); and C++17's
+%% braced item of an enumeration with a fixed type, an integer that converts to the type ([dcl.init.list]/3.8: `std::byte b{0x0F};',
+%% a member's `E e{9};' and `: e{3}'), the braces marked by cpp_enum_list_call/1 where the desugaring knows them
+cpp_enum_kept(B, RA, _) :- cpp_enum_folded(B, RA), !.
+cpp_enum_kept(_, RA, RB) :- nb_current('$cpp_enum_list', yes), ccl_std_at_least(17), cpp_enum_fixed(RA), ( ccl_is_integer(RB) ; RB = base(_, [X]), compound(X), X = enum(_, _) ), !.
+cpp_enum_folded(int(V), RA) :- !, integer(V), RA = base(_, [X]), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), atom(Tag), ( sub_atom(Tag, _, 1, _, '.') -> true ; nb_current('$cpp_class_ctx', C), atom(C), C \== none ),
+    catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms), cpp_enum_walk(Ms, 0, [], Pairs) ), _, fail), memberchk(_-int(V), Pairs), !.
+cpp_enum_folded(cond(_, X, Y), RA) :- !, cpp_enum_folded(X, RA), cpp_enum_folded(Y, RA).
+cpp_enum_folded(comma(_, Y), RA) :- cpp_enum_folded(Y, RA).
+cpp_enum_fixed(base(_, [X])) :- compound(X), ( X = enum_class(_, _) -> true ; X = enum(Tag, Ms0), catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms) ), _, fail), memberchk(enum_base(_), Ms) ), !.
+cpp_enum_list_call(G) :- nb_setval('$cpp_enum_list', yes), catch(G, X, ( nb_setval('$cpp_enum_list', no), throw(X) )), nb_setval('$cpp_enum_list', no).
 cpp_nullptr_misfit(R) :- ( R = base(_, S), is_list(S), ( ccl_is_integer(R) ; ccl_is_float(R) ; memberchk(bool, S) ; cpp_enum_type(R, _) ) ), \+ R = base(_, [nullptr_t]), !.
 cpp_nullptr_words(assigning, TA, incompatible_assign(SA, 'std::nullptr_t')) :- !, ir_type_aka(TA, SA).
 cpp_nullptr_words(Site, TA, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, rvalue, 'std::nullptr_t'), returning-return_mismatch(SA, rvalue, 'std::nullptr_t'), member_init-member_init_mismatch(SA, rvalue, 'std::nullptr_t'), element-elem_mismatch(SA, rvalue, 'std::nullptr_t')]), !, ir_type_aka(TA, SA).
@@ -1980,7 +2012,9 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
     ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ),
         ( K = fntype(D) -> cpp_fntype_words(D, DW), W = fn_mismatch(passing, RS, Cat, AS, DW) ; K == nx -> W = nx_mismatch(passing, RS, Cat, AS) ; W = param_mismatch(RS, Cat, AS) )
     ;   RT = ptr(_, P0), A \= str(_), \+ cpp_void_null(A), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) )
-    ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS) ).
+    ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
+    ;   cpp_enum_place(RT, EP), \+ cpp_enum_kept(A, RT, RA), cpp_enum_misfit(A, RA, EP, AT, AT1)   % ... AN INTEGER FOR AN ENUMERATION'S PARAMETER (1.6.106), cpp_enum_misfit/5's rule
+    ->  ir_type_aka(PT, RS0), ir_type_aka(AT1, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), cpp_enum_words_value(A, A1), ( cpp_lvalue(A1) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS) ).
 %% ... a nested class of the class whose member the call stands in by its own name, as the program names it there: clang++'s
 %% `no viable conversion from 'N' to 'int *'' in O's member, where the spelling is `O::N'
 cpp_ctx_short(S0, S) :- nb_current('$cpp_class_ctx', C), atom(C), C \== none, catch(dr_class_spelled(C, CS), _, fail), atom_concat(CS, '::', Pre), atom_concat(Pre, S1, S0), S1 \== '', !, S = S1.
@@ -2174,8 +2208,10 @@ cpp_adl_call(K, As, E) :- cpp_fn_best(K, As, Ps, D), !, cpp_free_call(K, Ps, D, 
 %% A TRIVIAL DESTRUCTOR'S CALL STILL EVALUATES ITS OBJECT EXPRESSION (0.136; [expr.call]/5): `(--__end_)->~value_type()' over an
 %% int, in libc++'s valarray::__clear, decrements -- dropped with the call, the loop never ended (every std::valarray's
 %% destructor). A plain name has nothing to evaluate.
-cpp_pseudo_dtor(X, int(0)) :- ( X = id(_) ; X = this ), !.
-cpp_pseudo_dtor(X, comma(X, int(0))).
+%% ... A PSEUDO-DESTRUCTOR CALL IS VOID ([expr.call]/5; 1.6.106): its object expression evaluated and nothing else, so that a
+%% statement of it throws no value away -- `(--e)->~T()' over an int was the comma `--e, 0', its zero `expression result unused'
+cpp_pseudo_dtor(X, cast(base([], [void]), int(0))) :- ( X = id(_) ; X = this ), !.
+cpp_pseudo_dtor(X, cast(base([], [void]), X)).
 %% A BASE'S MEMBER TEMPLATE CALLED BARE WITH EXPLICIT ARGUMENTS (0.93): the class's own first, then each base's
 %% ([class.member.lookup]: the bases are searched where the class itself has no such name), the signature checked in
 %% the class that DECLARES it. libc++'s `__tuple_sfinae_base' declares `__do_test<_Trait>(...)' and every derived

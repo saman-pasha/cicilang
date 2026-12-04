@@ -10536,6 +10536,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   is shifts alone and was right. libc++'s string, whose 63-bit `__cap_` lies above its 1-bit `__is_long_`, was stored
   right (the shift by one dropped the extra bit of the old mask, all ones) and spells its mask whole now.
   `test/c/run/bitfield64.c`, on aarch64 too. (0.155)
+- AN ENUM WITH NO WRITTEN TYPE AND NO NEGATIVE VALUE IS AN UNSIGNED INT (1.6.106; `ccl_enum_unsigned/1`,
+  `ccl_enum_negative/1`, `ccl_enum_tag_members/3`, `ccl_enum_underlying/2`, `ir_signed_/1`), as clang's integer type of
+  it: a bit-field of it is read with no sign, a conversion to a wider type takes no sign, and C promotes it to an
+  unsigned int, so that `e > -1` is false; C++ promotes it to an int ([conv.prom]/3). One with a negative value is an
+  int, and one with a value that no unsigned int holds keeps the int that it had. C's `enum U x` names the enum by its
+  tag alone, and its members are the tag's. Until 1.6.106 each such enum was an int: `a.u = 2; return a.u;` over `enum U
+  u : 2` gave -2. `test/c/run/enumtypes.c`, `test/cpp/run/enumkept.cpp`. (1.6.106)
+- A BIT-FIELD'S VALUE IS PROMOTED BY ITS WIDTH (1.6.106; C17 6.3.1.1/2, [conv.prom]/5, as clang's
+  `isPromotableBitField`; `ir_bf_promote/7` in the reads of `.` and `->`): one narrower than an int is an int -- an
+  unsigned one, a long one, an enum's, a bool's --, one of an int's width an int or an unsigned int by its sign, and a
+  wider one, a `_BitInt`'s and a scoped enumeration's keep their type. `unsigned w : 3` holding 6 was an unsigned int:
+  `w > -1` was false. `test/c/run/bitpromote.c`, `test/cpp/run/bitpromotecpp.cpp`. (1.6.106)
 - A union is `{ iA, [N-A x i8] }` for its alignment A, `[N x i8]` when A is 1 (`ir_union_type`). A union with
   constructors keeps a union's layout; its tag starts with `union_tag` (`ccl_is_union_tag/1`). Every member lies at the
   union's address. A member of an anonymous struct or union is reached through the hidden member (`ccl_anon_route`).
@@ -15987,6 +15999,23 @@ in the first topic (The ccllib gate).
   `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
   pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
   1.6.66, 1.6.67)
+- C++: NO INTEGER CONVERTS TO AN ENUMERATION IMPLICITLY (1.6.106; [conv.integral]/1, [dcl.enum]/10; `cpp_enum_place/2`,
+  `cpp_enum_misfit/5`, `cpp_enum_source/3`, `cpp_enum_words_value/2` in `cpp_int_ptr_words/4` and
+  `cpp_arg_misfit_word/3`): an integer, a bool, a floating value, a sum of enumerators and another enumeration's
+  enumerator for an enumeration at an initializer, an assignment, a return, a member's initializer, an array's element,
+  a global, in braces and in parentheses (`cpp_scalar_item/3`), and a member function's argument, are `cannot initialize
+  a variable of type 'U' with an rvalue of type 'int'`, `assigning to 'U' from incompatible type 'int'` and their kin,
+  an enumerator an rvalue; each built. An enumerator of the place's enumeration, a conditional and a comma of them, a
+  cast, a value of the type and braces that value-initialize (`cpp_value_init_braces/1`) are kept; the program's code
+  alone. So are (`cpp_enum_kept/3`) a class's own enumerator, which the desugaring folds to its value as a static
+  member's, where the place's enumeration has that value (`cpp_enum_folded/2`), in the class, its member's declaration
+  and an out-of-class member; an anonymous enumeration's place, which no name of clang++'s words names; and C++17's
+  braced item of an enumeration with a fixed type, an integer or an unscoped enumerator ([dcl.init.list]/3.8;
+  `cpp_enum_fixed/1`, `cpp_enum_list_call/1` where the desugaring knows the braces): `std::byte b{0x0F};`, a member's `E
+  e{9};` and `: e{3}`, a global's `E g{3};`. A GLOBAL OF A SCALAR TYPE WITH ITS ITEM IN PARENTHESES holds the item
+  (`cpp_scalar_ctor/3`): `U g(two);` was `not lowered yet: global_init(ctor([id(two)]))`. A PSEUDO-DESTRUCTOR CALL IS
+  VOID (`cpp_pseudo_dtor/2`, [expr.call]/5): `(--e)->~T()` over an int was `--e, 0`, its zero a value thrown away. The
+  driver gate's checks of 1.6.106. (1.6.106)
 - C++: A CLASS'S BASES' AND MEMBERS' SPECIFIERS ARE CLANG++'S (1.6.77; [class.final]/1, [class.static.mfct]/2,
   [dcl.fct.spec]/2-/3, [class.virtual]/5-/6, [class.abstract]/2, [dcl.stc]/10, [class.ctor.general]/6, [class.dtor]/14,
   [diff.cpp14.dcl.dcl]/1; `cpp_member_specs_check/4`, `cpp_method_spec_fault/5`, `cpp_base_virtual/2`,
@@ -16490,6 +16519,35 @@ in the first topic (The ccllib gate).
   element is not a compile-time constant` at the declaration's line, the declaration's own warnings and the function's
   held ones said after it, as clang says them; it was `not lowered yet: global_init(...)` at no line. Another form that
   the lowering takes not is refused by name still. (1.6.105)
+- C++'S DEFAULT WARNINGS ARE CLANG++'S (1.6.106; the guards `ccl_lang(c)` of 1.6.105's predicates taken out): a
+  constant's conversion and overflow, a shift, a division by zero, an index out of the bound and its note, a value or a
+  comparison thrown away and its note, a comma's left operand, a body's end and code that no path reaches are said in
+  C++ as in C, in clang++'s words; a constant's target by its own type, its qualifiers kept, `'const unsigned char'`
+  (`ir_const_conv/4`). The pointers' faults are C++'s errors still. None is said in the library's own code (`ir_warn/1`
+  over `ck_library_fn/1`): libc++'s `to_chars` threw a value away at the program's line.
+  `test/cpp/run/charconvorder.cpp`; the driver gate's checks of 1.6.106. (1.6.106)
+- ... A LITERAL'S CONVERSION AND A BIT-FIELD'S TRUNCATION (1.6.106; `ir_lit_conv/3`, `ir_float_lit/4`,
+  `ir_lit_fp_text/3`, `ir_lit_bounds/3`, `ir_bitfield_warn/4`, `ir_bf_width/4`, `ir_bitfield_source/3`,
+  `ir_scoped_enum_type/1`): a floating constant for an integer is `implicit conversion from 'double' to 'int' changes
+  value from 2.5E-4 to 0 [-Wliteral-conversion]`, the value in clang's text of the source's precision (a float's eight
+  digits, a double's and a long double's sixteen), and one out of the target's range `implicit conversion of out of
+  range value from 'double' to 'int' is undefined`, the range in floating numbers; a bool's target and a cast none. A
+  constant that a bit-field truncates is `implicit truncation from 'int' to bit-field changes value from 5 to 1
+  [-Wbitfield-constant-conversion]`, a signed field of one bit's `... to a one-bit wide bit-field ...
+  [-Wsingle-bit-bitfield-constant-conversion]`, at an initializer's item, an assignment and a global's braces; the
+  source by its own type as written, an enumerator in C++ its enumeration's, and a scoped enumeration's field no signed
+  type to the warning, as clang's `isSignedIntegerType` has it. None where the constant is no wider than the field, as
+  clang's `AnalyzeBitFieldAssignment` has it (`ir_bf_width/4`): the source's width is its type's, a bool's one bit, and
+  a negated or complemented constant's the significant bits of its value where it is negative or its type unsigned -- `u
+  = -1` over `unsigned u : 3` is one bit, and a field of 64 bits takes any constant; the field's mask is made of `1 <<
+  (W - 1)`, since `1 << 64` is past the host's integers (a field of 64 bits was `not lowered yet: ... int_overflow`). A
+  default member initializer's store stands at the member's line (`cpp_dmi_line_of/5`), so its warning does. (1.6.106)
+- ... THE NOTES OF A PARAMETER AND OF AN ARRAY (1.6.106; `ir_args_noted/3`, `ir_arg_note/2`, `ir_fdecl_note/2`,
+  `ir_fdecl_vars/2`, `ir_index_base/2`, `ir_array_shown/2`, the driver's `dr_param_line/7` and `dr_member_line/4`):
+  under a pointer's warning at an argument, C's `passing argument to parameter 'p' here` at the line of the parameter in
+  the callee's first declaration, a prototype's or a definition's, by its name where it has one; under an index's
+  warning, `array 'arr' declared here` of a member's array at the member's line in its record's definition, through `.`
+  and `->`, and of a local array in C++ too; an array of a typedef's type shown as its array, `'int[4]'`. (1.6.106)
 - **A STRING LITERAL THAT INITIALIZES AN ARRAY FITS ITS BOUND** (0.302; C17 6.7.9/14, [dcl.init.string]/2;
   `ir_string_bound/3`, a local's `ir_init_string/3` and wide `ir_init/3`, a global's `ir_gconst/3`): its characters, and
   the terminator where there is room. C takes a literal that fills the bound with none, `char s[3] = "abc"`, and C++
@@ -20117,19 +20175,35 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.105 LEAVES (found at 1.6.104; the driver's topic, the
-  lowering's): `-Wparentheses` (an assignment as a condition, `&&` within `||`), whose groups the read keeps not, and
-  `-Wformat`; `-Wliteral-conversion` (`int x = 3.5;`) and a bit-field's truncation (`-Wbitfield-constant-conversion`); a
-  64-bit constant's overflow, the host's integers being inexact past 2^52; a comparison in parentheses, `(x == 1);`,
-  which takes the comparison's words where clang says `expression result unused`, and `x && (g(), 1);`, of which clang
-  says it; clang's notes `passing argument to parameter 'p' here`, `array 'arr' declared here` of a member's array and
-  `expanded from macro`; C++'s warnings, none of which is said; a label that only a later goto names, taken for no
-  path's though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the warnings
-  that clang says after an error, the build ending at its first. A global's list whose items are elided into its
-  elements' braces, with a designator after its excess item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5,
-  [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no elided list). (1.6.105 did the pointers'
-  qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and conversion, the bounds, a body's
-  end, a constant division by zero and the values thrown away.)
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.106 LEAVES (found at 1.6.104; the driver's topic, the
+  lowering's): `-Wparentheses` (an assignment as a condition, `&&` within `||`), whose groups the read keeps not,
+  `-Wformat` and `-Wtautological-constant-out-of-range-compare`; a 64-bit constant's overflow, the host's integers being
+  inexact past 2^52; a comparison in parentheses, `(x == 1);`, which takes the comparison's words where clang says
+  `expression result unused`, and `x && (g(), 1);`, of which clang says it; clang's note `expanded from macro`, and in
+  C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U'
+  for 1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr
+  int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a literal's conversion in
+  C++20's parenthesized aggregate and in a const reference's temporary none, and a default member initializer's warning
+  once where clang says it twice in a class whose constructor is implicit and twice more in each instance of a template,
+  with its notes; a label that only a later goto names, taken for no path's though a reached path may jump there;
+  clang's column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build
+  ending at its first. A global's list whose items are elided into its elements' braces, with a designator after its
+  excess item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1;
+  `ir_gexcess_cut/3` counts no elided list). (1.6.105 did the pointers' qualifiers, a pointer compared with an integer,
+  the shifts, a constant's overflow and conversion, the bounds, a body's end, a constant division by zero and the values
+  thrown away; 1.6.106 C++'s warnings, the literals' conversions, the bit-fields' truncation and C's notes of a
+  parameter and of a member's array.)
+- C++'S INTEGER FOR AN ENUMERATION AND A BIT-FIELD'S TRUNCATION, WHAT 1.6.106 LEAVES (the C++ reader's topic, the
+  lowering's): the place's enumeration is named by its scope where the program wrote its bare name, `'S::Dir'` for
+  clang++'s `'Dir'`; a class's enumerator is folded to its value, so that in the class an integer equal to one of the
+  enumeration's values is kept (`d = 1;` builds where clang++ refuses); copy-list-initialization of an enumeration with
+  a fixed type, `E e = {5};`, is kept as the direct form is; an anonymous enumeration's enumerator for another
+  enumeration is named `'int'`, an lvalue, where clang++ names `'(unnamed enum at F:L:C)'`. A constant of 2^61 or more,
+  which the reader and the evaluator hold as text (`big(...)`), is given to a bit-field with no warning, and C's `true`,
+  stdbool's macro, for a signed field of one bit is warned of, where clang finds the macro and says none. Found beside
+  them, and older: a nested class's enumerator that the enclosing class's member names by the nested class, `in.k =
+  In::P;`, is `not lowered yet: undeclared('In.P')`, and a member whose class its own declaration defines, `struct In {
+  ... } in;`, is `no member named 'in' in 'const A'` in a const member function.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
   record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
   braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;
