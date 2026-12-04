@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(260).   % 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
+ccl_reader_version(261).   % 261 (1.6.112): _Generic's association whose type is compatible with an earlier one's, and one of a qualified type, which a kept read's pick holds (ccl_generic_dup/3); 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
 %% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
@@ -5208,10 +5208,11 @@ ccl_generic_assocs([A|As]) --> ccl_generic_assoc(A), ( ccl_p(','), !, ccl_generi
 ccl_generic_assoc(default(X)) --> ccl_kw(default), !, ccl_p(':'), ccl_assign_expr(X).
 ccl_generic_assoc(assoc(T, X)) --> ccl_type_name([], T), ccl_p(':'), ccl_assign_expr(X).
 ccl_generic_pick(C, As, E) :-
-    (   ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_type_canon(T2, K),
-        member(assoc(T, X), As), ccl_strip_quals(T, TT), ccl_type_canon(TT, K) -> E = X
+    (   ccl_generic_dup(As, T1, T2) -> E = generic_dup(T2, T1)   % two compatible types, refused (1.6.112)
+    ;   ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_type_canon(T2, K),
+        member(assoc(T, X), As), ccl_type_canon(T, K) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112)
     ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
-        member(assoc(T, X), As), ccl_strip_quals(T, TT), ccl_generic_under(TT, KT, KTe), Ke \== KTe, KT == K -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
+        member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
     ;   memberchk(default(X), As) -> E = X
     ;   E = generic(C, As) ).
 %% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
@@ -5222,6 +5223,13 @@ ccl_generic_under(T, K, E) :- ccl_resolve_type(T, R), ccl_generic_under_(R, K, E
 ccl_generic_under_(base(_, [S]), K, yes) :- compound(S), ccl_enum_spec_members(S, Ms), is_list(Ms), !, ccl_enum_underlying(Ms, U), ccl_type_canon(U, K).
 ccl_generic_under_(ptr(_, T), ptr(K), E) :- !, ccl_generic_under(T, K, E).
 ccl_generic_under_(T, K, no) :- ccl_type_canon(T, K).
+%% _GENERIC'S ASSOCIATIONS OF COMPATIBLE TYPES (1.6.112; C17 6.5.1.1/2, a constraint): `_Generic(x, int: 1, int: 2)' and, in C,
+%% `_Generic(e, enum F: 1, unsigned: 2)' are `type 'unsigned int' in generic association compatible with previously specified
+%% type 'enum F'' with clang's note `compatible type 'enum F' specified here' (the lowering's generic_dup/2); a qualifier
+%% makes another type. The first association took them
+ccl_generic_dup(As, T1, T2) :- append(_, [assoc(T1, _)|Rest], As), member(assoc(T2, _), Rest), ccl_generic_compat(T1, T2), !.
+ccl_generic_compat(T1, T2) :- catch(( ccl_type_canon(T1, K1), ccl_type_canon(T2, K2) ), _, fail), K1 == K2, !.
+ccl_generic_compat(T1, T2) :- ccl_lang(c), catch(( ccl_generic_under(T1, K1, E1), ccl_generic_under(T2, K2, E2) ), _, fail), K1 == K2, E1 \== E2.
 
 ccl_postfix(E) --> ccl_primary(P), ccl_postfix_(P, E).
 %% the postfix operators, chosen by the punctuator that follows

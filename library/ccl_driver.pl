@@ -1395,6 +1395,8 @@ dr_diag(F, not_lowered(error_attr_call(N, M)), where(_, line(L))) :- !, dr_error
 dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a call of a function marked unavailable, in clang's words (1.6.25)
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
+dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
+    write(F), write(':'), write(L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
@@ -1479,6 +1481,7 @@ dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
 dr_call_text(builtin_target(_), ['builtin is not supported on this target']).   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
 dr_call_text(cpu_name(_), ['invalid cpu name for builtin']).
 dr_call_text(not_string_literal(_), ['expression is not a string literal']).
+dr_call_text(generic_none(T), ['controlling expression type ''', T, ''' not compatible with any generic association type']).   % _Generic's type that no association takes (1.6.112)
 dr_call_text(unknown_builtin(N), ['use of unknown builtin ''', N, ''' [-Wimplicit-function-declaration]']).   % a `__builtin_' name that clang does not know, in C (1.6.96)
 dr_call_text(cleanup_not_single(F), ['''cleanup'' argument ''', F, ''' is not a single function']).   % C++'s overloads named by a cleanup (1.6.8, cpp_cleanup_single/2)
 dr_call_text(builtin_value(_), ['builtin functions must be directly called']).   % a trap or __builtin_unreachable taken as a value (1.6.10, ir_undeclared/1)
@@ -1783,7 +1786,20 @@ dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Win
 dr_ir_warnings_([], _, _).
 dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
     dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a comparison's words or, in parentheses, the value's (1.6.112)
+    ( How = cmp(Alt) -> ( catch(dr_paren_cmp(F, L, Alt), _, fail) -> Say = no ; Say = yes ) ; ( catch(dr_paren_cmp(F, L, W), _, fail) -> Say = yes ; Say = no ) ),
+    ( Say == yes -> dr_ir_warning(F, Last, W, L), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
+%% A COMPARISON IN PARENTHESES AT A STATEMENT'S TOP (1.6.112; clang's DiagnoseUnusedComparison takes the comparison itself, never a
+%% group): `(x == 1);' and `((x != 2));' are `expression result unused [-Wunused-value]', `(x == 1), g();' `left operand of
+%% comma operator has no effect', each with no note and where a path reaches it, as the value's words are. The read keeps no
+%% group, so the lowering gives both candidates, each in its place among the others (ir_paren_pair/2), and the file's tokens
+%% choose: a group at a statement's start on the warning's line, a comparison in it, `;' or `,' after it. Each took the
+%% comparison's words
+dr_paren_cmp(F, L, W) :- dr_tok_file(F, Ts), append(Pre, [tok(p, '(', L)|Rest], Ts), dr_paren_stmt_start(Pre), dr_group(Rest, 0, [], In, _, After),
+    member(tok(p, Op, _), In), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( W == unused_value -> After = [tok(p, ';', _)|_] ; W == comma_left -> After = [tok(p, ',', _)|_] ), !.
+dr_paren_stmt_start([]) :- !.
+dr_paren_stmt_start(Pre) :- last(Pre, T), ( T = tok(p, P, _), memberchk(P, [';', '{', '}']) ; T = tok(kw, K, _), memberchk(K, [else, do]) ), !.
 %% the line of the `}' that closes the body begun at or after line L0 of F: the file's tokens from that line, the braces counted
 dr_close_line(F, L0, L) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, dr_close_from(Rest, 1, L).
 dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1, L).
@@ -1990,6 +2006,7 @@ dr_warn_words(return_type(none), 'non-void function does not return a value', ' 
 dr_warn_words(return_type(some), 'non-void function does not return a value in all control paths', ' [-Wreturn-type]') :- !.
 dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
+dr_warn_words(unused_voidptr, 'expression result unused; should this cast be to \'void\'?', ' [-Wunused-value]') :- !.   % a cast to `void *' thrown away (1.6.112)
 dr_warn_words(comma_left, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
 dr_warn_words(overflow(G, S), M, ' [-Winteger-overflow]') :- !, atomic_list_concat(['overflow in expression; result is ', G, ' with type \'', S, '\''], M).   % C's constant overflow and signed shift (1.6.105, ir_arith_warn/5)
 dr_warn_words(shift_result(H, B, S, W), M, ' [-Wshift-overflow]') :- !, atomic_list_concat(['signed shift result (', H, ') requires ', B, ' bits to represent, but \'', S, '\' only has ', W, ' bits'], M).
@@ -2042,6 +2059,7 @@ dr_fmt_words(flag_ignored(F, G), M, ' [-Wformat]') :- char_code(A, F), char_code
 dr_fmt_words(length(LM, Ch), M, ' [-Wformat]') :- char_code(C, Ch), atomic_list_concat(['length modifier ''', LM, ''' results in undefined behavior or no effect with ''', C, ''' conversion specifier'], M).
 dr_fmt_words(fort_size(B, D, S), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but size argument is ', S], M).   % a size's (1.6.110)
 dr_fmt_words(fort_src(B, D, L), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but the source string has length ', L, ' (including NUL byte)'], M).
+dr_fmt_words(fort_chk(B, D, S), M, ' [-Wbuiltin-memcpy-chk-size]') :- !, atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but size argument is ', S], M).   % a _chk form's size (1.6.112)
 dr_fmt_words(fort_bound(B, D, S), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' size argument is too large; destination buffer has size ', D, ', but size argument is ', S], M).
 dr_fmt_words(fort_fmt(B, D, N, P), M, Fl) :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but format string expands to at least ', N], M), ( P == yes -> Fl = ' [-Wformat-overflow-non-kprintf]' ; Fl = ' [-Wformat-overflow]' ).
 dr_fmt_words(fort_trunc(B, S, N, P), M, Fl) :- atomic_list_concat(['''', B, ''' will always be truncated; specified size is ', S, ', but format string expands to at least ', N], M), ( P == yes -> Fl = ' [-Wformat-truncation-non-kprintf]' ; Fl = ' [-Wformat-truncation]' ).

@@ -1007,6 +1007,19 @@ ccl_lib_proto(printf, i, [c], true).            ccl_lib_proto(sprintf, i, [s, c]
 ccl_lib_proto(scanf, i, [c], true).             ccl_lib_proto(sscanf, i, [c, c], true).
 ccl_lib_proto(vprintf, i, [c, l], false).       ccl_lib_proto(vsprintf, i, [s, c, l], false).   ccl_lib_proto(vsnprintf, i, [s, z, c, l], false).
 ccl_lib_proto(vscanf, i, [c, l], false).        ccl_lib_proto(vsscanf, i, [c, c, l], false).
+%% ... AND THE _chk FORMS (1.6.112; clang 23's Builtins.td, the C library's `__memcpy_chk' and kin, which glibc and Apple's libc
+%% define and which check the object's size at run time): `__builtin___memcpy_chk(d, s, n, __builtin_object_size(d, 0))' is the
+%% library's `__memcpy_chk' by its prototype -- the object's size the last argument, before the format where one follows,
+%% printf's flag before the format --, as clang calls it where the size is not known to fit. C and C++ refused each as `use of
+%% unknown builtin', the form that glibc's headers give under _FORTIFY_SOURCE
+ccl_lib_proto('__memcpy_chk', p, [p, q, z, z], false).   ccl_lib_proto('__memmove_chk', p, [p, q, z, z], false).  ccl_lib_proto('__mempcpy_chk', p, [p, q, z, z], false).
+ccl_lib_proto('__memset_chk', p, [p, i, z, z], false).   ccl_lib_proto('__strcpy_chk', s, [s, c, z], false).      ccl_lib_proto('__stpcpy_chk', s, [s, c, z], false).
+ccl_lib_proto('__strcat_chk', s, [s, c, z], false).      ccl_lib_proto('__strncpy_chk', s, [s, c, z, z], false).  ccl_lib_proto('__stpncpy_chk', s, [s, c, z, z], false).
+ccl_lib_proto('__strncat_chk', s, [s, c, z, z], false).  ccl_lib_proto('__strlcpy_chk', z, [s, c, z, z], false).  ccl_lib_proto('__strlcat_chk', z, [s, c, z, z], false).
+ccl_lib_proto('__sprintf_chk', i, [s, i, z, c], true).   ccl_lib_proto('__snprintf_chk', i, [s, z, i, z, c], true).
+ccl_lib_proto('__vsprintf_chk', i, [s, i, z, c, l], false).  ccl_lib_proto('__vsnprintf_chk', i, [s, z, i, z, c, l], false).
+ccl_lib_proto('__printf_chk', i, [i, c], true).          ccl_lib_proto('__fprintf_chk', i, [p, i, c], true).
+ccl_lib_proto('__vprintf_chk', i, [i, c, l], false).     ccl_lib_proto('__vfprintf_chk', i, [p, i, c, l], false).
 %% ... AND THE COMPLEX FUNCTIONS (1.6.54; C17 7.3, clang 23's Builtins.td): `__builtin_creal', `__builtin_cabsf',
 %% `__builtin_cexpl' and kin, each the library's function of its name by its prototype -- the real part, the imaginary part,
 %% the magnitude and the angle a real of the complex, the others a complex, `cpow' of two. C refused each as `call to

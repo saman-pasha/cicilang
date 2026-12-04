@@ -1504,6 +1504,7 @@ ck_lib_container_arg(F, Args, A) :- catch(ccl_declared(F, fn(_, Ps, _)), _, fail
 %% `r = __builtin_assume_aligned(r, 8)' were `plain pointer not consumed'
 ck_library_borrow(F) :- memberchk(F, ['__builtin_assume_aligned', '__builtin_align_up', '__builtin_align_down', '__builtin_launder']), !.
 ck_library_borrow(F) :- atom_concat('__builtin_', G, F), !, ck_library_borrow(G).
+ck_library_borrow(F) :- atom_concat('__', R, F), atom_concat(G, '_chk', R), !, ck_library_borrow(G).   % ... and its _chk form, the library's `__mempcpy_chk' (1.6.112)
 ck_library_borrow(F) :- memberchk(F, [memcpy, memmove, memset, memccpy, memchr, strcpy, strncpy, strcat, strncat, strchr, strrchr, strpbrk, strstr,
     wmemcpy, wmemmove, wmemset, wmemchr, wcscpy, wcsncpy, wcscat, wcsncat, wcschr, wcsrchr, wcspbrk, wcsstr,
     stpcpy, stpncpy, wcpcpy, wcpncpy, mempcpy, wmempcpy, memrchr, rawmemchr, strchrnul]), !.

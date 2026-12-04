@@ -428,6 +428,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.109 | clang's format warnings over printf, scanf, their kin and GCC's format attribute, each at its argument's line, a comparison of two enumerations, an enumeration that an int holds not and a string plus a constant | clang's and clang++'s format words, an enumeration's type by its values -- twelve driver checks and four fixtures against clang 23 (reader 258, lowering 272) |
 | 1.6.110 | clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size --, Microsoft's, scanf's and C23's length modifiers, C's wide literals in a format, C++'s offsetof a size_t | clang's and clang++'s -Wfortify-source, -Wformat-overflow and -Wformat-truncation words -- nineteen driver checks and two fixtures against clang 23 (reader 259, lowering 273) |
 | 1.6.111 | C's _Generic over an enum by its integer type, C++'s enums by their values' bits, an unnamed enum's typedef, a deduction guide that is no template, a global's deduction, a format named by a const object, a C++ member's format attribute, -Wstring-plus-int of a wide literal and in a global, a 64-bit overflow, the range's words | two faults of the run time and three old refusals mended, clang's and clang++'s words -- fourteen driver checks and two fixtures against clang 23 (reader 260, lowering 274) |
+| 1.6.112 | the conversion warnings of a full expression in clang's order, a const object in the fortify check, a value thrown away by clang's rule, a comparison in parentheses, a for's step, clang's _chk builtins, _Generic's constraints and its qualified associations | a fault of the run time and a builtin that was refused mended, six faults of 1.6.104 to 1.6.108 that its driver gate found mended in their steps -- seventeen driver checks and two fixtures against clang 23 (reader 261, lowering 275) |
 
 ## M5 — the C++ mode
 
@@ -32692,3 +32693,132 @@ THE BROKEN COPIES. 44 copies of the work copy, the control and 43 with one of th
 against the step's fourteen checks and its two fixtures: 38 caught, one that 1.6.112's check tells apart, four that
 change nothing that a program shows, and the control missing nothing. Over the work tree after the port: the toolchain
 check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.112 — a full expression's conversion warnings in clang's order, a const object in the fortify check, a value thrown away by clang's rule, a comparison in parentheses, clang's _chk builtins, _Generic's constraints
+
+**1.6.112: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.111, its items the order of a comparison's range warnings in one expression, a size, a source string and a format
+that clang folds from a const object, the `_chk` builtins and a comparison in parentheses, probed against clang 23's
+rules, and what the probes found beside them: fifteen faults are mended -- one of them of the run time, `_Generic`'s
+choice of a qualified association, and one a builtin that was refused -- and the record loses five items. Four checks
+tell apart the broken copies of 1.6.110 and 1.6.111 that no check caught. cocolog's master is 3.78.22 (8e5c335) still.
+Committed at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks,
+which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits,
+and the next commit carries its numbers.**
+
+1. C AND C++: A FULL EXPRESSION'S CONVERSION WARNINGS IN CLANG'S ORDER (`ir_ca_root/1`, `ir_ca_full/1`,
+   `ir_ca_blocks/2`, `ir_ca_warn/1`; clang's `CheckCompletedExpr` and the work list of `AnalyzeImplicitConversions`):
+   the warnings of a constant's conversion, a literal's, an out-of-range value's, a bit-field's truncation and a
+   comparison's range that one full expression holds are said after its other words, a node's own first, then its
+   operands from the right to the left, a comparison's from the left, a conditional's condition and arms in their order:
+   `f(c > 300, s == 70000)` says 70000 first, `h(1.5, 2.5)` 2.5 first, `x ? c > 300 : s == 70000` 300 first. The
+   lowering notes them in its walk's order, a node's after its operands', so the order is the walk's turned back, a
+   comparison's and a conditional's blocks turned before it; an expression that no other holds is a root, and GNU's
+   statement expression has roots of its own. They were said from the left to the right.
+2. C AND C++: A BRACED LIST IS ONE FULL EXPRESSION (`ir_locals/2`): the warnings of a declarator's braced list, `int a[]
+   = { c > 300, s == 70000 };`, are one root's, in 1's order; each item was a root of its own.
+3. C AND C++: A CONST OBJECT'S VALUE AS A FORTIFY SIZE (`ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
+   `ir_cobj_fold/3`; clang's `EvaluateAsInt`, which reads an object that is const and not volatile, its initializer a
+   constant): `const int n = 8; memcpy(b, src, n);` of a `char b[4]` is `'memcpy' will always overflow; destination
+   buffer has size 4, but size argument is 8`, a static const, a global, C++'s constexpr local and an expression over
+   them too, each its initializer's value converted to the object's type. It was no constant, and no word was said.
+4. C AND C++: A CONST ARRAY'S CHARACTERS AS A FORTIFY SOURCE (`ir_fort_expr_cs/4`, `ir_fort_strlen/2`; clang's
+   `tryEvaluateStrLen`): `strcpy(b, s)` of a `const char s[] = "abcdefgh"`, a braced list of characters, a const pointer
+   `char *const r = "..."` and an offset into one, `s + n`, have their characters up to a NUL, an array that its
+   characters fill with no NUL none; a pointer's initializer reaches only an array of static storage, `const char *const
+   p = s + 1;` of a local `s` no constant, as clang has it. They were no constants.
+5. C AND C++: A VALUE THROWN AWAY BY CLANG'S RULE (`ir_unused_res/2`, `ir_unused_kind/2`; clang's
+   `Expr::isUnusedResultAWarning`): an operator's value is thrown away whatever effects its operands have -- `g() + 1;`,
+   `-g();`, `*p++;`, `a[g()];`, `(char)g();`, `sizeof(g());` are `expression result unused`; each was said only where no
+   part had an effect.
+6. C AND C++: THE LOGICAL OPERATORS, THE CONDITIONAL AND THE NAMES (`ir_unused_res/2`): `&&` and `||` are thrown away
+   where both operands' values are, `x && (g(), 1);` but not `g() && x;`; a conditional where both arms' are; a name, a
+   function's too, a literal and a compound literal are; a place of a volatile type in C is none, which C reads. `g() &&
+   x;` was said, `x && (g(), 1);` not.
+7. C AND C++: A CAST TO `void *` THROWN AWAY (`ir_unused_kind/2`, the driver's words): `(void *)x;` is clang's own
+   `expression result unused; should this cast be to 'void'?`, said at once; it was the plain words.
+8. C AND C++: A COMMA (`ir_comma_kind/2`): a comma's value is its right operand's, a literal zero there none, `(g(),
+   0);`; its left operand is held to 5's rule, `(g() + 1, 2);` its words; and a comparison under a comma takes the
+   value's words. A comma's left operand was held to the old rule.
+9. C AND C++: A FOR'S STEP (`ir_unused_warn_at/2`): `for (i = 0; i < n; i + 1)` says `expression result unused` of its
+   step after its condition's words and before its body's; it said none.
+10. C AND C++: A COMPARISON IN PARENTHESES (`ir_paren_pair/2`, the driver's `dr_paren_cmp/3` and
+    `dr_paren_stmt_start/1`; clang's `DiagnoseUnusedComparison`, which takes a bare comparison alone): `(x == 1);` and
+    `((x != 2));` are `expression result unused`, `(x == 1), g();` the comma's words, each with no note and where a path
+    reaches it. The read keeps no group, so the lowering gives the comparison's candidate and the value's, each in its
+    place, and the driver says one by the file's tokens -- a group at a statement's start on the line, a comparison in
+    it, `;` or `,` after it. They were the comparison's words, `equality comparison result unused` and its note.
+11. C++: AN ASSIGNMENT AND A PREFIX STEP ARE LVALUES (`ir_cmp_assignable/1`): the note `use '=' to turn this equality
+    comparison into an assignment` follows `(x = 1) == 2;` and `++x == 2;`, as clang++ says it; it was not said.
+12. C AND C++: CLANG'S _chk BUILTINS (`ccl_lib_proto/4`, `ir_fort_chk/4`, `ir_fort_osize/2`, `ir_fmt_chk/3`, the check's
+    `ck_library_borrow/1`): `__builtin___memcpy_chk(d, s, n, __builtin_object_size(d, 0))` and the forms of memmove,
+    mempcpy, memset, strcpy, stpcpy, strcat, strncpy, stpncpy, strncat, strlcpy, strlcat, sprintf, snprintf, vsprintf,
+    vsnprintf, printf, fprintf, vprintf and vfprintf call the C library's `__memcpy_chk` and kin, which check the
+    object's size at run time, as clang calls them -- the form that glibc's headers give under _FORTIFY_SOURCE; a size
+    past an explicit object size is `'memcpy' will always overflow; destination buffer has size 4, but size argument is
+    9 [-Wbuiltin-memcpy-chk-size]`, a source string and a format's least length in the plain forms' words; their results
+    are a place in the destination to the safe part. In C++ the words go to the builtin's name as written. Each was `use
+    of unknown builtin '__builtin___memcpy_chk'`.
+13. C AND C++: _GENERIC'S ASSOCIATIONS OF COMPATIBLE TYPES (`ccl_generic_dup/3`, `ccl_generic_compat/2`; C17 6.5.1.1/2):
+    `int: 1, I: 2` over `typedef int I`, and in C `enum F: 1, unsigned: 2` and their pointers, are `type 'unsigned int'
+    in generic association compatible with previously specified type 'enum F'` with clang's note `compatible type 'enum
+    F' specified here`, a qualifier making another type; the first one took it.
+14. C AND C++: A CONTROLLING TYPE THAT NO ASSOCIATION TAKES: `_Generic(1.5, int: 1)` is `controlling expression type
+    'double' not compatible with any generic association type`; it was `not lowered yet: expr(generic(...))`.
+15. C: AN ASSOCIATION OF A QUALIFIED TYPE IS NEVER CHOSEN (`ccl_generic_pick`): `_Generic(ci, const int: 1, int: 2)` of
+    a `const int ci` is 2, the controlling expression's value being unqualified; the pick took the association's type
+    without its qualifiers, 1. A fault of the run time.
+
+FOUND BEFORE THE CHAIN. The record named 1, 3, 4, 10 and 12; probes of clang 23 gave 2 beside 1, 5 to 9 and 11 beside
+10, and 13 to 15 beside 12's checks, where a `_Generic` over the builtins' types chose. The forms that the broken copies
+of 1.6.110 and 1.6.111 asked gave the four checks that tell them apart: a format's least length of `%s` with no width
+and a wide character for `%s` (1.6.110's two copies), an enum past 32 bits compared with -1 in C++ (1.6.110's copy of
+1.6.109's check of the enumerators), and `_Generic` of one enum against another enum's association (1.6.111's copy).
+
+MENDED BEFORE THE CHAIN. The driver gate that the step ran over its tree before its chain, 429 right and six wrong,
+found six checks of earlier steps whose words or forms the steps 1.6.104 to 1.6.108 had moved: 1.6.24's typedef's aka,
+1.6.23's incompatible pointers (the warnings of 1.6.105), 1.6.53's misfit candidates (the literal conversion of
+1.6.106), 1.6.40's weak declarations and 1.6.14's two checks of a void value (the always-true address and the
+self-comparison of 1.6.107), and 1.6.95's member of its own record's type in a class that a member's declaration defines
+(1.6.108). Each is mended in its own step's tree and entry, before that step's chain. Its flow gate's first run over the
+tree was RED (1560 s): `ir_paren_pair/2`, a helper of 10, stood between the clauses of `ir_cmp_note/3`; it is moved
+after their last, in this tree and in the next one, and the step's chain runs the gate again. Its broken copies left
+nine that no check told apart, the control aside: 1.6.113's checks tell seven of them apart, and the form of one, a
+statement expression's own declaration, found a fault of this step's order that 1.6.113 mends; one changes nothing a
+program shows; and the text of one, a group inside a group at a statement's start, is clang's own rule, which 1.6.114
+takes.
+
+THE CHECKS. Seventeen checks of the driver gate, each form's warnings, notes and exit against clang 23's: the order in
+C, over the sums and lists of C, and in C++ (three); a const object in the fortify check in C, the objects that clang
+folds and those that it does not, and in C++ (three); a value thrown away in C, the logical operators and the
+parentheses in C, and in C++ (three); the `_chk` builtins' words in C, their run in C and in C++ (three); `_Generic`'s
+constraints in C, its choices in C, and in C++ (three); a format's least length of `%s` and a wide character (one); and
+a C++ enum past 32 bits compared with -1 (one). Two fixtures: `chkbuiltins.c` and `chkbuiltinscpp.cpp`, each held to
+clang's output, a child's overflow stopped by the library.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses the order of the range warnings in one
+expression, a size, a source string and a format that clang folds from a const object, the `_chk` builtins, a comparison
+in parentheses and `x && (g(), 1);`, and names what the probes found beside them and leave: a lambda's captured array as
+a fortify destination; a direct call of the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes; a
+call of a function of GCC's const or pure attribute thrown away, `__builtin_expect(x, 1);` among them; a statement
+expression's value thrown away; a `_Generic` association of a qualified type, never chosen, which clang says
+`-Wunreachable-code-generic-assoc`; a comparison in parentheses on a line that holds another statement of a comparison;
+and the conversion warnings of an assignment whose both sides have them, which clang says the left side's first. A new
+record, `C++: A COPY-INITIALIZATION OF TWO USER CONVERSIONS BUILDS`: `Box<int> u = Tag{7};` over `Box(int)` and `Tag`'s
+`operator int()`, which clang++ refuses, `no viable conversion from 'Tag' to 'Box<int>'`.
+
+THE VERSIONS. The module 1.6.112. The reader 261 (_Generic's associations of compatible types and its pick, which a kept
+read holds); the lowering 275 (the order of a full expression's conversion warnings, a const object in the fortify
+check, a value thrown away, a comparison in parentheses and the `_chk` builtins).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. 63 copies of the work copy, the control and 62 with one of the step's rules undone or broken, run
+against the step's seventeen checks and its two fixtures: 53 caught; seven that 1.6.113's checks tell apart -- the order
+of a condition's range warnings (CB2, CB4), of a statement expression's own declaration, whose form found a fault of the
+step that 1.6.113 mends (CB6), and of a comparison's own warning before its operands' (CB12), and a const object in the
+fortify check: its value converted to its type, an array that its literal fills with no NUL and an array of ints (CB18,
+CB22, CB25) --; one that changes nothing a program shows, a noted warning taken for a conversion's, which no noted
+warning is (CB11); one whose broken text is clang's own rule, a group inside a group at a statement's start, which
+1.6.114 takes (CB42); and the control missing nothing. Over the work tree after the port: the toolchain check strict
+GREEN. No CI job ran (the owner's rule of 0.271).
