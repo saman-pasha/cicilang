@@ -432,6 +432,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.113 | C++'s conversions of an initialization -- a new-expression's arguments, a global through a conversion function and from a cast to its own class, two user conversions refused, a value's conversion function --, a C global's list elided before its designator, a statement expression's value and a const or pure function's call thrown away | two faults of the run time and seven old refusals mended -- eleven driver checks and two fixtures against clang 23 (reader 262, lowering 276) |
 | 1.6.114 | a comparison in parentheses after a head, a label and a case; C++'s two user conversions at every site, a member by its value's conversion function, a conditional's arms of two types converted or refused; C's conditional of a pointer and an integer, of two incompatible pointers and of a record | four faults of the run time and six old refusals mended -- fifteen driver checks and three fixtures against clang 23 (reader 262, lowering 277) |
 | 1.6.115 | values thrown away that a macro's body writes and a macro's argument's note; sizeof's conditionals; _Generic's qualified association; C's initializers that override earlier ones, their side effects, a positional item after a deep designator, a GNU range with side effects; C++'s members and globals by a conversion function, __builtin_expect thrown away, a conditional bound to a reference; a string plus an integer in a macro | four faults of the run time and two old refusals mended -- fifteen driver checks and one fixture against clang 23 (reader 263, lowering 278) |
+| 1.6.116 | a label that a later reached goto names; a passed argument's warning at its line; a const or pure call as a comma's operand, its words at once; a const reference's converted temporary; two comparisons on one line; a global record's items converted; a character array's own list; designated items in their places' order | one fault of the run time mended -- seven driver checks and one fixture against clang 23 (reader 263, lowering 279) |
 
 ## M5 — the C++ mode
 
@@ -33172,6 +33173,67 @@ THE VERSIONS. The module 1.6.115. The reader 263 (C's GNU range with side effect
 values' tokens and the macro body's words, sizeof's conditionals, C++'s `__builtin_expect`, the members and globals by a
 conversion function, the override words and their side effects, the deep designator's places, the range's refusal after
 the function's words, the compound literal's overrides, a conditional bound to a reference).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. Its broken copies had not run at the commit; the next commit carries them. Over the work tree after
+the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.116 — a label that a later reached goto names; a passed argument's warning at its line; a const or pure call as a comma's operand, its words at once; a const reference's converted temporary; two comparisons on one line; a global record's items converted; a character array's own list; designated items in their places' order
+
+**1.6.116: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY,
+WHAT 1.6.115 LEAVES`, probed against clang 23's rules, and what the probes found beside it: eleven faults are mended --
+one of them of the run time -- and the record loses five items. cocolog's master is 3.78.22 (8e5c335) still. Committed
+at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks, which passed
+over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits, and the next
+commit carries its numbers.**
+
+1. C: A LABEL THAT ONLY A LATER GOTO NAMES, WHERE A REACHED PATH TAKES THAT GOTO (the lowering's `ir_gr_labels/2`,
+   `ir_gr_fix/3`, `ir_gr_walk/6`; clang's CFG): `again:` after a return, which only `goto again;` in a later label's
+   reached block names, said none of its block's late words, `x + 1;`'s `expression result unused`; a walk of the body
+   finds the labels that reached gotos name.
+2. C: A PASSED ARGUMENT'S WARNING AT ITS ARGUMENT'S LINE (`dr_arg_line/5`): `take(\n s, 3)` says its qualifier's words
+   at the line of `s`, where clang says them; they stood at the call's line.
+3. C AND C++: A CONST OR PURE FUNCTION'S CALL AS A COMMA'S LEFT OPERAND (`ir_comma_kind/2`): `sq(5), 6;` and `int k =
+   (sq(2), 3);` are clang's `ignoring return value of function declared with const attribute`; C said none, and C++ said
+   the comma's words.
+4. C AND C++: ... AND ITS WORDS AT ONCE (the lowering's at-once words): they come before a value's `expression result
+   unused`, which the body's end holds, as clang says them with `Diag` where a value's take `DiagIfReachable`.
+5. C++: A CONST REFERENCE BOUND TO A CONVERTED TEMPORARY (`ir_ref_convert/3`): `const signed char &r = 300;` says
+   clang++'s `implicit conversion from 'int' to 'const signed char' changes value from 300 to 44`; none was said.
+6. C: TWO COMPARISON STATEMENTS ON ONE LINE (`dr_pc_next/4`, `dr_paren_cmp_k/4`, `dr_cmp_stmt_at/3`): `(x == 1); x ==
+   2;` is `expression result unused` and `equality comparison result unused` with its note, each half of the lowering's
+   pair counted at the line and the line's K-th comparison statement choosing; both took the group's words.
+7. C: A GLOBAL RECORD'S ITEMS CONVERTED (`ir_ginit_cv/3`, `ir_ginit_rec/4`): `struct A g = { 300, 2 };` over a `signed
+   char` member says clang's `implicit conversion from 'int' to 'signed char' changes value from 300 to 44`, by the
+   members or the designators; an array's items said theirs, a record's none.
+8. C: ... THE MEMBERS THAT BRACE ELISION FILLS, `struct Q g4 = { 1, 2, 300 };`, and THE LAST PLACE FIRST, as clang's
+   work list takes the semantic list's items, `{ 300, 70000 }` the 70000's first.
+9. C: A CHARACTER ARRAY'S OWN LIST (`ir_char_item_ok/2`, `ir_char_list_mode/2`): `signed char a[2] = {200, 1};` and
+   `char ca[3] = { 255, -129, 128 };` say nothing of a value that the character's width holds signed or unsigned, the
+   -129's alone, a local's and a global's, as clang; a list that brace elision makes says them.
+10. C: DESIGNATED ITEMS EVALUATED IN THEIR PLACES' ORDER (`ir_sem_order/3`, `ir_sem_paths/5`; clang's semantic list): `{
+    .c = f(3), .a = f(1), .b = f(2) }` called f(3) first, where clang calls f(1), f(2), f(3) -- a fault of the run time;
+    a union's list, brace elision and two items one of whose places holds the other's keep the written order.
+11. C: ... AND THEIR WORDS IN THE SAME ORDER, `{ .v = 500, .u = 600 }` the 500's first.
+
+MENDED BEFORE THE CHAIN. Its flow gate had not run at the commit; the next commit carries it.
+
+THE CHECKS. Seven checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's: a
+label that a later goto names and a passed argument's line (one), a const or pure call in C (one) and C++ (one), a const
+reference's temporary (one), two comparisons on one line (one), a global record's items and a character array's own list
+(one), and designated items in their places' order, built and run (one). One fixture: `designorder.c`, held to clang's
+output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.116 LEAVES` loses a const function's
+call as a comma's operand, a comparison in parentheses beside another on its line, a label that only a later goto names,
+a passed argument's line and a const reference's temporary, and keeps a namespace's enumerator said by its value alone,
+C++20's parenthesized aggregate's conversion and a folded call's argument conversion, which the probes found as the
+record names them.
+
+THE VERSIONS. The module 1.6.116. The reader 263 still; the lowering 279 (the labels of a reached goto, a const call as
+a comma's operand and at once, a const reference's temporary, a global record's items and their order, a character
+array's own list, and the designated items' order).
 
 THE NETS. Its nets had not run at the commit; the next commit carries them.
 

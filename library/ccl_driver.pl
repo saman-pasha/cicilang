@@ -1775,7 +1775,7 @@ dr_pp_warnings :-
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
-dr_ir_warnings(F) :-
+dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs counted at their lines (1.6.116, dr_pc_next/4)
     (   nb_current('$ck_return_warns', [_|_]) -> nb_getval('$ck_return_warns', Rs), nb_setval('$ck_return_warns', []), findall(W, member(_-W, Rs), RWs0), reverse(RWs0, RWs),   % a body's end that no lowering of its function said (1.6.105): after the rest
         ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(RWs, RWs1), append(RWs1, Ws0, Ws2), nb_setval('$ir_warnings', Ws2)
     ;   true ),
@@ -1815,8 +1815,13 @@ dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
         dr_ir_warnings_([w(W, P, L)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
     dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(noted(W, param(C, DL, I, PN)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a passed argument's, at the argument's line (1.6.116)
+    ( catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, noted(W, param(C, DL, I, PN)), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a comparison's words or, in parentheses, the value's (1.6.112)
-    ( How = cmp(Alt) -> ( catch(dr_paren_cmp(F, L, Alt), _, fail) -> Say = no ; Say = yes ) ; ( catch(dr_paren_cmp(F, L, W), _, fail) -> Say = yes ; Say = no ) ),
+    ( How = cmp(Alt) -> Half = cmp, Kind = Alt ; Half = paren, Kind = W ),
+    (   Kind == unused_value, catch(dr_pc_next(F, L, Half, K), _, fail), catch(dr_paren_cmp_k(F, L, K, Paren), _, fail) -> true   % the K-th comparison statement of the line (1.6.116)
+    ;   catch(dr_paren_cmp(F, L, Kind), _, fail) -> Paren = yes ; Paren = no ),
+    ( ( Half == cmp, Paren == no ; Half == paren, Paren == yes ) -> Say = yes ; Say = no ),
     ( Say == yes -> dr_ir_warning(F, Last, W, L), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(se(L2, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a statement expression's value thrown away, at its last expression's line, where the file writes it (1.6.113)
     ( catch(( dr_tok_file(F, Ts), append(_, [tok(p, '(', L), tok(p, '{', _)|_], Ts) ), _, fail) -> dr_ir_warning(F, Last, W, L2), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
@@ -1922,6 +1927,20 @@ dr_paren_cmp(F, L, W) :- dr_tok_file(F, Ts), append(Pre, [tok(id, M, L), tok(p, 
     catch(pp_macro(M, Ps, Body), _, fail), is_list(Ps), dr_group(Rest, 0, [], In, _, After),   % that its body puts in parentheses (1.6.115): `CHECK(x == 1);' over `#define CHECK(e) (e)'
     member(tok(p, Op, _), In), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( W == unused_value -> After = [tok(p, ';', _)|_] ; W == comma_left -> After = [tok(p, ',', _)|_] ),
     append(_, [tok(p, '(', _), tok(_, P, _), tok(p, ')', _)|_], Body), memberchk(P, Ps), !.
+%% ... AND TWO COMPARISON STATEMENTS ON ONE LINE (1.6.116): the K-th pair of the line, each half counted in its order (dr_pc_next/4),
+%% is the K-th statement of the line whose top is a comparison -- a group that the statement is, or one with no `=' and no `,' at
+%% its top --, in parentheses where the group is the statement; `(x == 1); x == 2;' took the group's words for both
+dr_pc_next(F, L, Half, K) :- integer(L), ( nb_current('$dr_pc_seen', S0) -> true ; S0 = [] ), Key = k(F, L, Half),
+    ( select(Key-K0, S0, S1) -> K is K0 + 1 ; K = 1, S1 = S0 ), nb_setval('$dr_pc_seen', [Key-K|S1]).
+dr_paren_cmp_k(F, L, K, Paren) :- dr_tok_file(F, Ts), findall(P, dr_cmp_stmt_at(Ts, L, P), Ps), nth1(K, Ps, Paren).
+dr_cmp_stmt_at(Ts, L, Paren) :- append(Pre, [T|Rest], Ts), arg(3, T, L0), L0 == L, \+ last(Pre, tok(p, '(', _)), dr_paren_stmt_start(Pre), dr_stmt_toks([T|Rest], 0, St),   % no group's inside
+    (   T = tok(p, '(', _), dr_group(Rest, 0, [], In, _, [tok(p, ';', _)|_]) -> once(( member(tok(p, Op, _), In), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']) )), Paren = yes
+    ;   dr_top_toks(St, 0, Top), once(( member(tok(p, Op, _), Top), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']) )), \+ ( member(tok(p, Q, _), Top), memberchk(Q, ['=', ',', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']) ), Paren = no ).
+dr_stmt_toks([], _, []).
+dr_stmt_toks([tok(p, ';', _)|_], 0, []) :- !.
+dr_stmt_toks([T|Ts], D, [T|Us]) :- dr_tok_depth(T, D, D1), dr_stmt_toks(Ts, D1, Us).
+dr_top_toks([], _, []).
+dr_top_toks([T|Ts], D, Us) :- dr_tok_depth(T, D, D1), ( D =:= 0, D1 =:= 0 -> Us = [T|Us1] ; Us = Us1 ), dr_top_toks(Ts, D1, Us1).
 dr_paren_stmt_start([]) :- !.
 dr_paren_stmt_start(Pre) :- last(Pre, T), ( T = tok(p, P, _), memberchk(P, [';', '{', '}', '(']) ; T = tok(kw, K, _), memberchk(K, [else, do]) ), !.   % ... and inside a group, a comma's left operand (1.6.114): `((x == 1), g());'
 dr_paren_stmt_start(Pre) :- reverse(Pre, [tok(p, ')', _)|R]), dr_head_open(R, 0, [tok(kw, K, _)|_]), memberchk(K, [if, while, for]), !.   % ... AFTER AN IF'S, A WHILE'S OR A FOR'S HEAD (1.6.114)
@@ -2008,6 +2027,10 @@ dr_token_line(fmt(c(N, K), Where, _), F, L, L1) :- dr_tok_file(F, Ts), once(( ap
 %% format's piece that holds its offset, the literal's pieces counted by their characters, or the callee's (1.6.110, a size's
 %% warning, clang's TheCall->getBeginLoc()); a call that the tokens do not show, a macro's, says nothing
 dr_call_in(Ts, N, LN, As) :- append(_, [tok(id, N, LN), tok(p, '(', _)|R], Ts), dr_call_args(R, 0, [], [], As).
+%% ... AND A PASSED ARGUMENT'S WARNING (1.6.116): the first call of the callee among the file's tokens from the statement's line, its
+%% argument of the index that the parameter's note names (ir_arg_note/2), at its first token's line
+dr_arg_line(F, L, C, I, L1) :- integer(L), integer(I), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
+    once(dr_call_in(Run, C, _, As)), nth0(I, As, [tok(_, _, L1)|_]), integer(L1).
 dr_call_args([T|Ts], D, Cur, Acc, As) :-
     (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) )
     ;   D =:= 0, T = tok(p, ',', _) -> reverse(Cur, A), dr_call_args(Ts, D, [], [A|Acc], As)

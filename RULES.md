@@ -16665,6 +16665,19 @@ in the first topic (The ccllib gate).
   throws it as the function's lowering ends, after its other words, as clang generates a function's code after its
   parse; `-fsyntax-only` takes its places, and a global's list (no constant) takes them for its own refusal. Its copies
   called f once an element, where GCC calls it once and clang builds nothing. (1.6.115)
+- A LIST'S CONVERSION WORDS (1.6.116; clang's AnalyzeImplicitConversions over the semantic list; `ir_ginit_cv/3`,
+  `ir_ginit_rec/4`, `ir_char_item_ok/2`, `ir_char_list_mode/2`): a global's braced list converts each item to its
+  place's type with clang's words, a record's items by its members or their designators, the members that brace elision
+  fills from the list, the last place first -- `struct A g = { 300, 2 };` over a `signed char` member said none --; and
+  a character array's own list, not one that brace elision makes, says no word of a value that the character's width
+  holds signed or unsigned, `signed char a[2] = {200, 1};` and `char ca[3] = { 255, -129, 128 };` the -129's alone, a
+  local's (`'$ir_char_list'`, `'$ir_elided'`) and a global's, as clang. (1.6.116)
+- A LIST'S DESIGNATED ITEMS ARE EVALUATED IN THEIR PLACES' ORDER (1.6.116; clang's InitListChecker makes a semantic list
+  of the object's places, which its code generation evaluates; `ir_sem_order/3`, `ir_sem_paths/5`): a local's list gives
+  each item its place's designators and sorts the items by their places, two of one place in their own order, before the
+  lowering's walk: `{ .c = f(3), .a = f(1), .b = f(2) }` called f(3) first, where clang calls f(1), f(2), f(3), and the
+  items' words follow the same order. A union's list, brace elision, and two items one of whose places holds the other's
+  keep the written order. Fixture `designorder.c`. (1.6.116)
 - ... AND A C GLOBAL'S LIST IS ELIDED INTO ITS ELEMENTS' OR MEMBERS' BRACES BEFORE ITS FIRST DESIGNATOR (1.6.113; C17
   6.7.9/17, /20; `ir_gelide_pre/3` over `ccl_arr_elide/3` and `ccl_elide_members/4`): the items before the designator
   are braced first, each element or member taking the items that it needs, so that the designator lands where the cursor
@@ -16736,6 +16749,11 @@ in the first topic (The ccllib gate).
   (x, 3)` say nothing, and a function-like macro's argument separators are no comma of the program's. A function-like
   macro whose body puts a parameter in parentheses, `CHECK(x == 1);` over `#define CHECK(e) (e)`, is a comparison in
   parentheses (`dr_paren_cmp/3`). Each was said. (1.6.115)
+- ... AND TWO COMPARISON STATEMENTS ON ONE LINE (1.6.116; `dr_pc_next/4`, `dr_paren_cmp_k/4`, `dr_cmp_stmt_at/3`): the
+  lowering's pair of candidates for each comparison thrown away, each half counted in its order at the line, is the K-th
+  statement of the line whose top is a comparison -- a group that the statement is, or one with no `=` and no `,` at its
+  top, a group's inside apart --, in parentheses where the group is the statement: `(x == 1); x == 2;` is `expression
+  result unused` and `equality comparison result unused` with its note, where both took the group's words. (1.6.116)
 - ... AND A MACRO'S ARGUMENT'S NOTE (1.6.115; clang's DiagnosticRenderer, `checkRangesForMacroArgExpansion`;
   `dr_macro_arg_note/4`, `dr_macro_arg_at/4`, `dr_define_line/4`, `dr_mnote_say/0`): a value thrown away that a
   function-like macro's argument writes, where clang's expression gives one range -- a name, a literal, a unary
@@ -16759,6 +16777,9 @@ in the first topic (The ccllib gate).
   its call, which the desugaring folded to its first argument, so that the lowering says clang++'s `ignoring return
   value of function declared with const attribute [-Wunused-value]`, as of `__builtin_popcount`, `__builtin_clz` and
   `__builtin_abs`; it said `expression result unused`. (1.6.115)
+- ... AND A CONST REFERENCE'S CONVERTED TEMPORARY (1.6.116; `ir_ref_convert/3`): `const signed char &r = 300;` is
+  clang++'s `implicit conversion from 'int' to 'const signed char' changes value from 300 to 44
+  [-Wconstant-conversion]`, the temporary's conversion asked as a variable's; none was said. (1.6.116)
 - ... IN CLANG'S ORDER AND WHERE A PATH REACHES THEM (1.6.105; `ir_warn_order/2`, `dr_warn_by_place/3`, `ir_warn/1`,
   `ir_stmts/1`, `ir_dead_when/3`, `ir_reached_label/1`): a function's warnings that clang's parse says at once -- an
   excess item, a pointer's, a comparison's, an overflow, a signed shift's result, a conversion that changes the sign
@@ -16769,6 +16790,17 @@ in the first topic (The ccllib gate).
   that a constant drops, in `while (0)` and a for whose condition is 0, and in the operand that `0 &&`, `1 ||` and a
   constant conditional do not take; and no warning is said in GCC's cleanup's call (`'$ir_quiet'`), whose argument is
   the attribute's. (1.6.105)
+- ... AND A LABEL THAT A REACHED GOTO NAMES, A LATER ONE TOO (1.6.116; clang's CFG; `ir_gr_labels/2`, `ir_gr_fix/3`,
+  `ir_gr_walk/6`): before a function's lowering, a walk of its body in its order finds the labels that a reached goto
+  names -- a statement reached where the one before it does not end its path, or a label of the set or a case stands
+  before it --, the targets added until the set holds, and such a label is reached (`ir_reached_label/1`): `again:`
+  after a return, which only `goto again;` in a later label's reached block names, said none of its block's late words.
+  A function with no goto asks nothing. (1.6.116)
+- ... AND A CONST OR PURE FUNCTION'S CALL AT ONCE (1.6.116; clang's DiagnoseUnusedExprResult says its words with `Diag`,
+  a value's with `DiagIfReachable`): `ignoring return value of function declared with const attribute` is said with the
+  parse's words, before a value's `expression result unused` that the body's end holds, and of a comma's left operand
+  too, `sq(5), 6;` and `int k = (sq(2), 3);`, in C and C++ (`ir_comma_kind/2`); a call through a pointer says none, as
+  clang's. (1.6.116)
 - ... AND A FULL EXPRESSION'S CONVERSION WARNINGS IN CLANG'S ORDER (1.6.112; Sema's CheckCompletedExpr and its
   AnalyzeImplicitConversions' work list; `ir_ca_root/1`, `ir_ca_full/1`, `ir_ca_blocks/2`, `ir_ca_warn/1`): the warnings
   of a constant's conversion, a literal's, an out-of-range value's, a bit-field's truncation and a comparison's range
@@ -16826,6 +16858,9 @@ in the first topic (The ccllib gate).
   the callee's first declaration, a prototype's or a definition's, by its name where it has one; under an index's
   warning, `array 'arr' declared here` of a member's array at the member's line in its record's definition, through `.`
   and `->`, and of a local array in C++ too; an array of a typedef's type shown as its array, `'int[4]'`. (1.6.106)
+- ... AND A PASSED ARGUMENT'S WARNING STANDS AT THE ARGUMENT'S LINE (1.6.116; `dr_arg_line/5`): the first call of the
+  callee among the file's tokens from the statement's line, its argument of the index that the parameter's note names,
+  at its first token's line, `take(\n s, 3)` at the line of `s`; it stood at the call's line. (1.6.116)
 - ... COMPARISONS THAT THEIR OPERANDS FIX AND CONSTANT LOGICAL OPERANDS (1.6.107; `ir_cmp_more/5`, `ir_self_cmp_warn/4`,
   `ir_null_cmp_warn/3`, `ir_range_cmp_warn/5`, `ir_logic_const_warn/3`, `ir_ptr_bool_warn/1`): a name, a member or an
   element by the same index compared with itself is `self-comparison always evaluates to true [-Wtautological-compare]`
@@ -20646,50 +20681,48 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.115 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.116 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
-  holds none; in C++ a const function's call through a pointer or as a comma's operand, of which clang says its words;
-  C's `-Wconditional-type-mismatch` of a conditional in a `_Generic`'s controlling expression, which the read's pick
-  keeps not; C's override words of an item that a function-like macro or a macro in a macro writes, said at the
-  declaration's line with no note of the macro, and none of an item that brace elision places; printf's literal format
-  in a `static_assert`'s operand, which clang 23 takes for no literal (`format string is not a string literal`); a
-  format call in a macro, which the file's tokens do not show; a double constant that rounds to zero, which the reader
-  holds as 0.0; a comparison in parentheses on a line that holds another statement of a comparison, which the file's
-  tokens do not tell apart; clang's note `expanded from macro` past a value thrown away, an initializer's item and a
-  string plus an integer, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no
-  known conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
-  argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's
-  initializer and a literal's conversion in C++20's parenthesized aggregate and in a const reference's temporary none,
-  and a default member initializer's warning once where clang says it twice in a class whose constructor is implicit and
-  twice more in each instance of a template, with its notes, and a format's or a size's warning in a template's
-  instance, said with the function's own and without the note `in instantiation of function template specialization ...
-  requested here`, where clang says it after the unit's; a label that only a later goto names, taken for no path's
-  though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the warnings that
-  clang says after an error, the build ending at its first. The warnings that the file's tokens confirm (1.6.107 to
-  1.6.109) count the candidates of a statement, so that a candidate in parentheses before one with none in the same
-  statement takes its place, and a loop after another statement on its line is no loop of the block's to them; an
-  argument's other warnings, a pointer's conversion among them, stand at the statement's line where clang says them at
-  the argument's. The conversion warnings of an assignment whose both sides have them are said in the walk's order
-  turned back, where clang says the left side's first (AnalyzeAssignment); a namespace's enumerator constant, which the
-  desugaring folds to its value, is said by its value alone. The safe part refuses `return &x;` of a local before
-  clang's `-Wreturn-stack-address` could be said. (1.6.105 did the pointers' qualifiers, a pointer compared with an
-  integer, the shifts, a constant's overflow and conversion, the bounds, a body's end, a constant division by zero and
-  the values thrown away; 1.6.106 C++'s warnings, the literals' conversions, the bit-fields' truncation and C's notes of
-  a parameter and of a member's array; 1.6.107 the comparisons that their operands fix, the constant logical operands,
-  the casts, the strings, the floating constants' magnitude, sizeof of an array parameter, an assignment as a condition
-  and an if's and a switch's empty body; 1.6.108 a loop's empty body, a bitwise operator with a comparison operand and a
-  shift with an additive one; 1.6.109 `-Wformat` and `-Wenum-compare`; 1.6.110 `-Wfortify-source`, `-Wformat-overflow`,
-  `-Wformat-truncation` and Microsoft's length modifiers; 1.6.111 `_Generic` over an enum, C++'s promotion of an enum, a
-  format named by a const object, a const parameter as a format, a C++ member's format attribute, an unnamed enum's
-  enumerator in `-Wenum-compare`, the range's words and a 64-bit constant's overflow; 1.6.112 the order of a full
-  expression's conversion warnings, a const object in the fortify check, the values thrown away by clang's rule, a
-  comparison in parentheses and the `_chk` builtins; 1.6.113 a statement expression's value, a const or pure function's
-  call thrown away and a global's elided list before its designator; 1.6.114 C's conditional of a pointer and an integer
-  and of two incompatible pointers, and a statement expression's last expression at its own line; 1.6.115 the values
-  thrown away that a macro's body writes and a macro's argument's note, sizeof's conditionals, `_Generic`'s qualified
-  association, C++'s `__builtin_expect` thrown away, C's initializers that override earlier ones and a string plus an
-  integer in a macro.)
+  holds none; C's `-Wconditional-type-mismatch` of a conditional in a `_Generic`'s controlling expression, which the
+  read's pick keeps not; C's override words of an item that a function-like macro or a macro in a macro writes, said at
+  the declaration's line with no note of the macro, and none of an item that brace elision places; printf's literal
+  format in a `static_assert`'s operand, which clang 23 takes for no literal (`format string is not a string literal`);
+  a format call in a macro, which the file's tokens do not show; a double constant that rounds to zero, which the reader
+  holds as 0.0; clang's note `expanded from macro` past a value thrown away, an initializer's item and a string plus an
+  integer, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion
+  from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no argument's
+  conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a
+  literal's conversion in C++20's parenthesized aggregate none, and a default member initializer's warning once where
+  clang says it twice in a class whose constructor is implicit and twice more in each instance of a template, with its
+  notes, and a format's or a size's warning in a template's instance, said with the function's own and without the note
+  `in instantiation of function template specialization ... requested here`, where clang says it after the unit's;
+  clang's column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build
+  ending at its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a
+  statement, so that a candidate in parentheses before one with none in the same statement takes its place, and a loop
+  after another statement on its line is no loop of the block's to them; an argument's warning with no parameter's note
+  stands at the statement's line where clang says it at the argument's. The conversion warnings of an assignment whose
+  both sides have them are said in the walk's order turned back, where clang says the left side's first
+  (AnalyzeAssignment); a namespace's enumerator constant, which the desugaring folds to its value, is said by its value
+  alone. The safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said. (1.6.105
+  did the pointers' qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and conversion,
+  the bounds, a body's end, a constant division by zero and the values thrown away; 1.6.106 C++'s warnings, the
+  literals' conversions, the bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107 the
+  comparisons that their operands fix, the constant logical operands, the casts, the strings, the floating constants'
+  magnitude, sizeof of an array parameter, an assignment as a condition and an if's and a switch's empty body; 1.6.108 a
+  loop's empty body, a bitwise operator with a comparison operand and a shift with an additive one; 1.6.109 `-Wformat`
+  and `-Wenum-compare`; 1.6.110 `-Wfortify-source`, `-Wformat-overflow`, `-Wformat-truncation` and Microsoft's length
+  modifiers; 1.6.111 `_Generic` over an enum, C++'s promotion of an enum, a format named by a const object, a const
+  parameter as a format, a C++ member's format attribute, an unnamed enum's enumerator in `-Wenum-compare`, the range's
+  words and a 64-bit constant's overflow; 1.6.112 the order of a full expression's conversion warnings, a const object
+  in the fortify check, the values thrown away by clang's rule, a comparison in parentheses and the `_chk` builtins;
+  1.6.113 a statement expression's value, a const or pure function's call thrown away and a global's elided list before
+  its designator; 1.6.114 C's conditional of a pointer and an integer and of two incompatible pointers, and a statement
+  expression's last expression at its own line; 1.6.115 the values thrown away that a macro's body writes and a macro's
+  argument's note, sizeof's conditionals, `_Generic`'s qualified association, C++'s `__builtin_expect` thrown away, C's
+  initializers that override earlier ones and a string plus an integer in a macro; 1.6.116 a label that a later reached
+  goto names, a passed argument's line, a const call as a comma's operand and at once, two comparisons on one line, a
+  const reference's temporary and a list's conversion words.)
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
