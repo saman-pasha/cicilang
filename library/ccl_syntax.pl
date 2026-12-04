@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(257).   % 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
+ccl_reader_version(258).   % 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
 %% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
@@ -1127,8 +1127,10 @@ ccl_enum_ids_in_l([A|As], Sofar, [B|Bs]) :- ccl_enum_ids_in(A, Sofar, B), ccl_en
 %% ... and in C++ each enumerator's ENUM beside its value, `'$t'(Name)-Tag' (0.127; ccl_enumerator_type/3 in ccl_infer): a named
 %% enum's enumerator is of the enum's type ([dcl.enum]/5), an unnamed one's an int as in C
 ccl_collect_enum_tags(Tag, Es, E0, E) :- ( ccl_enum_typed(Tag, Es) -> ccl_enum_tag_entries(Es, Tag, E0, E) ; E0 = E ).
-%% ... and in C23 a named enum's with a FIXED underlying type, whose enumerators are of the enum's type (6.7.2.2/15; 0.194)
-ccl_enum_typed(Tag, Es) :- atom(Tag), Tag \== anon, ( ccl_lang(cpp) -> true ; Es = [enum_base(B)|_], \+ ccl_packed_enum_base(B) ), !.   % at every level of C since 1.6.84, as clang has it   % a packed enum's base is no fixed one (0.203)
+%% ... and in C a named enum's: one with a FIXED underlying type, whose enumerators are of the enum's type (C23 6.7.2.2/15; 0.194,
+%% at every level of C since 1.6.84, as clang has it), and since 1.6.109 every other, whose enumerators that no int holds are of
+%% the type that the enum takes (ccl_enumerator_type/3, ccl_enum_best/2)
+ccl_enum_typed(Tag, _) :- atom(Tag), Tag \== anon, !.
 ccl_enum_tag_entries([], _, E, E).
 ccl_enum_tag_entries([enumerator(N, _)|Es], Tag, ['$t'(N)-Tag|E0], E) :- !, ccl_enum_tag_entries(Es, Tag, E0, E).
 ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E).
@@ -3367,6 +3369,7 @@ ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- ccl_init_word(W, K), ccl_
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_init_word(W, K), \+ R = [tok(p, '(', _)|_], !, ccl_init_note(K, [], L), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_noreturn_word(id, W), \+ R = [tok(p, '(', _)|_], !, ccl_noreturn_note(L), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [gnu_inline, '__gnu_inline__']), \+ R = [tok(p, '(', _)|_], !, b_setval('$ccl_gnu_inline', yes), ccl_layout_scan(R).   % GCC's gnu_inline (1.6.39, ccl_gnu_inline_item/3)
+ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(id, K0, _), tok(p, ',', _), tok(int, F, _), tok(p, ',', _), tok(int, A, _), tok(p, ')', _)|R]) :- memberchk(W, [format, '__format__']), ccl_format_kind(K0, K), integer(F), integer(A), !, ccl_gattr_note(format(K, F, A)), ccl_layout_scan(R).   % GCC's format (1.6.109, ir_fmt_fn/4)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(int, P, _), tok(p, ')', _)|R]) :- memberchk(W, [init_priority, '__init_priority__']), integer(P), !, ccl_gattr_note(init_priority(P)), ccl_layout_scan(R).   % C++'s init_priority (1.6.103, cpp_ginit_put/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).   % GCC's noreturn (1.6.15, ccl_noreturn_note/1)
@@ -4212,6 +4215,10 @@ ccl_gattr_take(T0, T) :- ( nb_current('$ccl_gattrs', Own) -> true ; Own = [] ), 
 ccl_add_gattrs([], T, T).
 ccl_add_gattrs([G|Gs], T0, T) :- ccl_add_gattr(G, T0, T1), ccl_add_gattrs(Gs, T1, T).
 ccl_gattr_note(G) :- ( nb_current('$ccl_gattrs', Gs) -> true ; Gs = [] ), ( memberchk(G, Gs) -> true ; b_setval('$ccl_gattrs', [G|Gs]) ).
+%% GCC'S `format' ON A FUNCTION (1.6.109; GCC's manual, the common function attributes): `format(printf, 2, 3)', the archetype and
+%% the places of the format and of its first argument, the qualifier gattr(format(Kind, F, A)) of the result (ccl_add_gattr/3), which
+%% the lowering holds a call's format to (ir_fmt_fn/4), the program's functions' and the C library's -- glibc's dprintf, syslog, err
+ccl_format_kind(K0, K) :- memberchk(K0-K, [printf-printf, '__printf__'-printf, gnu_printf-printf, '__gnu_printf__'-printf, scanf-scanf, '__scanf__'-scanf, gnu_scanf-scanf, '__gnu_scanf__'-scanf]), !.
 ccl_gattr_word(alias, alias).   ccl_gattr_word('__alias__', alias).   ccl_gattr_word(section, section).   ccl_gattr_word('__section__', section).
 %% GCC'S `constructor' AND `destructor' ON A FUNCTION (1.6.8): the specifiers' and the declarator's own, the qualifier
 %% gnu_init(K, Prio) on its result (ccl_add_init/4), which the lowering asks of the function's definition and of its

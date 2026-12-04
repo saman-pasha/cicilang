@@ -1812,6 +1812,8 @@ dr_warn_note(empty_body(_, _), F, L) :- !, dr_note_line(F, L, ['put the semicolo
 dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']),
     dr_note_line(F, L, ['place parentheses around the ', Op, ' expression to evaluate it first']).
 dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']).
+dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, write(F), write(':'), write(L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
+dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, write(F), write(':'), write(L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
 dr_warn_note(_, _, _).
 dr_note_line(F, L, Ws) :- write(F), write(':'), write(L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
@@ -1840,10 +1842,26 @@ dr_token_checked(assign_cond(_, _)).
 dr_token_checked(empty_body(_, _)).
 dr_token_checked(prec_bit(_, _, _, _)).
 dr_token_checked(prec_shift(_, _, _, _)).
+dr_token_checked(fmt(_, _, _)).
 dr_token_line(assign_cond(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_assign_kw(Ts, K, L, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_empty_kw(Ts, F, K, L, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(fmt(c(N, K), Where, _), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
+    findall(As, dr_call_in(Run, N, As), Calls), nth1(K, Calls, Args), dr_fmt_where(Where, Args, L1).   % a format's warning (1.6.109)
+%% ... A FORMAT'S WARNING (1.6.109, ir_fmt_call/2): the K-th call of the function among the file's tokens from the statement's
+%% line, its arguments split at their top commas; the warning's line is its argument's first token's, or the line of the
+%% format's piece that holds its offset, the literal's pieces counted by their characters; a call that the tokens do not
+%% show, a macro's, says nothing
+dr_call_in(Ts, N, As) :- append(_, [tok(id, N, _), tok(p, '(', _)|R], Ts), dr_call_args(R, 0, [], [], As).
+dr_call_args([T|Ts], D, Cur, Acc, As) :-
+    (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) )
+    ;   D =:= 0, T = tok(p, ',', _) -> reverse(Cur, A), dr_call_args(Ts, D, [], [A|Acc], As)
+    ;   dr_tok_depth(T, D, D1), dr_call_args(Ts, D1, [T|Cur], Acc, As) ).
+dr_fmt_where(arg(I), As, L) :- nth1(I, As, [tok(_, _, L)|_]).
+dr_fmt_where(at(FI, Off), As, L) :- nth1(FI, As, FTs), FTs = [tok(_, _, L0)|_], ( dr_fmt_piece(FTs, Off, L1) -> L = L1 ; L = L0 ).
+dr_fmt_piece([tok(str, Cs, Lx)|Ts], Off, L) :- !, length(Cs, N), ( Off < N -> L = Lx ; Off1 is Off - N, dr_fmt_piece(Ts, Off1, L) ).
+dr_fmt_piece([_|Ts], Off, L) :- dr_fmt_piece(Ts, Off, L).
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; dr_file_tokens(F, Ts), nb_setval('$dr_tok_file', F-Ts) ).
 dr_assign_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), ( dr_wrapped(Cond, In) -> dr_top_assign(In, _), R = paren ; dr_top_assign(Cond, LA), R = at(LA) ).
 dr_empty_kw(Ts, F, K0, L, R) :- ( K0 == range_for -> K = for ; K = K0 ), append(Pre, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, LC, After),
@@ -1977,6 +1995,7 @@ dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_c
 dr_warn_words(bitfield_trunc(S, V, V1), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
+dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
 dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- !, dr_never_null_words(K, N, W), ( Op == '==' -> E = equal ; E = 'not equal' ),
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3
@@ -1988,6 +2007,7 @@ dr_warn_words(lit_mag(M, Ty), W, ' [-Wliteral-range]') :- !, dr_lit_mag_type(Ty,
 dr_warn_words(str_plus(S), W, ' [-Wstring-plus-int]') :- !, atomic_list_concat(['adding \'', S, '\' to a string does not append to the string'], W).   % 1.6.107, ir_str_plus_warn/2
 dr_warn_words(int_to_ptr(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to \'', S, '\' from smaller integer type \'', S0, '\''], W), ( K == void -> Fl = ' [-Wint-to-void-pointer-cast]' ; Fl = ' [-Wint-to-pointer-cast]' ).   % 1.6.107
 dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
+dr_warn_words(fmt(_, _, W), M, Fl) :- !, dr_fmt_words(W, M, Fl).   % a format's warning (1.6.109)
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
 dr_warn_words(prec_bit(Op, C, _, _), M, ' [-Wparentheses]') :- !, atomic_list_concat([Op, ' has lower precedence than ', C, '; ', C, ' will be evaluated first'], M).   % 1.6.108, ir_prec_warn/3
@@ -1995,6 +2015,25 @@ dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, ato
 dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107
 dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, dr_int_conv_site(Site, A, B, Ps), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
+dr_fmt_words(type(Rep, Tx, Under), M, ' [-Wformat]') :- ( Under == yes -> U = 'underlying type ' ; U = 'type ' ), atomic_list_concat(['format specifies type ', Rep, ' but the argument has ', U, '''', Tx, ''''], M).
+dr_fmt_words(bool_char(Tx), M, ' [-Wformat]') :- atomic_list_concat(['using ''', Tx, ''' format specifier, but argument has boolean value'], M).
+dr_fmt_words(few, 'more \'%\' conversions than data arguments', ' [-Wformat-insufficient-args]').
+dr_fmt_words(extra, 'data argument not used by format string', ' [-Wformat-extra-args]').
+dr_fmt_words(incomplete, 'incomplete format specifier', ' [-Wformat]').
+dr_fmt_words(invalid(A), M, ' [-Wformat-invalid-specifier]') :- atomic_list_concat(['invalid conversion specifier ''', A, ''''], M).
+dr_fmt_words(nul, 'format string contains \'\\0\' within the string body', ' [-Wformat]').
+dr_fmt_words(pos_zero, 'position arguments in format strings start counting at 1 (not 0)', ' [-Wformat]').
+dr_fmt_words(security(_), 'format string is not a string literal (potentially insecure)', ' [-Wformat-security]').
+dr_fmt_words(mix, 'cannot mix positional and non-positional arguments in format string', ' [-Wformat]').
+dr_fmt_words(pos_range(P, N), M, ' [-Wformat]') :- atomic_list_concat(['data argument position ''', P, ''' exceeds the number of data arguments (', N, ')'], M).
+dr_fmt_words(amount_missing(W), M, ' [-Wformat]') :- dr_fmt_amount(W, A), atomic_list_concat(['''*'' specified ', A, ' is missing a matching ''int'' argument'], M).
+dr_fmt_words(amount_type(W, Tx), M, ' [-Wformat]') :- dr_fmt_amount(W, A), atomic_list_concat([A, ' should have type ''int'', but argument has type ''', Tx, ''''], M).
+dr_fmt_words(amount_used(W, Ch), M, ' [-Wformat]') :- dr_fmt_amount(W, A), char_code(C, Ch), atomic_list_concat([A, ' used with ''', C, ''' conversion specifier, resulting in undefined behavior'], M).
+dr_fmt_words(flag(F, Ch), M, ' [-Wformat]') :- char_code(A, F), char_code(C, Ch), atomic_list_concat(['flag ''', A, ''' results in undefined behavior with ''', C, ''' conversion specifier'], M).
+dr_fmt_words(flag_ignored(F, G), M, ' [-Wformat]') :- char_code(A, F), char_code(B, G), atomic_list_concat(['flag ''', A, ''' is ignored when flag ''', B, ''' is present'], M).
+dr_fmt_words(length(LM, Ch), M, ' [-Wformat]') :- char_code(C, Ch), atomic_list_concat(['length modifier ''', LM, ''' results in undefined behavior or no effect with ''', C, ''' conversion specifier'], M).
+dr_fmt_amount(width, 'field width').
+dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
 dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)

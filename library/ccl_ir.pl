@@ -45,7 +45,7 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(271).   % 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
+ccl_lowering_version(272).   % 272 (1.6.109): clang's format warnings over printf, scanf and their kin, each a candidate of its call that the driver finds; 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
 %% ccl_lowering_version(269).   % 269 (1.6.106): C++'s warnings as clang++'s, a literal's conversion, a bit-field's truncation, the notes of a passed argument's parameter and of a member's array; an enum with no written type and no negative value an unsigned int (ccl_enum_unsigned/1), its bit-fields read with no sign and in C promoted to an unsigned int; a pseudo-destructor call void; a default member initializer's store at the member's line
 %% ccl_lowering_version(268).   % 268 (1.6.105): C's warnings as clang's -- a pointer's qualifiers and sign, a pointer compared with an integer, a shift, a constant's overflow and conversion, an index out of the bound, a body's end, a value thrown away -- noted by the lowering and the check, so a kept IR would build with no word (ir_warn/1, ir_warn_order/2, ck_return_type_warn/3); 267 (1.6.104): C's excess items of an initializer a warning, dropped (ir_init_excess/1, ir_excess_warn/1, ir_init_list/3), a string the bound's characters (ir_string_cut/3); C++'s virtual call and member address of a function marked unavailable refused (cpp_unavailable_use/1, cpp_unavailable_address/1)
 %% ccl_lowering_version(266).   % 266 (1.6.103): a weak alias's ambiguous name as a value in its site's words (ir_weak_amb_value/1), the init_priority's constructors (ir_item/1, cpp_ginit_put/4), a dead loop that a goto enters and whose body breaks or continues (the check's ck_loop_depth/3)
@@ -1333,6 +1333,7 @@ ir_base(S, i32) :- ( memberchk(wchar_t, S) ; memberchk(char32_t, S) ), !.   % LP
 ir_base(S, i64) :- memberchk(long, S), !.
 ir_base(S, i32) :- ( memberchk(int, S) ; memberchk(unsigned, S) ; memberchk(signed, S) ), !.
 ir_base([enum(_, [enum_base(T)|_])], LL) :- !, ir_type(T, LL).   % `enum E : size_t' is an i64, and a conversion to size_t is none
+ir_base([enum(Tag, Ms0)], i64) :- ccl_enum_tag_members(Tag, Ms0, Ms), ccl_enum_best(Ms, base(_, S)), memberchk(long, S), !.   % an enum that a long holds (1.6.109, ccl_enum_best/2)
 ir_base([enum(_, _)], i32) :- !.
 ir_base([enum_class(_, _)], i32) :- !.
 ir_base([class(_, N, _, _)], _) :- !, ir_fail(class(N)).                 % M6's next step
@@ -2324,31 +2325,10 @@ ir_init_as(K, G) :- ( nb_current('$ir_init_of', K0) -> true ; K0 = [] ), nb_setv
 %% ... AND THROUGH AN ELLIPSIS (C17 6.5.2.2/7, [expr.call]/12): `argument type 'void' is incomplete', C++'s `cannot pass
 %% expression of type 'void' to variadic function'
 ir_void_vararg(A, T) :- ( ccl_void_typed(T) -> ( ccl_lang(cpp), ir_format_expected(A, X) -> ir_fail(void_vararg_fmt(X)) ; ir_fail(void_vararg) ) ; true ).
-%% ... AND IN C++ THE FORMAT'S TYPE FOR IT (1.6.27), as clang++ adds it: `printf("%d", f())' is `cannot pass expression of
-%% type 'void' to variadic function; expected type from format string was 'int'' -- the call's callee and arguments are
-%% the lowering's while it lowers them (ir_with_call/3), the format a literal at printf's, fprintf's, sprintf's,
-%% snprintf's or dprintf's place, and the argument's conversion is the format's by its place after it, a `*' taking one
+%% ... the call's callee and arguments, the lowering's while it lowers them, for the format's type of a void argument
+%% (1.6.27, ir_format_expected/2)
 ir_with_call(F, Args, G) :- ( nb_current('$ir_vcall', C0) -> true ; C0 = none ), nb_setval('$ir_vcall', c(F, Args)),
     ( catch(G, X, ( nb_setval('$ir_vcall', C0), throw(X) )) -> nb_setval('$ir_vcall', C0) ; nb_setval('$ir_vcall', C0), fail ).
-ir_format_expected(A, X) :- nb_current('$ir_vcall', c(id(F), Args)), atom(F), ir_format_index(F, FI), nth0(FI, Args, str(Cs)), is_list(Cs),
-    nth0(K, Args, A0), A0 == A, !, P is K - FI - 1, P >= 0, ir_format_convs(Cs, Ts), nth0(P, Ts, X).
-ir_format_index(printf, 0). ir_format_index(fprintf, 1). ir_format_index(sprintf, 1). ir_format_index(snprintf, 2). ir_format_index(dprintf, 1).
-ir_format_convs([], []).
-ir_format_convs([0'%, 0'%|Cs], Ts) :- !, ir_format_convs(Cs, Ts).
-ir_format_convs([0'%|Cs], Ts) :- !, ir_format_spec(Cs, [], Ts0, R), append(Ts0, Ts1, Ts), ir_format_convs(R, Ts1).
-ir_format_convs([_|Cs], Ts) :- ir_format_convs(Cs, Ts).
-%% a conversion's flags, width, precision and length, then its letter: the types that it takes, `*' an `int' each
-ir_format_spec([C|Cs], L, Ts, R) :- memberchk(C, `-+ #0123456789.`), !, ir_format_spec(Cs, L, Ts, R).
-ir_format_spec([0'*|Cs], L, ['int'|Ts], R) :- !, ir_format_spec(Cs, L, Ts, R).
-ir_format_spec([C|Cs], L, Ts, R) :- memberchk(C, `hljztL`), !, append(L, [C], L1), ir_format_spec(Cs, L1, Ts, R).
-ir_format_spec([C|Cs], L, [T], Cs) :- atom_codes(Ln, L), ir_format_type(C, Ln, T), !.
-ir_format_spec(Cs, _, [], Cs).
-ir_format_type(C, Ln, T) :- memberchk(C, `di`), !, memberchk(Ln-T, ['' - 'int', h - 'short', hh - 'char', l - 'long', ll - 'long long', j - 'intmax_t', z - 'ssize_t', t - 'ptrdiff_t']).
-ir_format_type(C, Ln, T) :- memberchk(C, `uoxX`), !, memberchk(Ln-T, ['' - 'unsigned int', h - 'unsigned short', hh - 'unsigned char', l - 'unsigned long', ll - 'unsigned long long', j - 'uintmax_t', z - 'size_t', t - 'ptrdiff_t']).
-ir_format_type(C, Ln, T) :- memberchk(C, `fFeEgGaA`), !, ( Ln == 'L' -> T = 'long double' ; T = 'double' ).
-ir_format_type(0'c, '', 'int').
-ir_format_type(0's, '', 'char *').
-ir_format_type(0'p, '', 'void *').
 ir_int_ptr_clash(_, ET, T, ptr_int) :- ET \== unknown, ccl_resolve_type(ET, R), ( R = ptr(_, _) ; R = arr(_, _) ; R = fn(_, _, _) ),
     ccl_resolve_type(T, RT), RT = base(_, S), ccl_is_integer(RT), \+ memberchk('_Bool', S), \+ memberchk(bool, S), !.
 ir_int_ptr_clash(E, ET, T, int_ptr) :- ET \== unknown, ccl_resolve_type(T, ptr(_, _)), ccl_resolve_type(ET, R), ccl_is_integer(R),
@@ -3108,14 +3088,14 @@ ir_expr_(call(id('__builtin_fpclassify'), [Nn, In, Nm, Sb, Zr, X]), V, T, i32) :
     ir_fresh(R3), ir_ins([R3, ' = select i1 ', Na, ', i32 ', NV, ', i32 ', R2]), ir_fresh(V), ir_ins([V, ' = select i1 ', Z, ', i32 ', ZV, ', i32 ', R3]).
 ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, TA0), ccl_complex_of(TA0, T), ir_type(T, LL), ir_complex_elem(LL, EL), ccl_complex_real(T, RT),   % C11's CMPLX(x, y), and I (0.100)
     ir_expr(A, VA, TA, LA), ir_expr(B, VB, TB, LB), ir_convert(VA, TA, LA, RT, EL, R), ir_convert(VB, TB, LB, RT, EL, I), ir_complex_make(LL, R, I, V).
-ir_expr_(call(F, Args), V, RT, LL) :- !,
+ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
     ir_moved_args(F, Args, Args1),
     (   F = id(free), Args1 = [E], ir_drain_free(E, S) -> ir_expr(S, V, RT, LL)
     ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
-        ;   V = V0, RT = RT0, ir_type(RT, LL) ) ).
+        ;   V = V0, RT = RT0, ir_type(RT, LL) ) ), ir_fmt_call(Fc, Args).   % a format's warnings after its arguments' (1.6.109)
 %% C++ (M6): the forms that are C with names
 ir_expr_(bool(true), 1, base([], [bool]), i8) :- !.
 ir_expr_(bool(false), 0, base([], [bool]), i8) :- !.
@@ -3688,7 +3668,15 @@ ir_cmp_words(Op, pair(A, B), ptr_int_cmp(K, A, B)) :- ( memberchk(Op, ['==', '!=
 %% pointer `comparison of array 'a' equal to a null pointer is always false', a function's with clang's two notes; and a constant
 %% that the other operand's type does not hold, in the comparison's type, `result of comparison of constant 256 with expression
 %% of type 'unsigned char' is always false', which clang holds to the body's end. Each was compared with no word
-ir_cmp_more(Op, A, TA, B, TB) :- ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; true ).
+ir_cmp_more(Op, A, TA, B, TB) :- ir_enum_cmp_warn(Op, A, B), ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; true ).
+%% ... AND A COMPARISON OF TWO ENUMERATION TYPES (1.6.109; clang's -Wenum-compare): an operand of one enumeration -- a name, a member,
+%% a cast, an enumerator of a named enum -- beside one of another is `comparison of different enumeration types ('enum A' and 'enum
+%% B')', each by its type as written, `'TA' (aka 'enum A')', an enumerator by its enum, `'enum A'' in C and `'A'' in C++; a cast to an
+%% integer none. It compared with no word
+ir_enum_cmp_warn(Op, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_enum_side(A, KA, SA), ir_enum_side(B, KB, SB), KA \== KB, !, ir_warn(enum_cmp(SA, SB)).
+ir_enum_cmp_warn(_, _, _).
+ir_enum_side(id(N), Tag, S) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> S = Tag ; atom_concat('enum ', Tag, S) ).
+ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown, ccl_resolve_type(T, base(_, [E])) ), _, fail), compound(E), E = enum(Tag, Ms), !, ( atom(Tag), Tag \== anon -> K = Tag ; K = Ms ), ir_type_aka(T, S).
 ir_self_cmp_warn(Op, A, TA, B) :- memberchk(Op-R, ['=='-true, '<='-true, '>='-true, '!='-false, '<'-false, '>'-false]), ir_same_operand(A, B),
     \+ catch(ccl_const_eval(A, _), _, fail), catch(( ccl_resolve_type(TA, RT), \+ ccl_is_float(RT), \+ ccl_is_complex(RT) ), _, fail), !, ir_warn(self_cmp(R)).
 ir_same_operand(id(N), id(M)) :- atom(N), N == M, !.
@@ -3783,6 +3771,311 @@ ir_prec_warn(Op, A, B) :- memberchk(Op, ['<<', '>>']), !, nb_getval('$ir_line', 
     ( B = bin(C2, _, _), memberchk(C2, ['+', '-']) -> ir_kw_warn(prec_shift(Op, C2, right), L) ; true ).
 ir_prec_warn(_, _, _).
 ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>=']).
+%% CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's Sema checkFormatString and FormatString.cpp's
+%% ArgType::matchesType): a call of the C library's printf or scanf, or of one of their kin, whose format is a string
+%% literal has its format read as clang reads it, each conversion's argument held to the type that the conversion and its
+%% length modifier name, with clang's words -- `format specifies type 'int' but the argument has type 'long' [-Wformat]',
+%% `more '%' conversions than data arguments', `data argument not used by format string', an incomplete specifier, an
+%% invalid conversion, a flag, a length modifier, a field width or a precision that the conversion does not take, a `*'
+%% amount that is no int, positional arguments --, and a format that is no literal with no data argument is `format
+%% string is not a string literal (potentially insecure) [-Wformat-security]'. Each built with no word. The read keeps
+%% no argument's line, so each warning is a candidate of the K-th call of its name at its statement's line, which the
+%% driver finds among the file's tokens with the argument's line or the format's piece's (dr_fmt_where/3); a call that the
+%% file's tokens do not show -- a macro's -- says nothing
+ir_fmt_count(id(N), f(N, C1, K, FI, AI)) :- atom(N), \+ ir_fmt_lib_body, ir_fmt_fn(N, K, FI, AI), \+ nb_current('$ir_quiet', yes), nb_current('$ir_line', L), integer(L), L > 0, !,
+    ( nb_current('$ir_fn', Fn) -> true ; Fn = none ), ( nb_current('$ir_fmt_seen', S0) -> true ; S0 = [] ), Key = k(Fn, N, L),
+    ( memberchk(Key-C0, S0) -> C1 is C0 + 1 ; C1 = 1 ), nb_setval('$ir_fmt_seen', [Key-C1|S0]).
+ir_fmt_count(_, none).
+ir_fmt_lib_body :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.   % a library's function, which says no warning (ir_warn/1): its calls are counted not
+%% ... the call counted before its arguments are lowered, as the file's tokens name it, and its format checked after them, as
+%% clang says their words first
+ir_fmt_call(f(N, C1, K, FI, AI), Args) :- !, catch(ir_fmt_check(K, c(N, C1), Args, FI, AI), _, true).
+ir_fmt_call(_, _).
+%% ... the C library's functions of a format, clang's builtins and glibc's of the format attribute: the format's argument and
+%% the first data argument's, 0 where the function takes a va_list
+ir_fmt_fn(printf, printf, 1, 2).    ir_fmt_fn(fprintf, printf, 2, 3).   ir_fmt_fn(sprintf, printf, 2, 3).   ir_fmt_fn(snprintf, printf, 3, 4).
+ir_fmt_fn(dprintf, printf, 2, 3).   ir_fmt_fn(asprintf, printf, 2, 3).  ir_fmt_fn(vprintf, printf, 1, 0).   ir_fmt_fn(vfprintf, printf, 2, 0).
+ir_fmt_fn(vsprintf, printf, 2, 0).  ir_fmt_fn(vsnprintf, printf, 3, 0). ir_fmt_fn(vdprintf, printf, 2, 0).  ir_fmt_fn(vasprintf, printf, 2, 0).
+ir_fmt_fn(scanf, scanf, 1, 2).      ir_fmt_fn(fscanf, scanf, 2, 3).     ir_fmt_fn(sscanf, scanf, 2, 3).     ir_fmt_fn(vscanf, scanf, 1, 0).
+ir_fmt_fn(vfscanf, scanf, 2, 0).    ir_fmt_fn(vsscanf, scanf, 2, 0).
+ir_fmt_fn(N, K, FI, AI) :- \+ ir_fmt_lib(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format(K, FI, AI)), !.   % GCC's format attribute (ccl_format_kind/2)
+ir_fmt_lib(N) :- memberchk(N, [printf, fprintf, sprintf, snprintf, dprintf, asprintf, vprintf, vfprintf, vsprintf, vsnprintf, vdprintf, vasprintf, scanf, fscanf, sscanf, vscanf, vfscanf, vsscanf]), !.
+%% ... the format: a literal, a cast's, and gettext's, whose format_arg attribute hands its argument on; a format that is
+%% none of them, read from a place, with no data argument is the security warning, with clang's note for printf's kin; a
+%% conditional and a const object's initializer are read as clang reads them not
+ir_fmt_check(K, C, Args, FI, AI) :- nth1(FI, Args, FA0), ir_fmt_literals(FA0, Ls), !,
+    ( AI =:= 0 -> DAs = none ; AI1 is AI - 1, length(Pre, AI1), ( append(Pre, DAs, Args) -> true ; DAs = [] ) ),
+    nb_setval('$ir_fmt_unc', none), forall(member(lit(Cs, B), Ls), ( ir_fmt_scan(Cs, B, K, Items), ir_fmt_walk(Items, K, C, FI, AI, DAs, Cs, st(0, unknown, [])) )),
+    ( nb_getval('$ir_fmt_unc', max(J)) -> I is AI + J, ir_warn(fmt(C, arg(I), extra)) ; true ).
+ir_fmt_check(K, C, Args, FI, AI) :- AI > 0, length(Args, NA), NA < AI, nth1(FI, Args, FA), ir_fmt_place(FA), \+ ir_fmt_in_fmt_fn, !, ir_warn(fmt(C, arg(FI), security(K))).
+ir_fmt_check(_, _, _, _, _).
+%% ... the formats that a literal gives: a literal, a literal plus a constant in its bound (its rest, by its offset), a cast's,
+%% gettext's, and each arm of a conditional whose arms are formats, clang checking each and saying an argument that no arm takes
+%% at the highest place that an arm leaves first
+ir_fmt_literals(cond(_, A, B), Ls) :- !, ir_fmt_literals(A, L1), ir_fmt_literals(B, L2), append(L1, L2, Ls).
+ir_fmt_literals(bin('+', X, I), [lit(Cs1, N)]) :- ( X = str(Cs) -> J = I ; I = str(Cs), J = X ), is_list(Cs), catch(ccl_const_eval(J, N), _, fail), integer(N), N >= 0, length(Cs, Len), N =< Len, !, length(P, N), append(P, Cs1, Cs).
+ir_fmt_literals(X, [lit(Cs, 0)]) :- ir_fmt_literal(X, Cs).
+ir_fmt_literal(str(Cs), Cs) :- is_list(Cs), !.
+ir_fmt_literal(cast(_, X), Cs) :- !, ir_fmt_literal(X, Cs).
+ir_fmt_literal(call(id(G), As), Cs) :- memberchk(G-I, [gettext-1, dgettext-2, dcgettext-2]), nth1(I, As, X), ir_fmt_literal(X, Cs).
+ir_fmt_in_fmt_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(( ccl_type_of(id(Fn), T), ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format(_, _, _)), !.   % a function of a format, whose format is its caller's
+ir_fmt_place(id(X)) :- !, catch(( ccl_type_of(id(X), T), ccl_resolve_type(T, R) ), _, fail), ( R = ptr(Q, _) -> \+ memberchk(const, Q) ; R = arr(_, base(EQ, _)) -> \+ memberchk(const, EQ) ).
+ir_fmt_place(index(_, _)).
+ir_fmt_place(member(_, _)).
+ir_fmt_place(arrow(_, _)).
+ir_fmt_place(deref(_)).
+%% ... THE FORMAT'S ITEMS, each a conversion with its offset in the literal: spec(Off, Pos, Flags, Width, Precision, Length,
+%% Conversion, ConvOff, Text), a `%' that the literal ends in (incomplete), a conversion that is none (invalid), a NUL in
+%% the body, a position 0, and Microsoft's length modifiers and a scanset, which no word here reads (unread: the rest is
+%% read not)
+ir_fmt_scan([], _, _, []) :- !.
+ir_fmt_scan([0|_], O, _, [nul(O)]) :- !.
+ir_fmt_scan([0'%|Cs], O, K, Items) :- !, O1 is O + 1,
+    (   Cs = [0'%|Cs1] -> O2 is O1 + 1, ir_fmt_scan(Cs1, O2, K, Items)
+    ;   ir_fmt_spec(K, O, Cs, O1, It, Rest, O2) -> ( It = pct -> Items = Items1 ; Items = [It|Items1] ), ( memberchk(It, [unread, incomplete(_), pos0(_)]) -> Items1 = [] ; ir_fmt_scan(Rest, O2, K, Items1) )
+    ;   Items = [unread] ).
+ir_fmt_scan([_|Cs], O, K, Items) :- O1 is O + 1, ir_fmt_scan(Cs, O1, K, Items).
+ir_fmt_spec(printf, Off, Cs0, O0, It, Rest, O) :-
+    ir_fmt_pos(Cs0, O0, Pos, Cs1, O1),
+    ( Pos == zero -> It = pos0(Off), Rest = [], O = O1
+    ;   ir_fmt_flags(Cs1, O1, Fs, Cs2, O2), ir_fmt_amount(Cs2, O2, W, Cs3, O3),
+        ( Cs3 = [0'.|Cs3a] -> O3a is O3 + 1, ir_fmt_amount(Cs3a, O3a, P0, Cs4, O4), ( P0 = star(_, Q) -> P = star(O3, Q) ; P = num(O3) ) ; P = none, Cs4 = Cs3, O4 = O3 ),
+        ir_fmt_spec_end(printf, Off, Cs0, Pos, Fs, W, P, Cs4, O4, It, Rest, O) ).
+ir_fmt_spec(scanf, Off, Cs0, O0, It, Rest, O) :-
+    ( Cs0 = [0'*|Cs1] -> O1 is O0 + 1, Fs = [f(0'*, O0)] ; Cs1 = Cs0, O1 = O0, Fs = [] ),
+    ir_fmt_pos(Cs1, O1, Pos, Cs2, O2),
+    ( Pos == zero -> It = pos0(Off), Rest = [], O = O2
+    ;   ir_fmt_digits(Cs2, O2, _, Cs3, O3, W0), ( W0 > 0 -> W = num(O2) ; W = none ),
+        ir_fmt_spec_end(scanf, Off, Cs0, Pos, Fs, W, none, Cs3, O3, It, Rest, O) ).
+ir_fmt_spec_end(K, Off, Cs0, Pos, Fs, W, P, Cs4, O4, It, Rest, O) :-
+    ir_fmt_lm(Cs4, O4, LM, Cs5, O5),
+    (   LM == unread -> ( Cs5 == [] -> It = incomplete(Off) ; It = unread ), Rest = [], O = O5
+    ;   Cs5 = [] -> It = incomplete(Off), Rest = [], O = O5
+    ;   Cs5 = [Ch|Rest0], O6 is O5 + 1,
+        ( Ch =:= 0'[, K == scanf -> ( ir_fmt_scanset(Rest0, O6, Rest1, O7) -> Rest = Rest1, O = O7 ; Rest = [], O = O6 ) ; Rest = Rest0, O = O6 ),
+        (   Ch =:= 0'% -> It = pct
+        ;   Ch =:= 0'[, O == O6, Rest == [] -> It = unread
+        ;   ir_fmt_conv(K, Ch) -> N is O - Off, length(Sp, N), append(Sp, _, [0'%|Cs0]), atom_codes(Tx, Sp), It = spec(Off, Pos, Fs, W, P, LM, Ch, O5, Tx)
+        ;   Ch >= 32, Ch =< 126 -> It = invalid(Off, Ch, O5, Pos)
+        ;   It = unread ) ).
+ir_fmt_pos(Cs0, O0, Pos, Cs, O) :- ir_fmt_digits(Cs0, O0, N, Cs1, O1, D), D > 0, Cs1 = [0'$|Cs], !, O is O1 + 1, ( N =:= 0 -> Pos = zero ; Pos = N ).
+ir_fmt_pos(Cs, O, none, Cs, O).
+ir_fmt_digits(Cs0, O0, N, Cs, O, D) :- ir_fmt_digits_(Cs0, O0, 0, N, Cs, O, 0, D).
+ir_fmt_digits_([C|Cs], O0, N0, N, Rest, O, D0, D) :- C >= 0'0, C =< 0'9, !, N1 is N0 * 10 + C - 0'0, O1 is O0 + 1, D1 is D0 + 1, ir_fmt_digits_(Cs, O1, N1, N, Rest, O, D1, D).
+ir_fmt_digits_(Cs, O, N, N, Cs, O, D, D).
+ir_fmt_flags([C|Cs], O0, [f(C, O0)|Fs], Rest, O) :- memberchk(C, [45, 43, 32, 35, 48, 39]), !, O1 is O0 + 1, ir_fmt_flags(Cs, O1, Fs, Rest, O).
+ir_fmt_flags(Cs, O, [], Cs, O).
+ir_fmt_amount([0'*|Cs0], O0, star(O0, Q), Cs, O) :- !, O1 is O0 + 1, ( ir_fmt_pos(Cs0, O1, P, Cs, O), P \== none -> Q = P ; Q = next, Cs = Cs0, O = O1 ).
+ir_fmt_amount(Cs0, O0, W, Cs, O) :- ir_fmt_digits(Cs0, O0, _, Cs, O, D), ( D > 0 -> W = num(O0) ; W = none ).
+ir_fmt_lm([0'h, 0'h|Cs], O0, lm(hh, O0), Cs, O) :- !, O is O0 + 2.
+ir_fmt_lm([0'l, 0'l|Cs], O0, lm(ll, O0), Cs, O) :- !, O is O0 + 2.
+ir_fmt_lm([C|Cs], O0, lm(M, O0), Cs, O) :- memberchk(C-M, [0'h-h, 0'l-l, 0'j-j, 0'z-z, 0't-t, 0'L-'L', 0'q-q]), !, O is O0 + 1.
+ir_fmt_lm([C|Cs], O, unread, Cs, O) :- memberchk(C, [0'I, 0'w]), !.
+ir_fmt_lm(Cs, O, none, Cs, O).
+ir_fmt_conv(printf, C) :- memberchk(C, `diouxXbBcspnaAeEfFgGCSm`).
+ir_fmt_conv(scanf, C) :- memberchk(C, `diouxXbBcspnaAeEfFgGCS[`).
+%% ... a scanset's characters up to its `]', a `]' first among them its own (C17 7.21.6.2/12)
+ir_fmt_scanset(Cs0, O0, Cs, O) :- ( Cs0 = [0'^|Cs1] -> O1 is O0 + 1 ; Cs1 = Cs0, O1 = O0 ), ( Cs1 = [0']|Cs2] -> O2 is O1 + 1 ; Cs2 = Cs1, O2 = O1 ), ir_fmt_scanset_(Cs2, O2, Cs, O).
+ir_fmt_scanset_([0']|Cs], O0, Cs, O) :- !, O is O0 + 1.
+ir_fmt_scanset_([_|Cs0], O0, Cs, O) :- O1 is O0 + 1, ir_fmt_scanset_(Cs0, O1, Cs, O).
+%% ... THE WALK, as clang's handler takes each conversion: a positional argument beside a sequential one stops it, then
+%% the `*' amounts and their int, then the argument -- a conversion with none (`%m') is done --, then the width, the
+%% precision, the flags and the length modifier that the conversion does not take, then the argument's number and its
+%% type; at the end, the first argument that no conversion took. st(Next, Mode, Covered)
+ir_fmt_walk([], _, _, _, _, DAs, _, st(_, _, Cov)) :- !, ( DAs == none -> true ; length(DAs, NA), NA1 is NA - 1, between(0, NA1, J), \+ memberchk(J, Cov) -> ir_fmt_unc(max(J)) ; ir_fmt_unc(all) ).
+ir_fmt_walk([It|Its], K, C, FI, AI, DAs, Cs, St) :- ir_fmt_item(It, K, C, FI, AI, DAs, St, St1), ( St1 == stop -> true ; ir_fmt_walk(Its, K, C, FI, AI, DAs, Cs, St1) ).
+ir_fmt_item(nul(O), _, C, FI, _, _, _, stop) :- !, ir_warn(fmt(C, at(FI, O), nul)).
+ir_fmt_item(unread, _, _, _, _, _, _, stop) :- !.
+ir_fmt_item(incomplete(O), _, C, FI, _, _, _, stop) :- !, ir_warn(fmt(C, at(FI, O), incomplete)).
+ir_fmt_item(pos0(O), _, C, FI, _, _, _, stop) :- !, ir_warn(fmt(C, at(FI, O), pos_zero)).
+ir_fmt_item(invalid(_, Ch, CO, Pos), _, C, FI, _, DAs, st(N0, M, Cov), St) :- !, ir_fmt_index(Pos, N0, I, N1), char_code(A, Ch), ir_warn(fmt(C, at(FI, CO), invalid(A))),
+    ( DAs == none -> St = st(N1, M, Cov) ; length(DAs, NA), I < NA -> St = st(N1, M, [I|Cov]) ; ir_fmt_unc(all), St = stop ).
+ir_fmt_item(spec(_, _, Fs, W, P, _, Ch, CO, _), K, C, FI, AI, DAs, st(N0, M0, Cov0), St) :- ( Ch =:= 0'm ; memberchk(f(42, _), Fs) ), !,
+    ir_fmt_amounts(K, W, P, C, FI, AI, DAs, CO, N0, Cov0, N1, Cov1, Go), ( Go == stop -> St = stop ; St = st(N1, M0, Cov1) ).
+ir_fmt_item(spec(_, Pos, Fs, W, P, LM, Ch, CO, Tx), K, C, FI, AI, DAs, st(N0, M0, Cov0), St) :-
+    ( Pos == none -> M1 = seq ; M1 = pos ),
+    (   M0 \== unknown, M0 \== M1 -> ir_warn(fmt(C, at(FI, CO), mix)), St = stop
+    ;   ir_fmt_amounts(K, W, P, C, FI, AI, DAs, CO, N0, Cov0, N1, Cov1, Go),
+        (   Go == stop -> St = stop
+        ;   ir_fmt_index(Pos, N1, I, N2), ( DAs \== none, length(DAs, NA), I < NA -> Cov2 = [I|Cov1] ; Cov2 = Cov1 ),
+            ir_fmt_shape(K, Fs, W, P, LM, Ch, C, FI),
+            (   DAs == none -> St = st(N2, M1, Cov2)
+            ;   length(DAs, NA), I >= NA -> ( Pos == none -> ir_warn(fmt(C, at(FI, CO), few)), ir_fmt_unc(all) ; ir_warn(fmt(C, at(FI, CO), pos_range(Pos, NA))) ), St = stop
+            ;   nth0(I, DAs, A), J is AI + I, ( catch(ir_fmt_arg(K, Ch, LM, Tx, A, C, J), _, true) -> true ; true ), St = st(N2, M1, Cov2) ) ) ).
+ir_fmt_index(none, N0, N0, N1) :- !, N1 is N0 + 1.
+ir_fmt_index(P, N0, I, N0) :- I is P - 1.
+%% ... the first argument that no conversion took, the highest of the formats' (max(J)), or none where one took them all or ran short
+%% (all): clang's UncoveredArgHandler
+ir_fmt_unc(all) :- !, nb_setval('$ir_fmt_unc', all).
+ir_fmt_unc(max(J)) :- nb_getval('$ir_fmt_unc', U0), ( U0 == all -> true ; U0 = max(J0), J0 >= J -> true ; nb_setval('$ir_fmt_unc', max(J)) ).
+%% ... the `*' amounts of a width and a precision: each an argument, an int after the promotions, or `field width should
+%% have type 'int', but argument has type 'long'' and the walk ends; none left is `'*' specified field width is missing a
+%% matching 'int' argument'
+ir_fmt_amounts(_, W, P, C, FI, AI, DAs, CO, N0, Cov0, N, Cov, Go) :- ir_fmt_amount_arg(width, W, C, FI, AI, DAs, CO, N0, Cov0, N1, Cov1, G1),
+    ( G1 == stop -> Go = stop, N = N1, Cov = Cov1 ; ir_fmt_amount_arg(precision, P, C, FI, AI, DAs, CO, N1, Cov1, N, Cov, Go) ).
+ir_fmt_amount_arg(Wh, star(_, Q), C, FI, AI, DAs, CO, N0, Cov0, N, Cov, Go) :- DAs \== none, !, ( Q == next -> ir_fmt_index(none, N0, I, N) ; I is Q - 1, N = N0 ), length(DAs, NA),
+    (   I >= NA -> ir_warn(fmt(C, at(FI, CO), amount_missing(Wh))), Go = stop, Cov = Cov0
+    ;   Cov = [I|Cov0], nth0(I, DAs, A), J is AI + I,
+        (   catch(( ccl_type_of(A, T0), ir_fmt_shown(A, T0, T1), ir_fmt_kind(T1, Kd) ), _, fail), Kd \== unknown, \+ ir_fmt_int_after(Kd) -> ir_fmt_promoted_type(T1, Kd, T2), ir_fmt_tx(T2, Tx), ir_warn(fmt(C, arg(J), amount_type(Wh, Tx))), Go = stop
+        ;   Go = go ) ).
+ir_fmt_amount_arg(_, star(_, Q), _, _, _, none, _, N0, Cov, N, Cov, go) :- !, ( Q == next -> N is N0 + 1 ; N = N0 ).
+ir_fmt_amount_arg(_, _, _, _, _, _, _, N, Cov, N, Cov, go).
+ir_fmt_int_after(K) :- memberchk(K, [bool, char, schar, uchar, short, ushort, int, uint]), !.
+ir_fmt_int_after(enum(K, _)) :- ir_fmt_int_after(K).
+ir_fmt_promoted_type(_, enum(_, U), U) :- !.
+ir_fmt_promoted_type(_, K, base([], [int])) :- memberchk(K, [bool, char, schar, uchar, short, ushort]), !.
+ir_fmt_promoted_type(_, float, base([], [double])) :- !.
+ir_fmt_promoted_type(T, _, T).
+%% ... the width, the precision, the flags and the length modifier that the conversion takes not (clang's hasValidFieldWidth,
+%% hasValidPrecision, hasValid...Prefix, hasValidLengthModifier), each at its offset, and the flags that another hides
+ir_fmt_shape(scanf, _, _, _, LM, Ch, C, FI) :- !, ir_fmt_lm_check(scanf, LM, Ch, C, FI).
+ir_fmt_shape(printf, Fs, W, P, LM, Ch, C, FI) :-
+    ( W = num(WO), Ch =:= 0'n -> ir_warn(fmt(C, at(FI, WO), amount_used(width, Ch))) ; W = star(WO, _), Ch =:= 0'n -> ir_warn(fmt(C, at(FI, WO), amount_used(width, Ch))) ; true ),
+    ( P \== none, memberchk(Ch, `cpnC`) -> ir_fmt_amount_off(P, PO), ir_warn(fmt(C, at(FI, PO), amount_used(precision, Ch))) ; true ),
+    forall(( member(F, [39, 48, 43, 32, 35, 45]), memberchk(f(F, FO), Fs), \+ ir_fmt_flag_ok(F, Ch) ), ir_warn(fmt(C, at(FI, FO), flag(F, Ch)))),
+    ( memberchk(f(32, SO), Fs), memberchk(f(43, _), Fs) -> ir_warn(fmt(C, at(FI, SO), flag_ignored(32, 43))) ; true ),
+    ( memberchk(f(48, ZO), Fs), memberchk(f(45, _), Fs) -> ir_warn(fmt(C, at(FI, ZO), flag_ignored(48, 45))) ; true ),
+    ir_fmt_lm_check(printf, LM, Ch, C, FI).
+ir_fmt_amount_off(num(O), O).
+ir_fmt_amount_off(star(O, _), O).
+ir_fmt_flag_ok(39, Ch) :- memberchk(Ch, `diufFgG`).
+ir_fmt_flag_ok(48, Ch) :- memberchk(Ch, `diouxXbBaAeEfFgG`).
+ir_fmt_flag_ok(43, Ch) :- memberchk(Ch, `diaAeEfFgG`).
+ir_fmt_flag_ok(32, Ch) :- memberchk(Ch, `diaAeEfFgG`).
+ir_fmt_flag_ok(35, Ch) :- memberchk(Ch, `oxXbBaAeEfFgG`).
+ir_fmt_flag_ok(45, Ch) :- Ch =\= 0'n.
+ir_fmt_lm_check(_, none, _, _, _) :- !.
+ir_fmt_lm_check(K, lm(M, MO), Ch, C, FI) :- ( ir_fmt_lm_ok(K, M, Ch) -> true ; ir_warn(fmt(C, at(FI, MO), length(M, Ch))) ).
+ir_fmt_lm_ok(_, M, Ch) :- memberchk(M, [hh, h, ll, q, j, z, t]), !, memberchk(Ch, `diouxXbBn`).
+ir_fmt_lm_ok(printf, l, Ch) :- !, memberchk(Ch, `diouxXbBnaAeEfFgGcs`).
+ir_fmt_lm_ok(scanf, l, Ch) :- !, memberchk(Ch, `diouxXbBnaAeEfFgGcs[`).
+ir_fmt_lm_ok(_, 'L', Ch) :- memberchk(Ch, `aAeEfFgGdiouxX`).
+%% ... THE ARGUMENT'S TYPE (ArgType::matchesType and checkFormatExpr): the type that the conversion and its length modifier
+%% name, its words clang's, `'size_t' (aka 'unsigned long')'; and the argument's, before its promotion -- an enumeration
+%% its underlying type, `underlying type', an array its pointer, a character literal of C a char --, held to it as clang
+%% holds the promoted type and then the type before the promotion: the sign apart, a char, a short and a bool for an
+%% int, a float for a double, a bool to `%c' its own words
+ir_fmt_arg(K, Ch, LM, Tx, A, C, J) :- ir_fmt_want(K, Ch, LM, Want), Want \== none,
+    ccl_type_of(A, T0), ir_fmt_shown(A, T0, T1), ir_fmt_kind(T1, U), U \== unknown,
+    (   K == printf, Ch =:= 0'c, ( U == bool ; U = enum(bool, _) ), ( LM == none ; LM = lm(l, _) ) -> ir_warn(fmt(C, arg(J), bool_char(Tx)))
+    ;   ir_fmt_lit_char(A, LM) -> ( Want = want(E, _), ir_fmt_m(E, int, match) -> true ; ir_fmt_words(Want, base([], [char]), no, W), ir_warn(fmt(C, arg(J), W)) )
+    ;   ir_fmt_ok(Want, U) -> true
+    ;   ( U = enum(_, UT) -> ir_fmt_words(Want, UT, yes, W) ; ir_fmt_words(Want, T1, no, W) ), ir_warn(fmt(C, arg(J), W)) ).
+ir_fmt_lit_char(chr(V), LM) :- ccl_lang(c), integer(V), V >= 0, V =< 255, LM \= lm(hh, _).
+ir_fmt_words(want(_, Rep), T, Under, type(Rep, Tx, Under)) :- ir_fmt_tx(T, Tx).
+ir_fmt_tx('$size_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__size_t'' (aka ''unsigned long', K], Tx).
+ir_fmt_tx(T, Tx) :- ir_type_aka(T, Tx).
+%% ... the decision: the promoted type first, then, where an integer promotion made it, the type before
+ir_fmt_ok(want(E, _), U0) :- ( U0 = enum(U, _) -> true ; U = U0 ), ir_fmt_promote(U, P), ir_fmt_m(E, P, M1),
+    (   M1 == match -> true
+    ;   P \== U, memberchk(P, [int, uint]) -> ir_fmt_m(E, U, M2), ( M1 == promo -> \+ M2 == ptc ; M2 == match ; M2 == tc )
+    ;   M1 == promo ).
+ir_fmt_promote(K, int) :- memberchk(K, [bool, char, schar, uchar, short, ushort]), !.
+ir_fmt_promote(float, double) :- !.
+ir_fmt_promote(K, K).
+ir_fmt_m(anychar, A, M) :- !, ( memberchk(A, [char, schar, uchar, bool]) -> M = match ; memberchk(A, [int, uint]) -> M = promo ; memberchk(A, [short, ushort, wchar]) -> M = ptc ; M = nomatch ).
+ir_fmt_m(cstr, A, M) :- !, ( A = ptr(P, _), memberchk(P, [char, schar, uchar]) -> M = match ; M = nomatch ).
+ir_fmt_m(wcstr, A, M) :- !, ( A = ptr(P, _), ir_fmt_wchar(P) -> M = match ; M = nomatch ).
+ir_fmt_m(voidp, A, M) :- !, ( ( A = ptr(_, _) ; A == nullptr ) -> M = match ; M = nomatch ).
+ir_fmt_m(ptrto(T), A, M) :- !, ( A = ptr(P, Q), Q \== const, ir_fmt_pointee(T, P) -> M = match ; M = nomatch ).
+ir_fmt_m(T, A, M) :- ( A == T -> M = match ; ir_fmt_twin(A, T) -> M = match ; ir_fmt_m_(A, T, M) -> true ; M = nomatch ).
+ir_fmt_m_(A, T, M) :- memberchk(A, [bool, char, schar, uchar]), memberchk(T, [short, ushort]), !, M = tc.
+ir_fmt_m_(A, T, match) :- memberchk(A, [bool, char, schar, uchar]), memberchk(T, [schar, uchar]), !.
+ir_fmt_m_(bool, T, promo) :- memberchk(T, [int, uint]), !.
+ir_fmt_m_(A, T, promo) :- memberchk(A, [int, uint]), memberchk(T, [schar, uchar, short, ushort, wchar]), !.
+ir_fmt_m_(char, T, promo) :- ccl_plain_char_unsigned([char]) -> T == uint ; T == int.
+ir_fmt_m_(A, T, ptc) :- memberchk(A, [short, ushort]), memberchk(T, [schar, uchar]), !.
+ir_fmt_m_(float, double, promo) :- !.
+ir_fmt_m_(wchar, T, ptc) :- T \== wchar.
+ir_fmt_twin(A, T) :- memberchk(A-T, [short-ushort, ushort-short, int-uint, uint-int, long-ulong, ulong-long, llong-ullong, ullong-llong, schar-uchar, uchar-schar]), !.
+ir_fmt_pointee(T, P) :- ( P == T ; ir_fmt_twin(P, T) ), !.
+ir_fmt_pointee(anychar, P) :- memberchk(P, [char, schar, uchar]), !.
+ir_fmt_pointee(T, P) :- memberchk(T, [schar, uchar]), memberchk(P, [char, schar, uchar]), !.
+ir_fmt_pointee(anyptr, ptr(_, _)) :- !.
+ir_fmt_wchar(P) :- ( ccl_lang(cpp) -> P == wchar ; catch(ccl_resolve_type(base([], [typedef(wchar_t)]), R), _, fail), ir_fmt_kind(R, K) -> P == K ; P == int ).
+%% ... the argument's type as clang shows it: an array its element's pointer, a function its pointer, a literal of C a
+%% `char *' and of C++ a `const char *'
+ir_fmt_shown(str(_), _, T) :- !, ( ccl_lang(cpp) -> T = ptr([], base([const], [char])) ; T = ptr([], base([], [char])) ).
+ir_fmt_shown(X, _, '$size_t') :- compound(X), functor(X, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr]), !.   % clang 23's sizeof, `'__size_t' (aka 'unsigned long')'
+ir_fmt_shown(_, T0, T) :- ( T0 = arr(_, E) -> T = ptr([], E) ; catch(ccl_resolve_type(T0, R), _, fail), ( R = arr(_, E) -> T = ptr([], E) ; R = fn(_, _, _) -> T = ptr([], T0) ; ( R = ref(_, X) ; R = rref(_, X) ) -> T = X ; T = T0 ) ), !.
+ir_fmt_shown(_, T, T).
+%% ... a type's kind: an integer's or a floating type's, an enumeration's enum(Kind, Underlying), a pointer's ptr(Pointee,
+%% const or none), other for a record; unknown for a _BitInt, a decimal, a vector, a complex and __float128, which no word
+%% here names
+ir_fmt_kind('$size_t', ulong) :- !.
+ir_fmt_kind(T, K) :- catch(ccl_resolve_type(T, R), _, fail), ( ir_fmt_kind_(R, K0) -> K = K0 ; K = unknown ), !.
+ir_fmt_kind(_, unknown).
+ir_fmt_kind_(ptr(_, P), ptr(PK, Q)) :- !, ( catch(ccl_resolve_type(P, PR), _, fail) -> true ; PR = unknown ), ( PR = base(PQ, _), is_list(PQ), memberchk(const, PQ) -> Q = const ; Q = none ),
+    ( PR = ptr(_, _) -> PK = ptr(x, none) ; PR = fn(_, _, _) -> PK = fn ; ir_fmt_kind_(PR, PK0) -> ( PK0 = enum(PK, _) -> true ; PK = PK0 ) ; PK = other ).
+ir_fmt_kind_(arr(_, E), ptr(PK, Q)) :- !, ir_fmt_kind_(ptr([], E), ptr(PK, Q)).
+ir_fmt_kind_(fn(_, _, _), ptr(fn, none)) :- !.
+ir_fmt_kind_(base(_, [E]), enum(K, U)) :- compound(E), E =.. [F|_], memberchk(F, [enum]), ccl_enum_spec_members(E, Ms), !, ( is_list(Ms), \+ memberchk(enum_base(_), Ms), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_underlying(Ms, U) ), ir_fmt_kind_(U, K).   % clang's integer type of it, a C++ enum's of no negative value an unsigned int
+ir_fmt_kind_(base(_, [E]), other) :- compound(E), E =.. [F|_], memberchk(F, [enum_class, struct, union, class]), !.
+ir_fmt_kind_(base(_, [nullptr_t]), nullptr) :- !.
+ir_fmt_kind_(base(_, S), K) :- is_list(S), \+ memberchk('_Complex', S), \+ ( member(X, S), compound(X), X = bitint(_) ),
+    \+ ( member(X, S), memberchk(X, ['_Float16', '__float128', '_Decimal32', '_Decimal64', '_Decimal128', char8_t, char16_t, char32_t, void]) ),
+    \+ ( member(X, S), compound(X) ), ir_fmt_kind_s(S, K).
+ir_fmt_kind_s(S, bool) :- ( memberchk('_Bool', S) ; memberchk(bool, S) ), !.
+ir_fmt_kind_s(S, wchar) :- memberchk(wchar_t, S), !.
+ir_fmt_kind_s(S, K) :- memberchk(double, S), !, ( memberchk(long, S) -> K = ldouble ; K = double ).
+ir_fmt_kind_s(S, float) :- memberchk(float, S), !.
+ir_fmt_kind_s(S, K) :- memberchk('__int128', S), !, ( memberchk(unsigned, S) -> K = u128 ; K = i128 ).
+ir_fmt_kind_s(S, K) :- memberchk(char, S), !, ( memberchk(unsigned, S) -> K = uchar ; memberchk(signed, S) -> K = schar ; K = char ).
+ir_fmt_kind_s(S, K) :- memberchk(short, S), !, ( memberchk(unsigned, S) -> K = ushort ; K = short ).
+ir_fmt_kind_s(S, K) :- ccl_count(long, S, 2), !, ( memberchk(unsigned, S) -> K = ullong ; K = llong ).
+ir_fmt_kind_s(S, K) :- memberchk(long, S), !, ( memberchk(unsigned, S) -> K = ulong ; K = long ).
+ir_fmt_kind_s(S, K) :- ( memberchk(int, S) ; memberchk(unsigned, S) ; memberchk(signed, S) ), !, ( memberchk(unsigned, S) -> K = uint ; K = int ).
+%% ... the type that a conversion and its length modifier name, and its words, as clang's getArgType has them on an LP64
+%% target -- intmax_t, ssize_t, ptrdiff_t and size_t a long's, wint_t an unsigned int, wchar_t an int --; none where it
+%% names none, a length modifier that the conversion does not take leaving it as it is
+ir_fmt_want(printf, Ch, LM, want(E, Rep)) :- memberchk(Ch, `di`), !, ir_fmt_lm_name(LM, M), ir_fmt_sint(M, E, Rep).
+ir_fmt_want(printf, Ch, LM, want(E, Rep)) :- memberchk(Ch, `ouxXbB`), !, ir_fmt_lm_name(LM, M), ir_fmt_uint(M, E, Rep).
+ir_fmt_want(printf, 0'c, LM, W) :- !, ( LM = lm(l, _) -> W = want(uint, '\'wint_t\' (aka \'unsigned int\')') ; LM == none -> W = want(int, '\'int\'') ; W = none ).
+ir_fmt_want(printf, 0'C, _, want(int, '\'wchar_t\' (aka \'int\')')) :- ccl_lang(c), !.
+ir_fmt_want(printf, 0'C, _, want(wchar, '\'wchar_t\'')) :- !.
+ir_fmt_want(printf, 0's, LM, W) :- !, ( LM = lm(l, _) -> ir_fmt_wcstr(W) ; W = want(cstr, '\'char *\'') ).
+ir_fmt_want(printf, 0'S, _, W) :- !, ir_fmt_wcstr(W).
+ir_fmt_want(printf, 0'p, _, want(voidp, '\'void *\'')) :- !.
+ir_fmt_want(printf, 0'n, LM, W) :- !, ir_fmt_lm_name(LM, M), ( M == 'L' -> W = none ; ir_fmt_sint(M, E, Rep), ir_fmt_ptr_rep(E, Rep, W) ).
+ir_fmt_want(printf, Ch, LM, W) :- memberchk(Ch, `aAeEfFgG`), !, ( LM = lm('L', _) -> W = want(ldouble, '\'long double\'') ; W = want(double, '\'double\'') ).
+ir_fmt_want(scanf, Ch, LM, W) :- memberchk(Ch, `din`), !, ir_fmt_lm_name(LM, M), ( M == hh -> W = want(ptrto(anychar), '\'char *\'') ; ir_fmt_sint(M, E, Rep), ir_fmt_ptr_rep(E, Rep, W) ).
+ir_fmt_want(scanf, Ch, LM, W) :- memberchk(Ch, `ouxXbB`), !, ir_fmt_lm_name(LM, M), ir_fmt_uint(M, E, Rep), ir_fmt_ptr_rep(E, Rep, W).
+ir_fmt_want(scanf, Ch, LM, W) :- memberchk(Ch, `aAeEfFgG`), !, ( LM = lm(l, _) -> W = want(ptrto(double), '\'double *\'') ; LM = lm('L', _) -> W = want(ptrto(ldouble), '\'long double *\'') ; W = want(ptrto(float), '\'float *\'') ).
+ir_fmt_want(scanf, Ch, LM, W) :- memberchk(Ch, `cs[`), !, ( LM = lm(l, _) -> ir_fmt_wcstr(W) ; W = want(ptrto(anychar), '\'char *\'') ).
+ir_fmt_want(scanf, Ch, _, W) :- memberchk(Ch, `CS`), !, ir_fmt_wcstr(W).
+ir_fmt_want(scanf, 0'p, _, want(ptrto(anyptr), '\'void **\'')) :- !.
+ir_fmt_want(_, _, _, none).
+ir_fmt_lm_name(none, none) :- !.
+ir_fmt_lm_name(lm(M, _), M).
+ir_fmt_sint(M, E, Rep) :- memberchk(M-E-Rep, [none-int-'\'int\'', hh-anychar-'\'char\'', h-short-'\'short\'', l-long-'\'long\'', ll-llong-'\'long long\'', q-llong-'\'long long\'',
+    'L'-llong-'\'long long\'', j-long-'\'intmax_t\' (aka \'long\')', z-long-'\'signed size_t\' (aka \'long\')', t-long-'\'ptrdiff_t\' (aka \'long\')']), !.
+ir_fmt_uint(M, E, Rep) :- memberchk(M-E-Rep, [none-uint-'\'unsigned int\'', hh-uchar-'\'unsigned char\'', h-ushort-'\'unsigned short\'', l-ulong-'\'unsigned long\'', ll-ullong-'\'unsigned long long\'',
+    q-ullong-'\'unsigned long long\'', 'L'-ullong-'\'unsigned long long\'', j-ulong-'\'uintmax_t\' (aka \'unsigned long\')', z-ulong-'\'size_t\' (aka \'unsigned long\')',
+    t-ulong-'\'unsigned ptrdiff_t\' (aka \'unsigned long\')']), !.
+ir_fmt_ptr_rep(E0, Rep0, want(ptrto(E), Rep)) :- ( E0 == anychar -> E = schar ; E = E0 ),
+    (   E0 == anychar -> Rep = '\'signed char *\''
+    ;   sub_atom(Rep0, B, _, A, '\' (aka \'') -> sub_atom(Rep0, 0, B, _, R1), sub_atom(Rep0, _, A, 0, R2), sub_atom(R2, 0, _, 2, R3), atomic_list_concat([R1, ' *\' (aka \'', R3, ' *\')'], Rep)
+    ;   sub_atom(Rep0, 0, _, 1, R1), atomic_list_concat([R1, ' *\''], Rep) ).
+ir_fmt_wcstr(want(wcstr, Rep)) :- ( ccl_lang(cpp) -> Rep = '\'wchar_t *\'' ; Rep = '\'wchar_t *\' (aka \'int *\')' ).
+%% ... AND IN C++ THE FORMAT'S TYPE OF A VOID ARGUMENT (1.6.27, ir_void_vararg/2), as clang++ adds it: `printf("%d", f())' is
+%% `cannot pass expression of type 'void' to variadic function; expected type from format string was 'int'' -- the call's
+%% callee and arguments are the lowering's while it lowers them (ir_with_call/3), and the argument's type is the one that the
+%% conversion that takes it names, by its position or in the order of the items, read as the warnings read them; a `*' amount's
+%% and scanf's kin's none, as clang++ names none (1.6.109: the reader of 1.6.27 was a second one, of fewer conversions, and gave
+%% an amount `int' and a positional argument the type of its place)
+ir_format_expected(A, X) :- nb_current('$ir_vcall', c(id(F), Args)), atom(F), ir_fmt_fn(F, printf, FI, AI), AI > 0, nth1(FI, Args, FA), ir_fmt_literals(FA, [lit(Cs, B)|_]),
+    nth1(J, Args, A0), A0 == A, !, P is J - AI, P >= 0, ir_fmt_scan(Cs, B, printf, Items), ir_fmt_consumed(Items, 0, Map), memberchk(P-R, Map), R \== none, ir_fmt_rep_words(R, X).
+ir_fmt_consumed([], _, []).
+ir_fmt_consumed([spec(_, Pos, _, W, P, LM, Ch, _, _)|Is], N0, Map) :- !, ir_fmt_star_idx(W, N0, N1, M1), ir_fmt_star_idx(P, N1, N2, M2),
+    ( Ch =:= 0'm -> N3 = N2, M3 = [] ; ir_fmt_index(Pos, N2, I, N3), ( ir_fmt_want(printf, Ch, LM, want(_, R)) -> M3 = [I-R] ; M3 = [I-none] ) ),
+    ir_fmt_consumed(Is, N3, Map0), append([M1, M2, M3, Map0], Map).
+ir_fmt_consumed([invalid(_, _, _, Pos)|Is], N0, [I-none|Map]) :- !, ir_fmt_index(Pos, N0, I, N1), ir_fmt_consumed(Is, N1, Map).
+ir_fmt_consumed([_|Is], N0, Map) :- ir_fmt_consumed(Is, N0, Map).
+ir_fmt_star_idx(star(_, Q), N0, N, [I-none]) :- !, ( Q == next -> I = N0, N is N0 + 1 ; I is Q - 1, N = N0 ).
+ir_fmt_star_idx(_, N, N, []).
+%% ... a type's words with its quotes taken off, an aka's closed by the driver at its mark (dr_aka_close/2)
+ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1, sub_atom(R, 1, Bf1, _, T), sub_atom(R, _, Af, 0, Rest), sub_atom(Rest, 0, _, 2, Ak), char_code(K, 1), atomic_list_concat([T, '\' (aka \'', Ak, K], X).
+ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
     forall(( ck_sub_term(X, Init), ir_ginit_term(X) ), ir_ginit_term_warn(X)).
@@ -3810,10 +4103,11 @@ ir_ld_log10(A, X) :- atom_codes(A, Cs0), exclude(ir_ld_suffix, Cs0, Cs), \+ ( Cs
 ir_ld_lead([0'0|Ds0], NI, Ds, NI1) :- !, NI0 is NI - 1, ir_ld_lead(Ds0, NI0, Ds, NI1).
 ir_ld_lead(Ds, NI, Ds, NI).
 ir_ld_suffix(C) :- memberchk(C, [0'l, 0'L, 0'f, 0'F]).
-%% A STRING LITERAL PLUS AN INTEGER (1.6.107; clang's -Wstring-plus-int): `"abc" + x', of an integer that is no constant or a constant
-%% past the literal's last character, is `adding 'int' to a string does not append to the string' with clang's note
+%% A STRING LITERAL PLUS AN INTEGER (1.6.107; clang's -Wstring-plus-int): `"abc" + x', of any integer, a constant in the literal's bound
+%% too (1.6.109: clang 18 and 23 say it of `"abc" + 1', where 1.6.107 said none), is `adding 'int' to a string does not append to
+%% the string' with clang's note
 ir_str_plus_warn(A, B) :- ( A = str(Cs), I = B ; B = str(Cs), I = A ), is_list(Cs), catch(( ccl_type_of(I, IT), ccl_resolve_type(IT, RI), ccl_is_integer(RI) ), _, fail),
-    length(Cs, Len), \+ ( catch(ccl_const_eval(I, K), _, fail), integer(K), K >= 0, K =< Len ), !, ir_type_aka(IT, S), ir_warn(str_plus(S)).
+    !, ir_type_aka(IT, S), ir_warn(str_plus(S)).
 ir_str_plus_warn(_, _).
 %% AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY (1.6.107; clang's -Wparentheses and -Wempty-body): an if's, a while's, a do's and a
 %% for's condition that is an assignment, `if (x = 2)', is `using the result of an assignment as a condition without parentheses'
@@ -5524,7 +5818,7 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
 ir_warn_order(_, _).
 ir_warn_split([], [], []).
 ir_warn_split([W|Ws], Now, Late) :- ( ir_warn_at_once(W) -> Now = [W|Now1], Late = Late1 ; Now = Now1, Late = [W|Late1] ), ir_warn_split(Ws, Now1, Late1).
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [enum_cmp, fmt, prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).   % a value of the target's width that its sign changes, `200' for a signed char (ir_const_conv/4)
 ir_string_cut(S, S0, S1) :- length(S, L), length(S0, L0), L0 < L, !, S1 = S0.   % the characters that the bound held, where C's warning dropped the rest

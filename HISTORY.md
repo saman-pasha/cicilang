@@ -425,6 +425,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.106 | C++'s default warnings, a literal's conversion and a bit-field's truncation built with no word; an enum with no written type and no negative value an int, a narrow unsigned bit-field promoted to an unsigned int -- both wrong at run time; C++'s integer for an enumeration built; `U g(two);` not lowered; a pseudo-destructor's zero thrown away | clang's and clang++'s warnings and notes; an unsigned int and clang's promotion; clang++'s words; built; void -- eleven driver checks and four fixtures against clang 23 (reader 257, lowering 269) |
 | 1.6.107 | clang's default warnings of comparisons that their operands fix, constant logical operands, addresses as truth values, sizeof of an array parameter, integer and pointer casts, a string plus an integer, a floating constant's magnitude, an assignment as a condition and an empty body built with no word; C++'s pointer cast to a smaller integer and its static_cast built | clang's and clang++'s warnings and notes, the last two confirmed by the file's tokens; clang++'s words -- nine driver checks and three fixtures against clang 23 (lowering 270) |
 | 1.6.108 | a class defined in a member's declaration, a loop's empty body, structured bindings of an array and over its range-based for, and clang's precedence warnings of a bitwise operator with a comparison operand and of a shift with an additive one | C++ classes, bindings, clang's and clang++'s warnings and notes confirmed by the file's tokens -- seven driver checks and three fixtures against clang 23 (lowering 271) |
+| 1.6.109 | clang's format warnings over printf, scanf, their kin and GCC's format attribute, each at its argument's line, a comparison of two enumerations, an enumeration that an int holds not and a string plus a constant | clang's and clang++'s format words, an enumeration's type by its values -- twelve driver checks and four fixtures against clang 23 (reader 258, lowering 272) |
 
 ## M5 — the C++ mode
 
@@ -32316,3 +32317,133 @@ class, changes nothing a program shows: a named class defined in a member of a u
 the union with the split or without it, which the record of what the split leaves names. The control and the copies that
 the forms asked ran again over the final tree. Over the work tree after the port: the toolchain check strict GREEN. No
 CI job ran (the owner's rule of 0.271).
+
+## 1.6.109 — clang's format warnings over printf, scanf, their kin and GCC's format attribute, each at its argument's line; a comparison of two enumerations; an enumeration that an int holds not; a string plus a constant
+
+**1.6.109: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.108, its first item `-Wformat`, probed over a matrix of clang 23's words, and what the probes found beside it:
+thirteen faults are mended -- clang's format warnings in nine kinds, a void argument's type that a second reader of the
+format gave, a string plus a constant in its bound, an enumeration that an int holds not, which was a fault of the run
+time, and a comparison of two enumerations -- and the record loses `-Wformat`. cocolog's master is 3.78.22 (8e5c335)
+still. Committed at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its judge's
+checks, which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the
+commits, and the next commit carries its numbers.**
+
+1. C AND C++: A CONVERSION'S ARGUMENT OF ANOTHER TYPE (`ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_m/3`, `ir_fmt_want/4`;
+   clang's `ArgType::matchesType` and `checkFormatExpr`): a call of printf, fprintf, sprintf, snprintf, dprintf,
+   asprintf, scanf, fscanf, sscanf or their va_list kin whose format is a literal has each conversion's argument held to
+   the type that the conversion and its length modifier name, `format specifies type 'int' but the argument has type
+   'long' [-Wformat]`: clang's promoted type first, then the type before the promotion -- the sign apart, a char, a
+   short and a bool for an int, a float for a double, `%hhd` of a short the words still --, an enumeration by its
+   underlying type, `... has underlying type 'unsigned int'`, an array by its pointer, sizeof's `'__size_t' (aka
+   'unsigned long')`, the length modifiers' typedefs with their aka, `'signed size_t' (aka 'long')`, as clang 23 names
+   them. Each built with no word.
+2. C AND C++: ... A BOOL FOR `%c` AND A CHARACTER LITERAL: `using '%c' format specifier, but argument has boolean
+   value`, and C's `'a'` held as a char where an int's match is not exact, `%hd` of it the words of a char, as clang has
+   it.
+3. C AND C++: TOO FEW AND TOO MANY ARGUMENTS (`ir_fmt_walk/8`, `ir_fmt_unc/1`): `more '%' conversions than data
+   arguments [-Wformat-insufficient-args]` at the conversion, and `data argument not used by format string
+   [-Wformat-extra-args]` at the first argument that no conversion took; of a conditional's two formats each checked,
+   the extra argument the highest first place that an arm leaves, none where an arm takes them all or runs short
+   (clang's `UncoveredArgHandler`); a literal plus a constant in its bound read from that place on.
+4. C AND C++: A FORMAT THAT CLANG READS NOT (`ir_fmt_scan/4`, `ir_fmt_spec/7`): `incomplete format specifier`, `invalid
+   conversion specifier 'y' [-Wformat-invalid-specifier]`, `format string contains '\0' within the string body`, a
+   position 0, positional arguments beside sequential ones, `cannot mix positional and non-positional arguments in
+   format string`, and a position past the arguments, `data argument position '2' exceeds the number of data arguments
+   (1)`; the walk ends where clang's does.
+5. C AND C++: A CONVERSION'S SHAPE AND ITS AMOUNTS (`ir_fmt_shape/8`, `ir_fmt_amounts/13`): a flag, a width, a precision
+   and a length modifier that the conversion takes not, `flag '#' results in undefined behavior with 'd' conversion
+   specifier`, `length modifier 'h' results in undefined behavior or no effect with 's' conversion specifier`, `L` for
+   `n` with clang's note `did you mean to use 'll'?`, a flag that another hides, `flag '0' is ignored when flag '-' is
+   present`; a `*` amount that is no int after the promotions, `field width should have type 'int', but argument has
+   type 'long'`, and one with no argument, `'*' specified field width is missing a matching 'int' argument`.
+6. C AND C++: SCANF'S POINTERS: each conversion's pointer by its length modifier, `format specifies type 'int *' but the
+   argument has type 'long *'`, a const pointee none of them, `%f` a float's and `%lf` a double's, a scanset read to its
+   `]`, a suppressed conversion with no argument.
+7. C AND C++: A FORMAT THAT IS NO LITERAL (`ir_fmt_place/1`, `ir_fmt_literals/2`): with no data argument, `format string
+   is not a string literal (potentially insecure) [-Wformat-security]` with printf's kin's note `treat the string as an
+   argument to avoid this`; gettext's argument read as the format; none in a function of the format attribute, whose
+   format is its caller's.
+8. C AND C++: GCC'S FORMAT ATTRIBUTE (`ccl_format_kind/2`, `ir_fmt_fn/4`): `format(printf, 2, 3)` and its scanf kin on
+   the program's functions and on the C library's, glibc's dprintf and syslog among them, the qualifier
+   `gattr(format(...))` of the result; a call is held to its format as printf's. It was read and dropped.
+9. C AND C++: EACH AT ITS ARGUMENT'S LINE (`ir_fmt_count/2`, the driver's `dr_fmt_where/3`, `dr_call_args/5`): each
+   warning is a candidate of the K-th call of its function at its statement's line, counted before the arguments are
+   lowered and checked after them, as clang says their own words first; the driver finds the call among the file's
+   tokens and says the warning at its argument's line, or at the line of the format's piece that holds the conversion; a
+   call that the tokens do not show says none.
+10. C++: A VOID ARGUMENT'S TYPE FROM THE FORMAT (`ir_format_expected/2`, 1.6.27's words): read by the same reader now;
+    1.6.27's reader, a second one, gave a `*` amount `'int'` and scanf's kin a type, where clang++ names none, a
+    positional argument the type of its place, and a length modifier's typedef no aka, `'size_t'` for `'size_t' (aka
+    'unsigned long')`.
+11. C AND C++: A STRING LITERAL PLUS A CONSTANT IN ITS BOUND (`ir_str_plus_warn/2`): `"abc" + 1` is `adding 'int' to a
+    string does not append to the string [-Wstring-plus-int]` with clang's note, as clang 18 and 23 say it; 1.6.107 said
+    it only of a constant past the literal's end.
+12. C AND C++: AN ENUMERATION THAT AN INT OR AN UNSIGNED INT HOLDS NOT (`ccl_enum_best/2`, `ccl_enum_wide/1`,
+    `ccl_enumerator_type/3`, `ccl_size_align/3`, `ir_base/2`; clang's `ActOnEnumBody`): with a negative value a long
+    where an int holds not each value, with none an unsigned long where an unsigned int holds not each; its size, its
+    LLVM type and its sign that type's, and an enumerator that no int holds of that type. `enum F { F0 = -1, F1 =
+    0x100000000 }` was four bytes, its F1 stored as 0 and `F1 > 0` false, where clang's is a long of eight; in C++ too,
+    where a value is wide. A fault of the run time.
+13. C AND C++: A COMPARISON OF TWO ENUMERATION TYPES (`ir_enum_cmp_warn/3`, `ir_enum_side/3`; clang's `-Wenum-compare`):
+    `comparison of different enumeration types ('enum A' and 'enum B') [-Wenum-compare]`, each by its type as written,
+    an enumerator by its enum, `'A'` in C++; a cast to an integer none. It compared with no word.
+
+FOUND BEFORE THE CHAIN. The record named `-Wformat`; a probe of clang 23 over 34 conversions and 29 types of argument,
+986 calls, over 280 shapes of flags, widths, precisions and length modifiers, and over the forms of too few and too many
+arguments, positions, amounts and scanf gave 1 to 9; the matrix's enumeration with a value past an int gave 12, and the
+probe of its forms 13; a format's forms gave 11, and the reader of the void argument 10. The probes' first matrices ran
+under the shell's clang 18, whose words differ from clang 23's in two, `'ssize_t'` for `%zd` and an unsigned long for
+sizeof; each probe ran again under clang 23, whose words the checks hold.
+
+MENDED BEFORE THE CHAIN. Its flow gate's first run found `ir_fmt_index/3` in two places, its clauses brought together:
+GREEN (1501 s). Its broken copies' first run left thirteen that no check told apart, and a twelfth check holds eight of
+them: two calls of one name on a line and one in another's arguments, each at its own argument's line (BY6, BY14), the
+highest first place that a conditional's formats leave (BY41), GCC's `__format__(__printf__, ...)` (BY48), scanf's
+pointers to a signed and an unsigned char and a scanset of a percent sign (BY49, BY59), an array of a typedef in the
+words (BY74) and a comparison of two typedef'd unnamed enumerations (BY77). Of the five left, BY12, the guard that said
+no `-Wformat-security` in a function of the format attribute, is a fault that 1.6.110 mends (its item 16), and BY70, an
+enumerator's sign, 1.6.110's copy BZ91 asks again over its check of the enumerators; BY37, BY39 and BY43 change nothing
+that a program shows: a char's or a bool's argument for `%hd` and a float's for `%f` meet the earlier clauses of the
+conversions' match, and an array argument is a pointer before the words take its type (`ir_fmt_shown/3`), the argument's
+type being its lowered value's. Its comparison of every run fixture's warnings of its kinds with clang 23's, 1323
+fixtures: 1311 the same, and twelve that later steps mend or name -- C23's `%w32d` (`stdc23.c`), a verbose trap's string
+plus an integer (`traps.c`) and `%zu` of offsetof in C++ (`alignmember.cpp`, `anonpacked.cpp`, `packedcpp.cpp`,
+`packheaderscpp.cpp`, `packnonpod.cpp`, `pragmapackcpp.cpp`), 1.6.110's items 10, 14 and 13; a wide literal's and a
+braced global's string plus an integer (`castzero.cpp`, `constsv.cpp`) and a deduction guide that is no template
+(`scanahead.cpp`, whose `%d` of `q.v` was `'Tag'`), 1.6.111's items 9 and 10; and printf's literal format in a
+`static_assert`'s operand (`sassertfold.c`), which 1.6.110's record names. Its C enumerator declared by its enum, an
+unsigned int where no value is negative, is a regression that 1.6.110 mends (its item 17): `int a[S0 > -1 ? 3 : 5]`
+folded to 5 elements.
+
+THE CHECKS. Twelve checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's:
+printf's conversions with each type of argument in C and in C++, the matrix made by the check (two); the flags, widths,
+precisions and length modifiers (one); the arguments, the formats, scanf and the lines in C and in C++ (two); the wide
+enumerations and the comparisons of two enumerations, built and run, in C and in C++ (two); the fixtures (two); a void
+argument's type from the format (one); the lines, a conditional's formats, GCC's `__format__`, scanf's character
+pointers and a scanset, a typedef's array and two typedef'd unnamed enumerations, the twelfth, made for the broken
+copies (one); and `-w` and the IR store (one). Four fixtures: `formatkept.c` and `formatkeptcpp.cpp`, calls that clang
+takes with no word, and `wideenums.c` and `wideenumscpp.cpp`, the wide enumerations' sizes, values and signs, each held
+to clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses `-Wformat` and `-Wenum-compare` and
+names what stays of the formats: `-Wformat-truncation`, a format named by a const object, Microsoft's length modifiers,
+a format call in a macro, a C++ member function's format attribute; and a literal from a macro's argument plus a
+constant, and an unnamed enumeration's enumerator in a comparison.
+
+THE VERSIONS. The module 1.6.109. The reader 258 (GCC's format attribute and a C enum's enumerators naming their enum,
+which a kept read holds); the lowering 272 (the format warnings, a comparison of two enumerations, a string plus a
+constant and an enumeration's type by its values).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (1501 s, no finding that `test/flow.expect`
+does not hold). The net, 379 run fixtures -- every C run fixture, 296, and 83 C++ of enumerations and formats -- built
+over the work tree with no cache and held to their `.expect`: 378 right, and `ptropskept.cpp`, refused with `cast from
+pointer to smaller type 'int' loses information`: a local `auto` of a pointer less a call of an `auto` function was a
+pointer, the call's result `auto` in the table still, which 1.6.107's refusal of a pointer cast to a smaller integer
+met; mended in 1.6.107's tree and each tree after it (1.6.107's entry), the fixture built again over each, right.
+
+THE BROKEN COPIES. 78 copies of the work copy, the control and 77 with one of the step's rules undone or broken, run
+against the step's twelve checks and its four fixtures: 72 caught, two that 1.6.110 mends or asks again, three that
+change nothing a program shows, and the control missing nothing. The first run left thirteen, and the twelfth check,
+made for them, holds eight; the entry's mends name the five left. Over the work tree after the port: the toolchain check
+strict GREEN. No CI job ran (the owner's rule of 0.271).

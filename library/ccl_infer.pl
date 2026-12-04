@@ -829,15 +829,24 @@ ccl_promote(T, P) :- ( ccl_resolve_type(T, base(_, S)), memberchk(char32_t, S) -
                      ; \+ ccl_is_bitint(T), ccl_int_rank(T, R, _), R < 3 -> P = base([], [int]) ; P = T ).   % a _BitInt is never promoted (C23 6.3.1.1/2)
 ccl_enum_spec_members(enum(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
 ccl_enum_spec_members(enum_class(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
-ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; \+ ccl_lang(cpp), ccl_enum_unsigned(Ms) -> U = base([], [unsigned, int]) ; U = base([], [int]) ).
+ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
 %% AN ENUM'S MEMBERS BY ITS TAG (1.6.106): C's `enum U x' names the enum by its tag alone, `enum(U, none)', and the members
 %% that its type and its sign ask are the tag's
 ccl_enum_tag_members(Tag, Ms0, Ms) :- ( Ms0 == none, atom(Tag), catch(ccl_tag(Tag, Ms1), _, fail), is_list(Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
 %% AN ENUM WITH NO WRITTEN TYPE AND NO NEGATIVE VALUE IS AN UNSIGNED INT (1.6.106), as clang's integer type of it: a bit-field of
 %% it is read with no sign, a conversion to a wider type takes no sign, and in C it promotes to an unsigned int, so that `e > -1'
-%% is false (C++ promotes it to an int, [conv.prom]/3). A value that no unsigned int holds keeps the int that it had
-ccl_enum_unsigned(Ms) :- is_list(Ms), member(enumerator(_, _), Ms), \+ ccl_enum_negative(Ms),
-    \+ ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), \+ ( integer(X), X =< 4294967295 ) ), !.
+%% is false (C++ promotes it to an int, [conv.prom]/3)
+ccl_enum_unsigned(Ms) :- is_list(Ms), member(enumerator(_, _), Ms), \+ ccl_enum_negative(Ms), !.
+%% ... AND ONE THAT AN INT OR AN UNSIGNED INT HOLDS NOT IS THE LONG THAT HOLDS IT (1.6.109; clang's ActOnEnumBody): with a negative
+%% value an int where each value fits one, else a long, else a long long; with none an unsigned int, else an unsigned long. `enum F
+%% { F0 = -1, F1 = 0x100000000 }' was four bytes, its F1 stored as 0, where clang's is a long of eight
+ccl_enum_best(Ms, U) :- is_list(Ms), member(enumerator(_, _), Ms), !, findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs),
+    (   ccl_enum_negative(Ms) -> ( forall(member(X, Xs), ( integer(X), X >= -2147483648, X =< 2147483647 )) -> U = base([], [int]) ; forall(member(X, Xs), ccl_enum_fits(X, '-9223372036854775808', '9223372036854775807')) -> U = base([], [long]) ; U = base([], [long, long]) )
+    ;   forall(member(X, Xs), ( integer(X), X =< 4294967295 )) -> U = base([], [unsigned, int])
+    ;   U = base([], [unsigned, long]) ).
+ccl_enum_wide(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), ccl_wide_enum_value(X), !.
+ccl_enum_fits(X, _, _) :- integer(X), !.
+ccl_enum_fits(big(A), Lo, Hi) :- ccl_big_fits(A, Lo, Hi).
 ccl_enum_negative(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), number(X), X < 0, !.
 %% the base without GCC's marks (0.205): a promoted enum is no aligned type
 ccl_enum_base_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), X \= aligned(_), X \== packed_enum ), Q1).
@@ -1295,7 +1304,7 @@ ccl_unsettled_type(T) :- T \== unknown, ccl_resolve_type(T, base(_, [typedef(X)]
 %% (C's, and an unnamed enum's)
 ccl_enumerator_type(N, L, T) :- ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms \== none, !, T = base([], [typedef(Tag)]).
 ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ), !, T = base([], [enum(Tag, Ms)]).   % C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
-ccl_enumerator_type(N, L, T) :- memberchk(N-V, L), ccl_wide_enum_value(V), !, ( V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it
+ccl_enumerator_type(N, L, T) :- memberchk(N-V, L), ccl_wide_enum_value(V), !, ( \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), ccl_enum_best(Ms, U) -> T = U ; V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % C's of its enum's type that holds every value (1.6.109)   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it
 ccl_enumerator_type(_, _, base([], [int])).
 ccl_wide_enum_value(V) :- ( V = big(_) -> true ; integer(V), ( V > 2147483647 ; V < -2147483648 ) ).
 %% THE CONDITIONAL OVER TWO ARMS OF ONE ARITHMETIC TYPE HAS THAT TYPE in C++ ([expr.cond]/7.1: the usual arithmetic
@@ -1423,6 +1432,7 @@ ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, memberchk(virtual
 ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, !, ccl_struct_layout(Ms, 0, 1, N0, A0), ccl_tag_size(Ms, N0, A0, N, A).
 ccl_size_align(base(_, [union(_, Ms)]), N, A) :- Ms \== none, !, ccl_union_layout(Ms, 0, 1, N0, A0), ccl_tag_size(Ms, N0, A0, N, A).
 ccl_size_align(base(_, [enum(_, [enum_base(T)|_])]), N, A) :- !, ( ccl_size_align(T, N, A) -> true ; ccl_resolve_type(T, T1), ccl_size_align(T1, N, A) ).   % `enum E : size_t' is eight bytes; a typedef'd underlying type is RESOLVED first (0.112): `enum class __alignment : uint8_t' had no size, so libc++ 18's format-spec parser lost its bitfields from the layout
+ccl_size_align(base(_, [enum(Tag, Ms0)]), N, A) :- ccl_enum_tag_members(Tag, Ms0, Ms), ccl_enum_best(Ms, base(_, S)), memberchk(long, S), !, ccl_size_align(base([], S), N, A).   % an enum that a long holds (1.6.109)
 ccl_size_align(base(_, [enum(_, _)]), 4, 4) :- !.
 ccl_size_align(base(_, [enum_class(_, _)]), 4, 4) :- !.
 ccl_size_align(ref(_, _), 8, 8) :- !.                                            % C++: a reference is a pointer in memory
