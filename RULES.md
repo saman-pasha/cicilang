@@ -16016,6 +16016,14 @@ in the first topic (The ccllib gate).
   (`cpp_scalar_ctor/3`): `U g(two);` was `not lowered yet: global_init(ctor([id(two)]))`. A PSEUDO-DESTRUCTOR CALL IS
   VOID (`cpp_pseudo_dtor/2`, [expr.call]/5): `(--e)->~T()` over an int was `--e, 0`, its zero a value thrown away. The
   driver gate's checks of 1.6.106. (1.6.106)
+- C++: A POINTER CAST TO A SMALLER INTEGER IS REFUSED (1.6.107; [expr.reinterpret.cast]/4, [expr.static.cast];
+  `ir_ptr_trunc_cast/3`, `cpp_static_ptr_check/3`): a C-style cast and a `reinterpret_cast` of a pointer or an array to
+  an integer narrower than a pointer are clang++'s `cast from pointer to smaller type 'int' loses information`, and a
+  `static_cast` of one to any integer but a bool `static_cast from 'int *' to 'int' is not allowed`; each built, the
+  address's low bits the value. The program's code alone. A pointer and an operand of a type not settled -- a call of an
+  `auto` function whose result the table holds still -- give no type (`ccl_type_of/2` of `bin/3`), so that `auto dd = l
+  - self(f);` is a `long` and `(int)dd` builds, as clang++ has it; the local was a pointer, found by 1.6.109's net
+  (`ptropskept.cpp`). The driver gate's checks of 1.6.107. (1.6.107)
 - C++: A CLASS'S BASES' AND MEMBERS' SPECIFIERS ARE CLANG++'S (1.6.77; [class.final]/1, [class.static.mfct]/2,
   [dcl.fct.spec]/2-/3, [class.virtual]/5-/6, [class.abstract]/2, [dcl.stc]/10, [class.ctor.general]/6, [class.dtor]/14,
   [diff.cpp14.dcl.dcl]/1; `cpp_member_specs_check/4`, `cpp_method_spec_fault/5`, `cpp_base_virtual/2`,
@@ -16548,6 +16556,41 @@ in the first topic (The ccllib gate).
   the callee's first declaration, a prototype's or a definition's, by its name where it has one; under an index's
   warning, `array 'arr' declared here` of a member's array at the member's line in its record's definition, through `.`
   and `->`, and of a local array in C++ too; an array of a typedef's type shown as its array, `'int[4]'`. (1.6.106)
+- ... COMPARISONS THAT THEIR OPERANDS FIX AND CONSTANT LOGICAL OPERANDS (1.6.107; `ir_cmp_more/5`, `ir_self_cmp_warn/4`,
+  `ir_null_cmp_warn/3`, `ir_range_cmp_warn/5`, `ir_logic_const_warn/3`, `ir_ptr_bool_warn/1`): a name, a member or an
+  element by the same index compared with itself is `self-comparison always evaluates to true [-Wtautological-compare]`
+  (none of a floating operand); an array, a function or a name's address compared with a null pointer `comparison of
+  array 'a' equal to a null pointer is always false [-Wtautological-pointer-compare]`, a function's with clang's two
+  notes, and as a truth value `address of array 'a' will always evaluate to 'true' [-Wpointer-bool-conversion]`, an
+  object's `address of 'w'`, a weak function's or object's none, which may be null, as clang's
+  DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); a constant out of the other operand's type's range, in
+  the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
+  [-Wtautological-constant-out-of-range-compare]`, held to the body's end; and a constant right operand of `&&` or `||`
+  over an integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's
+  notes -- C's where it is neither 0 nor 1, C++'s for any that is no bool and no enumerator. (1.6.107)
+- ... CASTS, STRINGS, FLOATING CONSTANTS AND SIZEOF (1.6.107; `ir_cast_warn/3`, `ir_str_plus_warn/2`,
+  `ir_lit_mag_float/1`, `ir_lit_mag_double/1`, `ir_ldbl_mag_warn/1`, `ir_sizeof_param_warn/1`): an integer narrower than
+  a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer type
+  'int' [-Wint-to-void-pointer-cast]` or `[-Wint-to-pointer-cast]`, and in C a pointer cast to a narrower integer `cast
+  to smaller integer type 'int' from 'int *' [-Wpointer-to-int-cast]`, `[-Wvoid-pointer-to-int-cast]` from a void
+  pointer, `[-Wpointer-to-enum-cast]` to an enumeration; a string literal plus an integer that is no constant or a
+  constant past its last character `adding 'int' to a string does not append to the string [-Wstring-plus-int]` with
+  clang's note; a floating constant that rounds to an infinity or a nonzero one that rounds to zero in its type
+  `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38 [-Wliteral-range]`, a
+  float's by its value, a double's past its largest, a long double's by its text and the target's format (a double that
+  rounds to zero the reader holds as 0.0); and sizeof of a parameter declared as an array `sizeof on array function
+  parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared
+  here`. (1.6.107)
+- ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
+  `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
+  while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
+  without parentheses [-Wparentheses]` with clang's two notes, at the `=`'s line, an if's and a switch's after C++17's
+  initializer, the group's part after its last `;` at the top, `if (int y = g(); x = y)`; an if with no else and a
+  switch whose body is `;` on the `)`'s line `if statement has empty body [-Wempty-body]` with clang's note. The read
+  keeps no parentheses and no empty statement's line: the lowering notes the K-th candidate of its kind at its
+  statement's line ('$ir_kw_seen'), and the driver finds that statement among the file's tokens ('$dr_tok_file'), says
+  the warning at its line, and none where parentheses wrap the assignment, two names before the `=` make a declaration,
+  or the `;` has a line of its own. (1.6.107)
 - **A STRING LITERAL THAT INITIALIZES AN ARRAY FITS ITS BOUND** (0.302; C17 6.7.9/14, [dcl.init.string]/2;
   `ir_string_bound/3`, a local's `ir_init_string/3` and wide `ir_init/3`, a global's `ir_gconst/3`): its characters, and
   the terminator where there is room. C takes a literal that fills the bound with none, `char s[3] = "abc"`, and C++
@@ -20175,24 +20218,28 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.106 LEAVES (found at 1.6.104; the driver's topic, the
-  lowering's): `-Wparentheses` (an assignment as a condition, `&&` within `||`), whose groups the read keeps not,
-  `-Wformat` and `-Wtautological-constant-out-of-range-compare`; a 64-bit constant's overflow, the host's integers being
-  inexact past 2^52; a comparison in parentheses, `(x == 1);`, which takes the comparison's words where clang says
-  `expression result unused`, and `x && (g(), 1);`, of which clang says it; clang's note `expanded from macro`, and in
-  C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U'
-  for 1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr
-  int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a literal's conversion in
-  C++20's parenthesized aggregate and in a const reference's temporary none, and a default member initializer's warning
-  once where clang says it twice in a class whose constructor is implicit and twice more in each instance of a template,
-  with its notes; a label that only a later goto names, taken for no path's though a reached path may jump there;
-  clang's column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build
-  ending at its first. A global's list whose items are elided into its elements' braces, with a designator after its
-  excess item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1;
-  `ir_gexcess_cut/3` counts no elided list). (1.6.105 did the pointers' qualifiers, a pointer compared with an integer,
-  the shifts, a constant's overflow and conversion, the bounds, a body's end, a constant division by zero and the values
-  thrown away; 1.6.106 C++'s warnings, the literals' conversions, the bit-fields' truncation and C's notes of a
-  parameter and of a member's array.)
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.107 LEAVES (found at 1.6.104; the driver's topic, the
+  lowering's): `-Wparentheses` of `&` within `==` and of `&&` within `||`, and `-Wshift-op-parentheses`, which want the
+  read's parentheses; `-Wempty-body` of a loop; `-Wformat` and `-Wfortify-source`; a double constant that rounds to
+  zero, which the reader holds as 0.0; a 64-bit constant's overflow, the host's integers being inexact past 2^52; a
+  comparison in parentheses, `(x == 1);`, which takes the comparison's words where clang says `expression result
+  unused`, and `x && (g(), 1);`, of which clang says it; clang's note `expanded from macro`, and in C++ `passing
+  argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U' for 1st
+  argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr int d8 =
+  f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a literal's conversion in C++20's
+  parenthesized aggregate and in a const reference's temporary none, and a default member initializer's warning once
+  where clang says it twice in a class whose constructor is implicit and twice more in each instance of a template, with
+  its notes; a label that only a later goto names, taken for no path's though a reached path may jump there; clang's
+  column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build ending at
+  its first. A global's list whose items are elided into its elements' braces, with a designator after its excess item,
+  places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3`
+  counts no elided list). The safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be
+  said. (1.6.105 did the pointers' qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and
+  conversion, the bounds, a body's end, a constant division by zero and the values thrown away; 1.6.106 C++'s warnings,
+  the literals' conversions, the bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107
+  the comparisons that their operands fix, the constant logical operands, the casts, the strings, the floating
+  constants' magnitude, sizeof of an array parameter, an assignment as a condition and an if's and a switch's empty
+  body.)
 - C++'S INTEGER FOR AN ENUMERATION AND A BIT-FIELD'S TRUNCATION, WHAT 1.6.106 LEAVES (the C++ reader's topic, the
   lowering's): the place's enumeration is named by its scope where the program wrote its bare name, `'S::Dir'` for
   clang++'s `'Dir'`; a class's enumerator is folded to its value, so that in the class an integer equal to one of the

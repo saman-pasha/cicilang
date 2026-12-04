@@ -423,6 +423,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.104 | a header's structs uncapped at a capped #include, and a cap that a header leaves not its includer's, no warning; C's excess items and a long literal errors; a global's designator after its excess item placed; incompatible pointers with no flag, a function by its pointer's type; a C++ virtual call and a member address of an unavailable function, built; an enumerator's builtin over a global, no words of the operand | the cap of the #include and the cap left, clang's warning; clang's warnings, the items dropped; cut; clang's flags and type; refused; clang's words -- ten driver checks and four fixtures against clang 23 (reader 256, lowering 267) |
 | 1.6.105 | C's default warnings -- a pointer's qualifiers and sign, a pointer and an integer compared, shifts, overflow, a division by zero, a constant's conversion, an index out of the bound, a body's end, a value thrown away -- built with no word; a qualified cast of 0 a null pointer constant; a static object's initializer that is no constant refused by name | clang's warnings and notes, in clang's order, none in code no path reaches; no null pointer constant; clang's error at its line -- eleven driver checks and one fixture against clang 23 (lowering 268) |
 | 1.6.106 | C++'s default warnings, a literal's conversion and a bit-field's truncation built with no word; an enum with no written type and no negative value an int, a narrow unsigned bit-field promoted to an unsigned int -- both wrong at run time; C++'s integer for an enumeration built; `U g(two);` not lowered; a pseudo-destructor's zero thrown away | clang's and clang++'s warnings and notes; an unsigned int and clang's promotion; clang++'s words; built; void -- eleven driver checks and four fixtures against clang 23 (reader 257, lowering 269) |
+| 1.6.107 | clang's default warnings of comparisons that their operands fix, constant logical operands, addresses as truth values, sizeof of an array parameter, integer and pointer casts, a string plus an integer, a floating constant's magnitude, an assignment as a condition and an empty body built with no word; C++'s pointer cast to a smaller integer and its static_cast built | clang's and clang++'s warnings and notes, the last two confirmed by the file's tokens; clang++'s words -- nine driver checks and three fixtures against clang 23 (lowering 270) |
 
 ## M5 — the C++ mode
 
@@ -32114,3 +32115,107 @@ clause, changed nothing: a class's negative enumerator folds to its value, and t
 which clang++ refuses, so the clause is taken out with its copy. The control, the copies of the bit-fields' truncation,
 of the rule of an enumeration and of the mends ran again over the final tree. Over the work tree after the port: the
 toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.107 — clang's default warnings of comparisons, logical operands, casts, strings, floating constants, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer
+
+**1.6.107: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.106, probed with the default warnings that clang 23 says over common forms: thirteen faults are mended -- eleven
+kinds of clang's default warnings that built with no word, in C and C++, and two C++ casts that clang++ refuses and that
+built -- and the record loses what it named. cocolog's master is 3.78.22 (8e5c335) still. Committed at the user's word
+"Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks, which passed over its tree. One
+chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits, and the next commit carries its
+numbers.**
+
+1. C AND C++: A CONSTANT LOGICAL OPERAND (`ir_logic_const_warn/3`): `use of logical '&&' with constant operand
+   [-Wconstant-logical-operand]` with clang's notes `use '&' for a bitwise operation` and, for `&&`, `remove constant to
+   silence this warning`, over a left operand that is an integer and no bool -- in C where the right constant is neither
+   0 nor 1, in C++ for any constant that is no bool and no enumerator.
+2. C AND C++: A SELF COMPARISON (`ir_self_cmp_warn/4`, `ir_same_operand/2`): `self-comparison always evaluates to true
+   [-Wtautological-compare]`, or `false` by the operator, of a name, a member through `.` and `->` and an element by the
+   same index; none of a floating operand, a dereference or a sum.
+3. C AND C++: A COMPARISON WITH A NULL POINTER THAT IS FIXED (`ir_null_cmp_warn/3`, `ir_never_null/3`): `comparison of
+   array 'a' equal to a null pointer is always false [-Wtautological-pointer-compare]`, `not equal ... always true`, a
+   name's address's and a function's, the function's with clang's two notes.
+4. C AND C++: A COMPARISON OUT OF ITS OPERAND'S RANGE (`ir_range_cmp_warn/5`, `ir_int_range/3`, `ir_range_result/4`):
+   `result of comparison of constant 256 with expression of type 'unsigned char' is always false
+   [-Wtautological-constant-out-of-range-compare]`, the constant in the comparison's type against the range of the
+   operand's own type, a bool's 0 and 1, on either side; one that clang holds to the body's end. None for a bit-field's
+   width, as clang has it.
+5. C AND C++: AN ADDRESS AS A TRUTH VALUE (`ir_ptr_bool_warn/1` in `ir_cond/2`): `address of array 'a' will always
+   evaluate to 'true' [-Wpointer-bool-conversion]` as a condition and an operand of `!`, `&&` and `||`, a function's
+   with clang's note.
+6. C AND C++: SIZEOF OF AN ARRAY PARAMETER (`ir_arr_params_note/3`, `ir_sizeof_param_warn/1`): `sizeof on array function
+   parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared
+   here` at the parameter.
+7. C AND C++: AN INTEGER CAST TO A POINTER (`ir_cast_warn/3`): `cast to 'void *' from smaller integer type 'int'
+   [-Wint-to-void-pointer-cast]` and `[-Wint-to-pointer-cast]`, of an integer narrower than a pointer that is no
+   constant, no bool and no enumeration; and in C a pointer cast to a narrower integer, `cast to smaller integer type
+   'int' from 'int *' [-Wpointer-to-int-cast]`, from a void pointer `[-Wvoid-pointer-to-int-cast]`, to an enumeration
+   `[-Wpointer-to-enum-cast]`.
+8. C++: A POINTER CAST TO A SMALLER INTEGER (`ir_ptr_trunc_cast/3`): clang++'s error `cast from pointer to smaller type
+   'int' loses information`, of a C-style cast and a `reinterpret_cast`, an array's too; it built, the address's low
+   bits the value.
+9. C++: A STATIC_CAST OF A POINTER TO AN INTEGER (`cpp_static_ptr_check/3`): clang++'s `static_cast from 'int *' to
+   'int' is not allowed`, of any integer but a bool; it built.
+10. C AND C++: A STRING LITERAL PLUS AN INTEGER (`ir_str_plus_warn/2`): `adding 'int' to a string does not append to the
+    string [-Wstring-plus-int]` with clang's note `use array indexing to silence this warning`, of an integer that is no
+    constant or a constant past the literal's last character, in either order, the integer by its own type.
+11. C AND C++: A FLOATING CONSTANT THAT ITS TYPE DOES NOT HOLD (`ir_lit_mag_float/1`, `ir_lit_mag_double/1`,
+    `ir_ldbl_mag_warn/1`): `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
+    [-Wliteral-range]` and `too small ...; minimum is 1.40129846E-45`, a float's where it rounds to an infinity or to
+    zero, a double's past its largest, a long double's by its text against the target's format, in a function and in a
+    global's initializer.
+12. C AND C++: AN ASSIGNMENT AS A CONDITION (`ir_cond_word/3`, `ir_kw_warn/2`, the driver's `dr_token_line/4`): `using
+    the result of an assignment as a condition without parentheses [-Wparentheses]` with clang's two notes, of an if's,
+    a while's, a do's and a for's condition, at the line of the `=`, an if's after C++17's initializer at its
+    condition's (`dr_kw_cond/4`: the group's part after its last `;`); none where parentheses wrap the assignment, nor
+    of a C++ condition's declaration.
+13. C AND C++: AN EMPTY BODY (`ir_kw_warn/2`, `dr_empty_kw/4`): `if statement has empty body [-Wempty-body]` and `switch
+    statement has empty body` with clang's note, where the `;` stands on the line of the `)` and no else follows.
+
+THE TOKENS OF THE FILE. The read keeps no parentheses and no line of an empty statement, so 12 and 13 are candidates of
+the lowering, each the K-th of its kind at its statement's line, which the driver finds among the file's tokens
+(`dr_kw_cond/4`, `dr_group/6`, `dr_top_assign/2`): the line of the `=` or the `;`, or no warning where the parentheses
+wrap the assignment or the `;` has a line of its own.
+
+FOUND BEFORE THE CHAIN. Two probes of clang's default warnings over common forms gave 1 to 7, 10, 11 and 12 and 13, and
+clang++'s refusal of a pointer cast in the same probe gave 8, and its `static_cast` 9. The probes found what stays:
+`-Wparentheses` of `&` within `==` and of `&&` within `||`, and `-Wshift-op-parentheses`, which want the read's
+parentheses; `-Wempty-body` of a loop; a double constant that rounds to zero, which the reader holds as 0.0;
+`-Wfortify-source`'s buffer overflows; `-Wformat`; and the safe part refuses a returned address of a local before
+clang's `-Wreturn-stack-address` could be said.
+
+MENDED BEFORE THE CHAIN. Its broken copies' first run left eight that no check told apart, and the forms that they asked
+found one fault: an if's condition after C++17's initializer over two lines said no warning, the driver meeting the
+declaration's `=` first (`if (int y = g();` then `x = y)`), where clang++ says it at the condition's line;
+`dr_kw_cond/4` takes the group's part after its last `;` at the top now. The work tree holds 1.6.106's mends before its
+chain, which that step's entry names. 1.6.109's net found a fault that this step's refusal shows: `ptropskept.cpp` was
+refused with `cast from pointer to smaller type 'int' loses information`, a local `auto dd = l - self(f);` of an `auto`
+function `self` deduced a pointer, the call's result `auto` in the table still and the difference typed as its left
+pointer; a pointer and an operand of a type not settled give no type now (`ccl_type_of/2` of `bin/3`), and the local's
+`auto` is deduced by the desugaring's other road, a `long`, as clang++ has it. The mend is in this tree and in each tree
+after it.
+
+THE CHECKS. Nine checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's: the
+comparisons, logical operands, addresses and sizeof (two, C and C++); the casts and strings (two); C++'s pointer casts
+to an integer (one); the floating constants (one); the assignments as conditions and the empty bodies (two, C and C++);
+and `-w` and the IR store (one). Three fixtures: `tautvalues.c`, `condvalues.c` and `condvaluescpp.cpp`, the values of
+programs that clang builds with these warnings.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses what 1.6.107 did and names what stays.
+
+THE VERSIONS. The module 1.6.107. The reader 257; the lowering 270 (the warnings, the candidates the driver confirms,
+and C++'s pointer cast to a smaller integer).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. 53 copies of the work copy, the control and 52 with one of the step's rules undone or broken, run
+against the step's nine checks: 50 caught, two that change nothing a program shows, and the control missing nothing. The
+first run left eight: BV4, C++'s bool constant beside `&&`, which no form had; BV14, a constant wrapped to the
+comparison's type, `u == -1` over an unsigned int; BV30, BV31 and BV32, a floating constant's magnitude in a function,
+where the forms were globals alone, and BV35, the double inside a float literal that its type does not hold, `1e309f`;
+and BV45 and BV46, the driver's guard of a declaration's `=` and of an else after an empty if, which change nothing a
+program shows, since the lowering makes no candidate of either. A form of each of the first six holds it now. The forms
+beside BV45's guard, an if's condition after C++17's initializer over two lines, found the fault that the step's entry
+names, and BV52, that mend undone, is caught. The control, the eight and BV52 ran again over the final tree. Over the
+work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

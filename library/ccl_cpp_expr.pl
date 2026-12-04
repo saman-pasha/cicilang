@@ -288,7 +288,7 @@ cpp_expr(Ctx, ccast(functional, T0, X), E) :- cpp_type(T0, T), ( cpp_class_of_ty
     cpp_expr(Ctx, X, X1), cpp_class_of_type_of(X1, XC), XC \== C, !, cpp_expr(Ctx, compound_lit(T, init([item([], '$cpp_walked'(X1))])), E).
 cpp_expr(Ctx, ccast(functional, base(Q, [typedef(C)]), X), E) :- cpp_class_l(C, _), !, cpp_expr(Ctx, X, X1), cpp_void_cast_check(functional, base(Q, [typedef(C)]), X1), cpp_temporary(base(Q, [typedef(C)]), C, [X1], E).
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
-cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
+cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     (   ccl_type_of(X1, T), T \== unknown, ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
@@ -1659,6 +1659,12 @@ cpp_word_target(fp_ptr_cast(K, A, _), B, fp_ptr_cast(K, A, B)).
 %% from 'S' to 'O::N''; and to a scalar through a typedef, a scoped name or a decltype, `cannot convert 'S' to 'C::D' (aka 'double')
 %% without a conversion operator', which named the target alone, `'double'' (1.6.59's words, ir_cpp_record_cast_word/5). Wr is the
 %% callee or the type as written; a type that the words spell as the lowering does is the lowering's still
+%% A STATIC_CAST OF A POINTER TO AN INTEGER (1.6.107; [expr.static.cast]: no standard conversion takes a pointer to an integer, a
+%% bool aside): `static_cast<int>(p)' is clang++'s `static_cast from 'int *' to 'int' is not allowed', an array by its pointer; it was
+%% cast, the address's bits the integer. A C-style cast of one to a smaller integer is the lowering's (ir_ptr_trunc_cast/3)
+cpp_static_ptr_check(static, T, X) :- nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_type_of(X, XT), XT \== unknown,
+      ccl_resolve_type(XT, RX), ( RX = ptr(_, _) -> PT = XT ; RX = arr(_, E), PT = ptr([], E) ) ), _, fail), !, ir_type_aka(PT, A), ir_type_aka(T, B), cpp_refuse_stmt(static_ptr_int(A, B)).
+cpp_static_ptr_check(_, _, _).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
