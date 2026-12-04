@@ -430,6 +430,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.111 | C's _Generic over an enum by its integer type, C++'s enums by their values' bits, an unnamed enum's typedef, a deduction guide that is no template, a global's deduction, a format named by a const object, a C++ member's format attribute, -Wstring-plus-int of a wide literal and in a global, a 64-bit overflow, the range's words | two faults of the run time and three old refusals mended, clang's and clang++'s words -- fourteen driver checks and two fixtures against clang 23 (reader 260, lowering 274) |
 | 1.6.112 | the conversion warnings of a full expression in clang's order, a const object in the fortify check, a value thrown away by clang's rule, a comparison in parentheses, a for's step, clang's _chk builtins, _Generic's constraints and its qualified associations | a fault of the run time and a builtin that was refused mended, six faults of 1.6.104 to 1.6.108 that its driver gate found mended in their steps -- seventeen driver checks and two fixtures against clang 23 (reader 261, lowering 275) |
 | 1.6.113 | C++'s conversions of an initialization -- a new-expression's arguments, a global through a conversion function and from a cast to its own class, two user conversions refused, a value's conversion function --, a C global's list elided before its designator, a statement expression's value and a const or pure function's call thrown away | two faults of the run time and seven old refusals mended -- eleven driver checks and two fixtures against clang 23 (reader 262, lowering 276) |
+| 1.6.114 | a comparison in parentheses after a head, a label and a case; C++'s two user conversions at every site, a member by its value's conversion function, a conditional's arms of two types converted or refused; C's conditional of a pointer and an integer, of two incompatible pointers and of a record | four faults of the run time and six old refusals mended -- fifteen driver checks and three fixtures against clang 23 (reader 262, lowering 277) |
 
 ## M5 — the C++ mode
 
@@ -32937,3 +32938,130 @@ through the value's own conversion function and a derived class's object beside 
 whose left operand is a statement expression (CD30), whose form found a statement expression's last expression at the
 line before it, which 1.6.114 mends; and clang's elementwise builtins as const (CD36) --; and the control missing
 nothing. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.114 — a comparison in parentheses after a head, a label and a case; C++'s two user conversions at every site, a member by its value's conversion function, a conditional's arms of two types, a user conversion's rank, a return's conversion function; C's conditional of a pointer and an integer, of two incompatible pointers and of a record; a statement expression's last line
+
+**1.6.114: at the user's word "Do all not done and Next", the record `C++: TWO USER CONVERSIONS, WHAT 1.6.113 LEAVES`
+and the text of 1.6.112's broken copy CB42, clang's own rule of a comparison in parentheses, probed against clang 23's
+rules, and what the probes and the forms of 1.6.113's broken copies found beside them: twenty faults are mended -- four
+of them of the run time and six old refusals of programs that clang takes -- and the record loses two items. Its checks
+tell apart the four broken copies of 1.6.113 that no check caught. cocolog's master is 3.78.22 (8e5c335) still.
+Committed at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks,
+which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits,
+and the next commit carries its numbers.**
+
+1. C AND C++: A COMPARISON IN PARENTHESES AFTER A HEAD, A LABEL AND A CASE (the driver's `dr_paren_stmt_start/1`,
+   `dr_head_open/3`, `dr_case_head/1`): `if (x) (x == 1);`, `while (x > 5) (x == 5);`, `for (; x > 6;) (x == 6);`, `lab:
+   (x == 4);` and `case 1: (x == 7);` are clang's `expression result unused`; each took the comparison's words.
+2. C AND C++: ... AND A GROUP'S OWN PARENTHESIS: `((x == 1), g());`, a comparison that is a comma's left operand in a
+   group, is the comma's words, as clang says -- the text of 1.6.112's broken copy CB42, which no check told apart.
+3. C++: AN ARGUMENT FOR A CLASS PARAMETER THROUGH TWO USER CONVERSIONS (`cpp_two_conv_misfit/2` in
+   `cpp_no_overload_fits/2`, `cpp_args_no_clash/2`; [over.best.ics]/4): `h(Tag{6})` over `void h(Plain)`, `Plain(int)`
+   and `Tag::operator int()`, and `m(t)` over `void m(const Plain &)` are `no matching function for call to 'h'`; each
+   built. `k(Tag{5})` over `k(Plain)` and `k(int)` takes the int's, as before.
+4. C++: A REFERENCE BOUND THROUGH THEM (a clause of `cpp_decl_pieces/6`; [dcl.init.ref]/5.4.1): `const Plain &r = t;`
+   and `Plain &&r = Tag{4};` are `no viable conversion from 'Tag' to 'const Plain'`; each bound a temporary made through
+   both.
+5. C++: AN ELEMENT'S AND AN AGGREGATE MEMBER'S ITEM (`cpp_member_from/6`): `Plain a[] = {Tag{4}};` and `A a = {Tag{2},
+   3};` of `struct A { Plain p; int k; }` are `no viable conversion from 'Tag' to 'Plain'`; each was the lowering's `no
+   conversion from 'Tag' to 'int'`.
+6. C++: A DEFAULT MEMBER INITIALIZER (`cpp_dmi_users/3`; [class.mem.general]/11): `struct M { Plain p = Tag{1}; };` is
+   the same refusal at the member's line, the initializer walked unevaluated in its class; it built.
+7. C++: A DEFAULT ARGUMENT (`cpp_default_users_check/2`; [dcl.fct.default]): `void f(Plain p = Tag{6})` and `void
+   m(const Plain &p = Tag{6})` in a class are the same refusal at the declaration's line, `'const Plain'` for the
+   reference; each built.
+8. C++: A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES (`cpp_member_conv_fits/4`, `'$cpp_conv_init'/2`;
+   [dcl.init]/17.6.2, [over.match.copy]/1.2): `N(Conv c) : p(c)`, `O() : p(Conv{8})` and `struct M { Plain p = Conv{4};
+   };` over `Plain(int)` and `Conv::operator Plain()` are the conversion's result, elided into the member; the
+   constructor of the int was chosen and refused, `no conversion from 'Conv' to 'int'` -- an old refusal.
+9. C++: A CONDITIONAL OF TWO CLASSES THAT CONVERT TO NEITHER (`cpp_cond_classes_check/2`, `cpp_cond_arms_check/3`;
+   [expr.cond]/4): `b ? Plain(1) : Tag{7}` is `incompatible operand types ('Plain' and 'Tag')`, in a return too, whose
+   arms are returned each on its own; it was the lowering's `not lowered yet: lvalue(cond(...))`, and the return's own
+   words.
+10. C++: A CONDITIONAL'S ARMS OF TWO TYPES CONVERTED (`cpp_cond_arms_convert/8`, `cpp_cond_to/4`, `cpp_cond_arm_conv/6`;
+    [expr.cond]/4): where one arm converts to the other's type and the other does not, that arm is converted in its own
+    branch, its temporaries flagged there: `Plain p = b ? Plain(1) : 7;`, `b ? Plain(2) : Conv{3}`, `std::string s = b ?
+    std::string("x") : "yz";` and `return b ? t : 6;` of `Tag t` build as clang++ builds them; they were `no conversion
+    from 'int' to 'Plain'`, `from 'Conv' to 'Plain'`, `from 'char *' to 'std::basic_string<char>'` and the lowering's
+    `not lowered yet: lvalue(cond(...))` -- four old refusals.
+11. C++: A CONVERSION FUNCTION OVER A CONDITIONAL'S VALUE (`cpp_conv_to/4`'s first clause, `cpp_conv_arm/4`): `int n = b
+    ? Tag{4} : Tag{5};` calls the chosen arm's `operator int()`, each arm's temporaries its own; it took the
+    conditional's address, `not lowered yet: lvalue(cond(...))` -- an old refusal.
+12. C++: A BRACED TEMPORARY OF AN AGGREGATE WITH A DESTRUCTOR, CONVERTED (`cpp_conv_object/3`; [class.temporary]/4):
+    `int n = S{5};` over `S::operator int()` and `~S()` destroys the temporary at the statement's end; it destroyed
+    none. A fault of the run time.
+13. C++: A POINTER BESIDE AN INTEGER OR A FLOATING VALUE ([expr.cond]/7): `b ? p : 7` and `b ? p : false` are
+    `incompatible operand types ('int *' and 'int')`, a literal zero, `NULL` and `nullptr` aside; each built.
+14. C++: `NULL` BESIDE A POINTER (`ccl_type_of(cond)`): `int *q = b ? p : NULL;` is an `int *`, `__null` a null pointer
+    constant; it was a `void *`, `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`.
+15. C: A CONDITIONAL OF A POINTER AND AN INTEGER IS THE POINTER (`ccl_type_of(cond)`, the lowering's `ir_expr_/4`,
+    `ir_cond_mismatch_warn/4`; C17 6.5.15/3, GNU's): `(long)(b ? 7 : p)` is the pointer's value, the integer converted,
+    with clang's `pointer/integer type mismatch in conditional expression ('int' and 'int *')
+    [-Wconditional-type-mismatch]`, the integer arm by its promoted type, a null pointer constant none; it was an int,
+    the pointer cut to 32 bits. A fault of the run time.
+16. C: TWO POINTERS TO INCOMPATIBLE TYPES: `b ? ip : fp` over an `int *` and a `float *`, and two pointers to functions
+    of other types, are `pointer type mismatch ('int *' and 'float *') [-Wpointer-type-mismatch]`; they said none.
+17. C: A RECORD BESIDE ANOTHER TYPE (`ir_cond_records_misfit/2`): `b ? s : 3`, two structs of other tags and a floating
+    value beside a pointer are `incompatible operand types ('struct S' and 'int')`; they were `no conversion from 'int'
+    to 'struct S'`.
+18. C++: A USER-DEFINED CONVERSION RANKS BELOW EVERY STANDARD ONE (`cpp_arg_fit_/3`; [over.ics.rank]/2.2): a class's
+    conversion function to the parameter's class, or to its scalar type exactly, scores 1.5, so that `f(d)` of a `Der`
+    derived from `Base` with `operator int()` calls `f(const Base &)` beside `f(int)`, and `Plain p(d)`, `Plain q{d}`,
+    `Plain r = d;` and a return take `Plain(const Base &)` beside `Plain(int)`, as clang++ does; both scored 2, a
+    derived-to-base conversion's, and the first declared won -- 7 where clang++ gives 51. A fault of the run time.
+19. C++: A RETURN IS A COPY-INITIALIZATION (`cpp_copy_init_conv/5` in `cpp_stmt_(return)`; [over.match.copy]/1.2):
+    `return Both{3};` over `Plain(int)`, `Both::operator int()` and `Both::operator Plain()` takes `operator Plain()`,
+    103; the constructor of the int was taken through `operator int()`, 3. A fault of the run time.
+20. C AND C++: A STATEMENT EXPRESSION'S LAST EXPRESSION AT ITS OWN LINE (the lowering's `ir_expr_(stmt_expr)`): walked
+    as the expression's value, it sets its line, so that `int y = ({ int z = 2;` then `z + 1, g(); });` on the next line
+    says `left operand of comma operator has no effect` at that line, a comparison's words too; they took the line of
+    the statement before.
+
+FOUND BEFORE THE CHAIN. The record named 3 and 4 and the copy CB42 named 2; probes of clang 23 gave 1 beside 2, 5 to 8
+beside 3 and 4, 9 to 14 beside 8's conditional of two classes, and 15 to 17 beside 13 in C. The forms that 1.6.113's
+uncaught copies asked gave 18 (CD14's, a constructor of the value's base), 19 (CD13's, the value's own conversion
+function) and 20 (CD30's, a comma in a statement expression); its net of the C++ fixtures with a conversion function
+found 1.6.113's variable clash, which that step's entry names.
+
+MENDED BEFORE THE CHAIN. Its flow gate's first run over the tree GREEN (1271 s, no finding that `test/flow.expect` does
+not hold). Its broken copies left seven that no check told apart, the control aside: 1.6.115's checks tell five of them
+apart, and the forms of the other two, CF19 and CF21, found a conditional of two class prvalues bound to a reference
+parameter that destroyed none of its temporaries, which 1.6.115 mends; neither copy gives another output in the forms
+tried. The chain over the tree runs after 1.6.115's step.
+
+THE CHECKS. Fifteen checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's: a
+comparison in parentheses after a head, a label and a case (one); two user conversions -- an argument, a reference and
+an item, a default member initializer and a default argument -- refused (three) and one conversion's forms built (one);
+members by a value's conversion function, built and run (one); a conditional of two classes refused (one), its arms
+converted (one) and its temporaries destroyed (one); C's conditional of a pointer and an integer (one) and of a record
+(one); C++'s pointer beside an integer, refused and built (two); and the forms of 1.6.113's four uncaught copies -- a
+derived class's object beside a conversion function's int and the value's own conversion function at a return, a default
+argument, a member's default and a reference (one), a statement expression's last expression, a comma whose left operand
+is one, and clang's elementwise builtins (one). Three fixtures: `condmixed.c`, `condconvs.cpp` and `userconvs.cpp`, each
+held to clang's output.
+
+THE RECORD OF NOT DONE. `C++: TWO USER CONVERSIONS, WHAT 1.6.114 LEAVES` keeps the candidates' notes, and an argument's
+`passing argument to parameter 'p' here`, and names what the forms of CD13 found and leave: an array's element and an
+aggregate's member made by the value's own conversion function, `Plain a[] = {Both{1}};`, refused `no conversion from
+'Both' to 'int'`. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.114 LEAVES` names what the probes found
+beside 15 and 20 and leave: C's `-Wconditional-type-mismatch` of a conditional in `sizeof`'s operand, which no walk of
+the lowering reaches; and the words of a value thrown away -- a comma's left operand, a comparison, an expression's
+result -- of an expression written in a macro's body, which clang suppresses (DiagnoseUnusedExprResult's
+`isMacroBodyExpansion`) and the tree says, and clang's note `expanded from macro 'PAIR'` of a macro's argument.
+
+THE VERSIONS. The module 1.6.114. The reader 262 still; the lowering 277 (two user conversions at every site, a member
+by its value's conversion function, the conditional's arms and its value converted, a braced temporary's destructor, C's
+conditional of a pointer and an integer, of two incompatible pointers and of a record, a user conversion's rank, a
+return's conversion function and a statement expression's last line).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. 39 copies of the work copy, the control and 38 with one of the step's rules undone or broken, run
+against the step's fifteen checks and its three fixtures: 31 caught; five that 1.6.115's checks tell apart -- a class
+argument through two user conversions beside an ellipsis (CF5), a conditional's class arm beside an int (CF18), NULL
+beside a pointer, overloaded and deduced (CF25), sizeof of a conditional of an integer and a pointer (CF26), and a
+derived class beside a conversion function to another class (CF35) --; two that no form tells apart, a conditional's arm
+converted with and without its own temporaries (CF19) and a conversion function over a conditional's arms (CF21), whose
+forms found a conditional of two class prvalues bound to a reference parameter that destroyed none of its temporaries,
+which 1.6.115 mends; and the control missing nothing. Over the work tree after the port: the toolchain check strict
+GREEN. No CI job ran (the owner's rule of 0.271).

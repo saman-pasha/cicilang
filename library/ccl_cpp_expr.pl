@@ -27,6 +27,7 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
     ( cpp_class_of_type(T, C), cpp_dtor(C, DName) -> D = id(DName) ; D = nullptr ).
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
+cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
 cpp_expr(Ctx, '$member_init'(E), E1) :- !, cpp_expr(Ctx, E, E1).
 cpp_expr(Ctx, '$narrow_checked'(T, X), X1) :- !, cpp_expr(Ctx, X, X1), cpp_narrow_check(T, X1).   % a braced scalar's item, its narrowing asked (1.6.75, cpp_narrow_check/2)                         % a scalar member's initializer, which the desugaring writes as an assignment (1.6.29, cpp_assign_int_ptr/3)
@@ -300,8 +301,8 @@ cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
 cpp_expr(_, str(S), str(S)) :- !.
 cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
-cpp_expr(Ctx, cond(C, A, B), cond(C2, A1, B1)) :- !, cpp_expr(Ctx, C, C1), cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A0, Ta0), cpp_cond_branch(Ctx, B, B0, Tb0),
-    cpp_cond_copy_arm(A0, B0, Ta0, A00, Ta), cpp_cond_copy_arm(B0, A0, Tb0, B00, Tb), cpp_cond_flag(Ta, A00, A1), cpp_cond_flag(Tb, B00, B1).   % each arm's temporaries flagged (cpp_cond_branch, 0.201), an lvalue arm beside a prvalue arm copied (cpp_cond_copy_arm); THE CONDITION CONTEXTUALLY CONVERTED TO BOOL ([expr.cond]/1; 0.137), through a class's `operator bool' as `if' and `!' have it: `l ? 1 : 0' over an `optional' compared the struct with zero
+cpp_expr(Ctx, cond(C, A, B), cond(C2, A1, B1)) :- !, cpp_expr(Ctx, C, C1), cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A0, Ta0), cpp_cond_branch(Ctx, B, B0, Tb0), cpp_cond_classes_check(A0, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),
+    cpp_cond_copy_arm(A0c, B0c, Ta0c, A00, Ta), cpp_cond_copy_arm(B0c, A0c, Tb0c, B00, Tb), cpp_cond_flag(Ta, A00, A1), cpp_cond_flag(Tb, B00, B1).   % each arm's temporaries flagged (cpp_cond_branch, 0.201), an lvalue arm beside a prvalue arm copied (cpp_cond_copy_arm); THE CONDITION CONTEXTUALLY CONVERTED TO BOOL ([expr.cond]/1; 0.137), through a class's `operator bool' as `if' and `!' have it: `l ? 1 : 0' over an `optional' compared the struct with zero
 %% C++: A SCALAR PRVALUE HAS NO ADDRESS AND IS NO PLACE (1.6.22; [expr.unary.op]/3, [expr.ass]/1, [expr.pre.incr]/1): `&h()',
 %% `h() = 4', `h() += 1' and `h()++' over `int h()' are refused in clang++'s words, `cannot take the address of an rvalue of
 %% type 'int'' and `expression is not assignable'; the assignment and the step ran on a temporary, and the address was the
@@ -324,6 +325,49 @@ cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
 cpp_prvalue_scalar_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V), !.
 cpp_prvalue_scalar_form(bin(Op, _, _)) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', '&&', '||']), !.
 cpp_prvalue_scalar_form(X) :- compound(X), functor(X, F, 1), memberchk(F, [neg, pos, not, bitnot]), !.
+%% A CONDITIONAL OF TWO CLASSES THAT CONVERT TO NEITHER ONE'S TYPE ([expr.cond]/4; 1.6.114): the program's classes, neither the other's
+%% base, neither arm taken by the other's class -- its own constructor through one user conversion, or the arm's conversion function
+%% -- are clang++'s `incompatible operand types ('Plain' and 'Tag')': `b ? Plain(1) : Tag{7}' over `Plain(int)' and `Tag::operator
+%% int()' took both conversions. A library's class, a constructor template, or an arm that converts either way is not asked
+cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no), \+ cpp_void_value(A), \+ cpp_void_value(B),
+    catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_type_of(B, TB0), TB0 \== unknown, ccl_unref(TA0, TA), ccl_unref(TB0, TB),
+            cpp_class_of_type(TA, CA), cpp_class_of_type(TB, CB), CA \== CB, \+ cpp_lib_class(CA), \+ cpp_lib_class(CB),
+            \+ cpp_derives(CA, CB), \+ cpp_derives(CB, CA), \+ '$cpp_mt'(CA, ctor, _, _), \+ '$cpp_mt'(CB, ctor, _, _),
+            \+ cpp_cond_arm_converts(A, CA, CB), \+ cpp_cond_arm_converts(B, CB, CA),
+            ir_type_aka(TA, AS), ir_type_aka(TB, BS) ), _, fail), !,
+    cpp_refuse_stmt(cond_incompatible(AS, BS)).
+cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no),   % ... AND A POINTER BESIDE AN INTEGER ([expr.cond]/7; 1.6.114): `c ? p : 7' is clang++'s `incompatible operand types ('int *' and 'int')'; it built
+    catch(( ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
+            \+ cpp_cond_null_arm(A), \+ cpp_cond_null_arm(B), ( ccl_is_pointer(TA), ccl_is_arith(TB) ; ccl_is_arith(TA), ccl_is_pointer(TB) ),   % a floating arm too; `b ? 5 : NULL' is none
+            ir_type_aka(TA, AS), ir_type_aka(TB, BS) ), _, fail), !,
+    cpp_refuse_stmt(cond_incompatible(AS, BS)).
+cpp_cond_classes_check(_, _).
+cpp_cond_null_arm(X) :- ( ccl_null_constant(X) ; X == cast(ptr([], base([], [void])), long(0)) ; X == nullptr ), !.   % a literal zero and `__null' (1.6.68)
+cpp_cond_arms_check(Ctx, A, B) :- nb_getval('$cpp_in_lib', no), catch(( cpp_unevaluated(cpp_expr(Ctx, A, A1)), cpp_unevaluated(cpp_expr(Ctx, B, B1)) ), _, fail), !, cpp_cond_classes_check(A1, B1).   % ... and a return's, whose arms are returned each on its own
+cpp_cond_arms_check(_, _, _).
+%% THE ARMS OF TWO TYPES, ONE A CLASS, CONVERTED ([expr.cond]/4; 1.6.114): where one arm converts to the other's type and the other
+%% does not, that arm is converted in its own branch -- `b ? Plain(1) : 7' constructs a Plain of the 7, `b ? Plain(2) : Conv{3}'
+%% takes Conv's `operator Plain()', `b ? std::string("x") : "yz"' makes a string of the literal, and `b ? t : 6' of `Tag t' takes
+%% Tag's `operator int()'. They were `no conversion from 'int' to 'Plain'' and kin, and the lowering's `not lowered yet:
+%% lvalue(cond(...))'. A class that derives from the other, a conversion both ways (clang++'s ambiguity) and the library's code
+%% are not asked
+cpp_cond_arms_convert(A, Ta, B, Tb, A1, Ta1, B1, Tb1) :- nb_getval('$cpp_in_lib', no),
+    catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_type_of(B, TB0), TB0 \== unknown, ccl_unref(TA0, TA), ccl_unref(TB0, TB),
+            \+ ccl_void_typed(TA), \+ ccl_void_typed(TB), ( cpp_class_of_type(TA, CA) -> true ; CA = none ), ( cpp_class_of_type(TB, CB) -> true ; CB = none ),
+            ( CA \== none ; CB \== none ), CA \== CB, \+ ( CA \== none, CB \== none, ( cpp_derives(CA, CB) ; cpp_derives(CB, CA) ) ) ), _, fail),
+    ( cpp_cond_to(A, CA, TB, CB) -> GA = yes ; GA = no ), ( cpp_cond_to(B, CB, TA, CA) -> GB = yes ; GB = no ), GA \== GB,
+    ( GA == yes -> cpp_cond_arm_conv(A, Ta, TB, CB, A1, Ta1), B1 = B, Tb1 = Tb ; cpp_cond_arm_conv(B, Tb, TA, CA, B1, Tb1), A1 = A, Ta1 = Ta ), !.
+cpp_cond_arms_convert(A, Ta, B, Tb, A, Ta, B, Tb).
+cpp_cond_to(E, D, T, C) :- C \== none, !, ( D \== none, catch(cpp_conv_result(D, T, _), _, fail) -> true
+                                          ; catch(cpp_converting_ctor(C, E), _, fail), ( '$cpp_mt'(C, ctor, _, _) -> true ; \+ cpp_copy_init_misfit(C, E) ) ).
+cpp_cond_to(_, D, T, none) :- D \== none, catch(cpp_conv_result(D, T, _), _, fail).
+cpp_cond_arm_conv(E, Te, T, C, E1, Te1) :- ccl_global('$cpp_temps', R, none), is_list(R), !, nb_setval('$cpp_temps', Te),   % the arm's temporaries, as cpp_cond_branch/4 keeps them
+    ( catch(cpp_cond_arm_conv_(E, T, C, E1), X, ( nb_setval('$cpp_temps', R), throw(X) )) -> nb_getval('$cpp_temps', Te1), nb_setval('$cpp_temps', R) ; nb_setval('$cpp_temps', R), fail ).
+cpp_cond_arm_conv(E, Te, T, C, E1, Te) :- cpp_cond_arm_conv_(E, T, C, E1).
+cpp_cond_arm_conv_(E, T, none, E1) :- !, cpp_conv_to(E, T, E1), E1 \== E.
+cpp_cond_arm_conv_(E, _, C, E1) :- cpp_temporary(base([], [typedef(C)]), C, [E], E1).   % as a functional cast makes it (cpp_call/4); its consumer elides it
+cpp_cond_arm_converts(_, D, C) :- catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), !.
+cpp_cond_arm_converts(E, _, C) :- catch(cpp_converting_ctor(C, E), _, fail), \+ cpp_copy_init_misfit(C, E), !.
 %% the call road: its arguments, their checks, the call by its kind, the copies and the result's
 %% a cast's type as written and its kind, a C-style cast's `cstyle' (1.6.63); the words of a C-style cast to an unknown name
 cpp_cast_type_of(cast(T0, _), cstyle, T0).
@@ -1558,12 +1602,16 @@ cpp_call_value(Ctx, F, As, E) :- cpp_expr(Ctx, F, F1), ( cpp_temp_call(F1, As, E
 %% choice, `delete[] w' over the program's `operator delete[](void *, std::size_t, std::align_val_t)' was `no matching
 %% function for call to '_ZdaPvmSt11align_val_t'' (`alignnew.cpp', found by 1.6.28's nets)
 cpp_no_overload_fits(F, As) :- nb_getval('$cpp_in_lib', no), atom(F), \+ cpp_local(F), \+ cpp_alloc_sym(_, _, F), catch('$cpp_fn'(F, _, _, _, _), _, fail), length(As, N),
-    cpp_callee_rule(F, \+ ( catch('$cpp_fn'(F, _, Ps, _, O), _, fail), \+ cpp_fn_hidden(F, O, As), cpp_fn_arity_fits(Ps, O, N), \+ cpp_int_ptr_misfit(Ps, As) )), !.
+    cpp_callee_rule(F, \+ ( catch('$cpp_fn'(F, _, Ps, _, O), _, fail), \+ cpp_fn_hidden(F, O, As), cpp_fn_arity_fits(Ps, O, N), \+ cpp_int_ptr_misfit(Ps, As), \+ cpp_two_conv_misfit(Ps, As) )), !.
+%% ... OR A CLASS PARAMETER THAT ITS ARGUMENT FITS ONLY THROUGH TWO USER CONVERSIONS ([over.best.ics]/4; 1.6.114): `h(Tag{6})' over
+%% `void h(Plain)' or `void h(const Plain &)', `Plain(int)' and `Tag::operator int()', is `no matching function for call to 'h'',
+%% as clang++ refuses it (cpp_copy_init_misfit/2); it built through both conversions
 %% ... a macro file's C text's function takes its arguments by C's rule, a void pointer for another and one that drops a
 %% qualifier (1.6.64): `visit<show>(*v)' over a const variant hands the variant's address to the text's function, as C does
 cpp_callee_rule(F, G) :- cpp_ctext_name(F), !, ( nb_current('$cpp_c_callee', C0) -> true ; C0 = no ), nb_setval('$cpp_c_callee', yes),
     ( catch(G, E, ( nb_setval('$cpp_c_callee', C0), throw(E) )) -> nb_setval('$cpp_c_callee', C0) ; nb_setval('$cpp_c_callee', C0), fail ).
 cpp_callee_rule(_, G) :- call(G).
+cpp_two_conv_misfit([P|Ps], [A|As]) :- ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), catch(( cpp_param_takes_class(PT0, C), cpp_copy_init_misfit(C, A) ), _, fail) -> true ; cpp_two_conv_misfit(Ps, As) ).
 cpp_ctext_name(F) :- nb_current('$ccl_ctext_fns', Fs), memberchk(F, Fs), !.
 %% A VOID ARGUMENT FITS NO PARAMETER (1.6.14; [expr.call]/7, [over.match.viable]/3): a call of a function by its name, an
 %% overload or a template, whose argument is a void value is `no matching function for call to 'g'', clang++'s words, and a

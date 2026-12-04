@@ -504,13 +504,21 @@ cpp_bound_text(none, '').
 %% over a class whose `X()' or `X{}' has no constructor to run is clang++'s words at the declaration's line, whether a call
 %% takes the default or not -- each call that took it was refused, and one that gave its argument built. A free function's
 %% definition and a file's prototype, of the program's code
-cpp_default_arg_check(L, Ps) :- ( nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), D \== none, cpp_value_form_in(D, W) -> cpp_refuse(L, W) ; true ).
+cpp_default_arg_check(L, Ps) :- ( nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), D \== none, cpp_value_form_in(D, W) -> cpp_refuse(L, W) ; cpp_default_users_check(L, Ps) ).
 %% ... AND A MEMBER FUNCTION'S, A STATIC'S AND A CONSTRUCTOR'S, WHERE THE CLASS DECLARES IT (1.6.65): `int m(X x = X())', `static
 %% int m(X x = X())', `int m(X x = X{})' and `S(X x = X())' over `X() = delete' are clang++'s `call to deleted constructor of
 %% 'X'' at the member's line; each built, the call that gave its argument. A member template's are its instances'
 cpp_members_defaults_check(Ms) :- ( is_list(Ms) -> forall(( member(M, Ms), cpp_member_line_params(M, ML, Ps) ), cpp_default_arg_check(ML, Ps)) ; true ).
 cpp_member_line_params(method(L, _, _, _, Ps, _, _), L, Ps).
 cpp_member_line_params(ctor(L, _, Ps, _, _), L, Ps).
+%% ... AND ONE OF TWO USER CONVERSIONS ([dcl.fct.default]/1, [over.best.ics]/4; 1.6.114): `void f(Plain p = Tag{6})' and `void
+%% f(const Plain &p = Tag{6})' over `Plain(int)' and `Tag::operator int()' are clang++'s `no viable conversion from 'Tag' to
+%% 'Plain'' (or `'const Plain'') at the declaration's line, the default walked unevaluated (cpp_copy_init_users/4); each built
+cpp_default_users_check(L, Ps) :- nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(T0, _, D), Ps), D \== none,
+    catch(( cpp_type(T0, T1), ( T1 = ref(_, RT) -> true ; T1 = rref(_, RT) -> true ; RT = T1 ), cpp_class_of_type(RT, C), ( cpp_class_ctx(Cx) -> true ; Cx = none ),
+            cpp_unevaluated(cpp_expr(Cx, D, A)), cpp_copy_init_misfit(C, A) ), _, fail), !,
+    cpp_copy_init_users(initializing, RT, A, L).
+cpp_default_users_check(_, _).
 cpp_value_form_in(call(F, []), W) :- cpp_paren_value_fault(F, W), !.
 cpp_value_form_in(braced_temp(call(F, Vs)), W) :- !, ( cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W) -> true ; member(V, Vs), cpp_value_form_in(V, W) ), !.   % braces are no parenthesized `T()'
 cpp_value_form_in(X, W) :- compound(X), X =.. [_|As], member(A, As), compound(A), cpp_value_form_in(A, W), !.

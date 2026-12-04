@@ -1211,8 +1211,11 @@ ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT0), ccl_type_of(B, BT0), cc
     ;   ccl_null_constant(B), ccl_is_pointer(AT) -> T = AT
     ;   ccl_void_null(A), ccl_is_pointer(BT) -> T = BT          % C's `(void *) 0' is a null pointer constant too (6.3.2.3/3; 0.194)
     ;   ccl_void_null(B), ccl_is_pointer(AT) -> T = AT
+    ;   ccl_lang(cpp), A == cast(ptr([], base([], [void])), long(0)), ccl_is_pointer(BT) -> T = BT   % C++'s `__null' takes the other arm's pointer type, a null pointer constant (1.6.114):
+    ;   ccl_lang(cpp), B == cast(ptr([], base([], [void])), long(0)), ccl_is_pointer(AT) -> T = AT   % `int *q = b ? p : NULL;' was a `void *', refused
     ;   ccl_void_ptr_quals(AT, QA), ccl_is_pointer(BT) -> ccl_pointee_quals(BT, QB), ccl_cv_union(QA, QB, Q), T = ptr([], base(Q, [void]))   % a pointer to void and another: a pointer to void, qualified by both (6.5.15/6, [expr.cond]/7.3; 0.194)
     ;   ccl_void_ptr_quals(BT, QB), ccl_is_pointer(AT) -> ccl_pointee_quals(AT, QA), ccl_cv_union(QA, QB, Q), T = ptr([], base(Q, [void]))
+    ;   \+ ccl_lang(cpp), ccl_is_integer(AT), ccl_is_pointer(BT) -> T = BT   % C: AN INTEGER BESIDE A POINTER IS THE POINTER (1.6.114; GNU's, as clang has it, -Wconditional-type-mismatch)
     ;   ccl_cond_pointers(AT, BT, T0) -> T = T0   % C's two object pointers (0.219, below)
     ;   AT \== unknown -> T = AT ; T = BT ).
 ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression

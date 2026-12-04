@@ -628,6 +628,20 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
 cpp_member_inits_cl([], _, _, _, Body, Body).
 cpp_member_inits_cl([M|Ds], Inits, Defaults, L, Pre, Body) :- cpp_dmi_line_of(M, Inits, Defaults, L, LM), cpp_dmi_at(M, Inits, Defaults, cpp_member_inits([M], Inits, Defaults, LM, Pre, Pre1)), cpp_member_cleanup(M, L, Pre1, Pre2),
     cpp_member_inits_cl(Ds, Inits, Defaults, L, Pre2, Body).
+%% A DEFAULT MEMBER INITIALIZER OF TWO USER CONVERSIONS ([class.mem.general]/11, [over.best.ics]/4; 1.6.114): `struct M { Plain p =
+%% Tag{1}; };' over `Plain(int)' and `Tag::operator int()' is clang++'s `no viable conversion from 'Tag' to 'Plain'' at the member's
+%% line (cpp_copy_init_users/4). The initializer is the reader's, so it is walked, unevaluated, in the class; it built
+cpp_dmi_users(MT, E, L) :- nb_getval('$cpp_in_lib', no), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, E, E1)), _, fail), !,
+    cpp_copy_init_users(initializing, MT, E1, L).
+cpp_dmi_users(_, _, _).
+%% ... and the member's value that its conversion function alone makes (above): of another class, which no constructor of the member's
+%% class takes as it is, nor a constructor template, nor -- the direct road -- a converting constructor through a conversion
+cpp_member_conv_fits(K, MT, MC, A) :- \+ cpp_dtor(MC, _), \+ '$cpp_mt'(MC, ctor, _, _),
+    \+ ( cpp_class(MC, cls(_, _, Ms0, _, _, _)), member(ctor(_, _, [P], _, _), Ms0), ( P = param(RT, _) ; P = param(RT, _, _) ), RT =.. [_, _, base(_, [typedef(MC)])] ),   % the program's own copy constructor; the implicit one, once made, is no copy's
+    \+ ( cpp_class(MC, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), _, _, _), Ms) ),
+    ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, A, A1)), _, fail),
+    cpp_class_of_type_of(A1, D), D \== MC, \+ cpp_derives(D, MC), \+ cpp_ctor_takes_class(MC, D),
+    ( K == direct -> \+ catch(cpp_converting_ctor(MC, A1), _, fail) ; true ), catch(cpp_conv_result(D, MT, _), _, fail), !.
 %% A MEMBER THAT ITS DEFAULT MEMBER INITIALIZER INITIALIZES IS INITIALIZED AT THE INITIALIZER'S LINE (1.6.65; the reader's
 %% `dmi_line(N, L)', '$cpp_dmi_line'/3): `X x{};' over `X() = delete' is clang++'s `call to deleted constructor of 'X'' at
 %% the member's line, where its refusal named no line (the implicit constructor's statements have none)
@@ -947,8 +961,15 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- member
     cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, Args), Inits), Args = [_|_], ccl_std_at_least(20), cpp_class_of_type(MT, _), cpp_paren_aggregate(MT, Args), !,   % AN AGGREGATE CLASS MEMBER FROM PARENTHESES (C++20; cpp_paren_aggregate/2, 0.197): `: q(3, P(4, 5))', and `: p(6)' of a struct a base clause promoted, which was ASSIGNED its one value (`sext i32 6 to %struct.P')
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
+%% A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES ([dcl.init]/17.6.2, [over.match.copy]/1.2; 1.6.114): `N(Conv c) : p(c)',
+%% `O() : p(Conv{8})' and the default member initializer `Plain p = Conv{};' over `Plain(int)' and `Conv::operator Plain()' are the
+%% conversion's result, elided into the member (`'$cpp_conv_init'/2'); no constructor of the class takes the value, and the int's was
+%% chosen, `no conversion from 'Conv' to 'int''. A class with a destructor, a copy constructor or an assignment of its own keeps the road
+cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),
+    ( memberchk(init(N, Args0), Inits) -> Args0 = [A], K = direct ; memberchk(N-A, Defaults) -> K = copy ), cpp_member_conv_fits(K, MT, MC, A), !,
+    Pre = [expr(L, assign('=', arrow(this, N), '$cpp_conv_init'(MT, A)))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,   % a member of a class with constructors: constructed
-    ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), Args0 = [E] ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
+    ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E] ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
     ( Args0 = [call(id(TN), TArgs)], atom(TN), cpp_class_of_type(base([], [typedef(TN)]), MC) -> Args = TArgs ; Args = Args0 ),   % A PRVALUE OF THE MEMBER'S OWN CLASS INITIALIZES THE MEMBER IN PLACE ([class.copy.elision]/1; 0.122): `H() : m_(S(5))' is `m_(5)', the S constructed once in the member -- no move constructor runs, and a class that holds its own address stays whole
     length(Args, NA),
     (   cpp_ctor(MC, Args, CName) -> cpp_fill_defaults(CName, Args, Args1),

@@ -1614,6 +1614,7 @@ dr_value_text(cpp_no_conversion(initializing, A, B), ['no viable conversion from
 dr_value_text(cpp_no_conversion(assigning, A, B), ['assigning to ''', B, ''' from incompatible type ''', A, '''']).
 dr_value_text(cpp_no_conversion(returning, A, B), ['no viable conversion from returned value of type ''', A, ''' to function return type ''', B, '''']).
 dr_value_text(no_viable_assign, ['no viable overloaded ''=''']).
+dr_value_text(cond_incompatible(A, B), ['incompatible operand types (''', A, ''' and ''', B, ''')']).   % C++: a conditional of two classes that convert to neither (1.6.114)
 dr_value_text(incomplete_var(N), ['variable has incomplete type ''', N, '''']).   % a variable of an incomplete type (1.6.60, ir_incomplete_vars/3)
 dr_value_text(vla_initialized(_), ['variable-sized object may not be initialized']).   % C17 6.7.9/3 (1.6.90): it was `not lowered yet'
 dr_value_text(coro_required_member(P, M), ['''', P, ''' is required to declare the member ''', M, '()''']).   % a promise's unhandled_exception (1.6.91)
@@ -1801,7 +1802,17 @@ dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P )
 dr_paren_cmp(F, L, W) :- dr_tok_file(F, Ts), append(Pre, [tok(p, '(', L)|Rest], Ts), dr_paren_stmt_start(Pre), dr_group(Rest, 0, [], In, _, After),
     member(tok(p, Op, _), In), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( W == unused_value -> After = [tok(p, ';', _)|_] ; W == comma_left -> After = [tok(p, ',', _)|_] ), !.
 dr_paren_stmt_start([]) :- !.
-dr_paren_stmt_start(Pre) :- last(Pre, T), ( T = tok(p, P, _), memberchk(P, [';', '{', '}']) ; T = tok(kw, K, _), memberchk(K, [else, do]) ), !.
+dr_paren_stmt_start(Pre) :- last(Pre, T), ( T = tok(p, P, _), memberchk(P, [';', '{', '}', '(']) ; T = tok(kw, K, _), memberchk(K, [else, do]) ), !.   % ... and inside a group, a comma's left operand (1.6.114): `((x == 1), g());'
+dr_paren_stmt_start(Pre) :- reverse(Pre, [tok(p, ')', _)|R]), dr_head_open(R, 0, [tok(kw, K, _)|_]), memberchk(K, [if, while, for]), !.   % ... AFTER AN IF'S, A WHILE'S OR A FOR'S HEAD (1.6.114)
+dr_paren_stmt_start(Pre) :- reverse(Pre, [tok(p, ':', _)|R]), ( R = [tok(id, _, _)|R2], reverse(R2, Pre2), dr_paren_stmt_start(Pre2) -> true ; dr_case_head(R) ), !.   % ... after a label, a case and a default (1.6.114)
+%% the tokens before a head's `(', read backwards from its `)' (dr_paren_stmt_start/1), and a case's or a default's words back to its statement's start
+dr_head_open([tok(p, '(', _)|R], 0, R) :- !.
+dr_head_open([tok(p, P, _)|R], D, Out) :- memberchk(P, ['(', '[', '{']), !, D1 is D - 1, dr_head_open(R, D1, Out).
+dr_head_open([tok(p, P, _)|R], D, Out) :- memberchk(P, [')', ']', '}']), !, D1 is D + 1, dr_head_open(R, D1, Out).
+dr_head_open([_|R], D, Out) :- dr_head_open(R, D, Out).
+dr_case_head([tok(kw, K, _)|_]) :- memberchk(K, [case, default]), !.
+dr_case_head([tok(p, P, _)|_]) :- memberchk(P, [';', '{', '}', '?']), !, fail.
+dr_case_head([_|R]) :- dr_case_head(R).
 %% the line of the `}' that closes the body begun at or after line L0 of F: the file's tokens from that line, the braces counted
 dr_close_line(F, L0, L) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, dr_close_from(Rest, 1, L).
 dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1, L).
@@ -2032,6 +2043,8 @@ dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, ato
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1
 dr_warn_words(sizeof_arr(PS, AS, _), M, ' [-Wsizeof-array-argument]') :- !, atomic_list_concat(['sizeof on array function parameter will return size of \'', PS, '\' instead of \'', AS, '\''], M).   % 1.6.107
 dr_warn_words(lit_mag(M, Ty), W, ' [-Wliteral-range]') :- !, dr_lit_mag_type(Ty, TS, Max, Min), ( M == large -> atomic_list_concat(['magnitude of floating-point constant too large for type \'', TS, '\'; maximum is ', Max], W) ; atomic_list_concat(['magnitude of floating-point constant too small for type \'', TS, '\'; minimum is ', Min], W) ).   % 1.6.107
+dr_warn_words(cond_ptr_int(A, B), W, ' [-Wconditional-type-mismatch]') :- !, atomic_list_concat(['pointer/integer type mismatch in conditional expression (''', A, ''' and ''', B, ''')'], W).   % 1.6.114, ir_cond_mismatch_warn/4
+dr_warn_words(cond_ptr_mismatch(A, B), W, ' [-Wpointer-type-mismatch]') :- !, atomic_list_concat(['pointer type mismatch (''', A, ''' and ''', B, ''')'], W).
 dr_warn_words(str_plus(S), W, ' [-Wstring-plus-int]') :- !, atomic_list_concat(['adding \'', S, '\' to a string does not append to the string'], W).   % 1.6.107, ir_str_plus_warn/2
 dr_warn_words(int_to_ptr(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to \'', S, '\' from smaller integer type \'', S0, '\''], W), ( K == void -> Fl = ' [-Wint-to-void-pointer-cast]' ; Fl = ' [-Wint-to-pointer-cast]' ).   % 1.6.107
 dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
