@@ -1789,6 +1789,8 @@ dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), 
 dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a comparison's words or, in parentheses, the value's (1.6.112)
     ( How = cmp(Alt) -> ( catch(dr_paren_cmp(F, L, Alt), _, fail) -> Say = no ; Say = yes ) ; ( catch(dr_paren_cmp(F, L, W), _, fail) -> Say = yes ; Say = no ) ),
     ( Say == yes -> dr_ir_warning(F, Last, W, L), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(se(L2, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a statement expression's value thrown away, at its last expression's line, where the file writes it (1.6.113)
+    ( catch(( dr_tok_file(F, Ts), append(_, [tok(p, '(', L), tok(p, '{', _)|_], Ts) ), _, fail) -> dr_ir_warning(F, Last, W, L2), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
 %% A COMPARISON IN PARENTHESES AT A STATEMENT'S TOP (1.6.112; clang's DiagnoseUnusedComparison takes the comparison itself, never a
 %% group): `(x == 1);' and `((x != 2));' are `expression result unused [-Wunused-value]', `(x == 1), g();' `left operand of
@@ -2006,6 +2008,7 @@ dr_warn_words(return_type(none), 'non-void function does not return a value', ' 
 dr_warn_words(return_type(some), 'non-void function does not return a value in all control paths', ' [-Wreturn-type]') :- !.
 dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
+dr_warn_words(fattr_unused(A), W, ' [-Wunused-value]') :- !, atomic_list_concat(['ignoring return value of function declared with ', A, ' attribute'], W).   % a const or pure function's call thrown away (1.6.113)
 dr_warn_words(unused_voidptr, 'expression result unused; should this cast be to \'void\'?', ' [-Wunused-value]') :- !.   % a cast to `void *' thrown away (1.6.112)
 dr_warn_words(comma_left, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
 dr_warn_words(overflow(G, S), M, ' [-Winteger-overflow]') :- !, atomic_list_concat(['overflow in expression; result is ', G, ' with type \'', S, '\''], M).   % C's constant overflow and signed shift (1.6.105, ir_arith_warn/5)

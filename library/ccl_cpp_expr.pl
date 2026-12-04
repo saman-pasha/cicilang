@@ -1620,7 +1620,31 @@ cpp_void_init_check(K, T, A, L) :- ( cpp_void_value(A) -> catch(ir_type_aka(T, B
 %% default member initializer so written, an element or an aggregate's member from a braced item -- `no viable conversion
 %% from 'void' to 'M'', clang++'s words, where the constructor road gave direct-initialization's, `no matching constructor
 %% for initialization of 'M''. An initializer by parentheses, `ctor(As)', or by braces, `init(Items)', is no copy's
-cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, Args = [A] -> cpp_void_init_check(conversion, T, A, L) ; true ).
+cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, Args = [A] -> cpp_void_init_check(conversion, T, A, L), cpp_copy_init_users(initializing, T, A, L) ; true ).
+%% ... AND ONE THAT TAKES TWO USER CONVERSIONS ([over.best.ics]/4, [dcl.init.general]/16.6.3, [over.match.copy]; 1.6.113): a class
+%% copy-initialized from a value of another class takes a converting constructor whose parameter the value fits by a standard
+%% conversion, or the value's conversion function to the class, never a constructor that the value fits only through its own
+%% conversion function: `Box<int> u = Tag{7};' over `Box(int)' and `Tag::operator int()', and `return Tag{3};' from a function
+%% whose result is a Box, are clang++'s `no viable conversion from 'Tag' to 'Box<int>'' and `no viable conversion from returned
+%% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
+%% template, whose deduction takes the value as it is, is never asked
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_misfit(C, A), !,
+    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_refuse(L, cpp_no_conversion(K, AS, CS)).
+cpp_copy_init_users(_, _, _, _).
+%% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
+%% value by a standard conversion, the value's conversion function to the class is the candidate, its result the object, elided:
+%% `Plain v = Conv{};' over `Plain(int)' and `Conv::operator Plain()' took the constructor, and the lowering refused `no conversion
+%% from 'Conv' to 'int''
+cpp_copy_init_conv(I, T, C, [A], [A1]) :- I \= ctor(_), I \= init(_), I \== none, cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C),
+    \+ cpp_ctor_takes_class(C, D), catch(cpp_conv_result(D, T, _), _, fail), catch(cpp_conv_to(A, T, A1), _, fail), A1 \== A, !.
+cpp_copy_init_conv(ctor([_]), T, C, [A], [A1]) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),   % ... and a DIRECT-initialization where no
+    \+ cpp_converting_ctor(C, A), catch(cpp_conv_result(D, T, _), _, fail), catch(cpp_conv_to(A, T, A1), _, fail), A1 \== A, !.             % converting constructor takes the value at all, its copy constructor's argument ([dcl.init]/17.6.2): `Plain p(Conv{});', `new Plain(Conv{})'
+cpp_copy_init_conv(_, _, _, As, As).
+cpp_copy_init_misfit(C, A) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ '$cpp_mt'(C, ctor, _, _),
+    \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_ctor_takes_class(C, D), cpp_converting_ctor(C, A).
+cpp_ctor_takes_class(C, D) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1),
+    Ps = [P|_], ( P = param(PT0, _) ; P = param(PT0, _, _) ), catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), _, fail), ccl_unref(PT1, PT2),
+    cpp_class_of_type(PT2, E), ( E == D ; cpp_derives(D, E) ), !.
 %% ... A TYPE'S NAME CALLED WITH ONE VOID VALUE IS A FUNCTIONAL CAST ([expr.type.conv]/2), whatever the type: a class, a plain
 %% struct or union (a tag, which the call made C's compound literal of, `cannot initialize a member subobject'), an enumeration,
 %% a class template's instance (`TT<int>(f())', where the template's arguments made it an overload set's call)
@@ -2934,9 +2958,11 @@ cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)])
 %% member of `new R()' that R's implicit constructor leaves alone.
 cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
 cpp_new_default(Spec, T, E) :- ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [], E).
-cpp_new_ctor(Spec, Mode, T, C, As, E) :-
-    length(As, N), ( cpp_ctor(C, As, Name) -> true ; cpp_refuse_stmt(no_constructor(C, N)) ), cpp_fill_defaults(Name, As, As1), ccl_gensym('$new', P),
-    Ctor = expr(0, call(id(Name), [id(P)|As1])),   % A CONSTRUCTOR THAT THROWS GIVES THE BLOCK BACK ([expr.new]/26; 0.201, its deallocation function's since 0.202): the unwinding's cleanup only (cpp_new_block/6)
+cpp_new_ctor(Spec, Mode, T, C, As00, E) :-
+    cpp_copy_init_conv(ctor(As00), T, C, As00, As),   % a value that only its conversion function makes the class (1.6.113): `new Plain(Conv{})'
+    length(As, N), ( cpp_ctor(C, As, Name) -> true ; cpp_refuse_stmt(no_constructor(C, N)) ), cpp_fill_defaults(Name, As, As0), cpp_ref_args_of(Name, As0, As1), ccl_gensym('$new', P),
+    cpp_copies(call(id(Name), [id(P)|As1]), Call), Ctor = expr(0, Call),   % ... ITS ARGUMENTS CONVERTED AND COPIED AS A LOCAL'S ARE (1.6.113; [expr.new]/24, [dcl.init]/17.6.2): `new B(t)' of a class `t' through its
+                                                                           % `operator int()' was `no conversion from 'T' to 'int'', a global `B q(t);' too, and a class taken by value was the caller's bytes, its copy constructor never run   % A CONSTRUCTOR THAT THROWS GIVES THE BLOCK BACK ([expr.new]/26; 0.201, its deallocation function's since 0.202): the unwinding's cleanup only (cpp_new_block/6)
     ( Mode == zeroed, cpp_zero_not_null(T, deref(id(P)), Null) -> Inits = [Null, Ctor] ; Inits = [Ctor] ),
     cpp_new_block(Spec, T, Mode, P, Inits, E).
 cpp_new_zeroed(Spec, T, E) :- \+ ccl_resolve_type(T, arr(_, _)), cpp_scalar_type(T), cpp_zero_of(T, Z), !,
@@ -2950,13 +2976,14 @@ cpp_zero_not_null(T, Place, expr(0, assign('=', Place, compound_lit(T, init([]))
 %% `std::__construct_at' is and what every libc++ container makes its elements with. Read as the allocating new it
 %% looks like, it called malloc and dropped the block: a vector's size grew and its elements were never stored.
 cpp_new_at(Ps, T, As, E) :- cpp_new_at(value, Ps, T, As, E).
+cpp_new_at(Init, Ps, T, As00, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_copy_init_conv(ctor(As00), T, C, As00, As), As \== As00, !, cpp_new_at(Init, Ps, T, As, E).   % a value that only its conversion function makes the class (1.6.113): a global's `Plain g = Conv{};'
 cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-   % AN AGGREGATE CLASS FROM VALUES (cpp_paren_aggregate/2, 0.197): `v.emplace_back(14)' places it so (std::construct_at)
     cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), !,
     ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT), cpp_class_l(C, cls(_, Data, _, _, _)),
     cpp_aggregate_inits(Data, As, deref(id(N)), 0, Inits), append(Inits, [expr(0, id(N))], Ss).
 cpp_new_at(Init, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-
     cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_copy_init(C, As), !,
-    length(As, K), ( cpp_ctor(C, As, CName) -> true ; cpp_refuse_stmt(no_constructor(C, K)) ), cpp_fill_defaults(CName, As, As1), cpp_copies(call(id(CName), [id(N)|As1]), Call),   % the copy pass, as a temporary's constructor call has it (0.83): a converting constructor's argument
+    length(As, K), ( cpp_ctor(C, As, CName) -> true ; cpp_refuse_stmt(no_constructor(C, K)) ), cpp_fill_defaults(CName, As, As0), cpp_ref_args_of(CName, As0, As1), cpp_copies(call(id(CName), [id(N)|As1]), Call),   % ... and converted (1.6.113)   % the copy pass, as a temporary's constructor call has it (0.83): a converting constructor's argument
     ccl_gensym('$at', N), PT = ptr([], T),
     ( Init == value, As == [], cpp_value_zeroes(C) -> ( cpp_zero_not_null(T, deref(id(N)), Nl) -> Ns = [Nl] ; Ns = [] ), append([expr(0, call(id(memset), [id(N), int(0), sizeof_type(T)]))|Ns], [expr(0, Call), expr(0, id(N))], Ss) ; Ss = [expr(0, Call), expr(0, id(N))] ).   % `new (p) T()' zeroes a class whose default constructor is not user-provided (0.127); a pointer to a data member's zero is -1 (0.161)
 cpp_new_at(default, [P], T, [], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, id(N))]))) :- !,   % `new (p) T' with nothing to construct: its bytes as they are ([dcl.init]/7; 0.127)

@@ -3013,6 +3013,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   objects and function counted by the linker's `__start_` and `__stop_` symbols -- and `test/cpp/run/gnuattrscpp.cpp`,
   as clang 23 and clang++ 23 print them; the driver gate's two units, whose strong definitions win, and its IR of two
   declarators of each, as clang's IR places them.
+- ... AND GCC'S `const` AND `pure` (1.6.113, reader 262; `ccl_fattr_word/2`): `__attribute__((const))`, `__const__`,
+  `pure` and `__pure__`, the keyword `const` too, a note of the item's scan, the qualifier `gattr(fattr(K))` of a
+  function's result, which the lowering asks of a call thrown away (`ir_call_fattr/2`); glibc's `__attribute_pure__` and
+  `__attribute__ ((__const__))` are read so. They were read and dropped. (1.6.113)
 - GCC'S `format` ON A FUNCTION (1.6.109, reader 258; GCC's manual, the common function attributes): `format(printf, 2,
   3)`, `__format__(__printf__, ...)`, gnu_printf and the scanf archetypes, a note of the item's scan as the attributes
   above, the qualifier `gattr(format(Kind, F, A))` of the result (`ccl_format_kind/2`, `ccl_add_gattr/3`), which the
@@ -5968,6 +5972,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_new_at(default, ...)`). Fixture: `valueinit.cpp`.
   Why: each ran the implicit constructor alone, so `struct R { int a; Q q; }` had a garbage `a` where clang++ gives 0,
   and `new int()` over reused memory was garbage. (0.127)
+- A NEW-EXPRESSION'S CONSTRUCTOR TAKES ITS ARGUMENTS' CONVERSIONS AND THE COPY PASS, AS A LOCAL'S DOES (1.6.113;
+  [expr.new]/24, [dcl.init]/17.6.2; `cpp_new_ctor/6`, `cpp_new_at/5`, `cpp_ref_args_of/3`, `cpp_copies/2`): `new B(t)`
+  of a class `t` through its `operator int()` and `new (p) B(t)` were `no conversion from 'T' to 'int'`, and a class
+  taken by value, `new W(v)` over `W(V v)`, was the caller's bytes, its copy constructor and its destructor never run --
+  a fault of the run time. A value that only its conversion function makes the class, `new Plain(Conv{})` over
+  `Plain(int)` and `Conv::operator Plain()`, constructs from the conversion's result (`cpp_copy_init_conv/5`), where the
+  constructor of the int was chosen and refused. Fixture `convinits.cpp`. (1.6.113)
 - A braced default member initializer value-initializes too: `T cur{};` as `m()` does; `int n{3};` on a scalar is its
   one item. Its scalar test resolves the type first (`cpp_scalar_member_type`): `size_t __size_{0};` names
   `typedef(size_t)`. An enumeration is a scalar type ([basic.types.general]/9; `cpp_scalar_type`): `__alignment
@@ -8733,6 +8744,17 @@ is in `test/cpp/run/`.
   the rule from one kept to the program's code, and the guard is out. Through 1.6.13 each call went on and LLVM's parser
   refused `void none`. The C++ gate's sixty-three bodies, its sixty-six of the casts and calls beside, and its
   thirty-two of the void values that the desugaring does not trust and the classes copy-initialized from one. (1.6.14)
+- A CLASS COPY-INITIALIZED FROM A VALUE OF ANOTHER CLASS ([over.match.copy], [over.best.ics]/4; 1.6.113): its converting
+  constructors whose parameter the value fits by a standard conversion are candidates, and the value's conversion
+  functions to the class, never a constructor that the value fits only through its own conversion function -- two user
+  conversions. So `Box<int> u = Tag{7};` over `Box(int)` and `Tag::operator int()`, a plain class's, a global's, `Plain
+  u = t;` of an lvalue and `return Tag{3};` from a function whose result is the class are clang++'s `no viable
+  conversion from 'Tag' to 'Box<int>'` and `no viable conversion from returned value of type 'Tag' to function return
+  type 'Plain'` (`cpp_copy_init_users/4`, `cpp_copy_init_misfit/2`, `cpp_ctor_takes_class/2`; a class with a constructor
+  template is not asked), where each built through both; and `Plain v = Conv{};`, `Plain v = c;`, a direct `Plain
+  p(Conv{});` where no converting constructor takes the value at all, and a global so written, take `Conv::operator
+  Plain()` (`cpp_copy_init_conv/5`), where the constructor of the int was chosen and refused, `no conversion from 'Conv'
+  to 'int'`. The driver gate's checks of 1.6.113. (1.6.113)
 
 ### Where the parameters and the arguments are read
 
@@ -10407,6 +10429,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   class's words and access ([class.static.data]/4; `cpp_static_object_init/7`, `'$in_class'`; 0.186): it took a
   scalar's, `const O O::low(3);` and `const O O::low = O(3);` reached the lowering raw (`global_init(ctor(...))`), and
   `const O O::low{3};` over `O(int x) : v(x * 2)` was the aggregate {3}, where clang++ gives 6. (0.112, 0.186)
+- ... ITS ARGUMENT'S CONVERSION FUNCTION, A CAST TO ITS OWN CLASS AND ITS DEDUCED TYPE (1.6.113; [dcl.init]/17.6,
+  [dcl.type.class.deduct]; `cpp_prvalue_of_class/3`, `cpp_dynamic_init/6`): `B q(t);` over `B(int)` and `T::operator
+  int()` is constructed through the conversion function, as a local is, where it was `no conversion from 'T' to 'int'`;
+  a cast to the global's own class through a class template's name, its template-id or its braces -- `B w = B(5);`, `B w
+  = B<long>(6);`, `B w = B{9};` -- constructs it from the cast's own arguments, where the cast was walked into a
+  temporary that the global copied, `no matching constructor for initialization of 'B<int>'` with no line; and `auto w =
+  B(7);` constructs its class, where the run time's construction took the type `auto`, `not lowered yet: auto`. Fixture
+  `convinits.cpp`. (1.6.113)
 - A file-scope SCALAR whose initializer needs the run time is initialized dynamically too (C++ only, 0.117): `int g =
   f() * 2;`, `static int h = g + 4;`, `const int k = f();`, `double d = f() / 2.0;`, `Color c = pick();`, `int
   br{f(3)};`, `int *p = &arr[2];`, `int A::v = A::compute() * 2;` were refused by the lowering as `global_init(...)`,
@@ -16546,6 +16576,13 @@ in the first topic (The ccllib gate).
   file; `-w` says none, and a unit whose lowering said one is not kept in the IR store, so that each build says it. A
   designator out of the bound stays an error, and C++ refuses each in clang++'s words, as before.
   `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104)
+- ... AND A C GLOBAL'S LIST IS ELIDED INTO ITS ELEMENTS' OR MEMBERS' BRACES BEFORE ITS FIRST DESIGNATOR (1.6.113; C17
+  6.7.9/17, /20; `ir_gelide_pre/3` over `ccl_arr_elide/3` and `ccl_elide_members/4`): the items before the designator
+  are braced first, each element or member taking the items that it needs, so that the designator lands where the cursor
+  reached and an excess item past the bound ends the list before it -- `struct p g[2] = {1, 2, 3, 4, [0].a = 9};` is
+  {{9, 2}, {3, 4}}, `{1, 2, 3, 4, 5, [0].a = 9}` {{1, 2}, {3, 4}} with the excess warning, as clang and a local have
+  them, and `struct q g3 = {1, 2, 3, .x.b = 7};` says no excess. The list made positional took each scalar for a whole
+  element: g was {{9, 0}, {2, 3}}, a static local's too -- a fault of the run time. Fixture `designelide.c`. (1.6.113)
 - C'S DEFAULT WARNINGS ARE CLANG'S: POINTERS (1.6.105; the lowering's `ir_warn/1` into `'$ir_warnings'`, said by the
   driver's `dr_ir_warnings/1`; `ir_ptr_warn/4`, `ir_ptr_warn_kind/4`, `ir_null_ptr_const/1`, `ir_cmp_warn/5`): a pointer
   of fewer qualifiers at an initializer, an assignment, an argument and a return is `discards qualifiers
@@ -16596,6 +16633,18 @@ in the first topic (The ccllib gate).
   and a prefix step are lvalues, so the comparison's note `use '=' to turn this equality comparison into an assignment`
   follows `(x = 1) == 2;`. Each was said only where no part had an effect. The driver gate's checks of 1.6.112.
   (1.6.112)
+- ... A STATEMENT EXPRESSION'S VALUE, AND A CALL OF A CONST OR PURE FUNCTION (1.6.113; clang's
+  Expr::isUnusedResultAWarning of a StmtExpr and of a CallExpr, DiagnoseUnusedExprResult; `ir_unused_res/2`,
+  `ir_call_fattr/2`, `ir_builtin_fattr/2`, the driver's `dr_ir_warnings_/3`): a statement expression's value is its last
+  expression's, `({ g(); x; });` and `({ int z = 3; z; });` `expression result unused` at that expression's line, a
+  nested one's innermost, a comma's left operand too; the driver says it where the file writes `({` at the statement's
+  line, so that a macro's, `#define M ({ g(); 5; })` and `M;`, says none, as clang says none of one that a macro made. A
+  call of a function of GCC's const or pure attribute -- the program's, the C library's by its declaration (glibc's pure
+  strlen, memcmp, strchr and atoi, its const abs and fabs), a class's static member -- and of a builtin that clang's
+  table marks const (`__builtin_expect`, the absolute values, the bit counts, swaps and rotations, the floating classes
+  and roundings, `inf` and `huge_val`, `assume_aligned` and the alignment builtins) or pure (`nan`'s) is `ignoring
+  return value of function declared with const attribute [-Wunused-value]`, `pure` its own. Each said nothing. The
+  driver gate's checks of 1.6.113. (1.6.113)
 - ... IN CLANG'S ORDER AND WHERE A PATH REACHES THEM (1.6.105; `ir_warn_order/2`, `dr_warn_by_place/3`, `ir_warn/1`,
   `ir_stmts/1`, `ir_dead_when/3`, `ir_reached_label/1`): a function's warnings that clang's parse says at once -- an
   excess item, a pointer's, a comparison's, an overflow, a signed shift's result, a conversion that changes the sign
@@ -16617,6 +16666,13 @@ in the first topic (The ccllib gate).
   is the walk's turned back, a comparison's and a conditional's blocks turned before it; an expression that no other
   holds is a root (`'$ir_xroot'`), and a statement in one, GNU's statement expression, has roots of its own. They were
   said from the left to the right. The driver gate's checks of 1.6.112. (1.6.112)
+- ... A STATEMENT'S OWN ROOTS IN AN EXPRESSION KEEP THEIR ORDER (1.6.113; clang checks each full expression when it is
+  complete, a statement expression's own before the expression that holds it; `ir_ca_seal/2`, `ir_ca_seal_from/1`,
+  `'$ir_ca_nest'` of `ir_stmt/1`): a root that ends while an outer one holds the statement seals its conversion
+  warnings, `w(ca_done(W), P, L)`, which the outer root's split leaves where they stand, before its own, and the
+  outermost unseals them: `printf("%d %d\n", ({ char k = 0; int r = k > 300; r; }), s == 70000);` says 300 first, as
+  clang does. The outer root turned the inner one's warnings back with its own, 70000 first. The driver gate's checks of
+  1.6.113. (1.6.113)
 - C: A STATIC OBJECT'S INITIALIZER THAT IS NO CONSTANT IS CLANG'S ERROR (1.6.105; C17 6.7.9/4; `ir_gconst/3`,
   `ir_gnot_constant/1`, `ir_late_warns/1`, the driver's `dr_late_warnings/1`): a variable's value, a call of the
   program's function, a division or a remainder by zero, in a global's or a static local's initializer, is `initializer
@@ -20469,57 +20525,57 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.112 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.113 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
-  holds none; a call of a function of GCC's const or pure attribute thrown away, `__builtin_expect(x, 1);` among them,
-  which clang says `ignoring return value of function declared with const attribute`; a statement expression's value
-  thrown away, `({ g(); x; });`, which clang says unless a macro made it; a `_Generic` association of a qualified type,
-  never chosen, which clang says `due to lvalue conversion of the controlling expression, association of type 'const
-  int' will never be selected because it is qualified [-Wunreachable-code-generic-assoc]`; printf's literal format in a
-  `static_assert`'s operand, which clang 23 takes for no literal (`format string is not a string literal`); a format
-  call in a macro, which the file's tokens do not show; a literal from a macro's argument plus a constant in the macro's
-  body, of which clang says no `-Wstring-plus-int`; a double constant that rounds to zero, which the reader holds as
-  0.0; a comparison in parentheses on a line that holds another statement of a comparison, which the file's tokens do
-  not tell apart; clang's note `expanded from macro`, and in C++ `passing argument to parameter 'u' here` and `candidate
-  function not viable: no known conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds
-  to a constant says no argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in
-  a reference's initializer and a literal's conversion in C++20's parenthesized aggregate and in a const reference's
-  temporary none, and a default member initializer's warning once where clang says it twice in a class whose constructor
-  is implicit and twice more in each instance of a template, with its notes, and a format's or a size's warning in a
-  template's instance, said with the function's own and without the note `in instantiation of function template
-  specialization ... requested here`, where clang says it after the unit's; a label that only a later goto names, taken
-  for no path's though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the
-  warnings that clang says after an error, the build ending at its first. The warnings that the file's tokens confirm
-  (1.6.107 to 1.6.109) count the candidates of a statement, so that a candidate in parentheses before one with none in
-  the same statement takes its place, and a loop after another statement on its line is no loop of the block's to them;
-  an argument's other warnings, a pointer's conversion among them, stand at the statement's line where clang says them
-  at the argument's. A global's list whose items are elided into its elements' braces, with a designator after its
-  excess item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1;
-  `ir_gexcess_cut/3` counts no elided list). The conversion warnings of an assignment whose both sides have them are
-  said in the walk's order turned back, where clang says the left side's first (AnalyzeAssignment); a namespace's
-  enumerator constant, which the desugaring folds to its value, is said by its value alone. The safe part refuses
-  `return &x;` of a local before clang's `-Wreturn-stack-address` could be said. (1.6.105 did the pointers' qualifiers,
-  a pointer compared with an integer, the shifts, a constant's overflow and conversion, the bounds, a body's end, a
-  constant division by zero and the values thrown away; 1.6.106 C++'s warnings, the literals' conversions, the
-  bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107 the comparisons that their
-  operands fix, the constant logical operands, the casts, the strings, the floating constants' magnitude, sizeof of an
-  array parameter, an assignment as a condition and an if's and a switch's empty body; 1.6.108 a loop's empty body, a
-  bitwise operator with a comparison operand and a shift with an additive one; 1.6.109 `-Wformat` and `-Wenum-compare`;
-  1.6.110 `-Wfortify-source`, `-Wformat-overflow`, `-Wformat-truncation` and Microsoft's length modifiers; 1.6.111
-  `_Generic` over an enum, C++'s promotion of an enum, a format named by a const object, a const parameter as a format,
-  a C++ member's format attribute, an unnamed enum's enumerator in `-Wenum-compare`, the range's words and a 64-bit
-  constant's overflow; 1.6.112 the order of a full expression's conversion warnings, a const object in the fortify
-  check, the values thrown away by clang's rule, a comparison in parentheses and the `_chk` builtins.)
-- A GLOBAL'S INITIALIZATION, WHAT 1.6.111 LEAVES (found at 1.6.111; the C++ topic of the initialization of globals): a
-  global of a class whose constructor's argument needs a conversion function, `B q(t);` over `struct T { operator int()
-  const; }`, is `no conversion from 'T' to 'int'` at the next line, where a local of the form builds; a global of a
-  class template whose initializer deduces the template's arguments too, `B w = B(5);`, is `no matching constructor for
-  initialization of 'B<int>'` with no line, where `B w(5);`, `B w{5};` and `B w = 5;` build. (1.6.111)
-- C++: A COPY-INITIALIZATION OF TWO USER CONVERSIONS BUILDS (found at 1.6.112; [over.best.ics]/4, [dcl.init]/17.6.3):
-  `Box<int> u = Tag{7};` over `Box(int)` and `Tag`'s `operator int()` -- a conversion function and then a converting
-  constructor -- builds, where clang++ refuses it, `no viable conversion from 'Tag' to 'Box<int>'` with its notes of the
-  candidates; a deduction guide's form, `Box u = Tag{7};` over `Box(Tag) -> Box<int>;`, too. (1.6.112)
+  holds none; in C++ `__builtin_expect(x, 1);` and the bit counts thrown away, which the desugaring folds to their
+  values, `expression result unused` where clang++ says `ignoring return value of function declared with const
+  attribute`, and a const function's call through a pointer or as a comma's operand, of which clang says its words; C's
+  `initializer overrides prior initialization of this subobject [-Winitializer-overrides]` with its note `previous
+  initialization is here`, of a designator that names what an item initialized, which no list says; a `_Generic`
+  association of a qualified type, never chosen, which clang says `due to lvalue conversion of the controlling
+  expression, association of type 'const int' will never be selected because it is qualified
+  [-Wunreachable-code-generic-assoc]`; printf's literal format in a `static_assert`'s operand, which clang 23 takes for
+  no literal (`format string is not a string literal`); a format call in a macro, which the file's tokens do not show; a
+  literal from a macro's argument plus a constant in the macro's body, of which clang says no `-Wstring-plus-int`; a
+  double constant that rounds to zero, which the reader holds as 0.0; a comparison in parentheses on a line that holds
+  another statement of a comparison, which the file's tokens do not tell apart; clang's note `expanded from macro`, and
+  in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to
+  'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion
+  (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a literal's
+  conversion in C++20's parenthesized aggregate and in a const reference's temporary none, and a default member
+  initializer's warning once where clang says it twice in a class whose constructor is implicit and twice more in each
+  instance of a template, with its notes, and a format's or a size's warning in a template's instance, said with the
+  function's own and without the note `in instantiation of function template specialization ... requested here`, where
+  clang says it after the unit's; a label that only a later goto names, taken for no path's though a reached path may
+  jump there; clang's column, its count line `N warnings generated.`, and the warnings that clang says after an error,
+  the build ending at its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates
+  of a statement, so that a candidate in parentheses before one with none in the same statement takes its place, and a
+  loop after another statement on its line is no loop of the block's to them; an argument's other warnings, a pointer's
+  conversion among them, stand at the statement's line where clang says them at the argument's. The conversion warnings
+  of an assignment whose both sides have them are said in the walk's order turned back, where clang says the left side's
+  first (AnalyzeAssignment); a namespace's enumerator constant, which the desugaring folds to its value, is said by its
+  value alone. The safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said.
+  (1.6.105 did the pointers' qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and
+  conversion, the bounds, a body's end, a constant division by zero and the values thrown away; 1.6.106 C++'s warnings,
+  the literals' conversions, the bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107
+  the comparisons that their operands fix, the constant logical operands, the casts, the strings, the floating
+  constants' magnitude, sizeof of an array parameter, an assignment as a condition and an if's and a switch's empty
+  body; 1.6.108 a loop's empty body, a bitwise operator with a comparison operand and a shift with an additive one;
+  1.6.109 `-Wformat` and `-Wenum-compare`; 1.6.110 `-Wfortify-source`, `-Wformat-overflow`, `-Wformat-truncation` and
+  Microsoft's length modifiers; 1.6.111 `_Generic` over an enum, C++'s promotion of an enum, a format named by a const
+  object, a const parameter as a format, a C++ member's format attribute, an unnamed enum's enumerator in
+  `-Wenum-compare`, the range's words and a 64-bit constant's overflow; 1.6.112 the order of a full expression's
+  conversion warnings, a const object in the fortify check, the values thrown away by clang's rule, a comparison in
+  parentheses and the `_chk` builtins; 1.6.113 a statement expression's value, a const or pure function's call thrown
+  away and a global's elided list before its designator.)
+- C++: TWO USER CONVERSIONS, WHAT 1.6.113 LEAVES (found at 1.6.112; [over.best.ics]/4): a const reference bound through
+  a conversion function and then a converting constructor, `const Plain &r = t;` over `Plain(int)` and `Tag::operator
+  int()`, builds, where clang++ refuses it, `no viable conversion from 'Tag' to 'const Plain'`, and so does an argument
+  for a class parameter, `h(Tag{6})` over `void h(Plain)`, where clang++ says `no matching function for call to 'h'`;
+  the refusals of 1.6.113 say no note of the candidates, clang++'s `candidate constructor (the implicit copy
+  constructor) not viable: no known conversion from 'Tag' to 'const Plain &' for 1st argument` and its kin. (1.6.112,
+  1.6.113)
 - A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a named class defined in an
   anonymous union's member, `union { struct S { int a, b; } s; long l; };`, builds, as it did before 1.6.108, where
   clang++ refuses (`types cannot be declared in an anonymous union`); a local class in a member function's body is not

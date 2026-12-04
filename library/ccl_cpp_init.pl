@@ -76,13 +76,15 @@ cpp_fold_ctor_value(T, C, I, I1) :-
 %% so the globals die in the reverse order. `std::string g = "x";' at file scope.
 cpp_global_ctor_init(Sto, Raw, N, T, C, I, I1) :- cpp_global_ctor_init(none, Sto, Raw, N, T, C, I, I1).
 cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the class whose static data member N is, else none
-    ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; IF = I, ID = I00 ),
+    ( I00 \= ctor(_), I00 \= init(_), I00 \== none, \+ cpp_prvalue_init(T0, I00, _), \+ cpp_prvalue_of_class(C, I00, _) -> ( nb_current('$cpp_line', GL) -> true ; GL = 0 ), cpp_copy_init_users(initializing, T, I, GL) ; true ),   % a global's copy-initialization too (1.6.113)
+    ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; cpp_prvalue_of_class(C, I00, IP) -> IF = IP, ID = IP ; IF = I, ID = I00 ),
     (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
     ;   Sto \== extern -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
     ;   cpp_refuse(0, dynamic_initialization_of_global(N, C)) ).
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
-    S0 = expr(0, new_at([addr(id(N))], new(T0, As))), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
+    ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
+    S0 = expr(0, new_at([addr(id(N))], new(TN, As))), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
 %% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an
@@ -136,6 +138,14 @@ cpp_prvalue_init(base(_, [typedef(X)]), call(id(X), As), ctor(As)).
 cpp_prvalue_init(base(_, [typedef(X)]), ccast(functional, base(_, [typedef(X)]), A), ctor(As)) :- ( A == none -> As = [] ; As = [A] ).
 cpp_prvalue_init(base(_, [typedef(X)]), braced_temp(call(id(X), [])), ctor([])) :- !.   % `P g = P{};' as the reader wrote it before its version 224 (1.6.62)
 cpp_prvalue_init(base(_, [typedef(X)]), braced_temp(call(id(X), Vs)), init(Items)) :- findall(item([], V), member(V, Vs), Items).
+%% ... AND A CAST TO THE GLOBAL'S OWN CLASS THROUGH A CLASS TEMPLATE'S NAME, ITS TEMPLATE-ID OR ITS BRACES (1.6.113;
+%% [dcl.type.class.deduct], [dcl.init]/17.6.1): `B w = B(5);', `B w = B<long>(6);', `auto w = B(7);' and `B w = B{9};' at namespace
+%% scope, the cast's class the global's own, are constructed from the cast's arguments, as a local is. The cast was walked into a
+%% temporary that the global copied, `no matching constructor for initialization of 'B<int>'' with no line
+cpp_prvalue_of_class(C, call(F, As), ctor(As)) :- cpp_prvalue_cast_class(F, ctor(As), As, C1), C1 == C, !.
+cpp_prvalue_of_class(C, braced_temp(call(F, Vs)), init(Items)) :- Vs \== [], findall(item([], V), member(V, Vs), Items), cpp_prvalue_cast_class(F, init(Items), Vs, C1), C1 == C, !.
+cpp_prvalue_cast_class(id(X), I, As, C) :- atom(X), \+ cpp_class_l(X, _), catch(( cpp_ctad_init(X, I, As, Args), cpp_class_of_type(base([], [typedef(tmpl(X, Args))]), C) ), _, fail).
+cpp_prvalue_cast_class(tmpl(X, Args), _, _, C) :- atom(X), catch(cpp_class_of_type(base([], [typedef(tmpl(X, Args))]), C), _, fail).
 %% A FILE-SCOPE SCALAR WHOSE INITIALIZER NEEDS THE RUN TIME IS INITIALIZED DYNAMICALLY TOO ([basic.start.dynamic]; 0.117):
 %% `int g = f() * 2;', `static int n = h + 4;', `int A::v = A::compute() * 2;' were refused by the lowering as
 %% `global_init(...)', for the constant initialization of a global is all it spells. The global stays its zero, and the

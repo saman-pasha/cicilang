@@ -429,6 +429,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.110 | clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size --, Microsoft's, scanf's and C23's length modifiers, C's wide literals in a format, C++'s offsetof a size_t | clang's and clang++'s -Wfortify-source, -Wformat-overflow and -Wformat-truncation words -- nineteen driver checks and two fixtures against clang 23 (reader 259, lowering 273) |
 | 1.6.111 | C's _Generic over an enum by its integer type, C++'s enums by their values' bits, an unnamed enum's typedef, a deduction guide that is no template, a global's deduction, a format named by a const object, a C++ member's format attribute, -Wstring-plus-int of a wide literal and in a global, a 64-bit overflow, the range's words | two faults of the run time and three old refusals mended, clang's and clang++'s words -- fourteen driver checks and two fixtures against clang 23 (reader 260, lowering 274) |
 | 1.6.112 | the conversion warnings of a full expression in clang's order, a const object in the fortify check, a value thrown away by clang's rule, a comparison in parentheses, a for's step, clang's _chk builtins, _Generic's constraints and its qualified associations | a fault of the run time and a builtin that was refused mended, six faults of 1.6.104 to 1.6.108 that its driver gate found mended in their steps -- seventeen driver checks and two fixtures against clang 23 (reader 261, lowering 275) |
+| 1.6.113 | C++'s conversions of an initialization -- a new-expression's arguments, a global through a conversion function and from a cast to its own class, two user conversions refused, a value's conversion function --, a C global's list elided before its designator, a statement expression's value and a const or pure function's call thrown away | two faults of the run time and seven old refusals mended -- eleven driver checks and two fixtures against clang 23 (reader 262, lowering 276) |
 
 ## M5 — the C++ mode
 
@@ -32822,3 +32823,117 @@ CB22, CB25) --; one that changes nothing a program shows, a noted warning taken 
 warning is (CB11); one whose broken text is clang's own rule, a group inside a group at a statement's start, which
 1.6.114 takes (CB42); and the control missing nothing. Over the work tree after the port: the toolchain check strict
 GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.113 — C++'s conversions of an initialization: a new-expression's arguments, a global's, two user conversions refused, a value's conversion function; a C global's list elided before its designator; a statement expression's value and a const or pure function's call thrown away
+
+**1.6.113: at the user's word "Do all not done and Next", the records `A GLOBAL'S INITIALIZATION, WHAT 1.6.111 LEAVES`
+and `C++: A COPY-INITIALIZATION OF TWO USER CONVERSIONS BUILDS` of 1.6.112, and the items of `CLANG'S WARNINGS THAT THIS
+COMPILER DOES NOT SAY` that a statement expression's value, a const or pure function's call and a global's list elided
+before its designator name, probed against clang 23's rules, and what the probes found beside them: sixteen faults are
+mended -- two of them of the run time and seven refusals of programs that clang takes, and one of 1.6.112's order that
+the form of its broken copy CB6 found -- one record goes, and two lose their items. Its checks tell apart the broken
+copies of 1.6.112 that no check caught. cocolog's master is 3.78.22 (8e5c335) still. Committed at the user's word
+"Commit and push", before its chain ran: it claims nothing GREEN but its judge's checks, which passed over its tree. One
+chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits, and the next commit carries its
+numbers.**
+
+1. C++: A NEW-EXPRESSION'S ARGUMENTS ARE CONVERTED AS A LOCAL'S ARE (`cpp_new_ctor/6`, `cpp_new_at/5`,
+   `cpp_ref_args_of/3`; [expr.new]/24, [dcl.init]/17.6.2): `new B(t)` and `new (p) B(t)` of a class `t` whose `operator
+   int()` gives `B(int)` its argument build; each was `no conversion from 'T' to 'int'`.
+2. C++: ... AND COPIED (`cpp_copies/2`): a class taken by value, `new W(v)` over `W(V v)`, is the copy constructor's
+   copy of `v`, destroyed after the call, as clang++ makes it; it was the caller's bytes, the copy constructor and the
+   destructor never run, and a write to the parameter changed `v`. A fault of the run time.
+3. C++: A GLOBAL THROUGH ITS ARGUMENT'S CONVERSION FUNCTION (1, through the run time's construction,
+   `cpp_dynamic_init/6`): `B q(t);` at namespace scope builds as a local does; it was `no conversion from 'T' to 'int'`
+   at the next line -- an old refusal of a program that clang takes.
+4. C++: A GLOBAL FROM A CAST TO ITS OWN CLASS (`cpp_prvalue_of_class/3`, `cpp_prvalue_cast_class/4`;
+   [dcl.type.class.deduct], [dcl.init]/17.6.1): `B w = B(5);`, `B w = B<long>(6);` and `B w = B{9};` over `template
+   <class X> struct B` are constructed from the cast's own arguments; the cast was walked into a temporary that the
+   global copied, `no matching constructor for initialization of 'B<int>'` with no line -- an old refusal.
+5. C++: AN AUTO GLOBAL OF A CLASS (`cpp_dynamic_init/6`): `auto w = B(7);` constructs its class at the run time; the
+   construction took the type `auto`, `not lowered yet: auto` -- an old refusal.
+6. C++: A COPY-INITIALIZATION OF TWO USER CONVERSIONS (`cpp_copy_init_users/4`, `cpp_copy_init_misfit/2`,
+   `cpp_ctor_takes_class/2`; [over.best.ics]/4, [over.match.copy]): `Box<int> u = Tag{7};` over `Box(int)` and
+   `Tag::operator int()`, a plain class's, and `Plain u = t;` of an lvalue are `no viable conversion from 'Tag' to
+   'Box<int>'`, as clang++ refuses them; each built through both conversions.
+7. C++: ... A RETURN'S: `return Tag{3};` from a function whose result is a `Plain` is `no viable conversion from
+   returned value of type 'Tag' to function return type 'Plain'`; it built.
+8. C++: ... A GLOBAL'S: `Plain g = Tag{2};` at namespace scope is the same refusal at its line; it built.
+9. C++: A COPY-INITIALIZATION BY THE VALUE'S CONVERSION FUNCTION (`cpp_copy_init_conv/5`; [over.match.copy]/1.2): `Plain
+   v = Conv{};` and `Plain v = c;` over `Plain(int)` and `Conv::operator Plain()` take the conversion function, the
+   constructor of the int taking no `Conv`; the constructor was chosen and the lowering refused it, `no conversion from
+   'Conv' to 'int'` -- an old refusal.
+10. C++: ... A DIRECT-INITIALIZATION'S (`cpp_copy_init_conv/5` of `ctor([_])`; [dcl.init]/17.6.2): `Plain p(Conv{});`
+    and `new Plain(c)`, where no converting constructor takes the value at all, construct from the conversion's result;
+    each was the same refusal -- an old one.
+11. C++: ... A GLOBAL'S (`cpp_new_at/5`'s first clause): `Plain g = Conv{};` and `Plain g = gc;` at namespace scope;
+    each was `no conversion from 'Conv' to 'int'`, then, once 10 stood, the placed value was the raw `Conv`.
+12. C: A GLOBAL'S LIST ELIDED BEFORE ITS DESIGNATOR (`ir_gelide_pre/3` over `ccl_arr_elide/3` and `ccl_elide_members/4`;
+    C17 6.7.9/17, /20): the items before the first designator are braced first, so that the designator lands where the
+    cursor reached: `struct p g[2] = {1, 2, 3, 4, [0].a = 9};` is {{9, 2}, {3, 4}}, and `{1, 2, 3, 4, 5, [0].a = 9}`
+    {{1, 2}, {3, 4}} with the excess warning, as clang and a local have them; each scalar was taken for a whole element,
+    g {{9, 0}, {2, 3}}, a static local's too. A fault of the run time.
+13. C: ... A STRUCT'S: `struct q g3 = {1, 2, 3, .x.b = 7};` of `struct q { struct p x; int c; }` says no excess; it said
+    `excess elements in struct initializer`.
+14. C AND C++: A STATEMENT EXPRESSION'S VALUE THROWN AWAY (`ir_unused_res/2`, the driver's `dr_ir_warnings_/3`; clang's
+    Expr::isUnusedResultAWarning of a StmtExpr, DiagnoseUnusedExprResult): `({ g(); x; });` and `({ int z = 3; z; });`
+    are `expression result unused` at the last expression's line, a nested one's innermost, a comma's left operand too;
+    the driver says it where the file writes `({` at the statement's line, so that a macro's says none, as clang's. It
+    said none.
+15. C AND C++: A CALL OF A CONST OR PURE FUNCTION THROWN AWAY (`ccl_fattr_word/2`, `ir_call_fattr/2`,
+    `ir_builtin_fattr/2`): GCC's `const` and `pure` are kept, the qualifier `gattr(fattr(K))` of a function's result, so
+    that `fc(x);`, glibc's `strlen(s);` and `abs(x);`, a static member's call and clang's const builtins --
+    `__builtin_expect`, the absolute values, the bit counts, the floating classes, `inf` -- are `ignoring return value
+    of function declared with const attribute`, `pure` its own; the attributes were read and dropped, and each said
+    nothing.
+16. C AND C++: A STATEMENT'S OWN ROOTS IN AN EXPRESSION KEEP THEIR ORDER (`ir_ca_seal/2`, `ir_ca_seal_from/1`,
+    `'$ir_ca_nest'` of `ir_stmt/1`; clang checks each full expression when it is complete): `printf("%d %d\n", ({ char k
+    = 0; int r = k > 300; r; }), s == 70000);` says 300 first, as clang does, the inner declaration's warnings sealed
+    while the outer root holds the statement; the outer root turned them back with its own, 70000 first -- a fault of
+    1.6.112.
+
+FOUND BEFORE THE CHAIN. The records named 3, 4, 6, 12, 14 and 15; probes of clang 23 gave 1 and 2 beside 3, 5 beside 4,
+7 and 8 beside 6, 9 to 11 beside 6's candidates, and 13 beside 12; the forms that 1.6.112's broken copies asked gave 16.
+
+MENDED BEFORE THE CHAIN. Its flow gate's first run over the tree GREEN (1092 s, no finding that `test/flow.expect` does
+not hold). Its broken copies left four that no check told apart, the control aside: 1.6.114's checks tell them apart,
+and the forms of three found older faults that 1.6.114 mends -- a return through the value's own conversion function, a
+derived class's object beside a conversion function's int, and a statement expression's last expression at its own line.
+And 1.6.114's net of the fixtures with a conversion function found a fault of this step's item 9: its clause of
+`cpp_decl_pieces/6` named the converted arguments `Args0`, a name that the clause's body binds again as
+`cpp_fill_defaults/3`'s result, so that a local constructed through a constructor with a default argument, `J j1(3)`
+over `J(int, int = 10)`, failed in the desugaring (`castkept.cpp`, `convkept.cpp`); the name is `ArgsW` now, in this
+tree and in the next one.
+
+THE CHECKS. Eleven checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's: a
+new-expression's arguments, built and run (one); the globals, built and run (one); two user conversions, each refused
+(one); the value's conversion function, built and run (one); the globals' elided lists, built and run (one); a statement
+expression's value in C and in C++ (two); a const or pure function's call in C and in C++ (two); the order of the range
+warnings -- a condition's, a comparison's own before its operands', a statement expression's own declaration's before
+the expression's -- (one); and a const object in the fortify check -- its value converted to its type, an array that its
+literal fills with no NUL, an array of ints -- (one), which 1.6.112's copies asked. Two fixtures: `convinits.cpp` and
+`designelide.c`, each held to clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses a statement expression's value, a const
+or pure function's call and a global's elided list before its designator, and names what the probes found beside them
+and leave: in C++ `__builtin_expect(x, 1);` and the bit counts, which the desugaring folds to their values, the value's
+words; a const function's call through a pointer or as a comma's operand; and C's `-Winitializer-overrides`,
+`initializer overrides prior initialization of this subobject` with its note, which no list says. `A GLOBAL'S
+INITIALIZATION, WHAT 1.6.111 LEAVES` goes. `C++: TWO USER CONVERSIONS, WHAT 1.6.113 LEAVES`: a const reference bound
+through two conversions, `const Plain &r = t;`, and an argument for a class parameter, `h(Tag{6})`, each built where
+clang++ refuses it, and the candidates' notes, which the refusals of 6 to 8 do not say.
+
+THE VERSIONS. The module 1.6.113. The reader 262 (GCC's const and pure attributes, which a kept read holds); the
+lowering 276 (a new-expression's arguments, the copy-initializations, a global's cast and elided list, a statement
+expression's value, a const or pure function's call and a statement's own roots in an expression).
+
+THE NETS. Its nets had not run at the commit; the next commit carries them.
+
+THE BROKEN COPIES. 44 copies of the work copy, the control and 43 with one of the step's rules undone or broken, run
+against the step's eleven checks and its two fixtures: 39 caught; four that 1.6.114's checks tell apart -- a
+copy-initialization whose value has its own conversion function to the class (CD13) and one whose constructor takes a
+base of the value's class (CD14), whose forms found two older faults of the run time that 1.6.114 mends, a return
+through the value's own conversion function and a derived class's object beside a conversion function's int; a comma
+whose left operand is a statement expression (CD30), whose form found a statement expression's last expression at the
+line before it, which 1.6.114 mends; and clang's elementwise builtins as const (CD36) --; and the control missing
+nothing. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
