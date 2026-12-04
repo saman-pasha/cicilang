@@ -434,6 +434,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.115 | values thrown away that a macro's body writes and a macro's argument's note; sizeof's conditionals; _Generic's qualified association; C's initializers that override earlier ones, their side effects, a positional item after a deep designator, a GNU range with side effects; C++'s members and globals by a conversion function, __builtin_expect thrown away, a conditional bound to a reference; a string plus an integer in a macro | four faults of the run time and two old refusals mended -- fifteen driver checks and one fixture against clang 23 (reader 263, lowering 278) |
 | 1.6.116 | a label that a later reached goto names; a passed argument's warning at its line; a const or pure call as a comma's operand, its words at once; a const reference's converted temporary; two comparisons on one line; a global record's items converted; a character array's own list; designated items in their places' order | one fault of the run time mended -- seven driver checks and one fixture against clang 23 (reader 263, lowering 279) |
 | 1.6.117 | designated items at a place that holds another's; a character array's lists that brace elision makes, at every level, the program's own lists among them; the overrides of the items that elision places; a macro's in a macro's notes; C's argument's line with no parameter's note; a string plus an integer through two macros; the checks of 1.6.115's copies CG15 and CG23 | one fault of the run time mended -- nine driver checks and one fixture against clang 23 (reader 263, lowering 280) |
+| 1.6.118 | the record of Not done cut to the work that is not done: 18 finished items and 52 finished parts removed, the owner's decisions of 0.190 and the audit's finished items among them, and 1.6.117's wrong record of `elidenest` | no code changed -- the toolchain check strict (reader 263, lowering 280) |
 
 ## M5 — the C++ mode
 
@@ -33346,3 +33347,28 @@ flow gate over the step's tree: GREEN, 0 findings beyond `test/flow.expect`'s (5
 Its run before edit 9 was GREEN as well (1011 s); its first run after it, beside the chain's ccllib gate, was RED, 4
 charts killed by the pool's memory cap, which sums every cocolog run on the box (`TIMEOUT`, `Killed`), and it ran again
 alone. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.118 — the record of Not done holds the work that is not done, and no finished work
+
+**1.6.118: at the user's word "You shouldn't keep finished worked as not done tasks", the topic `Not done` of `RULES.md` is cut
+to the work that is not done; no code changes. cocolog's master is 3.78.22 (8e5c335) still. No chain ran: the step changes the
+docs and the module's version alone.**
+
+1. THE FINISHED ITEMS REMOVED: the owner's four decisions of 0.190, done from 0.191 to 0.221, with their heading; the audit's items
+   1 to 8, each done from 0.205 to 0.221; seven records of libc++'s facilities, each of whose forms runs or is in no libc++ tree; a
+   statement's faults of 1.6.76, done at 1.6.79 and 1.6.90; the probes of 1.6.75 to 1.6.90, of which nothing stays; and the compile
+   gate's failure of 1.6.117, `elidenest`, which 1.6.117 found and mended (its item 11). 1.6.117 wrote that failure down as not
+   examined, in `RULES.md` and in its entry's chain: its fill compared the fixture's name with the gate's whole line, `elidenest
+   output differs`, and found no match.
+2. THE FINISHED PARTS REMOVED: in 51 records and one paragraph, each clause that told what a step did -- `(1.6.105 did ...; 1.6.106
+   ...)`, `done at`, `since`, `which 0.182 mended`, the findings of no defect --, and in A UNIQUE_PTR `shared_ptr`, `weak_ptr` and
+   `make_shared` as phase 1b's next, which `memory.pl` has since 1.1.3 and 1.1.5. Each clause of open work stays as it was written,
+   and so does a clause that dates an open fault or that the open text needs to read; `std::hash` of a string, a variant and a
+   `unique_ptr` and a string's stream operator stay, since `hash` takes the scalar types alone and no stream writes a string.
+3. THE COUNT: 129 items and two paragraphs before, 111 items and one paragraph after; the topic went from 1154 lines to 806.
+
+THE CHECKS. Every line of the new topic outside a cut item stands in the old one, in its order; no line is wider than 120
+columns; three cut records were read against their old texts, each losing its finished clause alone. Over the work tree: the
+toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+THE VERSIONS. The module 1.6.118. The reader 263 and the lowering 280 still.
