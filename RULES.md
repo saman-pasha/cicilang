@@ -2702,8 +2702,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parser's table; it is decayed and its top-level qualifiers go (DR 481). `ccl_type_canon/2` matches it (typedefs
   resolved, `unsigned` = `unsigned int`, inner qualifiers kept, but the layout's: GCC's `packed` and `aligned`, a
   typedef's `aligned` and a place's alignment say where an object lies, not what it is, `ccl_layout_free/2`, 0.203),
-  else `default` is taken. An expression that cannot be typed stays `generic/2`, which the lowering refuses. It is a
-  primary, so `_Generic(...)(x)` calls the pick (<stdbit.h>). Reader `k90`. (0.93)
+  else `default` is taken; in C an enum is compatible with its integer type (C17 6.7.2.2/4; `ccl_generic_under/3`,
+  1.6.111), so that `_Generic(e, unsigned: 1, int: 2, default: 3)` of `enum E { A, B }` takes the `unsigned`, a pointer
+  to it a pointer to the integer type's association, and two enums none another -- it took `default`. An expression that
+  cannot be typed stays `generic/2`, which the lowering refuses. It is a primary, so `_Generic(...)(x)` calls the pick
+  (<stdbit.h>). Reader `k90`; fixture `genericenum.c`. (0.93, 1.6.111)
 - C++: C'S WORDS AS CLANG++ READS THEM (1.6.97; reader 250): `_Generic`, clang++'s extension, is read before the clause
   of a qualified name, which took the word -- `return _Generic(1, int: 0, default: 3);` was `syntax error: could not
   read this item`; C's `_Bool` is no word of C++'s, `unknown type name '_Bool'` in the program's own text, where it was
@@ -3058,9 +3061,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   types ([conv.prom]/8; `ccl_promote`); `char16_t` and `char8_t` promote to `int` by rank. Fixture:
   `test/cpp/run/charpromote.cpp`. Why: libc++'s `common_reference` of `const char32_t &` and `const unsigned &` came out
   `const const char32_t`, and `ranges::less` over the grapheme table had no candidate. (0.112)
-- An ENUM ranks and promotes as its underlying type, the written base or `int` ([conv.prom]/3-4, C23 6.3.1.1; `ccl_int_rank`,
-  `ccl_promote` over `ccl_enum_underlying/2`): `e + 1` and `~e` are that type's arithmetic. Fixture: `promotion.cpp`. Why: an
-  enum stayed itself through the conversions, so a promotion could not be told from a conversion (below). (0.127)
+- An ENUM ranks and promotes as its underlying type, the written base or `int` ([conv.prom]/3-4, C23 6.3.1.1;
+  `ccl_int_rank`, `ccl_promote` over `ccl_enum_underlying/2`): `e + 1` and `~e` are that type's arithmetic. Fixture:
+  `promotion.cpp`. Why: an enum stayed itself through the conversions, so a promotion could not be told from a
+  conversion (below). C++'s of no fixed type and no negative value whose bits fill not its unsigned long promotes to the
+  long ([conv.prom]/3, clang's BestPromotionType; `ccl_enum_cpp_promoted/2`, 1.6.111) -- `x > -1` of `enum X { X0, X1 =
+  0x100000000 }` is true --, and C++'s enumerator of an enum that promotes to no int is its enum's value in code, not a
+  literal's ([dcl.enum]/5; `ir_enumerator_typed/2`, 1.6.111): `V1 > m1` of `enum V { V0 = 5, V1 = 0xFFFFFFFF }` compares
+  in the unsigned int; each compared as a long. Fixture `enumdeduce.cpp`. (0.127, 1.6.111)
 - `_Decimal32`, `_Decimal64` and `_Decimal128` are type words of the grammar's table, as `__int128` is
   (`ccl_gnu_word/2`; the lexers' keyword tables are the language's, and C23's new keywords arrive as identifiers), at
   every level as gcc reads them; they were read as typedef names (0.129).
@@ -8388,6 +8396,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   &&, _Pattern &&) -> split_view<views::all_t<_Range>, views::all_t<_Pattern>>` with `_Pattern = char` names
   `views::all_t<char>`, which has no type, and the guide over `range_value_t<_Range>` is the one `views::split(s, ' ')`
   takes. Where no guide's result resolves, the first that deduces is taken, as before.
+- A DEDUCTION GUIDE THAT IS NO TEMPLATE IS A CANDIDATE, AND AN EXACT ONE WINS ([over.match.class.deduct],
+  [over.match.best]/2.4; 1.6.111; the library's `cpp_register_/1`, `cpp_ctad_exact/2`): `Box(Tag) -> Box<int>;` is
+  registered as a guide of no template parameter, and where its parameters take the arguments exactly, a braced
+  temporary by its class's name among them, it goes before the template guides -- `Box q(Tag{9, 1})` is a `Box<int>`, as
+  clang chooses; it was no candidate, and `q` a `Box<Tag>`. A GLOBAL'S CLASS TEMPLATE ARGUMENTS ARE DEDUCED as a local's
+  ([dcl.type.class.deduct]; `cpp_item/2` of a declaration): `Box w{5};`, `Box w(5);` and `Box w = 5;` at namespace scope
+  were `variable has incomplete type 'Box'`. Fixture `enumdeduce.cpp`. (1.6.111)
 - THE DEDUCED SPECIALIZATION SATISFIES ITS TEMPLATE'S CONSTRAINTS ([temp.names]/8; 0.132; `cpp_ctad_satisfied/2` after
   every road of `cpp_ctad_args/3`), else the deduction refuses `constraint_not_satisfied`: a requirement that makes it is
   unmet, any other use an error. `owning_view{c}` of a char deduced `owning_view<char>` against `template <range _Rp>
@@ -16537,15 +16552,16 @@ in the first topic (The ccllib gate).
 - ... SHIFTS, OVERFLOW, DIVISION, CONVERSIONS AND BOUNDS (1.6.105; `ir_arith_warn/5`, `ir_neg_warn/2`,
   `ir_const_conv/4`, `ir_index_warn/2`): a shift count past the width or negative, a negative left operand, a signed
   result wider than its type (`signed shift result (0x100000000) requires 34 bits to represent, but 'int' only has 32
-  bits [-Wshift-overflow]`), a constant's overflow in clang 23's groups of three digits, a negation's too, a division
-  and a remainder by zero -- each over the operands' types resolved, a typedef's cast among them, in a compound
-  assignment and in a global's and a static local's initializer (`ir_ginit_warns/1`); a constant that its target does
-  not hold, `implicit conversion from 'int' to 'unsigned char' changes value from 300 to 44 [-Wconstant-conversion]`, at
-  each site, the target named with no qualifier and by its typedef, `'u8' (aka 'unsigned char')`, whose aka the driver
-  closes (`dr_aka_close/2`); a constant index past the bound or before it, `array index 3 is past the end of the array
-  (that has type 'int[2]') [-Warray-bounds]`, with clang's note `array 'a' declared here` at the line where the
-  declaration of the array begins (`'$ir_ldecl'`, `'$ir_gdecl'`), a row's too, and none for the address one past the end
-  nor for a struct's trailing array. (1.6.105)
+  bits [-Wshift-overflow]`), a constant's overflow in clang 23's groups of three digits, a 64-bit one by the evaluator's
+  wide arithmetic, past 2^60 a `big(Digits)`, where the host's `is/2` stopped with `int_overflow` and no word was said
+  (`ir_wrap_wide/3`, 1.6.111), a negation's too, a division and a remainder by zero -- each over the operands' types
+  resolved, a typedef's cast among them, in a compound assignment and in a global's and a static local's initializer
+  (`ir_ginit_warns/1`); a constant that its target does not hold, `implicit conversion from 'int' to 'unsigned char'
+  changes value from 300 to 44 [-Wconstant-conversion]`, at each site, the target named with no qualifier and by its
+  typedef, `'u8' (aka 'unsigned char')`, whose aka the driver closes (`dr_aka_close/2`); a constant index past the bound
+  or before it, `array index 3 is past the end of the array (that has type 'int[2]') [-Warray-bounds]`, with clang's
+  note `array 'a' declared here` at the line where the declaration of the array begins (`'$ir_ldecl'`, `'$ir_gdecl'`), a
+  row's too, and none for the address one past the end nor for a struct's trailing array. (1.6.105, 1.6.111)
 - ... A BODY'S END AND A VALUE THROWN AWAY (1.6.105; the check's `ck_return_type_warn/3` and `ck_return_type_inferred/4`
   into `'$ck_return_warns'`, `ir_unused_warn/1`, `ir_comma_warn/1`, `ir_cmp_note/3`): a non-void function whose end a
   path reaches is `non-void function does not return a value [-Wreturn-type]`, `... in all control paths` where a path
@@ -16610,9 +16626,13 @@ in the first topic (The ccllib gate).
   object's `address of 'w'`, a weak function's or object's none, which may be null, as clang's
   DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); a constant out of the other operand's type's range, in
   the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
-  [-Wtautological-constant-out-of-range-compare]`, held to the body's end; and a constant right operand of `&&` or `||`
-  over an integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's
-  notes -- C's where it is neither 0 nor 1, C++'s for any that is no bool and no enumerator. (1.6.107)
+  [-Wtautological-constant-out-of-range-compare]`, held to the body's end -- none where a signed operand meets an
+  unsigned comparison, whose type holds each of its values, as clang's PromotedRange has it (`i < 4294967295u` was
+  said), an enumerator constant by its name and its value, `constant 'E1' (300)`, and C++'s enum of no fixed type by its
+  values' bits ([dcl.enum]/8, clang's IntRange of an enum), `y > 5` of `enum Y { Y0, Y1, Y2 }`, the enum by its name,
+  `'Y'` (1.6.111, `ir_range_const_text/3`, `ir_enum_bits/3`); and a constant right operand of `&&` or `||` over an
+  integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's notes --
+  C's where it is neither 0 nor 1, C++'s for any that is no bool and no enumerator. (1.6.107, 1.6.111)
 - ... CASTS, STRINGS, FLOATING CONSTANTS AND SIZEOF (1.6.107; `ir_cast_warn/3`, `ir_str_plus_warn/2`,
   `ir_lit_mag_float/1`, `ir_lit_mag_double/1`, `ir_ldbl_mag_warn/1`, `ir_sizeof_param_warn/1`): an integer narrower than
   a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer type
@@ -16621,12 +16641,13 @@ in the first topic (The ccllib gate).
   pointer, `[-Wpointer-to-enum-cast]` to an enumeration; a string literal plus any integer, a constant in the literal's
   bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a string does
   not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
-  `ir_trap_string/2`); a floating constant that rounds to an infinity or a nonzero one that rounds to zero in its type
-  `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38 [-Wliteral-range]`, a
-  float's by its value, a double's past its largest, a long double's by its text and the target's format (a double that
-  rounds to zero the reader holds as 0.0); and sizeof of a parameter declared as an array `sizeof on array function
-  parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared
-  here`. (1.6.107, 1.6.109, 1.6.110)
+  `ir_trap_string/2`), a wide, a UTF-16, a UTF-32 and a UTF-8 literal's and in a global's initializer too (1.6.111,
+  `ir_str_lit/2`, `ir_ginit_term_warn/1`); a floating constant that rounds to an infinity or a nonzero one that rounds
+  to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
+  [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text and the target's
+  format (a double that rounds to zero the reader holds as 0.0); and sizeof of a parameter declared as an array `sizeof
+  on array function parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's
+  note `declared here`. (1.6.107, 1.6.109, 1.6.110, 1.6.111)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
   while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
@@ -16685,11 +16706,32 @@ in the first topic (The ccllib gate).
   and says the warning at its argument's line or at the line of the format's piece that holds the offset; a call that
   the tokens do not show, a macro's, says nothing. Each built with no word. `test/c/run/formatkept.c`,
   `test/cpp/run/formatkeptcpp.cpp`; the driver gate's checks of 1.6.109 and 1.6.110. (1.6.109, 1.6.110)
+- A FORMAT NAMED BY A CONST OBJECT, A CONST PARAMETER AND A C++ MEMBER'S FORMAT ATTRIBUTE (1.6.111; clang's
+  `checkFormatStringExpr` of a DeclRefExpr and `getFormatStringInfo`; `ir_fmt_const_str/3`, `ir_fmt_strs_local/2`,
+  `ir_fmt_defined/2`, `ir_fmt_member/6`, the reader's `ccl_gattr_take_own/2` and `ccl_fmt_named/4`, the driver's
+  `dr_fmt_shift/3`): an array of const characters, or a const pointer to them, whose initializer is a literal -- `static
+  const char fmt[] = "%d\n"; printf(fmt, "x");` -- is checked as that literal, each warning at the call's argument and
+  with clang's note `format string is defined here` at the declaration's line, none of a data argument not used; a local
+  by its slot, so that a block's object of the name hides the outer one in its block alone. A plain pointer, a parameter
+  -- a `char *const` one among them, which the check took for a const object -- and one of no literal are no literal,
+  `format string is not a string literal (potentially insecure)` where no data argument follows. A C++ member function
+  keeps its GCC attributes, before its declarator and after its qualifiers, and its format's name as written
+  (`gattr(src(log, member))`): its object stands first among the desugared arguments, which the call's tokens show not
+  (`c(shift(log, 1), K)`), and a static one's attribute counts no object where the desugaring passes a null one, so its
+  places are one further. They were read and dropped, and no warning was said. The driver gate's checks of 1.6.111.
+  (1.6.111)
 - A COMPARISON OF TWO ENUMERATION TYPES (1.6.109; clang's -Wenum-compare; `ir_enum_cmp_warn/3`, `ir_enum_side/3`): an
   operand of one enumeration -- a name, a member, a cast, an enumerator of a named enum -- compared with one of another
   is `comparison of different enumeration types ('enum A' and 'enum B') [-Wenum-compare]`, each by its type as written,
-  `'TA' (aka 'enum A')`, an enumerator by its enum, `'A'` in C++; a cast to an integer none. It compared with no word.
-  The driver gate's checks of 1.6.109. (1.6.109)
+  `'TA' (aka 'enum A')`, an enumerator by its enum, `'A'` in C++, and one of an unnamed enum that a typedef names by the
+  typedef, `'AT'` (1.6.111; C's `'$ta'(Name)-Typedef` beside its value, `ccl_typedef_enum/2`); a cast to an integer
+  none. It compared with no word. The driver gate's checks of 1.6.109 and 1.6.111. (1.6.109, 1.6.111)
+- C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES IS OF THAT NAME (1.6.111; [dcl.enum]/5, [dcl.typedef]/9;
+  `ccl_typedef_enum/2`, `ccl_collect_typedef_enum/3`, `ccl_enumerator_type/3`): each enumerator of `typedef enum { A0,
+  A1 } AT;` is an `AT`, its enum's name beside it (`'$t'(A0)-'AT'`) in the read's table and in the passes' rebuild, the
+  first typedef's; it was an int, so that `f(A0)` over `int f(AT)` was `no matching function for call to 'f'` and `a ==
+  A1` of `AT a` compared two enumerations. An enum with no typedef keeps its enumerators ints. Fixture `enumdeduce.cpp`.
+  (1.6.111)
 - CLANG'S FORTIFY WARNINGS (1.6.110; clang's `checkFortifiedBuiltinMemoryFunction`; `ir_fort_kind/3`, `ir_fort_check/4`,
   `ir_fort_dest/2`, `ir_fort_size/3`, `ir_fort_strlen/2`, the driver's `dr_fmt_where/4`, `dr_fmt_words/3`): a call of
   memcpy, memmove, mempcpy, memset or bzero whose constant size passes its destination's size is `'memcpy' will always
@@ -20369,45 +20411,49 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.110 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.111 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a size, a source string and a format that clang folds where this compiler finds no constant -- in C a
   const object's value and a const array's literal, in C++ a constexpr local's --, a lambda's captured array, reached
   through its closure here, and the `_chk` builtins, unknown here (`use of unknown builtin '__builtin___memcpy_chk'`);
   printf's literal format in a `static_assert`'s operand, which clang 23 takes for no literal (`format string is not a
-  string literal`); a `char *const` parameter as a format, which the check takes for a const object; `_Generic` over an
-  enum, which no integer type's association takes here, and C++'s promotion of an enum of no fixed type by the range of
-  its values ([conv.prom]/3), which a comparison of its enumerator with -1 and the minus of its object take not (`V1 >
-  -1` of `enum V { V0 = 5, V1 = 0xFFFFFFFF }` true); a format named by a const object, which clang reads with its note
-  `format string is defined here`; a format call in a macro, which the file's tokens do not show; a C++ member
-  function's format attribute; a literal from a macro's argument plus a constant in the macro's body, of which clang
-  says no `-Wstring-plus-int`; an enumerator of an unnamed enum compared with another enumeration, which clang names by
-  the enum's typedef; a double constant that rounds to zero, which the reader holds as 0.0; a 64-bit constant's
-  overflow, the host's integers being inexact past 2^52; a comparison in parentheses, `(x == 1);`, which takes the
-  comparison's words where clang says `expression result unused`, and `x && (g(), 1);`, of which clang says it; clang's
-  note `expanded from macro`, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no
-  known conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
-  argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's
-  initializer and a literal's conversion in C++20's parenthesized aggregate and in a const reference's temporary none,
-  and a default member initializer's warning once where clang says it twice in a class whose constructor is implicit and
-  twice more in each instance of a template, with its notes, and a format's or a size's warning in a template's
-  instance, said with the function's own and without the note `in instantiation of function template specialization ...
-  requested here`, where clang says it after the unit's; a label that only a later goto names, taken for no path's
-  though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the warnings that
-  clang says after an error, the build ending at its first. The warnings that the file's tokens confirm (1.6.107 to
-  1.6.109) count the candidates of a statement, so that a candidate in parentheses before one with none in the same
-  statement takes its place, and a loop after another statement on its line is no loop of the block's to them; an
-  argument's other warnings, a pointer's conversion among them, stand at the statement's line where clang says them at
-  the argument's. A global's list whose items are elided into its elements' braces, with a designator after its excess
-  item, places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1;
-  `ir_gexcess_cut/3` counts no elided list). The safe part refuses `return &x;` of a local before clang's
-  `-Wreturn-stack-address` could be said. (1.6.105 did the pointers' qualifiers, a pointer compared with an integer, the
-  shifts, a constant's overflow and conversion, the bounds, a body's end, a constant division by zero and the values
-  thrown away; 1.6.106 C++'s warnings, the literals' conversions, the bit-fields' truncation and C's notes of a
-  parameter and of a member's array; 1.6.107 the comparisons that their operands fix, the constant logical operands, the
-  casts, the strings, the floating constants' magnitude, sizeof of an array parameter, an assignment as a condition and
-  an if's and a switch's empty body; 1.6.108 a loop's empty body, a bitwise operator with a comparison operand and a
-  shift with an additive one; 1.6.109 `-Wformat` and `-Wenum-compare`; 1.6.110 `-Wfortify-source`, `-Wformat-overflow`,
-  `-Wformat-truncation` and Microsoft's length modifiers.)
+  string literal`); a format call in a macro, which the file's tokens do not show; a literal from a macro's argument
+  plus a constant in the macro's body, of which clang says no `-Wstring-plus-int`; a double constant that rounds to
+  zero, which the reader holds as 0.0; a comparison in parentheses, `(x == 1);`, which takes the comparison's words
+  where clang says `expression result unused`, and `x && (g(), 1);`, of which clang says it; clang's note `expanded from
+  macro`, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion
+  from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no argument's
+  conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a
+  literal's conversion in C++20's parenthesized aggregate and in a const reference's temporary none, and a default
+  member initializer's warning once where clang says it twice in a class whose constructor is implicit and twice more in
+  each instance of a template, with its notes, and a format's or a size's warning in a template's instance, said with
+  the function's own and without the note `in instantiation of function template specialization ... requested here`,
+  where clang says it after the unit's; a label that only a later goto names, taken for no path's though a reached path
+  may jump there; clang's column, its count line `N warnings generated.`, and the warnings that clang says after an
+  error, the build ending at its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the
+  candidates of a statement, so that a candidate in parentheses before one with none in the same statement takes its
+  place, and a loop after another statement on its line is no loop of the block's to them; an argument's other warnings,
+  a pointer's conversion among them, stand at the statement's line where clang says them at the argument's. A global's
+  list whose items are elided into its elements' braces, with a designator after its excess item, places the designator
+  (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no elided list).
+  The warnings of a comparison's range that one expression holds are said from its left to its right, where clang says
+  them from the right to the left, its AnalyzeImplicitConversions' work list (`printf("%d %d", c > 300, c < 256)`); a
+  namespace's enumerator constant, which the desugaring folds to its value, is said by its value alone. The safe part
+  refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said. (1.6.105 did the pointers'
+  qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and conversion, the bounds, a body's
+  end, a constant division by zero and the values thrown away; 1.6.106 C++'s warnings, the literals' conversions, the
+  bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107 the comparisons that their
+  operands fix, the constant logical operands, the casts, the strings, the floating constants' magnitude, sizeof of an
+  array parameter, an assignment as a condition and an if's and a switch's empty body; 1.6.108 a loop's empty body, a
+  bitwise operator with a comparison operand and a shift with an additive one; 1.6.109 `-Wformat` and `-Wenum-compare`;
+  1.6.110 `-Wfortify-source`, `-Wformat-overflow`, `-Wformat-truncation` and Microsoft's length modifiers; 1.6.111
+  `_Generic` over an enum, C++'s promotion of an enum, a format named by a const object, a const parameter as a format,
+  a C++ member's format attribute, an unnamed enum's enumerator in `-Wenum-compare`, the range's words and a 64-bit
+  constant's overflow.)
+- A GLOBAL'S INITIALIZATION, WHAT 1.6.111 LEAVES (found at 1.6.111; the C++ topic of the initialization of globals): a
+  global of a class whose constructor's argument needs a conversion function, `B q(t);` over `struct T { operator int()
+  const; }`, is `no conversion from 'T' to 'int'` at the next line, where a local of the form builds; a global of a
+  class template whose initializer deduces the template's arguments too, `B w = B(5);`, is `no matching constructor for
+  initialization of 'B<int>'` with no line, where `B w(5);`, `B w{5};` and `B w = 5;` build. (1.6.111)
 - A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a named class defined in an
   anonymous union's member, `union { struct S { int a, b; } s; long l; };`, builds, as it did before 1.6.108, where
   clang++ refuses (`types cannot be declared in an anonymous union`); a local class in a member function's body is not

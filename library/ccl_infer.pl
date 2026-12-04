@@ -825,8 +825,13 @@ ccl_count(_, [], 0).
 ccl_count(X, [Y|T], N) :- ccl_count(X, T, N0), ( X == Y -> N is N0 + 1 ; N = N0 ).
 ccl_promote(T, P) :- ( ccl_resolve_type(T, base(_, S)), memberchk(char32_t, S) -> P = base([], [unsigned, int])   % C++'s char32_t and wchar_t PROMOTE TO THEIR UNDERLYING TYPES ([conv.prom]/8; 0.112): `false ? c32 : u' is an unsigned int, which libc++'s common_reference of `const char32_t &' and `const unsigned &' asks (ranges::less over the grapheme table)
                      ; ccl_resolve_type(T, base(_, S)), memberchk(wchar_t, S) -> P = base([], [int])
-                     ; ccl_resolve_type(T, base(_, [E])), compound(E), ccl_enum_spec_members(E, Ms) -> ccl_enum_underlying(Ms, U), ccl_promote(U, P)   % AN ENUM PROMOTES TO ITS UNDERLYING TYPE, promoted ([conv.prom]/3-4, C23 6.3.1.1; 0.127): it stayed itself, so `c + 1' of a Color was a Color
+                     ; ccl_resolve_type(T, base(_, [E])), compound(E), ccl_enum_spec_members(E, Ms) -> ( ccl_enum_cpp_promoted(Ms, P0) -> P = P0 ; ccl_enum_underlying(Ms, U), ccl_promote(U, P) )   % C++'s of an unsigned long whose bits fill it not a long (1.6.111); AN ENUM PROMOTES TO ITS UNDERLYING TYPE, promoted ([conv.prom]/3-4, C23 6.3.1.1; 0.127): it stayed itself, so `c + 1' of a Color was a Color
                      ; \+ ccl_is_bitint(T), ccl_int_rank(T, R, _), R < 3 -> P = base([], [int]) ; P = T ).   % a _BitInt is never promoted (C23 6.3.1.1/2)
+%% C++: AN ENUM OF NO FIXED TYPE PROMOTES BY ITS VALUES' BITS (1.6.111; [conv.prom]/3, clang's ActOnEnumBody): with no negative
+%% value and a bit to spare in its unsigned long, the long -- `enum X { X0, X1 = 0x100000000 }', and `x > -1' is true, as clang
+%% has it, where it promoted to the unsigned long and was false
+ccl_enum_cpp_promoted(Ms, base([], [long])) :- ccl_lang(cpp), is_list(Ms), \+ memberchk(enum_base(_), Ms), \+ ccl_enum_negative(Ms), ccl_enum_wide(Ms),
+    ccl_enum_best(Ms, base(_, [unsigned, long])), forall(( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), integer(X)), !.
 ccl_enum_spec_members(enum(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
 ccl_enum_spec_members(enum_class(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
 ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
@@ -1302,7 +1307,7 @@ ccl_class_operand(T) :- T \== unknown, ccl_resolve_type(T, base(_, [S])), compou
 ccl_unsettled_type(T) :- T \== unknown, ccl_resolve_type(T, base(_, [typedef(X)])), compound(X), !.
 %% an enumerator's type: its enum in C++ where the table names a named enum still in the tag table, else an int
 %% (C's, and an unnamed enum's)
-ccl_enumerator_type(N, L, T) :- ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms \== none, !, T = base([], [typedef(Tag)]).
+ccl_enumerator_type(N, L, T) :- ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ( ccl_tag(Tag, Ms), Ms \== none -> true ; ccl_typedef_of(Tag, _) ), !, T = base([], [typedef(Tag)]).
 ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ), !, T = base([], [enum(Tag, Ms)]).   % C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
 ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), \+ memberchk(enum_base(_), Ms), ccl_enum_past_int(Ms), ccl_enum_best(Ms, U), !, T = U.   % C: an enum one of whose values an int holds not types every enumerator by the enum (C23 6.7.2.2, clang in C17 too; 1.6.110)
 ccl_enumerator_type(N, L, T) :- memberchk(N-V, L), ccl_wide_enum_value(V), !, ( \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), ccl_enum_best(Ms, U) -> T = U ; V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % C's of its enum's type that holds every value (1.6.109)   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it

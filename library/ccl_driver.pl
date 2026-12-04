@@ -1812,6 +1812,7 @@ dr_warn_note(empty_body(_, _), F, L) :- !, dr_note_line(F, L, ['put the semicolo
 dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']),
     dr_note_line(F, L, ['place parentheses around the ', Op, ' expression to evaluate it first']).
 dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']).
+dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL), write(': note: format string is defined here'), nl, dr_warn_note(fmt(C, Wh, X), F, L).   % 1.6.111
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, write(F), write(':'), write(L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, write(F), write(':'), write(L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
 dr_warn_note(_, _, _).
@@ -1847,6 +1848,7 @@ dr_token_line(assign_cond(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_
 dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_empty_kw(Ts, F, K, L, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(fmt(c(shift(N, D), K), Where0, X), F, L, L1) :- !, dr_fmt_shift(Where0, D, Where), dr_token_line(fmt(c(N, K), Where, X), F, L, L1).   % a C++ member's call, its object first among the desugared arguments (1.6.111)
 dr_token_line(fmt(c(N, K), Where, _), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
     findall(LN-As, dr_call_in(Run, N, LN, As), Calls), nth1(K, Calls, LC-Args), dr_fmt_where(Where, LC, Args, L1).   % a format's warning (1.6.109), a size's (1.6.110)
 %% ... A FORMAT'S WARNING (1.6.109, ir_fmt_call/2): the K-th call of the function among the file's tokens from the statement's
@@ -1861,6 +1863,11 @@ dr_call_args([T|Ts], D, Cur, Acc, As) :-
 dr_fmt_where(arg(I), _, As, L) :- nth1(I, As, [tok(_, _, L)|_]).
 dr_fmt_where(at(FI, Off), _, As, L) :- nth1(FI, As, FTs), FTs = [tok(_, _, L0)|_], ( dr_fmt_piece(FTs, Off, L1) -> L = L1 ; L = L0 ).
 dr_fmt_where(call, LC, _, LC).
+dr_fmt_where(def(Wh, _), LC, As, L) :- dr_fmt_where(Wh, LC, As, L).
+dr_fmt_shift(arg(I0), D, arg(I)) :- !, I is I0 - D.
+dr_fmt_shift(at(F0, Off), D, at(F, Off)) :- !, F is F0 - D.
+dr_fmt_shift(def(W0, DL), D, def(W, DL)) :- !, dr_fmt_shift(W0, D, W).
+dr_fmt_shift(W, _, W).   % a const object's format: at the call's argument (1.6.111)
 dr_fmt_piece([tok(str, Cs, Lx)|Ts], Off, L) :- !, length(Cs, N), ( Off < N -> L = Lx ; Off1 is Off - N, dr_fmt_piece(Ts, Off1, L) ).
 dr_fmt_piece([_|Ts], Off, L) :- dr_fmt_piece(Ts, Off, L).
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; dr_file_tokens(F, Ts), nb_setval('$dr_tok_file', F-Ts) ).

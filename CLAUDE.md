@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.110 the versions are: the module 1.6.110 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 259 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 273 (`ccl_lowering_version/1`,
+At 1.6.111 the versions are: the module 1.6.111 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 260 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 274 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -713,7 +713,7 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             wideenums.c, C enumerations whose values an int or an unsigned int holds not, and
                             formatkept.c, calls of printf and scanf that clang takes with no word (1.6.109); fortkept.c,
                             the C library's copies, fills, formats and reads that clang takes with no fortify word
-                            (1.6.110)
+                            (1.6.110); genericenum.c, _Generic over an enum by its integer type (1.6.111)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1140,7 +1140,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             declarations as conditions and empty bodies in C++ (1.6.107); membernested.cpp, classes
                             defined in a member's declaration, and arraybind.cpp, structured bindings of an array and
                             over its range-based for (1.6.108); wideenumscpp.cpp and formatkeptcpp.cpp, the same in C++
-                            (1.6.109); fortkeptcpp.cpp, the same in C++ (1.6.110)
+                            (1.6.109); fortkeptcpp.cpp, the same in C++ (1.6.110); enumdeduce.cpp, C++'s enums by their
+                            values' bits, an unnamed enum's typedef, a deduction guide that is no template and a
+                            global's deduction (1.6.111)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

@@ -315,6 +315,7 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ;   cpp_template_name(Item, N) -> cpp_template_put(N, TPs, Item)
     ;   true ),
     cpp_register_(Is).
+cpp_register_([deduction_guide(L, N, Ps, RT)|Is]) :- atom(N), !, cpp_template_name(deduction_guide(L, N, Ps, RT), G), cpp_template_put(G, [], deduction_guide(L, N, Ps, RT)), cpp_register_(Is).   % A GUIDE THAT IS NO TEMPLATE (1.6.111, cpp_ctad_args_/3)
 cpp_register_([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % C++20: an abbreviated function template, a template of invented parameters
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
 cpp_register_([include(_, _, file(P, preprocessed, unit(Js)))|Is]) :- !, ( cpp_read_now_summarized(P, F) -> cpp_load_ast(F) ; cpp_index_header(Js) ), cpp_register_(Is).   % a library header, flattened: indexed by name, each item registered when a name is first asked for -- from the AST its read wrote, where there is one (0.218, below)

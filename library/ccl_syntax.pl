@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(259).   % 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
+ccl_reader_version(260).   % 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
 %% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
@@ -1009,7 +1009,7 @@ ccl_collect_item(include(_, _, file(_, _, U)), D0, D, T0, T, G0, G, E0, E) :- !,
 ccl_collect_item(include(_, _, _), D, D, T, T, G, G, E, E) :- !.
 ccl_collect_item(declaration(_, _, Base, Vs), D0, D, T, T, G0, G, E0, E) :- !,
     ccl_collect_type(Base, G0, G1, E0, E1), ccl_collect_vars(Vs, D0, D, G1, G, E1, E).
-ccl_collect_item(typedef(_, Vs), D, D, T0, T, G0, G, E0, E) :- !, ccl_collect_typedefs(Vs, T0, T, G0, G, E0, E).
+ccl_collect_item(typedef(_, Vs), D, D, T0, T, G0, G, E0, E) :- !, ccl_collect_typedefs(Vs, T0, T, G0, G, E0, E1), ccl_collect_typedef_enum(Vs, E1, E).
 ccl_collect_item(declare(_, Base), D, D, T, T, G0, G, E0, E) :- !, ccl_collect_type(Base, G0, G, E0, E).
 ccl_collect_item(function(_, _, _, Name, _, _, _), D, D, T, T, G, G, E, E) :- \+ atom(Name), !.   % C++: a method defined out of its class
 ccl_collect_item(function(_, _, Ret, Name, Ps, V, Body), [Name-fn(Ret, Ps, V)|D], D, T0, T, G0, G, E0, E) :- !,
@@ -1058,6 +1058,19 @@ ccl_collect_vars([var(_, fn(_, _, _), deleted(_))|Vs], D0, D, G0, G, E0, E) :- !
 ccl_collect_vars([var(N, Ty, _)|Vs], [N-Ty|D0], D, G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_vars(Vs, D0, D, G1, G, E1, E).
 ccl_collect_typedefs([], T, T, G, G, E, E).
 ccl_collect_typedefs([var(N, Ty, _)|Vs], [N-Ty|T0], T, G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_typedefs(Vs, T0, T, G1, G, E1, E).
+%% C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES IS OF THAT NAME (1.6.111; [dcl.enum]/5, [dcl.typedef]/9): each enumerator of
+%% `typedef enum { A0, A1 } AT;' is an `AT', its enum's name beside it ('$t'(A0)-'AT'), as clang has it -- `f(A0)' over `int f(AT)'
+%% was `no matching function for call to 'f'', the enumerator an int, and `A1 == B1' compared with no word -- in the table that the
+%% read keeps, the first typedef's (ccl_typedef_enum/2), and in the one that the passes' rebuild makes
+ccl_collect_typedef_enum(Vs, E0, E) :- ccl_lang(cpp), Vs = [var(N, base(_, [enum(anon, Es)]), _)|_], atom(N), is_list(Es), !, findall('$t'(X)-N, member(enumerator(X, _), Es), Ts), append(Ts, E, E0).
+ccl_collect_typedef_enum(Vs, E0, E) :- ccl_lang(c), Vs = [var(N, base(_, [enum(anon, Es)]), _)|_], atom(N), is_list(Es), !, findall('$ta'(X)-N, member(enumerator(X, _), Es), Ts), append(Ts, E, E0).   % C's: the name alone, its enumerators ints (1.6.111)
+ccl_collect_typedef_enum(_, E, E).
+ccl_typedef_enum(N, base(_, [enum(anon, Es)])) :- ccl_lang(cpp), atom(N), is_list(Es), member(enumerator(X0, _), Es), !, \+ ( ccl_declared(X0, base(_, [typedef(_)])) ),
+    forall(member(enumerator(X, _), Es), ccl_declare(X, base([], [typedef(N)]))),
+    findall('$t'(X)-N, member(enumerator(X, _), Es), Ts), nb_getval('$ccl_enums', L0), append(Ts, L0, L1), nb_setval('$ccl_enums', L1).
+ccl_typedef_enum(N, base(_, [enum(anon, Es)])) :- ccl_lang(c), atom(N), is_list(Es), member(enumerator(X0, _), Es), !, nb_getval('$ccl_enums', L0), \+ memberchk('$ta'(X0)-_, L0),
+    findall('$ta'(X)-N, member(enumerator(X, _), Es), Ts), append(Ts, L0, L1), nb_setval('$ccl_enums', L1).
+ccl_typedef_enum(_, _).
 ccl_collect_typedef_types([], G, G, E, E).
 ccl_collect_typedef_types([var(_, Ty, _)|Vs], G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_typedef_types(Vs, G1, G, E1, E).
 ccl_collect_params([], G, G, E, E).
@@ -1181,7 +1194,7 @@ ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).  
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
 ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ccl_declare_vars(Ds).
 ccl_note_typedefs([]).
-ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_note_typedefs(Ds).
+ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_typedef_enum(N, T), ccl_note_typedefs(Ds).
 %% A TYPEDEF OF A BLOCK IS ITS BLOCK'S IN C (1.6.2; C17 6.2.1/4, 6.7.8/3; the forms beside the review's ninth item): a
 %% block's typedef names its type to the end of the block, where an outer meaning of the name comes back, and two blocks
 %% may give one name two types. The table held each block's typedef for the whole file, the passes' table the first
@@ -3995,8 +4008,8 @@ ccl_member_decl(Env, [method(L, Qs, T, operator(conv(T)), [], false, Body)]) -->
 ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !,
     ccl_params(Env, Ps, _), ccl_p(')'), ccl_method_quals(Qs1), ccl_ctor_rest(Env, Ps, Inits, Body), { append(Qs0, Qs1, Qs) }.
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
-ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_decl_specs(Env, member, Sto, Base), ccl_declarator(Env, Base, Name, Type0), { Type0 = fn(_, _, _), ccl_init_take(Type0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15)
-    ccl_method_quals(Qs11), { ccl_init_take_own(TypeA, TypeB), ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs) }.
+ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_decl_specs(Env, member, Sto, Base), ccl_declarator(Env, Base, Name, Type0), { Type0 = fn(_, _, _), ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
+    ccl_method_quals(Qs11), { ccl_init_take_own(TypeA, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB), ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs) }.
 ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_member_end,
     { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; Ms = [nested(Base)] ) ; Ms = Ms0 }.   % `struct I { ... };' inside a class: a nested type, kept
 %% C's LAST MEMBER WITH NO `;' BEFORE ITS `}' (1.6.87; clang takes it in C, an extension, with its warning `expected ';' at end
@@ -4212,6 +4225,15 @@ ccl_asm_take(N, T0, T) :- ( nb_current('$ccl_asm', S), S \== none -> nb_setval('
 %% read and dropped, and each met the link: a weak declaration that nothing defines, an alias's name, a section's placement
 ccl_gattr_take(T0, T) :- ( nb_current('$ccl_gattrs', Own) -> true ; Own = [] ), ( nb_current('$ccl_gattrs_spec', Spec) -> true ; Spec = [] ),
     b_setval('$ccl_gattrs', []), append(Spec, Own, Gs), ( Gs \== [] -> ccl_add_gattrs(Gs, T0, T) ; T = T0 ).   % the specifiers' for each declarator, and its own
+%% ... AND A MEMBER FUNCTION'S (1.6.111): the specifiers' and the declarator's, then its own after its qualifiers, as its marks are
+%% taken (ccl_init_take_own/2) -- `void log(const char *f, ...) __attribute__((format(printf, 2, 3)));' in a class holds its calls'
+%% formats to the attribute, the object's place the first; they were read and dropped
+ccl_gattr_take_own(T0, T) :- ( nb_current('$ccl_gattrs', Own) -> true ; Own = [] ), b_setval('$ccl_gattrs', []), ( Own \== [] -> ccl_add_gattrs(Own, T0, T) ; T = T0 ).
+%% ... with the member's name as written beside its format, `gattr(src(log, member))', which the call's tokens show where the
+%% desugaring names the function `L.log.const_char_p', and whether it is static, whose attribute counts no object where the
+%% desugaring passes one (the lowering's ir_fmt_member/6)
+ccl_fmt_named(N, Ws, T0, T) :- ccl_lang(cpp), atom(N), ccl_gattr_of(T0, format(_, _, _)), !, ( memberchk(static, Ws) -> K = static ; K = member ), ccl_add_gattr(src(N, K), T0, T).
+ccl_fmt_named(_, _, T, T).
 ccl_add_gattrs([], T, T).
 ccl_add_gattrs([G|Gs], T0, T) :- ccl_add_gattr(G, T0, T1), ccl_add_gattrs(Gs, T1, T).
 ccl_gattr_note(G) :- ( nb_current('$ccl_gattrs', Gs) -> true ; Gs = [] ), ( memberchk(G, Gs) -> true ; b_setval('$ccl_gattrs', [G|Gs]) ).
@@ -5188,8 +5210,18 @@ ccl_generic_assoc(assoc(T, X)) --> ccl_type_name([], T), ccl_p(':'), ccl_assign_
 ccl_generic_pick(C, As, E) :-
     (   ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_type_canon(T2, K),
         member(assoc(T, X), As), ccl_strip_quals(T, TT), ccl_type_canon(TT, K) -> E = X
+    ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
+        member(assoc(T, X), As), ccl_strip_quals(T, TT), ccl_generic_under(TT, KT, KTe), Ke \== KTe, KT == K -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
     ;   memberchk(default(X), As) -> E = X
     ;   E = generic(C, As) ).
+%% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
+%% replaced by the enum's integer type (ccl_enum_underlying/2, an unsigned int where no value is negative), and whether it had one:
+%% `_Generic(e, unsigned: 1, int: 2, default: 3)' of an `enum E { A, B }' is 1, as clang chooses, and `&e' an `unsigned *'; two
+%% enums are compatible with no other. It took the default
+ccl_generic_under(T, K, E) :- ccl_resolve_type(T, R), ccl_generic_under_(R, K, E).
+ccl_generic_under_(base(_, [S]), K, yes) :- compound(S), ccl_enum_spec_members(S, Ms), is_list(Ms), !, ccl_enum_underlying(Ms, U), ccl_type_canon(U, K).
+ccl_generic_under_(ptr(_, T), ptr(K), E) :- !, ccl_generic_under(T, K, E).
+ccl_generic_under_(T, K, no) :- ccl_type_canon(T, K).
 
 ccl_postfix(E) --> ccl_primary(P), ccl_postfix_(P, E).
 %% the postfix operators, chosen by the punctuator that follows

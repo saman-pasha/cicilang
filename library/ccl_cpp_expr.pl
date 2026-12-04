@@ -2545,7 +2545,9 @@ cpp_ctad_args_(N, [], Args) :- !, atom(N), catch(cpp_class_template(N, TPs, Item
 cpp_ctad_args_(N, [A], Args) :- atom(N), catch(cpp_init_arg_class(A, IC), error(not_lowered(_), _), fail), '$cpp_inst'(IC, inst(N, Args)), !.
 cpp_ctad_args_(N, As, Args) :- atom(N), atom_concat('$guide.', N, G),   % THE WRITTEN DEDUCTION GUIDES FIRST ([over.match.class.deduct]; 0.108): libc++'s pair has template constructors only, and `std::pair{a, b}' deduces through `pair(_T1, _T2) -> pair<_T1, _T2>'
     findall(TPs-Ps-RT, catch(cpp_template(G, TPs, deduction_guide(_, _, Ps, RT)), _, fail), Gs),
-    (   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _), error(not_lowered(_), _), fail)   % A GUIDE WHOSE RESULT DOES NOT SUBSTITUTE IS NO CANDIDATE (0.132; the guide is a function template whose result is part of its signature): `split_view(_Range &&, _Pattern &&) -> split_view<views::all_t<_Range>, views::all_t<_Pattern>>' with `_Pattern = char' names `views::all_t<char>', which has no type, and the guide over `range_value_t<_Range>' is the one views::split(s, ' ') takes
+    (   member([]-Ps-RT, Gs), cpp_ctad_exact(Ps, As), cpp_ctad_guide_args(N, [], Ps, RT, As, Args)   % A GUIDE THAT IS NO TEMPLATE AND TAKES THE ARGUMENTS EXACTLY WINS (1.6.111; [over.match.best]/2.4): `Box(Tag) -> Box<int>' over `template <class T> Box(T) -> Box<T>' for `Box q(Tag{9})', as clang chooses; it was no candidate, and q a `Box<Tag>'
+    ->  true
+    ;   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _), error(not_lowered(_), _), fail)   % A GUIDE WHOSE RESULT DOES NOT SUBSTITUTE IS NO CANDIDATE (0.132; the guide is a function template whose result is part of its signature): `split_view(_Range &&, _Pattern &&) -> split_view<views::all_t<_Range>, views::all_t<_Pattern>>' with `_Pattern = char' names `views::all_t<char>', which has no type, and the guide over `range_value_t<_Range>' is the one views::split(s, ' ') takes
     ->  true
     ;   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) ), cpp_trace(ctad_guide(N, Args)), !.   % ... else the first that deduces, as before
 cpp_ctad_args_(N, As, Args) :-
@@ -2558,6 +2560,13 @@ cpp_ctad_args_(N, As, Args) :-
 %% `std::shared_lock s(sm);' named the bare template, a `no_member' at its first use or a lock that locked nothing
 cpp_guide_member_types(Ms, Ps0, Ps) :- findall(A-T, ( member(typedef(_, Vs), Ms), member(var(A, T, _), Vs), atom(A) ), Map), Map \== [], !, cpp_guide_subst(4, Map, Ps0, Ps).
 cpp_guide_member_types(_, Ps, Ps).
+%% ... each argument of the type of its parameter, references and cv aside: a braced temporary `Tag{9}' as the reader wrote it of its
+%% class's name (1.6.111)
+cpp_ctad_exact([], []).
+cpp_ctad_exact([P|Ps], [A|As]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ctad_arg_type(A, AT),
+    catch(( ccl_unref(PT, P1), ccl_unref(AT, A1), ccl_resolve_type(P1, R1), ccl_resolve_type(A1, R2), cpp_bare_type(R1, B), cpp_bare_type(R2, B) ), _, fail), cpp_ctad_exact(Ps, As).
+cpp_ctad_arg_type(braced_temp(call(id(T), _)), base([], [typedef(T)])) :- atom(T), !.
+cpp_ctad_arg_type(A, T) :- catch(cpp_arg_type(A, T), _, fail), T \== unknown.
 cpp_guide_subst(0, _, Ps, Ps) :- !.
 cpp_guide_subst(K, Map, Ps0, Ps) :- cpp_subst(Ps0, Map, Ps1), ( Ps1 == Ps0 -> Ps = Ps0 ; K1 is K - 1, cpp_guide_subst(K1, Map, Ps1, Ps) ).
 cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) :- catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),

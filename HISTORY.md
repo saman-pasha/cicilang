@@ -427,6 +427,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.108 | a class defined in a member's declaration, a loop's empty body, structured bindings of an array and over its range-based for, and clang's precedence warnings of a bitwise operator with a comparison operand and of a shift with an additive one | C++ classes, bindings, clang's and clang++'s warnings and notes confirmed by the file's tokens -- seven driver checks and three fixtures against clang 23 (lowering 271) |
 | 1.6.109 | clang's format warnings over printf, scanf, their kin and GCC's format attribute, each at its argument's line, a comparison of two enumerations, an enumeration that an int holds not and a string plus a constant | clang's and clang++'s format words, an enumeration's type by its values -- twelve driver checks and four fixtures against clang 23 (reader 258, lowering 272) |
 | 1.6.110 | clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size --, Microsoft's, scanf's and C23's length modifiers, C's wide literals in a format, C++'s offsetof a size_t | clang's and clang++'s -Wfortify-source, -Wformat-overflow and -Wformat-truncation words -- nineteen driver checks and two fixtures against clang 23 (reader 259, lowering 273) |
+| 1.6.111 | C's _Generic over an enum by its integer type, C++'s enums by their values' bits, an unnamed enum's typedef, a deduction guide that is no template, a global's deduction, a format named by a const object, a C++ member's format attribute, -Wstring-plus-int of a wide literal and in a global, a 64-bit overflow, the range's words | two faults of the run time and three old refusals mended, clang's and clang++'s words -- fourteen driver checks and two fixtures against clang 23 (reader 260, lowering 274) |
 
 ## M5 — the C++ mode
 
@@ -32578,3 +32579,116 @@ against the step's nineteen checks and its two fixtures: 88 caught, three that 1
 least length of `%s` with no width, a wide character for C's `%s`, and 1.6.109's copy BY70 over this step's enumerators
 --, and the control missing nothing. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran
 (the owner's rule of 0.271).
+
+## 1.6.111 — C's _Generic over an enum, C++'s enums by their bits, an unnamed enum's typedef, a deduction guide that is no template, a global's deduction, a format named by a const object, a C++ member's format attribute, -Wstring-plus-int, a 64-bit overflow, the range's words
+
+**1.6.111: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.110, its items `_Generic` over an enum, C++'s promotion of an enum, a format named by a const object, a `char
+*const` parameter as a format, a C++ member function's format attribute, an unnamed enum's enumerator compared with
+another enumeration and a 64-bit constant's overflow, probed against clang 23's rules, and what the probes and 1.6.109's
+comparison of the run fixtures' warnings found beside them: fifteen faults are mended -- two of them of the run time and
+three old refusals of programs that clang takes -- and the record loses seven items. cocolog's master is 3.78.22
+(8e5c335) still. Committed at the user's word "Commit and push", before its chain ran: it claims nothing GREEN but its
+judge's checks, which passed over its tree. One chain over the tree of 1.6.116, which holds 1.6.106 to 1.6.116, runs
+after the commits, and the next commit carries its numbers.**
+
+1. C: _GENERIC OVER AN ENUM (`ccl_generic_under/3`; C17 6.5.1.1/2, 6.7.2.2/4): an enum is compatible with its integer
+   type -- an unsigned int where no value is negative, an int where one is, the type that holds a value past an int's
+   --, a pointer to it with a pointer to that type, and two enums with no other; `_Generic(e, unsigned: 1, int: 2,
+   default: 3)` of `enum E { A, B }` is 1, as clang chooses. It took `default`, and a program's choice was another. A
+   fault of the run time.
+2. C++: AN ENUM'S PROMOTION AND ITS ENUMERATOR'S VALUE (`ccl_enum_cpp_promoted/2`, `ir_enumerator_typed/2`;
+   [conv.prom]/3, [dcl.enum]/5): an enum of no fixed type and no negative value whose bits fill not its unsigned long
+   promotes to the long, so that `x > -1` of `enum X { X0, X1 = 0x100000000 }` is true; and an enumerator of an enum
+   that promotes to no int is its enum's value in code, so that `V1 > m1` of `enum V { V0 = 5, V1 = 0xFFFFFFFF }`
+   compares in the unsigned int and is false. Each compared as a long: `x > -1` false, `V1 > m1` true, where the
+   constant evaluator folded it right. A fault of the run time.
+3. C++: AN ENUM'S RANGE BY ITS BITS (`ir_int_range/3`, `ir_enum_bits/3`; [dcl.enum]/8, clang's IntRange of an enum): `y
+   > 5` of `enum Y { Y0, Y1, Y2 }` is `result of comparison of constant 5 with expression of type 'Y' is always false
+   [-Wtautological-constant-out-of-range-compare]`, the enum by its name; the int's range said none, and an enum was
+   `'enum Y'`.
+4. C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES (`ccl_typedef_enum/2`, `ccl_collect_typedef_enum/3`,
+   `ccl_enumerator_type/3`; [dcl.enum]/5, [dcl.typedef]/9): each enumerator of `typedef enum { A0, A1 } AT;` is an `AT`;
+   it was an int, so that `f(A0)` over `int f(AT)` was `no matching function for call to 'f'` -- an old refusal of a
+   program that clang takes --, and `A1 == B1` said no `-Wenum-compare`, nor `a == A1` of `AT a` none.
+5. C: AN UNNAMED ENUM'S ENUMERATOR IN -Wenum-compare (`ir_enum_side/3`): `A1 == B1` of `typedef enum { A0, A1 } AT;` and
+   `enum B` is `comparison of different enumeration types ('AT' and 'enum B')`, the enum by its typedef; it said none.
+6. C AND C++: A FORMAT NAMED BY A CONST OBJECT (`ir_fmt_const_str/3`, `ir_fmt_strs_local/2`, `ir_fmt_defined/2`, the
+   driver's `dr_warn_note/3`; clang's `checkFormatStringExpr`): an array of const characters, or a const pointer to
+   them, whose initializer is a literal is checked as that literal, each warning at the call's argument with clang's
+   note `format string is defined here` at the declaration's line, none of a data argument not used, a local by its
+   slot, so that a block's object of the name hides the outer one in its block alone. It said nothing.
+7. C AND C++: A CONST PARAMETER AS A FORMAT (`ir_fmt_place/1`): `printf(fmt)` of a `char *const fmt` or a `const char
+   *const fmt` parameter is `format string is not a string literal (potentially insecure)` with clang's note; the check
+   took a const pointer for a const object, and said none.
+8. C++: A MEMBER FUNCTION'S FORMAT ATTRIBUTE (`ccl_gattr_take_own/2`, `ccl_fmt_named/4`, `ir_fmt_member/6`, the driver's
+   `dr_fmt_shift/3`): a member's GCC attributes, before its declarator and after its qualifiers, are its own, and its
+   calls' formats are held to `format(printf, 2, 3)`, the object's place the first; a static one's attribute counts no
+   object where the desugaring passes a null one. They were read and dropped.
+9. C AND C++: -Wstring-plus-int OF A WIDE LITERAL AND IN A GLOBAL'S INITIALIZER (`ir_str_lit/2`,
+   `ir_ginit_term_warn/1`): `L"xyz" + 1`, `u"xyz" + 1`, `const char *g1 = "abc" + 1;`, a braced global and a constexpr
+   string_view's initializer are `adding 'int' to a string does not append to the string`; they said none.
+10. C++: A DEDUCTION GUIDE THAT IS NO TEMPLATE (the library's `cpp_register_/1`, `cpp_ctad_exact/2`;
+    [over.match.best]/2.4): `Box(Tag) -> Box<int>;` is a candidate, and where it takes the arguments exactly it goes
+    before the template guides, so that `Box q(Tag{9, 1})` is a `Box<int>`, as clang chooses. It was no candidate, and
+    `q` a `Box<Tag>` of 8 bytes, where clang's is 4. A fault of the run time.
+11. C++: A GLOBAL'S CLASS TEMPLATE ARGUMENTS ARE DEDUCED (`cpp_item/2` of a declaration; [dcl.type.class.deduct]): `Box
+    w{5};`, `Box w(5);` and `Box w = 5;` at namespace scope, as a local's; each was `variable has incomplete type 'Box'`
+    -- an old refusal of a program that clang takes.
+12. C AND C++: A 64-BIT CONSTANT'S OVERFLOW (`ir_wrap_wide/3`, `ir_wide_codes/2`, `ir_const_wrapped/3`):
+    `9223372036854775807LL + 1` and `4611686018427387904LL * 2` are `overflow in expression; result is
+    -9'223'372'036'854'775'808 with type 'long long' [-Winteger-overflow]`, by the evaluator's wide arithmetic, an
+    operand past 2^60 a `big(Digits)`; the host's `is/2` stopped with `int_overflow`, and no word was said.
+13. C AND C++: A SIGNED OPERAND IN AN UNSIGNED COMPARISON (`ir_range_cmp_warn/5`; clang's PromotedRange): `i <
+    4294967295u` of an int says no `-Wtautological-constant-out-of-range-compare`, the unsigned type holding each value
+    of the int; 1.6.107 said it.
+14. C AND C++: AN ENUMERATOR CONSTANT IN THE RANGE'S WORDS (`ir_range_const_text/3`): `c > E1` is `result of comparison
+    of constant 'E1' (300) with expression of type 'unsigned char' is always false`, as clang names an enumerator; it
+    said the value alone.
+15. C++: AN UNNAMED ENUM'S ENUMERATOR BESIDE ITS OBJECT (`ir_enum_side/3`): `a == A1` of `AT a` compares one
+    enumeration, the enumerator keyed by its enum's members as the object is; 4 made it `('AT' and 'AT')`, and the step
+    mends it before its chain.
+
+FOUND BEFORE THE CHAIN. The record named 1, 2, 5 to 8 and 12; probes of clang 23 gave 3, 13 and 14 beside 2 and 3, and 4
+beside 5 in C++; 1.6.109's comparison of every run fixture's warnings with clang's gave 9 (`castzero.cpp` and
+`constsv.cpp`) and 10 (`scanahead.cpp`, whose `%d` of `q.v` was `'Tag'` where clang's `q` is a `Box<int>`), and the
+probes of 10 gave 11.
+
+MENDED BEFORE THE CHAIN. Item 15, which the probes of 4 found. The work tree holds 1.6.107's mend of `ptropskept.cpp`
+and 1.6.110's move of `ir_fmt_cptr/1`, which those steps' entries name; its flow gate's first run over it GREEN (1296 s,
+no finding that `test/flow.expect` does not hold). Its broken copies left five that no check told apart: `_Generic` of
+one enum against another enum's association (CA3), which 1.6.112's check tells apart, and four that change nothing that
+a program shows -- an unnamed enum's typedef taken for a complete tag (CA10), a const array's literal initializer in
+braces as a format (CA19), a braced temporary's type in a deduction (CA32) and C's typedef of an unnamed enum, whose
+enumerators a second road names (CA43).
+
+THE CHECKS. Fourteen checks of the driver gate, each form's warnings, notes and exit against clang 23's: _Generic over
+an enum, built and run (one); C++'s enums and deductions, built and run (one); the range of a C++ enum (one); an unnamed
+enum's typedef in C++ and in C (two); the range's words in C and in C++ (two); a format named by a const object in C and
+in C++ (two); a const parameter as a format (one); a C++ member's format attribute (one); -Wstring-plus-int in C and in
+C++ (two); and a 64-bit overflow (one). Two fixtures: `genericenum.c` and `enumdeduce.cpp`, each held to clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses `_Generic` over an enum, C++'s
+promotion of an enum, a format named by a const object, a `char *const` parameter as a format, a C++ member's format
+attribute, an unnamed enum's enumerator in `-Wenum-compare` and a 64-bit constant's overflow, and names what the probes
+found beside them and leave: the warnings of a comparison's range that one expression holds, which clang says from the
+right to the left, here from the left, and a namespace's enumerator constant, which the desugaring folds to its value,
+by its value alone. A new record, `A GLOBAL'S INITIALIZATION, WHAT 1.6.111 LEAVES`: a global whose constructor's
+argument needs a conversion function, and a global of a class template whose initializer deduces the template's
+arguments too, `B w = B(5);`, each refused where a local builds.
+
+THE VERSIONS. The module 1.6.111. The reader 260 (_Generic's pick, an unnamed enum's typedef and a C++ member's GCC
+attributes, which a kept read holds); the lowering 274 (C++'s enumerator's value, a format named by a const object and a
+C++ member's format, -Wstring-plus-int, a 64-bit overflow, the range's words and C's enumerator of an unnamed enum).
+
+THE NETS. The net, 416 run fixtures -- the C run fixtures of _Generic, enumerations, formats and literals, 290, and 126
+C++ of enumerations, deduction guides, formats and literals -- built over the work tree with no cache and held to their
+`.expect`: each right. The warnings of the step's kinds -- the formats and their notes, a comparison of two
+enumerations, a constant out of an operand's range, a string plus an integer, an overflow -- of every C and C++ run
+fixture, 1323, against clang 23's under `-fsyntax-only`: 1322 the same, and one that the record names, printf's literal
+format in a `static_assert`'s operand (`sassertfold.c`).
+
+THE BROKEN COPIES. 44 copies of the work copy, the control and 43 with one of the step's rules undone or broken, run
+against the step's fourteen checks and its two fixtures: 38 caught, one that 1.6.112's check tells apart, four that
+change nothing that a program shows, and the control missing nothing. Over the work tree after the port: the toolchain
+check strict GREEN. No CI job ran (the owner's rule of 0.271).
