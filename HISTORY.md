@@ -433,6 +433,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.114 | a comparison in parentheses after a head, a label and a case; C++'s two user conversions at every site, a member by its value's conversion function, a conditional's arms of two types converted or refused; C's conditional of a pointer and an integer, of two incompatible pointers and of a record | four faults of the run time and six old refusals mended -- fifteen driver checks and three fixtures against clang 23 (reader 262, lowering 277) |
 | 1.6.115 | values thrown away that a macro's body writes and a macro's argument's note; sizeof's conditionals; _Generic's qualified association; C's initializers that override earlier ones, their side effects, a positional item after a deep designator, a GNU range with side effects; C++'s members and globals by a conversion function, __builtin_expect thrown away, a conditional bound to a reference; a string plus an integer in a macro | four faults of the run time and two old refusals mended -- fifteen driver checks and one fixture against clang 23 (reader 263, lowering 278) |
 | 1.6.116 | a label that a later reached goto names; a passed argument's warning at its line; a const or pure call as a comma's operand, its words at once; a const reference's converted temporary; two comparisons on one line; a global record's items converted; a character array's own list; designated items in their places' order | one fault of the run time mended -- seven driver checks and one fixture against clang 23 (reader 263, lowering 279) |
+| 1.6.117 | designated items at a place that holds another's; a character array's lists that brace elision makes, at every level, the program's own lists among them; the overrides of the items that elision places; a macro's in a macro's notes; C's argument's line with no parameter's note; a string plus an integer through two macros; the checks of 1.6.115's copies CG15 and CG23 | one fault of the run time mended -- nine driver checks and one fixture against clang 23 (reader 263, lowering 280) |
 
 ## M5 — the C++ mode
 
@@ -33239,3 +33240,109 @@ THE NETS. Its nets had not run at the commit; the next commit carries them.
 
 THE BROKEN COPIES. Its broken copies had not run at the commit; the next commit carries them. Over the work tree after
 the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.117 — designated items at a place that holds another's; a character array's list that elision makes, at every level; the overrides of the items that elision places; a macro's in a macro's notes; C's argument's line with no parameter's note; the checks of 1.6.115's and 1.6.116's copies that no check caught
+
+**1.6.117: at the user's word "Do all not done and Next", the copies of 1.6.115 and 1.6.116 that no check caught, the
+record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.116 LEAVES`, probed against clang 23's rules, and
+what the probes found beside it: ten faults are mended -- two of them of the run time, one that the chain over 1.6.116's
+tree found -- and two checks hold 1.6.115's copies. cocolog's master is 3.78.22 (8e5c335) still. Committed before its
+own chain, as the owner's rule of 0.271 lets a step go out with its probes, its judge, its broken copies and its flow
+gate; it claims nothing GREEN of its own but those, and it carries the numbers of the chain over 1.6.116's tree, which
+ran beside it, RED in cpp, driver, compile, libcxx. The work stops after it, at the user's word.**
+
+1. C: DESIGNATED ITEMS AT A PLACE THAT HOLDS ANOTHER'S, IN THEIR PLACES' ORDER (the lowering's `ir_sem_cut/3`; clang's
+   checker writes the later item into the outer one's list): `{ .z = f(1), .p = { f(2), f(3) }, .p.y = f(4) }` called f1
+   f2 f4, where clang calls f2 f4 f1, and `{ .p = { f(10), f(11) }, .p.x = f(12) }` f12 after f11 -- a fault of the run
+   time. A braced list at the outer place is cut into its leaves with their designators. 1.6.116's copy CH16, which
+   dropped the guard that kept the written order wherever one place held another's, was caught by no check.
+2. C: ... A WHOLE VALUE WRITTEN AFTER AN ITEM INSIDE ITS PLACE keeps the written order: `{ .p.y = f(14), .z = f(15), .p
+   = pp }` calls f15 alone and gives p the whole of pp, as clang.
+3. C: A CHARACTER ARRAY'S LIST THAT BRACE ELISION MAKES, AT EVERY LEVEL (`ir_elided_walk/2`): `struct T t = { 200, 100,
+   4, 250, 2, 5 };` over an array of records said none of 200 and 250, and an element's elision, `struct S d[2] = { 205,
+   1, 2 };` and `char e[2][2] = { 207, 1, ... };`, none; clang says each. 1.6.116's copy CH14, which dropped the elided
+   mark, was caught by no check.
+4. C: ... AND THE PROGRAM'S OWN LIST AMONG AN ELISION'S ITEMS IS ITS OWN (`ir_own_list/1`; the program's lists held by
+   their identity, cocolog's `same_term/2` over `b_setval/2`): `{ 1, 2, { 200, 1 }, 3, 201, 2 }` says the 201's alone,
+   as clang.
+5. C: THE OVERRIDES OF THE ITEMS THAT BRACE ELISION PLACES (`ir_io_elide/3`): `{ 1, 2, 3, .p.x = 4 }` and `{ 1, 2, 3, 4,
+   [0].y = 7 }` over records said nothing; clang says that 4 overrides 1 and 7 overrides 2, each with its note. The
+   analysis's items are given the designators of the leaves that the elision fills, one for one; the lowering's items
+   are as before.
+6. C: AN OVERRIDE'S ITEM THAT A MACRO IN A MACRO'S BODY WRITES (`dr_io_pos/3`, `dr_mnote_one/1`): `{ OUTER, .b = 2 }`
+   over `#define INNER .b = 1` and `#define OUTER INNER` says clang's `expanded from macro 'OUTER'` and then `'INNER'`;
+   only OUTER's was said.
+7. C: AN ARGUMENT'S CONVERSION WORD WITH NO NOTE OF A PARAMETER, AT THE ARGUMENT'S LINE (`ir_site_conv_warn/4`): `h(\n
+   301);` says `implicit conversion from 'int' to 'char' changes value from 301 to 45` at the line of 301, where clang
+   says it; it stood at the statement's line.
+8. C: ... THE STATEMENT'S CALL WHOSE ARGUMENT HOLDS THE VALUE (`dr_arg_line_v/6`): `g(1, 2), g(\n 300, 4);` took the
+   first call's argument.
+9. C: A STRING PLUS AN INTEGER WHOSE `+` A MACRO WRITES THAT ANOTHER MACRO'S BODY CALLS (`dr_plus_chain/3`,
+   `dr_define_use_line/4`): `OUTP("abcd")` over `#define PLUS(s) s + 1` and `#define OUTP(s) PLUS(s)` says each macro's
+   note, outer first, after the warning and after its note, a continued #define's at the line that names the next macro;
+   none was said.
+10. THE COPIES THAT NO CHECK CAUGHT: 1.6.115's CG15 (`_Generic`'s association of a pointer to a qualified type taken for
+    a qualified one) and CG23 (a GNU range counted as one item toward the lines of the items after it), each held by a
+    check now.
+11. C: A DESIGNATED PLACE THAT BRACE ELISION FILLS (`ir_sem_paths/5`): `struct R e = {9, .q = 1, 2};` over an array
+    member q gave the positional 2 the next member's designator, and q[1] stayed 0 -- a fault of the run time that
+    1.6.116's order of designated items made and that the chain over 1.6.116's tree found in `elidenest.c`; such a list
+    keeps its written order.
+
+MENDED BEFORE THE CHAIN. Edit 3 left an item at a top place positional after an elided one, and the walk stopped there:
+an item at a top place stays positional only after another at a top place. Edit 6's chain of notes called an `append/4`
+that is none, and said no note; it is `append/3`.
+
+THE CHECKS. Nine checks of the driver gate, each form's warnings, notes or first error and exit against clang 23's:
+designated items at a held place (one), a character array's elided lists (two), elided items overridden (one), a macro's
+in a macro's notes (one), an argument's line (one), a string plus an integer through two macros (one), `_Generic`'s
+qualified associations (one) and the overrides after a GNU range (one). One fixture: `heldplaces.c`, held to clang's
+output; the judge holds `elidenest.c` too.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.117 LEAVES` loses a macro's in a
+macro's override words, the overrides of the items that elision places and C's argument's line, and keeps C++'s
+argument's line, a double constant that rounds to zero (the reader holds 0.0), a conditional in `_Generic`'s controlling
+expression (the reader keeps only the association that it picks) and a folded call's argument conversion, which the
+probes found as the record names them; a C++ enumerator is said as an `int` where clang++ names its enumeration, an
+unnamed one by its place and column, in a namespace or not.
+
+THE VERSIONS. The module 1.6.117. The reader 263 still; the lowering 280 (designated items at a held place, a character
+array's elided lists, the overrides of elided items, an argument's word at its argument, and a designated place that
+elision fills).
+
+THE CHAIN OF 1.6.116. It ran after the commits of 1.6.106 to 1.6.116, over wt96, as `rest116.sh` took it up after the
+container's restart: the flow gate GREEN, 0 findings (511 s); the reader gate GREEN, 174 ok and 0 failed (4 s); the cpp
+gate RED, 2126 ok and 15 failed (1923 s); the driver gate RED, 494 ok and 6 failed (749 s); the compile gate RED, 557 ok
+and 1 failed (42 s); the libcxx gate RED, 23 ok and 1 failed (312 s); the ccllib gate GREEN, 625 ok and 0 failed (1373
+s). The C++ gate's 15 failures are its run fixtures whose builds say clang++'s default warnings, which 1.6.106 to
+1.6.111 added and which the gate puts before the run's output, where each `.expect` holds the run's lines alone:
+`stdcharconv.cpp (the header read)`, `blockdecls.cpp`, `castzero.cpp`, `condvaluescpp.cpp`, `constsv.cpp`,
+`enumbits.cpp`, `enumdeduce.cpp`, `enumkept.cpp`, `fileconst.cpp`, `fortkeptcpp.cpp`, `freeopbin.cpp`, `intptrscpp.cpp`,
+`refwiden.cpp`, `stdcharconv.cpp`, `stdcompare.cpp`. The work stopped before they were mended; the record of Not done
+names them. The driver gate's failures, not examined before the work stopped: `C: a comparison in parentheses after an
+if's, a while's and a for's head, after a label and a case, and a group in a group, thrown away (1.6.114)`, `C: globals'
+lists elided into their elements' and members' braces before a designator, an excess item before it, built and run
+(1.6.113)`, `C: && and || whose operands are both values thrown away, a conditional's arms, a comparison in parentheses
+and under a comma (1.6.112)`, `C++: the same, an assignment as a comparison's operand an lvalue (1.6.112)`, `C: _Generic
+of an enum against another enum's association, of qualified types, never chosen, and of an array, built and run, clang's
+warning of a qualified association off (1.6.112)`, `C: a floating constant converted to an integer -- its value changed,
+out of the range, a long double, a float, a NaN-free fraction, an argument, an assignment, a global, a bit-field, a bool
+none and a cast none -- clang 23's literal and constant conversions (1.6.106)`. The compile gate's failures, not
+examined before the work stopped: `elidenest output differs`. The libcxx gate's failures, not examined before the work
+stopped: `the AST file chrono-1938537380-940199018.ast.pl did not load silently: 0 warning line(s)`. That gate ran
+beside the judge, a broken copy and the flow gate of this step's edit 9, which may have made its load unquiet. Then one
+comparison of the warnings of 1.6.112's to 1.6.116's kinds of every C and C++ run fixture against clang 23's, over wt96,
+in the place of the five steps' nets, whose fixtures the chain's gates ran: 1295 fixtures the same as clang's, and 9
+that differ, findings for a later step: `c23pp`, `cforms`, `condptrs`, `designelide`, `ldconst`, `constexprvars`,
+`enumbits`, `lvalues`, `parenaggr2`.
+
+THE COPIES OF 1.6.115 AND 1.6.116. 1.6.115's 34 copies: the checks caught 31; CG0, the copy with no break, is correctly
+caught by no check, and CG15 and CG23 were caught by no check -- items 10 above. 1.6.116's 18 copies: the checks caught
+15; CH0 has no break, and CH14 and CH16 were caught by no check -- items 1 and 3 above.
+
+THE BROKEN COPIES OF 1.6.117. 17 copies, each one edit undone or broken: the checks caught 16 -- CI1 to CI14, and
+1.6.115's CG15 and CG23 by checks 8 and 9 --, and CI0, the copy with no break, is caught by no check, as it must be. The
+flow gate over the step's tree: GREEN, 0 findings beyond `test/flow.expect`'s (516 s), after edit 9, alone on the box.
+Its run before edit 9 was GREEN as well (1011 s); its first run after it, beside the chain's ccllib gate, was RED, 4
+charts killed by the pool's memory cap, which sums every cocolog run on the box (`TIMEOUT`, `Killed`), and it ran again
+alone. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).

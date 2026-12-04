@@ -45,7 +45,7 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(279).   % 279 (1.6.116): a label that a reached later goto names is reached (ir_gr_labels/2), a const or pure call as a comma's left operand and its words at once, a const reference's converted temporary's words, a global record's items' conversions in their places' order with the elided members, a character array's own list's fitting values unsaid, and a local's designated items evaluated in their places' order (ir_sem_order/3); 278 (1.6.115): a value thrown away names its token (mb/2) and a macro's body says none of it, sizeof's conditionals warn, C++'s __builtin_expect thrown away keeps its words, a member and a global made by a value's conversion function, C's initializer that overrides an earlier one (ir_io_check/4) with its side effects dropped, a positional item after a deep designator in its place (ir_io_deep/3), GNU's range with side effects refused after the function's words, a compound literal's overrides; 277 (1.6.114): two user conversions refused at an argument, a reference, an element, a member, a default member initializer and a default argument, a member made by its value's conversion function, a conditional's arms converted by [expr.cond]/4 and refused where neither converts, a conversion function over a conditional's value, a braced temporary of an aggregate with a destructor, and C's conditional of a pointer and an integer, of two incompatible pointers and of a record; 276 (1.6.113): a new-expression's arguments converted and copied, a copy-initialization of two user conversions refused and one by the value's conversion function, a global's cast to its own class, a C global's list elided before its designator (ir_gelide_pre/3), a statement expression's value thrown away and a call of a const or pure function (ir_call_fattr/2); 275 (1.6.112): the conversion warnings of a full expression in clang's order (ir_ca_root/1), a const object's value and characters in the fortify check (ir_cobj_fold/3, ir_fort_expr_cs/4), a value thrown away by clang's rule (ir_unused_res/2) and a comparison in parentheses (ir_paren_pair/2), a for's step's, the _chk builtins (ir_fort_chk/4) and _Generic's constraints; 274 (1.6.111): C++'s enumerator of an enum that promotes to no int is its enum's value, a format named by a const object and a C++ member's format, -Wstring-plus-int of a wide literal and in a global's initializer, a 64-bit constant's overflow, the range's words and C's enumerator of an unnamed enum in -Wenum-compare (ir_enumerator_typed/2, ir_fmt_const_str/3, ir_fmt_member/6, ir_wrap_wide/3, ir_range_const_text/3); 273 (1.6.110): clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size -- held to the body's end (ir_fort_check/4, ir_fmt_least/3), and Microsoft's and scanf's `m' length modifiers with clang's types (ir_fmt_lm_k/6); 272 (1.6.109): clang's format warnings over printf, scanf and their kin, each a candidate of its call that the driver finds; 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
+ccl_lowering_version(280).   % 280 (1.6.117): a local's designated items in their places' order where one place holds another's, a braced list there cut into its leaves (ir_sem_cut/3), a character array's list that brace elision makes said at every level and the program's own lists held by their identity (ir_elided_walk/2), the overrides of an item that brace elision places (ir_io_elide/3), and an argument's conversion word at the argument (ir_site_conv_warn/4); 279 (1.6.116): a label that a reached later goto names is reached (ir_gr_labels/2), a const or pure call as a comma's left operand and its words at once, a const reference's converted temporary's words, a global record's items' conversions in their places' order with the elided members, a character array's own list's fitting values unsaid, and a local's designated items evaluated in their places' order (ir_sem_order/3); 278 (1.6.115): a value thrown away names its token (mb/2) and a macro's body says none of it, sizeof's conditionals warn, C++'s __builtin_expect thrown away keeps its words, a member and a global made by a value's conversion function, C's initializer that overrides an earlier one (ir_io_check/4) with its side effects dropped, a positional item after a deep designator in its place (ir_io_deep/3), GNU's range with side effects refused after the function's words, a compound literal's overrides; 277 (1.6.114): two user conversions refused at an argument, a reference, an element, a member, a default member initializer and a default argument, a member made by its value's conversion function, a conditional's arms converted by [expr.cond]/4 and refused where neither converts, a conversion function over a conditional's value, a braced temporary of an aggregate with a destructor, and C's conditional of a pointer and an integer, of two incompatible pointers and of a record; 276 (1.6.113): a new-expression's arguments converted and copied, a copy-initialization of two user conversions refused and one by the value's conversion function, a global's cast to its own class, a C global's list elided before its designator (ir_gelide_pre/3), a statement expression's value thrown away and a call of a const or pure function (ir_call_fattr/2); 275 (1.6.112): the conversion warnings of a full expression in clang's order (ir_ca_root/1), a const object's value and characters in the fortify check (ir_cobj_fold/3, ir_fort_expr_cs/4), a value thrown away by clang's rule (ir_unused_res/2) and a comparison in parentheses (ir_paren_pair/2), a for's step's, the _chk builtins (ir_fort_chk/4) and _Generic's constraints; 274 (1.6.111): C++'s enumerator of an enum that promotes to no int is its enum's value, a format named by a const object and a C++ member's format, -Wstring-plus-int of a wide literal and in a global's initializer, a 64-bit constant's overflow, the range's words and C's enumerator of an unnamed enum in -Wenum-compare (ir_enumerator_typed/2, ir_fmt_const_str/3, ir_fmt_member/6, ir_wrap_wide/3, ir_range_const_text/3); 273 (1.6.110): clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size -- held to the body's end (ir_fort_check/4, ir_fmt_least/3), and Microsoft's and scanf's `m' length modifiers with clang's types (ir_fmt_lm_k/6); 272 (1.6.109): clang's format warnings over printf, scanf and their kin, each a candidate of its call that the driver finds; 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
 %% ccl_lowering_version(269).   % 269 (1.6.106): C++'s warnings as clang++'s, a literal's conversion, a bit-field's truncation, the notes of a passed argument's parameter and of a member's array; an enum with no written type and no negative value an unsigned int (ccl_enum_unsigned/1), its bit-fields read with no sign and in C promoted to an unsigned int; a pseudo-destructor call void; a default member initializer's store at the member's line
 %% ccl_lowering_version(268).   % 268 (1.6.105): C's warnings as clang's -- a pointer's qualifiers and sign, a pointer compared with an integer, a shift, a constant's overflow and conversion, an index out of the bound, a body's end, a value thrown away -- noted by the lowering and the check, so a kept IR would build with no word (ir_warn/1, ir_warn_order/2, ck_return_type_warn/3); 267 (1.6.104): C's excess items of an initializer a warning, dropped (ir_init_excess/1, ir_excess_warn/1, ir_init_list/3), a string the bound's characters (ir_string_cut/3); C++'s virtual call and member address of a function marked unavailable refused (cpp_unavailable_use/1, cpp_unavailable_address/1)
 %% ccl_lowering_version(266).   % 266 (1.6.103): a weak alias's ambiguous name as a value in its site's words (ir_weak_amb_value/1), the init_priority's constructors (ir_item/1, cpp_ginit_put/4), a dead loop that a goto enters and whose body breaks or continues (the check's ck_loop_depth/3)
@@ -2139,7 +2139,7 @@ ir_int_ptr_check(_, E, ET, T) :- ccl_lang(cpp), !, ir_const_conv_warn(E, ET, T).
 ir_int_ptr_check(Site, E, ET, T) :-
     (   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
     ;   ir_ptr_clash(E, ET, T, K) -> ( catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_type_aka(ET, A) ), ir_type_aka(T, B), ir_fail(ptr_conversion(K, Site, A, B))   % an array by its own type, `'char[4]''
-    ;   ir_ptr_warn(Site, E, ET, T), ir_const_conv_warn(E, ET, T) ).
+    ;   ir_ptr_warn(Site, E, ET, T), ir_site_conv_warn(Site, E, ET, T) ).
 %% ... AND THE POINTERS THAT CLANG TAKES WITH A WARNING (1.6.105): a pointee of an integer type of the other sign, `converts between
 %% pointers to integer types with different sign [-Wpointer-sign]', or where one is plain `char', `... where one is of the unique
 %% plain 'char' type and the other is not'; else a pointee's qualifier that the target's has not, `discards qualifiers
@@ -2160,9 +2160,15 @@ ir_ptr_warn(_, _, _, _).
 %% after the promotions; a signed target holds its own range, an unsigned one its width's values and the negative ones that fit
 %% its width as signed (`unsigned u = -1;' is the sign's warning, which clang says not by default), and `_Bool' every value.
 %% It built with no word
-ir_const_conv_warn(E, ET, T) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W), ir_warn(W).
-ir_const_conv_warn(E, _, T) :- catch(ir_lit_conv(E, T, W), _, fail), !, ir_warn(W).
+ir_const_conv_warn(E, ET, T) :- ir_const_conv_word(E, ET, T, W), !, ir_warn(W).
 ir_const_conv_warn(_, _, _).
+ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W).
+ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
+%% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
+%% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),
+%% g(\n 300, 4);' said it at the statement's line
+ir_site_conv_warn(passing, E, ET, T) :- nb_current('$ir_arg_note', a(C, _, I, _)), ir_const_conv_word(E, ET, T, W), !, ir_warn(noted(W, arg(C, I))).
+ir_site_conv_warn(_, E, ET, T) :- ir_const_conv_warn(E, ET, T).
 %% C AND C++: A FLOATING LITERAL FOR AN INTEGER (1.6.106; clang's -Wliteral-conversion): a literal, `-' before it too, whose value
 %% the target holds not as it is -- `implicit conversion from 'double' to 'int' changes value from 3.5 to 3', `... to true' for a
 %% boolean, and past the target's range `implicit conversion of out of range value from 'double' to 'int' is undefined' -- the
@@ -6193,12 +6199,23 @@ ir_init_refuse(What) :-
 %% C++ refuses each in clang++'s words, as before
 ir_init_excess(What) :- ccl_lang(c), !, throw(ir_excess(What)).
 ir_init_excess(What) :- ir_init_refuse(What).
-ir_init_list(Items0, Addr, T) :- ccl_lang(c), !, ir_io_ranges(local, Items0, ItemsR), ir_io_deep(T, ItemsR, ItemsD), ir_sem_order(T, ItemsD, Items), ir_char_list_mode(T, Mode),
-    ir_with_flag('$ir_char_list', Mode, ir_with_flag('$ir_elided', no, catch(ir_init_items(Items, Addr, T, 0), ir_excess(What), ir_excess_warn(What)))).   % a positional item after a deep designator in its place (1.6.115)
+ir_init_list(Items0, Addr, T) :- ccl_lang(c), !, ( nb_current('$ir_elided', yes), \+ ir_own_list(Items0) -> E = yes ; E = no ),   % a list that elision made, or the program's own (1.6.117)
+    ir_io_ranges(local, Items0, ItemsR), ir_io_deep(T, ItemsR, ItemsD), ir_sem_order(T, ItemsD, Items), ( E == no -> ir_char_list_mode(T, Mode) ; Mode = no ),
+    ir_with_flag('$ir_char_list', Mode, ir_with_flag('$ir_elided', E, catch(ir_init_items(Items, Addr, T, 0), ir_excess(What), ir_excess_warn(What)))).   % a positional item after a deep designator in its place (1.6.115)
 ir_init_list(Items, Addr, T) :- ir_init_items(Items, Addr, T, 0).
 %% a character array's own list (1.6.116, ir_char_item_ok/2), not one that brace elision makes ('$ir_elided')
-ir_char_list_mode(T, yes) :- \+ nb_current('$ir_elided', yes), catch(ccl_resolve_type(T, arr(_, El)), _, fail), catch(ccl_resolve_type(El, base(_, S)), _, fail), memberchk(char, S), !.
+ir_char_list_mode(T, yes) :- catch(ccl_resolve_type(T, arr(_, El)), _, fail), catch(ccl_resolve_type(El, base(_, S)), _, fail), memberchk(char, S), !.
 ir_char_list_mode(_, no).
+%% THE LISTS THAT BRACE ELISION MAKES, AT EVERY LEVEL (1.6.117; clang's checker writes an implicit list for each subobject that an
+%% elision fills, and its conversion check spares only a character array's list that the program wrote): an elision's walk keeps
+%% the elided mark through the lists that ccl_elide_one/5 and its kin make, `struct T t = { 200, 100, 4 };' over an array of
+%% records said none of 200, and the program's own lists among its items, held by their identity, clear it; `{ 1, 2, { 200, 1 } }'
+%% gives a record's character array its own list
+ir_elided_walk(Is, Goal) :- ir_own_lists_of(Is, New), ( catch(b_getval('$ir_own_lists', Old0), _, fail), is_list(Old0) -> Old = Old0 ; Old = [] ),
+    append(New, Old, All), b_setval('$ir_own_lists', All), ir_with_flag('$ir_elided', yes, Goal), b_setval('$ir_own_lists', Old).
+ir_own_lists_of([], []).
+ir_own_lists_of([item(_, V)|Is], Ls) :- ( nonvar(V), V = init(L) -> Ls = [L|Ls1] ; Ls = Ls1 ), ir_own_lists_of(Is, Ls1).
+ir_own_list(L) :- catch(b_getval('$ir_own_lists', Ls), _, fail), is_list(Ls), member(X, Ls), same_term(X, L), !.
 ir_with_flag(K, V, G) :- ( nb_current(K, O) -> true ; O = no ), nb_setval(K, V), ( catch(G, X, ( nb_setval(K, O), throw(X) )) -> nb_setval(K, O) ; nb_setval(K, O), fail ).
 ir_excess_warn(What) :- ir_warn(What).
 %% AN ITEM THAT OVERRIDES AN EARLIER ONE OF THE SAME SUBOBJECT (1.6.115; C17 6.7.9/19, clang's diagnoseInitOverride, its
@@ -6213,7 +6230,7 @@ ir_excess_warn(What) :- ir_warn(What).
 %% opens, upd(Ref, Drops, Kids) a whole value that later items update; Ref is v(K), the K-th item's value, or i(K), its first
 %% token, the driver's lines (dr_io_lines/5). Brace elision, a positional item after a designator of two steps, and anything else
 %% that the walk does not follow, say nothing (ir_io_stop). C alone: C++20's designators are in order, refused by the reader
-ir_io_check(N, T, init(Items0), Init1) :- ccl_lang(c), ir_io_designated(Items0), once(ccl_resolve_type(T, T1)), ir_io_ranges_all(Items0, Items), ir_io_deep(T1, Items, ItemsW),
+ir_io_check(N, T, init(Items0), Init1) :- ccl_lang(c), ir_io_designated(Items0), once(ccl_resolve_type(T, T1)), ir_io_ranges_all(Items0, Items), ir_io_deep(T1, Items, ItemsD), ir_io_elide(T1, ItemsD, ItemsW),
     catch(ir_io_items(ItemsW, T1, 0, list(v(0), []), _, 0, _, [], Ws0, [], Bs), ir_io_stop, fail), Ws0 \== [], !,
     ir_io_count(Items, 0, Total), reverse(Ws0, Ws), forall(member(ov(K, NR, OR, SE), Ws), ir_warn(init_over(K, NR, OR, SE, N, Total))),
     ( Bs == [] -> Init1 = init(Items0) ; Items \== Items0 -> Init1 = init(Items0) ; ir_io_blank(Items0, Bs, 0, _, Items1), Init1 = init(Items1) ).   % a range that a side effect keeps whole is refused below
@@ -6236,7 +6253,7 @@ ir_io_items([item(Ds, V)|Is], T, Cur, N0, N, O0, O, W0, W, B0, B) :- O1 is O0 + 
     (   Ds == [] -> ( Cur == deep -> throw(ir_io_stop) ; T = base(_, [union(_, _)]), Cur > 0 -> throw(ir_io_stop) ; Path = [Cur] )
     ;   ir_io_path(T, Ds, Path) ),
     ( Path = [I0] -> Cur1 is I0 + 1 ; Cur1 = deep ), ir_io_type_path(Path, T, TT),
-    (   V = init(Sub0) -> ( ir_io_aggr(TT) -> true ; throw(ir_io_stop) ), ir_io_deep(TT, Sub0, Sub),   % a braced list replaces what the place held, its items walked after
+    (   V = init(Sub0) -> ( ir_io_aggr(TT) -> true ; throw(ir_io_stop) ), ir_io_deep(TT, Sub0, SubD), ir_io_elide(TT, SubD, Sub),   % a braced list replaces what the place held, its items walked after
         ir_io_items(Sub, TT, 0, list(v(O1), []), New, O1, O2, [], WS, B0, B1)
     ;   O2 = O1, B1 = B0, WS = [], ( ir_io_effects(V) -> ir_io_zero(TT, Z), D = [O1-Z] ; D = [] ),
         ( ir_io_aggr(TT) -> ( ir_io_whole(V, TT) -> New = whole(v(O1), D) ; throw(ir_io_stop) ) ; New = leaf(v(O1), D) ) ),
@@ -6291,6 +6308,19 @@ ir_io_count([item(_, V)|Is], C0, C) :- C1 is C0 + 1, ( V = init(Sub) -> ir_io_co
 %% x.b 2 and c 3, a scalar for an aggregate in its first scalar; the lowering put 2 in c and called 3 an excess element. Each such
 %% item is given its place's designators before the lowering's walk (a local's list, ir_init_list/3, and a global's constant,
 %% ir_gconst_t/5), and the walk above; one past the object stays positional, an excess item as before
+%% ... AND AN ITEM THAT BRACE ELISION PLACES (1.6.117; C17 6.7.9/20, clang's checker), for the analysis of the overrides alone: a
+%% scalar for an aggregate place takes its first scalar, and each positional item after it the next leaf (ir_io_next/3), given
+%% those designators; `{ 1, 2, 3, .p.x = 4 }' over a member p of two ints was stopped, and clang says that 4 overrides 1. An item
+%% past the object, or one at a top place after another, stays positional
+ir_io_elide(T, Items0, Items) :- once(ccl_resolve_type(T, T1)), catch(ir_io_elide_(Items0, T1, none, Items), ir_io_stop, fail), !.
+ir_io_elide(_, Items, Items).
+ir_io_elide_([], _, _, []).
+ir_io_elide_([item(Ds, V)|Is], T, Cur, [item(Ds1, V)|Is1]) :-
+    (   Ds \== [] -> ir_io_path(T, Ds, P), Ds1 = Ds, Cur1 = P
+    ;   ( Cur == none -> NP0 = [0] ; ir_io_next(T, Cur, NP0) ) -> ( V = init(_) -> NP = NP0 ; ir_io_descend(T, NP0, V, NP) ),
+        ( NP = [_], ( Cur == none ; Cur = [_] ) -> Ds1 = [] ; ir_io_desig(T, NP, Ds1) ), Cur1 = NP
+    ;   Ds1 = [], Cur1 = Cur ),
+    ir_io_elide_(Is, T, Cur1, Is1).
 ir_io_deep(T, Items0, Items) :- once(ccl_resolve_type(T, T1)), catch(ir_io_deep_(Items0, T1, none, Items), ir_io_stop, fail), !.
 ir_io_deep(_, Items, Items).
 ir_io_deep_([], _, _, []).
@@ -6310,16 +6340,28 @@ ir_io_desig(arr(_, El), [K|P], [at(int(K))|Ds]) :- !, once(ccl_resolve_type(El, 
 ir_io_desig(T, [I|P], [field(N)|Ds]) :- ccl_members_of(T, Ms), I1 is I + 1, ccl_nth(I1, Ms, member(MT, N, _)), atom(N), once(ccl_resolve_type(MT, M1)), ir_io_desig(M1, P, Ds).
 %% A LIST'S DESIGNATED ITEMS IN THEIR PLACES' ORDER (1.6.116; clang's InitListChecker makes a semantic list of the object's places in
 %% their order, which its code generation evaluates and its conversion checks walk): each item given its place's designators, and the
-%% items sorted by their places, two of one place in their own order; `{ .c = f(3), .a = f(1), .b = f(2) }' called f(3) first. A
-%% union's list, brace elision, and two items one of whose places holds the other's keep the written order
+%% items sorted by their places, two of one place in their own order; `{ .c = f(3), .a = f(1), .b = f(2) }' called f(3) first. Where
+%% one item's place holds another's (1.6.117), a braced list at the outer place is cut into its leaves, each with its designators
+%% (ir_sem_cut/3), as clang's checker writes the later item into the outer one's list: `{ .z = f(1), .p = { f(2), f(3) }, .p.y =
+%% f(4) }' calls f2 f4 f1, where the written order called f1 f2 f4. A union's list, brace elision, and a whole value written after
+%% an item inside its place keep the written order
 ir_sem_order(T, Items0, Items) :- ir_io_designated(Items0), once(ccl_resolve_type(T, T1)), \+ T1 = base(_, [union(_, _)]),
-    catch(ir_sem_paths(Items0, T1, 0, 0, Ks), ir_io_stop, fail), \+ ( member(k(P1, _, _), Ks), member(k(P2, _, _), Ks), P1 \== P2, append(P1, [_|_], P2) ), !,
-    msort(Ks, Ks1), findall(I, member(k(_, _, I), Ks1), Items).
+    catch(ir_sem_paths(Items0, T1, 0, 0, Ks0), ir_io_stop, fail), findall(k(P, [N], I), member(k(P, N, I), Ks0), Ks1),
+    catch(ir_sem_cut(Ks1, T1, Ks), ir_io_stop, fail),
+    \+ ( member(k(P1, N1, I1), Ks), member(k(P2, N2, _), Ks), append(P1, [_|_], P2), ( I1 = item(_, init(_)) ; N1 @> N2 ) ), !,
+    msort(Ks, Ks2), findall(I, member(k(_, _, I), Ks2), Items).
 ir_sem_order(_, Items, Items).
+ir_sem_cut(Ks0, T, Ks) :- select(k(P1, N1, item(Ds1, init(Sub))), Ks0, Rest), member(k(P2, _, _), Rest), append(P1, [_|_], P2), !,
+    ir_io_type_path(P1, T, TT0), once(ccl_resolve_type(TT0, TT)), \+ TT = base(_, [union(_, _)]), ir_io_aggr(TT),
+    ir_sem_paths(Sub, TT, 0, 0, SKs),
+    findall(k(P, N, item(Ds, V)), ( member(k(SP, SN, item(SDs, V)), SKs), append(P1, SP, P), append(N1, [SN], N), append(Ds1, SDs, Ds) ), Cut),
+    append(Rest, Cut, Ks1), ir_sem_cut(Ks1, T, Ks).
+ir_sem_cut(Ks, _, Ks).
 ir_sem_paths([], _, _, _, []).
 ir_sem_paths([item(Ds, V)|Is], T, Cur, N, [k(P, N, item(Ds1, V))|Ks]) :-
     (   Ds == [] -> P = [Cur], ir_io_type_path(P, T, TT), ( V \= init(_), ir_io_aggr(TT), \+ ir_io_whole(V, TT) -> throw(ir_io_stop) ; true ), ir_io_desig(T, P, Ds1)
-    ;   ir_io_path(T, Ds, P), Ds1 = Ds ),
+    ;   ir_io_path(T, Ds, P), Ds1 = Ds, ir_io_type_path(P, T, TD),   % ... a designated place that brace elision fills too (1.6.117)
+        ( V \= init(_), ir_io_aggr(TD), \+ ir_io_whole(V, TD) -> throw(ir_io_stop) ; true ) ),
     P = [Top|_], Cur1 is Top + 1, N1 is N + 1, ir_sem_paths(Is, T, Cur1, N1, Ks).
 ir_io_blank([], _, O, O, []).
 ir_io_blank([item(Ds, V)|Is], Bs, O0, O, [item(Ds, V1)|Is1]) :- O1 is O0 + 1,
@@ -6430,7 +6472,7 @@ ir_init_items([item([], V)|Is], Addr, T, I) :- V \= init(_),
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
     ccl_elem_elided(ET, V), !,
     ccl_elide_elems(K, ET, [item([], V)|Is], Sub, Rest),
-    ir_with_flag('$ir_elided', yes, ir_init_slot(Addr, T1, I, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
+    ir_elided_walk(Is, ir_init_slot(Addr, T1, I, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item([], V)|Is], Addr, T, I) :- V \= init(_),
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), I1 is I + 1,
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
@@ -6442,10 +6484,10 @@ ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and a STRUC
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), ir_elide_at(Ds, T1, I, I0), I1 is I0 + 1,   % its own designator too (6.7.9/17)
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_record_elided(MT, V), !,
     ccl_elide_record(MT, [item([], V)|Is], Sub, Rest),
-    ir_init_slot(Addr, T1, I0, [], init(Sub)), ir_init_items(Rest, Addr, T, I1).
+    ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and an ARRAY's element that is a record or an array (0.194): `int a[2][2] = {1, 2, 3, 4};' (ccl_elem_elided/2)
     ccl_resolve_type(T, T1), T1 = arr(_, El), ir_elide_at(Ds, T1, I, I0), ccl_elem_elided(El, V), !,
-    ccl_elide_one(El, V, Is, W, Rest), ir_init_slot(Addr, T1, I0, [], W), I1 is I0 + 1, ir_init_items(Rest, Addr, T, I1).
+    ccl_elide_one(El, V, Is, W, Rest), ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], W)), I1 is I0 + 1, ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :-
     ccl_resolve_type(T, T1),
     (   Ds = [at(X)|Rest] -> ir_at_index(T1, X, I0), Ds1 = Rest   % any constant expression, within the bounds (0.302, ir_at_index/3)

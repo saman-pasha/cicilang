@@ -1815,6 +1815,8 @@ dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
         dr_ir_warnings_([w(W, P, L)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
     dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(noted(W, arg(C, I)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... and one with no note of a parameter (1.6.117)
+    ( catch(dr_arg_line_v(F, L, C, I, W, L1), _, fail) -> true ; catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(noted(W, param(C, DL, I, PN)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a passed argument's, at the argument's line (1.6.116)
     ( catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, noted(W, param(C, DL, I, PN)), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a comparison's words or, in parentheses, the value's (1.6.112)
@@ -1843,6 +1845,18 @@ dr_args_own([T|Ts], D, [T|Us], Rest) :- ( T = tok(p, P, _), memberchk(P, ['(', '
 dr_str_plus_note(F, L, N) :- dr_macro_arg_at(F, L, p('+'), N), !.
 dr_str_plus_note(F, L, n(F, DL, M)) :- integer(L), dr_tok_file(F, Ts), findall(T, ( member(T, Ts), arg(3, T, L0), L0 == L ), LTs), LTs \== [],
     \+ memberchk(tok(p, '+', _), LTs), member(tok(id, M, _), LTs), catch(pp_macro(M, _, Body), _, fail), memberchk(tok(p, '+', _), Body), dr_define_plus_line(F, M, DL), !.
+dr_str_plus_note(F, L, Ns) :- integer(L), dr_tok_file(F, Ts), findall(T, ( member(T, Ts), arg(3, T, L0), L0 == L ), LTs), LTs \== [],   % ... a macro's that another's body calls, each in the chain (1.6.117)
+    \+ memberchk(tok(p, '+', _), LTs), member(tok(id, M, _), LTs), dr_plus_chain(M, [], Ch), Ch = [_, _|_], dr_plus_chain_notes(F, Ch, Ns), !.
+dr_plus_chain(M, _, [M]) :- catch(pp_macro(M, _, Body), _, fail), memberchk(tok(p, '+', _), Body), !.
+dr_plus_chain(M, Seen, [M|Ch]) :- \+ memberchk(M, Seen), catch(pp_macro(M, _, Body), _, fail), member(tok(id, M2, _), Body), M2 \== M,
+    catch(pp_macro(M2, _, _), _, fail), dr_plus_chain(M2, [M|Seen], Ch), !.
+dr_plus_chain_notes(F, Ch, Ns) :- append(Outer, [Last], Ch), Ch = [_|Next], dr_plus_outer_notes(F, Outer, Next, N1), dr_define_plus_line(F, Last, DL), append(N1, [n(F, DL, Last)], Ns).
+dr_plus_outer_notes(_, [], _, []).
+dr_plus_outer_notes(F, [M|Ms], [M2|Ns2], [n(F, DL, M)|Ns]) :- dr_define_use_line(F, M, M2, DL), dr_plus_outer_notes(F, Ms, Ns2, Ns).
+%% the line of a #define of M where its body names M2, a continued one's too
+dr_define_use_line(F, M, M2, DL) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), atom_codes(M, MC), atom_codes(M2, MC2), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
+    dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), once(( append(Pre, Rest, After), append(MC2, R2, Rest),
+    ( Pre == [] -> true ; last(Pre, PC), \+ dr_idc(PC) ), ( R2 = [RC|_] -> \+ dr_idc(RC) ; true ) )), include(==(10), Pre, NLs), length(NLs, NL), DL is D0 + NL.
 dr_define_plus_line(F, M, DL) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), atom_codes(M, MC), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
     dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), dr_plus_nl(After, 0, 0, NL), DL is D0 + NL.
 dr_define_name(TC, MC, After) :- once(( append(A, R0, TC), append(_, "define", A) )), dr_skip_blank(R0, R1), append(MC, R2, R1),
@@ -1861,11 +1875,11 @@ dr_io_close([tok(p, C, _)|Ts], 0, C, Ts) :- !.
 dr_io_close([T|Ts], D, C, R) :- dr_tok_depth(T, D, D1), dr_io_close(Ts, D1, C, R).
 dr_io_items([tok(p, '}', _)|Ts], [], Ts) :- !.
 dr_io_items(Ts0, Rs, After) :- dr_io_item(Ts0, Rs1, Ts1), ( Ts1 = [tok(p, ',', _)|Ts2] -> true ; Ts1 = [tok(p, '}', _)|_], Ts2 = Ts1 ), dr_io_items(Ts2, Rs2, After), append(Rs1, Rs2, Rs).
-dr_io_item([tok(id, M, L)|Ts0], Rs, Ts) :- integer(L), catch(pp_macro(M, obj, Body), _, fail), Body \== [], !,   % an object-like macro's body in its place, its tokens at the use's line (1.6.115)
-    findall(tok(K, V, m(L, M)), member(tok(K, V, _), Body), Bs), append(Bs, Ts0, Ts1), dr_io_item(Ts1, Rs, Ts).
+dr_io_item([tok(id, M, P)|Ts0], Rs, Ts) :- dr_io_pos(P, L, Ch0), \+ memberchk(M, Ch0), catch(pp_macro(M, obj, Body), _, fail), Body \== [], !,   % an object-like macro's body in its place, its tokens at the use's line (1.6.115), a macro's in a macro's too (1.6.117)
+    append(Ch0, [M], Ch), dr_io_pos(Pos, L, Ch), findall(tok(K, V, Pos), member(tok(K, V, _), Body), Bs), append(Bs, Ts0, Ts1), dr_io_item(Ts1, Rs, Ts).
 dr_io_item([T0|Ts0], Rs, Ts) :- arg(3, T0, LI), dr_io_desigs([T0|Ts0], 1, R, Ts1), ( Ts1 == [T0|Ts0] -> Ts2 = Ts1 ; Ts1 = [tok(p, '=', _)|Ts2] ),
     Ts2 = [TV|Ts3], arg(3, TV, LV0), ( TV = tok(p, '{', _) -> dr_io_items(Ts3, Sub, Ts) ; dr_io_skip(Ts2, 0, Ts), Sub = [] ), Ts \== Ts2,
-    ( TV = tok(id, M, LM), integer(LM), Ts3 = [tok(p, Q, _)|_], memberchk(Q, [',', '}']), catch(pp_macro(M, obj, _), _, fail) -> LV = m(LM, M) ; LV = LV0 ),   % a value that a macro writes whole
+    ( TV = tok(id, M, PM), dr_io_pos(PM, LM, Ch0), \+ memberchk(M, Ch0), Ts3 = [tok(p, Q, _)|_], memberchk(Q, [',', '}']), catch(pp_macro(M, obj, _), _, fail) -> append(Ch0, [M], Ch), dr_io_pos(LV, LM, Ch) ; LV = LV0 ),   % a value that a macro writes whole
     findall(X, ( between(1, R, _), member(X, [r(LI, LV)|Sub]) ), Rs).
 dr_io_desigs([tok(p, '.', _), tok(id, _, _)|Ts], R0, R, Rest) :- !, dr_io_desigs(Ts, R0, R, Rest).
 dr_io_desigs([tok(p, '[', _)|Ts], R0, R, Rest) :- !, dr_io_close(Ts, 0, ']', Ts1), append(In, [tok(p, ']', _)|Ts1], Ts),
@@ -1878,7 +1892,13 @@ dr_io_line(i(K), Rs, _, L, M) :- nth1(K, Rs, r(LI, _)), dr_io_at(LI, L, M), !.
 dr_io_line(_, _, L, L, none).
 dr_io_at(L, L, none) :- integer(L), !.
 dr_io_at(m(L, M), L, M) :- integer(L).
+%% a token's place: its line, or the line where the file uses a macro and the chain of the macros that wrote it, outer first, one
+%% macro an atom (1.6.117)
+dr_io_pos(L, L, []) :- integer(L), !.
+dr_io_pos(m(L, M), L, [M]) :- atom(M), !.
+dr_io_pos(m(L, Ms), L, Ms) :- is_list(Ms), Ms = [_, _|_].
 dr_io_mnote(F, M, n(F, DL, M)) :- atom(M), M \== none, catch(dr_obj_define_line(F, M, DL), _, fail), !.
+dr_io_mnote(F, Ms, Ns) :- is_list(Ms), findall(N, ( member(M, Ms), dr_io_mnote(F, M, N), N \== none ), Ns), Ns \== [], !.
 dr_io_mnote(_, _, none).
 dr_obj_define_line(F, M, DL) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), atom_codes(M, MC), member(tok(pp, Text, DL), Ts), integer(DL), atom_codes(Text, TC),   % an object-like macro's #define
     once(( append(A, R0, TC), append(_, "define", A) )), dr_skip_blank(R0, R1), append(MC, R2, R1), ( R2 = [C|_] -> \+ C =:= 0'(, \+ dr_idc(C) ; true ), !.
@@ -1914,7 +1934,10 @@ dr_skip_blank(Cs, Cs).
 dr_word_line(Cs, PC, Prev, N, N) :- \+ dr_idc(Prev), append(PC, Rest, Cs), ( Rest = [C|_] -> \+ dr_idc(C) ; true ), !.
 dr_word_line([C|Cs], PC, _, N0, N) :- ( C =:= 10 -> N1 is N0 + 1 ; N1 = N0 ), dr_word_line(Cs, PC, C, N1, N).
 dr_idc(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !.
-dr_mnote_say :- ( nb_current('$dr_mnote', n(F, DL, M)) -> write(F), write(':'), write(DL), write(': note: expanded from macro \''), write(M), write('\''), nl ; true ).
+dr_mnote_say :- ( nb_current('$dr_mnote', N) -> dr_mnote_one(N) ; true ).
+dr_mnote_one(n(F, DL, M)) :- !, write(F), write(':'), write(DL), write(': note: expanded from macro \''), write(M), write('\''), nl.
+dr_mnote_one(Ns) :- is_list(Ns), !, forall(member(N, Ns), dr_mnote_one(N)).   % a macro's in a macro's, outer first (1.6.117)
+dr_mnote_one(_).
 %% A COMPARISON IN PARENTHESES AT A STATEMENT'S TOP (1.6.112; clang's DiagnoseUnusedComparison takes the comparison itself, never a
 %% group): `(x == 1);' and `((x != 2));' are `expression result unused [-Wunused-value]', `(x == 1), g();' `left operand of
 %% comma operator has no effect', each with no note and where a path reaches it, as the value's words are. The read keeps no
@@ -2031,6 +2054,11 @@ dr_call_in(Ts, N, LN, As) :- append(_, [tok(id, N, LN), tok(p, '(', _)|R], Ts), 
 %% argument of the index that the parameter's note names (ir_arg_note/2), at its first token's line
 dr_arg_line(F, L, C, I, L1) :- integer(L), integer(I), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
     once(dr_call_in(Run, C, _, As)), nth0(I, As, [tok(_, _, L1)|_]), integer(L1).
+%% ... the call whose argument holds the word's value where the statement calls the callee more than once (1.6.117): `g(1, 2), g(\n
+%% 300, 4);' took the first call's
+dr_arg_line_v(F, L, C, I, const_conv(_, _, V, _, _), L1) :- integer(L), integer(I), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
+    dr_call_in(Run, C, _, As), nth0(I, As, ATs), member(tok(int, X, _), ATs), dr_tok_same_val(X, V), !, ATs = [tok(_, _, L1)|_], integer(L1).
+dr_tok_same_val(X, V) :- format(atom(A), '~w', [X]), format(atom(B), '~w', [V]), A == B.
 dr_call_args([T|Ts], D, Cur, Acc, As) :-
     (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) )
     ;   D =:= 0, T = tok(p, ',', _) -> reverse(Cur, A), dr_call_args(Ts, D, [], [A|Acc], As)
