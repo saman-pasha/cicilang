@@ -990,7 +990,7 @@ ccl_lib_proto(alloca_uninitialized, p, [z], false).  ccl_lib_proto(alloca_with_a
 ccl_lib_proto(free, v, [p], false).
 ccl_lib_proto(memcpy, p, [p, q, z], false).     ccl_lib_proto(memmove, p, [p, q, z], false).    ccl_lib_proto(memset, p, [p, i, z], false).
 ccl_lib_proto(memcmp, i, [q, q, z], false).     ccl_lib_proto(memchr, p, [q, i, z], false).     ccl_lib_proto(bcmp, i, [q, q, z], false).
-ccl_lib_proto(bzero, v, [p, z], false).
+ccl_lib_proto(bzero, v, [p, z], false).         ccl_lib_proto(mempcpy, p, [p, q, z], false).   % glibc's (1.6.110)
 ccl_lib_proto(strlen, z, [c], false).           ccl_lib_proto(strcpy, s, [s, c], false).        ccl_lib_proto(strncpy, s, [s, c, z], false).
 ccl_lib_proto(stpcpy, s, [s, c], false).        ccl_lib_proto(stpncpy, s, [s, c, z], false).    ccl_lib_proto(strcat, s, [s, c], false).
 ccl_lib_proto(strncat, s, [s, c, z], false).    ccl_lib_proto(strcmp, i, [c, c], false).        ccl_lib_proto(strncmp, i, [c, c, z], false).
@@ -1064,7 +1064,7 @@ ccl_type_of(wchr(_), base([], [wchar_t])) :- !.
 ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
-ccl_type_of(id(N), T) :- !, ( ccl_declared(N, T0) -> ccl_unref(T0, T) ; atom(N), nb_getval('$ccl_enums', L), memberchk(N-_, L) -> ccl_enumerator_type(N, L, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
+ccl_type_of(id(N), T) :- !, ( ccl_declared(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), nb_getval('$ccl_enums', L), memberchk(N-_, L) -> ccl_enumerator_type(N, L, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
 ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
 ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
@@ -1304,8 +1304,11 @@ ccl_unsettled_type(T) :- T \== unknown, ccl_resolve_type(T, base(_, [typedef(X)]
 %% (C's, and an unnamed enum's)
 ccl_enumerator_type(N, L, T) :- ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms \== none, !, T = base([], [typedef(Tag)]).
 ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), ccl_tag(Tag, Ms), Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ), !, T = base([], [enum(Tag, Ms)]).   % C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
+ccl_enumerator_type(N, L, T) :- \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), \+ memberchk(enum_base(_), Ms), ccl_enum_past_int(Ms), ccl_enum_best(Ms, U), !, T = U.   % C: an enum one of whose values an int holds not types every enumerator by the enum (C23 6.7.2.2, clang in C17 too; 1.6.110)
 ccl_enumerator_type(N, L, T) :- memberchk(N-V, L), ccl_wide_enum_value(V), !, ( \+ ccl_lang(cpp), ccl_enumerator_tag(N, L, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), ccl_enum_best(Ms, U) -> T = U ; V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % C's of its enum's type that holds every value (1.6.109)   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it
 ccl_enumerator_type(_, _, base([], [int])).
+ccl_enum_past_int(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), \+ ( integer(X), X >= -2147483648, X =< 2147483647 ), !.
+ccl_c_int_enumerator(N, T) :- ccl_lang(c), T = base(_, [enum(_, Es)]), is_list(Es), memberchk(enumerator(N, _), Es), \+ memberchk(enum_base(_), Es), \+ ccl_enum_past_int(Es), !.   % C: the enumerator of an enum whose values fit an int is an int (1.6.110)
 ccl_wide_enum_value(V) :- ( V = big(_) -> true ; integer(V), ( V > 2147483647 ; V < -2147483648 ) ).
 %% THE CONDITIONAL OVER TWO ARMS OF ONE ARITHMETIC TYPE HAS THAT TYPE in C++ ([expr.cond]/7.1: the usual arithmetic
 %% conversions only bring two DIFFERENT types to one; 0.127), where C converts them always (6.5.15/5): `std::cout <<

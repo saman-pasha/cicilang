@@ -1848,18 +1848,19 @@ dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_e
 dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(fmt(c(N, K), Where, _), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
-    findall(As, dr_call_in(Run, N, As), Calls), nth1(K, Calls, Args), dr_fmt_where(Where, Args, L1).   % a format's warning (1.6.109)
+    findall(LN-As, dr_call_in(Run, N, LN, As), Calls), nth1(K, Calls, LC-Args), dr_fmt_where(Where, LC, Args, L1).   % a format's warning (1.6.109), a size's (1.6.110)
 %% ... A FORMAT'S WARNING (1.6.109, ir_fmt_call/2): the K-th call of the function among the file's tokens from the statement's
 %% line, its arguments split at their top commas; the warning's line is its argument's first token's, or the line of the
-%% format's piece that holds its offset, the literal's pieces counted by their characters; a call that the tokens do not
-%% show, a macro's, says nothing
-dr_call_in(Ts, N, As) :- append(_, [tok(id, N, _), tok(p, '(', _)|R], Ts), dr_call_args(R, 0, [], [], As).
+%% format's piece that holds its offset, the literal's pieces counted by their characters, or the callee's (1.6.110, a size's
+%% warning, clang's TheCall->getBeginLoc()); a call that the tokens do not show, a macro's, says nothing
+dr_call_in(Ts, N, LN, As) :- append(_, [tok(id, N, LN), tok(p, '(', _)|R], Ts), dr_call_args(R, 0, [], [], As).
 dr_call_args([T|Ts], D, Cur, Acc, As) :-
     (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) )
     ;   D =:= 0, T = tok(p, ',', _) -> reverse(Cur, A), dr_call_args(Ts, D, [], [A|Acc], As)
     ;   dr_tok_depth(T, D, D1), dr_call_args(Ts, D1, [T|Cur], Acc, As) ).
-dr_fmt_where(arg(I), As, L) :- nth1(I, As, [tok(_, _, L)|_]).
-dr_fmt_where(at(FI, Off), As, L) :- nth1(FI, As, FTs), FTs = [tok(_, _, L0)|_], ( dr_fmt_piece(FTs, Off, L1) -> L = L1 ; L = L0 ).
+dr_fmt_where(arg(I), _, As, L) :- nth1(I, As, [tok(_, _, L)|_]).
+dr_fmt_where(at(FI, Off), _, As, L) :- nth1(FI, As, FTs), FTs = [tok(_, _, L0)|_], ( dr_fmt_piece(FTs, Off, L1) -> L = L1 ; L = L0 ).
+dr_fmt_where(call, LC, _, LC).
 dr_fmt_piece([tok(str, Cs, Lx)|Ts], Off, L) :- !, length(Cs, N), ( Off < N -> L = Lx ; Off1 is Off - N, dr_fmt_piece(Ts, Off1, L) ).
 dr_fmt_piece([_|Ts], Off, L) :- dr_fmt_piece(Ts, Off, L).
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; dr_file_tokens(F, Ts), nb_setval('$dr_tok_file', F-Ts) ).
@@ -2032,6 +2033,13 @@ dr_fmt_words(amount_used(W, Ch), M, ' [-Wformat]') :- dr_fmt_amount(W, A), char_
 dr_fmt_words(flag(F, Ch), M, ' [-Wformat]') :- char_code(A, F), char_code(C, Ch), atomic_list_concat(['flag ''', A, ''' results in undefined behavior with ''', C, ''' conversion specifier'], M).
 dr_fmt_words(flag_ignored(F, G), M, ' [-Wformat]') :- char_code(A, F), char_code(B, G), atomic_list_concat(['flag ''', A, ''' is ignored when flag ''', B, ''' is present'], M).
 dr_fmt_words(length(LM, Ch), M, ' [-Wformat]') :- char_code(C, Ch), atomic_list_concat(['length modifier ''', LM, ''' results in undefined behavior or no effect with ''', C, ''' conversion specifier'], M).
+dr_fmt_words(fort_size(B, D, S), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but size argument is ', S], M).   % a size's (1.6.110)
+dr_fmt_words(fort_src(B, D, L), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but the source string has length ', L, ' (including NUL byte)'], M).
+dr_fmt_words(fort_bound(B, D, S), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' size argument is too large; destination buffer has size ', D, ', but size argument is ', S], M).
+dr_fmt_words(fort_fmt(B, D, N, P), M, Fl) :- atomic_list_concat(['''', B, ''' will always overflow; destination buffer has size ', D, ', but format string expands to at least ', N], M), ( P == yes -> Fl = ' [-Wformat-overflow-non-kprintf]' ; Fl = ' [-Wformat-overflow]' ).
+dr_fmt_words(fort_trunc(B, S, N, P), M, Fl) :- atomic_list_concat(['''', B, ''' will always be truncated; specified size is ', S, ', but format string expands to at least ', N], M), ( P == yes -> Fl = ' [-Wformat-truncation-non-kprintf]' ; Fl = ' [-Wformat-truncation]' ).
+dr_fmt_words(fort_scanf(B, J, D, N), M, ' [-Wfortify-source]') :- atomic_list_concat(['''', B, ''' may overflow; destination buffer in argument ', J, ' has size ', D, ', but the corresponding specifier may require size ', N], M).
+dr_fmt_words(kind(K0, K), M, ' [-Wformat]') :- atomic_list_concat(['passing ''', K0, ''' format string where ''', K, ''' format string is expected'], M).   % the caller's format of the other kind (1.6.110)
 dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).

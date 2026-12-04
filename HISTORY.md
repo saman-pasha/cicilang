@@ -426,6 +426,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.107 | clang's default warnings of comparisons that their operands fix, constant logical operands, addresses as truth values, sizeof of an array parameter, integer and pointer casts, a string plus an integer, a floating constant's magnitude, an assignment as a condition and an empty body built with no word; C++'s pointer cast to a smaller integer and its static_cast built | clang's and clang++'s warnings and notes, the last two confirmed by the file's tokens; clang++'s words -- nine driver checks and three fixtures against clang 23 (lowering 270) |
 | 1.6.108 | a class defined in a member's declaration, a loop's empty body, structured bindings of an array and over its range-based for, and clang's precedence warnings of a bitwise operator with a comparison operand and of a shift with an additive one | C++ classes, bindings, clang's and clang++'s warnings and notes confirmed by the file's tokens -- seven driver checks and three fixtures against clang 23 (lowering 271) |
 | 1.6.109 | clang's format warnings over printf, scanf, their kin and GCC's format attribute, each at its argument's line, a comparison of two enumerations, an enumeration that an int holds not and a string plus a constant | clang's and clang++'s format words, an enumeration's type by its values -- twelve driver checks and four fixtures against clang 23 (reader 258, lowering 272) |
+| 1.6.110 | clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size --, Microsoft's, scanf's and C23's length modifiers, C's wide literals in a format, C++'s offsetof a size_t | clang's and clang++'s -Wfortify-source, -Wformat-overflow and -Wformat-truncation words -- nineteen driver checks and two fixtures against clang 23 (reader 259, lowering 273) |
 
 ## M5 — the C++ mode
 
@@ -32447,3 +32448,133 @@ against the step's twelve checks and its four fixtures: 72 caught, two that 1.6.
 change nothing a program shows, and the control missing nothing. The first run left thirteen, and the twelfth check,
 made for them, holds eight; the entry's mends name the five left. Over the work tree after the port: the toolchain check
 strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.110 — clang's fortify warnings, a format's least length, Microsoft's, scanf's and C23's length modifiers, C's wide literals in a format, C++'s offsetof a size_t
+
+**1.6.110: at the user's word "Do all not done and Next", the record `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY`
+of 1.6.109, its first items `-Wfortify-source`, `-Wformat-truncation` and Microsoft's length modifiers, probed against
+clang 23's rules, and what the probes and 1.6.109's comparison of the run fixtures' warnings and its copies found beside
+them: seventeen faults are mended -- clang's fortify warnings in eight kinds, the length modifiers and their types in
+three, C's wide literals in a format, a format in a function of the format attribute, C++'s offsetof, a verbose trap's
+string plus an integer, clang's `__builtin_mempcpy` and a C enumerator's type, which 1.6.109 broke -- and the record
+loses them. cocolog's master is 3.78.22 (8e5c335) still. Committed at the user's word "Commit and push", before its
+chain ran: it claims nothing GREEN but its judge's checks, which passed over its tree. One chain over the tree of
+1.6.116, which holds 1.6.106 to 1.6.116, runs after the commits, and the next commit carries its numbers.**
+
+1. C AND C++: A SIZE PAST THE DESTINATION (`ir_fort_kind/3`, `ir_fort_check/4`, `ir_fort_size/3`; clang's
+   `checkFortifiedBuiltinMemoryFunction`): memcpy, memmove, mempcpy, memset and bzero, and clang's builtins of the
+   names, whose constant size passes the destination's size, `'memcpy' will always overflow; destination buffer has size
+   4, but size argument is 8 [-Wfortify-source]`; the size as clang folds it -- sizeof, an enumerator, a conditional --
+   and as a size_t, -1 `18446744073709551615`.
+2. C AND C++: ... A SOURCE STRING PAST IT (`ir_fort_strlen/2`): strcpy, stpcpy and strcat of a literal, its pieces, a
+   NUL in it, a cast and its rest from a constant offset, `... but the source string has length 7 (including NUL byte)`;
+   none of a pointer and of a conditional.
+3. C AND C++: ... A BOUND PAST IT: strncpy, stpncpy and strncat, `'strncpy' size argument is too large; destination
+   buffer has size 4, but size argument is 8`.
+4. C AND C++: THE DESTINATION'S SIZE (`ir_fort_dest/2`, `ir_fort_ptr/3`, `ir_fort_place/3`; clang's object size of type
+   0): an array, a row of an array of arrays, an element's address, an array plus or less a constant either way, a
+   member to the end of its whole record, a member's member, a record's address, a local, a static, a global and a
+   pointer's own object; none of a pointer's value, a parameter, a member through `->` or `this`.
+5. C AND C++: SPRINTF'S LEAST LENGTH (`ir_fmt_least/3`, `ir_fmt_spec_est/6`, `ir_fmt_est/4`; clang's
+   `EstimateSizeFormatHandler`): `'sprintf' will always overflow; destination buffer has size 4, but format string
+   expands to at least 7 [-Wformat-overflow]`, `-non-kprintf` where the format has a `%p`, each conversion's text
+   replaced by its least output -- a width, a precision, the flags, a star, `%%` --, an invalid conversion its text;
+   none where the format stops, is cast, chosen or offset, nor of `__builtin_sprintf`.
+6. C AND C++: SNPRINTF'S AND VSNPRINTF'S TRUNCATION AND SIZE: `'snprintf' will always be truncated; specified size is 4,
+   but format string expands to at least 7 [-Wformat-truncation]` before the size's words; none of a size 0, nor of
+   vsprintf.
+7. C AND C++: SCANF'S FIELD WIDTH (`ir_fort_scanf/6`; clang's `ScanfDiagnosticFormatHandler`): `%Ns`, `%N[...]` and
+   `%Nc` past the argument's destination, `'scanf' may overflow; destination buffer in argument 2 has size 4, but the
+   corresponding specifier may require size 6`, at the argument's line, in the conversions' order, a suppressed one
+   taking none, a position its argument.
+8. C AND C++: EACH HELD TO ITS BODY'S END (`ir_warn_at_once/1`, the driver's `dr_fmt_where/4`; clang's
+   `DiagRuntimeBehavior`): after the words said at once, none where no path reaches the call, at the call's line, its
+   callee's token.
+9. C AND C++: MICROSOFT'S LENGTH MODIFIERS (`ir_fmt_lm_k/6`; clang's `ParseLengthModifier`): `I64`, `I32` and `I` read
+   on, `length modifier 'I64' results in undefined behavior or no effect with 'd' conversion specifier`, their types
+   `'__int64' (aka 'long long')` and `'unsigned __int32' (aka 'unsigned int')`; scanf's `I64` alone, its `I` before two
+   characters an invalid conversion; `w` as `l` for `c` and `s`. The format was read no further after them.
+10. C AND C++: SCANF'S `m` AND C23'S `wN` AND `wfN` (`ir_fmt_c23_w/3`): `%ms` `'char **'`; in C23 the exact-width and
+    fast types, `'int32_t' (aka 'int')`, `'int_fast16_t' (aka 'short')`, `w128` and `w7` with the length's words; in C17
+    the `w` Microsoft's.
+11. C AND C++: A TYPE THAT A LENGTH MODIFIER GIVES NONE, AND AN INVALID CONVERSION'S ARGUMENT (`ir_fmt_want/4`,
+    `ir_fmt_item/8`, `ir_fmt_spec_name/2`; clang's `getArgType` and `HandleInvalidConversionSpecifier`): scanf's `%hs`
+    and `%hf` and printf's `%In` no type's words, where 1.6.109 held them to `'char *'`, `'float *'` and `'__int64 *'`;
+    an invalid conversion covers the first argument, or its position's, and takes none, `data argument not used by
+    format string` at the next one left, where 1.6.109 took the next argument; a control byte one too, `invalid
+    conversion specifier '\x0a'`, where 1.6.109 read no further.
+12. C AND C++: WIDE LITERALS IN A FORMAT (`ir_fmt_shown/3`, `ir_fmt_lit_char/2`, `ir_fmt_promote/2`): in C a wide
+    literal is the target's integer, `L'x'` a char's words by C's rule of a character literal, `L"x"` an `'int *'`;
+    C++'s `wchar_t` promotes to its integer, so that `%lc` takes it. 1.6.109 took C's `L"x"` for no wide string and said
+    `%lc` of a `wchar_t`.
+13. C++: OFFSETOF A SIZE_T, AND AN ELEMENT'S OFFSET (`cpp_trait/3`, `cpp_offset_path/2`, `cpp_offsetof/4`): the trait's
+    offset is a `size_t` ([support.types.layout]/1), and an element's index on its path a step; it was an int, `%zu` of
+    it was warned of and an `auto` of it an int, and `offsetof(G, c[2])` was c's offset. A fault of the run time.
+14. C AND C++: A VERBOSE TRAP'S STRING PLUS AN INTEGER (`ir_trap_string/2`): `__builtin_verbose_trap(__func__, "abc" +
+    1)` is clang's `-Wstring-plus-int` too.
+15. C: CLANG'S `__builtin_mempcpy` (`ccl_lib_proto/4`): glibc's mempcpy by its prototype; it was `use of unknown
+    builtin`.
+16. C AND C++: A FORMAT THAT IS NO LITERAL IN A FUNCTION OF THE FORMAT ATTRIBUTE (`ir_fmt_check/5`,
+    `ir_fmt_caller_kind/2`; clang's `checkFormatStringExpr`): `printf(fmt)` there is `format string is not a string
+    literal (potentially insecure)` as in any other function, which 1.6.109 said none of, and the caller's format
+    parameter of the other kind passed on is `passing 'scanf' format string where 'printf' format string is expected
+    [-Wformat]`.
+17. C: AN ENUMERATOR'S TYPE (`ccl_type_of/2`, `ccl_c_int_enumerator/2`, `ccl_enumerator_type/3`, `ir_expr_/4`; C23
+    6.7.2.2, clang in C17 too): an enumerator of an enum whose values all fit an int is an int, and of one with a value
+    that an int holds not the enum's type, every enumerator of it. 1.6.109 declared each enumerator of a named enum with
+    its enum, an unsigned int by 1.6.106's rule where no value is negative, so that `int a[S0 > -1 ? 3 : 5]` folded to 5
+    elements -- a regression of 1.6.109; and the lowering took an enumerator as a literal of its value, so that `U1 >
+    -1` of `enum U { U0, U1 = 0x80000000 }` compared signed and an if over it, folded as clang folds it, took the branch
+    whose call it had dropped. A fault of the run time.
+
+FOUND BEFORE THE CHAIN. The record named `-Wfortify-source`, `-Wformat-truncation` and Microsoft's length modifiers;
+probes of clang 23, 377 calls of the memory, string, format and scanf functions in fifteen files, read with clang's
+source, gave 1 to 8 and 15; the probes of Microsoft's and scanf's modifiers gave 9 to 11, and of the wide literals 12;
+the form that 1.6.109's copy BY12 asked gave 16, and the forms that BY70 asked 17. 1.6.109's comparison of every run
+fixture's warnings with clang's gave 13, 14 and C23's `%w32d` of `stdc23.c`, which the reading of `w` in 9 would have
+taken for Microsoft's (10).
+
+MENDED BEFORE THE CHAIN. Its flow gate's first run over the work tree was RED (1353 s): `ir_fmt_cptr/1`, a helper of 10,
+stood between the clauses of `ir_fmt_kind_/2`; it is moved after their last, in this tree and in each tree after it, and
+the step's chain runs the gate again. The work tree holds 1.6.107's mend of `ptropskept.cpp`, which that step's entry
+names. Its broken copies left three that no check told apart, and 1.6.112's checks tell them apart: a format's least
+length of `%s` with no width (BZ33), a wide character for C's `%s` (BZ66), and 1.6.109's copy BY70 over this step's
+enumerators, an enum past 32 bits compared with -1 in C++ (BZ91).
+
+THE CHECKS. Nineteen checks of the driver gate, each form's warnings and notes and exit against clang 23's: the sizes,
+the source strings and the bounds (two); sprintf's least length (one); snprintf's and vsnprintf's (one); scanf's widths
+(one); the order (one); C++'s forms (one); the length modifiers in C and in C++ (two), C23's (one); the wide literals in
+C (one); the formats in a function of the format attribute, in C and in C++ (two); a verbose trap's string, and C++'s
+offsetof, built and run (two); a C enumerator's type, built and run (one); the fixtures (two); and `-w` and the IR store
+(one). Two fixtures: `fortkept.c` and `fortkeptcpp.cpp`, the library's copies, fills, formats and reads that clang
+takes, each held to clang's output.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses `-Wfortify-source`,
+`-Wformat-overflow`, `-Wformat-truncation` and Microsoft's length modifiers, and names what stays of them: a size, a
+source and a format that clang folds where this compiler finds no constant -- a C const object's value and a const
+array's literal, a C++ constexpr local's --, a lambda's captured array, the `_chk` builtins, unknown here, a template
+instance's warning with no note `in instantiation of ...`, printf's literal format in a `static_assert`'s operand, which
+clang 23 takes for no literal, and a `char *const` parameter as a format, which the check takes for a const object; and
+beside them `_Generic` over an enum, which no integer type's association takes here, and C++'s promotion of an enum of
+no fixed type by the range of its values ([conv.prom]/3), which a comparison of its enumerator and the minus of its
+object take not.
+
+THE VERSIONS. The module 1.6.110. The reader 259 (a C enumerator's type, which a kept read's folds hold); the lowering
+273 (the fortify warnings, the format's least length, the length modifiers, the wide literals, an invalid conversion's
+argument, a format in a function of the format attribute, C++'s offsetof, a verbose trap's string and a C enumerator's
+type).
+
+THE NETS. Before the chain: the flow gate over the work tree RED at its first run (1353 s), `ir_fmt_cptr/1` between the
+clauses of `ir_fmt_kind_/2`, moved after their last; the chain runs it again. The net, 420 run fixtures -- every C run
+fixture, 297, and 123 C++ of formats, sizes, offsetof and wide characters -- built over the work tree with no cache and
+held to their `.expect`: each right. The warnings of the step's kinds -- the formats, the fortify sizes, a comparison of
+two enumerations, a string plus an integer -- of every C and C++ run fixture, 1325, against clang 23's under
+`-fsyntax-only`: 1321 the same, and four that the record and 1.6.111 name: a wide literal's and a braced global's string
+plus an integer (`castzero.cpp`, `constsv.cpp`) and a deduction guide that is no template (`scanahead.cpp`), which
+1.6.111 mends, and printf's literal format in a `static_assert`'s operand (`sassertfold.c`), which the record names.
+
+THE BROKEN COPIES. 92 copies of the work copy, the control and 91 with one of the step's rules undone or broken, run
+against the step's nineteen checks and its two fixtures: 88 caught, three that 1.6.112's checks tell apart -- a format's
+least length of `%s` with no width, a wide character for C's `%s`, and 1.6.109's copy BY70 over this step's enumerators
+--, and the control missing nothing. Over the work tree after the port: the toolchain check strict GREEN. No CI job ran
+(the owner's rule of 0.271).

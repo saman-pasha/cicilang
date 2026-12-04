@@ -7,8 +7,9 @@ cpp_trait('__is_same', [A, B], bool(V)) :- !, cpp_trait_type(A, TA), cpp_trait_t
 cpp_trait(N, _, bool(false)) :- memberchk(N, ['__reference_constructs_from_temporary', '__reference_converts_from_temporary', '__reference_binds_to_temporary']), !.   % no reference binds a temporary here that C++ would refuse (optional<T &>'s guards)
 cpp_trait(N, _, bool(false)) :- memberchk(N, ['__builtin_lt_synthesizes_from_spaceship', '__builtin_le_synthesizes_from_spaceship', '__builtin_gt_synthesizes_from_spaceship', '__builtin_ge_synthesizes_from_spaceship']), !.   % no operator<=> synthesizes a comparison here (0.42: a class's is refused by name)
 %% offsetof: the byte offset the layout already computes (libc++ finds a type's data size with it -- the offset of a
-%% char member placed after it)
-cpp_trait('__builtin_offsetof', [A, M], int(Off)) :- !, cpp_trait_type(A, T), cpp_offset_path(M, Path), cpp_offsetof(T, Path, 0, Off).
+%% char member placed after it), a size_t as C++ has it (1.6.110; it was an int, so that `auto' of it was one and printf's
+%% `%zu' of it was said)
+cpp_trait('__builtin_offsetof', [A, M], cast(ST, int(Off))) :- !, cpp_trait_type(A, T), cpp_offset_path(M, Path), cpp_offsetof(T, Path, 0, Off), ccl_size_type(ST).   % a size_t (1.6.110)
 %% `__builtin_bit_cast(T, e)' ([bit.cast]; 0.117): the object representation of e read as a T -- a local of T filled by `memcpy' from a local copy of
 %% e, the value of the statement expression. <bit>'s `std::bit_cast' is `return __builtin_bit_cast(_ToType, __from);'. It was `trait_unknown'.
 cpp_trait('__builtin_bit_cast', [type(T0), X], stmt_expr(block([declaration(0, none, T, [var(R, T, none)]), declaration(0, none, ST, [var(S, ST, X)]),
@@ -36,9 +37,10 @@ cpp_array_extent(_, _, 0).
 cpp_offset_path(id(N), [N]) :- !.
 cpp_offset_path(member(X, N), Path) :- !, cpp_offset_path(X, P0), append(P0, [N], Path).
 cpp_offset_path(arrow(X, N), Path) :- !, cpp_offset_path(X, P0), append(P0, [N], Path).
-cpp_offset_path(index(X, _), Path) :- !, cpp_offset_path(X, Path).
+cpp_offset_path(index(X, I), Path) :- !, cpp_offset_path(X, P0), append(P0, [i(I)], Path).   % an element's index, a step (1.6.110)
 cpp_offset_path(X, _) :- cpp_refuse(0, offsetof_path(X)).
 cpp_offsetof(_, [], Off, Off) :- !.
+cpp_offsetof(T, [i(E)|Ns], Acc, Off) :- !, ccl_resolve_type(T, arr(_, ET)), catch(cpp_const_value(E, V), _, fail), integer(V), ccl_size_of(ET, Sz), Acc1 is Acc + V * Sz, cpp_offsetof(ET, Ns, Acc1, Off).   % an element's (1.6.110)
 cpp_offsetof(T, [N|Ns], Acc, Off) :-
     ccl_members_of(T, Ms1), ( ccl_members_of_(T, Ms) -> true ; Ms = Ms1 ), ccl_members_layout(Ms, Lays, _, _), memberchk(lay(N, MT, MOff, _), Lays), !,   % the layout over the tag's own list, its markers in (0.199: an empty base's place)
     Acc1 is Acc + MOff, cpp_offsetof(MT, Ns, Acc1, Off).
