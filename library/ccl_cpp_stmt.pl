@@ -178,6 +178,9 @@ cpp_stmt_(Ctx, bindings(L, Ref, Ns0, E0), S) :- !,
         cpp_binding_get(T, G),
         findall(declaration(L, none, base([], [auto]), [var(N, ref([], base([], [auto])), call(tmpl(G, [int(I0)]), [id(Tmp)]))]),
                 ( nth1(I, Ns, N), N \== '_', I0 is I - 1 ), Decls)
+    ;   catch(( ccl_resolve_type(T, arr(NE0, ET)), ccl_const_eval(NE0, NE) ), _, fail), integer(NE)   % AN ARRAY (1.6.108; [dcl.struct.bind]/2): each name its element
+    ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
+        findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, VT, VTn) ), Decls)
     ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT, ( member(member(MT, M, _), Data), M \== '$base', M \== '$vptr' ), Ms)
         ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT, member(member(MT, M, _), SMs), Ms)
         ;   cpp_refuse(L, bindings_of(T)) ),
@@ -267,6 +270,12 @@ cpp_stmt_(Ctx, for_each(L, Decl, R, S), Out) :-
     For = for(L, none, bin('!=', id(B), id(E)), preinc(id(B)), block([Body0, S])),
     append(Pre, Decls, Ds), append(Ds, [For], Items),
     cpp_stmt(Ctx, block(Items), Out).
+%% ... A STRUCTURED BINDING OVER AN ARRAY (1.6.108; [stmt.ranged]/1, [dcl.struct.bind]): `for (auto [a, b] : ps)' binds each element
+%% by an index, as a class's range binds its iterator's; the check refused it, `not_checked 'range_for''
+cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1), catch(( ccl_type_of(R1, RT), ccl_resolve_type(RT, arr(NE, _)) ), _, fail), NE \== none, !,
+    ( cpp_lvalue(R1) -> true ; cpp_refuse(L, range_for_over_a_value(array)) ), ccl_gensym('$i', Ix),
+    For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([bindings(L, Ref, Ns, index(R, id(Ix))), S])),
+    cpp_stmt(Ctx, For, Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
     cpp_type(T0, T), cpp_expr(Ctx, R, R1),
     (   cpp_class_of_type_of(R1, C), cpp_method(C, size, [], _, _), cpp_method(C, operator('[]'), [int(0)], IxName, _)   % a range-for over an object: by size() and []

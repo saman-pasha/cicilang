@@ -194,12 +194,46 @@ cpp_split_class_objs([], []).
 cpp_split_class_objs([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_sco_items(Is, Js), cpp_split_class_objs(Us, Vs).
 cpp_split_class_objs([U|Us], [U|Vs]) :- cpp_split_class_objs(Us, Vs).
 cpp_sco_items([], []).
+cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs0)|Is], Js) :- cpp_sco_body(C0, C), C \== C0, !,
+    cpp_subst_term(C0, C, Vs0, Vs), cpp_sco_items([declaration(L, Sto, base(Q, [C]), Vs)|Is], Js).
+cpp_sco_items([declare(L, base(Q, [C0]))|Is], [declare(L, base(Q, [C]))|Js]) :- cpp_sco_body(C0, C), C \== C0, !, cpp_sco_items(Is, Js).
 cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(K, N, _, _), atom(N), N \== anon,
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1), cpp_sco_items(Is, Js).
 cpp_sco_items([namespace(L, N, Is0)|Is], [namespace(L, N, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([extern_c(X, Is0)|Is], [extern_c(X, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([include(L, K, file(F, X, unit(Is0)))|Is], [include(L, K, file(F, X, unit(Js0)))|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
+cpp_sco_items([template(L, Ps, D0)|Is], [template(L, Ps, D)|Js]) :- D0 = declare(_, _), cpp_sco_items([D0], [D]), D \== D0, !, cpp_sco_items(Is, Js).   % a class template's body (1.6.108)
+cpp_sco_items([function(L, Sto, R, N, Ps, V, B0)|Is], [function(L, Sto, R, N, Ps, V, B)|Js]) :- cpp_sco_local(B0, B), B \== B0, !, cpp_sco_items(Is, Js).   % a local class's (1.6.108)
 cpp_sco_items([I|Is], [I|Js]) :- cpp_sco_items(Is, Js).
+%% ... a local class of a function's body, at any depth of its blocks (1.6.108)
+cpp_sco_local(X, X) :- \+ compound(X), !.
+cpp_sco_local(declare(L, base(Q, [C0])), declare(L, base(Q, [C]))) :- cpp_sco_body(C0, C), !.
+cpp_sco_local(X, Y) :- X =.. [F|As], cpp_sco_local_l(As, Bs), Y =.. [F|Bs].
+cpp_sco_local_l([], []).
+cpp_sco_local_l([A|As], [B|Bs]) :- cpp_sco_local(A, B), cpp_sco_local_l(As, Bs).
+%% ... AND IN A CLASS'S MEMBERS (1.6.108): `struct A { struct In { int k = 4; } in, in2; };' is the nested class `In', then the
+%% members `in' and `in2' of the type `struct In', at every depth, an array's and a pointer's too; `in' was no member of `A' (`no
+%% member named 'in' in 'A'') and
+%% `In::P' in A's member `undeclared('In.P')', where clang++ builds them
+cpp_sco_members([], []).
+cpp_sco_members([member(T, V, I)|Ms], [nested(base(Q, [C])), M1|Ns]) :- cpp_sco_decl_class(T, Q, C0), compound(C0), cpp_sco_named(C0, V, K, N, C00),
+    cpp_sco_body(C00, C), !, cpp_sco_tag(K, N, E), cpp_subst_term(C0, E, [member(T, V, I)|Ms], [M1|Ms1]), cpp_sco_members(Ms1, Ns).
+cpp_sco_members([nested(base(Q, [C0]))|Ms], [nested(base(Q, [C]))|Ns]) :- cpp_sco_body(C0, C), !, cpp_sco_members(Ms, Ns).
+cpp_sco_members([M|Ms], [M|Ns]) :- cpp_sco_members(Ms, Ns).
+%% ... a class's body in its forms: C++'s, and C's struct, which a class with no method and no base is; a union's members as they
+%% are, a C union's struct of its own being right already
+cpp_sco_body(C0, C) :- compound(C0), C0 = class(K, N, Bs, Ms0), K \== union, is_list(Ms0), !, cpp_sco_members(Ms0, Ms), C = class(K, N, Bs, Ms).
+cpp_sco_body(C0, C) :- compound(C0), C0 = struct(N, Ms0), is_list(Ms0), !, cpp_sco_members(Ms0, Ms),
+    ( Ms == Ms0 -> C = C0 ; C = class(struct, N, [], Ms) ).   % C's form with a nested class among its members is C++'s
+cpp_sco_body(C0, C0) :- compound(C0), ( C0 = union(_, Ms) ; C0 = class(union, _, _, Ms) ), is_list(Ms).
+%% ... the class that a declarator's type defines: the type's, an array's element's, a pointer's pointee's
+cpp_sco_decl_class(base(Q, [C]), Q, C) :- !.
+cpp_sco_decl_class(arr(_, X), Q, C) :- !, cpp_sco_decl_class(X, Q, C).
+cpp_sco_decl_class(ptr(_, X), Q, C) :- cpp_sco_decl_class(X, Q, C).
+%% ... a named class that a member's type defines, in either form, and its key; an unnamed one of C++'s form named after the member
+cpp_sco_named(class(K, N, Bs, Ms), _, K, N, class(K, N, Bs, Ms)) :- atom(N), N \== anon, is_list(Ms), !.
+cpp_sco_named(class(K, anon, Bs, Ms), V, K, N, class(K, N, Bs, Ms)) :- atom(V), V \== anon, is_list(Ms), !, atom_concat('__anon_', V, N).   % an unnamed class of C++'s form, named after its member
+cpp_sco_named(X, _, K, N, X) :- X =.. [K, N, Ms], memberchk(K, [struct, union]), atom(N), N \== anon, is_list(Ms).
 %% ... ITS OBJECTS' TYPE ELABORATED, as the program wrote it (1.6.71): `struct Fo { ... } fo;' is `struct Fo fo;' after the class,
 %% which clang++ names `'struct Fo'', where the bare name was `'Fo''
 cpp_sco_tag(struct, N, struct(N, none)) :- !.
@@ -594,6 +628,7 @@ cpp_self_member(L, Ns, member(T, Mn, _)) :- atom(Mn), ( T = arr(_, E) -> true ; 
     ;   cpp_self_alias_of(X, Ns, A) -> cpp_member_line(L, Mn, T, ML), cpp_refuse(ML, incomplete_field(A))   % through a typedef or an alias of the record (1.6.98)
     ;   cpp_self_record(X, N2, Ms2) -> cpp_self_record_check(L, [N2|Ns], Ms2)
     ;   true ).
+cpp_self_member(L, Ns, nested(base(_, [R]))) :- cpp_self_record(R, N2, Ms2), !, cpp_self_record_check(L, [N2|Ns], Ms2).   % a class that a member's declaration defined, split from it (1.6.108's mend)
 cpp_self_type_name(typedef(C), C) :- !.
 cpp_self_type_name(X, C) :- compound(X), X =.. [K, C, none], memberchk(K, [struct, union]), atom(C).
 cpp_self_type_words(typedef(C), C, A) :- !, atomic_list_concat(Ps, '::', C), last(Ps, A).   % the record's own name as the member writes it, a namespace's too

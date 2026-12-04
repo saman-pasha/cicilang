@@ -424,6 +424,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.105 | C's default warnings -- a pointer's qualifiers and sign, a pointer and an integer compared, shifts, overflow, a division by zero, a constant's conversion, an index out of the bound, a body's end, a value thrown away -- built with no word; a qualified cast of 0 a null pointer constant; a static object's initializer that is no constant refused by name | clang's warnings and notes, in clang's order, none in code no path reaches; no null pointer constant; clang's error at its line -- eleven driver checks and one fixture against clang 23 (lowering 268) |
 | 1.6.106 | C++'s default warnings, a literal's conversion and a bit-field's truncation built with no word; an enum with no written type and no negative value an int, a narrow unsigned bit-field promoted to an unsigned int -- both wrong at run time; C++'s integer for an enumeration built; `U g(two);` not lowered; a pseudo-destructor's zero thrown away | clang's and clang++'s warnings and notes; an unsigned int and clang's promotion; clang++'s words; built; void -- eleven driver checks and four fixtures against clang 23 (reader 257, lowering 269) |
 | 1.6.107 | clang's default warnings of comparisons that their operands fix, constant logical operands, addresses as truth values, sizeof of an array parameter, integer and pointer casts, a string plus an integer, a floating constant's magnitude, an assignment as a condition and an empty body built with no word; C++'s pointer cast to a smaller integer and its static_cast built | clang's and clang++'s warnings and notes, the last two confirmed by the file's tokens; clang++'s words -- nine driver checks and three fixtures against clang 23 (lowering 270) |
+| 1.6.108 | a class defined in a member's declaration, a loop's empty body, structured bindings of an array and over its range-based for, and clang's precedence warnings of a bitwise operator with a comparison operand and of a shift with an additive one | C++ classes, bindings, clang's and clang++'s warnings and notes confirmed by the file's tokens -- seven driver checks and three fixtures against clang 23 (lowering 271) |
 
 ## M5 — the C++ mode
 
@@ -32219,3 +32220,99 @@ program shows, since the lowering makes no candidate of either. A form of each o
 beside BV45's guard, an if's condition after C++17's initializer over two lines, found the fault that the step's entry
 names, and BV52, that mend undone, is caught. The control, the eight and BV52 ran again over the final tree. Over the
 work tree after the port: the toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.108 — a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift
+
+**1.6.108: at the user's word "Do all not done and Next", the faults that the probes of 1.6.106's mends found and the
+records that 1.6.107 leaves: ten faults are mended -- a class defined in a member's declaration in three forms, a loop's
+empty body in three kinds by clang's two rules, structured bindings of an array and over its range-based for, and
+clang's precedence warnings of a bitwise operator and of a shift -- and the records lose what they named. cocolog's
+master is 3.78.22 (8e5c335) still. Committed at the user's word "Commit and push", before its chain ran: it claims
+nothing GREEN but its judge's checks, which passed over its tree. One chain over the tree of 1.6.116, which holds
+1.6.106 to 1.6.116, runs after the commits, and the next commit carries its numbers.**
+
+1. C++: A NAMED CLASS DEFINED IN A MEMBER'S DECLARATION (`cpp_sco_members/2`, `cpp_sco_body/2`; [class.mem],
+   [class.nest]): `struct A { struct In { int k = 4; } in, in2; };` is the nested class `In`, then the members `in` and
+   `in2` of the type `struct In`, as 1.6.69 has it at file scope, at every depth, in an array's and a pointer's member,
+   in a class template's body and in a local class's (`cpp_sco_local/2`); `in` was no member of `A`, `no member named
+   'in' in 'A'`, in a const member function too, and `In::P` in A's member `not lowered yet: undeclared('In.P')`.
+2. C++: ... A CLASS IN C'S FORM (`cpp_sco_named/5`, `cpp_sco_body/2`): a class with no method and no base is read as C's
+   struct, and `A::P` of one was `no_member_type('A','P')`; an outer class in C's form takes C++'s once a nested class
+   stands among its members, a union's own members stay as they are, and the class is found at the declarator's type
+   alone, an array's element's and a pointer's pointee's (`cpp_sco_decl_class/3`), never in another class's body.
+3. C++: ... AN UNNAMED CLASS OF C++'S FORM: `struct { int v = 6; } an;`, a class with a default member initializer, is
+   named after its first member, `__anon_an`; `an` was no member.
+4. C AND C++: A LOOP'S EMPTY BODY (the lowering's candidates, the driver's `dr_empty_kw/5`): `for loop has empty body
+   [-Wempty-body]` and `while loop has empty body` with clang's note `put the semicolon on a separate line to silence
+   this warning`.
+5. C AND C++: ... BY CLANG'S COLUMNS (`dr_loop_typo/6`, `dr_kw_col/5`, clang's DiagnoseEmptyLoopBody): where the next
+   statement is a block or starts right of the loop's keyword, on its line or first on a later line at a column past the
+   keyword's; none at the loop's column or at a `}`.
+6. C AND C++: ... OF A LOOP DIRECTLY IN A BLOCK: none in an if's branch, `if (r) for (...); r++;`, nor after a case's
+   label, where clang checks no loop.
+7. C++: ... OF A RANGE-BASED FOR (`ir_range_empty/2`, `dr_for_parts/2`): `range-based for loop has empty body`, known by
+   its desugared body over a step of the generated iterator or index.
+8. C++: A STRUCTURED BINDING OVER AN ARRAY'S RANGE-BASED FOR ([stmt.ranged]/1): `for (auto [s, t] : ps)` binds each
+   element by an index; it was `not_checked 'range_for'`.
+9. C++: A STRUCTURED BINDING OF AN ARRAY ([dcl.struct.bind]/2): `auto [x, y] = a;` names each element of its index, by a
+   copy, a reference and a const reference; it was `not lowered yet: bindings_of(arr(...))`.
+10. C AND C++: A BITWISE OPERATOR WITH ONE COMPARISON OPERAND AND A SHIFT WITH AN ADDITIVE ONE (`ir_prec_warn/3`, the
+    driver's `dr_prec_match/6`; clang's DiagnoseBitwisePrecedence and DiagnoseAdditionInShift): `& has lower precedence
+    than ==; == will be evaluated first [-Wparentheses]` with clang's two notes, of `&`, `^` and `|` where one operand
+    compares and the other not, and `operator '<<' has lower precedence than '+'; '+' will be evaluated first
+    [-Wshift-op-parentheses]` with its note, at the additive operator's line; none where parentheses wrap the operand,
+    which the statement's tokens show, and none of a bitwise operator whose other operand is a bitwise operator that no
+    parentheses wrap, `a & b & r == 1`, which clang takes for an eager logical one; the operand on the side is the
+    comparison or the additive operator where that is its top operator (`dr_side_top/3`).
+
+FOUND BEFORE THE CHAIN. The probes of 1.6.106's mends found 1 (`ka1.cpp`'s `struct In { ... } in;`), and its forms 2 and
+3; a probe of a range-based for over a structured binding found 8, and its form 9. The probes of clang's default
+warnings that 1.6.107 left gave 4 to 7 and 10; `&&` within `||` is no default warning of clang's.
+
+MENDED BEFORE THE CHAIN. Its broken copies' first run left nine that no check told apart, and the forms that they asked
+found two faults of the precedence warning: `a & b & r == 1` said it, where clang says none of a bitwise operator whose
+other operand is a bitwise operator that no parentheses wrap, which it takes for an eager logical one; and the driver
+took a comparison anywhere in an operand for the operand's own, so that `(a | b == c & d) + (a` and then `| b == c)`
+said the second warning at the first line. The driver takes the operand's top operator now (`dr_side_top/3`), and says
+none where the other operand's top is a bitwise operator; thirty forms of the operands' tops in C and C++ hold both. The
+forms of two declarators of one class found that a named class defined in a member of a union with a method is no member
+type of the union, which the record names. The driver gate that 1.6.112 ran over its tree found 1.6.95's forms of a
+member of its own record's type in a class that a member's declaration defines -- `struct N { struct M { M m; } x; };`
+and `N n;` in such an `M` -- a stack overflow again: this step's split made the class a nested record that the member
+holds, and the check of a member of its own record's type walked no nested record (`cpp_self_member/3`); it walks one
+now (`mendself.py`, in the trees of 1.6.108 to 1.6.112), and both are `field has incomplete type` again.
+
+THE CHECKS. Seven checks of the driver gate, each form's warnings, notes and exit against clang 23's: the loops' empty
+bodies (two, C and C++); the precedence warnings (two, C and C++); the classes defined in members' declarations (one,
+twenty-two forms built and run); the structured bindings of arrays (one); and `-w` and the IR store (one). Three
+fixtures: `loopprec.c`, `membernested.cpp` and `arraybind.cpp`.
+
+THE RECORD OF NOT DONE. `CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY` loses what 1.6.108 did and names what stays,
+the counting of the token-confirmed candidates among it; the record of 1.6.106's enumeration loses the two faults that
+1.6.108 did; and a new record names what the split of a member's class leaves.
+
+THE VERSIONS. The module 1.6.108. The reader 257; the lowering 271 (the desugaring's nested classes and bindings, the
+candidates of a loop's empty body and of the precedence warnings).
+
+THE NETS. Before the chain: the flow gate over the final work tree GREEN (734 s, no finding that `test/flow.expect` does
+not hold). The net, 234 run fixtures -- 79 C of loops and of records defined in declarations, and 155 C++ of classes
+defined in declarations, structured bindings and loops -- built over the work tree with no cache and held to their
+`.expect`: 233 right, and `noreturncpp.cpp`, whose children's `libc++abi: terminating` on the standard error the net
+reads beside the output, as over the earlier trees; the C++ gate holds it. The 155 C++ fixtures ran again over the tree
+after the last mends of the split: the same.
+
+THE BROKEN COPIES. 47 copies of the work copy, the control and 46 with one of the step's rules undone or broken, run
+against the step's seven checks and its three fixtures: 45 caught, one that changes nothing a program shows, and the
+control missing nothing. The first run left nine: BX1 and BX9, the split of a class defined in a file's declaration and
+of a union's members, which the forms of the later mends of the split hold (a local class's, a class template's, a
+union's); BX11, the type that two declarators of one class share, which two declarators of an unnamed class hold,
+`struct { ... } a, b[2];`, whose `b` took a class of its own, so that `b[1] = a` was `no viable overloaded '='`; BX20
+and BX24, a for's and a range-based for's parts, which a range-based for and a plain for on one line hold; BX23, BX32
+and BX37, the count of the loops at a line, an operand's end and a semicolon's line apart from its loop's, which two
+loops on one line, a semicolon on its own line before an indented statement and an operator over two lines hold; and
+BX31, the bound of an operand on the right, whose forms found the two faults that the step's entry names. BX43 to BX46,
+the rules of that mend broken, are caught, and BX33 again over the mend's text. BX39, a union of C++'s form split as a
+class, changes nothing a program shows: a named class defined in a member of a union with a method is no member type of
+the union with the split or without it, which the record of what the split leaves names. The control and the copies that
+the forms asked ran again over the final tree. Over the work tree after the port: the toolchain check strict GREEN. No
+CI job ran (the owner's rule of 0.271).

@@ -45,7 +45,7 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(270).   % 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
+ccl_lowering_version(271).   % 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
 %% ccl_lowering_version(269).   % 269 (1.6.106): C++'s warnings as clang++'s, a literal's conversion, a bit-field's truncation, the notes of a passed argument's parameter and of a member's array; an enum with no written type and no negative value an unsigned int (ccl_enum_unsigned/1), its bit-fields read with no sign and in C promoted to an unsigned int; a pseudo-destructor call void; a default member initializer's store at the member's line
 %% ccl_lowering_version(268).   % 268 (1.6.105): C's warnings as clang's -- a pointer's qualifiers and sign, a pointer compared with an integer, a shift, a constant's overflow and conversion, an index out of the bound, a body's end, a value thrown away -- noted by the lowering and the check, so a kept IR would build with no word (ir_warn/1, ir_warn_order/2, ck_return_type_warn/3); 267 (1.6.104): C's excess items of an initializer a warning, dropped (ir_init_excess/1, ir_excess_warn/1, ir_init_list/3), a string the bound's characters (ir_string_cut/3); C++'s virtual call and member address of a function marked unavailable refused (cpp_unavailable_use/1, cpp_unavailable_address/1)
 %% ccl_lowering_version(266).   % 266 (1.6.103): a weak alias's ambiguous name as a value in its site's words (ir_weak_amb_value/1), the init_priority's constructors (ir_item/1, cpp_ginit_put/4), a dead loop that a goto enters and whose body breaks or continues (the check's ck_loop_depth/3)
@@ -3764,7 +3764,7 @@ ir_fcmp_pred('==', oeq). ir_fcmp_pred('!=', une). ir_fcmp_pred('<', olt). ir_fcm
 %% a binary arithmetic/bitwise/shift operator over a lowered left operand, and over two lowered operands (ir_binary_v/10,
 %% a compound assignment's, whose right operand is evaluated first)
 ir_binary(Op, A, VA, TA, LA, B, V, T, LL) :- ir_expr(B, VB, TB, LB),
-    ir_operand_shown(A, TA, SA), ir_operand_shown(B, TB, SB), ir_binary_operands(Op, SA, TA, LA, SB, TB, LB), ir_arith_warn(Op, A, TA, B, TB),
+    ir_operand_shown(A, TA, SA), ir_operand_shown(B, TB, SB), ir_binary_operands(Op, SA, TA, LA, SB, TB, LB), ir_arith_warn(Op, A, TA, B, TB), ir_prec_warn(Op, A, B),
     ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL).
 %% C'S SHIFT BY A CONSTANT PAST ITS LEFT OPERAND'S WIDTH OR BELOW ZERO, AND C'S INTEGER DIVISION BY A CONSTANT ZERO (1.6.105; C17 6.5.7/3
 %% and 6.5.5/5, undefined behaviour that clang warns of): `shift count >= width of type [-Wshift-count-overflow]', the promoted
@@ -3772,6 +3772,17 @@ ir_binary(Op, A, VA, TA, LA, B, V, T, LL) :- ir_expr(B, VB, TB, LB),
 %% and `remainder by zero is undefined', a compound assignment's too; each built with no word. A floating division is none
 ir_arith_warn(Op, A, TA, B, TB) :- catch(( ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB), ir_arith_warn_kind(Op, A, RA, B, RB, W) ), _, fail), !, ir_warn(W).   % a typedef's operand by its type: `-(lg)1 << 3'
 ir_arith_warn(_, _, _, _, _).
+%% A BITWISE OPERATOR WITH ONE COMPARISON OPERAND AND A SHIFT WITH AN ADDITIVE ONE (1.6.108; clang's DiagnoseBitwisePrecedence and
+%% DiagnoseAdditionInShift): `& has lower precedence than ==; == will be evaluated first [-Wparentheses]' and `operator '<<' has lower
+%% precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]', a candidate at the statement's line that the driver's
+%% tokens confirm (dr_prec_match/6), since the read keeps no parentheses; none where both operands of the bitwise operator compare
+ir_prec_warn(Op, A, B) :- memberchk(Op, ['&', '|', '^']), !,
+    ( ( ir_prec_cmp(A, C), \+ ir_prec_cmp(B, _) -> S = left ; ir_prec_cmp(B, C), \+ ir_prec_cmp(A, _) -> S = right ) -> nb_getval('$ir_line', L), ir_kw_warn(prec_bit(Op, C, S), L) ; true ).
+ir_prec_warn(Op, A, B) :- memberchk(Op, ['<<', '>>']), !, nb_getval('$ir_line', L),
+    ( A = bin(C, _, _), memberchk(C, ['+', '-']) -> ir_kw_warn(prec_shift(Op, C, left), L) ; true ),
+    ( B = bin(C2, _, _), memberchk(C2, ['+', '-']) -> ir_kw_warn(prec_shift(Op, C2, right), L) ; true ).
+ir_prec_warn(_, _, _).
+ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>=']).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
     forall(( ck_sub_term(X, Init), ir_ginit_term(X) ), ir_ginit_term_warn(X)).
@@ -3814,6 +3825,9 @@ ir_cond_word(K, L, C) :- ( C = assign('=', _, _) -> ir_kw_warn(assign_cond(K), L
 ir_kw_warn(W0, L) :- integer(L), L > 0, W0 =.. [F|As], ( nb_current('$ir_fn', Fn) -> true ; Fn = none ), ( nb_current('$ir_kw_seen', S0) -> true ; S0 = [] ),
     Key = k(Fn, F, As, L), ( memberchk(Key-N0, S0) -> N is N0 + 1 ; N = 1 ), nb_setval('$ir_kw_seen', [Key-N|S0]), append(As, [N], As1), W =.. [F|As1], !, ir_warn(W).
 ir_kw_warn(_, _).
+%% ... a range-based for's empty body, as each of its desugarings writes it: the element's declaration, then the program's `;', and
+%% a step over the generated iterator or index, which no program can name (1.6.108)
+ir_range_empty(Step, block([_, empty])) :- ck_sub_term(id(B), Step), atom(B), sub_atom(B, 0, 1, _, '$'), !.
 %% AN INTEGER AND A POINTER CAST TO EACH OTHER ACROSS THEIR WIDTHS (1.6.107): an integer narrower than a pointer, no constant, no bool and
 %% no enumeration, cast to a pointer is `cast to 'void *' from smaller integer type 'int' [-Wint-to-void-pointer-cast]' and
 %% `[-Wint-to-pointer-cast]' for another pointer; in C a pointer cast to a narrower integer `cast to smaller integer type 'int' from
@@ -5510,7 +5524,7 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
 ir_warn_order(_, _).
 ir_warn_split([], [], []).
 ir_warn_split([W|Ws], Now, Late) :- ( ir_warn_at_once(W) -> Now = [W|Now1], Late = Late1 ; Now = Now1, Late = [W|Late1] ), ir_warn_split(Ws, Now1, Late1).
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).   % a value of the target's width that its sign changes, `200' for a signed char (ir_const_conv/4)
 ir_string_cut(S, S0, S1) :- length(S, L), length(S0, L0), L0 < L, !, S1 = S0.   % the characters that the bound held, where C's warning dropped the rest
@@ -5726,6 +5740,7 @@ ir_stmt_(if(L, C, T, E)) :- !, ir_line(L), ir_scalar_expr(statement, C),
     ir_block(LM).
 ir_stmt_(while(L, C, S)) :- !, ir_line(L), ir_pos(P), ir_scalar_expr(statement, C),
     ir_label(LC), ir_label(LB), ir_label(LE), ir_block(LC), ir_cond(C, CC), ir_cond_word(while, L, C), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]),
+    ( S == empty -> ir_kw_warn(empty_body(while), L) ; true ),   % a loop's empty body, the driver's columns its rule (1.6.108)
     ir_block(LB), ir_loop_push(LE, LC), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop, ir_pos_set(P), ir_end(['br label %', LC]), ir_block(LE).
 ir_stmt_(do(L, S, C)) :- !, ir_line(L), ir_scalar_expr(statement, C),
     ir_label(LB), ir_label(LC), ir_label(LE), ir_block(LB), ir_loop_push(LE, LC), ir_stmt(S), ir_loop_pop,
@@ -5739,6 +5754,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ( Init = decl(_, Vs) -> ir_dbg_init_pos(L, Vs), ir_locals(Vs, none), ir_pos_set(P) ; Init == none -> true ; ir_expr(Init, _, _), ir_unused_warn_at(L, Init) ),   % the init's declaration at its name (-g), as clang has it
     ir_label(LC), ir_label(LB), ir_label(LS), ir_label(LE), ir_xkey(for_init), ir_block(LC), ir_pos_set(P),   % -g: the init's branch at its first token, as clang's (0.242)
     ( C == none -> ir_end(['br label %', LB]) ; ir_scalar_expr(statement, C), ir_cond(C, CC), ir_cond_word(for, L, C), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]) ),
+    ( S == empty -> ir_kw_warn(empty_body(for), L) ; ir_range_empty(Step, S) -> ir_kw_warn(empty_body(range_for), L) ; true ),
     ir_block(LB), ir_loop_push(LE, LS), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop,
     ( Step == none, nb_current('$ir_xcols', on), \+ ccl_lang(cpp) -> ir_pos_set(P) ; true ), ir_block(LS), ir_pos_set(P), ( Step == none -> true ; ir_expr(Step, _, _) ), ir_end(['br label %', LC]),   % no step: the body's end at the loop's place, as clang's (-g, 0.242)
     ir_block(LE), ir_run_defers(1), ir_env_pop.

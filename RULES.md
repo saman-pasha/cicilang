@@ -5633,6 +5633,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   operator `class('Fo')`, where clang++ builds them; a constructor and a destructor, a base, a static member, an array
   of the objects and a pointer among them. A class of data members alone, which the reader reads a struct, keeps its
   road. `test/cpp/run/classdecls.cpp`. (1.6.69, 1.6.71)
+- ... AND ONE IN A CLASS'S MEMBERS (1.6.108; [class.mem], [class.nest]; `cpp_sco_members/2`, `cpp_sco_body/2`,
+  `cpp_sco_named/5`, `cpp_sco_decl_class/3`): `struct A { struct In { int k = 4; } in, in2; };` is the nested class
+  `In`, then the members `in` and `in2` of the type `struct In`, at every depth -- a class declared alone whose member
+  defines one too --, in a class template's body and in a local class's (`cpp_sco_local/2`), an array's and a pointer's
+  member, a class in C's form (one with no method and no base, `struct('P', Ms)`) and an unnamed one of C++'s form (one
+  with a default member initializer), named after its first member, `__anon_an`; an outer class in C's form takes C++'s
+  once a nested class stands among its members, a union's own members stay as they are, and the class is found at the
+  declarator's type alone, never in another class's body (an anonymous union's member was taken). `in` was no member of
+  `A` (`no member named 'in' in 'A'`, in a const member function too), `In::P` in A's member `undeclared('In.P')` and
+  `A::P` of a class in C's form `no_member_type('A','P')`. The check of a member of its own record's type walks such a
+  nested record (`cpp_self_member/3`): `struct N { struct M { M m; } x; };` is `field has incomplete type 'M'`, as
+  1.6.95 has it, where the split made it a stack overflow again. `test/cpp/run/membernested.cpp`; the driver gate's
+  checks of 1.6.108. (1.6.108)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -7338,6 +7351,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `ranges.get`, and `auto [__begin, __end] = ranges::search(...)` in split_view's `__find_next` found only std's 44
   overloads. The hidden object takes its initializer walked once (`'$cpp_walked'`): walked again, its temporary's
   declaration was default-constructed before its constructor ran. `bindsubrange.cpp`.
+- A STRUCTURED BINDING OF AN ARRAY, AND OVER AN ARRAY'S RANGE-BASED FOR (1.6.108; [dcl.struct.bind]/2, [stmt.ranged]/1):
+  `auto [x, y] = a;` names each element of its index, by a copy, a reference and a const reference, its count the
+  array's; `for (auto [s, t] : ps)` binds each element by an index, as a class's range binds its iterator's. The first
+  was `not lowered yet: bindings_of(arr(...))` and the second `not_checked 'range_for'`. `test/cpp/run/arraybind.cpp`.
+  (1.6.108)
 
 ## Templates
 
@@ -16591,6 +16609,28 @@ in the first topic (The ccllib gate).
   statement's line ('$ir_kw_seen'), and the driver finds that statement among the file's tokens ('$dr_tok_file'), says
   the warning at its line, and none where parentheses wrap the assignment, two names before the `=` make a declaration,
   or the `;` has a line of its own. (1.6.107)
+- ... A LOOP'S EMPTY BODY (1.6.108; clang's DiagnoseEmptyLoopBody; `ir_range_empty/2`, the driver's `dr_empty_kw/5`,
+  `dr_loop_typo/6`, `dr_kw_col/5`, `dr_for_parts/2`): `for loop has empty body [-Wempty-body]`, `while loop ...` and
+  `range-based for loop ...` with clang's note, where the `;` stands on the `)`'s line, the loop stands directly in a
+  block (the token before it `;`, `{` or `}`: none in an if's branch nor after a label), and the next statement is a
+  block or starts right of the loop's keyword -- on its line, or first on a later line at a column past the keyword's,
+  the columns bytes of the line's text, a tab one, as clang counts them; none at a `}`. A range-based for is known by
+  its desugared body, the element's declaration and the program's `;`, over a step of the generated iterator or index; a
+  for's group has two `;` at its top, a range-based for's none. (1.6.108)
+- ... A BITWISE OPERATOR WITH ONE COMPARISON OPERAND AND A SHIFT WITH AN ADDITIVE ONE (1.6.108; clang's
+  DiagnoseBitwisePrecedence and DiagnoseAdditionInShift; `ir_prec_warn/3`, the driver's `dr_prec_match/6`, `dr_side/5`,
+  `dr_side_top/3`, `dr_tok_depths/4`): `& has lower precedence than ==; == will be evaluated first [-Wparentheses]` with
+  clang's notes `place parentheses around the '==' expression to silence this warning` and `place parentheses around the
+  & expression to evaluate it first`, of `&`, `^` and `|` where one operand compares and the other not, at the bitwise
+  operator's line; and `operator '<<' has lower precedence than '+'; '+' will be evaluated first
+  [-Wshift-op-parentheses]` with its note, of either side, at the additive operator's line. The lowering notes the K-th
+  candidate of its kind at the statement's line, and the driver finds in the statement's tokens the binary operator
+  whose operand on that side -- the tokens at its depth up to an operator that binds less, a separator or the group that
+  holds it -- has the comparison or the additive operator for its top, the binary operator at that depth that binds
+  least, the last of them where several bind alike; none where parentheses wrap it, and none of a bitwise operator whose
+  other operand's top is a bitwise operator that no parentheses wrap, which clang takes for an eager logical operator:
+  `a & b & r == 1` is none, `(a & b) & r == 1` one. `&&` within `||` is no default warning of clang's.
+  `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108. (1.6.108)
 - **A STRING LITERAL THAT INITIALIZES AN ARRAY FITS ITS BOUND** (0.302; C17 6.7.9/14, [dcl.init.string]/2;
   `ir_string_bound/3`, a local's `ir_init_string/3` and wide `ir_init/3`, a global's `ir_gconst/3`): its characters, and
   the terminator where there is room. C takes a literal that fills the bound with none, `char s[3] = "abc"`, and C++
@@ -20218,28 +20258,36 @@ Declarations topic of the C++ reader).
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23. 1.6.104 made C's excess elements clang's
   warnings.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.107 LEAVES (found at 1.6.104; the driver's topic, the
-  lowering's): `-Wparentheses` of `&` within `==` and of `&&` within `||`, and `-Wshift-op-parentheses`, which want the
-  read's parentheses; `-Wempty-body` of a loop; `-Wformat` and `-Wfortify-source`; a double constant that rounds to
-  zero, which the reader holds as 0.0; a 64-bit constant's overflow, the host's integers being inexact past 2^52; a
-  comparison in parentheses, `(x == 1);`, which takes the comparison's words where clang says `expression result
-  unused`, and `x && (g(), 1);`, of which clang says it; clang's note `expanded from macro`, and in C++ `passing
-  argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U' for 1st
-  argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr int d8 =
-  f8(200);` over a `signed char` parameter), a comma in a reference's initializer and a literal's conversion in C++20's
-  parenthesized aggregate and in a const reference's temporary none, and a default member initializer's warning once
-  where clang says it twice in a class whose constructor is implicit and twice more in each instance of a template, with
-  its notes; a label that only a later goto names, taken for no path's though a reached path may jump there; clang's
-  column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build ending at
-  its first. A global's list whose items are elided into its elements' braces, with a designator after its excess item,
-  places the designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3`
-  counts no elided list). The safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be
-  said. (1.6.105 did the pointers' qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.108 LEAVES (found at 1.6.104; the driver's topic, the
+  lowering's): `-Wformat` and `-Wfortify-source`; a double constant that rounds to zero, which the reader holds as 0.0;
+  a 64-bit constant's overflow, the host's integers being inexact past 2^52; a comparison in parentheses, `(x == 1);`,
+  which takes the comparison's words where clang says `expression result unused`, and `x && (g(), 1);`, of which clang
+  says it; clang's note `expanded from macro`, and in C++ `passing argument to parameter 'u' here` and `candidate
+  function not viable: no known conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds
+  to a constant says no argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter), a comma in
+  a reference's initializer and a literal's conversion in C++20's parenthesized aggregate and in a const reference's
+  temporary none, and a default member initializer's warning once where clang says it twice in a class whose constructor
+  is implicit and twice more in each instance of a template, with its notes; a label that only a later goto names, taken
+  for no path's though a reached path may jump there; clang's column, its count line `N warnings generated.`, and the
+  warnings that clang says after an error, the build ending at its first. The warnings that the file's tokens confirm
+  (1.6.107, 1.6.108) count the candidates of a statement, so that a candidate in parentheses before one with none in the
+  same statement takes its place, and a loop after another statement on its line is no loop of the block's to them. A
+  global's list whose items are elided into its elements' braces, with a designator after its excess item, places the
+  designator (`struct p g[2] = {1, 2, 3, 4, 5, [0].a = 9};` keeps 9 where clang keeps 1; `ir_gexcess_cut/3` counts no
+  elided list). The safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said.
+  (1.6.105 did the pointers' qualifiers, a pointer compared with an integer, the shifts, a constant's overflow and
   conversion, the bounds, a body's end, a constant division by zero and the values thrown away; 1.6.106 C++'s warnings,
   the literals' conversions, the bit-fields' truncation and C's notes of a parameter and of a member's array; 1.6.107
   the comparisons that their operands fix, the constant logical operands, the casts, the strings, the floating
   constants' magnitude, sizeof of an array parameter, an assignment as a condition and an if's and a switch's empty
-  body.)
+  body; 1.6.108 a loop's empty body, a bitwise operator with a comparison operand and a shift with an additive one.)
+- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a named class defined in an
+  anonymous union's member, `union { struct S { int a, b; } s; long l; };`, builds, as it did before 1.6.108, where
+  clang++ refuses (`types cannot be declared in an anonymous union`); a local class in a member function's body is not
+  walked (`cpp_sco_local/2` walks a free function's), nor a union's own members, whose C form is right already: a named
+  class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long l; int f() const; };`,
+  is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where clang++ builds it, with
+  the union's members split or not.
 - C++'S INTEGER FOR AN ENUMERATION AND A BIT-FIELD'S TRUNCATION, WHAT 1.6.106 LEAVES (the C++ reader's topic, the
   lowering's): the place's enumeration is named by its scope where the program wrote its bare name, `'S::Dir'` for
   clang++'s `'Dir'`; a class's enumerator is folded to its value, so that in the class an integer equal to one of the
@@ -20247,10 +20295,8 @@ Declarations topic of the C++ reader).
   a fixed type, `E e = {5};`, is kept as the direct form is; an anonymous enumeration's enumerator for another
   enumeration is named `'int'`, an lvalue, where clang++ names `'(unnamed enum at F:L:C)'`. A constant of 2^61 or more,
   which the reader and the evaluator hold as text (`big(...)`), is given to a bit-field with no warning, and C's `true`,
-  stdbool's macro, for a signed field of one bit is warned of, where clang finds the macro and says none. Found beside
-  them, and older: a nested class's enumerator that the enclosing class's member names by the nested class, `in.k =
-  In::P;`, is `not lowered yet: undeclared('In.P')`, and a member whose class its own declaration defines, `struct In {
-  ... } in;`, is `no member named 'in' in 'const A'` in a const member function.
+  stdbool's macro, for a signed field of one bit is warned of, where clang finds the macro and says none. (1.6.108 did
+  the two older faults that the probes found beside them, of a member whose class its own declaration defines.)
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): the faults of a stopped item that this
   record named -- an else's statement with no `;`, two names or a name and a literal side by side on one line, a C++
   braced list's fault, a value's end at file scope before a `)` -- are said in clang's words since 1.6.89 to 1.6.93;

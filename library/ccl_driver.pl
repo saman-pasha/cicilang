@@ -1809,6 +1809,9 @@ dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to
 dr_warn_note(checked(W), F, L) :- !, dr_warn_note(W, F, L).
 dr_warn_note(assign_cond(_, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the assignment to silence this warning']), dr_note_line(F, L, ['use \'==\' to turn this assignment into an equality comparison']).
 dr_warn_note(empty_body(_, _), F, L) :- !, dr_note_line(F, L, ['put the semicolon on a separate line to silence this warning']).
+dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']),
+    dr_note_line(F, L, ['place parentheses around the ', Op, ' expression to evaluate it first']).
+dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']).
 dr_warn_note(_, _, _).
 dr_note_line(F, L, Ws) :- write(F), write(':'), write(L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
@@ -1835,12 +1838,66 @@ dr_file_tokens(F, Ts) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), excl
 %% line of its own say nothing. The file's tokens are read once ('$dr_tok_file')
 dr_token_checked(assign_cond(_, _)).
 dr_token_checked(empty_body(_, _)).
+dr_token_checked(prec_bit(_, _, _, _)).
+dr_token_checked(prec_shift(_, _, _, _)).
 dr_token_line(assign_cond(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_assign_kw(Ts, K, L, R), Rs), nth1(N, Rs, at(L1)).
-dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_empty_kw(Ts, K, L, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_empty_kw(Ts, F, K, L, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; dr_file_tokens(F, Ts), nb_setval('$dr_tok_file', F-Ts) ).
 dr_assign_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), ( dr_wrapped(Cond, In) -> dr_top_assign(In, _), R = paren ; dr_top_assign(Cond, LA), R = at(LA) ).
-dr_empty_kw(Ts, K, L, R) :- append(_, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], _, LC, After), After = [tok(p, ';', LS)|After2],
-    \+ After2 = [tok(kw, else, _)|_], ( LS =:= LC -> R = at(LS) ; R = apart ).
+dr_empty_kw(Ts, F, K0, L, R) :- ( K0 == range_for -> K = for ; K = K0 ), append(Pre, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, LC, After),
+    dr_for_parts(K0, In), After = [tok(p, ';', LS)|After2], \+ After2 = [tok(kw, else, _)|_],
+    ( LS =\= LC -> R = apart ; memberchk(K, [for, while]), \+ ( last(Pre, tok(p, P, _)), memberchk(P, [';', '{', '}']), dr_loop_typo(F, Pre, K, L, LS, After2) ) -> R = apart ; R = at(LS) ).
+%% ... a for's group of two `;' at its top, a range-based for's of none (C++20's initializer aside: of one)
+dr_for_parts(for, In) :- !, dr_split_top(In, ';', [_, _, _|_]).
+dr_for_parts(range_for, In) :- !, dr_split_top(In, ';', Ps), length(Ps, N), N =< 2.
+dr_for_parts(_, _).
+%% ... A LOOP'S EMPTY BODY (1.6.108, clang's DiagnoseEmptyLoopBody): the next statement of the block is a block, or starts right of
+%% the loop's keyword -- on the keyword's line, or first on a later line at a column past the keyword's; a `}' none. The columns
+%% are bytes of the line, a tab one, as clang's presumed column counts them
+dr_loop_typo(_, _, _, _, _, [tok(p, '{', _)|_]) :- !.
+dr_loop_typo(F, Pre, K, L, LS, [tok(_, X, LT)|_]) :- X \== '}', integer(LT),
+    ( LT =:= L -> true ; LT > LS, dr_indent_col(F, LT, BC), dr_kw_col(F, Pre, K, L, SC), BC > SC ).
+dr_kw_col(F, Pre, K, L, Col) :- findall(x, member(tok(kw, K, L), Pre), Xs), length(Xs, N0), N is N0 + 1, dr_src_line(F, L, Cs), atom_codes(K, KCs),
+    findall(B, ( append(Bf, Rest, Cs), append(KCs, Af, Rest), \+ ( last(Bf, C0), dr_word_char(C0) ), \+ ( Af = [C1|_], dr_word_char(C1) ), length(Bf, B) ), Bs),
+    nth1(N, Bs, B0), Col is B0 + 1.
+dr_indent_col(F, L, Col) :- dr_src_line(F, L, Cs), append(Ws, Rest, Cs), \+ ( Rest = [C|_], ( C =:= 0'  ; C =:= 0'\t ) ), !, length(Ws, W), Col is W + 1.
+dr_src_line(F, L, Cs) :- read_file_to_codes(F, All), split_string(All, "\n", "", Ss), nth1(L, Ss, S), string_codes(S, Cs).
+dr_word_char(C) :- ( code_type(C, alnum) ; C =:= 0'_ ), !.
+%% ... AN OPERATOR'S OPERAND THAT NO PARENTHESES WRAP (1.6.108, ir_prec_warn/3): in the statement that begins at the line, the binary
+%% operator, then its operand on each side, the tokens at its depth up to an operator that binds less (on the right: no more), a
+%% separator or the group that holds it; the operand on the side is the comparison or the additive operator when that is its top
+%% operator, the one at that depth that binds least, the last of them (dr_side_top/3); and a bitwise operator whose other operand's
+%% top is a bitwise operator is no warning, `none', as clang's DiagnoseBitwisePrecedence has it: `a & b & r == 1' is none, and
+%% `(a & b) & r == 1' is one
+dr_prec_match(Ts, L, Op, C, S, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_stmt_run(Run0, 0, Run),
+    dr_tok_depths(Run, 0, none, Ds), append(Lf, [d(tok(p, Op, LO), D, yes)|Rt], Ds), dr_op_prec(Op, P), reverse(Lf, RLf),
+    dr_side(RLf, D, P, left, SL0), reverse(SL0, SL), dr_side(Rt, D, P, right, SR), ( S == left -> Own = SL, Other = SR ; Own = SR, Other = SL ),
+    dr_side_top(Own, D, tok(p, C, LC)),
+    (   memberchk(Op, ['&', '|', '^']), dr_side_top(Other, D, tok(p, X, _)), memberchk(X, ['&', '|', '^']) -> R = none
+    ;   memberchk(Op, ['<<', '>>']) -> R = at(LC)   % a shift's words at its additive operator, a bitwise one's at itself
+    ;   R = at(LO) ).
+dr_stmt_run([], _, []).
+dr_stmt_run([T|Ts], D, Rs) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> Rs = [] ; Rs = [T|Rs1], dr_tok_depth(T, D, D1), dr_stmt_run(Ts, D1, Rs1) ).
+%% ... each token at its depth, a group's parentheses at the depth that holds the group, and whether an operand ends before it
+dr_tok_depths([], _, _, []).
+dr_tok_depths([T|Ts], D, Prev, [d(T, D1, B)|Ds]) :-
+    ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D - 1, D2 = D1 ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 = D, D2 is D + 1 ; D1 = D, D2 = D ),
+    ( Prev \== none, dr_operand_end(Prev) -> B = yes ; B = no ), dr_tok_depths(Ts, D2, T, Ds).
+dr_operand_end(tok(K, _, _)) :- memberchk(K, [id, str, int, lit, chr, num]), !.
+dr_operand_end(tok(p, X, _)) :- memberchk(X, [')', ']']), !.
+dr_operand_end(tok(kw, X, _)) :- memberchk(X, [this, true, false, nullptr]).
+dr_side([], _, _, _, []).
+dr_side([X|Ds], D, P, Dir, Side) :- X = d(T, TD, B), ( ( TD < D ; TD =:= D, dr_side_stop(T, B, P, Dir) ) -> Side = [] ; Side = [X|S1], dr_side(Ds, D, P, Dir, S1) ).
+dr_side_stop(tok(p, X, _), _, _, _) :- memberchk(X, [',', ';', '?', ':', '=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']), !.
+dr_side_stop(tok(p, X, _), yes, P, Dir) :- dr_op_prec(X, Q), ( Dir == left -> Q < P ; Q =< P ).
+%% ... an operand's top operator: of the binary operators at its depth, in the source's order, the one that binds least, the last of
+%% them where several bind alike, as C's left to right grouping has it
+dr_side_top(Side, D, T) :- findall(Q-NI-T0, ( nth1(I, Side, d(T0, D, yes)), T0 = tok(p, X, _), dr_op_prec(X, Q), NI is -I ), Ps), msort(Ps, [_-_-T|_]).
+dr_op_prec('*', 13). dr_op_prec('/', 13). dr_op_prec('%', 13). dr_op_prec('+', 12). dr_op_prec('-', 12). dr_op_prec('<<', 11). dr_op_prec('>>', 11).
+dr_op_prec('<', 10). dr_op_prec('>', 10). dr_op_prec('<=', 10). dr_op_prec('>=', 10). dr_op_prec('==', 9). dr_op_prec('!=', 9). dr_op_prec('&', 8).
+dr_op_prec('^', 7). dr_op_prec('|', 6). dr_op_prec('&&', 5). dr_op_prec('||', 4).
 %% ... a statement's condition: an if's, a while's and a switch's group, its part after C++17's initializer, a for's second part, a
 %% do's while after its body
 dr_kw_cond(Ts, do, L, Cond) :- !, append(_, [tok(kw, do, L)|Rest], Ts), dr_skip_stmt(Rest, Rest1), Rest1 = [tok(kw, while, _), tok(p, '(', _)|R2], dr_group(R2, 0, [], Cond, _, _).
@@ -1933,7 +1990,9 @@ dr_warn_words(int_to_ptr(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to \'
 dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
-dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, atomic_list_concat([K, ' statement has empty body'], M).   % 1.6.107
+dr_warn_words(prec_bit(Op, C, _, _), M, ' [-Wparentheses]') :- !, atomic_list_concat([Op, ' has lower precedence than ', C, '; ', C, ' will be evaluated first'], M).   % 1.6.108, ir_prec_warn/3
+dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, atomic_list_concat(['operator \'', Op, '\' has lower precedence than \'', C, '\'; \'', C, '\' will be evaluated first'], M).
+dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107
 dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, dr_int_conv_site(Site, A, B, Ps), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
 dr_pp_warnings_([]).
