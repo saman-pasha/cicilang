@@ -1162,9 +1162,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing, a `-mcpu=` on x86 was dropped, and `cortex-a72+crypto` was a CPU's name that LLVM did not know, its generic
   CPU taken. The driver hands `--cpu=NAME` and `--features=+a,+b` to the embedded LLVM, whose topic names the default
   and the checks.
-- `-f* -pedantic`, `-Werror`, `-Wno-error`, their `=NAME` forms, `-Wl,`, `-Wa,` and `-Wp,`, and an unknown `-g` form are
-  accepted and ignored, and `-w` says no warning, as clang's (1.6.102: it was `unknown argument: '-w'`); `-Wno-NAME`
-  and `-WNAME` act (below, 1.6.119); no `-std=` is (0.257, the levels below). `-isystem DIR` is a directory searched
+- `-f* -pedantic`, `-Wl,`, `-Wa,` and `-Wp,`, clang's driver's `-W` flags of a value (`-Wframe-larger-than=N`,
+  `-Wlarger-than=N`, `-Wsystem-headers-in-module=`, `-Wundef-prefix=`, `-W[no-]nonportable-cfstrings`) and an unknown
+  `-g` form are accepted and ignored, and `-w` says no warning, as clang's (1.6.102: it was `unknown argument: '-w'`);
+  `-Wno-NAME`, `-WNAME`, `-Werror`, `-Wno-error` and their `=NAME` forms act (below, 1.6.119, 1.6.120); no `-std=` is
+  (0.257, the levels below). `-isystem DIR` is a directory searched
   after every `-I` one, `-iquote DIR` one for a quoted name alone, after the includer's directory and before `-I`'s, and
   `-idirafter DIR` one after every other directory, each in both spellings, as clang searches them (1.6.103: each was
   `unknown argument`; `ccl_resolve_include/3`, `ccl_include_path/1`). EACH BUILD'S `-I` IS ITS OWN (1.6.103,
@@ -1184,12 +1186,37 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-Wno-unused-value -Wunused-comparison` says the comparisons' words alone, `-Wno-constant-conversion
   -Wsingle-bit-bitfield-constant-conversion` a one-bit field's alone of the three, `-Wno-unused -Wall` all. The tree is
   `library/ccl_wgroups.pl`, `ccl_wparent(Group, Parent)`, 673 edges that `module/gen-wgroups.sh` writes from LLVM 23's
-  `diagtool tree`, loaded at the first warning that a run's flags may turn off. A warning turned off takes its notes
+  `diagtool tree --internal`, with `ccl_wgroup(Group, Kind)` of its 1203 groups (1.6.120, below), loaded at a run's
+  first `-W` flag (`dr_wflags/3`; 1.6.119 loaded it at the first warning). A warning turned off takes its notes
   with it, and the include chain of a header (`In file included from`) leads the next warning of the header that is said
   (`'$dr_chain_owed'`). The lowering's words (`dr_ir_warning/4`) and the preprocessor's (`dr_pp_warnings_/1`) both ask
   it. `-Wno-NAME` was ignored, and two checks of the driver gate, which give `-Wno-unreachable-code-generic-assoc` and
   `-Wno-initializer-overrides` to both compilers, failed once cicilang said those warnings (1.6.115). The driver gate's
-  checks of 1.6.119. (1.6.119)
+  checks of 1.6.119. (1.6.119, 1.6.120)
+- A WARNING MADE AN ERROR (1.6.120; clang's `-Werror`, Warnings.cpp's ProcessWarningOptions, DiagnosticsEngine's
+  setSeverity and getDiagnosticSeverity; `dr_warn_state/2`, `dr_wact/4`, `dr_warn_level/3`): the flags are folded in
+  their order over each warning's flag -- `-Werror=NAME` over it makes it an error, and on where it was off;
+  `-Wno-error=NAME` makes an error a warning again and marks it, so that `-Werror` passes it by in any order; `-WNAME`
+  after `-Werror=NAME` keeps the error, `-Wno-NAME` turns it off; `-Werror` and `-Wno-error`, and `-Werror=` and
+  `-Wno-error=` with no name, make every warning that no mark keeps one an error and not, the last deciding;
+  `-Werror-implicit-function-declaration` is GCC's old `-Werror=implicit-function-declaration`. An error's words are the
+  warning's, `error:` and `[-Werror,-WNAME]` (`[-Werror]` where the warning has no flag), with its notes; it is counted,
+  and its file's output -- the object, the assembly, the IR, the link -- is not written (`'$dr_werrors'` in `dr_c/5` and
+  `dr_ll/5`). `-w` says none, as clang's `-w` beats `-Werror`. `-Werror` and its forms were accepted and ignored. The
+  driver gate's checks of 1.6.120. (1.6.120)
+- A FLAG THAT NAMES NO GROUP IS SAID (1.6.120; Warnings.cpp's EmitUnknownDiagWarning, DiagnosticIDs::getNearestOption;
+  `dr_wflags/3`, `dr_wknown_or/3`, `dr_wnearest/2`, `dr_wunknown_say/0`): a `-W` flag whose name no group of clang's
+  has, or whose group holds remarks alone (`-Wpass`, `-Wmodule-build`: `ccl_wgroup(G, remark)`), is `warning: unknown
+  warning option '-Wfoo' [-Wunknown-warning-option]`, at each input's start before its words, as each of clang's
+  compiles says it; the prefix is the flag's, `-W`, `-Wno-`, `-Werror=` -- `-Wno-error=foo` said as `-Werror=foo`, as
+  clang says it -- and `-Wfatal-errors=`; clang's nearest name follows, `; did you mean '-Wno-parentheses'?`, the one
+  group that holds a warning whose edit distance to the name is least and no more than the name's length, none where two
+  are as near; `-Werrorfoo` is `unknown -Werror warning specifier: '-Werrorfoo'`. Its own flag is
+  `-Wunknown-warning-option`, whose state ALL the flags decide, as clang's second pass over them does: `-Wfoo
+  -Wno-unknown-warning-option` says nothing, `-Werror -Wfoo` an error that stops the build. A group that clang knows and
+  that holds nothing (`-Wabi`, `ccl_wgroup(G, quiet)`) is no word, and is no nearest name. `bin/cicilang` passes each
+  `-W` flag as it is written (`wopt/1`) and the driver reads it; the flags' own words, which name no file, reach stderr
+  (its `awk`). A flag that named no group said nothing. (1.6.120)
 - `-fno-rtti` acts (0.191), as clang++'s does: the option `no_rtti`, libc++'s no-RTTI configuration and `typeid`
   refused (the Configuration chosen through the macros topic); `-frtti`, the default, takes it back, and the last of
   the two on the line wins (`bin/cicilang`'s `rtti`).
@@ -1593,10 +1620,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the count of the errors. With `-o` a path whose directory is not there, nothing is built: `no/such/dir/ok.o: error:
   unable to open the output file: no such directory 'no/such/dir'`, then `cicilang: 1 error(s)`. A check of the driver
   gate. (0.290)
-- The user's own `#error` is an error (`dr_diag(F, pp_error(M), ...)`). Its `#warning` lines print after the read as
-  `file:line: warning: text [-W#warnings]`, clang's flag words (1.6.102), and count as no error. A file whose run said
-  one is read at every build, not kept in the store (1.6.102, reader 254; `ccl_read_file_/3`): the store served the
-  read, which runs no directive, and the next build said none. `driver.sh`'s check. (0.93, 1.6.102)
+- The user's own `#error` is an error (`dr_diag(F, pp_error(M), ...)`). Its `#warning` lines are `file:line: warning:
+  text [-W#warnings]`, clang's flag words (1.6.102), and count as no error. A file whose run said one is read at every
+  build, not kept in the store (1.6.102, reader 254; `ccl_read_file_/3`): the store served the read, which runs no
+  directive, and the next build said none. `driver.sh`'s check. (0.93, 1.6.102)
+- A PREPROCESSOR'S WARNING IS SAID IN ITS PLACE (1.6.120; `dr_pp_pending/2`, `dr_pp_merge/4`, `dr_emit_key/3`,
+  `dr_pos_key/4`, `dr_body_next_key/4`, `dr_after_key/5`, `dr_stmt_end_word/1`): clang's preprocessor says a `#warning`,
+  and `#pragma pack`'s words, as its parse reaches the directive, so a body's words before it come first; the words that
+  Sema keeps to a body's end (a constant's conversion, a value thrown away, a body that returns not; `ir_warn_order/2`)
+  come after the directives between the body's `}` and the next token, which the parse reads before it ends the body --
+  a header's `#warning` that an `#include` there brings among them --, and the words that Sema says as it takes a whole
+  statement (an unused comparison, an empty body) after the directives before the next statement's first token. Each
+  word has its place in the unit's order -- the lines of the includes that brought its file, then its line --, a body's
+  end's word the place of the token after the body, the braces of a namespace and of a linkage specification seen
+  through (`dr_top_spans/3`), and a preprocessor's word is said before the first word of a later place; a header's word
+  after its `In file included from`, which it lacked. All were said after the read, before every word of the lowering. A
+  build that lowers not (`-ast-dump`, a missing `#include`, an own header's stop) and a read that stops say them first,
+  as before (`dr_pp_now/2`). The driver gate's checks of 1.6.120. (1.6.120)
 - One `awk` pass in `bin/cicilang` splits the answer. `: error: `, `: warning: ` and `: note: ` lines go to stderr. The
   `cicilang: ...` lines (but `cicilang: ok`) and `unit(...)` lines go to stdout. All else is DROPPED; under `-E` the
   text passes. (0.44, 0.93)
@@ -3209,6 +3249,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   = { ... };` in the file is an array of `CSS_NPROPS` elements, and a longer list is refused (the lowering's topic of
   initializers), where the list's count was the bound, with no word -- after an `extern`, in a header or in the file,
   and after a tentative definition. `test/c/run/xmacro.c`; the driver gate. (0.104, 0.108, 0.310)
+- ... AND THE BOUND OF A LATER ONE (1.6.120; C17 6.2.7/3; `ir_composite_arrays/2`, before the lowering's table): the
+  program's own declarations at file scope of an array of no bound take another declaration's bound, `int a[]; int
+  a[5];` one array of five -- it was `[0 x i32]`, the program's writes past its object, and `sizeof a` not lowered. A
+  TENTATIVE DEFINITION OF AN ARRAY OF NO BOUND THAT NO DECLARATION COMPLETES IS AN ARRAY OF ONE ELEMENT (C17 6.9.2/2 and
+  its example 5; `ir_tent_one/5`): `char e[];` is `[1 x i8]`, and clang's `tentative array definition assumed to have
+  one element [-Wtentative-definition-array]` at its line, said at the unit's end; it was `[0 x i8]`, `static` too.
+  `sizeof` of an array of no bound is clang's `invalid application of 'sizeof' to an incomplete type 'char[]'`
+  (`ir_sizeof_refuse/1`), where it was `not lowered yet: expr(none)`, and `sizeof(int[])` 0. C alone. The driver gate's
+  checks of 1.6.120. (1.6.120)
 - Designated initializers work in arrays and nested (`[3] = x`, `.a.b = y`); a global's list is made positional
   (`ccl_init_norm`, C 6.7.9). `offsetof` folds through members, elements and anonymous members (`ccl_offsetof`).
   `test/c/run/designated.c`. (0.108)
@@ -5490,8 +5539,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   each file that it loads by a directive (0.282), and A LIBRARY HEADER BY THE FILES ITS SUMMARY RECORDS
   (`dr_cxx_key_deps/2`: `dep(P, T)`, the files its preprocessor pulled) -- a cold read is the header's preprocessed
   unit, whose items name no file, and a warm one its summary, so the key of a first build over a cold read was never met
-  again (the driver gate's check, over a fresh HOME). A file whose check fails keeps nothing, and one that names
-  `__DATE__`, `__TIME__` or `__TIMESTAMP__` none. It is written under a name of its own and renamed into place
+  again (the driver gate's check, over a fresh HOME). A file whose check fails keeps nothing, one whose check or
+  lowering said a warning nothing (1.6.120, `dr_ir_warned/0`, the store's rule of 1.6.104: a second build was served
+  the IR and said no word), and one that names `__DATE__`, `__TIME__` or `__TIMESTAMP__` none. It is written under a
+  name of its own and renamed into place
   (`ccl_tmp_name/2`), so a build beside another never reads half of one. `-v` says `served F from the IR cache`. A warm
   `stdstringstream.cpp` builds in 1.2 s served, 30.8 s lowered. `CICILANG_NO_IR_CACHE` set builds uncached:
   `test/config.sh` sets it, so every gate's builds are its fixtures' own, and the driver gate's check of the cache
@@ -7340,6 +7391,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   names `operator new[]` and `operator delete[]` apart, `operator('new[]')` and `operator('delete[]')` (they were `new` and
   `delete`, one name with the single forms), and marks `::new` and `::delete`, `global(E)` (reader 153); the mangler spells
   `na` and `da`. `allocrepl.cpp` (the library's allocations through the program's replacement too). (0.202)
+- A NEW-EXPRESSION OF AN AGGREGATE FROM VALUES INITIALIZES ITS MEMBERS AT THE STATEMENT'S LINE (1.6.120;
+  `cpp_new_line/1` in `cpp_new/4`): `new P(5.5, 6.5)`'s conversion words had no line. A new-expression over several
+  lines says them at its statement's first, where clang++ says each at its item (Not done). The driver gate's check of
+  1.6.120. (1.6.120)
 - A NEW-EXPRESSION (`cpp_new_expr/5`, `cpp_new_block/6` over `cpp_alloc_call/7`): for a class, unless it is written
   `::new`, the class's own `operator new` -- a member or a base's, static whether or not it says so ([class.free]/1;
   `cpp_alloc_members/2`, `'$cpp_alloc_m'/2`, `cpp_alloc_owner/3`), a member template among them, its instance the
@@ -16895,8 +16950,16 @@ in the first topic (The ccllib gate).
   `ir_lit_fp_text/3`, `ir_lit_bounds/3`, `ir_bitfield_warn/4`, `ir_bf_width/4`, `ir_bitfield_source/3`,
   `ir_scoped_enum_type/1`): a floating constant for an integer is `implicit conversion from 'double' to 'int' changes
   value from 2.5E-4 to 0 [-Wliteral-conversion]`, the value in clang's text of the source's precision (a float's eight
-  digits, a double's and a long double's sixteen), and one out of the target's range `implicit conversion of out of
-  range value from 'double' to 'int' is undefined`, the range in floating numbers; a bool's target and a cast none. A
+  digits, a double's sixteen), and one out of the target's range `implicit conversion of out of range value from
+  'double' to 'int' is undefined`, the range in floating numbers, a 64-bit low bound itself in it (1.6.120:
+  `-9223372036854775808.0`, where `Lo - 1.0` rounds to Lo, was past a long long's range); a bool's target and a cast
+  none. A LONG DOUBLE LITERAL BY ITS EXACT VALUE (1.6.120; `ir_ld_lit/5`, `ir_ld_trunc/4`, `ir_lit_mag_bound/3`,
+  `ir_ld_text/5`): its value as the long double holds it, the text rounded once (`ir_ld_value/2`, 0.154), its words to
+  the type's digits, (p * 59 + 195) / 196 -- x87's 20, the quad's 35 -- by APFloat's toString (the exact digits cut to
+  what the digits need, then rounded half up), and its range and its fraction the exact value's: `2.9L` is
+  `2.9000000000000000001` on x86-64 and `2.8999999999999999999999999999999999` on Linux aarch64,
+  `18446744073709551615.0L` in an unsigned long long's range, `1.00000000000000000001L` no word for a short, where the
+  double's sixteen digits and range were said; Apple's long double is a double's. A
   constant that a bit-field truncates is `implicit truncation from 'int' to bit-field changes value from 5 to 1
   [-Wbitfield-constant-conversion]`, a signed field of one bit's `... to a one-bit wide bit-field ...
   [-Wsingle-bit-bitfield-constant-conversion]`, at an initializer's item, an assignment and a global's braces; the
@@ -20467,10 +20530,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
-- C'S TENTATIVE DEFINITION OF AN ARRAY OF NO SIZE (found at 1.6.119, beside the alignments of globals): `char e[];` at
-  file scope with no later definition is an array of one element, as C17 6.9.2/5 has it and clang lays it (`[1 x i8]`);
-  here it is `[0 x i8]`.
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.119 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.120 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
   holds none; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
@@ -20483,7 +20543,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr int d8
   = f8(200);` over a `signed char` parameter), a literal's conversion in C++20's parenthesized aggregate none
   (`cpp_paren_items/3` writes each item as a cast, which the braced list's narrowing takes), and a new-expression of an
-  aggregate, `new P(5.5, 6.5)`, its items' words with no line, and a default member initializer's warning once where
+  aggregate over several lines, its items' words at its first line, a default member initializer's warning once where
   clang says it twice in a class whose constructor is implicit and twice more in each instance of a template, with its
   notes, and a format's or a size's warning in a template's instance, said with the function's own and without the note
   `in instantiation of function template specialization ... requested here`, where clang says it after the unit's;
@@ -20494,15 +20554,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the statement's line where clang++ says it at the argument's. The conversion warnings of an assignment whose both
   sides have them are said in the walk's order turned back, where clang says the left side's first (AnalyzeAssignment);
   a C++ enumerator, which the desugaring folds to its value, is said as an `int` where clang++ names its enumeration, an
-  unnamed one by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. A long double literal's value is said with a
-  double's digits, `2.9`, where clang says the x87's twenty, `2.9000000000000000001`, and its range is judged by the
-  double: `18446744073709551615.0L` is past an `unsigned long long`'s range here and in it for clang (`ir_float_lit/4`,
-  `ir_lit_conv/3`). A `#warning` in a function's body is said before the body's other words, where clang says it in its
-  place. C's `_Bool` is `bool` by the macro's state at the file's end, where clang takes the state at the warning: a
-  `#define bool _Bool` after the warning, or an `#undef bool` after it, gives the other word. `-Werror`, `-Werror=NAME`
-  and their `-Wno-` forms are accepted and ignored, and a `-Wno-NAME` that names no warning of clang's says nothing,
-  where clang says `unknown warning option`. The safe part refuses `return &x;` of a local before clang's
-  `-Wreturn-stack-address` could be said.
+  unnamed one by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state
+  at the file's end, where clang takes the state at the warning: a `#define bool _Bool` after the warning, or an `#undef
+  bool` after it, gives the other word. A preprocessor's word's place (1.6.120) is a statement's: a word that Sema says
+  inside a statement of several lines, before a directive among its lines, comes after the directive here; a C++ class's
+  member function defined in its body, which clang parses at the class's end, has its words at their lines. The word of
+  a tentative array of no bound, at the unit's end, is not said after an error. `-Wfatal-errors` is accepted and does
+  nothing more than the build's stop at its first error does. The safe part refuses `return &x;` of a local before
+  clang's `-Wreturn-stack-address` could be said.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.

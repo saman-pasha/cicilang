@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.119 the versions are: the module 1.6.119 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 263 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 281 (`ccl_lowering_version/1`,
+At 1.6.120 the versions are: the module 1.6.120 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 263 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 282 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -90,7 +90,8 @@ In `RULES.md`:
   `cicilang_link/3`. They are defined over `ccl_read_file/3`, `ccl_ir_units/2`, `ccl_compile/3` and `ccl_link/3`. (M2)
 - `bin/cicilang` takes clang's arguments: there are no new flags to learn (owner's rule). `-std` names the level of
   both languages. A flag it does not act on (`-f`, `-pedantic`, `-Werror`) is accepted and ignored.
-  (from the start; `-D` and `-U` act since 0.112, `-g` since 0.128, `-Wno-NAME` and `-WNAME` since 1.6.119)
+  (from the start; `-D` and `-U` act since 0.112, `-g` since 0.128, `-Wno-NAME` and `-WNAME` since 1.6.119, `-Werror`
+  and its forms since 1.6.120)
 - cocolog has one namespace, so every predicate of the library has a prefix. `ccl_` is for the reader, the include
   layer, the inference, the global macros and the build. `pp_`, `cpp_`, `ck_`, `ir_` and `dr_` are for the
   preprocessor, the desugaring, the check, the lowering and the driver. Only the four doors are `cicilang_`. The C
@@ -335,7 +336,8 @@ module/build-llvm.sh        transpiles ccl_llvm.cicili, compiles library/ccl_llv
 module/gen-uninames.pl      writes library/ccl_uninames.pl from Perl's Unicode::UCD
 module/gen-xid.pl           writes library/ccl_xid.pl: an identifier's characters past ASCII by the level and the white
                             space past ASCII (Perl's Unicode::UCD, the Annex D lists), as clang 18 and 21 take them
-module/gen-wgroups.sh       writes library/ccl_wgroups.pl: clang's warning groups, from LLVM's diagtool tree (1.6.119)
+module/gen-wgroups.sh       writes library/ccl_wgroups.pl: clang's warning groups and their kinds, from LLVM's diagtool
+                            tree (1.6.119, 1.6.120)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -377,8 +379,8 @@ library/ccl_uninames.pl     the \N{NAME} table, generated: Unicode 15.0.0's name
 library/ccl_xid.pl          an identifier's characters past ASCII by the language and its level, and the white space
                             past ASCII, generated (0.221): ccl_xid(Set, Lo, Hi), loaded on the first character past
                             ASCII
-library/ccl_wgroups.pl      clang's warning groups, generated (1.6.119): ccl_wparent(Group, Parent), loaded at the first
-                            warning that a run's -W flags may turn off
+library/ccl_wgroups.pl      clang's warning groups, generated (1.6.119): ccl_wparent(Group, Parent), and each group's
+                            kind, ccl_wgroup(Group, Kind) (1.6.120), loaded at a run's first -W flag
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call

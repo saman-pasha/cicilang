@@ -129,9 +129,8 @@ while [ $# -gt 0 ]; do
     -fno-exceptions|-fno-cxx-exceptions) eh="no_exceptions," ;;   # libc++'s no-exceptions configuration, as clang++ -fno-exceptions (0.193)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
-    -Wno-error|-Wno-error=*|-Werror|-Werror=*|-W[lap],*) ;;   # a warning as an error is not done; the linker's, the assembler's and the preprocessor's own flags are not the compiler's
-    -Wno-*) opts="$opts wflag(off, $(q "${1#-Wno-}"))," ;;   # A WARNING TURNED OFF BY ITS FLAG OR ITS GROUP, AND ON AGAIN, as clang's, the last flag over it deciding (1.6.119, dr_warn_off/1)
-    -W*) opts="$opts wflag(on, $(q "${1#-W}"))," ;;
+    -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
+    -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -f*|-pedantic|-g*) ;;   # accepted for clang's sake
     -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
     *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1 ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;
@@ -161,8 +160,8 @@ case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_lock "$KB"; kb_prepare "$KB" 
 res=$("$C" $store query "use_module(library(cicilang)), ccl_drive($inputs, $opts)" 2>&1)
 # one pass over the answer: diagnostics on stderr, as clang; `cicilang: ...' and `unit(...)' lines on stdout
 case "$opts" in
-  *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^In file included from / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
-  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^In file included from / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
+  *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^In file included from |^warning: unknown |^error: unknown / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
+  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^In file included from |^warning: unknown |^error: unknown / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
 esac
 # THE VERDICT IS THE DRIVER'S OWN LINE (0.302): a line that ends with it, and no line of cocolog's ERROR report, whose
 # trace lists the goals that were left to run -- `write('cicilang: ok')' among them, so an error raised past the inputs

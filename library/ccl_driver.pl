@@ -59,7 +59,8 @@ dr_setup(Options, Flags) :-
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
-    findall(wflag(WS, WN), member(wflag(WS, WN), Options), WFs), nb_setval('$dr_wflags', WFs), nb_setval('$dr_chain_owed', none),   % -Wno-NAME and -WNAME in their order (1.6.119, dr_warn_off/1)
+    findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
+    nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
@@ -155,13 +156,13 @@ dr_cpp_ext(F) :- member(E, [cpp, cc, cxx, 'C', cppm, ccm, cxxm, ixx, mpp]), dr_e
 
 %% a .c: read (headers, macros, := ...), the safe part, the IR, then what the options ask
 dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,                   % -E: the flattened text, cocolog's preprocessor (no clang)
-    dr_say(['preprocess ', F]), nb_setval('$dr_expansions', []),   % no expansion to note under an error of the run (1.6.24)
+    dr_say(['preprocess ', F]), nb_setval('$dr_expansions', []), dr_wunknown_say,   % no expansion to note under an error of the run (1.6.24)
     (   dr_catch(dr_preprocess(F, Options), E, (dr_report(F, E), fail)) -> true ; true ).
 dr_c(F, Options, Flags, Objs, Objs1) :-
-    dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options),
+    dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say,   % the -W flags that name no group, at each input's start (1.6.120)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
     (   dr_catch(cicilang_ast(F, AST), E1, (dr_pp_warnings, dr_report(F, E1), fail))
-    ->  dr_pp_warnings, dr_remember_expansions(AST), dr_note_includes(F, AST),
+    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options) -> writeq(AST), nl, Objs = Objs1
@@ -169,7 +170,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
             (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), dr_late_warnings(F), fail))
-            ->  dr_ir_warnings(F), dr_emit(F, IR, Options, Flags, Objs, Objs1)
+            ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
     ;   Objs = Objs1 ).
@@ -547,11 +548,12 @@ dr_lib_fn(wmemmove, '''int *(int *, const int *, __size_t)'' (aka ''int *(int *,
 %% builds are their fixtures' own
 dr_ir(F, AST, IR) :- ccl_lang(cpp), dr_cxx_ir_on, dr_cxx_ir_file(F, AST, P), !,
     (   catch(dr_cxx_ir_read(P, IR0), _, fail) -> dr_say(['served ', F, ' from the IR cache']), IR = IR0
-    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), catch(dr_cxx_ir_write(P, IR), _, true) ).
+    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( dr_ir_warned -> true ; catch(dr_cxx_ir_write(P, IR), _, true) ) ).   % ... and a C++ file's not (1.6.120): a second build said none
 dr_ir(F, AST, IR) :-
     dr_ir_ready, dr_ir_sig(F, AST, Sig),
     (   dr_ir_cached(F, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
-    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( nb_current('$ir_warnings', [_|_]) -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
+    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
+dr_ir_warned :- nb_current('$ir_warnings', [_|_]).   % a body's end's word is among them by then (ir_warn_order/2)
 dr_ir_ready :- ccl_kb_ready, dynamic('$ccl_irmeta'/3).                % cheap; an unset global would throw
 dr_ir_pred(F, P) :- atom_concat('$ccl_ir:', F, P), dynamic(P/2).
 dr_ir_sig(F, AST, Sig) :-
@@ -621,7 +623,8 @@ dr_cxx_ir_read(P, IR) :- exists_file(P), read_file_to_codes(P, Cs), Cs \== [], a
 dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD, '/ir\''], Mk), once(catch(proc_run(Mk, 10000, _, _), _, true)),
     atom_codes(IR, Cs), ccl_tmp_name(P, T), write_file_from_codes(T, Cs), rename_file(T, P).
 dr_ll(F, Options, Flags, Objs, Objs1) :-
-    read_file_to_codes(F, Cs), atom_codes(IR, Cs), dr_emit(F, IR, Options, Flags, Objs, Objs1).
+    nb_getval('$dr_werrors', WE0), dr_wunknown_say, read_file_to_codes(F, Cs), atom_codes(IR, Cs),
+    ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) ).
 dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
     (   memberchk(syntax_only, Options) -> Objs = Objs1
     ;   memberchk(emit_llvm, Options) -> dr_out(F, Options, ll, Out), dr_say(['write ', Out]), atom_codes(IR, Cs), write_file_from_codes(Out, Cs), Objs = Objs1
@@ -1781,7 +1784,8 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
         ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(RWs, RWs1), append(RWs1, Ws0, Ws2), nb_setval('$ir_warnings', Ws2)
     ;   true ),
     ( catch(dr_generic_warns(F, GWs), _, fail) -> true ; GWs = [] ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),   % _Generic's qualified associations (1.6.115), by line
-    (   ( Ws \== [] ; GWs \== [] ) -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_ir_warnings_(Ws1, F, none) )
+    dr_pp_pending(F, PWs),
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )
     ;   true ).
 %% _GENERIC'S ASSOCIATION OF A QUALIFIED TYPE (1.6.115; clang's -Wunreachable-code-generic-assoc, C17 6.5.1.1/2 after 6.3.2.1/2): an
 %% association whose type is qualified at its top -- `const int', `volatile int', `int *const' -- is never chosen, the controlling
@@ -1794,6 +1798,57 @@ dr_generic_qual(Ts, L, S) :- append(_, [tok(id, '_Generic', _), tok(p, '(', _)|R
     member(A, Assocs), once(append(TT, [tok(p, ':', _)|_], A)), TT = [tok(_, _, L)|_], \+ TT = [tok(kw, default, _)], dr_top_qual(TT),
     catch(( phrase(ccl_type_name([], T), TT), ir_type_aka(T, S) ), _, fail).
 dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, '*', _), After) -> true ; After = TT ), member(tok(kw, Q, _), After), memberchk(Q, [const, volatile, restrict]), !.
+%% A PREPROCESSOR'S WARNING IN ITS PLACE (1.6.120): clang's preprocessor says a #warning, and #pragma pack's words, as its parse
+%% reaches the directive, so that a body's words before it come first, and a body's words that Sema keeps to the body's end (a
+%% constant's conversion, a value thrown away, a body that returns not; ir_warn_order/2) come after the directives between the
+%% body's `}' and the next token, which the parse reads before it ends the body -- a header's #warning that an #include after a
+%% body brings among them. Each word has its place in the unit's order (dr_pos_key/4: the lines of the includes that brought its
+%% file, then its line), a word that a body keeps to its end the place of the token after the body (dr_body_next_key/4), and a
+%% preprocessor's word is said before the first word of a later place; a header's after `In file included from', which it
+%% lacked. All were said before every word of the lowering. A build that lowers not -- -ast, a missing #include, an own
+%% header's stop -- and a read that stops say them first, as before
+dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
+dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
+    findall(w(ppw(M, Fl), P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> Fl = ' [-W#warnings]' ; W = warning(Q, L, M, Fl) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).
+dr_pp_merge([], Ws, _, Ws) :- !.
+dr_pp_merge(Ps, [], _, Ps) :- !.
+dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
+dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(_, Q, L), dr_pos_key(F, Q, L, K), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
+dr_pp_before(Ps, _, _, [], Ps).
+dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current('$dr_inc_chains', Cs), memberchk(P-Ch, Cs) -> findall(I, member(_-I, Ch), Is) ; Is = [] ), append(Is, [L], K).
+dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
+dr_key_less([], [_|_]).
+dr_emit_key(_, w(tent_array, _, _), [1000000000]) :- !.   % the unit's end
+dr_emit_key(F, w(return_type(_, N, L0), _, _), K) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ), dr_body_next_key(F, P, L0, K).
+dr_emit_key(F, W, K) :- W = w(What, Q, L), integer(L), L > 0, ( Q == none -> P = F ; P = Q ),
+    (   catch(ir_warn_at_once(W), _, fail) -> ( dr_stmt_end_word(What), catch(dr_line_next_key(F, P, L, K0), _, fail) -> K = K0 ; dr_pos_key(F, P, L, K) )
+    ;   catch(dr_body_next_key(F, P, L, K), _, fail) -> true
+    ;   dr_pos_key(F, P, L, K) ).
+%% ... a word that Sema says as it takes a whole statement, after the parse has read the token past its `;' (ActOnExprStmt's
+%% unused comparison, an if's empty body): the place of the next token after its line
+dr_stmt_end_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ), !, dr_stmt_end_word(W1).
+dr_stmt_end_word(W) :- functor(W, N, _), memberchk(N, [unused_cmp, unused_voidptr, empty_body]), !.
+dr_line_next_key(F, P, L, K) :- dr_tok_file(P, Ts), ( member(T, Ts), arg(3, T, Ln), Ln > L -> true ; Ln = none ), dr_after_key(F, P, L, Ln, K).
+%% ... the place of the token after the body that holds line L, or the first body at or after it (a body's end's word names the
+%% function's first line): the next token of its file, or the first of a header that an #include between them brings
+dr_body_next_key(F, P, L, K) :- dr_tok_file(P, Ts), dr_top_spans(Ts, [], Ss),
+    ( member(s(Lo, Lc, After), Ss), Lo =< L, L =< Lc -> true ; member(s(Lo, Lc, After), Ss), Lo >= L -> true ),
+    ( After = [T|_], arg(3, T, Ln) -> true ; Ln = none ), dr_after_key(F, P, Lc, Ln, K).
+dr_after_key(F, P, Lc, Ln, K) :- ( nb_current('$dr_inc_chains', Cs) -> true ; Cs = [] ),
+    findall(Li-Q, ( member(Q-Ch, Cs), last(Ch, X-Li), X == P, Li > Lc, ( Ln == none ; Li < Ln ) ), QIs0), msort(QIs0, QIs),
+    (   member(_-Q, QIs), catch(dr_tok_file(Q, [T1|_]), _, fail) -> arg(3, T1, Lq), dr_pos_key(F, Q, Lq, K)
+    ;   Ln \== none -> dr_pos_key(F, P, Ln, K)
+    ;   dr_pos_key(F, P, 1000000000, K) ).
+%% the braces at a file's top, a namespace's and a linkage specification's seen through
+dr_top_spans([], _, []).
+dr_top_spans([tok(p, '{', Lo)|Ts], Pr, Ss) :- !, ( dr_open_through(Pr) -> dr_top_spans(Ts, [], Ss) ; dr_span_close(Ts, 1, Lc, After), Ss = [s(Lo, Lc, After)|Ss1], dr_top_spans(After, [], Ss1) ).
+dr_top_spans([T|Ts], Pr, Ss) :- ( Pr = [A|_] -> Pr1 = [T, A] ; Pr1 = [T] ), dr_top_spans(Ts, Pr1, Ss).
+dr_open_through([tok(kw, namespace, _)|_]) :- !.
+dr_open_through([tok(id, _, _), tok(kw, namespace, _)]) :- !.
+dr_open_through([tok(str, _, _), tok(kw, extern, _)]) :- !.
+dr_span_close([tok(p, '{', _)|Ts], D, Lc, A) :- !, D1 is D + 1, dr_span_close(Ts, D1, Lc, A).
+dr_span_close([tok(p, '}', L1)|Ts], D, Lc, A) :- !, ( D =:= 1 -> Lc = L1, A = Ts ; D1 is D - 1, dr_span_close(Ts, D1, Lc, A) ).
+dr_span_close([_|Ts], D, Lc, A) :- dr_span_close(Ts, D, Lc, A).
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
@@ -1994,7 +2049,8 @@ dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1) ; true ).   % confirmed by the file's tokens (1.6.107)
 dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
-    ( F == Last, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(Fl), nl, dr_mnote_say, dr_warn_note(What, F, L).
+    ( F == Last, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), dr_warn_level(Fl, K, Fl1),   % a warning or, by -Werror, an error (1.6.120)
+    write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(member(Tag, Nm), _)) ; W = index_before(_, note(member(Tag, Nm), _)) ), !,
@@ -2187,12 +2243,15 @@ dr_late_warnings(F) :- ( nb_current('$ir_late_warns', [_|_]), \+ nb_current('$dr
 dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, P), P \== F, dr_top_include_line(P, IL) ), ILs0), sort(ILs0, ILs),
     (   ILs == [] -> Ws1 = Ws
     ;   findall(k(B, I)-W, ( nth1(I, Ws, W), dr_warn_key(W, F, ILs, B) ), KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
+dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end (1.6.120)
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
     (   P \== F -> ( dr_top_include_line(P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
     ;   W = w(_, _, L), findall(I, ( member(I, ILs), I < L ), Is), length(Is, C), B is 2 * C + 1 ).
 dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
+dr_warn_words(ppw(M, Fl), M, Fl) :- !.
+dr_warn_words(tent_array, 'tentative array definition assumed to have one element', ' [-Wtentative-definition-array]') :- !.   % C's array of no bound that nothing completes (1.6.120, ir_tent_one/5)   % a preprocessor's warning said among the lowering's (1.6.120, dr_pp_merge/4)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
 dr_warn_words(ptr_int_cmp(equality, A, B), M, ' [-Wpointer-integer-compare]') :- !, atomic_list_concat(['comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).   % C's pointer and integer compared (1.6.105, ir_cmp_warn/5)
@@ -2274,16 +2333,71 @@ dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
-dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
-dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)
+dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
+    write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
-%% (library/ccl_wgroups.pl, loaded at the first warning that a run's flags may turn off) or `everything', and `-WNAME' over it
-%% on again, the last of the flags over it deciding; `-Wno-unused-value -Wunused-comparison' says the comparisons' words alone
-dr_warn_off(Fl) :- nb_current('$dr_wflags', [_|_]), atom(Fl), atom_concat(' [-W', R, Fl), atom_concat(N, ']', R), nb_getval('$dr_wflags', WFs),
-    ensure_loaded(library(ccl_wgroups)), foldl(dr_wflag_state(N), WFs, on, off).
-dr_wflag_state(N, wflag(S, G), S0, S1) :- ( ( G == N ; G == everything ; dr_wgroup_above(N, G) ) -> S1 = S ; S1 = S0 ).
+%% (library/ccl_wgroups.pl, loaded at a run's first -W flag) or `everything', and `-WNAME' over it on again, the last of the
+%% flags over it deciding; `-Wno-unused-value -Wunused-comparison' says the comparisons' words alone. A WARNING MADE AN ERROR
+%% (1.6.120), as clang makes it (Warnings.cpp's ProcessWarningOptions, DiagnosticsEngine::setSeverity, getDiagnosticSeverity):
+%% `-Werror=NAME' over it makes it an error, and on where it was off; `-Wno-error=NAME' makes an error a warning again and keeps
+%% it one under `-Werror'; `-WNAME' after `-Werror=NAME' keeps the error; `-Werror' and `-Wno-error' make every warning that no
+%% `-Wno-error=NAME' kept one an error and not, the last deciding. The error's words are the warning's, `error:' and
+%% `[-Werror,-WNAME]', and the file's output is not written (dr_c/5); -w says none, as before
+dr_warn_off(Fl) :- dr_warn_state_fl(Fl, off).
+dr_warn_state_fl(Fl, St) :- nb_current('$dr_wacts', [_|_]), atom(Fl), ( Fl == '' -> N = '$none' ; atom_concat(' [-W', R, Fl), atom_concat(N, ']', R) ), dr_warn_state(N, St).
+dr_warn_state(N, St) :- nb_getval('$dr_wacts', As), foldl(dr_wact(N), As, s(warning, false, false), s(Sv, NoWE, Gl)),
+    ( Sv == ignored -> St = off ; Sv == error -> St = error ; Gl == true, NoWE == false -> St = error ; St = warning ).
+dr_wact(N, sev(G, P), s(Sv0, W, Gl), s(Sv, W, Gl)) :- dr_wcovers(N, G), !, ( P == off -> Sv = ignored ; Sv0 == error -> Sv = error ; Sv = warning ).
+dr_wact(_, all(P), s(Sv0, W, Gl), s(Sv, W, Gl)) :- !, ( P == off -> Sv = ignored ; Sv0 == error -> Sv = error ; Sv = warning ).
+dr_wact(N, werror(G, on), s(_, W, Gl), s(error, W, Gl)) :- dr_wcovers(N, G), !.
+dr_wact(N, werror(G, off), s(Sv0, _, Gl), s(Sv, true, Gl)) :- dr_wcovers(N, G), !, ( Sv0 == error -> Sv = warning ; Sv = Sv0 ).
+dr_wact(_, werror_all(P), s(Sv, W, _), s(Sv, W, Gl)) :- !, ( P == on -> Gl = true ; Gl = false ).
+dr_wact(_, _, S, S).
+dr_wcovers(N, G) :- ( G == N -> true ; dr_wgroup_above(N, G) ).
 dr_wgroup_above(N, G) :- catch(ccl_wparent(N, P), _, fail), ( P == G -> true ; dr_wgroup_above(P, G) ), !.
+%% ... a warning's level and its flag's words: an error counted, its file left with no output (1.6.120)
+dr_warn_level(Fl, error, Fl1) :- dr_warn_state_fl(Fl, error), !, ( Fl == '' -> Fl1 = ' [-Werror]' ; atom_concat(' [-W', R, Fl), atom_concat(' [-Werror,-W', R, Fl1) ),
+    nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1), nb_getval('$dr_werrors', E), E1 is E + 1, nb_setval('$dr_werrors', E1).
+dr_warn_level(Fl, warning, Fl).
+%% THE -W FLAGS AS CLANG READS THEM (1.6.120, Warnings.cpp): `format=0' is `no-format'; `no-' turns off; `system-headers' and
+%% `everything' are no group's; `error' alone, `error=' and `error=NAME' (`-Werror-implicit-function-declaration' GCC's old
+%% spelling) set the errors, another `error...' is clang's unknown specifier, and `fatal-errors' likewise; any other name is a
+%% group's, and one that no group of clang's has, or whose group holds remarks alone, is said at each input's start,
+%% `unknown warning option '-Wfoo'', with clang's nearest name where one is nearest (dr_wnearest/2); `-Wno-error=NAME' is said
+%% as `-Werror=NAME', as clang says it
+dr_wflags([], [], []).
+dr_wflags([Raw|Os], As, Us) :- ( Raw == 'format=0' -> O = 'no-format' ; O = Raw ), ( atom_concat('no-', G, O) -> P = off ; G = O, P = on ),
+    dr_wflag(G, P, Raw, As0, Us0), dr_wflags(Os, As1, Us1), append(As0, As1, As), append(Us0, Us1, Us).
+dr_wflag('system-headers', _, _, [], []) :- !.
+dr_wflag(everything, P, _, [all(P)], []) :- !.
+dr_wflag(G, P, Raw, As, Us) :- atom_concat(error, R, G), !,
+    (   ( R == '' ; R == '=' ) -> As = [werror_all(P)], Us = []
+    ;   atom_concat('=', S, R) -> As = [werror(S, P)], dr_wknown_or(S, '-Werror=', Us)
+    ;   R == '-implicit-function-declaration' -> As = [werror('implicit-function-declaration', P)], Us = []
+    ;   As = [], atom_concat('-W', Raw, Fl), Us = [spec('-Werror', Fl)] ).
+dr_wflag(G, _, Raw, [], Us) :- atom_concat('fatal-errors', R, G), !,
+    (   R == '' -> Us = []
+    ;   sub_atom(R, 0, 1, _, C), memberchk(C, ['=', '-']), sub_atom(R, 1, _, 0, S), S \== '' -> dr_wknown_or(S, '-Wfatal-errors=', Us)
+    ;   atom_concat('-W', Raw, Fl), Us = [spec('-Wfatal-errors', Fl)] ).
+dr_wflag(G, P, _, [sev(G, P)], Us) :- ( P == on -> Pre = '-W' ; Pre = '-Wno-' ), dr_wknown_or(G, Pre, Us).
+dr_wknown_or(G, _, []) :- catch(ccl_wgroup(G, K), _, fail), K \== remark, !.
+dr_wknown_or(G, Pre, [unknown(Pre, G, B)]) :- ( dr_wnearest(G, B0) -> B = B0 ; B = none ).
+%% ... clang's nearest name (DiagnosticIDs::getNearestOption): of the groups that hold a warning, the one whose edit distance
+%% to the name is least and no more than the name's length, where no other group is as near
+dr_wnearest(G, B) :- atom_codes(G, Gs), length(Gs, Len),
+    findall(D-N, ( ccl_wgroup(N, warn), atom_length(N, LN), abs(LN - Len) =< Len, atom_codes(N, Ns), dr_edit_distance(Ns, Gs, D), D =< Len ), Ds0),
+    keysort(Ds0, [D0-B|Rest]), \+ Rest = [D0-_|_].
+dr_edit_distance(As, Bs, D) :- length(Bs, NB), numlist(0, NB, Row0), foldl(dr_ed_row(Bs), As, Row0-0, Row-_), last(Row, D).
+dr_ed_row(Bs, A, [Diag|Ups]-I0, [I|Cells]-I) :- I is I0 + 1, dr_ed_cells(Bs, Ups, Diag, I, A, Cells).
+dr_ed_cells([], [], _, _, _, []).
+dr_ed_cells([B|Bs], [Up|Ups], Diag, Left, A, [C|Cs]) :- ( A == B -> S = 0 ; S = 1 ), C is min(min(Up + 1, Left + 1), Diag + S), dr_ed_cells(Bs, Ups, Up, C, A, Cs).
+%% ... the flags that name no group, said at each input's start before its words, as clang's each compile says them, by the
+%% state of -Wunknown-warning-option that all the flags leave; -w says none
+dr_wunknown_say :- ( nb_current('$dr_wunknown', [_|_]), \+ nb_current('$dr_no_warnings', yes), \+ dr_warn_state('unknown-warning-option', off) -> nb_getval('$dr_wunknown', Us), forall(member(U, Us), dr_wunknown_line(U)) ; true ).
+dr_wunknown_line(unknown(Pre, G, B)) :- dr_warn_level(' [-Wunknown-warning-option]', K, Fl1), write(K), write(': unknown warning option '''), write(Pre), write(G), write(''''),
+    ( B == none -> true ; write('; did you mean '''), write(Pre), write(B), write('''?') ), write(Fl1), nl.
+dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', K, Fl1), write(K), write(': unknown '), write(Opt), write(' warning specifier: '''), write(Fl), write(''''), write(Fl1), nl.
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(F, L, K, Parts) :-

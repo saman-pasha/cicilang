@@ -436,6 +436,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.117 | designated items at a place that holds another's; a character array's lists that brace elision makes, at every level, the program's own lists among them; the overrides of the items that elision places; a macro's in a macro's notes; C's argument's line with no parameter's note; a string plus an integer through two macros; the checks of 1.6.115's copies CG15 and CG23 | one fault of the run time mended -- nine driver checks and one fixture against clang 23 (reader 263, lowering 280) |
 | 1.6.118 | the record of Not done cut to the work that is not done: 18 finished items and 52 finished parts removed, the owner's decisions of 0.190 and the audit's finished items among them, and 1.6.117's wrong record of `elidenest` | no code changed -- the toolchain check strict (reader 263, lowering 280) |
 | 1.6.119 | the chain over 1.6.117 made GREEN: a C++ fixture's build warnings out of its compared output, `-Wno-NAME` and `-WNAME` by clang's warning groups, a list's bit-fields in the items' order, a group and a head's clauses among a line's comparison statements, a variadic macro's literal, `_Bool` as clang spells it, a C++ comma as an lvalue, 1.6.117's cut of a held place, a global array's alignment; cocolog 3.82.1 | the chain GREEN over cocolog 3.82.1; ten driver checks against clang 23, 15 broken copies caught (reader 263, lowering 281) |
+| 1.6.120 | the -W flags as clang reads them -- `-Werror` and its forms, a flag that names no group with clang's nearest name --, a preprocessor's warning in its place, a second C++ build's warnings, a long double literal's words and range, C's arrays of no bound, a new-expression's line | the chain GREEN; ten driver checks against clang 23, 31 broken copies (reader 263, lowering 282) |
 
 ## M5 — the C++ mode
 
@@ -33466,3 +33467,86 @@ the objects gate GREEN, 29 ok and 0 failed (5 s); the proof gate GREEN, 0 ok and
 343 ok and 0 failed (339 s); the libcxx gate GREEN, 24 ok and 0 failed (211 s); the cpp gate GREEN, 2141 ok and 0 failed
 (1608 s); the ccllib gate GREEN, 625 ok and 0 failed (1370 s). Over the work tree after the port: the toolchain
 check GREEN, and `bin/cicilang --version` names 1.6.119 over cocolog 3.82.1. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.120 — the -W flags as clang reads them: a warning made an error, a flag that names no group; a preprocessor's warning in its place; a second C++ build's warnings; a long double literal's words; C's arrays of no bound; a new-expression's line
+
+**1.6.120: at the user's word "Next", a batch of the record of Not done of clang's warnings, each form against clang 23
+(`.ci-bin`), and C's tentative array of no bound; three more faults that the probes found beside them are mended.
+cocolog's master has no commit after 3.82.1 (b323c42), and its pin stays.**
+
+1. A WARNING MADE AN ERROR: `-Werror`, `-Werror=NAME`, `-Wno-error=NAME` and `-Wno-error` were accepted and ignored. The
+   flags are folded in their order over each warning's flag as clang's DiagnosticsEngine folds them: `-Werror=NAME` over
+   it an error, and on where it was off; `-Wno-error=NAME` a warning again, marked so that `-Werror` passes it by in any
+   order; `-WNAME` after `-Werror=NAME` keeps the error; `-Werror` and `-Wno-error` the last deciding over the unmarked
+   ones. The error is the warning's words with `error:` and `[-Werror,-WNAME]`, it is counted, and its file's output is
+   not written. Fifteen sets of flags over one file give clang's words, its exit and its output.
+2. A FLAG THAT NAMES NO GROUP: `-Wno-foo` said nothing; clang says `warning: unknown warning option '-Wno-foo'
+   [-Wunknown-warning-option]` at each compile's start, with its nearest name where one is nearest, `; did you mean
+   '-Wno-parentheses'?` (DiagnosticIDs::getNearestOption: the one group that holds a warning at the least edit distance,
+   no more than the name's length). `module/gen-wgroups.sh` now reads `diagtool tree --internal`, each group's
+   diagnostics, and writes each group's kind beside its edges -- 1142 that hold a warning, 45 that hold nothing and that
+   clang knows for GCC's sake (`-Wabi`), 16 of remarks alone, which the -W flags do not know (`-Wpass`). The prefix is
+   the flag's, `-Wno-error=foo` said as `-Werror=foo` as clang says it; `-Werrorfoo` is clang's unknown specifier; the
+   word's own flag is decided by all the flags, as clang's second pass decides it, so `-Wfoo
+   -Wno-unknown-warning-option` says nothing and `-Werror -Wfoo` stops the build. `bin/cicilang` passes each `-W` flag
+   as written; clang's driver flags of a value (`-Wframe-larger-than=N` and its kin) are no group's. Thirty sets of
+   flags give clang's words.
+3. A PREPROCESSOR'S WARNING IN ITS PLACE: every `#warning`, and `#pragma pack`'s words, were said after the read, before
+   every word of the lowering, and a header's with no include chain. Clang's preprocessor says them as its parse reaches
+   them: a body's words before the directive come first; the words that Sema keeps to a body's end come after the
+   directives between the body's `}` and the next token, which the parse reads first -- so a header's `#warning` that an
+   `#include` after a body brings is said before that body's constant conversions --; and an unused comparison, which
+   Sema says after the statement's `;` and the token after it, after the directives before the next statement. Each word
+   is placed in the unit's order by the includes' lines and its own; a header's word after `In file included from`.
+4. A SECOND C++ BUILD'S WARNINGS (found by the probes of item 1): a C++ file's IR was kept in `~/.cicilang/cpp/ir/`
+   whatever its build said, and a second build was served it and said no word -- `if (x = 3)` warned once. The store's
+   rule of 1.6.104 is the C++ cache's: an IR whose lowering said a warning is not kept. The gates build uncached, so no
+   gate saw it; the check unsets `CICILANG_NO_IR_CACHE`.
+5. A LONG DOUBLE LITERAL'S WORDS: `int a = 2.9L;` said `2.9`, where clang says x87's `2.9000000000000000001`, and
+   `18446744073709551615.0L`, which x87 holds exactly, was past an unsigned long long's range by the double's 2^64. The
+   literal's value is the long double's, rounded once from its text (0.154's `ir_ld_value/2`); its range and its
+   fraction are judged exactly on the limbs, and its words are APFloat's toString to (p * 59 + 195) / 196 digits -- 20
+   for x87, 35 for Linux aarch64's quad -- the exact digits cut first as APFloat cuts them, then rounded half up:
+   `9.9999999999999999999E-6` for `1e-5L`, `0.33333333333333333334`. Twenty literals agree with clang on both machines.
+   Beside it a double's 64-bit low bound was out of range: `-9223372036854775808.0` for a long long, where `Lo - 1.0`
+   rounds to Lo.
+6. C'S ARRAYS OF NO BOUND: `char e[];` with nothing that completes it was `[0 x i8]`; it is an array of one element, C17
+   6.9.2/2, with clang's `tentative array definition assumed to have one element [-Wtentative-definition-array]` at its
+   line, said at the unit's end. A probe beside it found `int a[]; int a[5];` `[0 x i32]` -- the program's writes past
+   its object -- and `sizeof a` not lowered: the reader gives an earlier bound to a later declaration (0.310), and the
+   lowering now gives a later one to the program's own earlier declarations, the composite type of C17 6.2.7/3. `sizeof`
+   of an array of no bound is clang's `invalid application of 'sizeof' to an incomplete type 'char[]'`, where it was
+   `not lowered yet: expr(none)`.
+7. A NEW-EXPRESSION'S LINE: `new P(5.5, 6.5)` of an aggregate said its items' conversion words with no line; the
+   desugaring wrote its members' initializations at line 0. They are at the statement's line now.
+
+WHAT IS LEFT, in the record of Not done: C's `_Bool` by the macro's state at the file's end (a history of the `bool`
+macro by place would be needed); C++20's parenthesized aggregate's items, written as casts so that the braced list's
+narrowing passes them, say no conversion; a call that the desugaring folds says none; a new-expression over several
+lines says its items at its first line; a word that Sema says inside a statement of several lines, before a directive
+among its lines, comes after the directive here; the tentative array's word is not said after an error, the build ending
+at its first.
+
+THE CHECKS. Ten checks of the driver gate, each against clang 23: the error flags over one file (fifteen sets); the
+flags that name no group (thirty sets); two inputs and `-c` under `-Werror`; `#warning` and `#pragma pack` in their
+places in C, by `-Werror` too; the same in C++, a namespace's and a class's bodies among them; a second C++ build over
+the cache; twenty long double literals on x86-64 and on aarch64; the arrays of no bound, built and run; `sizeof` of one;
+a new-expression of an aggregate, built and run.
+
+THE BROKEN COPIES. 31 copies of the step's tree, each one rule broken alone: the checks caught 30 at their first runs
+and the rest once their checks were sharpened -- an edit that did not apply was made again with a longer text, a
+namespace's copy broke the clause of an anonymous namespace and was made again over a named one, and the tentative
+array's place before a `#warning` was caught once the file had a declaration after its last body. One copy -- a body's
+end's word in the C++ cache's rule -- no program reached: such a word is among the lowering's by then
+(`ir_warn_order/2`), and the rule keeps the lowering's alone, as the store's.
+
+THE VERSIONS. The module 1.6.120. The reader 263 still; the lowering 282 (a long double literal's words, a double's low
+bound, the arrays of no bound, `sizeof` of one, a new-expression's line). cocolog 3.82.1 (b323c42).
+
+THE CHAIN. The chain ran over wt99, the step's tree with its eight edits, after its two modules were built over cocolog
+3.82.1, one gate at a time with a fresh HOME and nothing beside it: the toolchain gate GREEN, 17 ok and 0 failed (2 s);
+the flow gate GREEN, 61 ok and 0 failed (499 s); the reader gate GREEN, 174 ok and 0 failed (3 s); the compile gate
+GREEN, 559 ok and 0 failed (42 s); the driver gate GREEN, 529 ok and 0 failed (787 s); the objects gate GREEN, 29 ok and
+0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 343 ok and 0 failed (321 s); the
+libcxx gate GREEN, 24 ok and 0 failed (204 s); the cpp gate GREEN, 2141 ok and 0 failed (1473 s); the ccllib gate GREEN,
+625 ok and 0 failed (1245 s). No CI job ran (the owner's rule of 0.271).
