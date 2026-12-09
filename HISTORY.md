@@ -435,6 +435,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.116 | a label that a later reached goto names; a passed argument's warning at its line; a const or pure call as a comma's operand, its words at once; a const reference's converted temporary; two comparisons on one line; a global record's items converted; a character array's own list; designated items in their places' order | one fault of the run time mended -- seven driver checks and one fixture against clang 23 (reader 263, lowering 279) |
 | 1.6.117 | designated items at a place that holds another's; a character array's lists that brace elision makes, at every level, the program's own lists among them; the overrides of the items that elision places; a macro's in a macro's notes; C's argument's line with no parameter's note; a string plus an integer through two macros; the checks of 1.6.115's copies CG15 and CG23 | one fault of the run time mended -- nine driver checks and one fixture against clang 23 (reader 263, lowering 280) |
 | 1.6.118 | the record of Not done cut to the work that is not done: 18 finished items and 52 finished parts removed, the owner's decisions of 0.190 and the audit's finished items among them, and 1.6.117's wrong record of `elidenest` | no code changed -- the toolchain check strict (reader 263, lowering 280) |
+| 1.6.119 | the chain over 1.6.117 made GREEN: a C++ fixture's build warnings out of its compared output, `-Wno-NAME` and `-WNAME` by clang's warning groups, a list's bit-fields in the items' order, a group and a head's clauses among a line's comparison statements, a variadic macro's literal, `_Bool` as clang spells it, a C++ comma as an lvalue, 1.6.117's cut of a held place, a global array's alignment; cocolog 3.82.1 | the chain GREEN over cocolog 3.82.1; ten driver checks against clang 23, 15 broken copies caught (reader 263, lowering 281) |
 
 ## M5 — the C++ mode
 
@@ -33372,3 +33373,96 @@ columns; three cut records were read against their old texts, each losing its fi
 toolchain check strict GREEN. No CI job ran (the owner's rule of 0.271).
 
 THE VERSIONS. The module 1.6.118. The reader 263 and the lowering 280 still.
+
+## 1.6.119 — the chain over 1.6.117 GREEN: a build's warnings out of a C++ fixture's output, `-Wno-NAME` by clang's groups, a list's bit-fields in the items' order, a line's comparison statements, a variadic macro's literal, `_Bool` as clang spells it, a C++ comma as an lvalue; cocolog 3.82.1
+
+**1.6.119: at the user's word "Next", the RED results of the chain over 1.6.116's tree are mended, and three more run
+fixtures' warnings agree with clang 23's in the comparison that the same step ran. cocolog's master moved to 3.82.1
+(b323c42) and is taken before the chain, as the owner's rule of 0.259 asks.**
+
+1. THE C++ GATE'S FIFTEEN FAILURES: each a run fixture whose build says clang++'s default warnings (1.6.106 to 1.6.111),
+   which the gate put before the run's output, where each `.expect` holds the run's lines alone. The gate takes a
+   successful build's `: warning: `, `: note: ` and `In file included from ` lines out of the compared output
+   (`ccl_no_warnings`), and out of the header read after a served summary too. Before the chain the 14 fixtures were
+   built and run by the gate's own lines over the step's tree: each printed what its `.expect` holds.
+2. THE LIBCXX GATE'S FAILURE: the load of the largest AST file was killed by the pool's memory cap, which sums every
+   cocolog process on the box, while another run went on beside it (`POOL: summed cocolog RSS 3649 MB over hard cap 2800
+   -- killing the pool`), and the check said `0 warning line(s)`. Where no answer line comes, it says now `did not
+   finish its load`.
+3. `-Wno-NAME` (two of the driver gate's six failures): `-Wno-unreachable-code-generic-assoc` and
+   `-Wno-initializer-overrides`, which two checks give to both compilers, were ignored, and 1.6.115 made cicilang say
+   those warnings. `-Wno-NAME` and `-WNAME` act by clang's groups: `library/ccl_wgroups.pl`, 673 edges of LLVM 23's
+   `diagtool tree`, written by `module/gen-wgroups.sh`; the last flag over a warning decides, its notes go with it, and
+   a header's include chain leads the header's next warning that is said (`'$dr_chain_owed'`). The `-Werror` forms,
+   `-Wl,`, `-Wa,` and `-Wp,` stay accepted and ignored. Ten sets of flags over one file give clang's words; the probe's
+   `#warning` in a function's body was said before the body's other words, where clang says it in its place -- the
+   record of Not done keeps it, with an unknown `-Wno-NAME`, which clang names.
+4. A GROUP IS THE STATEMENT ONLY WHERE ITS OWN `)` ENDS IT (two failures): `dr_group/6`, called with its tail bound to a
+   `;`, failed its first clause at the group's own `)` and walked on to a later one, so that `(x) == 1;` and `(x == 1),
+   g();` read as groups that the statement is and took the value's words. Its first clause takes the first `)` at depth
+   0 and unifies the tail after it; `dr_wrapped/2` was the other caller with a bound tail.
+5. A HEAD'S CLAUSES ARE NO STATEMENT (one failure): 1.6.116's count of a line's comparison statements took `x > 6` of
+   `for (; x > 6;) (x == 6);` for the first and said the comparison's words for the group. `dr_in_head/1` leaves out the
+   tokens whose nearest open bracket is a for's, an if's, a while's or a switch's `(`.
+6. A LIST'S BIT-FIELDS IN THE ITEMS' ORDER (one failure): 1.6.112's rule turns a full expression's conversion warnings
+   back, and a local's list said its bit-fields' truncations from its last item to its first; clang says them at once,
+   as it initializes each member. The lowering notes an initializer's truncation as `bfi(W)`, which stays in the walk's
+   order before the expression's other conversion words. A global's and a static's were right.
+7. 1.6.117'S CUT OF A HELD PLACE (found by this step's chain, the compile gate's `initoverrides.c`): 1.6.117 cut a
+   braced list into its leaves wherever another item's place lay inside the list's, and went out before its own chain. A
+   list after an item at its place leaves no member of the earlier value, `{ .x = p0, .x.a = 7, .x = { 6 } }` x.b 0, and
+   the leaves alone left p0's 4. `ir_sem_cut/3` cuts a list only where no item before it writes its place, a place
+   inside it or a place that holds it; else the written order stands.
+8. A GLOBAL ARRAY'S ALIGNMENT (the cross gate, its first run since 1.6.57, and the first of `builtinhints.c` on
+   aarch64): the IR gave a global array no `align`, and LLVM raises a global past 16 bytes to 16 on every machine, where
+   clang lays `static char gbuf[64]` at 1 on aarch64, so that the fixture's alignment builtins over it gave other
+   values. `ir_galign/2` writes clang's rule: on x86-64 at least 16 for an array of 16 bytes or more, on aarch64 the
+   element's. On x86-64 an array of 16 bytes exactly moves from its element's alignment to 16, as clang has it. A probe
+   beside it found C's tentative `char e[];` an array of no element here and of one for clang (the record of Not done).
+9. THE WARNINGS' COMPARISON: of the nine fixtures whose warnings differed from clang 23's in 1.6.116's comparison,
+   `designelide` agrees since 1.6.117, and three more agree now. `c23pp`: a literal's token holds its value, `lit(V)`,
+   so that `PACK(1, 2)`'s `1` names PACK and not `F(6, 7)`, the line's first macro whose argument held any literal, and
+   an argument past a variadic macro's named parameters is the variadic one's (`dr_macro_param/3`). `cforms`: C's
+   `_Bool` is `bool` at C23 and where the macro `bool` is `_Bool`, as clang's printing policy has it. `lvalues`: a C++
+   comma as an lvalue says its left operand's words (`ir_lval_/4`). Five stay in the record of Not done, each with its
+   cause found: `condptrs` (the read keeps no `_Generic`'s controlling expression), `ldconst` (a long double literal's
+   text and range by a double), `constexprvars` (a constexpr variable's call that the desugaring folds), `enumbits` (a
+   template instance's default member initializer and its notes), `parenaggr2` (C++20's parenthesized aggregate's items
+   written as casts); and a probe beside them found `new P(5.5, 6.5)` of an aggregate, whose items' words come with no
+   line. The probes of this step used clang 18 at first, the system's; each result was taken again from clang 23, the
+   gates' (`.ci-bin`), and the step's rules hold to clang 23's.
+10. COCOLOG 3.82.1 (b323c42): seven commits since 3.78.22 -- one query's search shared among workers (3.79.0),
+   library(distribute) and `cocolog copy` (3.80.0), library(replicate) with dump and restore (3.81.0), a standby, a sync
+   of what changed and an outbox (3.82.0), and a row read while the store is muted, kept by the next write (3.82.1); the
+   store's schema gains tables, and ZiguratIP is not changed. Built with its schema and its modules, and this
+   repository's two modules over it; the pin moves.
+
+THE CHECKS. Ten checks of the driver gate, each against clang 23 with the same flags: ten sets of `-W` flags over one
+file; a header's include chain where the warning before it is turned off; a local's list, an array of records' and a
+compound literal's bit-fields, built and run; a for's condition and a group at a statement's start; a variadic macro's
+literal, `__VA_ARGS__` and GNU's named one, at C23; `_Bool` at C17 with and without `<stdbool.h>`, and at C23; a C++
+comma as an lvalue, built and run; a braced list before, after and around items at its place, its values and its calls,
+built and run; each global's alignment on x86-64 and on aarch64. With them the six failed checks pass.
+
+THE BROKEN COPIES. 15 copies of the step's tree, each one rule broken alone -- no `-Wno-NAME`, no group, the first flag
+deciding, no chain owed, an initializer's truncation turned back, `dr_group/6`'s old head, a head's clauses counted, a
+literal by no value, no variadic parameter, `_Bool` always, `_Bool` by the macro alone at C23, a C++ comma lvalue's
+words none, a list cut after an item at its place, a global array's alignment with no x86-64 rule and with it on both
+machines: the checks caught all 15. The flow gate's first run over the step's tree was RED, one finding: `ccl_wparent/2`
+defined nowhere, since the table loads at run time; the gate loads it now as it loads the other generated tables.
+
+THE VERSIONS. The module 1.6.119. The reader 263 still; the lowering 281 (an initializer's bit-field truncation at once,
+a C++ comma lvalue's words, a literal's token by its value, a list at a held place cut only where no earlier item meets
+it, a global array's alignment). cocolog 3.82.1 (b323c42).
+
+THE CHAIN. It ran three times. The first found the compile gate's `initoverrides.c` (item 7) and was stopped at the
+driver gate; the second, over that mend, found the cross gate's `builtinhints.c` on aarch64 (item 8), and its C++ gate
+was spoiled when the step's tree was made again under it -- the lesson that a tree is not made again while a gate runs
+over it, broken here -- and stopped. The third ran over wt98, the step's tree with its eleven edits, after its two
+modules were built over cocolog 3.82.1, one gate at a time with a fresh HOME and nothing beside it: the toolchain gate
+GREEN, 17 ok and 0 failed (1 s); the flow gate GREEN, 61 ok and 0 failed (587 s); the reader gate GREEN, 174 ok and 0
+failed (5 s); the compile gate GREEN, 559 ok and 0 failed (47 s); the driver gate GREEN, 519 ok and 0 failed (853 s);
+the objects gate GREEN, 29 ok and 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN,
+343 ok and 0 failed (339 s); the libcxx gate GREEN, 24 ok and 0 failed (211 s); the cpp gate GREEN, 2141 ok and 0 failed
+(1608 s); the ccllib gate GREEN, 625 ok and 0 failed (1370 s). Over the work tree after the port: the toolchain
+check GREEN, and `bin/cicilang --version` names 1.6.119 over cocolog 3.82.1. No CI job ran (the owner's rule of 0.271).

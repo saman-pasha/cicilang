@@ -129,7 +129,10 @@ while [ $# -gt 0 ]; do
     -fno-exceptions|-fno-cxx-exceptions) eh="no_exceptions," ;;   # libc++'s no-exceptions configuration, as clang++ -fno-exceptions (0.193)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
-    -W*|-f*|-pedantic|-g*) ;;   # accepted for clang's sake
+    -Wno-error|-Wno-error=*|-Werror|-Werror=*|-W[lap],*) ;;   # a warning as an error is not done; the linker's, the assembler's and the preprocessor's own flags are not the compiler's
+    -Wno-*) opts="$opts wflag(off, $(q "${1#-Wno-}"))," ;;   # A WARNING TURNED OFF BY ITS FLAG OR ITS GROUP, AND ON AGAIN, as clang's, the last flag over it deciding (1.6.119, dr_warn_off/1)
+    -W*) opts="$opts wflag(on, $(q "${1#-W}"))," ;;
+    -f*|-pedantic|-g*) ;;   # accepted for clang's sake
     -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
     *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1 ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;
   esac

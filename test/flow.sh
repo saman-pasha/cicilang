@@ -86,8 +86,8 @@ fi
 echo "-- no predicate defined in two files: the $(echo $FILES | wc -w | tr -d ' ') of the library, and none of them in a gate program"
 
 # one job a file, the heaviest first
-loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221)
-tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
+loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119)
+tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
 mods="['$ROOT/module/cicilang.cicili', '$ROOT/module/ccl_llvm.cicili']"
 for f in $ALONE; do
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")

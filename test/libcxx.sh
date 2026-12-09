@@ -138,6 +138,7 @@ if [ -n "$lx_ast" ]; then
   echo "timeout -s KILL 600 \"$C\" --local query \"ensure_loaded('$lx_ast')\" > \"$D/astload.out\" 2>&1" | ccl_pool 1 2800 2800
   lx_w=$(grep -ac '^Warning' "$D/astload.out" 2>/dev/null)
   if [ "${lx_w:-0}" -eq 0 ] && grep -aq 'answer(s)\.$' "$D/astload.out"; then echo "ok   the largest summary's AST file, $(basename "$lx_ast"), loads with no warning"
+  elif ! grep -aq 'answer(s)\.$' "$D/astload.out" 2>/dev/null; then echo "FAIL the AST file $(basename "$lx_ast") did not finish its load: killed by the pool's cap or the time cap, its output $(wc -c < "$D/astload.out" 2>/dev/null || echo none) bytes (1.6.119: a gate run beside it counts against the cap)"; failures=$((failures + 1))
   else echo "FAIL the AST file $(basename "$lx_ast") did not load silently: ${lx_w:-0} warning line(s)"; failures=$((failures + 1)); fi
 fi
 [ "$pool_rc" -ne 0 ] && { echo "RED: the read pool hit the hard memory cap (LX_HARD_MB=$LX_HARD_MB)"; failures=$((failures + 1)); }

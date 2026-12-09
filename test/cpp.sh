@@ -22,6 +22,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [ -f "$ROOT/library/cicilang.so" ] || { echo "SKIP (no library/cicilang.so -- sh module/build.sh)"; exit 0; }
 D=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-cpp-XXXXXX")
 trap 'rm -rf "$D"' EXIT
+# A BUILD'S WARNINGS ARE NOT ITS FIXTURE'S OUTPUT (1.6.119): a build that succeeds says clang++'s default warnings (1.6.106),
+# whose words the driver gate holds to clang++'s; a run fixture compares the rest of the build's output and the run's
+ccl_no_warnings() { grep -av -e ': warning: ' -e ': note: ' -e '^In file included from '; }
 export CCL_TEST_ROOT="$ROOT" CCL_TEST_TMP="$D"
 out=$("$C" --local query "ensure_loaded('$ROOT/test/cpp.pl'), cpp_main" 2>&1); rc=$?
 echo "$out" | grep -a "^ok\|^FAIL\|^--\|^SKIP\|^     \|^GREEN\|^RED\|ERROR" || echo "$out" | tail -5
@@ -51,7 +54,7 @@ if [ "$nk" = 5 ] && printf '%s\n' "$said" | grep -aq ': 5 summaries written' && 
 # directory of the check's own, where a build of charconvfirst.cpp left <charconv>'s summary and the rest of its headers
 # are cold, one process reading them in turn (CICILANG_JOBS=1) -- <system_error>'s read took `__traits' from <charconv>'s
 mkdir -p "$D/mixhome"; HOME="$D/mixhome" CICILANG_JOBS=1 "$ROOT/bin/cicilang++" "$ROOT/test/cpp/charconvfirst.cpp" -o mixfirst > /dev/null 2>&1
-got=$(HOME="$D/mixhome" CICILANG_JOBS=1 "$ROOT/bin/cicilang++" "$ROOT/test/cpp/run/stdcharconv.cpp" -o mix 2>&1 && ./mix < /dev/null; echo "exit $?")
+got=$(HOME="$D/mixhome" CICILANG_JOBS=1 "$ROOT/bin/cicilang++" "$ROOT/test/cpp/run/stdcharconv.cpp" -o mix > mix.log 2>&1; bs=$?; ccl_no_warnings < mix.log; [ "$bs" -eq 0 ] && ./mix < /dev/null; echo "exit $?")
 if [ "$got" = "$(cat "$ROOT/test/cpp/run/stdcharconv.expect")" ]; then echo "ok   a header read in the build's own process after another was served from its summary is registered as a served one is (stdcharconv.cpp, <charconv> warm, the rest cold)"; else echo "FAIL a header read in the build's own process after another served from its summary (stdcharconv.cpp, <charconv> warm, the rest cold)"; echo "     got  $(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)"; failures=$((failures + 1)); fi
 # A SUMMARY DIRECTORY MOVED TO ANOTHER HOME SERVES ITS HEADERS (0.259): longterms.cpp's <utility> and <tuple>, each summary
 # with a long term in its clause file, read cold in a HOME of the check's own; the .cicilang moved to another HOME, the
@@ -130,7 +133,7 @@ ccl_fixture() {
   if [ -f "$ROOT/test/cpp/run/$n.needs" ] && ! ccl_needs_met "$(cat "$ROOT/test/cpp/run/$n.needs")" $flags; then   # A FIXTURE BEYOND THE BOX'S LIBRARY IS SKIPPED BY NAME (0.95): NAME.needs holds a preprocessor condition over the library's own macros (`_LIBCPP_VERSION >= 210000': optional<T &> is C++26's and libc++ 18 refuses it), and a box whose library fails it prints the fixture as skipped -- neither ok nor a failure, never a RED for what the environment lacks
     echo "skip $n.cpp: needs $(cat "$ROOT/test/cpp/run/$n.needs"), which this box's library does not meet" > "$r"; return; fi
   t0=$(date +%s); bout=$(ccl_capped "$CPP_FIXTURE_SECS" "$ROOT/bin/cicilang++" $flags "$src" -o "$D/bin_$n"); bst=$?; secs=$(( $(date +%s) - t0 ))
-  if [ "$bst" -eq 0 ]; then t1=$(date +%s); got=$(printf '%s' "$bout"; timeout -s KILL "$CPP_RUN_SECS" "$D/bin_$n" < "$inp"; echo "exit $?")
+  if [ "$bst" -eq 0 ]; then t1=$(date +%s); bkept=$(printf '%s\n' "$bout" | ccl_no_warnings); got=$(printf '%s' "$bkept"; timeout -s KILL "$CPP_RUN_SECS" "$D/bin_$n" < "$inp"; echo "exit $?")
     if [ $(( $(date +%s) - t1 )) -ge "$CPP_RUN_SECS" ]; then echo "FAIL $n.cpp: TIMEOUT after $CPP_RUN_SECS s, its binary's run never finished (killed: the environment's cost or a wait for ever, named rather than hidden)" > "$r"; return; fi
   else got=$bout; fi
   case "$got" in *"TIMEOUT after"*) echo "FAIL $n.cpp: $(printf '%s' "$got" | tail -1), the build never finished (the environment's cost, named rather than hidden)" > "$r"; return ;; esac

@@ -59,6 +59,7 @@ dr_setup(Options, Flags) :-
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
+    findall(wflag(WS, WN), member(wflag(WS, WN), Options), WFs), nb_setval('$dr_wflags', WFs), nb_setval('$dr_chain_owed', none),   % -Wno-NAME and -WNAME in their order (1.6.119, dr_warn_off/1)
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
@@ -1907,6 +1908,7 @@ dr_tok_is(u(Op), tok(p, Op, _)).
 dr_tok_is(comma, tok(p, ',', _)).
 dr_tok_is(id(N), tok(K, N, _)) :- memberchk(K, [id, kw]).
 dr_tok_is(lit, tok(K, _, _)) :- \+ memberchk(K, [p, id, kw, pp, pragma, other, cocolog]).
+dr_tok_is(lit(V), tok(K, V1, _)) :- \+ memberchk(K, [p, id, kw, pp, pragma, other, cocolog]), number(V1), V =:= V1.   % a number by its value (1.6.119)
 %% CLANG'S NOTE OF A MACRO'S ARGUMENT (1.6.115; its DiagnosticRenderer drops a macro's notes where every range of the warning lies in
 %% one argument, checkRangesForMacroArgExpansion): a value thrown away whose expression gives one range -- a name, a literal, a unary
 %% operator, a comparison -- that a function-like macro's argument writes, `int y = P2(x, 2);' over `#define P2(a, b) (a, b)', is
@@ -1915,10 +1917,13 @@ dr_tok_is(lit, tok(K, _, _)) :- \+ memberchk(K, [p, id, kw, pp, pragma, other, c
 %% file itself, on that line
 dr_macro_arg_note(F, L, Tok, N) :- dr_one_range(Tok), dr_macro_arg_at(F, L, Tok, N).
 dr_macro_arg_at(F, L, Tok, n(F, DL, M)) :- dr_tok_file(F, Ts), append(_, [tok(id, M, L), tok(p, '(', _)|Rest], Ts), catch(pp_macro(M, Ps, Body), _, fail), is_list(Ps),
-    dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], Args), nth0(I, Args, Arg), member(T, Arg), dr_tok_is(Tok, T), !, nth0(I, Ps, P),
+    dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], Args), nth0(I, Args, Arg), member(T, Arg), dr_tok_is(Tok, T), !, dr_macro_param(I, Ps, P),
     memberchk(tok(_, P, _), Body), dr_define_line(F, M, P, DL), !.
+dr_macro_param(I, Ps, P) :- nth0(I, Ps, P0), P0 \= va(_), !, P = P0.   % the I-th argument's parameter, or the variadic one past the named (1.6.119)
+dr_macro_param(I, Ps, P) :- last(Ps, va(P)), length(Ps, NP), I >= NP - 1.
 dr_one_range(id(_)) :- !.
 dr_one_range(lit) :- !.
+dr_one_range(lit(_)) :- !.
 dr_one_range(u(_)) :- !.
 dr_one_range(p(Op)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']).
 dr_macro_args([], _, Cur, [A]) :- !, reverse(Cur, A).
@@ -1956,9 +1961,14 @@ dr_paren_cmp(F, L, W) :- dr_tok_file(F, Ts), append(Pre, [tok(id, M, L), tok(p, 
 dr_pc_next(F, L, Half, K) :- integer(L), ( nb_current('$dr_pc_seen', S0) -> true ; S0 = [] ), Key = k(F, L, Half),
     ( select(Key-K0, S0, S1) -> K is K0 + 1 ; K = 1, S1 = S0 ), nb_setval('$dr_pc_seen', [Key-K|S1]).
 dr_paren_cmp_k(F, L, K, Paren) :- dr_tok_file(F, Ts), findall(P, dr_cmp_stmt_at(Ts, L, P), Ps), nth1(K, Ps, Paren).
-dr_cmp_stmt_at(Ts, L, Paren) :- append(Pre, [T|Rest], Ts), arg(3, T, L0), L0 == L, \+ last(Pre, tok(p, '(', _)), dr_paren_stmt_start(Pre), dr_stmt_toks([T|Rest], 0, St),   % no group's inside
+dr_cmp_stmt_at(Ts, L, Paren) :- append(Pre, [T|Rest], Ts), arg(3, T, L0), L0 == L, \+ last(Pre, tok(p, '(', _)), dr_paren_stmt_start(Pre), \+ dr_in_head(Pre), dr_stmt_toks([T|Rest], 0, St),   % no group's inside, no head's part (1.6.119)
     (   T = tok(p, '(', _), dr_group(Rest, 0, [], In, _, [tok(p, ';', _)|_]) -> once(( member(tok(p, Op, _), In), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']) )), Paren = yes
     ;   dr_top_toks(St, 0, Top), once(( member(tok(p, Op, _), Top), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']) )), \+ ( member(tok(p, Q, _), Top), memberchk(Q, ['=', ',', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']) ), Paren = no ).
+%% ... a for's clauses are no statement (1.6.119): the nearest bracket that the tokens before leave open is a head's `('
+dr_in_head(Pre) :- reverse(Pre, R), dr_open_back(R, 0, '(', [tok(kw, K, _)|_]), memberchk(K, [for, if, while, switch]), !.
+dr_open_back([tok(p, P, _)|R], D, O, B) :- memberchk(P, ['(', '[', '{']), !, ( D =:= 0 -> O = P, B = R ; D1 is D - 1, dr_open_back(R, D1, O, B) ).
+dr_open_back([tok(p, P, _)|R], D, O, B) :- memberchk(P, [')', ']', '}']), !, D1 is D + 1, dr_open_back(R, D1, O, B).
+dr_open_back([_|R], D, O, B) :- dr_open_back(R, D, O, B).
 dr_stmt_toks([], _, []).
 dr_stmt_toks([tok(p, ';', _)|_], 0, []) :- !.
 dr_stmt_toks([T|Ts], D, [T|Us]) :- dr_tok_depth(T, D, D1), dr_stmt_toks(Ts, D1, Us).
@@ -1982,8 +1992,9 @@ dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1
 dr_close_from([tok(p, '}', L1)|Ts], D, L) :- !, ( D =:= 1 -> L = L1 ; D1 is D - 1, dr_close_from(Ts, D1, L) ).
 dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1) ; true ).   % confirmed by the file's tokens (1.6.107)
+dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
-    ( F == Last -> true ; dr_included_from(F) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(Fl), nl, dr_mnote_say, dr_warn_note(What, F, L).
+    ( F == Last, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': warning: '), write(M), write(Fl), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(member(Tag, Nm), _)) ; W = index_before(_, note(member(Tag, Nm), _)) ), !,
@@ -2133,7 +2144,7 @@ dr_kw_cond(Ts, do, L, Cond) :- !, append(_, [tok(kw, do, L)|Rest], Ts), dr_skip_
 dr_kw_cond(Ts, for, L, Cond) :- !, append(_, [tok(kw, for, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, _, _), dr_split_top(In, ';', [_, Cond|_]).
 dr_kw_cond(Ts, K, L, Cond) :- append(_, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, _, _), dr_split_top(In, ';', Parts), last(Parts, Cond).   % C++17's `if (int y = g(); x = y)': the part after the initializer
 %% ... the tokens up to the `)' that closes the group, that `)''s line and what follows it
-dr_group([tok(p, ')', LC)|After], 0, Acc, In, LC, After) :- !, reverse(Acc, In).
+dr_group([tok(p, ')', LC0)|Rest], 0, Acc, In, LC, After) :- !, reverse(Acc, In), LC = LC0, After = Rest.   % the group's own `)', whatever the caller asks of the rest (1.6.119)
 dr_group([T|Ts], D, Acc, In, LC, After) :- dr_tok_depth(T, D, D1), dr_group(Ts, D1, [T|Acc], In, LC, After).
 dr_tok_depth(tok(p, P, _), D, D1) :- memberchk(P, ['(', '[', '{']), !, D1 is D + 1.
 dr_tok_depth(tok(p, P, _), D, D1) :- memberchk(P, [')', ']', '}']), !, D1 is D - 1.
@@ -2206,6 +2217,7 @@ dr_warn_words(div_zero(K), M, ' [-Wdivision-by-zero]') :- !, atomic_list_concat(
 dr_warn_words(noted(W, _), M, Fl) :- !, dr_warn_words(W, M, Fl).   % a warning with a note of its own (1.6.106, dr_warn_note/3)
 dr_warn_words(lit_conv(S, B, V, T1), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % a floating literal for an integer (1.6.106, ir_lit_conv/3)
 dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion of out of range value from \'', S, '\' to \'', B, '\' is undefined'], M).
+dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's, said at once (1.6.119)
 dr_warn_words(bitfield_trunc(S, V, V1), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
@@ -2261,9 +2273,17 @@ dr_fmt_words(kind(K0, K), M, ' [-Wformat]') :- atomic_list_concat(['passing ''',
 dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
+dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([warning(F, L, M)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(' [-W#warnings]'), nl, dr_pp_warnings_(Ws).   % clang's flag words (1.6.102)
 dr_pp_warnings_([warning(F, L, M, Flag)|Ws]) :- write(F), write(':'), write(L), write(': warning: '), write(M), write(Flag), nl, dr_pp_warnings_(Ws).   % #pragma pack's, each with its flag or none (1.6.103, pp_pack_note/2)
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
+%% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
+%% (library/ccl_wgroups.pl, loaded at the first warning that a run's flags may turn off) or `everything', and `-WNAME' over it
+%% on again, the last of the flags over it deciding; `-Wno-unused-value -Wunused-comparison' says the comparisons' words alone
+dr_warn_off(Fl) :- nb_current('$dr_wflags', [_|_]), atom(Fl), atom_concat(' [-W', R, Fl), atom_concat(N, ']', R), nb_getval('$dr_wflags', WFs),
+    ensure_loaded(library(ccl_wgroups)), foldl(dr_wflag_state(N), WFs, on, off).
+dr_wflag_state(N, wflag(S, G), S0, S1) :- ( ( G == N ; G == everything ; dr_wgroup_above(N, G) ) -> S1 = S ; S1 = S0 ).
+dr_wgroup_above(N, G) :- catch(ccl_wparent(N, P), _, fail), ( P == G -> true ; dr_wgroup_above(P, G) ), !.
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(F, L, K, Parts) :-
