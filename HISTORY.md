@@ -440,6 +440,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.121 | C++'s literal for a class's enumeration refused at each place, the enumeration named as the place writes it; a constant past 2^60 for a bit-field; stdbool's true for a one-bit field quiet in C; a macro's note of a conversion's value; an assignment's conversion warnings in clang's order | the chain GREEN; six driver checks against clang 23, 47 broken copies (reader 263, lowering 283) |
 | 1.6.122 | a conversion's warning at its value's line, the narrowing's note and line, a double literal that rounds to zero, C++'s designators out of order, an enumerator's enumeration, a warned file's read not kept, C's undeclared type name in a cast, an array member's braced items, a file's constexpr object's and a static member's constant, a later statement's precedence, braces around a scalar | the chain GREEN; thirteen driver checks against clang 23, 52 broken copies (reader 263, lowering 284) |
 | 1.6.123 | clang's default warnings that the compiler did not say: a switch's, a string literal's and distinct pointers' comparison, an extern initializer, a declaration that declares nothing, a null indirection, C's absolute value functions, sizeof over sizeof, a logical not on a comparison's left, a dangling else, a specifier twice, a typedef of no name, a macro defined again, builtin macros, a directive's extra tokens; a struct's member that declares nothing builds | the chain GREEN; fifteen driver checks against clang 23, 124 broken copies (reader 264, lowering 285) |
+| 1.6.124 | clang's default warnings that the compiler did not say, II: the words of the file's text -- a multi-character constant, an unknown escape, an implicitly unsigned literal, a nested comment, a trigraph, a backslash before a space --, C's result thrown away of warn_unused_result and [[nodiscard]], C's deprecated names, sizeof of a pointer in a memory function, a command line's macro defined again, #line's and #include_next's extra tokens, a typedef of a tag alone | the chain GREEN; seventeen driver checks against clang 23, 152 broken copies (reader 265, lowering 286) |
 
 ## M5 — the C++ mode
 
@@ -33840,3 +33841,101 @@ GREEN, 560 ok and 0 failed (42 s); the driver gate GREEN, 563 ok and 0 failed (8
 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (349 s); the
 libcxx gate GREEN, 24 ok and 0 failed (221 s); the cpp gate GREEN, 2141 ok and 0 failed (1524 s); the ccllib gate GREEN,
 625 ok and 0 failed (1348 s). No CI job ran (the owner's rule of 0.271).
+
+## 1.6.124 — clang's default warnings that the compiler did not say, II: the words of the file's text, a result thrown away, a deprecated name, sizeof of a pointer in a memory function, a command line's macro, #line and #include_next
+
+**1.6.124: at the user's word "Next", a second batch of the record of clang's warnings in Not done: eight of the twelve
+default warnings that had no rule, and four of the forms that 1.6.123 left, twenty-four forms in all, each against clang
+23 (`.ci-bin`). cocolog's master has no commit after 3.82.1 (b323c42), and its pin stays.**
+
+1. THE WORDS OF THE FILE'S TEXT, which clang's lexer and its literal parsers say: a character constant of two, three or
+   more than four characters (`-Wmultichar`, of four none), past four `character constant too long for its type` too; a
+   backslash before a character that begins no escape (`-Wunknown-escape-sequence`), the known ones clang 23's own list,
+   asked of clang over every printable character; a decimal literal with no `u` that only an unsigned type holds
+   (`-Wimplicitly-unsigned-literal`); `/*` in a block comment (`-Wcomment`), a `/*/` none; a trigraph, `ignored` or,
+   under `-std=c17`, `converted to '|' character` (`-Wtrigraphs`); a backslash, a space and the line's end
+   (`-Wbackslash-newline-escape`). THE PREPROCESSOR SAYS THEM, where the lines that are read are known: its tokens keep
+   a literal as written (`tok(lit, Atom, Line)`), so the literals come from each text line that the top run reads, a
+   skipped group's and a macro's body none, as clang's raw lexing has it; the numbers from the run's tokens, the
+   reader's `big(Atom)`; the comments, the trigraphs and the line's end from a walk of the file's own lines that can
+   hold one, the skipped groups' lines aside. All are said by line and column. They go among the run's warnings, so that
+   the unit is not kept and a later build over the store says them again.
+2. THEIR PLACE AMONG THE OTHER WORDS, the driver's: first on their line, and before a word of an earlier line that its
+   body keeps to its end (a memory function's size, a value thrown away), a word that is said at once before them
+   (`dr_late_in_body/2`); a token warning's place among the directives' words is its own line now, where a later
+   directive's word was said before a nameless typedef's (`dr_emit_key/3`, a fault of 1.6.123's order that the mixed
+   check showed).
+3. C'S `warn_unused_result`, `[[nodiscard]]` AND `[[nodiscard("words")]]` (`-Wunused-result`): the reader keeps them as
+   the declarator's notes, as it keeps `const` and `pure`, and a call whose value is thrown away says clang's words,
+   before the const and pure words where a function has both; a conditional of two such calls by its last arm. On a
+   function of no value the attribute is `-Wignored-attributes` at each declaration, and its call says none.
+4. C'S `deprecated` (`-Wdeprecated-declarations`), GCC's and C23's, with words or with none: a call, a value and a place
+   of the name say `'old1' is deprecated`, with clang's note at the attribute's line, in the header where a header
+   declares the name; a use in a deprecated function none. An enumerator's attribute marked the object declared after
+   it, `enum E { A, B __attribute__((deprecated)) } e1;`, which the first probe showed: the enumerator's notes are
+   dropped.
+5. A MEMORY FUNCTION'S SIZE THAT IS THE sizeof OF ITS POINTER (`-Wsizeof-pointer-memaccess`), in C and in C++:
+   `memset(s, 0, sizeof(s))` with clang's three notes -- a byte's pointee, an address-of, the rest --, and
+   `sizeof(struct S *)` over a record's pointer, the destination's or the source's; eleven functions and their builtins.
+6. WHAT 1.6.123 LEFT: a typedef of no name over a tag alone and over one name, `typedef struct S;` and `typedef T;`; a
+   command line's macro defined again, with clang's note at its line of `<command line>`; `#line`'s and
+   `#include_next`'s extra tokens; `#include_next` in the file itself (`-Winclude-next-outside-header`).
+
+WHAT IS LEFT is in RULES.md's Not done, the warnings' record: the text's words in the program's own headers and where a
+macro writes the literal, the attributes in C++ and on a typedef, a tag, an enumerator and a member, a deprecated name
+in an unevaluated operand and in a global's initializer, an attribute of a header's prototype whose function the file
+defines, and four of clang's default warnings that have no rule: `-Wunsequenced`, `-Wunknown-attributes`, `-Wvisibility`
+and `-Wincompatible-library-redeclaration`.
+
+THE CHECKS. Seventeen checks of the driver gate, each against clang 23 live, over twenty-five files: the text's words in
+C, under `-std=c17`, under `-std=c23` and in C++, their flags turned off and made errors, a second build over one store,
+the results thrown away, the deprecated names, the memory functions in C and C++, the leftovers with their command line,
+the program's own headers, a header's and a library header's deprecated name, a build that stops at a missing #include,
+and a file of several of them in clang's order. THE NET. Every C run fixture, 305 files, was read with -fsyntax-only by
+this compiler and by clang over a fresh HOME, and the words of the step's fifteen flags were compared line by line: 300
+the same at the first run. One difference was a fault: `uniname.c`'s constants of a named character, `'\N{LATIN CAPITAL
+LETTER B}'`, were counted by the characters of the name and said `multi-character character constant`; a named character
+and a delimited escape are one character to their brace now (`pp_esc_rest/3`), a check under `-std=c23` holds the form,
+and the file is the same as clang's. Four differ still, each a form of Not done: `spelling.c`, a constant in the
+argument of a macro that makes a string of it, which says its word where clang says none; `enumattr.c`, `deprecated` on
+an enumeration's tag, whose uses and enumerators clang names; `gnuinline.c` and `packlead.c`, two other words of
+`-Wignored-attributes` that have no rule. A sample of the C++ run fixtures, the 83 files of 1.6.123's sample, was read
+the same way by clang++: each the same.
+
+FAULTS ON THE WAY. The first design walked the whole file's characters for every word; the preprocessor's tokens, which
+keep a literal as written, and the reader's `big(Atom)` made the literals and the numbers the read lines' own, and left
+the walk to the lines that can hold a comment, a trigraph or a backslash at the end. The words' order took three forms:
+among the token warnings a word that a body keeps to its end stood before the text's words of later lines; among the
+preprocessor's words a file-scope word took the place after the next body; the form that stands keeps them among the
+token warnings, with the body's rule, and orders them by line and column, a literal's after its last character. A mixed
+list of attributes, `pure` with `warn_unused_result`, said `pure`: the first note of a kind was read, not the kind
+asked. A function declared with `deprecated` in a header and defined in the file lost the attribute (Not done). THE LAST
+PROBE, after a first chain that was GREEN on its eleven gates, showed that a deprecated name's note named the file
+itself, at the header's line, where a header only declares the name -- the reader's line names no file --: the driver
+finds the note's file among the tokens of the file and of its headers now (`dr_deprecated_place/3`), two checks hold it,
+and the chain ran again over that text; its numbers are the second run's.
+
+THE BROKEN COPIES. 152 copies of the step's tree, each one rule broken alone, and the checks caught each. Their first
+run, 147 copies, four at a time, left six uncaught. Four showed a form that no check held -- a wide constant written
+with a universal character name, a block comment's line that ends in a backslash and a space, a file that the run reads
+twice for an #include that a macro names, whose literals were to be said once, and the sizeof of another pointer type
+over a record's pointer -- and each has its form in a check now. Two were tests of a number's spelling, of its first
+digit and of its digits, that no program reaches: the reader's atom of a hexadecimal literal past 2^60 has eighteen
+characters at most and an octal one's twenty-two at least, so that a length of nineteen or twenty is a decimal one's;
+both tests were removed. The net's fault, a named character's count, added three copies, and the rule of a deprecated
+name's file four, each caught. Before the copies ran, the texts that no check could prove were removed: a byte past
+ASCII in a constant, the digits of `\u` and `\U`, a carriage return after a backslash, the test of a parenthesis after
+three attributes' words, a library's body and a header's name in three rules, the place of the source for a function of
+one pointer, a second look for a #define of the run, the last of two `-D` of one name, and the typedef test of a name
+alone.
+
+THE VERSIONS. The module 1.6.124. The reader 265: C's warn_unused_result, [[nodiscard]] and deprecated are notes of a
+kept read. The lowering 286. cocolog 3.82.1 (b323c42).
+
+THE CHAIN. The chain ran over wt103, the step's tree with its edits, after its two modules were built over cocolog
+3.82.1, one gate at a time with a fresh HOME and nothing beside it: the toolchain gate GREEN, 17 ok and 0 failed (1 s);
+the flow gate GREEN, 61 ok and 0 failed (555 s); the reader gate GREEN, 174 ok and 0 failed (5 s); the compile gate
+GREEN, 560 ok and 0 failed (50 s); the driver gate GREEN, 580 ok and 0 failed (843 s); the objects gate GREEN, 29 ok and
+0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (346 s); the
+libcxx gate GREEN, 24 ok and 0 failed (225 s); the cpp gate GREEN, 2141 ok and 0 failed (1679 s); the ccllib gate GREEN,
+625 ok and 0 failed (1356 s). No CI job ran (the owner's rule of 0.271).

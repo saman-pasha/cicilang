@@ -1788,8 +1788,9 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ;   true ),
     ( catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    ( catch(dr_spec_warns(F, SWs), _, fail) -> true ; SWs = [] ), dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs),   % ... and the specifiers' own words (1.6.123), first on their line
-    ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),   % _Generic's qualified associations (1.6.115), by line
+    ( catch(dr_spec_warns(F, SWs), _, fail) -> true ; SWs = [] ), dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
+    dr_pp_lex(F, LWs), dr_token_warns(LWs, GWs2, GWs),   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
+    ( nb_current('$ir_warnings', Ws9) -> true ; Ws9 = [] ), dr_deprecated_place(F, Ws9, Ws),   % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs),
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )
     ;   true ).
@@ -1816,6 +1817,26 @@ dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, 
 dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
 dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
     findall(w(PW, P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
+%% ... THE WORDS OF THE FILE'S TEXT (1.6.124, the preprocessor's pp_warn_lex/4) are no directive's: clang's lexer and its literal
+%% parsers say them as the token is read, so each stands first on its line, in the preprocessor's order of them, and before a
+%% word of an earlier line that its body keeps to its end (dr_late_in_body/2)
+dr_pp_lex(F, LWs) :- ( nb_current('$pp_warnings', Ws0), memberchk(warning(_, _, _, _, lex), Ws0) -> reverse(Ws0, Ws1),
+    findall(w(lexw(M, Fl), none, L), member(warning(F, L, M, Fl, lex), Ws1), LWs),
+    exclude(dr_pp_is_lex, Ws0, Ws2), nb_setval('$pp_warnings', Ws2) ; LWs = [] ).
+dr_pp_is_lex(warning(_, _, _, _, lex)).
+dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< LW, LW =< Lc, !, LG =< Lc.
+%% A DEPRECATED NAME'S NOTE NAMES THE FILE THAT DECLARES IT (1.6.124): the attribute's line is the reader's, a line of no named
+%% file, so the file is found by its tokens -- the file itself, then each header that it includes ('$dr_inc_chains'), a
+%% library's too: the first that names the name outside every brace within three lines of the attribute's line; where none
+%% does, a block's declaration, the file itself. A header's prototype had its note in the file's name, at the header's line
+dr_deprecated_place(F, Ws0, Ws) :- memberchk(w(deprecated(_, _, _), _, _), Ws0), !, dr_deprecated_place_(Ws0, F, Ws).
+dr_deprecated_place(_, Ws, Ws).
+dr_deprecated_place_([], _, []).
+dr_deprecated_place_([w(deprecated(N, M, DL), P, L)|Ws0], F, [w(deprecated(N, M, DL, NF), P, L)|Ws]) :- !, ( catch(dr_deprecated_file(F, N, DL, NF0), _, fail) -> NF = NF0 ; NF = F ), dr_deprecated_place_(Ws0, F, Ws).
+dr_deprecated_place_([W|Ws0], F, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Ws).
+dr_deprecated_file(F, N, DL, NF) :- ( NF = F, dr_tok_file(F, Ts) ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail) ), dr_top_id(Ts, 0, N, DL), !.
+dr_top_id([tok(id, N, LN)|_], 0, N, DL) :- abs(LN - DL) =< 3, !.
+dr_top_id([T|Ts], D, N, DL) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), dr_top_id(Ts, D1, N, DL).
 dr_pp_merge([], Ws, _, Ws) :- !.
 dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
@@ -1825,6 +1846,7 @@ dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current(
 dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
 dr_key_less([], [_|_]).
 dr_emit_key(_, w(tent_array, _, _), [1000000000]) :- !.   % the unit's end
+dr_emit_key(F, w(TW, Q, L), K) :- ( TW = lexw(_, _) ; TW = tokw(_, _) ), !, dr_pos_key(F, Q, L, K).   % a word of the file's text and of its tokens, said where it stands (1.6.124): a directive's word of a later line was said before a nameless typedef's
 dr_emit_key(F, w(return_type(_, N, L0), _, _), K) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ), dr_body_next_key(F, P, L0, K).
 dr_emit_key(F, W, K) :- W = w(What, Q, L), integer(L), L > 0, ( Q == none -> P = F ; P = Q ),
     (   catch(ir_warn_at_once(W), _, fail) -> ( dr_stmt_end_word(What), catch(dr_line_next_key(F, P, L, K0), _, fail) -> K = K0 ; dr_pos_key(F, P, L, K) )
@@ -1884,6 +1906,7 @@ dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), 
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(lexw(_, _), _, LG), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
@@ -2210,6 +2233,11 @@ dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses aft
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
+dr_warn_note(deprecated(N, _, DL, NF), F, _) :- !,   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3)
+    dr_note_line(NF, DL, ['\'', N, '\' has been explicitly marked deprecated here']), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
+dr_warn_note(memaccess_expr(_, _, _, Act), F, L) :- !,   % 1.6.124
+    ( Act == length -> T = 'did you mean to provide an explicit length?' ; Act == addressof -> T = 'did you mean to remove the addressof in the argument to \'sizeof\' (and multiply it by the number of elements)?' ; T = 'did you mean to dereference the argument to \'sizeof\' (and multiply it by the number of elements)?' ),
+    dr_note_line(F, L, [T]).
 dr_warn_note(null_deref, F, L) :- !, dr_note_line(F, L, ['consider using __builtin_trap() or qualifying pointer with \'volatile\'']).   % 1.6.123
 dr_warn_note(reorder_at(Prev, _, LN), F, _) :- !, dr_note_line(F, LN, ['previous initialization for field \'', Prev, '\' is here']).
 dr_warn_note(reorder_init(Prev, _), F, L) :- !, dr_note_line(F, L, ['previous initialization for field \'', Prev, '\' is here']).   % 1.6.122
@@ -2365,7 +2393,11 @@ dr_run_dups([tok(_, W, L)|Ts], Seen, Ws, Ws0) :- dr_dup_word(W), !,
     ( memberchk(W, Seen) -> atomic_list_concat(['duplicate \'', W, '\' declaration specifier'], M), Ws = [w(tokw(M, ' [-Wduplicate-decl-specifier]'), none, L)|Ws1], dr_run_dups(Ts, Seen, Ws1, Ws0) ; dr_run_dups(Ts, [W|Seen], Ws, Ws0) ).
 dr_run_dups([_|Ts], Seen, Ws, Ws0) :- dr_run_dups(Ts, Seen, Ws, Ws0).
 dr_dup_word(W) :- atom(W), memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef]).
-dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body), Body \== [], ( last(Body, tok(p, '}', _)) -> true ; forall(member(T, Body), ( T = tok(kw, K, _), dr_spec_word(K) )) ).
+dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body), Body \== [],
+    (   last(Body, tok(p, '}', _)) -> true
+    ;   Body = [tok(kw, K0, _), tok(id, _, _)], memberchk(K0, [struct, union, enum]) -> true   % a tag alone, `typedef struct S;', and a typedef's name alone, `typedef T;' (1.6.124)
+    ;   Body = [tok(id, _, _)] -> true
+    ;   forall(member(T, Body), ( T = tok(kw, K, _), dr_spec_word(K) )) ).
 dr_typedef_body([tok(p, ';', _)|_], 0, []) :- !.
 dr_typedef_body([T|Ts], D, [T|Body]) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_typedef_body(Ts, D1, Body).
 %% ... the lines that a `#if 0' group holds, to the #else, #elif or #endif that ends it
@@ -2492,6 +2524,7 @@ dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hf
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
 dr_warn_words(ppw(M, Fl), M, Fl) :- !.
+dr_warn_words(lexw(M, Fl), M, Fl) :- !.   % a word of the file's text (1.6.124)
 dr_warn_words(ppw(M, Fl, _), M, Fl) :- !.
 dr_warn_words(tent_array, 'tentative array definition assumed to have one element', ' [-Wtentative-definition-array]') :- !.   % C's array of no bound that nothing completes (1.6.120, ir_tent_one/5)   % a preprocessor's warning said among the lowering's (1.6.120, dr_pp_merge/4)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
@@ -2508,6 +2541,12 @@ dr_warn_words(return_type(none), 'non-void function does not return a value', ' 
 dr_warn_words(return_type(some), 'non-void function does not return a value in all control paths', ' [-Wreturn-type]') :- !.
 dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
+dr_warn_words(attr_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['attribute \'', A, '\' cannot be applied to functions without return value'], W).   % 1.6.124
+dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared with \'warn_unused_result\' attribute', ' [-Wunused-result]') :- !.   % 1.6.124
+dr_warn_words(fattr_unused(nodiscard(M)), W, ' [-Wunused-result]') :- !, ( M == none -> W = 'ignoring return value of function declared with \'nodiscard\' attribute' ; atomic_list_concat(['ignoring return value of function declared with \'nodiscard\' attribute: ', M], W) ).
+dr_warn_words(deprecated(N, M, _, _), W, ' [-Wdeprecated-declarations]') :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is deprecated'], W) ; atomic_list_concat(['\'', N, '\' is deprecated: ', M], W) ).
+dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
+dr_warn_words(memaccess_type(N, ST, Side, Pe), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['argument to \'sizeof\' in \'', N, '\' call is the same pointer type \'', ST, '\' as the ', Side, '; expected \'', Pe, '\' or an explicit length'], W).
 dr_warn_words(fattr_unused(A), W, ' [-Wunused-value]') :- !, atomic_list_concat(['ignoring return value of function declared with ', A, ' attribute'], W).   % a const or pure function's call thrown away (1.6.113)
 dr_warn_words(unused_voidptr, 'expression result unused; should this cast be to \'void\'?', ' [-Wunused-value]') :- !.   % a cast to `void *' thrown away (1.6.112)
 dr_warn_words(comma_left, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
@@ -2599,6 +2638,7 @@ dr_fmt_words(kind(K0, K), M, ' [-Wformat]') :- atomic_list_concat(['passing ''',
 dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
+dr_pp_warnings_([warning(F, L, M, Fl, lex)|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
 dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)

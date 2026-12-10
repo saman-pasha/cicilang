@@ -68,9 +68,9 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_lits', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -420,7 +420,8 @@ pp_ndebug_hidden('NDEBUG') :- nb_current('$pp_stack', St), St \== [], last(St, R
 %% -D and -U, as clang reads them: `-DN' is N defined as 1, `-DN=v' as v, `-D"F(x)=x+1"' a function-like macro; `-UN'
 %% undefines N, the later of a -D and a -U of one name winning. The list is a process's own global, read where a
 %% name's macro is first looked for, so a header's table made in the same process is made under it too.
-ccl_pp_cmdline(Os) :- pp_cmdline_list(Os, [], L), nb_setval('$pp_cmdline', L).
+ccl_pp_cmdline(Os) :- pp_cmdline_list(Os, [], L), nb_setval('$pp_cmdline', L),
+    findall(N-I, ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ; O = undef(N) ) ), As), nb_setval('$pp_cmdline_at', As).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
 pp_cmdline_list([], L, L).
 pp_cmdline_list([define(T)|Os], L0, L) :- !, atom_codes(T, Cs), pp_cmd_define(Cs, N, D), pp_cmdline_put(N, D, L0, L1), pp_cmdline_list(Os, L1, L).
 pp_cmdline_list([undef(N)|Os], L0, L) :- !, pp_cmdline_put(N, undef, L0, L1), pp_cmdline_list(Os, L1, L).
@@ -621,7 +622,7 @@ pp_directive_line(d(A), Body) :- atom_codes(A, Cs), pp_ws(Cs, R), pp_hash_intro(
 %% all in the preprocessor's mode: `#' and `##' punctuators, a number as spelled;
 %% a text line's tokens that white space precedes marked, h(T, ['$sp']) (0.209)
 pp_lex_line(N, A, Toks) :-
-    (   ccl_lex_atom_marked(A, N, T, Rest) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> throw(lexical(N)) ; true )
+    (   ccl_lex_atom_marked(A, N, T, Rest) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> throw(lexical(N)) ; true ), pp_lit_warns(A, T)
     ;   Toks = [] ).
 pp_lex_body(Codes, Toks) :- atom_codes(A, Codes), ( ccl_lex_atom(A, 0, T, _) -> Toks = T ; Toks = [] ).
 %% A MACRO'S BODY (0.209): each token's mark in its line, 1 where white space came before it -- a body's tokens have no
@@ -1050,7 +1051,7 @@ pp_norm_all([T|Ts], [U|Us]) :- pp_norm(T, U), pp_norm_all(Ts, Us).
 %% ---- directives -------------------------------------------------------------
 pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
     pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(D, W),
-    pp_dir_poison(D, Rest, L), pp_dir_extra(D, Rest, L),
+    pp_dir_poison(D, Rest, L), pp_next_outside(D, L), pp_dir_extra(D, Rest, L),
     pp_directive_(D, Rest, Body, L, Ls, Ls1, Out0, Out).
 %% A POISONED NAME IN A LIVE DIRECTIVE (1.6.103): a #define's name, parameters or body, an #undef's, an #ifdef's, an #ifndef's
 %% and a condition's -- each is clang's `attempt to use a poisoned identifier' at the line, where it passed; a #pragma's line
@@ -1142,6 +1143,8 @@ pp_redef_warn(Rest, L) :- nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1
     nb_getval('$pp_gen', G), pp_at_key(N, AK),
     (   nb_current(AK, at(G, F0, L0)), pp_key(N, K), nb_current(K, mac(G, Ps0, codes(Cs0), _))
     ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note(F0, L0, 'previous definition is here')) )
+    ;   pp_cmdline(N, def(Ps0, Cs0)), nb_current('$pp_cmdline_at', As), memberchk(N-Idx, As), catch(pp_defined(N), _, fail)   % THE COMMAND LINE'S (1.6.124): clang's note names the line of its `<command line>', one a -D or -U
+    ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note('<command line>', Idx, 'previous definition is here')) )
     ;   pp_lang_builtin(N) -> pp_warn(F, L, ['redefining builtin macro'], ' [-Wbuiltin-macro-redefined]')
     ;   true ),
     nb_setval(AK, at(G, F, L)).
@@ -1170,9 +1173,117 @@ pp_dir_extra(_, _, _).
 pp_skip_end_extra(R, N) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_current('$pp_extra_said', S0), nb_getval('$pp_gen', G), memberchk(s(G, F, N), S0) -> true ; pp_dir_extra(endif, R, N) ).
 pp_dir_tail(D, Rest, Rest) :- memberchk(D, [else, endif]), !.
 pp_dir_tail(D, Rest, T) :- memberchk(D, [ifdef, ifndef, undef]), !, pp_ws(Rest, R1), pp_word(R1, W, T), W \== [].
+pp_dir_tail(include_next, Rest, T) :- !, pp_dir_tail(include, Rest, T).   % ... and #include_next's and #line's (1.6.124): after the file's name
+pp_dir_tail(line, Rest, T) :- !, pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], pp_ws(R2, [0'"|R4]), append(_, [0'"|T], R4), !.
 pp_dir_tail(include, Rest, T) :- pp_ws(Rest, R1), ( R1 = [0'"|R2] -> append(_, [0'"|T], R2) ; R1 = [0'<|R2], append(_, [0'>|T], R2) ), !.
+%% ... AN #include_next IN THE FILE ITSELF (1.6.124; clang's -Winclude-next-outside-header): `#include_next in primary source file;
+%% will search from start of include path', before the words of its extra tokens
+pp_next_outside(include_next, L) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), !, pp_warn(F, L, ['#include_next in primary source file; will search from start of include path'], ' [-Winclude-next-outside-header]').
+pp_next_outside(_, _).
 pp_warn_note(F, L, Parts, Flag, Note) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, Note)|Ws]).
 pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag)|Ws]).
+%% CLANG'S WARNINGS OF THE FILE'S TEXT (1.6.124; clang's Lexer, its CharLiteralParser, StringLiteralParser and NumericLiteralParser):
+%% a character constant of two, three or more than four characters, `multi-character character constant' (-Wmultichar; of four,
+%% none), and past four `character constant too long for its type' after it; a backslash before a character that begins no escape,
+%% `unknown escape sequence '\q'' (-Wunknown-escape-sequence), in a string or a character constant, before the constant's own
+%% word; a decimal literal with no `u' that only an unsigned type holds, `integer literal is too large to be represented in a
+%% signed integer type, interpreting as unsigned' (-Wimplicitly-unsigned-literal); `'/*' within block comment' (-Wcomment), a
+%% `/*/' none, as clang has it; a trigraph outside a comment, `trigraph ignored' or, where phase 1 reads them (-std=c17),
+%% `trigraph converted to '|' character' (-Wtrigraphs); and `backslash and newline separated by space'
+%% (-Wbackslash-newline-escape). Each is a warning(File, Line, Words, Flag, lex) among the run's, which the driver says first on
+%% its line (dr_pp_lex/2), so that a file with one is read again at each build, as one with a #warning is. They are the file's
+%% own, not its headers': the literals of the lines that the top run reads as text (pp_lex_line/3, the preprocessor's tokens
+%% keep a literal as written) -- a skipped group's and a directive's say none, as clang's raw lexing says none --, the numbers
+%% of the run's tokens that the file's line shows as written (pp_big_warns/3, the reader's big(Atom)), and the comments, the
+%% trigraphs and the line's end by a walk of the lines that hold one (pp_rawl/6), a skipped group's lines aside ('$pp_skipped',
+%% pp_skip_note/2). Each was said by no word
+pp_warn_lex(F, L, M, Flag) :- ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, lex)|Ws]).
+pp_skip_note(Ls, Rest) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),
+    ( nb_current('$pp_skipped', S0) -> true ; S0 = [] ), nb_setval('$pp_skipped', [s(A, B)|S0]).
+pp_skip_note(_, _).
+pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ), !, pp_lit_toks(T, F).
+pp_lit_warns(_, _).
+pp_lit_toks([], _).
+pp_lit_toks([X|Xs], F) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_one(A, A, L), _, fail) -> true ; true ), pp_lit_toks(Xs, F).
+pp_lit_one(A, S, L) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, Body), \+ memberchk(0'R, Pre), pp_lit_body(Body, Q, S, L, 0, N),
+    (   Q =:= 39, Pre == [], N >= 2, N =\= 4
+    ->  pp_lit_note(L, S, 'multi-character character constant', ' [-Wmultichar]'), ( N > 4 -> pp_lit_note(L, S, 'character constant too long for its type', '') ; true )
+    ;   true ).
+pp_lit_note(L, S, M, Fl) :- ( nb_current('$pp_lits', Ls) -> true ; Ls = [] ), nb_setval('$pp_lits', [lit(L, S, M, Fl)|Ls]).   % each with its literal as written, for its place in its line (pp_text_warns/2)
+pp_lit_prefix([Q|B], [], Q, B) :- ( Q =:= 34 ; Q =:= 39 ), !.
+pp_lit_prefix([C|Cs], [C|Pre], Q, B) :- ( pp_ident_start(C) ; C =:= 0'8 ), pp_lit_prefix(Cs, Pre, Q, B).
+%% ... a literal's characters to its closing quote: their count, an escape one
+pp_lit_body([], _, _, _, N, N).
+pp_lit_body([Q], Q, _, _, N, N) :- !.
+pp_lit_body([92, C|R], Q, F, L, N0, N) :- !,
+    ( pp_esc_known(C) -> true ; C > 32, C < 127 -> char_code(Ch, C), atomic_list_concat(['unknown escape sequence \'\\', Ch, '\''], M), pp_lit_note(L, F, M, ' [-Wunknown-escape-sequence]') ; true ),
+    pp_esc_rest(C, R, R1), N1 is N0 + 1, pp_lit_body(R1, Q, F, L, N1, N).
+pp_lit_body([_|R], Q, F, L, N0, N) :- N1 is N0 + 1, pp_lit_body(R, Q, F, L, N1, N).
+%% ... the characters after a backslash that clang 23 takes with no word, in C and in C++: the standard's, GNU's \e, \E, \(, \{,
+%% \[ and \%, and the heads of \N{...} and \o{...}
+pp_esc_known(C) :- memberchk(C, [0'", 0'%, 0'', 0'(, 0'?, 0'E, 0'N, 0'U, 0'[, 92, 0'a, 0'b, 0'e, 0'f, 0'n, 0'o, 0'r, 0't, 0'u, 0'v, 0'x, 0'{]), !.
+pp_esc_known(C) :- C >= 0'0, C =< 0'7.
+pp_esc_rest(C, [0'{|R], R1) :- memberchk(C, [0'N, 0'o, 0'x]), append(_, [0'}|R1], R), !.   % a named character and a delimited escape, `\N{...}', `\o{...}', `\x{...}': one character to its brace
+pp_esc_rest(C, R, R1) :- C >= 0'0, C =< 0'7, !, pp_esc_take(2, R, pp_octal, R1).
+pp_esc_rest(0'x, R, R1) :- !, pp_esc_take(64, R, pp_hexdig, R1).
+pp_esc_rest(_, R, R).
+pp_esc_take(N, [C|R], G, R1) :- N > 0, call(G, C), !, N1 is N - 1, pp_esc_take(N1, R, G, R1).
+pp_esc_take(_, R, _, R).
+pp_octal(C) :- C >= 0'0, C =< 0'7.
+pp_hexdig(C) :- ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'f ; C >= 0'A, C =< 0'F ), !.
+%% ... the file's lines as they stand, read once more at the run's end: the literals' words by their place in the line -- a
+%% literal's after its last character, as clang's Sema says it once the token is read --, the numbers and the walk; all said in
+%% the order of their lines and columns
+pp_text_warns(Path, Tokens) :- ( catch(pp_text_warns_(Path, Tokens), _, fail) -> true ; true ).
+pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs), atomic_list_concat(Phys, '\n', A),
+    ( nb_current('$pp_lits', Ls0) -> reverse(Ls0, Ls) ; Ls = [] ), nb_setval('$pp_lits', []),
+    findall(e(L, C, M, Fl), ( member(lit(L, S, M, Fl), Ls), pp_text_col(Phys, L, S, C) ), E1),
+    pp_big_warns(Tokens, Phys, E2),
+    ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
+    pp_rawl(Phys, 1, out, Tri, Sk, E3), append([E1, E2, E3], Es), Es \== [],
+    findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, _, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, M, Fl)).
+pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
+pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,
+    findall(e(L, C, 'integer literal is too large to be represented in a signed integer type, interpreting as unsigned', ' [-Wimplicitly-unsigned-literal]'),
+            ( member(tok(K, big(A), L), Tokens), memberchk(K, [int, long, llong]), pp_big_unsigned(A), integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, A), C is B + Len ), Es).
+pp_big_warns(_, _, []).
+pp_big_unsigned(A) :- atom(A), atom_length(A, N), ( N =:= 19 -> A @>= '9223372036854775808' ; N =:= 20, A @=< '18446744073709551615' ).   % a decimal one by its length: the reader's atom of a hexadecimal one past 2^60 has eighteen characters at most, of an octal one twenty-two at least
+%% ... a line is walked where it can hold one: a `/' and a `*', a `?', a backslash at its end, or a state that the line before
+%% left -- a block comment (in), a line comment or a literal that a backslash continues (lc, str(Quote))
+pp_rawl([], _, _, _, _, []).
+pp_rawl([P|Ps], N, St, Tri, Sk, Es) :- atom_codes(P, Cs),
+    (   pp_rawl_need(St, P, Cs) -> length(Cs, Len), pp_rawc(Cs, St, St1, Tri, Len, Ms, []),
+        ( Ms \== [], \+ ( member(s(A, B), Sk), N >= A, N < B ) -> findall(e(N, C, M, Fl), member(m(C, M, Fl), Ms), E0), append(E0, Es1, Es) ; Es = Es1 )
+    ;   St1 = St, Es = Es1 ),
+    N1 is N + 1, pp_rawl(Ps, N1, St1, Tri, Sk, Es1).
+pp_rawl_need(in, _, Cs) :- !, memberchk(47, Cs).
+pp_rawl_need(out, P, Cs) :- !, ( memberchk(47, Cs), memberchk(42, Cs) -> true ; memberchk(63, Cs) -> true ; pp_ends_backslash(P) ).
+pp_rawl_need(_, _, _).
+pp_rawc([], St, St1, _, _, Ms, Ms) :- !, ( St == in -> St1 = in ; St1 = out ).
+pp_rawc([92|R], St, St, _, Len, Ms, Ms0) :- St \== in, pp_all_blank(R), !,
+    ( R == [] -> Ms = Ms0 ; length(R, N), C is Len - N, Ms = [m(C, 'backslash and newline separated by space', ' [-Wbackslash-newline-escape]')|Ms0] ).
+pp_rawc(Cs, out, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc_out(Cs, St1, Tri, Len, Ms, Ms0).
+pp_rawc(Cs, in, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc_in(Cs, St1, Tri, Len, Ms, Ms0).
+pp_rawc([_|R], lc, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, lc, St1, Tri, Len, Ms, Ms0).
+pp_rawc(Cs, str(Q), St1, Tri, Len, Ms, Ms0) :- pp_rawc_str(Cs, Q, St1, Tri, Len, Ms, Ms0).
+pp_all_blank([]).
+pp_all_blank([C|R]) :- ( C =:= 32 ; C =:= 9 ), pp_all_blank(R).
+pp_rawc_out([47, 47|R], St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, lc, St1, Tri, Len, Ms, Ms0).
+pp_rawc_out([47, 42|R], St1, Tri, Len, Ms, Ms0) :- !, ( R = [47|R1] -> true ; R1 = R ), pp_rawc(R1, in, St1, Tri, Len, Ms, Ms0).   % `/*/' opens one and does not close it
+pp_rawc_out([0'R, 34|R], St1, Tri, Len, Ms, Ms0) :- nb_current('$ccl_lang', cpp), !,   % C++'s raw string, to its end on the line: no escape and no trigraph in it
+    ( once(append(D, [40|B], R)), append([41|D], [34], Close), once(( append(_, T0, B), append(Close, R1, T0) )) -> true ; R1 = [] ), pp_rawc(R1, out, St1, Tri, Len, Ms, Ms0).
+pp_rawc_out([Q|R], St1, Tri, Len, Ms, Ms0) :- ( Q =:= 34 ; Q =:= 39 ), !, pp_rawc(R, str(Q), St1, Tri, Len, Ms, Ms0).
+pp_rawc_out([63, 63, C|R], St1, Tri, Len, Ms, Ms0) :- pp_trigraph(C, M), !, pp_tri_say(Tri, M, C, R, R1, Len, Ms, Ms1), pp_rawc(R1, out, St1, Tri, Len, Ms1, Ms0).
+pp_rawc_out([_|R], St1, Tri, Len, Ms, Ms0) :- pp_rawc(R, out, St1, Tri, Len, Ms, Ms0).
+pp_rawc_in([42, 47|R], St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, out, St1, Tri, Len, Ms, Ms0).
+pp_rawc_in([47, 42|R], St1, Tri, Len, [m(C, '\'/*\' within block comment', ' [-Wcomment]')|Ms], Ms0) :- \+ R = [47|_], !, length(R, N), C is Len - N, pp_rawc([42|R], in, St1, Tri, Len, Ms, Ms0).   % a `/*/' ends the comment with no word
+pp_rawc_in([_|R], St1, Tri, Len, Ms, Ms0) :- pp_rawc(R, in, St1, Tri, Len, Ms, Ms0).
+pp_rawc_str([92, _|R], Q, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, str(Q), St1, Tri, Len, Ms, Ms0).
+pp_rawc_str([Q|R], Q, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, out, St1, Tri, Len, Ms, Ms0).
+pp_rawc_str([63, 63, C|R], Q, St1, Tri, Len, Ms, Ms0) :- pp_trigraph(C, M), !, pp_tri_say(Tri, M, C, R, R1, Len, Ms, Ms1), pp_rawc(R1, str(Q), St1, Tri, Len, Ms1, Ms0).
+pp_rawc_str([_|R], Q, St1, Tri, Len, Ms, Ms0) :- pp_rawc(R, str(Q), St1, Tri, Len, Ms, Ms0).
+pp_tri_say(yes, M, _, R, [M|R], Len, [m(Col, Msg, ' [-Wtrigraphs]')|Ms], Ms) :- !, length(R, N), Col is Len - N, char_code(Ch, M), atomic_list_concat(['trigraph converted to \'', Ch, '\' character'], Msg).
+pp_tri_say(_, _, C, R, [C|R], Len, [m(Col, 'trigraph ignored', ' [-Wtrigraphs]')|Ms], Ms) :- length(R, N), Col is Len - N.
 %% ... AND ACROSS THE PROGRAM'S OWN HEADER (1.6.104): the cap at its #include is kept for its read, `'$pp_pack_incs'' (the first
 %% #include of a path; ccl_pack_start/2 starts the read's walk from it), and a cap or a stack that the header leaves changed is a
 %% token after the #include, `tok(pragma, pack_state(pk(Cap, Pushes)), L)', which the includer's walk takes (ccl_pack_walk/4), and
@@ -1476,7 +1587,7 @@ pp_upto([End|_], End, []) :- !.
 pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
-    pp_skip_group(Ls, 0, Found, Rest),
+    pp_skip_group(Ls, 0, Found, Rest), pp_skip_note(Ls, Rest),
     (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
     ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
@@ -1496,7 +1607,7 @@ pp_cond_word(if, open). pp_cond_word(ifdef, open). pp_cond_word(ifndef, open).
 pp_cond_word(elif, elif). pp_cond_word(else, else). pp_cond_word(endif, endif).
 pp_cond_word(elifdef, elifdef). pp_cond_word(elifndef, elifndef).
 pp_defined_body(Head, R, Ts) :- atom_codes(Head, H), pp_ws(R, R1), pp_word(R1, W, _), append(H, W, C0), append(C0, [0')], Cs), pp_lex_body(Cs, Ts).
-pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), ( Found = elif(_, _) -> pp_skip_to_endif(Rest, Ls1, K) ; Found == else -> pp_skip_to_endif(Rest, Ls1, K) ; Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
+pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), pp_skip_note(Ls, Rest), ( Found = elif(_, _) -> pp_skip_to_endif(Rest, Ls1, K) ; Found == else -> pp_skip_to_endif(Rest, Ls1, K) ; Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
 %% A CONDITIONAL'S DIRECTIVES IN CLANG'S WORDS (1.6.85; C17 6.10.1/1, 6.10/1, 6.10.3/1, 6.10.4/3): each file keeps its open
 %% conditionals ('$pp_conds', the lines of their #if, innermost first) -- an #else, #elif or #endif with none open is
 %% `#else without #if', `#elif without #if', `#endif without #if', a conditional that the file's end leaves open

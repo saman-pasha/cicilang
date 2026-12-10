@@ -2214,23 +2214,62 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - In the user's file `#error` throws `pp_error(L, Text)`, and `#warning` goes to `'$pp_warnings'`, printed by the
   driver after the read (`dr_pp_warnings`). In a header `#error` stops that file (`'$pp_errors'`, unread) and
   `#warning` is nothing. Why: a program's own `#error` compiled to `cicilang: ok`. (0.93)
-- A MACRO DEFINED AGAIN, A BUILTIN MACRO AND A DIRECTIVE'S EXTRA TOKENS ARE CLANG'S WARNINGS (1.6.123; C17 6.10.3/2 and
-  6.10.8/4, clang's `HandleDefineDirective`, `CheckMacroName` and `CheckEndOfDirective`; `pp_redef_warn/2`,
-  `pp_undef_warn/2`, `pp_body_norm/2`, `pp_lang_builtin/1`, `pp_dir_extra/3`, `pp_skip_end_extra/2`, `pp_warn_note/5`):
-  in the file's run, its own headers' lines among them. A #define of a name that the run's files defined before, with
-  other parameters or another body, is `'N' macro redefined [-Wmacro-redefined]` with the note `previous definition is
-  here` at the earlier one's file and line (`'$pp@:N'`, the place of the run's last #define of N); the bodies are
-  compared as clang's `isIdenticalTo` compares them, token by token with the white space between them, a run of it one
-  space and none at the ends, a literal as written, and the parameters by their names; an #undef between the two makes
-  none. A #define of a builtin macro -- `__LINE__`, `__FILE__` and kin, and the predefined names that begin `__STDC` or
-  `__cpp` and `__cplusplus` -- is `redefining builtin macro [-Wbuiltin-macro-redefined]` and its #undef `undefining
-  builtin macro`; a name of that form that only the file defined is the file's. Tokens after `#else` and `#endif`, after
-  the name of `#ifdef`, `#ifndef` and `#undef`, and after an #include's file are `extra tokens at end of #else directive
-  [-Wextra-tokens]`: a live directive's, the #else that begins a taken group and the #endif that ends a skipped one
-  where its line said none before (`'$pp_extra_said'`: clang does not read a guarded header again), a skipped group's
-  own directives none. Each goes to `'$pp_warnings'` and is said among the lowering's by its line (1.6.120), a header's
-  after its include's chain, the chain said again after a note in another file (`'$dr_chain_owed'`). They said nothing.
-  The driver gate's four checks of 1.6.123. (1.6.123)
+- A MACRO DEFINED AGAIN, A BUILTIN MACRO AND A DIRECTIVE'S EXTRA TOKENS ARE CLANG'S WARNINGS (1.6.123, 1.6.124; C17
+  6.10.3/2 and 6.10.8/4, clang's `HandleDefineDirective`, `CheckMacroName` and `CheckEndOfDirective`; `pp_redef_warn/2`,
+  `pp_undef_warn/2`, `pp_body_norm/2`, `pp_lang_builtin/1`, `pp_dir_extra/3`, `pp_skip_end_extra/2`, `pp_warn_note/5`,
+  `pp_next_outside/2`): in the file's run, its own headers' lines among them. A #define of a name that the run's files
+  defined before, with other parameters or another body, is `'N' macro redefined [-Wmacro-redefined]` with the note
+  `previous definition is here` at the earlier one's file and line (`'$pp@:N'`, the place of the run's last #define of
+  N); the bodies are compared as clang's `isIdenticalTo` compares them, token by token with the white space between
+  them, a run of it one space and none at the ends, a literal as written, and the parameters by their names; an #undef
+  between the two makes none. A NAME THAT THE COMMAND LINE DEFINED (1.6.124; `ccl_pp_cmdline/1`'s `'$pp_cmdline_at'`):
+  its first #define in the run with other parameters or another body says the same words, with the note at `<command
+  line>:N`, N the line of clang's command line buffer, one a `-D` or a `-U` -- `-DV=(1+1)` against `#define V (1 + 1)`
+  too, the white space between the tokens another, and `-DG(x)=1` against `#define G(y) 1` --, the same definition and
+  an #undef before it none. A #define of a builtin macro -- `__LINE__`, `__FILE__` and kin, and the predefined names
+  that begin `__STDC` or `__cpp` and `__cplusplus` -- is `redefining builtin macro [-Wbuiltin-macro-redefined]` and its
+  #undef `undefining builtin macro`; a name of that form that only the file defined is the file's. Tokens after `#else`
+  and `#endif`, after the name of `#ifdef`, `#ifndef` and `#undef`, after an #include's and an #include_next's file and
+  after #line's file name (1.6.124) are `extra tokens at end of #else directive [-Wextra-tokens]`: a live directive's,
+  the #else that begins a taken group and the #endif that ends a skipped one where its line said none before
+  (`'$pp_extra_said'`: clang does not read a guarded header again), a skipped group's own directives none. Each goes to
+  `'$pp_warnings'` and is said among the lowering's by its line (1.6.120), a header's after its include's chain, the
+  chain said again after a note in another file (`'$dr_chain_owed'`). An #include_next in the file itself is
+  `#include_next in primary source file; will search from start of include path [-Winclude-next-outside-header]`, before
+  the words of its extra tokens (1.6.124). They said nothing. The driver gate's four checks of 1.6.123 and its check of
+  1.6.124's leftovers. (1.6.123, 1.6.124)
+- THE WORDS OF THE FILE'S TEXT ARE CLANG'S WARNINGS (1.6.124; clang's `Lexer`, `CharLiteralParser`,
+  `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_one/3`, `pp_lit_body/6`,
+  `pp_esc_known/1`, `pp_esc_rest/3`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
+  `pp_rawl/6`, `pp_rawc/7`, `pp_tri_say/8`, `pp_skip_note/2`, `pp_warn_lex/4`; the driver's `dr_pp_lex/2`,
+  `dr_late_in_body/2`, `dr_merge_by_line/3`'s lexw): a character constant of two, three or more than four characters is
+  `multi-character character constant [-Wmultichar]` -- of four none, a wide one none, an escape one character with its
+  octal or hexadecimal digits, a named character `\N{...}` and a delimited escape `\o{...}`, `\x{...}` one to their
+  brace -- and past four `character constant too long for its type` after it; a backslash before a character that begins
+  no escape, in a string or a constant, a wide and a UTF-8 one too, is `unknown escape sequence '\q'
+  [-Wunknown-escape-sequence]`, before its constant's own word -- the known ones are the standard's, GNU's `\e`, `\E`,
+  `\(`, `\{`, `\[` and `\%`, and the heads of `\N{...}` and `\o{...}`, as clang 23 takes them in C and in C++; a C++ raw
+  string's text says none; a decimal literal with no `u` whose value only an unsigned type holds, 2^63 to 2^64-1, with
+  `l` or `ll` too, is `integer literal is too large to be represented in a signed integer type, interpreting as unsigned
+  [-Wimplicitly-unsigned-literal]`, a hexadecimal and an octal one none; `/*` in a block comment is `'/*' within block
+  comment [-Wcomment]`, a `/*/` none, where it opens a comment and where it ends one; a trigraph outside a comment is
+  `trigraph ignored [-Wtrigraphs]`, and where phase 1 reads them (`-std=c17`) `trigraph converted to '|' character`, the
+  converted character read on -- a backslash before a quote no end of its string; a backslash, white space and the
+  line's end are `backslash and newline separated by space [-Wbackslash-newline-escape]`, in a `//` comment too, which
+  goes on. They are the file's own, the lines that the top run reads: the literals come from the preprocessor's tokens
+  of each text line, which keep a literal as written (a line with no backslash and fewer than two `'` is not asked) -- a
+  skipped group's and a directive's say none, as clang's raw lexing says none --; the numbers from the run's tokens, the
+  reader's `big(Atom)`, where the file's line shows the digits; the comments, the trigraphs and the line's end from a
+  walk of the file's lines that can hold one -- a `/` and a `*`, a `?`, a backslash at the end, or a state that the line
+  before left (a block comment, a line comment or a literal that a backslash continues) --, a string's and a constant's
+  text no comment, the lines of a skipped group aside (`'$pp_skipped'`, the file's own groups, a header's not). All are
+  said in the order of their lines and columns, a literal's and a number's after its last character, as clang's Sema
+  says it once the token is read. Each is a `warning(File, Line, Words, Flag, lex)` among the run's (`'$pp_warnings'`),
+  so the unit is not kept and a later build over the store reads the file and says them again, as one with a #warning
+  does. The driver says them among the token warnings, first on their line and before a word of an earlier line that its
+  body keeps to its end -- one that is said at once stays before them --, by their own place among the directives' words
+  (`dr_emit_key/3`), and directly where the build lowers not (`dr_pp_warnings_/1`). `-Wno-NAME` and `-Werror=NAME` take
+  them by their flags. Each was said by no word. The driver gate's checks of 1.6.124. (1.6.124)
 - `#embed "f"` and `#embed <f>` (with `limit`, `prefix`, `suffix`, `if_empty`, and their `__x__` spellings) put the
   bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`). The name resolves as an
   `#include`'s; a code past 255 goes in as UTF-8; a resource nowhere is a `pp_error`. Reader `k89`. (0.93)
@@ -3260,6 +3299,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enclosing scope's by both noters, the parser's and the passes'; the lowering says clang's `declaration does not
   declare anything` at its line (`ir_member_nothing/1`). It was C++'s `nested(Base)`, which no walk of C's members knew:
   `not lowered yet: phase(check)`. `test/c/run/nomember.c`; the driver gate's check of 1.6.123. (1.6.123)
+- C'S `warn_unused_result`, `[[nodiscard]]` AND `deprecated` ARE KEPT (1.6.124, reader 265; GCC's manual, the common
+  function and variable attributes, C23 6.7.12.2 and 6.7.12.3; `ccl_layout_scan/1`, `ccl_skip_attr//0`,
+  `ccl_deprecated_word/1`, `ccl_enumerator//1`): GCC's `warn_unused_result` and `__warn_unused_result__` are the note
+  `fattr(wur)` of the item's scan, as `const` and `pure` are (1.6.113), C23's `[[nodiscard]]` and
+  `[[nodiscard("words")]]` `fattr(nodiscard(Words))`, and `deprecated`, GCC's and C23's, with words or with none,
+  `deprecated(Line, Words)`, the line the attribute's; each is the qualifier `gattr(...)` of the declarator's type
+  (`ccl_gattr_take/2`), which the lowering asks of a call thrown away and of a name's use. An enumerator's attributes
+  are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone:
+  C++'s are read and dropped still (Not done). They were read and dropped. The driver gate's checks of 1.6.124.
+  (1.6.124)
 - A label's body may be a declaration ([stmt.label], C23): `ccl_label_body` falls to `ccl_block_item`. (0.91)
 - `__func__`, `__FUNCTION__`, `__PRETTY_FUNCTION__` name the enclosing function unless the program declares them
   (`ccl_func_name/1`); their text is clang's since 0.166 (the topic Function names and source locations). (0.108,
@@ -17301,16 +17350,58 @@ in the first topic (The ccllib gate).
   of the read: the lowering notes the candidate at the inner if's line, and the driver walks the file's tokens from that
   if over its condition's group and its statement whole -- a block, an if with its else, a loop with its body, a labeled
   statement, else the tokens to the `;` -- to the else. The driver gate's check of 1.6.123. (1.6.123)
-- ... A SPECIFIER WRITTEN TWICE AND A TYPEDEF OF NO NAME, FOUND AMONG THE FILE'S TOKENS (1.6.123; clang's parser; the
-  driver's `dr_spec_warns/2`, `dr_spec_scan/2`, `dr_spec_run/3`, `dr_run_dups/4`, `dr_typedef_nameless/1`,
+- ... A SPECIFIER WRITTEN TWICE AND A TYPEDEF OF NO NAME, FOUND AMONG THE FILE'S TOKENS (1.6.123, 1.6.124; clang's
+  parser; the driver's `dr_spec_warns/2`, `dr_spec_scan/2`, `dr_spec_run/3`, `dr_run_dups/4`, `dr_typedef_nameless/1`,
   `dr_if0_lines/2`): in a run of specifiers -- type words, qualifiers, storage words and names, up to the first token
   that is none of them -- a qualifier, a storage word, a sign or `short` written a second time is `duplicate 'const'
   declaration specifier [-Wduplicate-decl-specifier]` at the second; and a typedef whose tokens up to its `;` are type
-  words alone, or end in a body's `}`, is `typedef requires a name [-Wmissing-declarations]`, where the lowering's
-  `declaration does not declare anything` of that line is not said. The read keeps one storage word and no typedef of no
-  name, so the file's tokens are read (`'$dr_tok_file'`); the words stand among the lowering's by their line, first on
-  it, as the parser's are clang's (`dr_merge_by_line/3`'s tokw); a run in a group that `#if 0` opens is none. The driver
-  gate's check of 1.6.123. (1.6.123)
+  words alone, end in a body's `}`, or are a tag alone or one name alone -- `typedef struct S;`, `typedef union U;`,
+  `typedef T;` (1.6.124) --, is `typedef requires a name [-Wmissing-declarations]`, where the lowering's `declaration
+  does not declare anything` of that line is not said. The read keeps one storage word and no typedef of no name, so the
+  file's tokens are read (`'$dr_tok_file'`); the words stand among the lowering's by their line, first on it, as the
+  parser's are clang's (`dr_merge_by_line/3`'s tokw), and by their own place among the preprocessor's words
+  (`dr_emit_key/3`, 1.6.124: a directive's word of a later line was said before a nameless typedef's); a run in a group
+  that `#if 0` opens is none. The driver gate's check of 1.6.123 and its check of 1.6.124's leftovers. (1.6.123,
+  1.6.124)
+- ... C'S RESULT THROWN AWAY OF A FUNCTION OF `warn_unused_result` OR `[[nodiscard]]` (1.6.124; clang's
+  `DiagnoseNoDiscard`, C23 6.7.12.2; `ir_call_fattr/2`, `ir_fattr_result/2`, `ir_fn_void/1`, `ir_attr_void_warn/3`, the
+  reader's notes of the C reader's topic): a call whose value a statement, a comma's left operand or a for's part throws
+  away is `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]`, `...
+  'nodiscard' attribute`, and with the attribute's words `... 'nodiscard' attribute: keep it`; these stand before GCC's
+  `const` and `pure` words (1.6.113) where a function has both, and a conditional whose two arms are such calls says its
+  last arm's words, one whose first arm is a plain call none, as clang's `isUnusedResultAWarning` has it. A cast to void
+  and a used value say none. A function of no value says none at its call, and at each of its declarations in the file
+  `attribute 'warn_unused_result' cannot be applied to functions without return value [-Wignored-attributes]`,
+  `'nodiscard'` alike, a header's definition in the header's name after the include's chain. They are said at once, in
+  the function's order of its words (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124.
+  (1.6.124)
+- ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3;
+  `ir_deprecated_use/2`, `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`,
+  `dr_deprecated_file/4`, `dr_top_id/4`): a name whose declaration has `deprecated` -- GCC's
+  `__attribute__((deprecated))` and `((deprecated("words")))`, C23's `[[deprecated]]` and `[[deprecated("words")]]` --
+  is `'old1' is deprecated [-Wdeprecated-declarations]`, with the words `'old2' is deprecated: use new1`, at each call
+  by the name, each value of the name -- an object's and a function's taken as a pointer -- and each place of it, an
+  assignment's left side; and clang's note `'old1' has been explicitly marked deprecated here` stands at the attribute's
+  line, in the file that declares the name: the reader's line names no file, so the driver finds it by the tokens -- the
+  file itself, then each header that it includes, a library's too, the first that names the name outside every brace
+  within three lines of the attribute's line, and where none does, a block's declaration, the file itself. A use in a
+  function that is deprecated itself says none. Said at once, before a word that the body keeps to its end. Each built
+  with no word. The driver gate's checks of 1.6.124. (1.6.124)
+- ... A MEMORY FUNCTION'S SIZE THAT IS THE sizeof OF ITS POINTER (1.6.124; clang's `CheckMemaccessArguments`,
+  -Wsizeof-pointer-memaccess; `ir_memaccess_call/2`, `ir_memaccess_fn/2`, `ir_memaccess_warn/3`, `ir_memaccess_fits/7`,
+  `ir_same_record_ptr/2`): over `memset`, `memcpy`, `mempcpy`, `memmove`, `memcmp`, `bcmp`, `strncpy`, `strncmp`,
+  `strncasecmp`, `bzero` and `strndup`, and their `__builtin_` forms by their own names, each argument before the size
+  is asked, the first that fits said. Where the size is `sizeof` of the very expression that is the argument, a pointer
+  -- `memset(s, 0, sizeof(s))` --, it is `'memset' call operates on objects of type 'struct S' while the size is based
+  on a different type 'struct S *' [-Wsizeof-pointer-memaccess]`, a typedef's with its aka, with clang's note: `did you
+  mean to provide an explicit length?` where the pointee is one byte, `... remove the addressof in the argument to
+  'sizeof' (and multiply it by the number of elements)?` for an `&x`, else `... dereference the argument to 'sizeof'
+  ...`. Where the size is `sizeof` of the argument's own pointer type and the pointee is a struct or a union -- a
+  block's record too, named with its members at one place and by its tag at the other -- it is `argument to 'sizeof' in
+  'memset' call is the same pointer type 'struct S *' as the destination; expected 'struct S' or an explicit length`,
+  `as the source` for a later argument. An array's, a dereference's, a cast's and another type's sizeof say none. In C
+  and in C++; kept to the body's end, as clang's `DiagRuntimeBehavior` has it, before the call's fortify word. Each
+  built with no word. The driver gate's check of 1.6.124. (1.6.124)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -20789,7 +20880,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.123 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.124 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
   holds none; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
@@ -20838,15 +20929,34 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `_Generic`'s, says none where clang says its word; sizeof over sizeof, a logical not on a comparison's left, a
   dangling else and a specifier written twice say nothing where a macro writes them, the file's tokens not showing them,
   nor does a sizeof division or a logical not in a global's initializer, which no lowering of an expression reaches; a
-  typedef of no name over a typedef's name or a tag alone, `typedef T;` and `typedef struct S;`, says none; a macro
-  defined again says nothing where the earlier definition is a header's table's, a predefined name's or the command
-  line's -- clang's note names its own header's line, `<built-in>` or `<command line>` --, and `#line`'s and
-  `#include_next`'s extra tokens none; a C++ class's member declaration that declares nothing says none, and C++'s
-  struct of no name at file scope is taken where clang++ refuses (`anonymous structs and classes must be class
-  members`). Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wsizeof-pointer-memaccess`,
-  `-Wunknown-attributes`, `-Wmultichar`, `-Wunknown-escape-sequence`, `-Wimplicitly-unsigned-literal`, `-Wvisibility`,
-  `-Wcomment`, `-Wtrigraphs`, `-Wincompatible-library-redeclaration`, `-Wunused-result` and `-Wdeprecated-declarations`,
-  the last two over attributes that the reader does not keep.
+  typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
+  them first, and `typedef const T;` says no `'const' ignored on this declaration`; a macro defined again says nothing
+  where the earlier definition is a header's table's or a predefined name's -- clang's note names its own header's line
+  or `<built-in>` --, a name that the command line defines twice says no word of clang's own in `<command line>`, the
+  note's line then the first's, and `#include_next` in the program's own header says no `-Winclude-next-absolute-path`;
+  a preprocessor's word after a `#line` stands at the file's own line, where clang counts from the directive; a C++
+  class's member declaration that declares nothing says none, and C++'s struct of no name at file scope is taken where
+  clang++ refuses (`anonymous structs and classes must be class members`). OF 1.6.124'S WARNINGS: the words of the
+  file's text are the file's own -- a literal, a comment and a trigraph in the program's own header say none, where
+  clang says them in the header after the include's chain --; a literal or a number that a macro writes says none, where
+  clang says it at the use with `expanded from macro`, one in a macro's argument that the macro drops or makes a string
+  says its word, where clang says none, and one in an #if's condition none; a literal on a line that a backslash
+  continues is said at the first of the joined lines; a comment between a literal and the next token is said after the
+  literal's word, where clang's lexer reads it first; a block comment's end that a backslash and a newline split, and a
+  raw string over several lines, are not followed; C++'s ISO levels before C++17, which read trigraphs, were not asked.
+  C's `warn_unused_result`, `[[nodiscard]]` and `deprecated` are C's alone: C++'s, a class's, a constructor's and an
+  enumerator's among them, are read and dropped; `[[gnu::warn_unused_result]]` and a `deprecated` of two arguments are
+  dropped; `deprecated` on a typedef, a tag -- an enumeration's, whose enumerators clang marks too (`enumattr.c`) --, an
+  enumerator and a member says none, nor does a use in an unevaluated operand, `sizeof(old(1))`, or in a global's
+  initializer; a function declared with an attribute in a header and defined in the file has the definition's type, the
+  attribute lost in that file; a library header's deprecated function says clang's first note and not `expanded from
+  macro '__attribute_deprecated__'`; the attribute on a function of no value says none at a header's prototype. A memory
+  function's size says no `-Wstrncat-size` (`the value of the size argument to 'strncat' is wrong`), no
+  `-Wdynamic-class-memaccess` and no `-Wnontrivial-memaccess`; `-Wignored-attributes` says its word of a function of no
+  value alone, not `'gnu_inline' attribute requires function to be marked 'inline', attribute ignored` nor `attribute
+  'packed' is ignored, place it after "struct" to apply attribute to type declaration` (`gnuinline.c`, `packlead.c`).
+  Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wunknown-attributes`, `-Wvisibility` (the reader
+  keeps no record of a tag that is only declared) and `-Wincompatible-library-redeclaration`.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
