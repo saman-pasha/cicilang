@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.120 the versions are: the module 1.6.120 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 263 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 282 (`ccl_lowering_version/1`,
+At 1.6.121 the versions are: the module 1.6.121 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 263 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 283 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -89,7 +89,7 @@ In `RULES.md`:
 - The surface is four predicates (owner's rule): `cicilang_ast/2,3`, `cicilang_ir/2`, `cicilang_compile/3` and
   `cicilang_link/3`. They are defined over `ccl_read_file/3`, `ccl_ir_units/2`, `ccl_compile/3` and `ccl_link/3`. (M2)
 - `bin/cicilang` takes clang's arguments: there are no new flags to learn (owner's rule). `-std` names the level of
-  both languages. A flag it does not act on (`-f`, `-pedantic`, `-Werror`) is accepted and ignored.
+  both languages. A flag it does not act on (`-f`, `-pedantic`) is accepted and ignored.
   (from the start; `-D` and `-U` act since 0.112, `-g` since 0.128, `-Wno-NAME` and `-WNAME` since 1.6.119, `-Werror`
   and its forms since 1.6.120)
 - cocolog has one namespace, so every predicate of the library has a prefix. `ccl_` is for the reader, the include

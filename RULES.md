@@ -16259,7 +16259,26 @@ in the first topic (The ccllib gate).
   e{9};` and `: e{3}`, a global's `E g{3};`. A GLOBAL OF A SCALAR TYPE WITH ITS ITEM IN PARENTHESES holds the item
   (`cpp_scalar_ctor/3`): `U g(two);` was `not lowered yet: global_init(ctor([id(two)]))`. A PSEUDO-DESTRUCTOR CALL IS
   VOID (`cpp_pseudo_dtor/2`, [expr.call]/5): `(--e)->~T()` over an int was `--e, 0`, its zero a value thrown away. The
-  driver gate's checks of 1.6.106. (1.6.106)
+  driver gate's checks of 1.6.106. (1.6.106, 1.6.121)
+- ... A LITERAL IS NO CLASS'S ENUMERATOR, AND THE ENUMERATION IS NAMED AS THE PLACE WRITES IT (1.6.121;
+  [conv.integral]/1, [dcl.enum]/10; `cpp_enum_raw_call/2`, `cpp_enum_raw_literal/0`, `cpp_enum_member_call/2`,
+  `cpp_enum_bare_words/2`, `cpp_raw_items_call/2`, `cpp_take_raw/2`, `cpp_raw_item/3`, `cpp_static_enum_check/6`): the
+  value's form as the program wrote it stands beside the desugared one at an assignment, a local's and a global's
+  initializer, a return, a member's initializer and its default, an array's and an aggregate's item (the written list of
+  the same count, its own level alone), a static data member's initializer in its class and its definition out of the
+  class; a form that names nothing -- `1`, `'a'`, `true`, `1 + 0`, `-1` -- is no enumerator that the desugaring folded
+  to its value, so `d = 1;` over `enum Dir { Up, Down }` in S, `Dir a[2] = {Up, 1};`, `static const Dir cd = 1;` and
+  `S::Dir S::sd = 1;` are refused where they built, the 1 a Down; `Down`, `Dir(1)`, `static_cast<Dir>(0)` and a
+  conditional of enumerators are kept. The words name the enumeration as the place's declaration writes it, as clang++
+  prints a declared type (`cpp_enum_written_call/2`, `cpp_enum_written_name/2`, `cpp_enum_respell/3`): a member's by its
+  class's record (`cpp_member_raw_type/3`; `s.d = 1;`, `p->d = 1;`, a member's initializer and default), a local's, a
+  global's, a static member's and an out-of-class definition's by their declarations, a return's by the function's
+  signature, an aggregate's item by its member's -- `Dir d;` `'Dir'`, a nested class's `Dir d;` `'Dir'` too, `S::Dir d;`
+  `'S::Dir'`, `E g` after `using namespace N;` `'E'`, its qualifiers kept, `'const Dir'`; a typedef of another name
+  keeps its own words, `'SD' (aka 'S::Dir')`. Where no declaration is at hand, an assignment to a local, the name is
+  bare in the class's bodies (`cpp_enum_bare_scope/1`). They said `'S::Dir'` everywhere; a first form of the rule, bare
+  at every member's place, named `S::Dir d = 7;` `'Dir'`, which the driver gate's check of 1.6.106 found. The driver
+  gate's checks of 1.6.121. (1.6.121)
 - C++: A POINTER CAST TO A SMALLER INTEGER IS REFUSED (1.6.107; [expr.reinterpret.cast]/4, [expr.static.cast];
   `ir_ptr_trunc_cast/3`, `cpp_static_ptr_check/3`): a C-style cast and a `reinterpret_cast` of a pointer or an array to
   an integer narrower than a pointer are clang++'s `cast from pointer to smaller type 'int' loses information`, and a
@@ -16921,7 +16940,11 @@ in the first topic (The ccllib gate).
   said from the left to the right. A bit-field's truncation at an initializer's item is said at once, member by member
   in the items' order, before the full expression's other conversion words, as clang's SemaInit checks a member's
   initialization (1.6.119; `bfi/1` of `ir_bitfield_warn/4`): `struct B b = {5, 2, 1, 9};` said 9 first, in a local's
-  list, an array of records' and a compound literal's. The driver gate's checks of 1.6.112. (1.6.112, 1.6.119)
+  list, an array of records' and a compound literal's. AN ASSIGNMENT'S LEFT OPERAND IS TAKEN FIRST (1.6.121; clang's
+  AnalyzeAssignment, `ir_ca_assign/1`): its whole, then the right operand's, whose conversion to the left's type is its
+  first node -- `arr[b.c = 300] = 400;` says 300 first, then 400, then the right operand's own; the walk's blocks, the
+  right operand's, the left's and the assignment's own, are put as right, own, left, which the root turns back. It said
+  400 first. The driver gate's checks of 1.6.112 and 1.6.121. (1.6.112, 1.6.119, 1.6.121)
 - ... A STATEMENT'S OWN ROOTS IN AN EXPRESSION KEEP THEIR ORDER (1.6.113; clang checks each full expression when it is
   complete, a statement expression's own before the expression that holds it; `ir_ca_seal/2`, `ir_ca_seal_from/1`,
   `'$ir_ca_nest'` of `ir_stmt/1`): a root that ends while an outer one holds the statement seals its conversion
@@ -16961,15 +16984,37 @@ in the first topic (The ccllib gate).
   `18446744073709551615.0L` in an unsigned long long's range, `1.00000000000000000001L` no word for a short, where the
   double's sixteen digits and range were said; Apple's long double is a double's. A
   constant that a bit-field truncates is `implicit truncation from 'int' to bit-field changes value from 5 to 1
-  [-Wbitfield-constant-conversion]`, a signed field of one bit's `... to a one-bit wide bit-field ...
-  [-Wsingle-bit-bitfield-constant-conversion]`, at an initializer's item, an assignment and a global's braces; the
+  [-Wbitfield-constant-conversion]`, a signed field of one bit's where the constant is 1 `... to a one-bit wide
+  bit-field ... [-Wsingle-bit-bitfield-constant-conversion]` (any other constant's the first words, 1.6.121), at an
+  initializer's item, an assignment and a global's braces; the
   source by its own type as written, an enumerator in C++ its enumeration's, and a scoped enumeration's field no signed
   type to the warning, as clang's `isSignedIntegerType` has it. None where the constant is no wider than the field, as
   clang's `AnalyzeBitFieldAssignment` has it (`ir_bf_width/4`): the source's width is its type's, a bool's one bit, and
   a negated or complemented constant's the significant bits of its value where it is negative or its type unsigned -- `u
   = -1` over `unsigned u : 3` is one bit, and a field of 64 bits takes any constant; the field's mask is made of `1 <<
   (W - 1)`, since `1 << 64` is past the host's integers (a field of 64 bits was `not lowered yet: ... int_overflow`). A
-  default member initializer's store stands at the member's line (`cpp_dmi_line_of/5`), so its warning does. (1.6.106)
+  default member initializer's store stands at the member's line (`cpp_dmi_line_of/5`), so its warning does. (1.6.106,
+  1.6.121)
+- ... A CONSTANT PAST 2^60, AND STDBOOL'S TRUE (1.6.121; `ir_bf_big_low/3`, `ir_bf_named/2`, the driver's
+  `dr_bf_true/2`, `dr_true_start/3`, `dr_true_at/3`, `dr_brace_items/4`): a constant that the evaluator holds as its
+  digits, `big(Text)`, is truncated by its low bits over the limbs, two's complement where it is negative, and no field
+  of 60 bits or fewer holds it: `b.big = 4611686018427387905ULL` over a field of 3 bits is `from 4611686018427387905 to
+  1`, where it said none. In C a value 1 for a signed field of one bit whose first token -- through groups, `(true)` and
+  `true + 0` -- is the macro `true` of a system header, written `true` where the file expands it, says nothing, as
+  clang's AnalyzeBitFieldAssignment (isInSystemMacro, findMacroSpelling) has it: `b.one = true;`, `.one = true` and `{
+  true }` over stdbool.h; `0 + true`, `1 ? true : 0`, `#define T true` and a `true` that the file defines itself keep
+  the word. The word carries the member's name, `at(N)` at an assignment and `item(N, I)` at a list's I-th item, a
+  global's by its place among the items, and the driver finds the value on the warning's line in the file's tokens.
+  C23's `true` is a bool, which no field truncates. The driver gate's checks of 1.6.121. (1.6.121)
+- A CONVERSION'S VALUE THAT A MACRO OF THE FILE WRITES SAYS CLANG'S NOTE OF THE MACRO (1.6.121; clang's caret of
+  -Wconstant-conversion, -Wliteral-conversion and an initializer's bit-field word lies in the expansion, and its
+  DiagnosticRenderer notes each macro; `dr_valued/2`, `dr_value_mnote/4`, `dr_value_macro/3`, `dr_macro_value/2`,
+  `dr_macro_chain/3`): `char d = BIG;`, `return BIG;`, `f(BIG);`, `a = (BIG);` and `{ BIG }` over `#define BIG 300` say
+  `note: expanded from macro 'BIG'` at the #define's line after the warning; `#define BIG2 BIG` notes BIG2, then BIG.
+  The value is an object-like macro alone at the line's value place -- after `=`, `{`, `,`, `return` or a call's `(`,
+  before `;`, `,`, `}` or `)` --, of the value that the word names where the line has two; an assignment's bit-field
+  word, which clang says at its `=`, says none. A macro of a header's, `INT_MAX`, says none: clang's notes name its
+  `<built-in>` line. The driver gate's checks of 1.6.121. (1.6.121)
 - ... THE NOTES OF A PARAMETER AND OF AN ARRAY (1.6.106; `ir_args_noted/3`, `ir_arg_note/2`, `ir_fdecl_note/2`,
   `ir_fdecl_vars/2`, `ir_index_base/2`, `ir_array_shown/2`, the driver's `dr_param_line/7` and `dr_member_line/4`):
   under a pointer's warning at an argument, C's `passing argument to parameter 'p' here` at the line of the parameter in
@@ -20538,7 +20583,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   whole, and the controlling expression is no part of the AST); printf's literal format in a `static_assert`'s operand,
   which clang 23 takes for no literal (`format string is not a string literal`); a format call in a macro, which the
   file's tokens do not show; a double constant that rounds to zero, which the reader holds as 0.0; clang's note
-  `expanded from macro` past a value thrown away, an initializer's item and a string plus an integer, and in C++
+  `expanded from macro` past a value thrown away, an initializer's item, a string plus an integer and a conversion's
+  value that a macro of the file writes whole (1.6.121) -- a header's macro, `char c = INT_MAX;`, says none, clang's
+  notes naming the header's line and the `<built-in>` line of the macro that it expands, and `{ T }` over `#define T
+  true` notes T alone, not stdbool's `true` after it --, and in C++
   `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U' for
   1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr int d8
   = f8(200);` over a `signed char` parameter), a literal's conversion in C++20's parenthesized aggregate none
@@ -20551,10 +20599,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   ending at its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a
   statement, so that a candidate in parentheses before one with none in the same statement takes its place, and a loop
   after another statement on its line is no loop of the block's to them; in C++ an argument's conversion word stands at
-  the statement's line where clang++ says it at the argument's. The conversion warnings of an assignment whose both
-  sides have them are said in the walk's order turned back, where clang says the left side's first (AnalyzeAssignment);
-  a C++ enumerator, which the desugaring folds to its value, is said as an `int` where clang++ names its enumeration, an
-  unnamed one by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state
+  the statement's line where clang++ says it at the argument's. A C++ enumerator in a conversion's words, `char a =
+  S::Big;`, is said as an `int` where clang++ names its enumeration by its scope, `'S::E'`, `'G'`, `'N::H'` -- a
+  class's, which the desugaring folds to its value, a namespace's, whose tag the lowering holds without its namespace,
+  and a file's, which the C table types as an int --, an unnamed one by its place and column, `N::(unnamed enum at
+  ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state
   at the file's end, where clang takes the state at the warning: a `#define bool _Bool` after the warning, or an `#undef
   bool` after it, gives the other word. A preprocessor's word's place (1.6.120) is a statement's: a word that Sema says
   inside a statement of several lines, before a directive among its lines, comes after the directive here; a C++ class's
@@ -20573,14 +20622,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long l; int f() const; };`,
   is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where clang++ builds it, with
   the union's members split or not.
-- C++'S INTEGER FOR AN ENUMERATION AND A BIT-FIELD'S TRUNCATION, WHAT 1.6.106 LEAVES (the C++ reader's topic, the
-  lowering's): the place's enumeration is named by its scope where the program wrote its bare name, `'S::Dir'` for
-  clang++'s `'Dir'`; a class's enumerator is folded to its value, so that in the class an integer equal to one of the
-  enumeration's values is kept (`d = 1;` builds where clang++ refuses); copy-list-initialization of an enumeration with
-  a fixed type, `E e = {5};`, is kept as the direct form is; an anonymous enumeration's enumerator for another
-  enumeration is named `'int'`, an lvalue, where clang++ names `'(unnamed enum at F:L:C)'`. A constant of 2^61 or more,
-  which the reader and the evaluator hold as text (`big(...)`), is given to a bit-field with no warning, and C's `true`,
-  stdbool's macro, for a signed field of one bit is warned of, where clang finds the macro and says none.
+- C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106 AND 1.6.121 LEAVE (the C++ reader's topic, the lowering's):
+  copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
+  giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
+  clang++ names `'(unnamed enum at F:L:C)'`, the enumeration's column no part of the read; a nested list's literal, `Dir
+  a[2][2] = {{Up, 1}};` over a class's enumeration, is kept, the written list served at its own level alone
+  (`cpp_take_raw/2`); an assignment to a local of a class's enumeration in the class's body names it bare whatever the
+  local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand; the
+  refusal stops the build at its first error, where clang++ says the others too. A one-bit field's `true` whose first
+  token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at the item's
+  member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's

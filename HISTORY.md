@@ -437,6 +437,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.118 | the record of Not done cut to the work that is not done: 18 finished items and 52 finished parts removed, the owner's decisions of 0.190 and the audit's finished items among them, and 1.6.117's wrong record of `elidenest` | no code changed -- the toolchain check strict (reader 263, lowering 280) |
 | 1.6.119 | the chain over 1.6.117 made GREEN: a C++ fixture's build warnings out of its compared output, `-Wno-NAME` and `-WNAME` by clang's warning groups, a list's bit-fields in the items' order, a group and a head's clauses among a line's comparison statements, a variadic macro's literal, `_Bool` as clang spells it, a C++ comma as an lvalue, 1.6.117's cut of a held place, a global array's alignment; cocolog 3.82.1 | the chain GREEN over cocolog 3.82.1; ten driver checks against clang 23, 15 broken copies caught (reader 263, lowering 281) |
 | 1.6.120 | the -W flags as clang reads them -- `-Werror` and its forms, a flag that names no group with clang's nearest name --, a preprocessor's warning in its place, a second C++ build's warnings, a long double literal's words and range, C's arrays of no bound, a new-expression's line | the chain GREEN; ten driver checks against clang 23, 31 broken copies (reader 263, lowering 282) |
+| 1.6.121 | C++'s literal for a class's enumeration refused at each place, the enumeration named as the place writes it; a constant past 2^60 for a bit-field; stdbool's true for a one-bit field quiet in C; a macro's note of a conversion's value; an assignment's conversion warnings in clang's order | the chain GREEN; six driver checks against clang 23, 47 broken copies (reader 263, lowering 283) |
 
 ## M5 — the C++ mode
 
@@ -33550,3 +33551,85 @@ GREEN, 559 ok and 0 failed (42 s); the driver gate GREEN, 529 ok and 0 failed (7
 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 343 ok and 0 failed (321 s); the
 libcxx gate GREEN, 24 ok and 0 failed (204 s); the cpp gate GREEN, 2141 ok and 0 failed (1473 s); the ccllib gate GREEN,
 625 ok and 0 failed (1245 s). No CI job ran (the owner's rule of 0.271).
+
+## 1.6.121 — C++'s literal for a class's enumeration at each place and the enumeration's name as the place writes it; a wide constant for a bit-field; stdbool's true for a one-bit field; a macro's note of a conversion's value; an assignment's warnings in clang's order
+
+**1.6.121: at the user's word "Next", the record of Not done of C++'s integer for an enumeration and of a bit-field's
+truncation, and more of the record of clang's warnings, each form against clang 23 (`.ci-bin`); two faults that the
+probes found beside them are mended. cocolog's master has no commit after 3.82.1 (b323c42), and its pin stays.**
+
+1. A LITERAL FOR A CLASS'S ENUMERATION: the desugaring folds a class's enumerators to their values, so a literal equal
+   to a value of the enumeration was taken for an enumerator: `d = 1;` over `enum Dir { Up, Down }` in S built, the 1 a
+   Down. The written form now stands beside the desugared one (`cpp_enum_raw_call/2`), and one that names nothing --
+   `1`, `'a'`, `true`, `1 + 0`, `-1` -- is no enumerator: at an assignment, a local's and a global's initializer, a
+   return, a member's initializer and its default.
+2. ... AT AN ITEM AND A STATIC MEMBER: an array's and an aggregate's items, `Dir a[2] = {Up, 1};`, by the written list
+   of the same count (`cpp_raw_items_call/2`, its own level alone); a static data member's initializer in its class,
+   `static const Dir cd = 1;`, at the member's line, and its definition out of the class, `S::Dir S::sd = 1;`
+   (`cpp_static_enum_check/6`). Each built.
+3. THE ENUMERATION'S NAME: the words named the class's enumeration by its scope, `'S::Dir'`, where clang++ prints the
+   place's declared type as its declaration writes it: `Dir d;` `'Dir'`, a nested class's `Dir d;` `'Dir'` too, `S::Dir
+   d;` `'S::Dir'`, `E g` after `using namespace N;` `'E'`, its qualifiers kept, `'const Dir'`. The written type comes
+   from the member's record in its class (`cpp_member_raw_type/3`), the local's, the global's and the static's
+   declarations, the function's signature for a return, and the aggregate's member for an item
+   (`cpp_enum_written_call/2`); an assignment to a local, whose declaration is not at hand, keeps the name bare in the
+   class's bodies. A first form of the rule, bare at every member's place, failed the 1.6.106 check's `S::Dir d = 7;` in
+   the chain (below).
+4. A CONSTANT PAST 2^60 FOR A BIT-FIELD: the evaluator holds such a constant as its digits, and the bit-field's word
+   said none. Its low bits are taken over the limbs, two's complement where it is negative (`ir_bf_big_low/3`): `b.big =
+   4611686018427387905ULL` over 3 bits is `from 4611686018427387905 to 1`, in C and C++.
+5. THE ONE-BIT WORD IS A 1'S ALONE (a fault the probes found): `{ BIG, 1 }` over a signed one-bit field said `... to a
+   one-bit wide bit-field changes value from 300 to 0 [-Wsingle-bit-bitfield-constant-conversion]`, where clang says the
+   plain bit-field word; clang's single-bit word is a 1's only.
+6. STDBOOL'S TRUE FOR A ONE-BIT FIELD: in C, a value 1 for a signed one-bit field whose first token is the macro `true`
+   of a system header, written `true` where the file expands it, says nothing, as clang's AnalyzeBitFieldAssignment has
+   it: `b.one = true;`, `(true)`, `true + 0`, `.one = true`, `{ true }`; `0 + true`, `1 ? true : 0`, `#define T true`
+   and a file's own `true` keep the word. The word carries the member's name and its item's place (`ir_bf_named/2`), and
+   the driver finds the value in the file's tokens (`dr_true_start/3`).
+7. A MACRO'S NOTE OF A CONVERSION'S VALUE: `char d = BIG;` over `#define BIG 300` said the conversion's word with no
+   note; clang's caret lies in the expansion, and it says `note: expanded from macro 'BIG'` at the #define's line. The
+   driver now finds an object-like macro of the file alone at the value's place -- an initializer, a return, an
+   argument, an assignment's right operand, a list's item -- and notes it, a macro's in a macro's outer first, two on a
+   line by their values (`dr_value_mnote/4`); an assignment's bit-field word, at the `=`, says none.
+8. AN ASSIGNMENT'S WARNINGS IN CLANG'S ORDER: `arr[b.c = 300] = 400;` said 400 first; clang's AnalyzeAssignment takes
+   the left operand's whole first, then the right's, whose conversion to the left's type is its first node. The walk's
+   blocks are put as right, own, left, which the root turns back (`ir_ca_assign/1`), in C and C++.
+
+WHAT IS LEFT, in the records of Not done: copy-list-initialization of an enumeration, `E e = {5};`, which the read gives
+the direct form's shape; an anonymous enumeration's `(unnamed enum at F:L:C)`, which needs the enumeration's column; a
+nested list's literal; a C++ enumerator in a conversion's words, `'int'` where clang++ names `'S::E'` (a class's is
+folded, a namespace's tag holds no namespace, a file's is the C table's int) -- tried and dropped, since a small change
+reached one form of four; a header's macro's notes, which name clang's `<built-in>` lines; C's `_Bool` by the `bool`
+macro's state at the warning.
+
+THE CHECKS. Six checks of the driver gate, each against clang 23: twenty-seven C++ forms of a literal for a class's
+enumeration, each its first error, the written types among them; a class's enumerators at each place and beside a global
+of an enumerator's name, built and run; stdbool's `true` for a one-bit field in C, C++ and a file that defines `true`,
+built and run; a conversion's value that a macro writes, sixteen warnings and their notes; constants past 2^60 for
+bit-fields in C and C++, built and run; an assignment's warnings in C and C++.
+
+THE BROKEN COPIES. 47 copies of the step's tree, each one rule broken alone: the checks caught 45 at their first run.
+One -- a static member's check run without its literal's guard -- built every program of the checks, the enumerators'
+fold keeping their values; once the check of the valid enumerators had a global of an enumerator's name beside the
+class, `int Down = 7;`, the unguarded check read `Down` as that int and refused `static const Dir cd = Down;`. The other
+-- a local's list without its written type -- fell back to the bare name in the class's body, which every array of the
+check wrote bare; `S::Dir a[2] = {Up, 1};` in a member, and a global's `E ga[2]` after `using namespace N;`, caught it
+and the global's twin.
+
+THE VERSIONS. The module 1.6.121. The reader 263 still; the lowering 283 (the literal for a class's enumeration at each
+place, the enumeration's name, a constant past 2^60 for a bit-field, the one-bit word and its member's name, an
+assignment's order). cocolog 3.82.1 (b323c42). CLAUDE.md's surface no longer names `-Werror` among the flags that are
+accepted and ignored: it acts since 1.6.120.
+
+THE CHAIN. The chain's first run, over the tree before its twelfth edit, failed one check of the driver gate (534 ok, 1
+failed; the container restarted once during that gate, and the chain took up again at it): the 1.6.106 check's `S::Dir d
+= 7;` in S said `'Dir'`, where clang++ names the member's type as its declaration writes it. The twelfth edit names each
+place's type so; the gates after the driver's were stopped, and the chain ran again from its start. In that run the
+container restarted again during the C++ gate, which ran again whole. The chain ran over wt100, the step's tree with its
+edits, after its two modules were built over cocolog 3.82.1, one gate at a time with a fresh HOME and nothing beside it:
+the toolchain gate GREEN, 17 ok and 0 failed (2 s); the flow gate GREEN, 61 ok and 0 failed (628 s); the reader gate
+GREEN, 174 ok and 0 failed (5 s); the compile gate GREEN, 559 ok and 0 failed (54 s); the driver gate GREEN, 535 ok and
+0 failed (948 s); the objects gate GREEN, 29 ok and 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the
+cross gate GREEN, 343 ok and 0 failed (337 s); the libcxx gate GREEN, 24 ok and 0 failed (211 s); the cpp gate GREEN,
+2141 ok and 0 failed (1524 s); the ccllib gate GREEN, 625 ok and 0 failed (1275 s). No CI job ran (the owner's rule of
+0.271).

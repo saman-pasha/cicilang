@@ -313,7 +313,7 @@ cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type
 cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
 cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
     cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, auto_twice(H, R)).
-cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), cpp_return_int_ptr(E0), cpp_temp_elide(E0, E1),
+cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), cpp_temp_elide(E0, E1),
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_copy_init_conv(returning, Ret, C, [E1], [E2a]), E2a \== E1   % A RETURN IS A COPY-INITIALIZATION (1.6.114; [over.match.copy]/1.2):
     ->  E2 = E2a                                                                                   % the value's conversion function to the class where no constructor takes its class as it is (cpp_copy_init_conv/5)
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1),
@@ -1174,7 +1174,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args == [], cpp_trivial_default(C) -> Pieces = [declaration(L, Sto, B, [var(N, T, none)])|P1]        % nothing to construct
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_refuse(L, no_constructor(C, NA)) )
-    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_init_int_ptr(N, T, I0w) ), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_init_convs(T, I0w, I00), cpp_conv_to(I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_conv_to(I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         ( cpp_class_of_type(T, C0), cpp_dtor(C0, _), cpp_lvalue(I1) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; true ),   % two owners of one buffer
         (   Sto \== static, Sto \== extern, cpp_ext_temp(T, I1, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
@@ -1190,7 +1190,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
     ( Sto \== static, Sto \== extern, cpp_class_of_type(T, C2), cpp_dtor(C2, DName) -> cpp_check_access(Ctx, C2, '$dtor'), cpp_scope_end(L, N, LE), P1 = [defer(L, [], block([expr(LE, call(id(DName), [addr(id(N))]))]))|P2] ; P1 = P2 ),   % THE DESTRUCTOR'S ACCESS where a local of the class ends (0.127; [class.dtor]/15)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, P2).
 %% ... and a return's value for a scalar result (1.6.25): `return q;' in a function whose result is `long'
-cpp_return_int_ptr(E) :- ( nb_current('$cpp_ret', Ret), Ret \== none, \+ Ret = ref(_, _), \+ Ret = rref(_, _), \+ cpp_class_of_type(Ret, _) -> cpp_int_ptr_check(returning, Ret, E) ; true ).
+cpp_return_int_ptr(E) :- ( nb_current('$cpp_ret', Ret), Ret \== none, \+ Ret = ref(_, _), \+ Ret = rref(_, _), \+ cpp_class_of_type(Ret, _) -> ( cpp_fsig_now(fsig(_, _, _, R4, _, _, _, _)) -> true ; R4 = none ), cpp_enum_written_call(R4, cpp_int_ptr_check(returning, Ret, E)) ; true ).   % the result as the signature writes it (1.6.121)
 %% ... a scalar's initializer of a pointer for an integer, or of an integer for a pointer (1.6.24, cpp_int_ptr_check/3)
 cpp_value_init_braces(I) :- ( I == ctor([]) ; I == init([]) ), !.   % `U u{};' and `U u = {};' are a value-initialization, its zero no integer's (1.6.106)
 cpp_init_int_ptr(N, T, E) :- ( atom(N), \+ T = ref(_, _), \+ T = rref(_, _), \+ cpp_class_of_type(T, _) -> cpp_int_ptr_check(initializing, T, E) ; true ).
@@ -1338,14 +1338,28 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
-cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, forall(member(item(_, V), Items), cpp_item_at(V, ( cpp_elem_int_ptr(ET, V), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2)
+cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
+    forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
     ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !,
     ( member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
+    cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, Items1).
 cpp_init_convs(_, I, I).
 cpp_init_convs_([MT|MTs], [item(D, V)|Is], [item(D, V1)|Is1]) :- !, cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V), once(cpp_init_conv(MT, V, V1)), cpp_init_convs_(MTs, Is, Is1).
 cpp_init_convs_(_, Is, Is).
+%% ... AN ITEM THAT IS A LITERAL FOR A CLASS'S ENUMERATION IS NO ENUMERATOR (1.6.121; [dcl.init.aggr]/4.2, [conv.integral]): the
+%% desugared items hold a class's enumerators as their values (cpp_enum_kept/3), and the written list's items, of the same count,
+%% tell `{Up, 1}' from `{Up, Down}' (cpp_enum_raw_call/2): `Dir a[2] = {Up, 1};' in a member was taken, the 1 a Down. The local's
+%% and the global's written list (cpp_raw_items_call/2) serves its own level; a nested list's is none
+cpp_raw_items_call(I, G) :- ( compound(I), I = init(Items) -> R = Items ; R = none ), ( nb_current('$cpp_raw_items', R0) -> true ; R0 = none ), nb_setval('$cpp_raw_items', R),
+    ( catch(G, X, ( nb_setval('$cpp_raw_items', R0), throw(X) )) -> nb_setval('$cpp_raw_items', R0) ; nb_setval('$cpp_raw_items', R0), fail ).
+cpp_take_raw(Items, Rs) :- ( nb_current('$cpp_raw_items', Rs0), is_list(Rs0), length(Rs0, N), length(Items, N) -> Rs = Rs0 ; Rs = none ), nb_setval('$cpp_raw_items', none).
+cpp_raw_item(K, Rs, G) :- Rs \== none, nth0(K, Rs, item(_, R)), R \= init(_), !, cpp_enum_raw_call(R, G).
+cpp_raw_item(_, _, G) :- call(G).
+cpp_agg_written_call(T, K, G) :- cpp_class_of_type(T, C), atom(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail),
+    findall(T0, ( member(member(T0, _, _), Ms), \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
+cpp_agg_written_call(_, _, G) :- call(G).
 cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
 cpp_init_conv(MT, V, V1) :- \+ cpp_class_of_type(MT, _), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).
 cpp_init_conv(_, V, V).

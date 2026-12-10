@@ -1858,6 +1858,9 @@ dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where 
 dr_ptr_warn_tail(discards, ' discards qualifiers', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ir_warnings_([], _, _).
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_bf_true(X, Nm), ( P == none -> F = F0 ; F = P ), catch(dr_true_start(F, L, Nm), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % stdbool's `true' for a one-bit field (1.6.121)
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_mnote(F, L, V, N), _, fail), !,   % a value that a macro writes (1.6.121)
+    nb_setval('$dr_mnote', N), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(str_plus(S), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a string plus an integer that a macro writes (1.6.115)
     ( catch(dr_str_plus_note(F, L, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),
     dr_ir_warning(F, Last, str_plus(S), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
@@ -1872,7 +1875,9 @@ dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
 dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
     dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(noted(W, arg(C, I)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... and one with no note of a parameter (1.6.117)
-    ( catch(dr_arg_line_v(F, L, C, I, W, L1), _, fail) -> true ; catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
+    ( catch(dr_arg_line_v(F, L, C, I, W, L1), _, fail) -> true ; catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ),
+    ( dr_valued(W, V), catch(dr_value_mnote(F, L1, V, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % an argument that a macro writes (1.6.121)
+    dr_ir_warning(F, Last, W, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(noted(W, param(C, DL, I, PN)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a passed argument's, at the argument's line (1.6.116)
     ( catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, noted(W, param(C, DL, I, PN)), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a comparison's words or, in parentheses, the value's (1.6.112)
@@ -1994,6 +1999,51 @@ dr_skip_blank(Cs, Cs).
 dr_word_line(Cs, PC, Prev, N, N) :- \+ dr_idc(Prev), append(PC, Rest, Cs), ( Rest = [C|_] -> \+ dr_idc(C) ; true ), !.
 dr_word_line([C|Cs], PC, _, N0, N) :- ( C =:= 10 -> N1 is N0 + 1 ; N1 = N0 ), dr_word_line(Cs, PC, C, N1, N).
 dr_idc(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !.
+%% A CONVERSION'S VALUE THAT A MACRO OF THE FILE WRITES (1.6.121; clang's caret of -Wconstant-conversion, -Wliteral-conversion and
+%% an initializer's bit-field word is the value's, and DiagnosticRenderer notes each macro of its expansion): `char d = BIG;',
+%% `return BIG;', `f(BIG);', `a = (BIG);' and `{ BIG }' over `#define BIG 300' say `note: expanded from macro 'BIG'' at the
+%% #define's line; `#define BIG2 BIG' notes BIG2, then BIG. The value is an object-like macro alone at the line's value place
+%% -- after `=', `{', `,', `return' or a call's `(', before `;', `,', `}' or `)' --, of the value the word names where the line
+%% has two; a macro of a header's, `INT_MAX', says none, as its <built-in> line is clang's own. An assignment's bit-field word,
+%% at(N), is the `=''s
+dr_valued(const_conv(_, _, V, _, _), V).
+dr_valued(lit_conv(_, _, V, _), V).
+dr_valued(bitfield_trunc(_, V, _, Nm), V) :- \+ Nm = at(_).
+dr_valued(bitfield_one(_, V, _, Nm), V) :- \+ Nm = at(_).
+dr_valued(bfi(X), V) :- dr_valued(X, V).
+dr_value_mnote(F, L, V, N) :- integer(L), dr_tok_file(F, Ts), findall(M, dr_value_macro(Ts, L, M), Ms), Ms \== [],
+    ( Ms = [M] -> true ; member(M, Ms), catch(dr_macro_value(M, V), _, fail) -> true ), dr_macro_chain(F, M, N), !.
+dr_value_macro(Ts, L, M) :- append(Pre, [tok(id, M, L0)|Post], Ts), L0 == L, reverse(Pre, R), dr_value_open(R, 0, R1), dr_value_before(R1), dr_value_after(Post), catch(pp_macro(M, obj, _), _, fail).
+dr_value_open([tok(p, '(', _)|R], K, R1) :- !, K1 is K + 1, dr_value_open(R, K1, R1).
+dr_value_open(R, K, k(K, R)).
+dr_value_before(k(_, [tok(p, P, _)|_])) :- memberchk(P, ['=', '{', ',']), !.
+dr_value_before(k(_, [tok(kw, return, _)|_])) :- !.
+dr_value_before(k(K, [tok(id, _, _)|_])) :- K > 0.   % a call's argument
+dr_value_after([tok(p, ')', _)|R]) :- !, dr_value_after(R).
+dr_value_after([tok(p, P, _)|_]) :- memberchk(P, [';', ',', '}']).
+dr_macro_value(M, V) :- pp_macro(M, obj, Body), pp_expand_all(Body, T2), pp_normalize(T2, T4), phrase(ccl_cond_expr(E), T4, []), ccl_const_eval(E, X), number(X),
+    ( number(V) -> V0 = V ; atom(V), atom_number(V, V0) ), X =:= V0.
+dr_macro_chain(F, M, N) :- catch(dr_obj_define_line(F, M, DL), _, fail),
+    ( catch(pp_macro(M, obj, [tok(id, M2, _)]), _, fail), dr_macro_chain(F, M2, N2) -> ( is_list(N2) -> N = [n(F, DL, M)|N2] ; N = [n(F, DL, M), N2] ) ; N = n(F, DL, M) ).
+%% C: STDBOOL'S `TRUE' FOR A ONE-BIT FIELD SAYS NOTHING (1.6.121; clang's AnalyzeBitFieldAssignment: a value 1 for a one-bit
+%% field, not in C++, whose first token is in a system header's macro, written `true' where the file expands it -- isInSystemMacro
+%% and findMacroSpelling): `b.one = true;', `b.one = (true);', `b.one = true + 0;', `.one = true' and `{ true }' are quiet;
+%% `b.one = 0 + true;', `b.one = 1 ? true : 0;' and a macro of the program's own over `true', `#define T true', keep the word.
+%% The member's name, at(N) for an assignment and item(N, I) for an initializer's I-th item, finds the value on the warning's
+%% line; `true' is a macro (C23's keyword is a bool, which no field truncates), and the program's file does not define it
+dr_bf_true(bitfield_one(_, V, _, Nm), Nm) :- V == 1, Nm \== none, \+ ccl_lang(cpp).
+dr_bf_true(bfi(X), Nm) :- dr_bf_true(X, Nm).
+dr_true_start(F, L, Nm) :- integer(L), catch(pp_macro(true, obj, _), _, fail), \+ catch(dr_obj_define_line(F, true, _), _, fail), dr_tok_file(F, Ts), dr_true_at(Ts, L, Nm), !.
+dr_true_at(Ts, L, at(N)) :- append(_, [tok(id, N, L0), tok(p, '=', _)|R], Ts), L0 == L, dr_true_first(R), !.
+dr_true_at(Ts, L, item(N, _)) :- append(_, [tok(p, '.', _), tok(id, N, L0), tok(p, '=', _)|R], Ts), L0 == L, !, dr_true_first(R).   % a designator names it
+dr_true_at(Ts, L, item(_, I)) :- integer(I), append(_, [tok(p, '{', L0)|R], Ts), L0 == L, dr_brace_items(R, 0, [], Items), nth0(I, Items, It), dr_true_first(It), !.
+dr_true_first([tok(p, '(', _)|R]) :- !, dr_true_first(R).
+dr_true_first([tok(id, true, _)|_]).
+%% a brace's items at its top, to its `}'
+dr_brace_items([], _, Cur, [It]) :- reverse(Cur, It).
+dr_brace_items([tok(p, '}', _)|_], 0, Cur, [It]) :- !, reverse(Cur, It).
+dr_brace_items([tok(p, ',', _)|Ts], 0, Cur, [It|Its]) :- !, reverse(Cur, It), dr_brace_items(Ts, 0, [], Its).
+dr_brace_items([T|Ts], D, Cur, Its) :- dr_tok_depth(T, D, D1), dr_brace_items(Ts, D1, [T|Cur], Its).
 dr_mnote_say :- ( nb_current('$dr_mnote', N) -> dr_mnote_one(N) ; true ).
 dr_mnote_one(n(F, DL, M)) :- !, write(F), write(':'), write(DL), write(': note: expanded from macro \''), write(M), write('\''), nl.
 dr_mnote_one(Ns) :- is_list(Ns), !, forall(member(N, Ns), dr_mnote_one(N)).   % a macro's in a macro's, outer first (1.6.117)
@@ -2277,8 +2327,8 @@ dr_warn_words(noted(W, _), M, Fl) :- !, dr_warn_words(W, M, Fl).   % a warning w
 dr_warn_words(lit_conv(S, B, V, T1), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % a floating literal for an integer (1.6.106, ir_lit_conv/3)
 dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion of out of range value from \'', S, '\' to \'', B, '\' is undefined'], M).
 dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's, said at once (1.6.119)
-dr_warn_words(bitfield_trunc(S, V, V1), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
-dr_warn_words(bitfield_one(S, V, V1), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
+dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
+dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
