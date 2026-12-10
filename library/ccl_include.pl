@@ -174,7 +174,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, retractall('$ccl_ast'(Path, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(Path, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds') ; true ), ccl_read_file_(File, AST, Rest).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds') ; true ), ccl_read_file_(File, AST, Rest).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -249,6 +249,12 @@ ccl_kb_remember(Path, What0, Unit) :-
         )
     ;   true ).
 ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), retractall(T).
+%% A READ WHOSE BUILD SAID A WARNING IS NOT KEPT (1.6.122; the driver's dr_ir_warnings/1), as a read whose run said a #warning is
+%% none (1.6.102) and an IR whose lowering said a warning (1.6.104): a warning's words read the file's macros -- C's `_Bool' is
+%% `bool' where the macro bool is _Bool, a value that a macro writes has clang's note `expanded from macro', stdbool's `true'
+%% for a one-bit field says nothing -- and a read that the store serves runs no preprocessor, so that the second build of a file
+%% said `'_Bool'' and no note. The file is read at every build, its headers served from the store
+ccl_kb_unkeep(Path) :- ( ccl_kb_ready, ccl_kb_key(Path, key(_, V)), catch('$ccl_ast'(Path, key(_, V), _), _, fail) -> retractall('$ccl_ast'(Path, key(_, V), _)), ccl_kb_forget_level(Path, V) ; true ).
 ccl_kb_what(top, unit(Is), top, Is) :- !.
 ccl_kb_what(included(How), unit(Is), included(How), Is) :- !.
 ccl_kb_what(included(How), partial(unit(Is), line(L), near(F)), included_partial(How, L, F), Is).

@@ -4570,9 +4570,9 @@ ccl_initializer(init(Items)) --> ccl_p('{'), !, ccl_init_items(Items), ccl_init_
 ccl_initializer(E) --> ccl_assign_expr(E).
 ccl_init_items(L) --> ccl_init_pp, ccl_init_item(I), !, ( ccl_p(','), !, ccl_init_items(Is) ; { Is = [] } ), { ccl_range_item(I, Is, L) }.
 ccl_init_items([]) --> [].
-%% ... A C++ ITEM ON A LATER LINE THAN ITS ITEM'S FIRST TOKEN (1.6.100), '$ccl_item_line'(V, L): the desugaring says an array's
+%% ... A C++ ITEM ON A LATER LINE THAN ITS ITEM'S FIRST TOKEN (1.6.100), '$ccl_item_line'(V, StmtLine, L): the desugaring says an array's
 %% item's fault at the item's line (cpp_item_at/2), `int g[] = { 1,' and `p };' on the next line, as clang++ names it
-ccl_item_line_note(V, IL) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), integer(IL), nb_current('$ccl_stmt_line', L0), integer(L0), IL > L0, !, assertz('$ccl_item_line'(V, IL)).
+ccl_item_line_note(V, IL) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), integer(IL), nb_current('$ccl_stmt_line', L0), integer(L0), IL > L0, !, assertz('$ccl_item_line'(V, L0, IL)).   % with its statement's line (1.6.122): the value alone named it, and `char c{300};' after a list that held a 300 on its second line said the list's line
 ccl_item_line_note(_, _).
 ccl_label_names([N|Ns]) --> ccl_p(','), !, ccl_id(N), ccl_label_names(Ns).
 ccl_label_names([]) --> [].

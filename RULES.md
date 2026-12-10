@@ -1623,7 +1623,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - The user's own `#error` is an error (`dr_diag(F, pp_error(M), ...)`). Its `#warning` lines are `file:line: warning:
   text [-W#warnings]`, clang's flag words (1.6.102), and count as no error. A file whose run said one is read at every
   build, not kept in the store (1.6.102, reader 254; `ccl_read_file_/3`): the store served the read, which runs no
-  directive, and the next build said none. `driver.sh`'s check. (0.93, 1.6.102)
+  directive, and the next build said none. SO IS A FILE WHOSE BUILD SAID ANY WARNING (1.6.122; `ccl_kb_unkeep/1`, called
+  by the driver's `dr_ir_warnings/1` where it has a word to say): a warning's words read the file's macros -- C's
+  `_Bool` is `bool` where the macro bool is `_Bool`, a value that a macro writes has clang's note `expanded from macro`,
+  stdbool's `true` for a one-bit field says nothing --, and a read that the store serves runs no preprocessor, so that
+  the second build of a file said `'_Bool'` and no note; its headers are served from the store still, and its IR was
+  kept by no build already (1.6.104). `driver.sh`'s checks. (0.93, 1.6.102, 1.6.122)
 - A PREPROCESSOR'S WARNING IS SAID IN ITS PLACE (1.6.120; `dr_pp_pending/2`, `dr_pp_merge/4`, `dr_emit_key/3`,
   `dr_pos_key/4`, `dr_body_next_key/4`, `dr_after_key/5`, `dr_stmt_end_word/1`): clang's preprocessor says a `#warning`,
   and `#pragma pack`'s words, as its parse reaches the directive, so a body's words before it come first; the words that
@@ -3336,7 +3341,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   not keep (Not done). The driver gate's six bodies against clang 23. A BLOCK'S DECLARATION IS AN EXPRESSION TO CLANG
   (1.6.37; `ir_ut_types/6`, `ir_ut_outer/2`): its type name is `use of undeclared identifier 'foo'` -- a local's, a
   pointer's and a `for`'s own, which was `not lowered yet: typedef(foo)` --, and a block's tag's member keeps `unknown
-  type name`. The driver gate's four bodies against clang 23. (1.6.36, 1.6.37)
+  type name`. The driver gate's four bodies against clang 23. A CAST TO SUCH A NAME AND A COMPOUND LITERAL OF IT ARE THE
+  SAME WORDS IN C (1.6.122; two clauses of `ir_expr_/4`): `(foo)1` and `(foo){1}`, which the reader takes for a cast and
+  for a literal, were `not lowered yet: typedef(foo)`, and `(bool)1` after `#undef bool` with them; a block's typedef,
+  the file's and a header's are taken. The driver gate's check. (1.6.36, 1.6.37, 1.6.122)
 - IN C++ A PLAIN TYPE NAME OF THE PROGRAM'S THAT NOTHING DECLARES IS CLANG++'S `unknown type name 'U'` AT ITS
   DECLARATION'S LINE, WHERE THE LOWERING ASKS THE TYPE (1.6.60; [dcl.type.simple]/2, [basic.lookup]/1;
   `ir_cpp_unknown_name/1` in a clause of `ir_base/2`, `ir_type_refuse/1`): a local's at its own line, a parameter's and
@@ -10598,12 +10606,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - ... AT THE ITEM'S LINE, AND A CLASS WHOSE CONVERSIONS ARE EXPLICIT OR TO A CLASS (1.6.100; [dcl.init]/17.7,
   [class.conv.fct]/2, [over.match.conv]/1; reader 252, lowering 263; `ccl_item_line_note/2`, `cpp_item_at/2`,
   `cpp_converts_implicitly/1`): a C++ item on a later line than its item's first token is noted by the reader,
-  `'$ccl_item_line'(V, L)`, and an array's item's checks are said at its line -- a class's value for an `int`, an `int`
-  for a pointer, a value that narrows --, where they were the declaration's line; and a copy-initialization of a scalar
-  takes no explicit conversion function and none to a class, so `int g = p;` and an item `p` of a class whose
-  conversions are each explicit or to a class are `no viable conversion from 'P' to 'int'`, where an item's words were
-  an assignment's, `assigning to 'int' from incompatible type 'P'`. A conversion of a base, one beside a class's and one
-  to a reference build. (1.6.100)
+  `'$ccl_item_line'(V, StmtLine, L)` (with its statement's line since 1.6.122, below), and an array's item's checks are
+  said at its line -- a class's value for an `int`, an `int` for a pointer, a value that narrows --, where they were the
+  declaration's line; and a copy-initialization of a scalar takes no explicit conversion function and none to a class,
+  so `int g = p;` and an item `p` of a class whose conversions are each explicit or to a class are `no viable conversion
+  from 'P' to 'int'`, where an item's words were an assignment's, `assigning to 'int' from incompatible type 'P'`. A
+  conversion of a base, one beside a class's and one to a reference build. (1.6.100, 1.6.122)
 - ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES (1.6.74; [basic.start.dynamic]/1,
   [dcl.init.aggr]/4; `cpp_dyn_array/9`): `static int t[2] = { later(1), later(2) };`, `int u[] = { gv, gv * 2, 3 };` and
   `P ps[2] = { mk(1), { gv, 9 } };` were `not lowered yet: global_init(call(...))`; the array stays its zero, its bound
@@ -16265,7 +16273,8 @@ in the first topic (The ccllib gate).
   `cpp_enum_bare_words/2`, `cpp_raw_items_call/2`, `cpp_take_raw/2`, `cpp_raw_item/3`, `cpp_static_enum_check/6`): the
   value's form as the program wrote it stands beside the desugared one at an assignment, a local's and a global's
   initializer, a return, a member's initializer and its default, an array's and an aggregate's item (the written list of
-  the same count, its own level alone), a static data member's initializer in its class and its definition out of the
+  the same count, a nested list's by the list above it since 1.6.122, below), a static data member's initializer in its
+  class and its definition out of the
   class; a form that names nothing -- `1`, `'a'`, `true`, `1 + 0`, `-1` -- is no enumerator that the desugaring folded
   to its value, so `d = 1;` over `enum Dir { Up, Down }` in S, `Dir a[2] = {Up, 1};`, `static const Dir cd = 1;` and
   `S::Dir S::sd = 1;` are refused where they built, the 1 a Down; `Down`, `Dir(1)`, `static_cast<Dir>(0)` and a
@@ -16278,7 +16287,17 @@ in the first topic (The ccllib gate).
   keeps its own words, `'SD' (aka 'S::Dir')`. Where no declaration is at hand, an assignment to a local, the name is
   bare in the class's bodies (`cpp_enum_bare_scope/1`). They said `'S::Dir'` everywhere; a first form of the rule, bare
   at every member's place, named `S::Dir d = 7;` `'Dir'`, which the driver gate's check of 1.6.106 found. The driver
-  gate's checks of 1.6.121. (1.6.121)
+  gate's checks of 1.6.121. (1.6.121, 1.6.122)
+- ... AN AGGREGATE'S ARRAY MEMBER'S BRACED ITEMS ARE ASKED ITEM BY ITEM, AND A NESTED LIST HAS ITS OWN WRITTEN ITEMS
+  (1.6.122; [dcl.init.aggr]/4.2 and /15; `cpp_agg_all_braced/2`, `cpp_raw_sub/3`, `cpp_init_convs_/6`): a list over a
+  struct with an array member was left as it was, since an elided brace moves the items' places; where each item at an
+  array's or a record's member is a list of its own, the items stand at their members' places and each is asked -- a
+  pointer for an integer, a narrowing, a literal for an enumeration --, so `S s = {{1, 2}};` over `E arr[2]` of a
+  class's enumeration and `{{300, 1}, 2}` over `char a[2]` are refused where they built. A nested list takes the written
+  items of its place in the list above it (`cpp_take_raw/2` at its own level), so that a literal beside an enumerator is
+  told there too: `S s = {{S::A, 1}, 3};` built, the 1 a B, a local's and a global's, and it is clang++'s `cannot
+  initialize an array element of type 'E' with an rvalue of type 'int'`, the type as the member's declaration writes it
+  (`cpp_agg_written_call/3`). A list that elides a brace is left as it was. `test/driver.sh`'s checks. (1.6.122)
 - C++: A POINTER CAST TO A SMALLER INTEGER IS REFUSED (1.6.107; [expr.reinterpret.cast]/4, [expr.static.cast];
   `ir_ptr_trunc_cast/3`, `cpp_static_ptr_check/3`): a C-style cast and a `reinterpret_cast` of a pointer or an array to
   an integer narrower than a pointer are clang++'s `cast from pointer to smaller type 'int' loses information`, and a
@@ -16417,6 +16436,17 @@ in the first topic (The ccllib gate).
   `cpp_init_convs/3`), a braced result, a braced argument for a scalar parameter (`cpp_copies_/3`), a default member
   initializer (`'$narrow_checked'(T, X)`), an assignment and a new-expression. The program's C++ alone
   (`cpp_cxx_strict/0`). `test/cpp/narrow_*.cpp`, `test/cpp/run/narrowkept.cpp`. (1.6.75)
+- ... THE NARROWING'S NOTE, AND ITS VALUE'S OWN LINE (1.6.122; the driver's `dr_diag/3`, `cpp_item_at/2`,
+  `'$ccl_item_line'/3`, `ccl_item_line_note/2`): each of the three narrowing errors is followed by clang++'s note at its
+  line, `insert an explicit cast to silence this issue`; and the error stands at its value's line where the list holds
+  the value on a later line -- an aggregate's item (`cpp_init_convs_/6`), a braced scalar's, `int x{` over `2.5};`, a
+  global's, a scalar parameter's braced argument, a scalar's braced result and a functional cast's --, where it was the
+  statement's. AN ITEM'S LATER LINE IS ITS STATEMENT'S: the reader notes the item with its statement's line,
+  `'$ccl_item_line'(V, StmtLine, L)`, and the desugaring asks the fact of the statement that it walks; the value alone
+  named the line, so that `char c{300};` after a list that held a 300 on its second line was said at the list's line,
+  and so an array's item's checks of 1.6.100 were. A mem-initializer's braced value on a later line is said at the
+  initializer's line, and a new-expression's braces are read as its parentheses (Not done). The driver gate's checks.
+  (1.6.122)
 - C++: A BIT-FIELD WHOSE WIDTH THE TARGET HOLDS NARROWS NOT (1.6.97; [dcl.init.list]/7.4; `cpp_bitfield_width/2`,
   `cpp_bits_fit/3` in `cpp_narrow_kind/4`): a source that is a bit-field, named through an object or a pointer, whose
   width is less than its type's and whose every value the target holds -- a signed one of w bits in a signed target of w
@@ -16741,6 +16771,35 @@ in the first topic (The ccllib gate).
   file; `-w` says none, and a unit whose lowering said one is not kept in the IR store, so that each build says it. A
   designator out of the bound stays an error, and C++ refuses each in clang++'s words, as before.
   `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104)
+- ... BRACES AROUND A SCALAR'S INITIALIZER (1.6.122; C17 6.7.9/11, [dcl.init.aggr]; clang's InitListChecker,
+  `warn_braces_around_init` and `warn_many_braces_around_init`; `ir_gbraced_warns/2`, `ir_gbraced/3`,
+  `ir_braced_scalar/1`, two goals of `ir_init/3` and `ir_init_sub/4`, the desugaring's `cpp_braced_warn/2`): a scalar
+  SUB-OBJECT's item in braces of its own -- a member's `{{1}, 2}`, an element's, a designated `.a = {1}` and C++20's
+  `.a{1}`, a pointer's `{"x"}` -- is `braces around scalar initializer [-Wbraced-scalar-init]`, and so are in C++ a
+  scalar parameter's braced argument, `f({7})`, a member's and a closure's, and a scalar's braced result, `return {3};`;
+  a scalar's value in two pairs of braces or more -- `int g = {{2}};`, a member's `{{{4}}, 5}` -- is `too many braces
+  around scalar initializer [-Wmany-braces-around-scalar-init]` once for each pair past the first, and that member's
+  first pair says nothing. A scalar object's one pair says nothing, `int x = {5};`, `int y{6};`, `x = {10};`, a
+  mem-initializer's and a functional cast's; a character array's literal in braces is the literal; a record's and an
+  array's braces are theirs. A local's list says them where it is walked, a global's and a static local's in the list's
+  order before its constants (`ir_ginit_rec/4` places a record's items), the desugaring's through its own channel
+  (`cpp_warn/1`, below), each said at once, as clang's parse says it, a braced argument's before a delayed word of its
+  line (`dr_merge_by_line/3`). A template's instance says none of an argument or a result, as clang says none of a
+  dependent list (`'$cpp_making'`). Each said none. They stand at the statement's line, where clang says them at the
+  brace's (Not done). The driver gate's check. (1.6.122)
+- ... C++'S DESIGNATORS OUT OF THE DECLARATION'S ORDER (1.6.122; [dcl.init.aggr]/3.1, clang's
+  `ext_designated_init_reordered`; `ir_reorder_warn/4`, `ir_reorder_list/2`, `ir_reorder_walk/3`, the desugaring's
+  `cpp_reorder_check/2`, `cpp_reorder_walk/3` and `cpp_warn/1`, the driver's `dr_reorder_lines/6`, `dr_skip_value/3`): a
+  designator that names a member before the one initialized last is `ISO C++ requires field designators to be specified
+  in declaration order; field 'two' will be initialized after field 'one' [-Wreorder-init-list]` with clang++'s note
+  `previous initialization for field 'two' is here`, said at once: a local's list where its items are stored, a global's
+  before it is made positional (`ccl_init_norm/3`), a nested list's after its outer one's, and a class's with default
+  member initializers, whose list the desugaring fills (`cpp_agg_values/4`), by the desugaring. THE DESUGARING HAS A
+  CHANNEL OF WARNINGS OF ITS OWN: `cpp_warn/1` notes `w(Word, none, Line)` in `'$cpp_warns'` at the statement's line, in
+  the program's code alone; the driver takes them in the order said, among the lowering's by their lines, and a build
+  that said one keeps no IR (`dr_ir_warned/0`). The word stands at the later designator's value's line and the note at
+  the earlier one's, found among the statement's tokens. C takes any order. It said none. The driver gate's check.
+  (1.6.122)
 - AN ITEM THAT OVERRIDES AN EARLIER ONE OF THE SAME SUBOBJECT (1.6.115; C17 6.7.9/19, clang's `diagnoseInitOverride`;
   `ir_io_check/4`, `ir_io_items/11`, `ir_io_put/10`, `ir_io_blank/5`, the driver's `dr_io_lines/5`): `{ .a = 1, .b = 2,
   .a = 3 }`, `{ [1] = 4, [1] = 5 }`, `{ .x = { 1, 2 }, .x.a = 7 }`, a braced list over a subobject that items gave, a
@@ -16969,6 +17028,21 @@ in the first topic (The ccllib gate).
   (`ir_const_conv/4`). The pointers' faults are C++'s errors still. None is said in the library's own code (`ir_warn/1`
   over `ck_library_fn/1`): libc++'s `to_chars` threw a value away at the program's line.
   `test/cpp/run/charconvorder.cpp`; the driver gate's checks of 1.6.106. (1.6.106)
+- ... AN ENUMERATOR'S ENUMERATION, A FILE'S CONSTEXPR OBJECT AND A STATIC MEMBER'S CONSTANT (1.6.122; [dcl.enum]/5,
+  [expr.const]/14; `ir_enum_conv_source/4`, `ir_enum_of/3`, `ir_enum_scoped_text/2`, `ir_bitfield_source/3`, the
+  desugaring's `cpp_typed_const/4`, `cpp_bare_enum_tag/3`, `cpp_bare_enum_owner/3`; `ir_ginit_conv_cx/2`,
+  `cpp_static_conv_warn/3`): C++'s enumerator is of its enumeration, and a conversion's and a bit-field's words name it
+  by its scope, `implicit conversion from 'S::E' to 'char'`, a namespace's `'N::H'` (`'$cpp_type_ns'`), a file's `'G'`;
+  a class's enumerator named bare in the class, its base's or its enclosing class's, keeps its enumeration's type in the
+  program's code, where the desugaring folded it to an int; a sum of enumerators is an int, and C's enumerator is. They
+  said `'int'`. A FILE'S OR A NAMESPACE'S constexpr OBJECT'S INITIALIZER IS A CONSTANT-EVALUATED CONTEXT, where clang's
+  DiagRuntimeBehavior says nothing: `constexpr unsigned char u = 300;` and `constexpr short s = 70000;` say no word,
+  where the words were a const object's, and a value as wide as its signed target, `constexpr signed char c = 200;`, is
+  said, clang's parse saying it at once (`ir_warn_at_once/1`; the declaration's own specifiers, `'$ir_gbase'`); a
+  block's, a static local's and a class's member's say theirs. A CLASS'S STATIC DATA MEMBER'S CONSTANT THAT ITS TYPE
+  DOES NOT HOLD is said at the member's line, `static constexpr unsigned char m = 303;`, the words the lowering's
+  (`ir_const_conv_word/4`) through the desugaring's channel, before a body's word of its line (`dr_merge_by_line/3`);
+  the desugaring folds the member to its value, and said none. The driver gate's checks. (1.6.122)
 - ... A LITERAL'S CONVERSION AND A BIT-FIELD'S TRUNCATION (1.6.106; `ir_lit_conv/3`, `ir_float_lit/4`,
   `ir_lit_fp_text/3`, `ir_lit_bounds/3`, `ir_bitfield_warn/4`, `ir_bf_width/4`, `ir_bitfield_source/3`,
   `ir_scoped_enum_type/1`): a floating constant for an integer is `implicit conversion from 'double' to 'int' changes
@@ -17027,8 +17101,29 @@ in the first topic (The ccllib gate).
 - ... AND C'S CONVERSION WORD OF AN ARGUMENT WITH NO NOTE OF A PARAMETER (1.6.117; `ir_site_conv_warn/4`,
   `dr_arg_line_v/6`): the word is given the declared callee and the argument's index, `noted(W, arg(C, I))`, and stands
   at the argument's line, the statement's call whose argument holds the word's value where the statement calls the
-  callee more than once: `g(1, 2), g(\n 300, 4);` at the line of 300; it stood at the statement's line. C++'s keep the
-  statement's line. (1.6.117)
+  callee more than once: `g(1, 2), g(\n 300, 4);` at the line of 300; it stood at the statement's line. C++'s are the
+  value's (1.6.122, below). (1.6.117, 1.6.122)
+- ... AND A CONVERSION'S WORD STANDS AT ITS VALUE'S LINE (1.6.122; `dr_value_line/4`, `dr_line_stmts/3`,
+  `dr_value_stmt/6`, `dr_init_brace/2`, `dr_value_head/2`, `dr_value_pick/3`, `dr_value_occs/4`, `dr_value_tok/2`,
+  `dr_vl_next/4`, `dr_valued/2`): a constant's or a literal's conversion whose value stands on a later line of its
+  statement is said there, as clang says a word at its expression -- `signed char x =` over `500;`, `x =` over `700;`, a
+  list's item on its own line, a member call's and in C++ a call's argument, `f(300,` over `2,` over `400);` --. The
+  statement's tokens of the value are taken in their order, each with its depth, those of the statement's first line
+  among them, a negative value by its digits and an object-like macro of the value by its name (the macro's note
+  follows, `dr_value_mnote/4`); the K-th word of the value at that line is the K-th of them, or the K-th from the right
+  where they stand in a group -- an argument list's and a braced list's words are said from the right, a declaration's
+  declarators in their order --, so that `f(300,` over `2,` over `300);` says the later line's word first, as clang++
+  does, and `signed char a = 300, b =` over `300;` the first line's. A word whose token stands on the statement's first
+  line stays there. THE STATEMENT IS ITS OWN TOKENS ALONE: from its first token to the `;` at its own depth, to a
+  block's brace or to the end of the block that holds it, an initializer's brace being its own (after `=`, `,`, an
+  opening bracket, `return` or a declarator's name, C++'s `P p{`), and the body of a type that the declaration defines
+  first, `struct C2 { ... } c2 = {`, no part of it; of the statements that begin on the word's line, the first that
+  holds a token of the value is the word's, `if (a) { signed char b =` over `700; }`. A first form of the search read on
+  from the end of the word's line to the next `;`, so that a statement that ended on its line took the next statement's
+  values: `struct S t1 = { 900, 1 };` before `struct S t2 = { 900, 2 };` said t1's word at t2's line, which eight
+  earlier checks of the driver gate found in the chain. They were said at the statement's first line. C's arguments keep
+  their own finder (`dr_arg_line_v/6`). A value that an expression makes, `300 + 1`, stays at the statement's line (Not
+  done). The driver gate's check. (1.6.122)
 - ... COMPARISONS THAT THEIR OPERANDS FIX AND CONSTANT LOGICAL OPERANDS (1.6.107; `ir_cmp_more/5`, `ir_self_cmp_warn/4`,
   `ir_null_cmp_warn/3`, `ir_range_cmp_warn/5`, `ir_logic_const_warn/3`, `ir_ptr_bool_warn/1`): a name, a member or an
   element by the same index compared with itself is `self-comparison always evaluates to true [-Wtautological-compare]`
@@ -17062,9 +17157,13 @@ in the first topic (The ccllib gate).
   `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero one that
   rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
   [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text and the target's
-  format (a double that rounds to zero the reader holds as 0.0); and sizeof of a parameter declared as an array `sizeof
-  on array function parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's
-  note `declared here`. (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115)
+  format (a double literal that rounds to zero is found by its line's text, 1.6.122, `dr_tiny_warns/2`,
+  `dr_tiny_count/3`, `dr_float_spell/5`, `dr_tiny_text/4`: the reader holds it as 0.0, so a line with such a token and
+  as many decimal spellings of no suffix, a nonzero digit and the value zero says `magnitude of floating-point constant
+  too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by its line -- `1e-400` and `2e-324`
+  say it, `4e-324` and `0.0` none); and sizeof of a parameter declared as an array `sizeof on array function parameter
+  will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
+  (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
   while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
@@ -17095,8 +17194,10 @@ in the first topic (The ccllib gate).
   holds it -- has the comparison or the additive operator for its top, the binary operator at that depth that binds
   least, the last of them where several bind alike; none where parentheses wrap it, and none of a bitwise operator whose
   other operand's top is a bitwise operator that no parentheses wrap, which clang takes for an eager logical operator:
-  `a & b & r == 1` is none, `(a & b) & r == 1` one. `&&` within `||` is no default warning of clang's.
-  `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108. (1.6.108)
+  `a & b & r == 1` is none, `(a & b) & r == 1` one. `&&` within `||` is no default warning of clang's. EACH STATEMENT
+  THAT BEGINS ON THE LINE IS ASKED, in its order (1.6.122, `dr_line_stmt/3`): the line's first statement alone was, and
+  `c = (a & b) == 1; c = a & b == 1;` said no word, the second statement's operator never asked and the first's in its
+  parentheses. `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108 and 1.6.122. (1.6.108, 1.6.122)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -20575,42 +20676,49 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.120 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.122 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
   holds none; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
   controlling expression, which the read's pick keeps not (`ccl_generic_pick/3`: the chosen association stands for the
   whole, and the controlling expression is no part of the AST); printf's literal format in a `static_assert`'s operand,
   which clang 23 takes for no literal (`format string is not a string literal`); a format call in a macro, which the
-  file's tokens do not show; a double constant that rounds to zero, which the reader holds as 0.0; clang's note
-  `expanded from macro` past a value thrown away, an initializer's item, a string plus an integer and a conversion's
-  value that a macro of the file writes whole (1.6.121) -- a header's macro, `char c = INT_MAX;`, says none, clang's
-  notes naming the header's line and the `<built-in>` line of the macro that it expands, and `{ T }` over `#define T
-  true` notes T alone, not stdbool's `true` after it --, and in C++
-  `passing argument to parameter 'u' here` and `candidate function not viable: no known conversion from 'int' to 'U' for
-  1st argument`; in C++, a call that the desugaring folds to a constant says no argument's conversion (`constexpr int d8
-  = f8(200);` over a `signed char` parameter), a literal's conversion in C++20's parenthesized aggregate none
-  (`cpp_paren_items/3` writes each item as a cast, which the braced list's narrowing takes), and a new-expression of an
-  aggregate over several lines, its items' words at its first line, a default member initializer's warning once where
-  clang says it twice in a class whose constructor is implicit and twice more in each instance of a template, with its
-  notes, and a format's or a size's warning in a template's instance, said with the function's own and without the note
-  `in instantiation of function template specialization ... requested here`, where clang says it after the unit's;
-  clang's column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build
-  ending at its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a
-  statement, so that a candidate in parentheses before one with none in the same statement takes its place, and a loop
-  after another statement on its line is no loop of the block's to them; in C++ an argument's conversion word stands at
-  the statement's line where clang++ says it at the argument's. A C++ enumerator in a conversion's words, `char a =
-  S::Big;`, is said as an `int` where clang++ names its enumeration by its scope, `'S::E'`, `'G'`, `'N::H'` -- a
-  class's, which the desugaring folds to its value, a namespace's, whose tag the lowering holds without its namespace,
-  and a file's, which the C table types as an int --, an unnamed one by its place and column, `N::(unnamed enum at
-  ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state
-  at the file's end, where clang takes the state at the warning: a `#define bool _Bool` after the warning, or an `#undef
-  bool` after it, gives the other word. A preprocessor's word's place (1.6.120) is a statement's: a word that Sema says
-  inside a statement of several lines, before a directive among its lines, comes after the directive here; a C++ class's
-  member function defined in its body, which clang parses at the class's end, has its words at their lines. The word of
-  a tentative array of no bound, at the unit's end, is not said after an error. `-Wfatal-errors` is accepted and does
-  nothing more than the build's stop at its first error does. The safe part refuses `return &x;` of a local before
-  clang's `-Wreturn-stack-address` could be said.
+  file's tokens do not show; a double literal that rounds to zero where a macro's body writes it or its spelling is
+  hexadecimal, the line's own decimal text being what the driver reads; clang's note `expanded from macro` past a value
+  thrown away, an initializer's item, a string plus an integer and a conversion's value that a macro of the file writes
+  whole (1.6.121) -- a header's macro, `char c = INT_MAX;`, says none, clang's notes naming the header's line and the
+  `<built-in>` line of the macro that it expands, and `{ T }` over `#define T true` notes T alone, not stdbool's `true`
+  after it --, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
+  conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
+  argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
+  value as wide as its signed target, and in an initializer that is no constexpr object's every word), a literal's
+  conversion in C++20's parenthesized aggregate none (`cpp_paren_items/3` writes each item as a cast, which the braced
+  list's narrowing takes), and a new-expression of an aggregate over several lines, its items' words at its first line,
+  its braces read as its parentheses, so that `new P{1.5, 2}` narrows with no word, a default member initializer's
+  warning once where clang says it again at the first use of an implicit or a defaulted default constructor, twice at a
+  class with a constructor of the program's, and at the member's line for an aggregate's list that leaves the member
+  out, where it is the statement's line here, and twice more in each instance of a template, with its notes, and a
+  format's or a size's warning in a template's instance, said with the function's own and without the note `in
+  instantiation of function template specialization ... requested here`, where clang says it after the unit's; clang's
+  column, its count line `N warnings generated.`, and the warnings that clang says after an error, the build ending at
+  its first. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
+  that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
+  statement on its line is no loop of the block's to them. A conversion's word at its value's line (1.6.122) finds the
+  value among the statement's tokens: a value that an expression makes, `300 + 1`, stays at the statement's line; a
+  mem-initializer's braced value on a later line is said at the initializer's line. The words of braces around a scalar
+  stand at the statement's line, where clang says them at the brace's, and a template's braced result or argument of a
+  type that is not dependent says none, where clang++ says it at the template's definition. C++'s designators out of
+  order in a function template are said once for a class with default member initializers and once for each instance for
+  a plain record, with no note of the instance, where clang++ says them at the template's definition and again for each
+  instance with its note. A C++ enumerator of an unnamed enumeration in a conversion's words is said as an `int`, where
+  clang++ names it by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's
+  state at the file's end, where clang takes the state at the warning: a `#define bool _Bool` after the warning, or an
+  `#undef bool` after it, gives the other word. A preprocessor's word's place (1.6.120) is a statement's: a word that
+  Sema says inside a statement of several lines, before a directive among its lines, comes after the directive here; a
+  C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
+  The word of a tentative array of no bound, at the unit's end, is not said after an error. `-Wfatal-errors` is accepted
+  and does nothing more than the build's stop at its first error does. The safe part refuses `return &x;` of a local
+  before clang's `-Wreturn-stack-address` could be said.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
@@ -20622,16 +20730,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long l; int f() const; };`,
   is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where clang++ builds it, with
   the union's members split or not.
-- C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106 AND 1.6.121 LEAVE (the C++ reader's topic, the lowering's):
+- C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
-  clang++ names `'(unnamed enum at F:L:C)'`, the enumeration's column no part of the read; a nested list's literal, `Dir
-  a[2][2] = {{Up, 1}};` over a class's enumeration, is kept, the written list served at its own level alone
-  (`cpp_take_raw/2`); an assignment to a local of a class's enumeration in the class's body names it bare whatever the
-  local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand; the
-  refusal stops the build at its first error, where clang++ says the others too. A one-bit field's `true` whose first
-  token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at the item's
-  member's place among the braces, not at the item's own.
+  clang++ names `'(unnamed enum at F:L:C)'`, the enumeration's column no part of the read; a list that elides a brace
+  over a struct with an array member is left as it is, its items asked not; an assignment to a local of a class's
+  enumeration in the class's body names it bare whatever the local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'`
+  for clang++'s `'S::Dir'`, the declaration not at hand; the refusal stops the build at its first error, where clang++
+  says the others too. A one-bit field's `true` whose first token is stdbool's in C, at an item that a designator before
+  it moves, `{ .two = 1, true }`, is found at the item's member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's

@@ -237,7 +237,7 @@ cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, 
     catch(( ir_type_aka(ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
 cpp_dyn_init_fits(_, _).
 %% ... an item's own line where the reader noted one (1.6.100, ccl_item_line_note/2)
-cpp_item_at(E, G) :- catch('$ccl_item_line'(E, IL), _, fail), !, cpp_at_line(IL, G).
+cpp_item_at(E, G) :- nb_current('$cpp_line', CL), integer(CL), CL > 0, catch('$ccl_item_line'(E, CL, IL), _, fail), !, cpp_at_line(IL, G).   % the statement's own item (1.6.122)
 cpp_item_at(_, G) :- call(G).
 %% the test: a node that reads or computes at run time. A name is a constant when it is a function, an enumerator or a
 %% constant that folds; an address is a constant when it is a name's (`&g', `&f'); a `sizeof' is never walked into.
@@ -413,7 +413,7 @@ cpp_set_value(E, _, E).
 cpp_static_decls(_, _, [], []).
 cpp_static_decls(L, C, [N-T0|Ss], [D|Ds]) :- cpp_with_gvar(gv(smem(C, N), inline), cpp_static_decl(L, C, N, T0, D)), cpp_static_decls(L, C, Ss, Ds).   % its initializer's closures named under it (0.236): `N1K2siMUllE_E'
 cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T),
-    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E) ; true ),   % a literal for its enumeration (1.6.121)
+    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), cpp_static_conv_warn(ML, T0, E) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
     (   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
     ;   \+ cpp_ctor_class_type(T), cpp_static_agg_call(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % an aggregate from a call of its class's own constexpr function (0.201, below)
@@ -432,6 +432,11 @@ cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_typ
 cpp_static_enum_check(L, W, Name, T, E, E1) :- nb_getval('$cpp_in_lib', no), atom(Name), catch(( ccl_resolve_type(T, RT), cpp_enum_type(RT, _) ), _, fail), E \= init(_), !,
     G = cpp_enum_written_call(W, cpp_init_int_ptr(Name, T, E1)), cpp_enum_raw_call(E, ( cpp_enum_raw_literal -> cpp_at_line(L, G) ; true )).
 cpp_static_enum_check(_, _, _, _, _, _).
+%% ... A STATIC DATA MEMBER'S CONSTANT THAT ITS TYPE DOES NOT HOLD (1.6.122; clang's -Wconstant-conversion): `static constexpr
+%% unsigned char m = 303;' in its class is `implicit conversion from 'int' to 'const unsigned char' changes value from 303 to 47' at
+%% the member's line, the words the lowering's (ir_const_conv_word/4); the desugaring folds the member to its value, and said none
+cpp_static_conv_warn(L, T0, E) :- nb_getval('$cpp_in_lib', no), E \= init(_), catch(( cpp_type(T0, T), ccl_type_of(E, ET), ir_const_conv_word(E, ET, T, W) ), _, fail), !, cpp_at_line(L, cpp_warn(W)).
+cpp_static_conv_warn(_, _, _).
 %% A STATIC DATA MEMBER OF CLASS TYPE INITIALIZED IN ITS CLASS (an inline variable, every unit's) IS DESTROYED AT EXIT, once (0.192):
 %% one the evaluator constructs registers its destructor under its guard (cpp_ginit_add/3), and one it cannot construct is constructed
 %% before main in its class's words and registered, under the guard too -- `static inline Loud l{3};' was declared `extern', defined

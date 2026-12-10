@@ -169,7 +169,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), dr_late_warnings(F), fail))
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), dr_catch(dr_ir(F, AST, IR), E2, (dr_ir_warnings(F), dr_report(F, E2), dr_late_warnings(F), fail))
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -553,7 +553,8 @@ dr_ir(F, AST, IR) :-
     dr_ir_ready, dr_ir_sig(F, AST, Sig),
     (   dr_ir_cached(F, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
     ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
-dr_ir_warned :- nb_current('$ir_warnings', [_|_]).   % a body's end's word is among them by then (ir_warn_order/2)
+dr_ir_warned :- nb_current('$ir_warnings', [_|_]), !.   % a body's end's word is among them by then (ir_warn_order/2)
+dr_ir_warned :- nb_current('$cpp_warns', [_|_]).   % ... and the desugaring's own (1.6.122, cpp_warn/1)
 dr_ir_ready :- ccl_kb_ready, dynamic('$ccl_irmeta'/3).                % cheap; an unset global would throw
 dr_ir_pred(F, P) :- atom_concat('$ccl_ir:', F, P), dynamic(P/2).
 dr_ir_sig(F, AST, Sig) :-
@@ -1404,6 +1405,8 @@ dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F
     write(F), write(':'), write(L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
+dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
+    write(F), write(':'), write(L), write(': note: insert an explicit cast to silence this issue'), nl.
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
 dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B)), where(_, line(L))) :- !, dr_int_conv_site(Site, A, B, Ps), ( K == function -> W = 'incompatible function pointer types ', Fl = ' [-Wincompatible-function-pointer-types]' ; W = 'incompatible pointer types ', Fl = ' [-Wincompatible-pointer-types]' ), append([W|Ps], [Fl], Ps1), dr_error(F, L, Ps1).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4), with clang's flag of an error that a warning's group makes (1.6.104)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
@@ -1783,9 +1786,12 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     (   nb_current('$ck_return_warns', [_|_]) -> nb_getval('$ck_return_warns', Rs), nb_setval('$ck_return_warns', []), findall(W, member(_-W, Rs), RWs0), reverse(RWs0, RWs),   % a body's end that no lowering of its function said (1.6.105): after the rest
         ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(RWs, RWs1), append(RWs1, Ws0, Ws2), nb_setval('$ir_warnings', Ws2)
     ;   true ),
-    ( catch(dr_generic_warns(F, GWs), _, fail) -> true ; GWs = [] ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),   % _Generic's qualified associations (1.6.115), by line
+    ( catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),
+    ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
+    dr_token_warns(GWs0, TWs, GWs),
+    ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),   % _Generic's qualified associations (1.6.115), by line
     dr_pp_pending(F, PWs),
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )
     ;   true ).
 %% _GENERIC'S ASSOCIATION OF A QUALIFIED TYPE (1.6.115; clang's -Wunreachable-code-generic-assoc, C17 6.5.1.1/2 after 6.3.2.1/2): an
 %% association whose type is qualified at its top -- `const int', `volatile int', `int *const' -- is never chosen, the controlling
@@ -1849,9 +1855,36 @@ dr_open_through([tok(str, _, _), tok(kw, extern, _)]) :- !.
 dr_span_close([tok(p, '{', _)|Ts], D, Lc, A) :- !, D1 is D + 1, dr_span_close(Ts, D1, Lc, A).
 dr_span_close([tok(p, '}', L1)|Ts], D, Lc, A) :- !, ( D =:= 1 -> Lc = L1, A = Ts ; D1 is D - 1, dr_span_close(Ts, D1, Lc, A) ).
 dr_span_close([_|Ts], D, Lc, A) :- dr_span_close(Ts, D, Lc, A).
+%% A DOUBLE LITERAL WHOSE NONZERO TEXT ROUNDS TO ZERO (1.6.122; clang's -Wliteral-range, Sema's ActOnNumericConstant: `magnitude of
+%% floating-point constant too small for type 'double'; minimum is 4.9406564584124654E-324'): the reader holds such a literal as
+%% 0.0, which `0.0' is too, so the file's text is read -- a line with a double token of value zero, and on it a decimal floating
+%% spelling with no suffix, a nonzero digit in its mantissa and the value zero: `1e-400', `2e-324'; `4e-324', which rounds to the
+%% least denormal, and `0.0e-999' say nothing. A float's and a long double's are the lowering's (ir_lit_mag_float/1). Among the
+%% other words by its line (dr_token_warns/3)
+dr_tiny_warns(F, Ws) :- dr_tok_file(F, Ts), findall(L, ( member(tok(float, X, L), Ts), number(X), X =:= 0.0, integer(L) ), Ls0), Ls0 \== [], msort(Ls0, Ls1), dr_runs(Ls1, Runs),
+    read_file_to_codes(F, Cs), findall(w(lit_mag(small, double), none, L), ( member(L-ZT, Runs), dr_line_codes(Cs, L, LC), dr_tiny_count(LC, 0' , NS), K is min(ZT, NS), between(1, K, _) ), Ws).
+dr_runs([], []).
+dr_runs([L|Ls], [L-N|Rs]) :- dr_run_of(Ls, L, 1, N, Rest), dr_runs(Rest, Rs).
+dr_run_of([L|Ls], L, N0, N, Rest) :- !, N1 is N0 + 1, dr_run_of(Ls, L, N1, N, Rest).
+dr_run_of(Rest, _, N, N, Rest).
+dr_line_codes(Cs, L, LC) :- dr_from_line(Cs, L, R), ( append(LC, [10|_], R) -> true ; LC = R ), !.
+dr_tiny_count([], _, 0).
+dr_tiny_count([C|Cs], Prev, N) :- \+ dr_idc(Prev), Prev =\= 0'., dr_float_spell([C|Cs], Is, Fs, Es, Rest), !, dr_tiny_count(Rest, 0'0, N1), ( dr_tiny_text(Is, Fs, Es, Rest) -> N is N1 + 1 ; N = N1 ).
+dr_tiny_count([C|Cs], _, N) :- dr_tiny_count(Cs, C, N).
+%% a decimal floating spelling: digits, a fraction or an exponent
+dr_float_spell(Cs, Is, Fs, Es, Rest) :- dr_digits(Cs, Is, R1), ( R1 = [0'.|R2] -> dr_digits(R2, Fs, R3), Dot = yes ; Fs = [], R3 = R1, Dot = no ),
+    ( R3 = [E|R4], ( E =:= 0'e ; E =:= 0'E ), ( R4 = [S|R5], ( S =:= 0'+ ; S =:= 0'- ) -> Sg = [S] ; Sg = [], R5 = R4 ), dr_digits(R5, Xs, Rest), Xs \== [] -> append([0'e|Sg], Xs, Es) ; Es = [], Rest = R3 ),
+    ( Is \== [] ; Fs \== [] ), ( Dot == yes ; Es \== [] ).
+dr_digits([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, dr_digits(Cs, Ds, R).
+dr_digits(R, [], R).
+dr_tiny_text(Is, Fs, Es, Rest) :- \+ ( Rest = [C|_], ( dr_idc(C) ; C =:= 0'. ; C =:= 0'' ) ), append(Is, Fs, Ms), member(D, Ms), D =\= 0'0, !,
+    ( Is == [] -> I1 = [0'0] ; I1 = Is ), ( Fs == [] -> F1 = [0'0] ; F1 = Fs ), append(I1, [0'.|F1], A), append(A, Es, B), catch(number_codes(X, B), _, fail), X =:= 0.0.
+%% the words that the file's tokens give, by their lines
+dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), arg(3, W, L) ), Ps), keysort(Ps, Ss), findall(W, member(_-W, Ss), Ws).
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
@@ -1859,8 +1892,12 @@ dr_ptr_warn_tail(discards, ' discards qualifiers', ' [-Wincompatible-pointer-typ
 dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ir_warnings_([], _, _).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_bf_true(X, Nm), ( P == none -> F = F0 ; F = P ), catch(dr_true_start(F, L, Nm), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % stdbool's `true' for a one-bit field (1.6.121)
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_line(F, L, V, L1), _, fail), !,   % a value on a later line of its statement (1.6.122)
+    nb_setval('$dr_moved', yes), ( catch(dr_ir_warnings_([w(X, P, L1)], F0, Last), E, ( nb_setval('$dr_moved', no), throw(E) )) -> true ; true ), nb_setval('$dr_moved', no), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_mnote(F, L, V, N), _, fail), !,   % a value that a macro writes (1.6.121)
     nb_setval('$dr_mnote', N), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(reorder_init(Prev, Cur), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_reorder_lines(F, L, Prev, Cur, L1, LN), _, fail), !,   % C++'s designators' lines (1.6.122)
+    dr_ir_warning(F, Last, reorder_at(Prev, Cur, LN), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(str_plus(S), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a string plus an integer that a macro writes (1.6.115)
     ( catch(dr_str_plus_note(F, L, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),
     dr_ir_warning(F, Last, str_plus(S), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
@@ -1999,6 +2036,55 @@ dr_skip_blank(Cs, Cs).
 dr_word_line(Cs, PC, Prev, N, N) :- \+ dr_idc(Prev), append(PC, Rest, Cs), ( Rest = [C|_] -> \+ dr_idc(C) ; true ), !.
 dr_word_line([C|Cs], PC, _, N0, N) :- ( C =:= 10 -> N1 is N0 + 1 ; N1 = N0 ), dr_word_line(Cs, PC, C, N1, N).
 dr_idc(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !.
+%% C++'S DESIGNATORS OUT OF ORDER, THEIR LINES (1.6.122; clang says the word at the later designator's value and the note at the
+%% earlier one's): the K-th `.Prev = V1, .Cur = V2' of the statement that begins at the word's line, in the file's tokens
+dr_reorder_lines(F, L, Prev, Cur, L1, LN) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_stmt_toks(Run, 0, St),
+    findall(LN0-L10, ( append(_, [tok(p, '.', _), tok(id, Prev, _), tok(p, '=', _)|VR], St), VR = [tok(_, _, LN0)|_],
+                       dr_skip_value(VR, 0, [tok(p, '.', _), tok(id, Cur, _), tok(p, '=', _), tok(_, _, L10)|_]) ), Ps), Ps \== [],
+    dr_vl_next(F, L, ro(Prev, Cur), K), ( nth1(K, Ps, LN-L1) -> true ; last(Ps, LN-L1) ), integer(L1), integer(LN).
+dr_skip_value([tok(p, ',', _)|R], 0, R) :- !.
+dr_skip_value([T|Ts], D, R) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_skip_value(Ts, D1, R).
+%% A CONVERSION'S WORD AT ITS VALUE'S LINE (1.6.122; clang's caret of -Wconstant-conversion, -Wliteral-conversion and an
+%% initializer's bit-field word is the value's own): where the statement that begins at the word's line runs over several lines,
+%% the word is said at the line of the value's token -- the K-th literal of the value in the statement for the K-th word of that
+%% value there, a negative one's by its digits, or an object-like macro of that value --, `signed char x =\n 500;', `x =\n 700;',
+%% `struct P p = {\n 1.5, 2 };' and C++'s `f(300,\n 2,\n 400);'. They were said at the statement's first line. C's arguments keep
+%% their own finder (dr_arg_line_v/6)
+dr_value_line(F, L, V, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_line_stmts(Run, L, Sts), dr_value_pick(Sts, V, All),
+    dr_value_occs(All, 0, V, Os), Os \== [], length(Os, N),   % each token of the value in the statement, with its depth
+    dr_vl_next(F, L, V, K), K =< N, ( Os = [o(_, D0)|_], D0 > 0 -> J is N + 1 - K ; J = K ), nth1(J, Os, o(L1, _)), integer(L1), L1 > L.   % a group's words from the right, as the lowering says an argument list's and a braced list's; a declaration's in their order
+dr_value_occs([], _, _, []).
+dr_value_occs([T|Ts], D, V, Os) :- dr_tok_depth(T, D, D1), ( dr_value_tok(T, V), arg(3, T, LT), integer(LT) -> Os = [o(LT, D)|Os1] ; Os = Os1 ), dr_value_occs(Ts, D1, V, Os1).
+%% ... THE STATEMENT THAT BEGINS AT THE LINE: its tokens to the `;' at its own depth, to a block's brace or to the end of the block
+%% that holds it; an initializer's brace is the statement's own (after `=', `,', an opening bracket, `return' or a declarator's
+%% name, C++'s `P p{'). A statement that ends on its first line holds no later line, and the next statement's values are none of it
+dr_value_stmt([], _, _, _, [], []).
+dr_value_stmt([T|Ts], D, P1, P2, St, Rest) :-
+    (   D =:= 0, T = tok(p, X, _), ( X == ';' ; X == '}' ; X == '{', \+ dr_init_brace(P1, P2) ) -> St = [], Rest = Ts
+    ;   St = [T|St1], dr_tok_depth(T, D, D1), dr_value_stmt(Ts, D1, T, P1, St1, Rest) ).
+%% ... the statements that begin on the line, in their order -- `if (a) { signed char b =' over `700; }' holds two --, and the
+%% words' one: the first of them that holds a token of the value
+dr_line_stmts(Run, L, [St|Sts]) :- dr_value_head(Run, Run1), dr_value_stmt(Run1, 0, none, none, St, Rest), ( Rest = [tok(_, _, L2)|_], L2 == L -> dr_line_stmts(Rest, L, Sts) ; Sts = [] ).
+dr_value_pick(Sts, V, St) :- member(St, Sts), dr_value_occs(St, 0, V, [_|_]), !.
+dr_init_brace(tok(p, X, _), _) :- memberchk(X, ['=', ',', '(', '{', '[']), !.
+dr_init_brace(tok(kw, return, _), _) :- !.
+dr_init_brace(tok(id, _, _), P2) :- \+ ( P2 = tok(kw, K, _), memberchk(K, [struct, class, union, enum, namespace]) ).
+%% ... a declaration that defines its type first, `struct C2 { ... } c2 = {' over its items' lines: the type's body is none of the
+%% statement's values, and the statement goes on after it
+dr_value_head(Ts, Rest) :- dr_value_quals(Ts, [tok(kw, K, _)|Ts1]), memberchk(K, [struct, class, union, enum]), dr_type_body(Ts1, Body), !, dr_skip_braces(Body, 1, Rest).
+dr_value_head(Ts, Ts).
+dr_value_quals([tok(kw, K, _)|Ts], R) :- memberchk(K, [static, const, typedef, extern, volatile, register, constexpr, inline]), !, dr_value_quals(Ts, R).
+dr_value_quals(Ts, Ts).
+dr_type_body([tok(p, '{', _)|Ts], Ts) :- !.
+dr_type_body([tok(p, X, _)|_], _) :- memberchk(X, [';', '=', '(', ')', ',']), !, fail.
+dr_type_body([_|Ts], B) :- dr_type_body(Ts, B).
+dr_skip_braces(Ts, 0, Ts) :- !.
+dr_skip_braces([T|Ts], D, R) :- dr_tok_depth(T, D, D1), dr_skip_braces(Ts, D1, R).
+dr_value_tok(tok(K, X, _), V) :- memberchk(K, [int, float]), number(X), dr_value_num(V, V0), ( X =:= V0 -> true ; V0 < 0, X =:= -V0 ), !.
+dr_value_tok(tok(id, M, _), V) :- catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_value(M, V), _, fail).
+dr_value_num(V, V0) :- ( number(V) -> V0 = V ; atom(V), catch(atom_number(V, V0), _, fail), number(V0) ).
+dr_vl_next(F, L, V, K) :- ( nb_current('$dr_pc_seen', S0) -> true ; S0 = [] ), Key = vl(F, L, V),
+    ( select(Key-K0, S0, S1) -> K is K0 + 1 ; K = 1, S1 = S0 ), nb_setval('$dr_pc_seen', [Key-K|S1]).
 %% A CONVERSION'S VALUE THAT A MACRO OF THE FILE WRITES (1.6.121; clang's caret of -Wconstant-conversion, -Wliteral-conversion and
 %% an initializer's bit-field word is the value's, and DiagnosticRenderer notes each macro of its expansion): `char d = BIG;',
 %% `return BIG;', `f(BIG);', `a = (BIG);' and `{ BIG }' over `#define BIG 300' say `note: expanded from macro 'BIG'' at the
@@ -2115,6 +2201,8 @@ dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
+dr_warn_note(reorder_at(Prev, _, LN), F, _) :- !, dr_note_line(F, LN, ['previous initialization for field \'', Prev, '\' is here']).
+dr_warn_note(reorder_init(Prev, _), F, L) :- !, dr_note_line(F, L, ['previous initialization for field \'', Prev, '\' is here']).   % 1.6.122
 dr_warn_note(init_over_at(_, no, LN, NN), F, _) :- !, dr_note_line(F, LN, ['previous initialization is here']), nb_setval('$dr_mnote', NN), dr_mnote_say.   % 1.6.115, ir_io_check/4
 dr_warn_note(init_over_at(_, yes, LN, NN), F, _) :- !, dr_note_line(F, LN, ['previous initialization with side effects is here (side effects will not occur at run time)']), nb_setval('$dr_mnote', NN), dr_mnote_say.
 dr_warn_note(checked(W), F, L) :- !, dr_warn_note(W, F, L).
@@ -2217,13 +2305,16 @@ dr_word_char(C) :- ( code_type(C, alnum) ; C =:= 0'_ ), !.
 %% operator, the one at that depth that binds least, the last of them (dr_side_top/3); and a bitwise operator whose other operand's
 %% top is a bitwise operator is no warning, `none', as clang's DiagnoseBitwisePrecedence has it: `a & b & r == 1' is none, and
 %% `(a & b) & r == 1' is one
-dr_prec_match(Ts, L, Op, C, S, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_stmt_run(Run0, 0, Run),
+dr_prec_match(Ts, L, Op, C, S, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_line_stmt(Run0, L, Run),
     dr_tok_depths(Run, 0, none, Ds), append(Lf, [d(tok(p, Op, LO), D, yes)|Rt], Ds), dr_op_prec(Op, P), reverse(Lf, RLf),
     dr_side(RLf, D, P, left, SL0), reverse(SL0, SL), dr_side(Rt, D, P, right, SR), ( S == left -> Own = SL, Other = SR ; Own = SR, Other = SL ),
     dr_side_top(Own, D, tok(p, C, LC)),
     (   memberchk(Op, ['&', '|', '^']), dr_side_top(Other, D, tok(p, X, _)), memberchk(X, ['&', '|', '^']) -> R = none
     ;   memberchk(Op, ['<<', '>>']) -> R = at(LC)   % a shift's words at its additive operator, a bitwise one's at itself
     ;   R = at(LO) ).
+%% ... EACH STATEMENT THAT BEGINS ON THE LINE, in its order (1.6.122): `c = (a & b) == 1; c = a & b == 1;' said no word, the second
+%% statement's operator never asked, the first's in its parentheses
+dr_line_stmt(Run0, L, Run) :- dr_stmt_run(Run0, 0, R1), ( Run = R1 ; append(R1, [_|Rest], Run0), Rest = [tok(_, _, L2)|_], L2 == L, dr_line_stmt(Rest, L, Run) ).
 dr_stmt_run([], _, []).
 dr_stmt_run([T|Ts], D, Rs) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> Rs = [] ; Rs = [T|Rs1], dr_tok_depth(T, D, D1), dr_stmt_run(Ts, D1, Rs1) ).
 %% ... each token at its depth, a group's parentheses at the depth that holds the group, and whether an operand ends before it
@@ -2304,6 +2395,9 @@ dr_warn_words(ppw(M, Fl), M, Fl) :- !.
 dr_warn_words(tent_array, 'tentative array definition assumed to have one element', ' [-Wtentative-definition-array]') :- !.   % C's array of no bound that nothing completes (1.6.120, ir_tent_one/5)   % a preprocessor's warning said among the lowering's (1.6.120, dr_pp_merge/4)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
+dr_warn_words(braced_scalar, 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % 1.6.122 (ir_gbraced/3, cpp_warn/1)
+dr_warn_words(braced_scalar(_, _), 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % an argument's and a return's, each by its place (cpp_warn/1)
+dr_warn_words(many_braces, 'too many braces around scalar initializer', ' [-Wmany-braces-around-scalar-init]') :- !.
 dr_warn_words(ptr_int_cmp(equality, A, B), M, ' [-Wpointer-integer-compare]') :- !, atomic_list_concat(['comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).   % C's pointer and integer compared (1.6.105, ir_cmp_warn/5)
 dr_warn_words(ptr_int_cmp(ordered, A, B), M, '') :- !, atomic_list_concat(['ordered comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).
 dr_warn_words(const_conv(A, B, V, V1, _), M, ' [-Wconstant-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes value from ', V, ' to ', V1], M).   % C's integer constant that its target does not hold (1.6.105, ir_const_conv_warn/3)
@@ -2341,6 +2435,8 @@ dr_warn_words(sizeof_arr(PS, AS, _), M, ' [-Wsizeof-array-argument]') :- !, atom
 dr_warn_words(lit_mag(M, Ty), W, ' [-Wliteral-range]') :- !, dr_lit_mag_type(Ty, TS, Max, Min), ( M == large -> atomic_list_concat(['magnitude of floating-point constant too large for type \'', TS, '\'; maximum is ', Max], W) ; atomic_list_concat(['magnitude of floating-point constant too small for type \'', TS, '\'; minimum is ', Min], W) ).   % 1.6.107
 dr_warn_words(cond_ptr_int(A, B), W, ' [-Wconditional-type-mismatch]') :- !, atomic_list_concat(['pointer/integer type mismatch in conditional expression (''', A, ''' and ''', B, ''')'], W).   % 1.6.114, ir_cond_mismatch_warn/4
 dr_warn_words(cond_ptr_mismatch(A, B), W, ' [-Wpointer-type-mismatch]') :- !, atomic_list_concat(['pointer type mismatch (''', A, ''' and ''', B, ''')'], W).
+dr_warn_words(reorder_at(Prev, Cur, _), M, Fl) :- !, dr_warn_words(reorder_init(Prev, Cur), M, Fl).
+dr_warn_words(reorder_init(Prev, Cur), M, ' [-Wreorder-init-list]') :- !, atomic_list_concat(['ISO C++ requires field designators to be specified in declaration order; field \'', Prev, '\' will be initialized after field \'', Cur, '\''], M).   % 1.6.122, ir_reorder_warn/4
 dr_warn_words(init_over_at(overrides, _, _, _), 'initializer overrides prior initialization of this subobject', ' [-Winitializer-overrides]') :- !.   % 1.6.115, ir_io_check/4
 dr_warn_words(init_over_at(partially, _, _, _), 'initializer partially overrides prior initialization of this subobject', ' [-Winitializer-overrides]') :- !.
 dr_warn_words(str_plus(S), W, ' [-Wstring-plus-int]') :- !, atomic_list_concat(['adding \'', S, '\' to a string does not append to the string'], W).   % 1.6.107, ir_str_plus_warn/2

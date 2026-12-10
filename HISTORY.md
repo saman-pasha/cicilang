@@ -438,6 +438,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.119 | the chain over 1.6.117 made GREEN: a C++ fixture's build warnings out of its compared output, `-Wno-NAME` and `-WNAME` by clang's warning groups, a list's bit-fields in the items' order, a group and a head's clauses among a line's comparison statements, a variadic macro's literal, `_Bool` as clang spells it, a C++ comma as an lvalue, 1.6.117's cut of a held place, a global array's alignment; cocolog 3.82.1 | the chain GREEN over cocolog 3.82.1; ten driver checks against clang 23, 15 broken copies caught (reader 263, lowering 281) |
 | 1.6.120 | the -W flags as clang reads them -- `-Werror` and its forms, a flag that names no group with clang's nearest name --, a preprocessor's warning in its place, a second C++ build's warnings, a long double literal's words and range, C's arrays of no bound, a new-expression's line | the chain GREEN; ten driver checks against clang 23, 31 broken copies (reader 263, lowering 282) |
 | 1.6.121 | C++'s literal for a class's enumeration refused at each place, the enumeration named as the place writes it; a constant past 2^60 for a bit-field; stdbool's true for a one-bit field quiet in C; a macro's note of a conversion's value; an assignment's conversion warnings in clang's order | the chain GREEN; six driver checks against clang 23, 47 broken copies (reader 263, lowering 283) |
+| 1.6.122 | a conversion's warning at its value's line, the narrowing's note and line, a double literal that rounds to zero, C++'s designators out of order, an enumerator's enumeration, a warned file's read not kept, C's undeclared type name in a cast, an array member's braced items, a file's constexpr object's and a static member's constant, a later statement's precedence, braces around a scalar | the chain GREEN; thirteen driver checks against clang 23, 52 broken copies (reader 263, lowering 284) |
 
 ## M5 — the C++ mode
 
@@ -33633,3 +33634,106 @@ GREEN, 174 ok and 0 failed (5 s); the compile gate GREEN, 559 ok and 0 failed (5
 cross gate GREEN, 343 ok and 0 failed (337 s); the libcxx gate GREEN, 24 ok and 0 failed (211 s); the cpp gate GREEN,
 2141 ok and 0 failed (1524 s); the ccllib gate GREEN, 625 ok and 0 failed (1275 s). No CI job ran (the owner's rule of
 0.271).
+
+## 1.6.122 — a warning at its value's line, the narrowing's note, a double that rounds to zero, C++'s designators out of order, an enumerator's enumeration, a warned file's second build, braces around a scalar, and more of the warnings' record
+
+**1.6.122: at the user's word "Next", the record of clang's warnings in Not done and the forms that the probes found
+beside it, each against clang 23 (`.ci-bin`): twenty forms. cocolog's master has no commit after 3.82.1 (b323c42), and
+its pin stays.**
+
+1. A CONVERSION'S WORD AT ITS VALUE'S LINE: a constant's or a literal's conversion whose value stands on a later line of
+   its statement was said at the statement's first line. The driver takes the statement's tokens of the value in their
+   order, each with its depth (`dr_value_line/4`, `dr_value_stmt/6`, `dr_value_occs/4`), a negative value by its digits
+   and an object-like macro of the value by its name; the K-th word of a value is the K-th token, or the K-th from the
+   right in an argument list or a braced list, whose words the lowering says from the right, as clang does. In C and,
+   for arguments too, in C++: `signed char x =` over `500;`, `f(300,` over `2,` over `400);`, a list's item on its own
+   line.
+2. AN ITEM'S LINE IS ITS STATEMENT'S (a fault the probes found): the reader noted a C++ item on a later line by its
+   value alone, `'$ccl_item_line'(V, L)`, so an equal value of another statement took the line -- `char c{300};` after a
+   list that held a 300 on its second line was said at the list's line. The fact holds the statement's line now, and the
+   desugaring asks the fact of the statement that it walks (`cpp_item_at/2`).
+3. THE NARROWING'S NOTE AND LINE: each narrowing error says clang++'s note `insert an explicit cast to silence this
+   issue`, and stands at its value's line: an aggregate's item, a braced scalar's, a global's, a scalar parameter's
+   braced argument, a scalar's braced result and a functional cast's.
+4. A DOUBLE LITERAL THAT ROUNDS TO ZERO: the reader holds `1e-400` as 0.0, and no word was said. The driver reads the
+   line's text: a line with such a token and as many decimal spellings of no suffix, a nonzero digit and the value zero
+   says `magnitude of floating-point constant too small for type 'double'; minimum is 4.9406564584124654E-324`
+   (`dr_tiny_warns/2`); `4e-324` and `0.0` say none.
+5. C++'S DESIGNATORS OUT OF ORDER: `{.b = 1, .a = 2}` said nothing, where clang++ says `ISO C++ requires field
+   designators to be specified in declaration order ... [-Wreorder-init-list]` with its note. A local's list says it
+   where its items are stored (`ir_reorder_warn/4`), a global's before it is made positional (`ir_reorder_list/2`), and
+   a class's with default member initializers by the desugaring (`cpp_reorder_check/2`), which has a channel of warnings
+   of its own now (`cpp_warn/1`, `'$cpp_warns'`); the word stands at the later designator's value's line and the note at
+   the earlier one's.
+6. AN ENUMERATOR'S ENUMERATION: `char a = S::Big;` said `from 'int'`, where clang++ names the enumeration by its scope,
+   `'S::E'`, `'N::H'`, `'G'`, in a conversion's and a bit-field's words (`ir_enum_conv_source/4`); a class's enumerator
+   named bare in the class, its base's or its enclosing class's, keeps its enumeration's type in the program's code
+   (`cpp_typed_const/4`), where the desugaring folded it to an int.
+7. A WARNED FILE'S SECOND BUILD (a fault the probes found): a read that the store serves runs no preprocessor, and a
+   warning's words read the file's macros; the second build of a C file said `'_Bool'` for `'bool'` and no `expanded
+   from macro` note. A read whose build said a warning is not kept (`ccl_kb_unkeep/1`), as one whose run said a
+   `#warning` is none; its headers are served still.
+8. C'S UNDECLARED TYPE NAME IN A CAST AND A COMPOUND LITERAL: `(foo)1` and `(foo){1}` were `not lowered yet:
+   typedef(foo)`; they are clang's `use of undeclared identifier 'foo'`, and `(bool)1` after `#undef bool` with them.
+9. AN AGGREGATE'S ARRAY MEMBER'S ITEMS: a C++ list over a struct with an array member was not asked, since an elided
+   brace moves the items' places; where each item at an array's or a record's member is a list of its own
+   (`cpp_agg_all_braced/2`), each item is asked -- `S s = {{1, 2}};` over an array of a class's enumeration and `{{300,
+   1}, 2}` over `char a[2]` built. A nested list takes the written items of its place (`cpp_raw_sub/3`), so that a
+   literal beside an enumerator is told there too, `{{S::A, 1}, 3}`, and the words name the type as the member's
+   declaration writes it. A list that elides a brace is left as it was.
+10. A FILE'S CONSTEXPR OBJECT AND A STATIC MEMBER'S CONSTANT: `constexpr unsigned char u = 300;` at file scope said a
+   const object's word, where clang says none in a constant-evaluated context but the word of a value as wide as its
+   signed target (`ir_ginit_conv_cx/2`); and a class's static data member's constant that its type does not hold,
+   `static constexpr unsigned char m = 303;`, said none, the desugaring folding it (`cpp_static_conv_warn/3`).
+11. A PRECEDENCE WARNING IN A LINE'S LATER STATEMENT: `c = (a & b) == 1; c = a & b == 1;` said no word, the file's
+   tokens asked for the line's first statement alone (`dr_line_stmt/3`).
+12. BRACES AROUND A SCALAR: clang's `-Wbraced-scalar-init` and `-Wmany-braces-around-scalar-init` were not said. A
+   scalar sub-object's item in braces of its own, a designated one's and a pointer's, a scalar parameter's braced
+   argument and a scalar's braced result say the first; a second pair of braces around a scalar's value the second, for
+   each pair past the first (`ir_gbraced/3`, `ir_init_sub/4`, `cpp_braced_warn/2`). A scalar object's one pair, a
+   record's own braces and a template's instance say none.
+
+WHAT IS LEFT, in the records of Not done: a value that an expression makes stays at the statement's line; a
+mem-initializer's braced value on a later line; a new-expression's braces, read as its parentheses; the braces' words at
+the brace's line and in a template whose type is not dependent; the designators' words in a template's instances with
+their notes; a default member initializer's words at each use of an implicit constructor; a call that the desugaring
+folds; a tiny literal that a macro writes; an unnamed enumeration's place and column; C's `_Bool` by the `bool` macro's
+state at the warning; a header's macro's notes.
+
+THE CHECKS. Thirteen checks of the driver gate, each against clang 23, over fifty-two files: the value's line in C and
+C++, five files built and run; eleven narrowings, each its first error and note; a global array's item; the tiny
+literals; the designators' order, built and run; the enumerators' words, built and run; three builds of a warned file
+over one store; C's undeclared type names; eleven lists over array members, each its first error, and two files of them
+built and run; the constexpr objects and the static members; the precedence warnings; the braces in C and C++, built and
+run.
+
+THE BROKEN COPIES. 52 copies of the step's tree, each one rule broken alone, and the checks caught each. Their first
+run, 49 copies over the tree before its last edits, left five uncaught, and each showed a fault of the checks or of a
+rule: the count of a line's own values was no rule that a check could fail, since C's arguments have a finder of their
+own -- the words of one value are now paired with its tokens by their order, an argument list's and a braced list's from
+the right, and `f(300,` over `2,` over `300);` in C++ and `signed char a = 300, b =` over `300;` fail the two copies of
+that rule; a copy of a rule of 1.6.100 that this step did not change was replaced by the array's item's line of this
+step; the driver's rule that made the desugaring's words unique was failed by no check and by no program that agrees
+with clang++, and it was taken out; a list that elides a brace was asked by its places with no fault to see until the
+check held a pointer member and an enumeration after an array, `{'e', 'f', &gv}` and `{1, 2, S::B}`; and a record's own
+braces were warned of by no copy until the check held a record of one member, `{{3}, {4}}` over `struct H { struct One
+o; int k[2]; }`. The statement search that the chain's first run asked for has five copies of its own, and two of them
+were caught only after the check held two statements of one value on two lines and a type's body that holds the value,
+`struct C4 { signed char m; char pad[950]; } c4 = {` over `950 };`.
+
+THE VERSIONS. The module 1.6.122. The reader 263 still (the item's line is a fact beside the read, which no cache
+holds); the lowering 284. cocolog 3.82.1 (b323c42). The desugaring's words were first made unique by the driver; no
+check needed it, and the rule was taken out before the chain.
+
+THE CHAIN. The chain's first run failed eight earlier checks of the driver gate (540 ok, 8 failed): the search for a
+value's line read on from the end of the word's line to the next `;`, so that a statement that ended on its first line
+took the values of the statement after it, and a one-bit field's, a macro's and a list's words of 1.6.105 to 1.6.121
+stood at a later statement's line. The search is the statement's own tokens now (dr_value_stmt/6), a check file holds
+two such statements on two lines, and the chain was run again from its start. The chain ran over wt101, the step's tree
+with its edits, after its two modules were built over cocolog 3.82.1, one gate at a time with a fresh HOME and nothing
+beside it: the toolchain gate GREEN, 17 ok and 0 failed (1 s); the flow gate GREEN, 61 ok and 0 failed (499 s); the
+reader gate GREEN, 174 ok and 0 failed (3 s); the compile gate GREEN, 559 ok and 0 failed (38 s); the driver gate GREEN,
+548 ok and 0 failed (723 s); the objects gate GREEN, 29 ok and 0 failed (4 s); the proof gate GREEN, 0 ok and 0 failed
+(0 s); the cross gate GREEN, 343 ok and 0 failed (309 s); the libcxx gate GREEN, 24 ok and 0 failed (199 s); the cpp
+gate GREEN, 2141 ok and 0 failed (1474 s); the ccllib gate GREEN, 625 ok and 0 failed (1273 s). No CI job ran (the
+owner's rule of 0.271).

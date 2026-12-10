@@ -298,7 +298,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C0), cpp_has_ctors(C0), cpp_il_braced(C0, Items, ET0), !,   % `return {"a", "b"}' of a vector<string>: the initializer_list constructor FIRST ([over.match.list]; 0.117), the list one argument
     cpp_init_list(Ctx, ET0, Items, IL0), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
-    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> cpp_narrow_check(Ret, V1) ; true ),   % a scalar's braced result (1.6.75)
+    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), L, Inits),
@@ -1339,15 +1339,30 @@ cpp_plain_init(I, _, I).
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
-    forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( member(item(D, V), Items), once(cpp_init_conv(ET, V, V1)) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2)
+    forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
-    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), \+ ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) ), !,
-    ( member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
+    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, cpp_agg_all_braced(MTs, Items) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
+    ( Arr == no, member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
     cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
-    cpp_init_convs_(MTs, ItemsE, Items1).
+    cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
 cpp_init_convs(_, I, I).
-cpp_init_convs_([MT|MTs], [item(D, V)|Is], [item(D, V1)|Is1]) :- !, cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V), once(cpp_init_conv(MT, V, V1)), cpp_init_convs_(MTs, Is, Is1).
-cpp_init_convs_(_, Is, Is).
+cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_item_at(V, ( cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122)
+    ( V = init(_), catch(ccl_resolve_type(MT, arr(_, _)), _, fail) -> once(cpp_agg_written_call(T, K, cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1)))) ; once(cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1))) ),
+    K1 is K + 1, cpp_init_convs_(MTs, Is, T, K1, Rs, Is1).
+cpp_init_convs_(_, Is, _, _, _, Is).
+%% ... A NESTED LIST HAS ITS OWN WRITTEN ITEMS (1.6.122): the written list of the level above holds the nested one at its place, and
+%% the nested level takes it (cpp_take_raw/2), so that a literal in an array member's list is told from a class's enumerator there
+%% too -- `S s = {{S::A, 1}, 3};' over `E arr[2]' built, the 1 a B, where clang++ says `cannot initialize an array element of type
+%% 'E' with an rvalue of type 'int'', the type as the member's declaration writes it (cpp_agg_written_call/3)
+cpp_raw_sub(K, Rs, G) :- ( Rs \== none, nth0(K, Rs, item(_, R)), compound(R), R = init(RIs) -> nb_setval('$cpp_raw_items', RIs) ; nb_setval('$cpp_raw_items', none) ),
+    ( catch(G, X, ( nb_setval('$cpp_raw_items', none), throw(X) )) -> nb_setval('$cpp_raw_items', none) ; nb_setval('$cpp_raw_items', none), fail ).
+%% ... A STRUCT WITH AN ARRAY MEMBER IS ASKED WHERE NO BRACE IS ELIDED (1.6.122; [dcl.init.aggr]/15): each item at an array's or a
+%% record's member is a list of its own, so that the items stand at their members' places -- `S s = {{1, 2}};' over `E arr[2]' of
+%% a class's enumeration built, clang++'s `cannot initialize an array element of type 'E' with an rvalue of type 'int'', and
+%% `{{300, 1}, 2}' over `char a[2]' narrowed with no word. A list that elides a brace is left as it is, as it was
+cpp_agg_all_braced([], _) :- !.
+cpp_agg_all_braced(_, []) :- !.
+cpp_agg_all_braced([MT|MTs], [item(_, V)|Is]) :- ( catch(ccl_resolve_type(MT, RT), _, fail), ( RT = arr(_, _) ; RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ) -> V = init(_) ; true ), cpp_agg_all_braced(MTs, Is).
 %% ... AN ITEM THAT IS A LITERAL FOR A CLASS'S ENUMERATION IS NO ENUMERATOR (1.6.121; [dcl.init.aggr]/4.2, [conv.integral]): the
 %% desugared items hold a class's enumerators as their values (cpp_enum_kept/3), and the written list's items, of the same count,
 %% tell `{Up, 1}' from `{Up, Down}' (cpp_enum_raw_call/2): `Dir a[2] = {Up, 1};' in a member was taken, the 1 a Down. The local's
@@ -1378,7 +1393,7 @@ cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_ty
 %% hold -- an integer out of its range, one that a floating type does not hold exactly, a floating value out of a narrower
 %% floating type's range --; and `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list'
 %% otherwise. A floating constant is one of literals and operators alone. The program's C++ alone (cpp_cxx_strict/0)
-cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, _)]), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, X) ; true ).
+cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, V)]), cpp_braced_scalar_type(T) -> cpp_item_at(V, cpp_narrow_check(T, X)) ; true ).   % at the value's own line (1.6.122): `int x{' over `2.5};' on the next line said the statement's
 cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_check(T, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
 cpp_narrow_item(T, V) :- ( V \= init(_), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, V) ; true ).
 cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_narrow_words(T, X, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
@@ -1522,12 +1537,25 @@ cpp_agg_member_fault(MT, W) :- nb_getval('$cpp_in_lib', no), cpp_default_ctor_fa
 %% place, an item without a designator at the next one, a member the list skips the hole `'$no_item'', trailing holes
 %% dropped. A list without designators is as written. Why: the values were taken in order with their designators
 %% dropped, so `F l{.b_ = true}' set the FIRST member (`aggconst.cpp').
-cpp_agg_values(Data, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, cpp_agg_slots(Items, Data, 0, [], Slots), !,
+cpp_agg_values(Data, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
     findall(I, member(I-_, Slots), Is), max_list(Is, Max), cpp_agg_holes(0, Max, Slots, Vs).
 cpp_agg_values(_, Items, Vs) :- findall(V, member(item(_, V), Items), Vs).
 cpp_agg_holes(I, Max, _, []) :- I > Max, !.
 cpp_agg_holes(I, Max, Slots, [V|Vs]) :- ( memberchk(I-V0, Slots) -> V = V0 ; V = '$no_item' ), I1 is I + 1, cpp_agg_holes(I1, Max, Slots, Vs).
 cpp_designated(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.
+%% ... DESIGNATORS OUT OF THE DECLARATION'S ORDER, where the desugaring places the items (1.6.122; the lowering's ir_reorder_warn/4
+%% for a plain record's): `D e = { .c = 1, .b = 2 };' over a class with default member initializers. THE DESUGARING'S OWN
+%% WARNINGS (cpp_warn/1): w(What, none, Line) in '$cpp_warns', at the statement's line, the program's code alone; the driver
+%% says each once among the others by its line (dr_ir_warnings/1), a walk that a candidate's check runs again adding none
+cpp_reorder_check(Items, Data) :- findall(M, ( member(member(_, M, _), Data), atom(M), \+ sub_atom(M, 0, 1, _, '$') ), Ms), cpp_reorder_walk(Items, Ms, 0).
+cpp_reorder_walk([], _, _).
+cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
+    ( Ds = [field(F)|_], nth0(I0, Ms, F) -> ( I0 < I - 1, nth1(I, Ms, Prev) -> cpp_warn(reorder_init(Prev, F)) ; true ), I1 is I0 + 1 ; I1 is I + 1 ), cpp_reorder_walk(Is, Ms, I1).
+%% ... BRACES AROUND A SCALAR PARAMETER'S ARGUMENT AND A SCALAR'S RESULT (1.6.122; clang's warn_braces_around_init): `f({7})' over
+%% `int f(char)', a member's and a closure's, and `return {3};' from a scalar function, each at its statement's line; a template's
+%% instance says none, as clang says none of a dependent list ('$cpp_making'). The lowering says a sub-object's (ir_gbraced/3)
+cpp_braced_warn(K, X) :- ( nb_current('$cpp_making', Ms), Ms \== [] -> true ; cpp_warn(braced_scalar(K, X)) ).
+cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), nb_setval('$cpp_warns', [w(W, none, L)|Ws]) ; true ).
 %% A DESIGNATED TEMPORARY OF AN AGGREGATE CLASS, `T{.a = 1}' (0.112): built member by member over its zero bytes
 %% (cpp_aggregate_inits: a hole from its default member initializer or value-initialized, a member that constructs
 %% through its constructors), destroyed with the statement where the class has a destructor, or elided into what it
@@ -1673,7 +1701,7 @@ cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):
 %% `int p = {}' is how libc++'s ranges write a defaulted count or predicate at C++20, and as an argument `init([])'
 %% reached the lowering as an aggregate of nothing -- garbage where C++ has 0
-cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> cpp_narrow_check(PT, X) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75)
+cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), cpp_braced_warn(arg(NPs), X), cpp_item_at(X, cpp_narrow_check(PT, X)) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_param_takes_class(PT, C), !,   % A BRACED ARGUMENT to a class-typed parameter list-initializes a temporary of the class ([over.ics.list]): `m.insert({4, 40})' builds the pair; an initializer_list<T> the compiler alone can build (not done)
     findall(E, member(item(_, E), Items), Es),
     (   '$cpp_inst'(C, inst(initializer_list, [ET])) -> cpp_init_list(ET, Items, A10)

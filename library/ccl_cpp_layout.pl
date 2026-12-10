@@ -141,7 +141,17 @@ cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).
 %% than int, an enumeration excepted (it keeps its value's kind, as the inference types an enumerator).
 cpp_static_value(C, N, E) :- cpp_static_const(C, N, V), cpp_typed_const(C, N, V, E).
 cpp_typed_const(C, N, int(K), E) :- cpp_static_decl_type(C, N, T), !, E = cast(T, int(K)).
+cpp_typed_const(C, N, int(K), E) :- nb_current('$cpp_in_lib', no), cpp_bare_enum_tag(C, N, Tag), !, E = cast(base([], [typedef(Tag)]), int(K)).   % a class's enumerator named bare, of its enumeration (1.6.122)
 cpp_typed_const(_, _, V, V).
+%% ... A CLASS'S ENUMERATOR NAMED BARE IN THE CLASS IS OF ITS ENUMERATION (1.6.122; [dcl.enum]/5), as the scoped name is
+%% (0.127): the enumeration that declares it in the class, a base or an enclosing class, named and unscoped; the program's code
+cpp_bare_enum_tag(C, N, Tag) :- atom(N), cpp_bare_enum_owner(C, N, D), catch(cpp_class(D, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), cpp_member_enum_named(M, T0, Es), memberchk(enumerator(N, _), Es), !,
+    atom(T0), T0 \== anon, cpp_class_typedef(D, T0, base(_, [typedef(Tag)]), _), atom(Tag).
+cpp_member_enum_named(nested(base(_, [enum(T0, Es)])), T0, Es) :- is_list(Es).
+cpp_member_enum_named(member(base(_, S), _, _), T0, Es) :- member(enum(T0, Es), S), is_list(Es), !.
+cpp_bare_enum_owner(C, N, C) :- '$cpp_sinit'(C, N, _), !.
+cpp_bare_enum_owner(C, N, D) :- cpp_base_scope(C, B), cpp_bare_enum_owner(B, N, D), !.
+cpp_bare_enum_owner(C, N, D) :- cpp_enclosing(C, Enc), cpp_bare_enum_owner(Enc, N, D).
 cpp_static_decl_type(C, N, base([], Sp)) :-
     catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T0), ccl_resolve_type(T0, T1), T1 = base(_, Sp0), findall(X, ( member(X, Sp0), X \== static ), Sp), Sp \== [], Sp \== [int], cpp_arith(base([], Sp)) ), _, fail).
 %% A STATIC CONSTANT HOLDS ITS TYPE'S VALUE (0.250): its fold is converted to the static's own type before it is kept, as C++
