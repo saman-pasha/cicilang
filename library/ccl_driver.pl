@@ -1829,14 +1829,62 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% file, so the file is found by its tokens -- the file itself, then each header that it includes ('$dr_inc_chains'), a
 %% library's too: the first that names the name outside every brace within three lines of the attribute's line; where none
 %% does, a block's declaration, the file itself. A header's prototype had its note in the file's name, at the header's line
-dr_deprecated_place(F, Ws0, Ws) :- memberchk(w(deprecated(_, _, _), _, _), Ws0), !, dr_deprecated_place_(Ws0, F, Ws).
+%% ... THE FILE THAT WRITES THE ATTRIBUTE'S WORD AT THAT LINE FIRST (1.6.125): a header's prototype and the file's definition a few
+%% lines apart both named the name near the line, and the file was taken; the word `deprecated' at the attribute's line tells
+%% them apart, and where no file writes it there -- a macro's attribute -- the names alone decide, as before. A member's and
+%% an enumerator's name stand in braces, a tag's may stand far above an attribute after its body
+%% AND THE WORD IS SAID AT THE NAME'S OWN LINE (1.6.125; clang's caret is the name's): where the statement or the declaration
+%% that begins at the word's line runs over several lines, the K-th word of a name there is said at the line of the name's
+%% K-th token in it (dr_dep_span/6: to the `;' that ends it, or to the brace that opens a body after `)', and past either
+%% while the next token stands on the first line) -- `int r = old(1) +' over `old(2);', a record's members, a function's
+%% parameters. A typedef's name is said once for each time it is written: `oldint a, b;' among a record's members is one
+%% word, where the lowering asks each member. A name that no token of the statement writes -- a macro's, a member given a
+%% value by its place -- is said at the statement's line
+dr_deprecated_place(F, Ws0, Ws) :- memberchk(w(deprecated(_, _, _), _, _), Ws0), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws, Ws).
-dr_deprecated_place_([], _, []).
-dr_deprecated_place_([w(deprecated(N, M, DL), P, L)|Ws0], F, [w(deprecated(N, M, DL, NF), P, L)|Ws]) :- !, ( catch(dr_deprecated_file(F, N, DL, NF0), _, fail) -> NF = NF0 ; NF = F ), dr_deprecated_place_(Ws0, F, Ws).
-dr_deprecated_place_([W|Ws0], F, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Ws).
-dr_deprecated_file(F, N, DL, NF) :- ( NF = F, dr_tok_file(F, Ts) ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail) ), dr_top_id(Ts, 0, N, DL), !.
+dr_deprecated_place_([], _, _, []).
+dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, pos(Path)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),   % a member given a value by its place: the item's own line
+    ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
+dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
+    ( catch(dr_deprecated_file(F, NN, DL, K, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
+    findall(x, member(k(FW, L, N), Seen), Xs), length(Xs, K0), Kth is K0 + 1,
+    ( catch(dr_dep_occs(FW, L, N, Occs), _, fail) -> true ; Occs = [] ), length(Occs, NO),
+    (   NO =:= 0 -> ( catch(dr_dep_macro(FW, L, N, Kth, ML, Note), _, fail) -> Out = [w(deprecated(N, M, X, mac(NF, Note)), P, ML)|Out1] ; Out = [w(deprecated(N, M, X, NF), P, L)|Out1] )
+    ;   Kth =< NO -> nth1(Kth, Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1]
+    ;   K == typedef -> Out = Out1
+    ;   last(Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1] ),
+    dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
+dr_deprecated_place_([W|Ws0], F, Seen, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Seen, Ws).
+dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]), ( NF = F, dr_tok_file(F, Ts) ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail) ),
+    ( Word == yes -> once(( member(tok(id, W, DL), Ts), memberchk(W, [deprecated, '__deprecated__']) )), dr_dep_named(K, Ts, N, DL) ; dr_top_id(Ts, 0, N, DL) ), !.
+dr_dep_named(top, Ts, N, DL) :- !, dr_top_id(Ts, 0, N, DL).
+dr_dep_named(tag, Ts, N, DL) :- !, member(tok(id, N, LN), Ts), LN =< DL + 3, !.
+dr_dep_named(_, Ts, N, DL) :- member(tok(id, N, LN), Ts), abs(LN - DL) =< 3, !.
 dr_top_id([tok(id, N, LN)|_], 0, N, DL) :- abs(LN - DL) =< 3, !.
 dr_top_id([T|Ts], D, N, DL) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), dr_top_id(Ts, D1, N, DL).
+dr_dep_occs(F, L, N, Occs) :- dr_dep_stmt(F, L, Span), findall(LT, member(tok(id, N, LT), Span), Occs).
+%% ... AND A MEMBER THAT A LIST GIVES A VALUE BY ITS PLACE has no token of its name: the lowering's path of the item -- its number
+%% in the declaration's list, then in each list inside it -- finds the item among the tokens after the statement's first `= {'
+dr_dep_item_line(F, L, Path, L1) :- dr_dep_stmt(F, L, Span), append(_, [tok(p, '=', _), tok(p, '{', _)|R], Span), !, dr_dep_item(R, Path, L1).
+dr_dep_item(R, [I|Path], L1) :- dr_brace_items(R, 0, [], Items), nth0(I, Items, It0), dr_dep_item_value(It0, It), ( Path == [] -> It = [tok(_, _, L1)|_], integer(L1) ; It = [tok(p, '{', _)|R1], dr_dep_item(R1, Path, L1) ).
+dr_dep_item_value([tok(p, P, _)|Ts], V) :- memberchk(P, ['.', '[']), append(_, [tok(p, '=', _)|V0], Ts), !, V = V0.   % a designator before the value
+dr_dep_item_value(V, V).
+dr_dep_stmt(F, L, Span) :- integer(L), dr_tok_file(F, Ts), append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 >= L, !, ( L0 =:= L -> dr_dep_span(Run, L, 0, no, none, Span) ; Span = [] ).
+%% ... A NAME THAT A MACRO OF THE FILE WRITES (1.6.125): the statement names no token of it, and the K-th object-like macro there
+%% whose body does is its place, with clang's note `expanded from macro 'M'' before the attribute's
+dr_dep_macro(F, L, N, Kth, ML, n(F, DL, Mac)) :- dr_dep_stmt(F, L, Span), findall(Mc-LT, ( member(tok(id, Mc, LT), Span), catch(pp_macro(Mc, obj, Body), _, fail), memberchk(tok(id, N, _), Body) ), Ms), nth1(Kth, Ms, Mac-ML), !,
+    catch(dr_obj_define_line(F, Mac, DL), _, fail).
+dr_dep_span([], _, _, _, _, []).
+dr_dep_span([T|Ts], L0, D, Blk, Prev, Span) :-
+    (   T = tok(p, '}', _), D =:= 0 -> Span = []
+    ;   D =:= 0, T = tok(p, ';', _), \+ dr_same_line(Ts, L0) -> Span = []
+    ;   D =:= 0, T = tok(p, '{', _), dr_block_open(Prev), \+ dr_same_line(Ts, L0) -> Span = []
+    ;   D =:= 0, T = tok(p, '{', _), dr_block_open(Prev) -> Span = [T|S1], dr_dep_span(Ts, L0, 1, yes, T, S1)
+    ;   D =:= 1, Blk == yes, T = tok(p, '}', _) -> ( dr_same_line(Ts, L0) -> Span = [T|S1], dr_dep_span(Ts, L0, 0, no, T, S1) ; Span = [] )
+    ;   dr_tok_depth(T, D, D1), Span = [T|S1], dr_dep_span(Ts, L0, D1, Blk, T, S1) ).
+dr_same_line([tok(_, _, L)|_], L0) :- L == L0.
+dr_block_open(tok(p, ')', _)).
+dr_block_open(tok(kw, K, _)) :- memberchk(K, [else, do]).
 dr_pp_merge([], Ws, _, Ws) :- !.
 dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
@@ -2233,8 +2281,10 @@ dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses aft
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
-dr_warn_note(deprecated(N, _, DL, NF), F, _) :- !,   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3)
-    dr_note_line(NF, DL, ['\'', N, '\' has been explicitly marked deprecated here']), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
+dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, dr_mnote_one(Note), dr_warn_note(deprecated(N, M, X, NF), F, L).   % 1.6.125: a macro's name first (dr_dep_macro/6)
+dr_warn_note(deprecated(N, _, X, NF), F, _) :- !, ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
+    dr_note_line(NF, DL, ['\'', NN, '\' has been explicitly marked deprecated here']), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
+dr_warn_note(strncat_size(_, yes), F, L) :- !, dr_note_line(F, L, ['change the argument to be the free space in the destination buffer minus the terminating null byte']).   % 1.6.125
 dr_warn_note(memaccess_expr(_, _, _, Act), F, L) :- !,   % 1.6.124
     ( Act == length -> T = 'did you mean to provide an explicit length?' ; Act == addressof -> T = 'did you mean to remove the addressof in the argument to \'sizeof\' (and multiply it by the number of elements)?' ; T = 'did you mean to dereference the argument to \'sizeof\' (and multiply it by the number of elements)?' ),
     dr_note_line(F, L, [T]).
@@ -2376,7 +2426,60 @@ dr_to_colon([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), dr_to_colon(Ts, D1, Rest
 %% where the lowering's `declaration does not declare anything' is not said. Both are the parser's words in clang, said before a
 %% word of their line's values; the read keeps one storage word and no typedef of no name, so the file's tokens are read. A run in
 %% a group that `#if 0' opens is none
-dr_spec_warns(F, Ws) :- dr_tok_file(F, Ts), dr_spec_scan(Ts, Ws0), Ws0 \== [], dr_if0_lines(F, Rs), exclude(dr_in_if0(Rs), Ws0, Ws).
+dr_spec_warns(F, Ws) :- dr_tok_file(F, Ts), dr_spec_scan(Ts, WsA), ( \+ ccl_lang(cpp), catch(dr_ign_scan(Ts, none, WsB), _, fail) -> true ; WsB = [] ), dr_token_warns(WsA, WsB, Ws0), Ws0 \== [], dr_if0_lines(F, Rs), exclude(dr_in_if0(Rs), Ws0, Ws).
+%% ... AND THE SPECIFIERS AND ATTRIBUTES OF A DECLARATION OF A TAG ALONE (1.6.125; clang's ParsedFreeStandingDeclSpec,
+%% -Wmissing-declarations and -Wignored-attributes): a statement that is specifiers, `struct', `union' or `enum' with its tag,
+%% its body or none, and `;' -- no declarator -- says of its storage word `'static' ignored on this declaration', of its thread
+%% word, of `const', of `volatile' beside a `const' at the const's place, as clang 23 has it, and of `_Atomic', each at its
+%% token's line and in that order, and then of each attribute before the key `attribute 'packed' is ignored, place it after
+%% "struct" to apply attribute to type declaration'. A typedef of type words alone says its qualifiers' words after `typedef
+%% requires a name'. A record's body is not read: a member's declaration of a tag alone is the lowering's `declaration does
+%% not declare anything'. In C alone. `const struct W { int w; };' and `__attribute__((packed)) struct P { char c; };' said nothing
+dr_ign_scan([], _, []) :- !.
+dr_ign_scan([T|Ts], Prev, Ws) :- dr_stmt_first(Prev), dr_ign_start(T), dr_ign_match([T|Ts], Ws0, After), !, append(Ws0, Ws1, Ws), dr_ign_scan(After, tok(p, ';', 0), Ws1).
+dr_ign_scan([tok(kw, K, _)|Ts], _, Ws) :- memberchk(K, [struct, union, enum]), dr_ign_attrs(Ts, [], _, Ts1), ( Ts1 = [tok(id, _, _), tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(p, '{', _)|Ts2] ), !,
+    dr_skip_braces(Ts2, 1, After), dr_ign_scan(After, tok(p, '}', 0), Ws).
+dr_ign_scan([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Prev, Ws) :- memberchk(A, ['__attribute__', '__attribute']), dr_ign_attr_names(Ts, 0, Ns, Rest), !,   % ... AND `packed' WHERE IT PACKS NOTHING (clang's `'packed' attribute ignored'): on an object, a function, a typedef and a parameter, and before a declaration's specifiers -- after a record's body or its key it is the record's, and a member's is in the body
+    (   ( Prev = tok(p, '}', 0) ; Prev = tok(kw, K0, _), memberchk(K0, [struct, union, enum]) ) -> Ws = Ws1
+    ;   findall(w(tokw(M, ' [-Wignored-attributes]'), none, L), ( member(l(a, N, L), Ns), memberchk(N, [packed, '__packed__']), atomic_list_concat(['\'', N, '\' attribute ignored'], M) ), Ws0), append(Ws0, Ws1, Ws) ),
+    dr_ign_scan(Rest, tok(p, ')', 0), Ws1).
+dr_ign_scan([T|Ts], _, Ws) :- dr_ign_scan(Ts, T, Ws).
+dr_stmt_first(none).
+dr_stmt_first(tok(p, P, _)) :- memberchk(P, [';', '{', '}']).
+dr_ign_start(tok(id, A, _)) :- memberchk(A, ['__attribute__', '__attribute']), !.
+dr_ign_start(tok(kw, K, _)) :- memberchk(K, [struct, union, enum]), !.
+dr_ign_start(tok(_, W, _)) :- dr_ign_word(W, _).
+dr_ign_word(W, s) :- memberchk(W, [static, extern, register, auto, typedef]), !.
+dr_ign_word(W, t) :- memberchk(W, ['_Thread_local', '__thread', thread_local]), !.
+dr_ign_word(W, q(const)) :- memberchk(W, [const, '__const', '__const__']), !.
+dr_ign_word(W, q(volatile)) :- memberchk(W, [volatile, '__volatile', '__volatile__']), !.
+dr_ign_word('_Atomic', q('_Atomic')).
+dr_ign_word('__extension__', x).
+dr_ign_match(Ts0, Ws, After) :- dr_ign_leads(Ts0, Ls1, Ts1),
+    (   Ts1 = [tok(kw, K, _)|Ts2], memberchk(K, [struct, union, enum]) -> dr_ign_attrs(Ts2, [], _, Ts3), ( Ts3 = [tok(id, _, _)|Ts4] -> Tag = yes ; Ts4 = Ts3, Tag = no ),
+        ( Ts4 = [tok(p, '{', _)|Ts5] -> dr_skip_braces(Ts5, 1, Ts6), dr_ign_attrs(Ts6, [], _, Ts7) ; Ts7 = Ts4 ),
+        dr_ign_leads(Ts7, Ls2, Ts8), Ts8 = [tok(p, ';', _)|After], append(Ls1, Ls2, Ls),   % the words after the body too, `struct W2 { int w; } const;', and an attribute after them, said as one before the key
+        ( Tag == yes -> dr_ign_words(Ls, tag(K), Ws) ; Ws = [] )   % a record of no name declares nothing: the lowering's word alone
+    ;   memberchk(l(s, typedef, _), Ls1), dr_ign_type_words(Ts1, After), dr_ign_words(Ls1, typedef, Ws) ).
+dr_ign_type_words([tok(p, ';', _)|After], After) :- !.
+dr_ign_type_words([tok(kw, K, _)|Ts], After) :- dr_spec_word(K), \+ memberchk(K, [struct, union, enum]), dr_ign_type_words(Ts, After).
+dr_ign_leads([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Ls, Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_ign_attr_names(Ts, 0, Ns, Ts1), append(Ns, Ls1, Ls), dr_ign_leads(Ts1, Ls1, Rest).
+dr_ign_leads([tok(_, W, L), tok(p, P, _)|_], _, _) :- W == '_Atomic', P == '(', !, L = L, fail.
+dr_ign_leads([tok(K, W, L)|Ts], Ls, Rest) :- memberchk(K, [kw, id]), dr_ign_word(W, C), !, ( C == x -> Ls = Ls1 ; C = q(Q) -> Ls = [l(q, Q, L)|Ls1] ; Ls = [l(C, W, L)|Ls1] ), dr_ign_leads(Ts, Ls1, Rest).
+dr_ign_leads(Rest, [], Rest).
+%% ... an attribute list's names in their order, each as it is written, to the `))' that ends the list
+dr_ign_attr_names([tok(p, ')', _), tok(p, ')', _)|Rest], 0, [], Rest) :- !.
+dr_ign_attr_names([tok(K, W, L)|Ts], 0, [l(a, W, L)|Ns], Rest) :- memberchk(K, [id, kw]), !, dr_ign_attr_names(Ts, 0, Ns, Rest).
+dr_ign_attr_names([T|Ts], D, Ns, Rest) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_ign_attr_names(Ts, D1, Ns, Rest).
+dr_ign_attrs([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Acc, Ns, Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_ign_attr_names(Ts, 0, Ns0, Ts1), append(Acc, Ns0, Acc1), dr_ign_attrs(Ts1, Acc1, Ns, Rest).
+dr_ign_attrs(Rest, Ns, Ns, Rest).
+dr_ign_words(Ls, Form, Ws) :- ( memberchk(l(s, typedef, _), Ls) -> W1 = [] ; memberchk(l(s, S, LS), Ls) -> dr_ign_w(S, LS, X1), W1 = [X1] ; W1 = [] ),
+    ( memberchk(l(t, T, LT), Ls) -> dr_ign_w(T, LT, X2), W2 = [X2] ; W2 = [] ),
+    ( memberchk(l(q, const, LC), Ls) -> dr_ign_w(const, LC, X3), W3 = [X3], ( memberchk(l(q, volatile, _), Ls) -> dr_ign_w(volatile, LC, X4), W4 = [X4] ; W4 = [] ) ; W3 = [], W4 = [] ),
+    ( memberchk(l(q, '_Atomic', LA), Ls) -> dr_ign_w('_Atomic', LA, X5), W5 = [X5] ; W5 = [] ),
+    ( Form = tag(K) -> findall(w(tokw(M, ' [-Wignored-attributes]'), none, L), ( member(l(a, A, L), Ls), atomic_list_concat(['attribute \'', A, '\' is ignored, place it after "', K, '" to apply attribute to type declaration'], M) ), W6) ; W6 = [] ),
+    append([W1, W2, W3, W4, W5, W6], Ws).
+dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- atomic_list_concat(['\'', W, '\' ignored on this declaration'], M).
 dr_spec_scan([], []) :- !.
 dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
 dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
@@ -2543,7 +2646,12 @@ dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_c
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
 dr_warn_words(attr_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['attribute \'', A, '\' cannot be applied to functions without return value'], W).   % 1.6.124
 dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared with \'warn_unused_result\' attribute', ' [-Wunused-result]') :- !.   % 1.6.124
+dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_concat(['ignoring return value of function declared with \'', S, '::warn_unused_result\' attribute'], W).   % 1.6.125: `[[gnu::warn_unused_result]]', its scope as written
+dr_warn_words(attr_ignored(gnu_inline), '\'gnu_inline\' attribute requires function to be marked \'inline\', attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.125
+dr_warn_words(strncat_size(K, _), W, ' [-Wstrncat-size]') :- !,   % 1.6.125
+    ( K == large -> W = 'the value of the size argument in \'strncat\' is too large, might lead to a buffer overflow' ; K == wrong -> W = 'the value of the size argument to \'strncat\' is wrong' ; W = 'size argument in \'strncat\' call appears to be size of the source' ).
 dr_warn_words(fattr_unused(nodiscard(M)), W, ' [-Wunused-result]') :- !, ( M == none -> W = 'ignoring return value of function declared with \'nodiscard\' attribute' ; atomic_list_concat(['ignoring return value of function declared with \'nodiscard\' attribute: ', M], W) ).
+dr_warn_words(deprecated(N, none, at(_, _, case), _), W, ' [-Wdeprecated-declarations-switch-case]') :- !, atomic_list_concat(['\'', N, '\' is deprecated'], W).   % 1.6.125: an enumerator in a case label
 dr_warn_words(deprecated(N, M, _, _), W, ' [-Wdeprecated-declarations]') :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is deprecated'], W) ; atomic_list_concat(['\'', N, '\' is deprecated: ', M], W) ).
 dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
 dr_warn_words(memaccess_type(N, ST, Side, Pe), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['argument to \'sizeof\' in \'', N, '\' call is the same pointer type \'', ST, '\' as the ', Side, '; expected \'', Pe, '\' or an explicit length'], W).

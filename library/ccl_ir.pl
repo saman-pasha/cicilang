@@ -45,7 +45,7 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(286).   % 286 (1.6.124): the words of the file's text -- a multi-character constant, an unknown escape, a decimal literal that only an unsigned type holds, `/*' in a block comment, a trigraph, a backslash and a newline with a space between (the preprocessor's pp_lit_warns/2, pp_big_warns/3 and pp_rawl/6, first on their line by dr_pp_lex/2); a result thrown away of a function of warn_unused_result or [[nodiscard]] (ir_fattr_result/2), the attribute on a function of no value (ir_attr_void_warn/3), a use of a deprecated function or object (ir_deprecated_use/2), a memory function's size that is the sizeof of its pointer (ir_memaccess_call/2); the preprocessor's of a command line's macro defined again, of #line's and #include_next's extra tokens and of #include_next in the file itself (pp_next_outside/2); a typedef of no name over a tag or a typedef's name (dr_typedef_nameless/1); 285 (1.6.123): clang's warnings of a switch (ir_switch_warns/4), of a comparison against a string literal and of distinct pointer types (ir_cmp_warn/5), of an extern object's initializer, of a declaration that declares nothing, a member's too (ir_member_nothing/1, the layout's mark tagdef/2), of a null pointer's indirection (ir_null_deref_warn/1), of C's absolute value functions (ir_abs_warn/5), of sizeof over sizeof (ir_sizeof_div_warn/2, dr_sizeof_div/5), of a logical not on a comparison's left (ir_lnot_warn/3, dr_lnot_match/4) and of a dangling else (ir_trailing_else/2, dr_if_else/3); the tokens' own of a specifier written twice and a typedef of no name (dr_spec_warns/2); the preprocessor's of a macro defined again, of a builtin macro and of a directive's extra tokens (pp_redef_warn/2, pp_dir_extra/3); 284 (1.6.122): a conversion's warning at its value's line (dr_value_line/4), an item's line its statement's ('$ccl_item_line'/3), the narrowing's note, a double literal that rounds to zero (dr_tiny_warns/2), C++'s designators out of order (ir_reorder_warn/4, cpp_reorder_check/2), an enumerator's enumeration by its scope (ir_enum_conv_source/4, cpp_typed_const/4), a read whose build said a warning not kept (ccl_kb_unkeep/1), C's cast and compound literal of an undeclared name, an array member's braced items asked (cpp_agg_all_braced/2, cpp_raw_sub/3), a file's constexpr object's and a static member's constant (ir_ginit_conv_cx/2, cpp_static_conv_warn/3), a precedence warning in a line's later statement (dr_line_stmt/3), braces around a scalar (ir_gbraced/3, cpp_braced_warn/2); 283 (1.6.121): C++'s literal for a class's enumeration refused at each place (cpp_enum_raw_call/2, cpp_raw_items_call/2, cpp_static_enum_check/6), the enumeration named as the place's declaration writes it (cpp_enum_written_call/2), a constant past 2^60 for a bit-field (ir_bf_big_low/3), the one-bit word a 1's alone with its member's name (ir_bf_named/2), stdbool's true for a one-bit field quiet in C (dr_true_start/3), a macro's note of a conversion's value (dr_value_mnote/4), an assignment's conversion warnings in clang's order (ir_ca_assign/1); 282 (1.6.120): a long double literal's conversion words by its exact value and to its type's digits (ir_ld_lit/5, ir_ld_text/5), a double's 64-bit low bound itself in range, C's arrays of no bound by their composite type (ir_composite_arrays/2), a tentative one that nothing completes one element (ir_tent_one/5), sizeof of one refused in clang's words, and a new-expression's aggregate items at the statement's line (cpp_new_line/1); 281 (1.6.119): an initializer's bit-field truncation said at once in the items' order (bfi/1), a C++ comma as an lvalue says its left operand's words, a literal's token holds its value (lit/1), and a braced list at a held place is cut only where no earlier item meets it (ir_sem_cut/3), and a global array's alignment is written as clang's (ir_galign/2); 280 (1.6.117): a local's designated items in their places' order where one place holds another's, a braced list there cut into its leaves (ir_sem_cut/3), a character array's list that brace elision makes said at every level and the program's own lists held by their identity (ir_elided_walk/2), the overrides of an item that brace elision places (ir_io_elide/3), and an argument's conversion word at the argument (ir_site_conv_warn/4); 279 (1.6.116): a label that a reached later goto names is reached (ir_gr_labels/2), a const or pure call as a comma's left operand and its words at once, a const reference's converted temporary's words, a global record's items' conversions in their places' order with the elided members, a character array's own list's fitting values unsaid, and a local's designated items evaluated in their places' order (ir_sem_order/3); 278 (1.6.115): a value thrown away names its token (mb/2) and a macro's body says none of it, sizeof's conditionals warn, C++'s __builtin_expect thrown away keeps its words, a member and a global made by a value's conversion function, C's initializer that overrides an earlier one (ir_io_check/4) with its side effects dropped, a positional item after a deep designator in its place (ir_io_deep/3), GNU's range with side effects refused after the function's words, a compound literal's overrides; 277 (1.6.114): two user conversions refused at an argument, a reference, an element, a member, a default member initializer and a default argument, a member made by its value's conversion function, a conditional's arms converted by [expr.cond]/4 and refused where neither converts, a conversion function over a conditional's value, a braced temporary of an aggregate with a destructor, and C's conditional of a pointer and an integer, of two incompatible pointers and of a record; 276 (1.6.113): a new-expression's arguments converted and copied, a copy-initialization of two user conversions refused and one by the value's conversion function, a global's cast to its own class, a C global's list elided before its designator (ir_gelide_pre/3), a statement expression's value thrown away and a call of a const or pure function (ir_call_fattr/2); 275 (1.6.112): the conversion warnings of a full expression in clang's order (ir_ca_root/1), a const object's value and characters in the fortify check (ir_cobj_fold/3, ir_fort_expr_cs/4), a value thrown away by clang's rule (ir_unused_res/2) and a comparison in parentheses (ir_paren_pair/2), a for's step's, the _chk builtins (ir_fort_chk/4) and _Generic's constraints; 274 (1.6.111): C++'s enumerator of an enum that promotes to no int is its enum's value, a format named by a const object and a C++ member's format, -Wstring-plus-int of a wide literal and in a global's initializer, a 64-bit constant's overflow, the range's words and C's enumerator of an unnamed enum in -Wenum-compare (ir_enumerator_typed/2, ir_fmt_const_str/3, ir_fmt_member/6, ir_wrap_wide/3, ir_range_const_text/3); 273 (1.6.110): clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size -- held to the body's end (ir_fort_check/4, ir_fmt_least/3), and Microsoft's and scanf's `m' length modifiers with clang's types (ir_fmt_lm_k/6); 272 (1.6.109): clang's format warnings over printf, scanf and their kin, each a candidate of its call that the driver finds; 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
+ccl_lowering_version(287).   % 287 (1.6.125): a name's attributes over every declaration of it (ir_name_index/2, ir_fattr_of/3); a deprecated typedef's, tag's, enumerator's and member's use (ir_dep_decl/3, ir_dep_type/1, ir_dep_enumerator_use/1, ir_dep_member_use/2, ir_dep_items/6), a case label's enumerator by clang's -Wdeprecated-declarations-switch-case (ir_dep_case/1), a deprecated name in a constant initializer and an unevaluated operand (ir_dep_walk/1); gnu_inline on a function that is not inline (ir_attr_ignored/2); strncat's size (ir_strncat_warn/3); the driver's word of a deprecated name at the name's own line (dr_dep_span/6), a macro's note (dr_dep_macro/6), an item's line (dr_dep_item_line/4), the note's file by the attribute's word (dr_dep_named/4), and the tokens' words of a declaration of a tag alone and of packed (dr_ign_scan/3); 286 (1.6.124): the words of the file's text -- a multi-character constant, an unknown escape, a decimal literal that only an unsigned type holds, `/*' in a block comment, a trigraph, a backslash and a newline with a space between (the preprocessor's pp_lit_warns/2, pp_big_warns/3 and pp_rawl/6, first on their line by dr_pp_lex/2); a result thrown away of a function of warn_unused_result or [[nodiscard]] (ir_fattr_result/2), the attribute on a function of no value (ir_attr_void_warn/3), a use of a deprecated function or object (ir_deprecated_use/2), a memory function's size that is the sizeof of its pointer (ir_memaccess_call/2); the preprocessor's of a command line's macro defined again, of #line's and #include_next's extra tokens and of #include_next in the file itself (pp_next_outside/2); a typedef of no name over a tag or a typedef's name (dr_typedef_nameless/1); 285 (1.6.123): clang's warnings of a switch (ir_switch_warns/4), of a comparison against a string literal and of distinct pointer types (ir_cmp_warn/5), of an extern object's initializer, of a declaration that declares nothing, a member's too (ir_member_nothing/1, the layout's mark tagdef/2), of a null pointer's indirection (ir_null_deref_warn/1), of C's absolute value functions (ir_abs_warn/5), of sizeof over sizeof (ir_sizeof_div_warn/2, dr_sizeof_div/5), of a logical not on a comparison's left (ir_lnot_warn/3, dr_lnot_match/4) and of a dangling else (ir_trailing_else/2, dr_if_else/3); the tokens' own of a specifier written twice and a typedef of no name (dr_spec_warns/2); the preprocessor's of a macro defined again, of a builtin macro and of a directive's extra tokens (pp_redef_warn/2, pp_dir_extra/3); 284 (1.6.122): a conversion's warning at its value's line (dr_value_line/4), an item's line its statement's ('$ccl_item_line'/3), the narrowing's note, a double literal that rounds to zero (dr_tiny_warns/2), C++'s designators out of order (ir_reorder_warn/4, cpp_reorder_check/2), an enumerator's enumeration by its scope (ir_enum_conv_source/4, cpp_typed_const/4), a read whose build said a warning not kept (ccl_kb_unkeep/1), C's cast and compound literal of an undeclared name, an array member's braced items asked (cpp_agg_all_braced/2, cpp_raw_sub/3), a file's constexpr object's and a static member's constant (ir_ginit_conv_cx/2, cpp_static_conv_warn/3), a precedence warning in a line's later statement (dr_line_stmt/3), braces around a scalar (ir_gbraced/3, cpp_braced_warn/2); 283 (1.6.121): C++'s literal for a class's enumeration refused at each place (cpp_enum_raw_call/2, cpp_raw_items_call/2, cpp_static_enum_check/6), the enumeration named as the place's declaration writes it (cpp_enum_written_call/2), a constant past 2^60 for a bit-field (ir_bf_big_low/3), the one-bit word a 1's alone with its member's name (ir_bf_named/2), stdbool's true for a one-bit field quiet in C (dr_true_start/3), a macro's note of a conversion's value (dr_value_mnote/4), an assignment's conversion warnings in clang's order (ir_ca_assign/1); 282 (1.6.120): a long double literal's conversion words by its exact value and to its type's digits (ir_ld_lit/5, ir_ld_text/5), a double's 64-bit low bound itself in range, C's arrays of no bound by their composite type (ir_composite_arrays/2), a tentative one that nothing completes one element (ir_tent_one/5), sizeof of one refused in clang's words, and a new-expression's aggregate items at the statement's line (cpp_new_line/1); 281 (1.6.119): an initializer's bit-field truncation said at once in the items' order (bfi/1), a C++ comma as an lvalue says its left operand's words, a literal's token holds its value (lit/1), and a braced list at a held place is cut only where no earlier item meets it (ir_sem_cut/3), and a global array's alignment is written as clang's (ir_galign/2); 280 (1.6.117): a local's designated items in their places' order where one place holds another's, a braced list there cut into its leaves (ir_sem_cut/3), a character array's list that brace elision makes said at every level and the program's own lists held by their identity (ir_elided_walk/2), the overrides of an item that brace elision places (ir_io_elide/3), and an argument's conversion word at the argument (ir_site_conv_warn/4); 279 (1.6.116): a label that a reached later goto names is reached (ir_gr_labels/2), a const or pure call as a comma's left operand and its words at once, a const reference's converted temporary's words, a global record's items' conversions in their places' order with the elided members, a character array's own list's fitting values unsaid, and a local's designated items evaluated in their places' order (ir_sem_order/3); 278 (1.6.115): a value thrown away names its token (mb/2) and a macro's body says none of it, sizeof's conditionals warn, C++'s __builtin_expect thrown away keeps its words, a member and a global made by a value's conversion function, C's initializer that overrides an earlier one (ir_io_check/4) with its side effects dropped, a positional item after a deep designator in its place (ir_io_deep/3), GNU's range with side effects refused after the function's words, a compound literal's overrides; 277 (1.6.114): two user conversions refused at an argument, a reference, an element, a member, a default member initializer and a default argument, a member made by its value's conversion function, a conditional's arms converted by [expr.cond]/4 and refused where neither converts, a conversion function over a conditional's value, a braced temporary of an aggregate with a destructor, and C's conditional of a pointer and an integer, of two incompatible pointers and of a record; 276 (1.6.113): a new-expression's arguments converted and copied, a copy-initialization of two user conversions refused and one by the value's conversion function, a global's cast to its own class, a C global's list elided before its designator (ir_gelide_pre/3), a statement expression's value thrown away and a call of a const or pure function (ir_call_fattr/2); 275 (1.6.112): the conversion warnings of a full expression in clang's order (ir_ca_root/1), a const object's value and characters in the fortify check (ir_cobj_fold/3, ir_fort_expr_cs/4), a value thrown away by clang's rule (ir_unused_res/2) and a comparison in parentheses (ir_paren_pair/2), a for's step's, the _chk builtins (ir_fort_chk/4) and _Generic's constraints; 274 (1.6.111): C++'s enumerator of an enum that promotes to no int is its enum's value, a format named by a const object and a C++ member's format, -Wstring-plus-int of a wide literal and in a global's initializer, a 64-bit constant's overflow, the range's words and C's enumerator of an unnamed enum in -Wenum-compare (ir_enumerator_typed/2, ir_fmt_const_str/3, ir_fmt_member/6, ir_wrap_wide/3, ir_range_const_text/3); 273 (1.6.110): clang's fortify warnings -- a size, a source string, a format's least length and scanf's field width past the destination's size -- held to the body's end (ir_fort_check/4, ir_fmt_least/3), and Microsoft's and scanf's `m' length modifiers with clang's types (ir_fmt_lm_k/6); 272 (1.6.109): clang's format warnings over printf, scanf and their kin, each a candidate of its call that the driver finds; 271 (1.6.108): a class defined in a member's declaration, a loop's empty body, structured bindings of an array, and clang's precedence warnings of a bitwise operator and a shift; 270 (1.6.107): clang's default warnings of comparisons, logical operands, casts, a string plus an integer, a floating constant's magnitude, sizeof of an array parameter, an assignment as a condition and an empty body; C++'s pointer cast to a smaller integer refused
 %% ccl_lowering_version(269).   % 269 (1.6.106): C++'s warnings as clang++'s, a literal's conversion, a bit-field's truncation, the notes of a passed argument's parameter and of a member's array; an enum with no written type and no negative value an unsigned int (ccl_enum_unsigned/1), its bit-fields read with no sign and in C promoted to an unsigned int; a pseudo-destructor call void; a default member initializer's store at the member's line
 %% ccl_lowering_version(268).   % 268 (1.6.105): C's warnings as clang's -- a pointer's qualifiers and sign, a pointer compared with an integer, a shift, a constant's overflow and conversion, an index out of the bound, a body's end, a value thrown away -- noted by the lowering and the check, so a kept IR would build with no word (ir_warn/1, ir_warn_order/2, ck_return_type_warn/3); 267 (1.6.104): C's excess items of an initializer a warning, dropped (ir_init_excess/1, ir_excess_warn/1, ir_init_list/3), a string the bound's characters (ir_string_cut/3); C++'s virtual call and member address of a function marked unavailable refused (cpp_unavailable_use/1, cpp_unavailable_address/1)
 %% ccl_lowering_version(266).   % 266 (1.6.103): a weak alias's ambiguous name as a value in its site's words (ir_weak_amb_value/1), the init_priority's constructors (ir_item/1, cpp_ginit_put/4), a dead loop that a goto enters and whose body breaks or continues (the check's ck_loop_depth/3)
@@ -305,7 +305,7 @@ ir_item_name(declare(_, base(_, [S])), declare(W)) :- !, ( S =.. [K, N|_] -> W =
 ir_item_name(I, W) :- ( compound(I) -> functor(I, F, A), W = F/A ; W = I ).
 
 %% ---- state -----------------------------------------------------------------------
-ir_reset :- nb_setval('$ir_fail_file', none),
+ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
     ccl_ensure_globals, ( once(catch(os_env('CCL_IR_TRACE', Tr), _, fail)), Tr \== '' -> nb_setval('$ir_trace', yes) ; nb_setval('$ir_trace', no) ),
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
     nb_setval('$ir_externs', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
@@ -3155,10 +3155,11 @@ ir_expr_(u32str(S), Ref, ptr([], base([], [char32_t])), ptr) :- !, ir_wstring(S,
 ir_expr_(wchr(C), C, base([], [wchar_t]), i32) :- !.
 ir_expr_(u16chr(C), C, base([], [char16_t]), i16) :- !.
 ir_expr_(u32chr(C), C, base([], [char32_t]), i32) :- !.
+ir_expr_(id(N), _, _, _) :- \+ ccl_lang(cpp), atom(N), ir_dep_table([_|_]), \+ ir_lookup(N, _), ir_dep_enumerator_use(N), fail.   % a deprecated enumerator (1.6.125)
 ir_expr_(id(N), V, T, LL) :- \+ ir_lookup(N, _), ccl_enum_value(N, V0), !, ( ir_enumerator_typed(N, ET) -> ir_expr(cast(ET, int(V0)), V, T, LL) ; ir_expr(int(V0), V, T, LL) ).          % C's of an enum past an int its enum's type (1.6.110); an enumerator is its value, typed as a literal of it: an int, or a value no int holds the type its literal has (0.160: `i32 18446744073709551600', or a big(A) term in the text) -- unless A LOCAL SHADOWS IT (0.94): libc++'s <format> has a scoped enum with an enumerator `__ptr' (14), every enumerator is a global name here, and `iterator __r(__ptr)' in the tree's node removal built its iterator from 14 where `__ptr' was the parameter (every erase by iterator in a C++20 program over <set> segfaulted)
 ir_expr_(id(N), V, T, LL) :- \+ ir_lookup(N, _), ccl_func_name(N), !, ir_own_name(N, F), ccl_atom_bytes(F, Cs), ir_expr(str(Cs), V, _, LL), T = ptr([], base([const], [char])).   % `__func__' (0.108); C's `__PRETTY_FUNCTION__' as clang spells it, `int main(void)' (0.166, ir_c_pretty)
 ir_expr_(id(N), V, T, LL) :- !,
-    ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_undeclared(N) ), ir_deprecated_use(N, T00),
+    ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00),
     ir_ref_slot(Addr0, T00, Addr, T0),
     ccl_resolve_type(T0, T1),
     (   T1 = arr(_, E) -> V = Addr, T = ptr([], E), LL = ptr
@@ -3194,7 +3195,7 @@ ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
-        ;   V = V0, RT = RT0, ir_type(RT, LL) ) ), ir_memaccess_call(F, Args), ir_fmt_call(Fc, Args).   % a memory function's size (1.6.124, before its fortify word, as clang says them), a format's warnings after its arguments' (1.6.109)
+        ;   V = V0, RT = RT0, ir_type(RT, LL) ) ), ir_memaccess_call(F, Args), ir_strncat_call(F, Args), ir_fmt_call(Fc, Args).   % a memory function's size (1.6.124, before its fortify word, as clang says them), a format's warnings after its arguments' (1.6.109)
 %% C++ (M6): the forms that are C with names
 ir_expr_(bool(true), 1, base([], [bool]), i8) :- !.
 ir_expr_(bool(false), 0, base([], [bool]), i8) :- !.
@@ -3337,6 +3338,7 @@ ir_expr_(postdec(E), V, T, LL) :- !, ir_step(E, sub, post, _, V, T, LL).
 %% taken (ir_ref_of/2, ir_ref_to/3 and ir_lval/4, which never come here; forward's `return static_cast<_Tp &&>(__t)' too).
 %% `static_cast<int &&>(x) + 1' was the address, `not_a_pointer', and a condition over one tested the address: `std::move'
 %% of a scalar is such a cast since 0.201 (cpp_scalar_xvalue/2).
+ir_expr_(cast(T, _), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), fail.   % a deprecated type's name in a cast (1.6.125)
 ir_expr_(cast(base(_, [float]), float(F)), _, _, _) :- ir_lit_mag_float(F), fail.   % `1e40f' (1.6.107, ir_lit_mag_float/1)
 ir_expr_(cast(base(_, [typedef(N)]), _), _, _, _) :- ccl_lang(c), atom(N), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) ), !, ir_fail(undeclared_use(N)).   % C's: `(foo)1' is an expression in parentheses to clang, `use of undeclared identifier 'foo'' (1.6.122); it was `not lowered yet: typedef(foo)'
 ir_expr_(cast(base(_, [typedef(N)]), _), _, _, _) :- ir_cpp_unknown_name(N), !, ir_fail(undeclared_use(N)).   % C++: a C-style cast to a type name that nothing declares is clang++'s `use of undeclared identifier' (1.6.60, ir_cpp_unknown_name/1)
@@ -3360,6 +3362,10 @@ ir_expr_(cast(T, E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_cast_warn(T, E, 
     ;   ir_ptr_trunc_cast(T, T0, S) -> ir_fail(ptr_trunc_cast(S))   % ... and a pointer to a smaller integer (1.6.107)
     ;   ir_type(T, LL), ir_convert(V0, T0, L0, T, LL, V) ).
 ir_expr_(sizeof(E), _, _, _) :- ir_sizeof_param_warn(E), fail.
+ir_expr_(sizeof(E), _, _, _) :- \+ ccl_lang(cpp), ir_dep_expr(E), fail.   % a deprecated name in an unevaluated operand (1.6.125, ir_dep_walk/1)
+ir_expr_(sizeof_type(T), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), fail.
+ir_expr_(alignof_type(T), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), fail.
+ir_expr_(alignof_expr(E), _, _, _) :- \+ ccl_lang(cpp), ir_dep_expr(E), fail.
 ir_expr_(sizeof(E), _, _, _) :- \+ ccl_lang(cpp), ir_unevaluated_conds(E), fail.   % ... and the conditionals of its operand, which no walk reaches (1.6.115, ir_cond_mismatch_warn/4)
 ir_expr_(sizeof(E), N, T, i64) :- ir_vla_expr_type(E, VT), ir_vla_bytes(VT, N), !, ccl_size_type(T).   % a VLA's, from the bounds it was made with (0.99)
 ir_expr_(sizeof(E), N, T, i64) :- ccl_literal_bytes(E, N), !, ccl_size_type(T).                             % sizeof a STRING LITERAL is its array's bytes (0.103): typed as the pointer it decays to, `sizeof("abc")' was 8
@@ -3425,6 +3431,7 @@ ir_expr_(move(E), V, T, LL) :- ir_lvalue_form(E), ir_lval(E, Slot, T, LL), ccl_r
     ir_load_slot(Slot, T, LL, V), ir_slot_addr(Slot, Addr), ir_moved_behind(Addr, T1, LL).
 ir_expr_(move(E), V, T, LL) :- !, ir_expr(E, V, T, LL).                        % a move is the value; the checker did the rest
 ir_expr_(compound_lit(base(_, [typedef(N)]), _), _, _, _) :- ccl_lang(c), atom(N), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) ), !, ir_fail(undeclared_use(N)).   % C's `(foo){1}', as the cast's (1.6.122)
+ir_expr_(compound_lit(T, I), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), ir_dep_init(T, I, none), fail.   % a compound literal's type and its members (1.6.125)
 ir_expr_(compound_lit(T, Init0), V, T1, LL) :- !,
     ir_fresh(Addr), ir_alloca_typed(Addr, T), ir_io_check('$complit', T, Init0, Init), ir_init(Addr, T, Init), ir_load_or_decay(Addr, T, V), ccl_resolve_type(T, RT), ( RT = arr(_, E) -> T1 = ptr([], E), LL = ptr ; T1 = T, ir_type(T, LL) ).
 ir_expr_(stmt_expr(block(Is)), V, T, LL) :- !,
@@ -5910,7 +5917,7 @@ ir_promote_arg(V0, T0, V, T) :-
 ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
-ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_undeclared(N) ), ir_deprecated_use(N, T00), ir_ref_slot(Addr0, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
+ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_ref_slot(Addr0, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
 ir_lval_(call(F, Args), Addr, T, LL) :- !,                                 % C++: a call's reference result is a place
@@ -5948,8 +5955,8 @@ ir_lval_(real_part(E), Slot, T, LL) :- !, ir_complex_slot(E, 0, Slot, T, LL).
 ir_lval_(imag_part(E), Slot, T, LL) :- !, ir_complex_slot(E, 1, Slot, T, LL).
 ir_lval_(member(E, N), Slot, T, LL) :- !,   % a member of a C value is taken from the value's temporary (1.6.13, ccl_c_no_lvalue/1): `(g(), s).m' was refused by name
     ( \+ ccl_c_no_lvalue(E), ir_lval(E, Base0, ST, _) -> ir_slot_addr(Base0, Base) ; ir_expr(E, SV, ST, SLL), ir_fresh(Base), ir_alloca_typed(Base, ST), ir_ins(['store ', SLL, ' ', SV, ', ptr ', Base]) ),
-    ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
-ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT), ir_elem(PT, ST), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
+    ir_dep_member_use(ST, N), ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).   % a deprecated member (1.6.125)
+ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT), ir_elem(PT, ST), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
 ir_lval_(ccast(_, T, E), S, T1, LL) :- !, ir_lval(cast(T, E), S, T1, LL).
 ir_lval_(cast(T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_ref_to(E, T, P), ccl_resolve_type(RT0, RT), ir_type(RT, LL).   % the bind as a place
 %% A STATEMENT EXPRESSION IS A PLACE when the expression it ends with is one -- which is what every temporary this
@@ -5968,6 +5975,7 @@ ir_lval_(rtti_dyn(X), Addr, T, LL) :- !, ir_lval(X, Slot, _, _), ir_slot_addr(Sl
     ir_fresh(VP), ir_ins([VP, ' = load ptr, ptr ', P]),
     ir_fresh(G), ir_ins([G, ' = getelementptr inbounds ptr, ptr ', VP, ', i64 -1']), ir_fresh(Addr), ir_ins([Addr, ' = load ptr, ptr ', G]),
     ccl_resolve_type(base([const], [typedef(type_info)]), T), ir_type(T, LL).
+ir_lval_(compound_lit(T, I), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), ir_dep_init(T, I, none), fail.   % ... and as a place (1.6.125)
 ir_lval_(compound_lit(T, Init0), Addr, T, LL) :- !, ir_fresh(Addr), ir_alloca_typed(Addr, T), ir_io_check('$complit', T, Init0, Init), ir_init(Addr, T, Init), ir_type(T, LL).
 %% C++: A COMMA, AN ASSIGNMENT AND A PREFIX ++ OR -- ARE PLACES (1.6.13). The comma's is its right operand's, after its
 %% left operand is made and thrown away ([expr.comma]/1); the assignment's is its left operand's, the store made, the
@@ -6031,11 +6039,11 @@ ir_unused_kind(E, W) :- ir_unused_res(E, WE), !, ( WE = cast(ptr([], base([], [v
 %% [-Wunused-value]', `pure' its own, glibc's strlen and abs by their declarations, and clang's builtins that its table marks const
 %% -- __builtin_expect, the absolute values, the bit counts and swaps, the floating classes and roundings, inf and huge_val --
 %% or pure, nan's, as clang 23 says them (ir_builtin_fattr/2). A call has its effects, and each said nothing
-ir_call_fattr(id(N), A) :- atom(N), ( ir_builtin_fattr(N, A0) -> A = A0 ; ccl_declared(N, T), ( ir_fattr_result(T, A0) -> A = A0 ; ccl_gattr_of(T, fattr(const)) -> A = const ; ccl_gattr_of(T, fattr(pure)), A = pure ) ), !.
+ir_call_fattr(id(N), A) :- atom(N), ( ir_builtin_fattr(N, A0) -> A = A0 ; ccl_declared(N, T), ( ir_fattr_result(N, T, A0) -> A = A0 ; ir_fattr_of(N, T, fattr(const)) -> A = const ; ir_fattr_of(N, T, fattr(pure)), A = pure ) ), !.   % each over every declaration of the name (1.6.125, ir_fattr_of/3)
 %% ... C'S `warn_unused_result' AND `[[nodiscard]]' FIRST (1.6.124; clang's DiagnoseNoDiscard, before the const and pure words):
 %% `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]', `... 'nodiscard'
 %% attribute', and with the attribute's words `... 'nodiscard' attribute: keep it'; a function of no value says none
-ir_fattr_result(T, A) :- ( ccl_gattr_of(T, fattr(wur)) -> A = wur ; ccl_gattr_of(T, fattr(nodiscard(M))), A = nodiscard(M) ), \+ ir_fn_void(T).
+ir_fattr_result(N, T, A) :- ( ir_fattr_of(N, T, fattr(wur)) -> A = wur ; ir_fattr_of(N, T, fattr(wur(S))) -> A = wur(S) ; ir_fattr_of(N, T, fattr(nodiscard(M))), A = nodiscard(M) ), \+ ir_fn_void(T).   % `[[gnu::warn_unused_result]]' with its scope as written (1.6.125)
 ir_fn_void(fn(R, _, _)) :- catch(ccl_resolve_type(R, base(_, Ss)), _, fail), is_list(Ss), memberchk(void, Ss).
 ir_builtin_fattr(N, pure) :- memberchk(N, ['__builtin_nan', '__builtin_nanf', '__builtin_nanl', '__builtin_nans', '__builtin_nansf', '__builtin_nansl']), !.
 ir_builtin_fattr(N, const) :- atom(N), atom_concat('__builtin_', B, N), ir_const_builtin(B), !.
@@ -6541,7 +6549,7 @@ ir_warn_order(_, _).
 ir_warn_split([], [], []).
 ir_warn_split([W|Ws], Now, Late) :- ( ir_warn_at_once(W) -> Now = [W|Now1], Late = Late1 ; Now = Now1, Late = [W|Late1] ), ir_warn_split(Ws, Now1, Late1).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -6748,7 +6756,12 @@ ir_stmt(S) :- ( nb_current('$ir_dbg_sp', sp(_, _)) -> ( ir_stmt_anchor(S, A) -> 
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_stmts(Is), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
-ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_locals(Vs) ; ir_locals(Vs, Sto), ir_array_defers(Vs, Sto) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
+ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
+ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.
+ir_stmt_(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(B, [], noinit)), fail.
+ir_stmt_(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_expr(E)), fail.
+ir_stmt_(case(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.
+ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_locals(Vs) ; ir_locals(Vs, Sto), ir_array_defers(Vs, Sto), ir_dep_inits(Vs) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
     ccl_note_block_constants(Base, Vs).   % a C23 `constexpr' local is a constant of its block (0.195)
 ir_stmt_(typedef(_, Vs)) :- !, ( ccl_lang(c) -> ccl_block_typedefs(Vs) ; true ).   % a C block's typedef is its block's (1.6.2)
 ir_stmt_(declare(L, B)) :- !, ( ccl_lang(cpp) -> true ; ir_member_nothing(B) ), ( ir_declares_nothing(B) -> ir_warn_at(L, no_declaration) ; true ).
@@ -6848,6 +6861,7 @@ ir_stmt_(for_each(L, D, R, S)) :- !, ( ccl_for_each_as_for(for_each(L, D, R, S),
 ir_stmt_(using(_, _)) :- !.
 ir_stmt_(try(L, Body, Catches)) :- !, ir_try(L, Body, Catches).
 ir_stmt_(eh_end_catch) :- !, ir_ins(['call void @__cxa_end_catch()']).
+ir_stmt_(for(L, decl(Base, Vs), _, _, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(Base, Vs, noinit)), fail.   % the deprecated names of a for's declaration (1.6.125)
 ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_env_push,
     ( Init = decl(_, Vs) -> ir_dbg_init_pos(L, Vs), ir_locals(Vs, none), ir_pos_set(P) ; Init == none -> true ; ir_expr(Init, _, _), ir_unused_warn_at(L, Init) ),   % the init's declaration at its name (-g), as clang has it
@@ -7234,16 +7248,184 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, T) :- atom(N), ccl_gattr_of(T, deprecated(L, M)), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).
-ir_deprecated_use(_, _).
-ir_deprecated_call(id(N)) :- ccl_lang(c), atom(N), catch(ccl_declared(N, T), _, fail), !, ir_deprecated_use(N, T).   % a call by the name
+ir_deprecated_use(N, A, T) :- atom(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(_, _, _).
+ir_deprecated_call(id(N)) :- ccl_lang(c), atom(N), catch(ccl_declared(N, T), _, fail), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name
 ir_deprecated_call(_).
 %% ... AND THE ATTRIBUTE ON A FUNCTION OF NO VALUE (1.6.124; clang's -Wignored-attributes): `attribute 'warn_unused_result' cannot be
 %% applied to functions without return value' at each declaration of the file that has it, `'nodiscard'' alike
-ir_attr_void_warn(N, L, T) :- ccl_lang(c), T = fn(R, _, _), ccl_gattr_of(R, fattr(A)), memberchk(A, [wur, nodiscard(_)]), ir_fn_void(T), atom(N), integer(L), !, ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ),   % in the program's own header, the header's
-    ( A == wur -> W = warn_unused_result ; W = nodiscard ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(attr_void(W), P, L)|Ws]).
+ir_attr_void_warn(N, L, T) :- ccl_lang(c), T = fn(R, _, _), ccl_gattr_of(R, fattr(A)), memberchk(A, [wur, wur(_), nodiscard(_)]), ir_fn_void(T), atom(N), integer(L), !, ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ),   % in the program's own header, the header's
+    ( A == wur -> W = warn_unused_result ; A = wur(_) -> W = 'gnu::warn_unused_result' ; W = nodiscard ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(attr_void(W), P, L)|Ws]).   % the C23 spelling's scope is `gnu' however it is written (1.6.125)
 ir_attr_void_warn(_, _, _).
-ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ccl_gattr_of(FT, deprecated(_, _)), !.
+ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ( ccl_gattr_of(FT, deprecated(_, _)) -> true ; ir_name_index(Fn, deprecated(_, _)) ), !.   % ... by any declaration of it (1.6.125)
+%% A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (1.6.125; C17 6.7/4 and clang's mergeDeclAttributes: a later
+%% declaration inherits an earlier one's): `int hres(int) __attribute__((warn_unused_result));' in a header and `int hres(int x)
+%% { ... }' in the file -- the table answers a name with one declaration's type, the definition's, and the attribute was lost
+%% in that file, as `deprecated', `[[nodiscard]]', `pure' and `const' were, and an object's `extern int hobj
+%% __attribute__((deprecated));' before `int hobj = 4;'. The names whose declarations differ in these attributes are found once
+%% a unit ('$ir_attr_names', a list of Name-Attributes: every entry of the file scope asked once, then each such name's
+%% declarations, ccl_tab_all/3), and a use asks its own declaration's type first. A local of the name hides it (the slot's
+%% address is no `@name'). The attribute of a declaration after the use counts too, where clang takes those before it
+ir_name_index(N, G) :- atom(N), ir_attr_names(Ns), Ns \== [], memberchk(N-Gs, Ns), memberchk(G, Gs), !.
+ir_attr_names(Ns) :- nb_current('$ir_attr_names', Ns0), Ns0 \== none, !, Ns = Ns0.
+ir_attr_names(Ns) :- catch(ccl_tab_list('$ccl_gscope', All), _, All = []), findall(N, ( member(N-T, All), atom(N), ir_type_attrs(T, [_|_]) ), Ns0), sort(Ns0, Ns1), ir_attr_merge(Ns1, Ns), nb_setval('$ir_attr_names', Ns).
+ir_attr_merge([], []).
+ir_attr_merge([N|Ns0], Out) :- catch(ccl_tab_all('$ccl_gscope', N, Ts), _, Ts = []), findall(Gs, ( member(T, Ts), ir_type_attrs(T, Gs0), sort(Gs0, Gs) ), Sets0), sort(Sets0, Sets),
+    ( Sets = [_, _|_] -> findall(G, ( member(S, Sets), member(G, S) ), U0), sort(U0, U), Out = [N-U|Out1] ; Out = Out1 ), ir_attr_merge(Ns0, Out1).
+ir_type_attrs(T, Gs) :- ( ir_type_quals(T, Q), is_list(Q) -> findall(G, ( member(gattr(G), Q), ir_attr_kept(G) ), Gs) ; Gs = [] ).
+ir_type_quals(T, Q) :- nonvar(T), ( T = base(Q, _) -> true ; T = ptr(Q, _) -> true ; T = arr(_, T1) -> ir_type_quals(T1, Q) ; T = fn(R, _, _), ir_type_quals(R, Q) ).
+ir_attr_kept(deprecated(_, _)).
+ir_attr_kept(fattr(_)).
+ir_fattr_of(N, T, G) :- ( ccl_gattr_of(T, G) -> true ; ( ir_lookup(N, loc(A, _)) -> atom(A), atom_concat('@', N, A) ; true ), ir_name_index(N, G) ).
+%% C'S `deprecated' ON A TYPEDEF, A TAG, AN ENUMERATOR AND A MEMBER (1.6.125; clang's -Wdeprecated-declarations, C23 6.7.12.3):
+%% a use of the name is `'oldint' is deprecated' with the note at the attribute's line. A TYPEDEF'S NAME is said once for the
+%% declaration that names it among its specifiers, for each parameter, for the result, for a member's declaration, for another
+%% typedef, for a cast and for sizeof and _Alignof of the type; A TAG'S once for each declarator of a declaration whose
+%% specifiers name it -- `struct T1 t1a, t1b;' says it twice, as clang does --, the declaration that defines it among them,
+%% and none for a declaration of the tag alone; AN ENUMERATOR'S at its use, and each enumerator of a deprecated enumeration
+%% with the note at the enumeration's name; A MEMBER'S at `.' and `->' and at the item of an initializer that gives it a value,
+%% designated or by its place (a place after an item that elides a brace is not followed). The parameters' words come before
+%% the result's and the specifiers', as clang says them. A declaration that is deprecated itself says none, nor does the body
+%% of a deprecated function. The words are said at the declaration's or the statement's line, and the driver finds the
+%% name's own line among the tokens (dr_dep_lines/4). The reader's marks are the tags' and enumerators' table (ir_dep_table/1,
+%% of '$ccl_enums': '$dt'(Tag), '$de'(Name), and '$dm'(any) where some type has the attribute) and the qualifier of a
+%% typedef's and of a member's type. The file's items and the definitions that it takes from the program's own headers are
+%% walked, a header's words in its name; a header's declarations that define nothing are not (Not done). They said nothing
+ir_dep_table(Ds) :- nb_current('$ir_deps', Ds0), Ds0 \== none, !, Ds = Ds0.
+ir_dep_table(Ds) :- ( nb_current('$ccl_enums', L) -> true ; L = [] ), findall(K-D, ( member(K-D, L), ir_dep_key(K) ), Ds), nb_setval('$ir_deps', Ds).
+ir_dep_key(K) :- compound(K), functor(K, F, 1), memberchk(F, ['$dt', '$de', '$dm']).
+ir_dep_tag(Tag, L, M) :- atom(Tag), ir_dep_table(Ds), memberchk('$dt'(Tag)-d(L, M), Ds).
+ir_dep_enumerator(N, L, M, NN) :- atom(N), ir_dep_table(Ds), Ds \== [], ( memberchk('$de'(N)-d(L, M), Ds) -> NN = N ; nb_getval('$ccl_enums', Es), memberchk('$t'(N)-Tag, Es), memberchk('$dt'(Tag)-d(L, M), Ds), NN = Tag ).
+ir_dep_enumerator_use(N) :- ir_dep_enumerator(N, L, M, NN), \+ ir_in_deprecated_fn, !, ( nb_current('$ir_dep_case', yes) -> K = case ; K = enumerator ), ir_warn(deprecated(N, M, at(L, NN, K))).   % in a case label -- with no words of its own clang's -Wdeprecated-declarations-switch-case, the driver's to tell
+ir_dep_case(E) :- nb_setval('$ir_dep_case', yes), ir_dep_expr(E), nb_setval('$ir_dep_case', no).
+ir_dep_any :- nb_current('$ir_dep_any', A), A \== none, !, A == yes.
+ir_dep_any :- ( ir_dep_table(Ds), ( memberchk('$dt'(_)-_, Ds) ; memberchk('$dm'(_)-_, Ds) ) -> A = yes ; A = no ), nb_setval('$ir_dep_any', A), A == yes.
+%% ... a declaration: its record's members, then each declarator
+ir_dep_decl(Base, Vs, Mode) :- ccl_lang(c), ( ir_dep_any -> true ; Mode == init ), \+ ir_in_deprecated_fn, !,
+    ( ir_dep_any -> ir_dep_defs(Base) ; true ), ir_dep_vars(Vs, Base, first, Mode).
+ir_dep_decl(_, _, _).
+ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
+    ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
+ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
+ir_dep_vars([], _, _, _).
+ir_dep_vars([var(N, T, Init)|Vs], Base, First, Mode) :-
+    (   ir_dep_own(N, T) -> true
+    ;   ( ir_dep_any -> ir_dep_params(T), ( First == first -> ir_dep_base(Base, typedefs) ; true ), ir_dep_base(Base, tags), ir_dep_base(Base, defined) ; true ),
+        ( Mode == init -> ir_dep_expr(Init) ; true ),
+        ( Mode == init -> ir_dep_init(T, Init, []) ; true ) ),   % a list's members after its values, as clang says them; a local's after its lowering (ir_dep_inits/1)
+    ir_dep_vars(Vs, Base, rest, Mode).
+ir_dep_own(N, T) :- ( nonvar(T), ccl_gattr_of(T, deprecated(_, _)) -> true ; atom(N), nb_current('$ir_fn', file), ir_name_index(N, deprecated(_, _)) ).
+ir_dep_params(T) :- nonvar(T), ( T = ptr(_, T1) -> ir_dep_params(T1) ; T = arr(_, T1) -> ir_dep_params(T1) ; T = fn(R, Ps, _) -> ir_dep_param_list(Ps), ir_dep_params(R) ; true ), !.
+ir_dep_params(_).
+ir_dep_param_list([]) :- !.
+ir_dep_param_list([P|Ps]) :- !, ( ( P = param(PT, _) ; P = param(PT, _, _) ), nonvar(PT), \+ ccl_gattr_of(PT, deprecated(_, _)) -> ir_dep_type(PT) ; true ), ir_dep_param_list(Ps).
+ir_dep_param_list(_).
+ir_dep_type(T) :- ir_dep_params(T), ( ir_type_base(T, B) -> ir_dep_base(B, typedefs), ir_dep_base(B, tags) ; true ).
+ir_type_base(T, B) :- nonvar(T), ( T = base(_, _) -> B = T ; T = ptr(_, T1) -> ir_type_base(T1, B) ; T = arr(_, T1) -> ir_type_base(T1, B) ; T = fn(R, _, _), ir_type_base(R, B) ).
+ir_dep_base(base(Q, Ss), What) :- is_list(Ss), !, ( What == defined -> ( is_list(Q), member(gattr(tagdep(Tag, L, M)), Q), member(S, Ss), compound(S), S =.. [_, Tag, Ms], is_list(Ms) -> ir_warn(deprecated(Tag, M, at(L, Tag, tag))) ; true ) ; ir_dep_specs(Ss, What) ).
+ir_dep_base(_, _).
+ir_dep_specs([], _).
+ir_dep_specs([S|Ss], What) :- ir_dep_spec(S, What), ir_dep_specs(Ss, What).
+ir_dep_spec(typedef(N), typedefs) :- atom(N), \+ ir_dep_plain(N), catch(ccl_typedef_of(N, TT), _, fail), nonvar(TT), ccl_gattr_of(TT, deprecated(L, M)), !, ir_warn(deprecated(N, M, at(L, N, typedef))).
+ir_dep_spec(S, tags) :- compound(S), S =.. [K, Tag, Ms], Ms == none, memberchk(K, [struct, union, enum]), ir_dep_tag(Tag, L, M), !, ir_warn(deprecated(Tag, M, at(L, Tag, tag))).   % a tag named, not defined: the lowering's own casts hold the definition
+ir_dep_spec(_, _).
+ir_dep_defs(base(Q, Ss)) :- is_list(Ss), member(S, Ss), compound(S), S =.. [K, _, Ms], memberchk(K, [struct, union]), is_list(Ms), !, ( is_list(Q), memberchk(gattr(tagdep(_, _, _)), Q) -> true ; ir_dep_members(Ms) ).
+ir_dep_defs(_).
+ir_dep_members([]).
+ir_dep_members([M|Ms]) :- ( M = member(T, _, _), nonvar(T), \+ ccl_gattr_of(T, deprecated(_, _)) -> ( ir_type_base(T, B) -> ir_dep_defs(B) ; B = none ), ir_dep_type(T), ir_dep_base(B, defined) ; true ), ir_dep_members(Ms).   % ... and the tag that a member's declaration defines
+ir_dep_typedef(Vs) :- Vs = [var(_, T, _)|_], ir_type_base(T, B), !, ir_dep_decl(B, Vs, noinit).
+ir_dep_typedef(_).
+%% ... a block's typedef of a deprecated typedef's name, `typedef oldint blk_t;', is not deprecated itself: the block's table
+%% keeps its resolved type, the attribute with it, so the function's block typedefs that have none of their own are kept by name
+ir_dep_block_typedef(Vs) :- nb_getval('$ir_fn', Fn), ( nb_current('$ir_dep_plain', Fn-Ps0) -> true ; Ps0 = [] ),
+    findall(N, ( member(var(N, T, _), Vs), atom(N), nonvar(T), \+ ccl_gattr_of(T, deprecated(_, _)) ), Ns), append(Ns, Ps0, Ps), nb_setval('$ir_dep_plain', Fn-Ps), ir_dep_typedef(Vs).
+ir_dep_plain(N) :- nb_current('$ir_dep_plain', Fn-Ps), nb_current('$ir_fn', Fn0), Fn0 == Fn, memberchk(N, Ps).
+ir_dep_fn(Name, FL, Ret, Ps) :- ccl_lang(c), atom(Name), ir_dep_any, \+ ir_dep_lib(Name), \+ ( nonvar(Ret), ccl_gattr_of(Ret, deprecated(_, _)) ), \+ ir_name_index(Name, deprecated(_, _)), !,
+    nb_getval('$ir_fn', F0), ( nb_current('$ir_gline', G0) -> true ; G0 = 0 ), ( nb_current('$ir_gname', N0) -> true ; N0 = none ),
+    nb_setval('$ir_fn', file), nb_setval('$ir_gname', Name), ( integer(FL) -> nb_setval('$ir_gline', FL) ; true ), ir_dep_param_list(Ps), ir_dep_type(Ret),
+    nb_setval('$ir_fn', F0), nb_setval('$ir_gline', G0), nb_setval('$ir_gname', N0).
+ir_dep_fn(_, _, _, _).
+ir_dep_type_use(T) :- ( ccl_lang(c), ir_dep_any, \+ ir_in_deprecated_fn -> ( ir_type_base(T, B) -> ir_dep_defs(B) ; true ), ir_dep_type(T) ; true ).
+ir_dep_at(L, G) :- ( integer(L), L > 0, nb_current('$ir_line', L0) -> nb_setval('$ir_line', L), ( catch(G, _, fail) -> true ; true ), nb_setval('$ir_line', L0) ; ( catch(G, _, fail) -> true ; true ) ).
+ir_dep_file(L, G) :- ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ( catch(G, _, fail) -> true ; true ).
+%% ... a member: at its access, and at the item of a list that gives it a value
+ir_dep_members_any :- ir_dep_table(Ds), memberchk('$dm'(_)-_, Ds).
+ir_dep_member_use(ST, N) :- ccl_lang(c), atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn, catch(ccl_member_type(ST, N, MT), _, fail), nonvar(MT), ccl_gattr_of(MT, deprecated(L, M)), !, ir_warn(deprecated(N, M, at(L, N, member))).
+ir_dep_member_use(_, _).
+ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ccl_lang(c), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, [] at a declaration's list -- the driver finds a place's own line by it (dr_dep_item_line/4) --, none where none is kept
+ir_dep_init(_, _, _).
+ir_dep_inits(Vs) :- \+ ccl_lang(cpp), ir_dep_members_any, !, forall(( member(var(_, T, I), Vs), nonvar(T), \+ ccl_gattr_of(T, deprecated(_, _)) ), ir_dep_init(T, I, [])).
+ir_dep_inits(_).
+ir_dep_init_(T, Items, P) :- catch(ccl_resolve_type(T, T1), _, fail), !,
+    (   T1 = arr(_, ET) -> ir_dep_init_elems(Items, ET, 0, P)
+    ;   T1 = base(_, [S]), compound(S), S =.. [K, _, _], memberchk(K, [struct, union]), catch(ccl_members_of(T1, Ms0), _, fail) -> findall(M, ( member(M, Ms0), M = member(_, N, _), N \== anon ), Ms), ir_dep_items(Items, Ms, Ms, K, 0, P)
+    ;   true ).
+ir_dep_init_(_, _, _).
+ir_dep_init_elems([], _, _, _).
+ir_dep_init_elems([I|Is], ET, X, P) :- ( I = item(_, V), nonvar(V), V = init(Sub) -> ir_dep_path(P, X, P1), ir_dep_init_(ET, Sub, P1) ; true ), X1 is X + 1, ir_dep_init_elems(Is, ET, X1, P).
+ir_dep_path(P, X, P1) :- ( P == none -> P1 = none ; P1 = [X|P] ).
+ir_dep_items([], _, _, _, _, _).
+ir_dep_items([item(D, V)|Is], Rest0, All, K, X, P) :-
+    (   D = [field(F)|Deep], append(_, [member(MT, F, _)|After], All) -> Found = yes, Kd = member
+    ;   D == [], Rest0 = [member(MT, F, _)|After] -> Found = yes, Deep = [], ( P == none -> Kd = member ; reverse([X|P], Path), Kd = pos(Path) )
+    ;   Found = no ),
+    (   Found == no -> true
+    ;   ( nonvar(MT), ccl_gattr_of(MT, deprecated(L, Msg)) -> ir_warn(deprecated(F, Msg, at(L, F, Kd))) ; true ),
+        ( Deep == [], nonvar(V), V = init(Sub) -> ir_dep_path(P, X, P1), ir_dep_init_(MT, Sub, P1) ; Deep \== [] -> ir_dep_deep(Deep, MT) ; true ),
+        (   Deep == [], \+ ( nonvar(V), V = init(_) ), \+ ( nonvar(V), V = str(_) ), ir_dep_aggregate(MT) -> true   % an item that elides a brace: the places after it are not followed
+        ;   K == union, D == [] -> true
+        ;   X1 is X + 1, ir_dep_items(Is, After, All, K, X1, P) ) ).
+ir_dep_deep([], _) :- !.   % a designator's later steps, `.in.c = 1': each member that it names
+ir_dep_deep([field(F)|D], T) :- catch(ccl_member_type(T, F, MT), _, fail), nonvar(MT), !, ( ccl_gattr_of(MT, deprecated(L, M)) -> ir_warn(deprecated(F, M, at(L, F, member))) ; true ), ir_dep_deep(D, MT).
+ir_dep_deep([at(_)|D], T) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, ir_dep_deep(D, ET).
+ir_dep_deep(_, _).
+ir_dep_aggregate(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) ; T1 = base(_, [S]), compound(S), functor(S, K, _), memberchk(K, [struct, union]) ), !.
+%% ... AND IN A CONSTANT INITIALIZER AND AN UNEVALUATED OPERAND (1.6.125), which no lowering of an expression reaches: a
+%% global's and a static local's initializer, `int *gp = &oldv;' and `struct P gpp = { old, &oldv };', the operand of sizeof
+%% and of GNU's __alignof__, a static assertion's expression and a case label's value are walked for the names that they use
+%% (ir_dep_walk/1): an object, a function, an enumerator, a member and a type. A `typeof' operand, an array's bound and a
+%% _Generic's controlling expression are no part of the AST (Not done)
+ir_dep_expr(E) :- ccl_lang(c), nonvar(E), E \== none, !, ( catch(ir_dep_walk(E), _, fail) -> true ; true ).
+ir_dep_expr(_).
+ir_dep_walk(E) :- var(E), !.
+ir_dep_walk(E) :- atomic(E), !.
+ir_dep_walk(id(N)) :- !, ir_dep_id(N).
+ir_dep_walk(member(X, N)) :- !, ir_dep_walk(X), ( catch(ccl_type_of(X, TX), _, fail) -> ir_dep_member_use(TX, N) ; true ).
+ir_dep_walk(arrow(X, N)) :- !, ir_dep_walk(X), ( catch(( ccl_type_of(X, TX0), ccl_resolve_type(TX0, TX1) ), _, fail), ( TX1 = ptr(_, TX) ; TX1 = arr(_, TX) ) -> ir_dep_member_use(TX, N) ; true ).
+ir_dep_walk(cast(T, X)) :- !, ir_dep_type_use(T), ir_dep_walk(X).
+ir_dep_walk(sizeof_type(T)) :- !, ir_dep_type_use(T).
+ir_dep_walk(alignof_type(T)) :- !, ir_dep_type_use(T).
+ir_dep_walk(compound_lit(T, I)) :- !, ir_dep_type_use(T), ir_dep_init(T, I, none), ir_dep_walk(I).
+ir_dep_walk(E) :- functor(E, F, 1), memberchk(F, [str, wstr, u8str, u16str, u32str]), !.
+ir_dep_walk([X|Xs]) :- !, ir_dep_walk(X), ir_dep_walk(Xs).
+ir_dep_walk(E) :- E =.. [_|As], ir_dep_walk(As).
+ir_dep_id(N) :- atom(N), ( ir_lookup(N, loc(A, T)) -> ir_deprecated_use(N, A, T) ; ir_dep_table([_|_]), ir_dep_enumerator(N, _, _, _) -> ir_dep_enumerator_use(N) ; true ), !.
+ir_dep_id(_).
+%% AN ATTRIBUTE THAT CLANG IGNORES (1.6.125; -Wignored-attributes): GNU's `gnu_inline' on a function that is not declared
+%% inline, `'gnu_inline' attribute requires function to be marked 'inline', attribute ignored', at the attribute's line, at
+%% each declaration of the file that has it (the reader's mark, ccl_ginl_mark/3)
+ir_attr_ignored(N, T) :- ccl_lang(c), nonvar(T), ( T = fn(R, _, _) -> true ; R = T ), nonvar(R), ccl_gattr_of(R, ignored(W, L)), integer(L), \+ ( atom(N), catch('$ir_hlib'(N), _, fail) ), !,
+    ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(attr_ignored(W), P, L)|Ws]).
+ir_attr_ignored(_, _).
+%% strncat'S SIZE (1.6.125; clang's CheckStrncatArguments, -Wstrncat-size): the size that is the sizeof of the destination,
+%% `strncat(buf, src, sizeof(buf))', or that less the destination's length, `sizeof buf - strlen(buf)', is `the value of the
+%% size argument in 'strncat' is too large, might lead to a buffer overflow' where the destination is an array of a constant
+%% bound past one, with clang's note `change the argument to be the free space in the destination buffer minus the
+%% terminating null byte', and `the value of the size argument to 'strncat' is wrong' where it is not; the sizeof of the
+%% source, alone or less anything, `size argument in 'strncat' call appears to be size of the source', with the note over
+%% such an array. The operands are names, through casts, as clang's referToTheSameDecl has them. In C alone. It said nothing
+ir_strncat_call(id(N), Args) :- \+ ccl_lang(cpp), atom(N), memberchk(N, [strncat, '__builtin_strncat']), Args = [D0, S0, L0|_], !, ( catch(ir_strncat_warn(D0, S0, L0), _, fail) -> true ; true ).
+ir_strncat_call(_, _).
+ir_strncat_warn(D0, S0, L0) :- ir_strip_casts(D0, D), ir_strip_casts(S0, S), ir_strip_casts(L0, Len),
+    (   Len = sizeof(X0) -> ir_strip_casts(X0, X), ( ir_same_name(X, D) -> P = 1 ; ir_same_name(X, S), P = 2 )
+    ;   Len = bin(-, A0, B0), ir_strip_casts(A0, sizeof(X0)), ir_strip_casts(X0, X), ir_strip_casts(B0, B),
+        (   ir_same_name(X, D), B = call(id(SL), [Y0|_]), memberchk(SL, [strlen, '__builtin_strlen']), ir_strip_casts(Y0, Y), ir_same_name(Y, D) -> P = 1
+        ;   ir_same_name(X, S), P = 2 ) ),
+    ( catch(ccl_type_of(D, DT0), _, fail), catch(ccl_resolve_type(DT0, arr(Bd, _)), _, fail), nonvar(Bd), catch(ccl_const_eval(Bd, NB), _, fail), integer(NB), NB > 1 -> Known = yes ; Known = no ),
+    ( P == 2 -> W = src ; Known == yes -> W = large ; W = wrong ), ir_warn(strncat_size(W, Known)).
+ir_strip_casts(E, X) :- nonvar(E), E = cast(_, E1), !, ir_strip_casts(E1, X).
+ir_strip_casts(E, E).
+ir_same_name(id(A), id(B)) :- atom(A), A == B.
 %% A MEMORY FUNCTION'S SIZE THAT IS THE sizeof OF ITS POINTER (1.6.124; clang's CheckMemaccessArguments, -Wsizeof-pointer-memaccess):
 %% over memset, bzero, memcpy, mempcpy, memmove, memcmp, bcmp, strncpy, strncmp, strncasecmp and strndup, where the size is
 %% `sizeof' of the very expression that is the destination or the source, a pointer -- `memset(s, 0, sizeof(s))' -- `'memset'
@@ -7349,6 +7531,7 @@ ir_const_int(neg(int(N)), M) :- !, M is -N.
 ir_const_int(E, V) :- ccl_const_eval(E, V), !.
 ir_const_int(E, _) :- ir_fail(case(E)).
 ir_switch_body([], _, _).
+ir_switch_body([case(L, E, _)|_], _, _) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.   % a case label's deprecated names (1.6.125)
 ir_switch_body([case(_, E, S)|Is], Cases, D) :- !, memberchk(case(E, L), Cases), ir_block(L), ir_switch_body([S|Is], Cases, D).
 ir_switch_body([default(_, S)|Is], Cases, D) :- !, ir_block(D), ir_switch_body([S|Is], Cases, D).
 ir_switch_body([S|Is], Cases, D) :- ir_stmt(S), ir_switch_body(Is, Cases, D).
@@ -7359,6 +7542,9 @@ ir_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !, ir_fail(member_of
 ir_item(dtor_def(_, _, _, _)) :- !, ir_fail(destructor).
 ir_item(declaration(_, _, _, Vs)) :- member(var(N, _, _), Vs), \+ atom(N), !, ir_fail(member_of_class(N)).
 ir_item(I) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), \+ ccl_lang(cpp), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ir_member_nothing(B), fail.   % C's members that declare nothing (1.6.123, below)
+ir_item(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_decl(B, [], noinit)), fail.   % the deprecated names of a record's members (1.6.125)
+ir_item(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_typedef(Vs)), fail.
+ir_item(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_expr(E)), fail.
 ir_item(declare(L, B)) :- ir_declares_nothing(B), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ir_warn(no_declaration), fail.   % C's `int;' and `struct { int a; };' (1.6.123)
 ir_item(declare(_, base(_, [class(_, N, _, _)]))) :- !, ir_fail(class(N)).
 ir_item(ctor(_, _, _, _, _)) :- !, ir_fail(constructor).
@@ -7367,7 +7553,7 @@ ir_item(method(_, _, _, N, _, _, _)) :- !, ir_fail(method(N)).
 ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_consteval'(Name), _, fail), !.   % AN IMMEDIATE FUNCTION IS NOT EMITTED (0.234; [dcl.constexpr]/2): every call of it is folded where it stands (cpp_free_call/5, cpp_consteval_fold/2) or refused, as clang emits none -- libc++'s `__buffer_size' and `__determine_arg_t' were dead functions, and libc++ 22's `is_within_lifetime' holds a builtin no run time has
 ir_item(function(FL, _, _, Name, _, _, none)) :- atom(Name), !, ir_fdecl_note(Name, FL).                 % a PROTOTYPE: nothing to define, and its `declare' line comes from the externals a call names (declval and kin, declared and never defined)
 ir_item(function(FL, nxif(_, Sto), Ret, Name, Params0, Var, Body)) :- !, ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)).   % a noexcept condition the desugaring left (0.199): the storage alone
-ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ir_fdecl_note(Name, FL), ir_attr_void_warn(Name, FL, fn(Ret, [], no)),
+ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ir_fdecl_note(Name, FL), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
     ( Name == '$cpp_ginit' -> nb_setval('$ir_cpp_ginit', yes) ; atom(Name), atom_concat('$cpp_ginit.', PA, Name), atom_number(PA, P) -> nb_getval('$ir_inits', Es0), append(Es0, [init(ctor, P, Name)], Es1), nb_setval('$ir_inits', Es1) ; true ),   % C++'s dynamic initialization of the unit's globals, run before main (0.112), the last constructor of the unit's list (1.6.8, ir_inits_emit/0); one of an init_priority at its priority (1.6.103, cpp_ginit_put/4)
     (   Params0 = [P0|Params], ( P0 = param(TT, this) ; P0 = param(TT, this, _) ), catch('$cpp_static_abi'(Name), _, fail)   % A STATIC MEMBER FUNCTION of the program is defined with no `this' (0.160), as it is called (ir_call) ...
     ->  ( Body = block(Is), ir_names_this(Is) -> Body1 = block([declaration(FL, none, TT, [var(this, TT, nullptr)])|Is]) ; Body1 = Body )   % ... and a body that still NAMES it -- a lambda made there that captured it, libc++'s variant `__make_fmatrix_impl' -- has the null the desugaring kept, as a local
@@ -7375,7 +7561,7 @@ ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_f
     ir_arr_params_note(Name, FL, Params), ir_nx_guard(Name, FL, Body1, Body2), ir_warn_mark(WM0), nb_setval('$ir_fn_wmark', WM0), nb_setval('$ir_cg_fail', none), ir_function(Sto, Ret, Name, Params, Var, Body2, Text), ir_warn_order(WM0, Name), ir_cg_fail_now,
     ir_add_fdef(Text),
     ir_fn_sym(Name, Sym), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [Sym|Ds]), ir_inits_note(Name, Ret, Sym).
-ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
+ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
 ir_item(extern_c(_, Is)) :- !, ir_items(Is).                              % C++ (M6): C linkage is what every name has
 ir_item(namespace(_, _, Is)) :- !, ir_items(Is).                          % a namespace flattens to bare names (the symbol table's view too)
 ir_item(using(_, _)) :- !.
@@ -7541,7 +7727,7 @@ ir_globals([], _).
 ir_globals([var(N, T, Init)|Vs], Sto) :-
     nb_setval('$ir_gname', N),   % the global whose constant a warning's words name the file of (1.6.104, ir_excess_warn/1)
     ccl_resolve_type(T, T1),
-    ( nb_current('$ir_gline', GL0) -> ir_attr_void_warn(N, GL0, T1) ; true ),   % a function of no value with warn_unused_result (1.6.124)
+    ( nb_current('$ir_gline', GL0) -> ir_attr_void_warn(N, GL0, T1) ; true ), ir_attr_ignored(N, T1),   % a function of no value with warn_unused_result (1.6.124); gnu_inline on one that is not inline (1.6.125)
     (   ccl_gattr_of(T1, alias(Tg)), Sto \== typedef -> ir_alias_def(N, T, T1, Tg)   % GCC's alias (1.6.40): the declaration names the target's symbol, used or not
     ;   ( T1 = fn(_, _, _) ; Sto == extern, Init == none ; Sto == typedef ) -> true   % AN `extern' OBJECT WITH AN INITIALIZER IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2): `extern int w = 4;' was an undefined symbol at the link
     ;   ( Sto == extern, Init \== none, ( ccl_lang(c) -> true ; \+ ir_const_object_type(T1) ) -> ir_warn(extern_init) ; true ),   % clang's `'extern' variable has an initializer' (1.6.123, -Wextern-initializer): C's each, C++'s that is not const

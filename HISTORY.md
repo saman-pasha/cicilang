@@ -441,6 +441,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.122 | a conversion's warning at its value's line, the narrowing's note and line, a double literal that rounds to zero, C++'s designators out of order, an enumerator's enumeration, a warned file's read not kept, C's undeclared type name in a cast, an array member's braced items, a file's constexpr object's and a static member's constant, a later statement's precedence, braces around a scalar | the chain GREEN; thirteen driver checks against clang 23, 52 broken copies (reader 263, lowering 284) |
 | 1.6.123 | clang's default warnings that the compiler did not say: a switch's, a string literal's and distinct pointers' comparison, an extern initializer, a declaration that declares nothing, a null indirection, C's absolute value functions, sizeof over sizeof, a logical not on a comparison's left, a dangling else, a specifier twice, a typedef of no name, a macro defined again, builtin macros, a directive's extra tokens; a struct's member that declares nothing builds | the chain GREEN; fifteen driver checks against clang 23, 124 broken copies (reader 264, lowering 285) |
 | 1.6.124 | clang's default warnings that the compiler did not say, II: the words of the file's text -- a multi-character constant, an unknown escape, an implicitly unsigned literal, a nested comment, a trigraph, a backslash before a space --, C's result thrown away of warn_unused_result and [[nodiscard]], C's deprecated names, sizeof of a pointer in a memory function, a command line's macro defined again, #line's and #include_next's extra tokens, a typedef of a tag alone | the chain GREEN; seventeen driver checks against clang 23, 152 broken copies (reader 265, lowering 286) |
+| 1.6.125 | clang's default warnings that the compiler did not say, III: C's deprecated on a typedef, a tag, an enumerator and a member, a deprecated name in a constant initializer and an unevaluated operand, a name's attributes over every declaration of it, a word at its name's own line, C23's spellings of GCC's attributes, the attributes and specifiers that clang ignores, strncat's size | the chain GREEN; sixteen driver checks against clang 23, 180 broken copies (reader 266, lowering 287) |
 
 ## M5 — the C++ mode
 
@@ -33939,3 +33940,123 @@ GREEN, 560 ok and 0 failed (50 s); the driver gate GREEN, 580 ok and 0 failed (8
 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (346 s); the
 libcxx gate GREEN, 24 ok and 0 failed (225 s); the cpp gate GREEN, 2141 ok and 0 failed (1679 s); the ccllib gate GREEN,
 625 ok and 0 failed (1356 s). No CI job ran (the owner's rule of 0.271).
+
+## 1.6.125 — clang's default warnings that the compiler did not say, III: a deprecated typedef, tag, enumerator and member, a name's attributes over its declarations, the attributes and specifiers that clang ignores, strncat's size
+
+**1.6.125: at the user's word "Next", a third batch of the record of clang's warnings in Not done: thirteen forms that
+the record of 1.6.124 named and three beside them, each against clang 23 (`.ci-bin`). cocolog's master has no commit
+after 3.82.1 (b323c42), and its pin stays.**
+
+1. C'S `deprecated` ON A TYPEDEF, A TAG, AN ENUMERATOR AND A MEMBER (`-Wdeprecated-declarations`), which were read and
+   dropped. THE READER KEEPS THEM (reader 266): the attribute after a record's or an enumeration's key, after its body
+   and at a declaration of the tag alone is the tag's, taken out of the declarator's notes -- `struct T2 { int x; }
+   __attribute__((deprecated)) t2v;` marked t2v --; an enumerator's is the enumerator's; a member's is a qualifier of
+   the member's type, and the object declared after the record has none of it. The tag's and the enumerator's marks are
+   qualifiers of the base whose specifiers hold them, `gattr(tagdep(Tag, Line, Words))` and `gattr(edep(Name, Line,
+   Words))`, which a kept read holds and the noter writes into the enumerators' table. THE LOWERING SAYS THE USES: a
+   typedef's name once for the declaration that names it, whatever its declarators, for each parameter, the result, a
+   member's declaration, another typedef, a cast, `sizeof` and `_Alignof`; a tag's once for each declarator, as clang
+   counts them; an enumerator's at its use, each enumerator of a deprecated enumeration with the note at the
+   enumeration; a member's at `.` and `->`, at a designated item, at each later step of a designator and at an item that
+   gives it a value by its place. A case label's enumerator with no words of its own is clang's
+   `-Wdeprecated-declarations-switch-case`. A declaration that is deprecated itself, and a deprecated function's
+   signature and body, say none. A unit with no such mark is not walked.
+2. A DEPRECATED NAME IN A CONSTANT INITIALIZER AND IN AN UNEVALUATED OPERAND, which no lowering of an expression
+   reaches: a global's and a static local's initializer, the operand of `sizeof` and of `__alignof__`, a static
+   assertion and a case label's value are walked for the names that they use.
+3. A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (C17 6.7/4, clang's `mergeDeclAttributes`): a function
+   declared with `warn_unused_result`, `[[nodiscard]]`, `pure`, `const` or `deprecated` in the program's own header and
+   defined in the file lost the attribute in that file, and so did an object's. The names whose declarations differ in
+   these attributes are found once a unit; a use asks its own declaration first.
+4. THE WORD AT THE NAME'S OWN LINE, the driver's: where a statement or a declaration runs over several lines, the K-th
+   word of a name stands at the line of the name's K-th token in it; a name that an object-like macro writes stands at
+   the macro's line with clang's note `expanded from macro 'M'`; a member given a value by its place stands at its
+   item's line. The note's file is the file that writes the word `deprecated` at the attribute's line.
+5. C23'S SPELLINGS: `[[gnu::warn_unused_result]]` with its scope as written in the words, `[[gnu::pure]]`,
+   `[[gnu::const]]` and `[[gnu::gnu_inline]]`; `deprecated`'s second argument, the replacement, is no part of the words.
+6. THE ATTRIBUTES AND SPECIFIERS THAT CLANG IGNORES (`-Wignored-attributes`, `-Wmissing-declarations`): `gnu_inline` on
+   a function that is not declared inline, at each declaration; a storage word, a thread word, `const`, `volatile`
+   beside a `const` and `_Atomic` on a declaration of a tag alone, `'static' ignored on this declaration`; an attribute
+   before the key or after those words, `attribute 'packed' is ignored, place it after "struct" to apply attribute to
+   type declaration`; `typedef const T;`'s qualifier after `typedef requires a name`; and `'packed' attribute ignored`
+   on an object, a function, a typedef, a parameter and before a declaration's specifiers. The driver reads them from
+   the file's tokens, in C.
+7. strncat'S SIZE (`-Wstrncat-size`): the sizeof of the destination, or that less its length, is `too large` over an
+   array of a constant bound with clang's note, and `wrong` over a pointer; the sizeof of the source `appears to be size
+   of the source`. Said at once.
+
+WHAT IS LEFT is in RULES.md's Not done, the warnings' record: a deprecated record or enumeration of no name; a
+deprecated type's use in a header's declarations that define nothing; a use in the operand of `typeof`, in an array's
+bound, in an enumerator's value and in a `_Generic`'s controlling expression, each folded or dropped by the read; a
+member's place after an item that elides a brace; a function-like macro's note; the attribute of a declaration after the
+use; clang's limit of twenty errors under `-Werror`; a header of an `-isystem` directory, read as the program's own;
+`volatile` alone; the words of `-Wignored-attributes` that are a table by the attribute; and the four default warnings
+that have no rule still, `-Wunsequenced`, `-Wunknown-attributes`, `-Wvisibility` and
+`-Wincompatible-library-redeclaration`. One test that no program reaches has its record: a library header's definition
+over a deprecated type (`ir_dep_lib/1`).
+
+THE CHECKS. Sixteen checks of the driver gate, each against clang 23 live, over twenty files: the typedefs, the tags,
+the members, the enumerators, the attributes over every declaration with the program's own header, the initializers and
+the unevaluated operands, C23's spellings under `-std=c23`, the ignored attributes and specifiers, strncat, three files
+over the program's own headers with a second build over one store, the statements of several lines and the macros, the
+flags turned off -- `-Wno-deprecated-declarations-switch-case`, `-Wno-deprecated-declarations`,
+`-Wno-ignored-attributes` and `-Wno-strncat-size` --, `-Werror=deprecated-declarations`, and the case labels. THE NET.
+Every C run fixture, 305 files, was read with -fsyntax-only by this compiler and by clang over a fresh HOME, and the
+words of the step's seventeen flags were compared line by line, once over a first text and again over the final one: 304
+the same both times. Nine of them have such a word, forty-seven words in all, and three of those differed at 1.6.124 and
+are the same as clang's now: `enumattr.c`, a deprecated enumeration's uses and enumerators; `gnuinline.c`, `gnu_inline`
+with no inline; `packlead.c`, an attribute before the key. One differs still, a form of 1.6.124's that is in Not done:
+`spelling.c`, a constant in the argument of a macro that makes a string of it, which says its word where clang says
+none. A sample of the C++ run fixtures, the 83 files of 1.6.123's sample, was read the same way by clang++, twice too:
+each the same, none with a word.
+
+FAULTS ON THE WAY. The first design kept the tags' and the enumerators' marks in a global of the read, and lost them:
+the parser backtracks between the file's items, and a backtrackable note is undone with it. The marks are qualifiers of
+the base that holds them now, a part of the AST, and the lowering reads them from the enumerators' table that it notes
+for every unit. A header's definitions that the file takes reach the lowering with the header's file; its prototypes,
+typedefs and records do not, so their words are Not done. A for's declaration was not walked. A designator of two steps,
+`.in.c`, and a compound literal used as a place said nothing. A case label is lowered by the switch's body, not as a
+statement, and said nothing there. A member given a value by its place on a later line stood at the statement's line,
+and a list's members' words stood before its values' words, where clang says them after. A block's typedef of a
+deprecated typedef looked deprecated itself, since the block's table keeps the resolved type. `__attribute__((packed))
+struct { int a; };` said `'packed' attribute ignored`, where clang says of a record of no name `declaration does not
+declare anything` alone. A check's title that held a backtick was a command substitution of sh.
+`-Werror=deprecated-declarations` over a file of twenty-one warnings differed: clang stops after twenty errors (Not
+done), and the check takes two smaller files. The set-aside of a declaration's notes over a record's body was removed as
+a text that no check proved, and the tags' check failed: it was put back, and four copies hold it. A header of an
+`-isystem` directory is read as the program's own, so no program shows the guard of a library's definition.
+
+THE BROKEN COPIES. 180 copies of the step's tree, each one rule broken alone, and the checks caught each: the last run,
+four parts at a time over the final text, 45 copies a part. The first run, 182 copies, left 38 uncaught, the second, 180
+copies, eleven, and the third, 179 copies, one. An uncaught copy was one of three things. ITS LIST OF CHECKS DID NOT
+NAME THE CHECK THAT HOLDS ITS FORM: the copies of the notes that a record's body must not lose, nor leave to the
+declarator after it, were asked of the members' check, and the tags' check holds them. OR IT SHOWED A FORM THAT NO CHECK
+HELD, and the form went into a check's file -- among them a file whose one deprecated name is a block's typedef, a case
+label's enumerator with words of its own beside one with none, a union's second member and an unnamed bit-field among
+the places of a list, a tag whose attribute stands far below its name in a header, a second build over one store for the
+marks of a kept read, a body's brace on a statement's first line, a macro of the line that does not write the name, a
+function that another declaration makes deprecated, another function's block typedef of a deprecated name, and an
+attribute after the words after a record's body. OR IT BROKE A TEXT THAT NO PROGRAM REACHES, and the text was removed:
+the read's own noting of the marks, which the lowering does again for every unit; the file-scope branch of the test of a
+deprecated function and the set of the globals' names in the walk of a declaration; the test of a deprecated function in
+the walk of an unevaluated operand; the branch of a name's walk over the reader's table of globals; the test of the
+words in the lowering's kind of a case label; the exclusion of a header's items, replaced by the walk of the definitions
+that the file takes with their header's file; the test of a tag in the branch of no body; and a test of the leading
+words' list. Two texts that were removed so were needed, which a check showed at once, and were put back: the set-aside
+of a declaration's notes over a record's body (the tags' check lost three objects' words), with four copies now, and the
+specifiers' notes of an inner type in an enumerator's value (the enumerators' check lost one). The last uncaught copy,
+the specifiers' notes kept for the next declaration, showed a rule that was not there: a member's declaration that
+defines a deprecated tag said nothing of the tag, where clang says it; the members' walk asks it now
+(`ir_dep_members/1`), two records of the tags' check hold it, and a copy of its own breaks it.
+
+THE VERSIONS. The module 1.6.125. The reader 266: the marks of a deprecated tag, enumerator and member, the scope of
+`[[gnu::warn_unused_result]]` and the mark of an ignored `gnu_inline` are parts of a kept read. The lowering 287.
+cocolog 3.82.1 (b323c42).
+
+THE CHAIN. The chain ran over wt104, the step's tree with its edits, after its two modules were built over cocolog
+3.82.1, one gate at a time with a fresh HOME and nothing beside it: the toolchain gate GREEN, 17 ok and 0 failed (2 s);
+the flow gate GREEN, 61 ok and 0 failed (517 s); the reader gate GREEN, 174 ok and 0 failed (4 s); the compile gate
+GREEN, 560 ok and 0 failed (43 s); the driver gate GREEN, 596 ok and 0 failed (835 s); the objects gate GREEN, 29 ok and
+0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (335 s); the
+libcxx gate GREEN, 24 ok and 0 failed (207 s); the cpp gate GREEN, 2141 ok and 0 failed (1581 s); the ccllib gate GREEN,
+625 ok and 0 failed (1398 s). No CI job ran (the owner's rule of 0.271).

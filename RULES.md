@@ -3309,6 +3309,30 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone:
   C++'s are read and dropped still (Not done). They were read and dropped. The driver gate's checks of 1.6.124.
   (1.6.124)
+- C'S `deprecated` ON A TAG, AN ENUMERATOR AND A MEMBER IS KEPT (1.6.125, reader 266; GCC's manual, the common type
+  attributes and the enumerator attributes, C23 6.7.12.3; `ccl_dep_mark/1`, `ccl_dep_split/2`, `ccl_dep_split_named/3`,
+  `ccl_tagdep_note/3`, `ccl_edep_note/2`, `ccl_tagdeps_open/1`, `ccl_tagdeps_close/3`, `ccl_collect_deps/3`,
+  `ccl_dep_entry/2`, `ccl_member_dep/2`, `ccl_gattrs_saved/1`, `ccl_gattrs_put/1`): the attribute after a record's or an
+  enumeration's key, `struct __attribute__((deprecated)) T {`, after its body, `} __attribute__((deprecated("m")));`,
+  and at a declaration of the tag alone is the tag's -- the note is taken out of the declarator's, so that `struct T2 {
+  int x; } __attribute__((deprecated)) t2v;` marks T2 and not t2v, whose use said `'t2v' is deprecated` --, and an
+  enumerator's is the enumerator's. Each is a note of the specifiers that hold it (`'$ccl_tagdeps'`, a backtrackable
+  `td(List)`), and their end takes the notes and makes each a qualifier of the base -- the end of a type's specifiers in
+  an enumerator's value, `B = sizeof(struct Z { int z; })`, takes none of the enumeration's away --: `gattr(tagdep(Tag,
+  Line, Words))` and `gattr(edep(Name, Line, Words))`, which a kept read holds and the bulk noter writes into the
+  enumerators' table as `'$dt'(Tag)-d(Line, Words)` and `'$de'(Name)-d(Line, Words)`, with `'$dm'(any)-1` where a type's
+  qualifiers, a pointer's too, hold `deprecated` at all -- the lowering notes every unit again and reads them there. A
+  member's is the qualifier `gattr(deprecated(Line, Words))` of its type, its declarator's or its specifiers', the
+  declarator's taken out of the notes, so that the next declarator and the object declared after the record have none:
+  `struct S { int b __attribute__((deprecated)); } s1;` made s1 deprecated. The declaration's own notes are set aside
+  while a record's body is read and put back after it: the members' specifiers start the notes afresh, so the attribute
+  before a declaration's specifiers, `__attribute__((deprecated)) struct LD { int x; } ld1;`, was lost over the body,
+  and a later declarator's over a record in an initializer before it. An unnamed record's and enumeration's attribute
+  stays its declarator's (Not done). ALSO (1.6.125): `[[gnu::warn_unused_result]]` is `fattr(wur(Scope))`, the scope as
+  written, `[[gnu::pure]]` and `[[gnu::const]]` the notes of GCC's, `[[gnu::gnu_inline]]` GCC's `gnu_inline`;
+  `deprecated`'s second argument, the replacement, is no part of the words; and `gnu_inline` on a function that is not
+  inline is the result's qualifier `gattr(ignored(gnu_inline, Line))`, the attribute's line (`ccl_ginl_mark/3`). In C
+  alone. The driver gate's checks of 1.6.125. (1.6.125)
 - A label's body may be a declaration ([stmt.label], C23): `ccl_label_body` falls to `ccl_block_item`. (0.91)
 - `__func__`, `__FUNCTION__`, `__PRETTY_FUNCTION__` name the enclosing function unless the program declares them
   (`ccl_func_name/1`); their text is clang's since 0.166 (the topic Function names and source locations). (0.108,
@@ -17364,29 +17388,32 @@ in the first topic (The ccllib gate).
   that `#if 0` opens is none. The driver gate's check of 1.6.123 and its check of 1.6.124's leftovers. (1.6.123,
   1.6.124)
 - ... C'S RESULT THROWN AWAY OF A FUNCTION OF `warn_unused_result` OR `[[nodiscard]]` (1.6.124; clang's
-  `DiagnoseNoDiscard`, C23 6.7.12.2; `ir_call_fattr/2`, `ir_fattr_result/2`, `ir_fn_void/1`, `ir_attr_void_warn/3`, the
+  `DiagnoseNoDiscard`, C23 6.7.12.2; `ir_call_fattr/2`, `ir_fattr_result/3`, `ir_fn_void/1`, `ir_attr_void_warn/3`, the
   reader's notes of the C reader's topic): a call whose value a statement, a comma's left operand or a for's part throws
   away is `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]`, `...
-  'nodiscard' attribute`, and with the attribute's words `... 'nodiscard' attribute: keep it`; these stand before GCC's
-  `const` and `pure` words (1.6.113) where a function has both, and a conditional whose two arms are such calls says its
-  last arm's words, one whose first arm is a plain call none, as clang's `isUnusedResultAWarning` has it. A cast to void
-  and a used value say none. A function of no value says none at its call, and at each of its declarations in the file
-  `attribute 'warn_unused_result' cannot be applied to functions without return value [-Wignored-attributes]`,
-  `'nodiscard'` alike, a header's definition in the header's name after the include's chain. They are said at once, in
-  the function's order of its words (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124.
-  (1.6.124)
+  'nodiscard' attribute`, and with the attribute's words `... 'nodiscard' attribute: keep it`; C23's
+  `[[gnu::warn_unused_result]]` says `... 'gnu::warn_unused_result' attribute`, its scope as written,
+  `'__gnu__::warn_unused_result'` (1.6.125), and on a function of no value `attribute 'gnu::warn_unused_result' cannot
+  be applied ...`, the scope `gnu` however written; these stand before GCC's `const` and `pure` words (1.6.113) where a
+  function has both, and a conditional whose two arms are such calls says its last arm's words, one whose first arm is a
+  plain call none, as clang's `isUnusedResultAWarning` has it. A cast to void and a used value say none. A function of
+  no value says none at its call, and at each of its declarations in the file `attribute 'warn_unused_result' cannot be
+  applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
+  header's name after the include's chain. They are said at once, in the function's order of its words
+  (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
 - ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3;
-  `ir_deprecated_use/2`, `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`,
-  `dr_deprecated_file/4`, `dr_top_id/4`): a name whose declaration has `deprecated` -- GCC's
+  `ir_deprecated_use/3`, `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`,
+  `dr_deprecated_file/5`, `dr_top_id/4`): a name whose declaration has `deprecated` -- GCC's
   `__attribute__((deprecated))` and `((deprecated("words")))`, C23's `[[deprecated]]` and `[[deprecated("words")]]` --
   is `'old1' is deprecated [-Wdeprecated-declarations]`, with the words `'old2' is deprecated: use new1`, at each call
   by the name, each value of the name -- an object's and a function's taken as a pointer -- and each place of it, an
   assignment's left side; and clang's note `'old1' has been explicitly marked deprecated here` stands at the attribute's
   line, in the file that declares the name: the reader's line names no file, so the driver finds it by the tokens -- the
   file itself, then each header that it includes, a library's too, the first that names the name outside every brace
-  within three lines of the attribute's line, and where none does, a block's declaration, the file itself. A use in a
-  function that is deprecated itself says none. Said at once, before a word that the body keeps to its end. Each built
-  with no word. The driver gate's checks of 1.6.124. (1.6.124)
+  within three lines of the attribute's line, and where none does, a block's declaration, the file itself (1.6.125: the
+  file that writes the word `deprecated` at that line is asked first, and the word stands at the name's own line; the
+  rules of 1.6.125 below). A use in a function that is deprecated itself says none. Said at once, before a word that the
+  body keeps to its end. Each built with no word. The driver gate's checks of 1.6.124. (1.6.124, 1.6.125)
 - ... A MEMORY FUNCTION'S SIZE THAT IS THE sizeof OF ITS POINTER (1.6.124; clang's `CheckMemaccessArguments`,
   -Wsizeof-pointer-memaccess; `ir_memaccess_call/2`, `ir_memaccess_fn/2`, `ir_memaccess_warn/3`, `ir_memaccess_fits/7`,
   `ir_same_record_ptr/2`): over `memset`, `memcpy`, `mempcpy`, `memmove`, `memcmp`, `bcmp`, `strncpy`, `strncmp`,
@@ -17402,6 +17429,91 @@ in the first topic (The ccllib gate).
   `as the source` for a later argument. An array's, a dereference's, a cast's and another type's sizeof say none. In C
   and in C++; kept to the body's end, as clang's `DiagRuntimeBehavior` has it, before the call's fortify word. Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
+- ... A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (1.6.125; C17 6.7/4 and clang's `mergeDeclAttributes`: a
+  later declaration inherits an earlier one's; `ir_name_index/2`, `ir_attr_names/1`, `ir_attr_merge/2`,
+  `ir_type_attrs/2`, `ir_fattr_of/3`, the reader's `ccl_tab_all/3`): the table answers a name with one declaration's
+  type, so `int hres(int) __attribute__((warn_unused_result));` in the program's own header and `int hres(int x) { ...
+  }` in the file lost the attribute in that file, as `[[nodiscard]]`, `pure`, `const` and `deprecated` were lost, and an
+  object's `extern int hobj __attribute__((deprecated));` before `int hobj = 4;`. The names whose declarations differ in
+  these attributes are found once a unit (`'$ir_attr_names'`, Name-Attributes: every entry of the file scope asked once,
+  then each such name's declarations), a filter of time -- a use asks its own declaration's type first, and the list is
+  empty for most units --, and a call thrown away, a name's use and a deprecated function's body ask it. A local of the
+  name hides the file's (its slot is no `@name`). The attribute of a declaration after the use counts too, where clang
+  takes those before it (Not done). The driver gate's check of 1.6.125. (1.6.125)
+- ... C'S `deprecated` ON A TYPEDEF, A TAG, AN ENUMERATOR AND A MEMBER (1.6.125; clang's -Wdeprecated-declarations, C23
+  6.7.12.3; `ir_dep_table/1`, `ir_dep_any/0`, `ir_dep_decl/3`, `ir_dep_gdecl/2`, `ir_dep_vars/4`, `ir_dep_params/1`,
+  `ir_dep_type/1`, `ir_dep_base/2`, `ir_dep_spec/2`, `ir_dep_defs/1`, `ir_dep_fn/4`, `ir_dep_type_use/1`,
+  `ir_dep_block_typedef/1`, `ir_dep_plain/1`, `ir_dep_enumerator_use/1`, `ir_dep_case/1`, `ir_dep_member_use/2`,
+  `ir_dep_init/3`, `ir_dep_items/6`, `ir_dep_deep/2`; the reader's marks of the C reader's topic): a use of the name is
+  `'oldint' is deprecated [-Wdeprecated-declarations]`, with the attribute's words after a colon, and clang's note at
+  the attribute's line. A TYPEDEF'S NAME is said once for the declaration that names it among its specifiers, whatever
+  its declarators, for each parameter, for the result, for a member's declaration, for another typedef, for a cast and
+  for `sizeof` and `_Alignof` of the type, a for's declaration and a block's; a block's typedef of the name, `typedef
+  oldint blk_t;`, is not deprecated itself (the block's table keeps the resolved type, so the function's block typedefs
+  with no attribute of their own are kept by name). A TAG'S is said once for each declarator of a declaration whose
+  specifiers name it -- `struct T1 t1a, t1b;` twice, as clang says it --, the declaration that defines the tag among
+  them, a member's that defines one too (`ir_dep_members/1`: `struct M5 { struct __attribute__((deprecated)) IN5 { int
+  q; } i5; };`), and none for a declaration of the tag alone; a tag in the lowering's own casts, which hold the
+  definition, is none. AN ENUMERATOR'S is said at its use, and each enumerator of a deprecated enumeration with the note
+  at the enumeration's name; in a case label one with no words of its own is clang's
+  `-Wdeprecated-declarations-switch-case`, in a range and under a cast too. A MEMBER'S is said at `.` and `->`, at a
+  designated item and at each later step of its designator, and at an item that gives it a value by its place -- in a
+  list inside a list, an array's elements' lists, a union's first member, past an unnamed bit-field; a place after an
+  item that elides a brace is not followed (Not done), and `offsetof` says none, as clang has it. A list's members'
+  words stand after its values' words, as clang says them (a local's after its lowering, `ir_dep_inits/1`). The
+  parameters' words come before the result's and the specifiers'. A declaration that is deprecated itself says none of
+  its type's names, nor does a deprecated function's signature or body. The file's items are walked, and the definitions
+  that it takes from the program's own headers, their words the header's (`'$ir_hfile'/2` by the name); a library's
+  definition says none (`ir_dep_lib/1`). The table of tags and enumerators is the enumerators' table's entries
+  `'$dt'(Tag)`, `'$de'(Name)` and `'$dm'(any)`, the last where some type has the attribute: a unit with none of them is
+  not walked. They said nothing. The driver gate's checks of 1.6.125. (1.6.125)
+- ... AND A DEPRECATED NAME IN A CONSTANT INITIALIZER AND AN UNEVALUATED OPERAND (1.6.125; `ir_dep_expr/1`,
+  `ir_dep_walk/1`, `ir_dep_id/1`), which no lowering of an expression reaches: a global's and a static local's
+  initializer, `int *gp = &oldv;` and `struct P gpp = { old, &oldv };`, the operand of `sizeof` and of GNU's
+  `__alignof__`, a static assertion's expression at file scope and in a block, and a case label's value are walked for
+  the names that they use -- an object, a function, an enumerator, a member and a type's. A `typeof` operand, an array's
+  bound, an enumerator's value and a `_Generic`'s controlling expression are no part of the AST (Not done). They said
+  nothing. The driver gate's checks of 1.6.125. (1.6.125)
+- ... A DEPRECATED NAME'S WORD AT THE NAME'S OWN LINE (1.6.125; clang's caret is the name's; the driver's
+  `dr_deprecated_place/3`, `dr_dep_occs/4`, `dr_dep_stmt/3`, `dr_dep_span/6`, `dr_dep_macro/6`, `dr_dep_item_line/4`,
+  `dr_dep_item/3`, `dr_dep_named/4`): where the statement or the declaration that begins at the word's line runs over
+  several lines, the K-th word of a name there is said at the line of the name's K-th token in it -- `int r = old(1) +`
+  over `old(2);`, a record's members, a function's parameters, a for's parts. The statement runs to the `;` that ends it
+  or to the brace that opens a body after `)`, `else` or `do`, and past either while the next token stands on its first
+  line. A typedef's name is said once for each time that it is written: `oldint a, b;` among a record's members is one
+  word, where the lowering asks each member. A name that an object-like macro of the file writes stands at the macro's
+  line with clang's note `expanded from macro 'M'` before the attribute's; a member given a value by its place stands at
+  its item's line, found by the item's path -- its number in the declaration's list, then in each list inside it --
+  after the statement's first `= {`. The note's file is the file that writes the word `deprecated` at the attribute's
+  line first, then the names alone decide, as 1.6.124 had it: a header's prototype and the file's definition a few lines
+  apart both named the name, and the file was taken; a member's and an enumerator's name stand in braces, a tag's far
+  above an attribute after its body. They were said at the statement's first line. The driver gate's checks of 1.6.125.
+  (1.6.125)
+- ... THE ATTRIBUTES AND SPECIFIERS THAT CLANG IGNORES (1.6.125; clang's -Wignored-attributes and
+  `ParsedFreeStandingDeclSpec`'s -Wmissing-declarations; `ir_attr_ignored/2`, the reader's `ccl_ginl_mark/3`, the
+  driver's `dr_ign_scan/3`, `dr_ign_match/3`, `dr_ign_leads/3`, `dr_ign_words/3`): GNU's `gnu_inline` on a function that
+  is not declared inline is `'gnu_inline' attribute requires function to be marked 'inline', attribute ignored`, at the
+  attribute's line and at each declaration that has it, the C23 spelling too. AMONG THE FILE'S TOKENS, in C: a statement
+  that is specifiers, `struct`, `union` or `enum` with its tag, its body or none, and `;` says of its storage word
+  `'static' ignored on this declaration`, of its thread word, of `const`, of `volatile` beside a `const` at the const's
+  place, as clang 23 has it, and of `_Atomic`, each at its token's line and in that order, before the key or after the
+  body, and then of each attribute before the key or after those words `attribute 'packed' is ignored, place it after
+  "struct" to apply attribute to type declaration`, the name as written; a typedef of type words alone says its
+  qualifiers' words after `typedef requires a name`; a record of no name says none of them, the lowering's `declaration
+  does not declare anything` alone. And `packed` where it packs nothing is `'packed' attribute ignored` -- on an object,
+  a function, a typedef and a parameter, and before a declaration's specifiers; after a record's body or its key it is
+  the record's, and a record's body is not read, so a member's is none and a member's declaration of a tag alone is the
+  lowering's. A group that `#if 0` opens is none. They said nothing. The driver gate's check of 1.6.125. (1.6.125)
+- ... strncat'S SIZE (1.6.125; clang's `CheckStrncatArguments`, -Wstrncat-size; `ir_strncat_call/2`,
+  `ir_strncat_warn/3`, `ir_strip_casts/2`, `ir_same_name/2`): the size that is the sizeof of the destination,
+  `strncat(buf, src, sizeof(buf))`, or that less the destination's length, `sizeof buf - strlen(buf)`, is `the value of
+  the size argument in 'strncat' is too large, might lead to a buffer overflow` where the destination is an array of a
+  constant bound past one, with clang's note `change the argument to be the free space in the destination buffer minus
+  the terminating null byte`, and `the value of the size argument to 'strncat' is wrong` where it is not; the sizeof of
+  the source, alone or less anything, is `size argument in 'strncat' call appears to be size of the source`, with the
+  note over such an array. The operands are names, through casts, as clang's `referToTheSameDecl` has them; the
+  builtin's name too. Said at once, before a word that the body keeps to its end. In C alone. It said nothing. The
+  driver gate's check of 1.6.125. (1.6.125)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -20880,7 +20992,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.124 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.125 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
   holds none; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
@@ -20930,33 +21042,48 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   dangling else and a specifier written twice say nothing where a macro writes them, the file's tokens not showing them,
   nor does a sizeof division or a logical not in a global's initializer, which no lowering of an expression reaches; a
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
-  them first, and `typedef const T;` says no `'const' ignored on this declaration`; a macro defined again says nothing
-  where the earlier definition is a header's table's or a predefined name's -- clang's note names its own header's line
-  or `<built-in>` --, a name that the command line defines twice says no word of clang's own in `<command line>`, the
-  note's line then the first's, and `#include_next` in the program's own header says no `-Winclude-next-absolute-path`;
-  a preprocessor's word after a `#line` stands at the file's own line, where clang counts from the directive; a C++
-  class's member declaration that declares nothing says none, and C++'s struct of no name at file scope is taken where
-  clang++ refuses (`anonymous structs and classes must be class members`). OF 1.6.124'S WARNINGS: the words of the
-  file's text are the file's own -- a literal, a comment and a trigraph in the program's own header say none, where
-  clang says them in the header after the include's chain --; a literal or a number that a macro writes says none, where
-  clang says it at the use with `expanded from macro`, one in a macro's argument that the macro drops or makes a string
-  says its word, where clang says none, and one in an #if's condition none; a literal on a line that a backslash
-  continues is said at the first of the joined lines; a comment between a literal and the next token is said after the
-  literal's word, where clang's lexer reads it first; a block comment's end that a backslash and a newline split, and a
-  raw string over several lines, are not followed; C++'s ISO levels before C++17, which read trigraphs, were not asked.
-  C's `warn_unused_result`, `[[nodiscard]]` and `deprecated` are C's alone: C++'s, a class's, a constructor's and an
-  enumerator's among them, are read and dropped; `[[gnu::warn_unused_result]]` and a `deprecated` of two arguments are
-  dropped; `deprecated` on a typedef, a tag -- an enumeration's, whose enumerators clang marks too (`enumattr.c`) --, an
-  enumerator and a member says none, nor does a use in an unevaluated operand, `sizeof(old(1))`, or in a global's
-  initializer; a function declared with an attribute in a header and defined in the file has the definition's type, the
-  attribute lost in that file; a library header's deprecated function says clang's first note and not `expanded from
-  macro '__attribute_deprecated__'`; the attribute on a function of no value says none at a header's prototype. A memory
-  function's size says no `-Wstrncat-size` (`the value of the size argument to 'strncat' is wrong`), no
-  `-Wdynamic-class-memaccess` and no `-Wnontrivial-memaccess`; `-Wignored-attributes` says its word of a function of no
-  value alone, not `'gnu_inline' attribute requires function to be marked 'inline', attribute ignored` nor `attribute
-  'packed' is ignored, place it after "struct" to apply attribute to type declaration` (`gnuinline.c`, `packlead.c`).
-  Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wunknown-attributes`, `-Wvisibility` (the reader
-  keeps no record of a tag that is only declared) and `-Wincompatible-library-redeclaration`.
+  them first; a macro defined again says nothing where the earlier definition is a header's table's or a predefined
+  name's -- clang's note names its own header's line or `<built-in>` --, a name that the command line defines twice says
+  no word of clang's own in `<command line>`, the note's line then the first's, and `#include_next` in the program's own
+  header says no `-Winclude-next-absolute-path`; a preprocessor's word after a `#line` stands at the file's own line,
+  where clang counts from the directive; a C++ class's member declaration that declares nothing says none, and C++'s
+  struct of no name at file scope is taken where clang++ refuses (`anonymous structs and classes must be class
+  members`). OF 1.6.124'S WARNINGS: the words of the file's text are the file's own -- a literal, a comment and a
+  trigraph in the program's own header say none, where clang says them in the header after the include's chain --; a
+  literal or a number that a macro writes says none, where clang says it at the use with `expanded from macro`, one in a
+  macro's argument that the macro drops or makes a string says its word, where clang says none, and one in an #if's
+  condition none; a literal on a line that a backslash continues is said at the first of the joined lines; a comment
+  between a literal and the next token is said after the literal's word, where clang's lexer reads it first; a block
+  comment's end that a backslash and a newline split, and a raw string over several lines, are not followed; C++'s ISO
+  levels before C++17, which read trigraphs, were not asked. C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
+  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; a library
+  header's deprecated function says clang's first note and not `expanded from macro '__attribute_deprecated__'`; the
+  attribute on a function of no value says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or
+  enumeration of no name keeps the attribute on its declarator, where clang names the type `struct (unnamed at F:L:C)`,
+  its typedef by the typedef's name, and marks an unnamed enumeration's enumerators; a deprecated typedef's, tag's and
+  member's use in a header's declarations that define nothing -- a prototype, a typedef, a record -- says none, where
+  clang says it in the header; a use in the operand of `typeof`, in an array's bound, in an enumerator's value and in a
+  `_Generic`'s controlling expression says none, each folded or dropped by the read; a member given a value by its place
+  after an item that elides a brace says none, and one in a compound literal or in a later declarator's list stands at
+  the statement's line; a name that a function-like macro writes, and one that a macro writes beside the same name
+  written in its statement, has no note `expanded from macro`; the attribute of a declaration after the use counts,
+  where clang takes those before it; under `-Werror` every error is said, where clang stops after twenty (`too many
+  errors emitted, stopping now`); the header of an `-isystem` directory is read as the program's own, each warning in it
+  said, where clang says none in a system header. `volatile` alone on a declaration of a tag alone says none, where
+  clang 23 says it with no place; `restrict`, `inline` and a storage word beside `typedef` there are clang's errors, not
+  said; `'packed' attribute ignored` is not said of a name that a macro writes, nor is `attribute declaration must
+  precede definition`; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function
+  types; type here is 'int'`, `'pure' attribute only applies to functions` and their kin, a table by the attribute --,
+  nor has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no
+  `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone.
+  Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wunknown-attributes` (clang's table of the names
+  and its nearest name, `did you mean 'noreturn'?`), `-Wvisibility` (the reader keeps no record of a tag that is only
+  declared) and `-Wincompatible-library-redeclaration`.
+- A TEST OF 1.6.125 THAT NO PROGRAM REACHES (the lowering's topic of a deprecated typedef and tag): a library header's
+  definition over a deprecated type says none (`ir_dep_lib/1`, asked of an object's and of a function's definition that
+  the file takes from a header), and no library header that a gate reads defines an object or a function over a
+  deprecated typedef or tag; a header of an `-isystem` directory is read as the program's own. It guards the rule
+  against a word in a system header on a road that may reach it.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
