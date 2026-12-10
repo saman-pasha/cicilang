@@ -1050,7 +1050,7 @@ pp_norm_all([T|Ts], [U|Us]) :- pp_norm(T, U), pp_norm_all(Ts, Us).
 %% ---- directives -------------------------------------------------------------
 pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
     pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(D, W),
-    pp_dir_poison(D, Rest, L),
+    pp_dir_poison(D, Rest, L), pp_dir_extra(D, Rest, L),
     pp_directive_(D, Rest, Body, L, Ls, Ls1, Out0, Out).
 %% A POISONED NAME IN A LIVE DIRECTIVE (1.6.103): a #define's name, parameters or body, an #undef's, an #ifdef's, an #ifndef's
 %% and a condition's -- each is clang's `attempt to use a poisoned identifier' at the line, where it passed; a #pragma's line
@@ -1058,8 +1058,8 @@ pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
 pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(D, [define, undef, ifdef, ifndef, if, elif, elifdef, elifndef]),
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), !, pp_poison_use(L).
 pp_dir_poison(_, _, _).
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), ( pp_do_define(Rest) -> true ; true ), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
-pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), ( pp_do_define(Rest) -> true ; true ), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
@@ -1125,6 +1125,53 @@ pp_pack_note(As, L) :-
     ;   C1 = Cur, St1 = St ),
     nb_setval('$pp_packst', pk(C1, St1)).
 pp_pack_end :- ( nb_current('$pp_packst', pk(_, St)) -> reverse(St, Ps), forall(member(p(_, F, L), Ps), pp_warn(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]')) ; true ).
+%% THE PREPROCESSOR'S OWN WARNINGS OF A MACRO AND OF A DIRECTIVE'S END (1.6.123; clang's HandleDefineDirective, CheckMacroName and
+%% CheckEndOfDirective), in the file's run:
+%% - a #define of a name that the run's files defined before, with other parameters or another body -- the bodies compared as
+%%   clang's isIdenticalTo compares them, token by token with the white space between them, a run of it one space and none at
+%%   the ends -- is `'N' macro redefined [-Wmacro-redefined]' with the note `previous definition is here' at the earlier one's
+%%   file and line ('$pp@:N', the place of the run's own #define of N); an #undef between them makes none. A macro that a
+%%   header's table or the command line gave has no place here and says nothing (Not done);
+%% - a #define of a builtin macro, __LINE__ and kin and the predefined names that begin `__STDC' or `__cpp', is `redefining
+%%   builtin macro [-Wbuiltin-macro-redefined]', and its #undef `undefining builtin macro';
+%% - tokens after #else and #endif, after the name of #ifdef, #ifndef and #undef, and after an #include's file, are `extra
+%%   tokens at end of #else directive [-Wextra-tokens]': a live directive's, the #else that begins a taken group and the #endif
+%%   that ends a skipped one, as clang asks them; a comment is white space before the directive is read
+pp_redef_warn(Rest, L) :- nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], atom_codes(N, W), pp_current_file(F), F \== none, !,
+    ( R2 = [0'(|R3] -> pp_upto_close(R3, PCs, Cs), pp_param_names(PCs, Ps) ; Ps = obj, Cs = R2 ),
+    nb_getval('$pp_gen', G), pp_at_key(N, AK),
+    (   nb_current(AK, at(G, F0, L0)), pp_key(N, K), nb_current(K, mac(G, Ps0, codes(Cs0), _))
+    ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note(F0, L0, 'previous definition is here')) )
+    ;   pp_lang_builtin(N) -> pp_warn(F, L, ['redefining builtin macro'], ' [-Wbuiltin-macro-redefined]')
+    ;   true ),
+    nb_setval(AK, at(G, F, L)).
+pp_redef_warn(_, _).
+pp_undef_warn(N, L) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_getval('$pp_gen', G), pp_at_key(N, AK), \+ nb_current(AK, at(G, _, _)), pp_lang_builtin(N) -> pp_warn(F, L, ['undefining builtin macro'], ' [-Wbuiltin-macro-redefined]') ; true ).
+pp_at_key(N, K) :- atom_concat('$pp@:', N, K).
+pp_lang_builtin(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !.
+pp_lang_builtin(N) :- ( sub_atom(N, 0, _, _, '__STDC') ; N == '__cplusplus' ; sub_atom(N, 0, _, _, '__cpp') ), catch(pp_defined(N), _, fail), !.
+%% ... a body as its tokens stand apart: no white space at its ends, a run of it one space, a literal as written (a comment is
+%% white space before the directive is read)
+pp_body_norm(Cs, Ns) :- pp_ws(Cs, C1), pp_body_norm_(C1, Ns0), ( append(Ns1, [32], Ns0) -> Ns = Ns1 ; Ns = Ns0 ).
+pp_body_norm_([], []).
+pp_body_norm_([C|Cs], Ns) :- ( C =:= 32 ; C =:= 9 ), !, pp_ws(Cs, C1), ( C1 == [] -> Ns = [] ; Ns = [32|Ns1], pp_body_norm_(C1, Ns1) ).
+pp_body_norm_([Q|Cs], [Q|Ns]) :- ( Q =:= 0'" ; Q =:= 0'' ), !, pp_body_lit(Cs, Q, Ns, Ns1, C1), pp_body_norm_(C1, Ns1).
+pp_body_norm_([C|Cs], [C|Ns]) :- pp_body_norm_(Cs, Ns).
+pp_body_lit([], _, Ns, Ns, []).
+pp_body_lit([92, C|Cs], Q, [92, C|Ns], Ns1, R) :- !, pp_body_lit(Cs, Q, Ns, Ns1, R).
+pp_body_lit([Q|Cs], Q, [Q|Ns], Ns, Cs) :- !.
+pp_body_lit([C|Cs], Q, [C|Ns], Ns1, R) :- pp_body_lit(Cs, Q, Ns, Ns1, R).
+pp_dir_extra(D, Rest, L) :- nb_getval('$pp_top', yes), pp_dir_tail(D, Rest, T0), pp_ws(T0, T), T = [_|_], pp_current_file(F), F \== none, !,
+    ( nb_current('$pp_extra_said', S0) -> true ; S0 = [] ), nb_getval('$pp_gen', G), nb_setval('$pp_extra_said', [s(G, F, L)|S0]),
+    pp_warn(F, L, ['extra tokens at end of #', D, ' directive'], ' [-Wextra-tokens]').
+pp_dir_extra(_, _, _).
+%% ... the #endif that ends a skipped group, where the line said none before: a header read again past its guard is not read by
+%% clang at all ('$pp_extra_said', each line that said one)
+pp_skip_end_extra(R, N) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_current('$pp_extra_said', S0), nb_getval('$pp_gen', G), memberchk(s(G, F, N), S0) -> true ; pp_dir_extra(endif, R, N) ).
+pp_dir_tail(D, Rest, Rest) :- memberchk(D, [else, endif]), !.
+pp_dir_tail(D, Rest, T) :- memberchk(D, [ifdef, ifndef, undef]), !, pp_ws(Rest, R1), pp_word(R1, W, T), W \== [].
+pp_dir_tail(include, Rest, T) :- pp_ws(Rest, R1), ( R1 = [0'"|R2] -> append(_, [0'"|T], R2) ; R1 = [0'<|R2], append(_, [0'>|T], R2) ), !.
+pp_warn_note(F, L, Parts, Flag, Note) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, Note)|Ws]).
 pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag)|Ws]).
 %% ... AND ACROSS THE PROGRAM'S OWN HEADER (1.6.104): the cap at its #include is kept for its read, `'$pp_pack_incs'' (the first
 %% #include of a path; ccl_pack_start/2 starts the read's walk from it), and a cap or a stack that the header leaves changed is a
@@ -1431,18 +1478,18 @@ pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 pp_skip_false(Ls, Ls1, K) :-
     pp_skip_group(Ls, 0, Found, Rest),
     (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
-    ;   Found == else -> Ls1 = Rest, K = open
+    ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
 pp_skip_group([], _, eof, []).
 pp_skip_group([line(N, A)|Ls], D, Found, Rest) :-
     (   pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(Dn, W), pp_cond_word(Dn, Kind)
     ->  (   Kind == open -> D1 is D + 1, pp_skip_group(Ls, D1, Found, Rest)
-        ;   Kind == endif, D =:= 0 -> Found = endif, Rest = Ls
+        ;   Kind == endif, D =:= 0 -> pp_skip_end_extra(R, N), Found = endif, Rest = Ls   % the #endif that ends the skipped group: its extra tokens asked, as clang asks them (1.6.123)
         ;   Kind == endif -> D1 is D - 1, pp_skip_group(Ls, D1, Found, Rest)
         ;   D =:= 0, Kind == elif -> pp_lex_body(R, Ts), Found = elif(Ts, N), Rest = Ls   % its line, which an asked condition's fault names (1.6.89)
         ;   D =:= 0, Kind == elifdef -> pp_defined_body('defined(', R, Ts), Found = elif(Ts, N), Rest = Ls      % C++23: as #elif defined(X)
         ;   D =:= 0, Kind == elifndef -> pp_defined_body('!defined(', R, Ts), Found = elif(Ts, N), Rest = Ls
-        ;   D =:= 0 -> Found = else, Rest = Ls
+        ;   D =:= 0 -> nb_setval('$pp_else_at', R-N), Found = else, Rest = Ls   % ... and the #else's, asked where its group is taken (pp_skip_false/3)
         ;   pp_skip_group(Ls, D, Found, Rest) )
     ;   pp_skip_group(Ls, D, Found, Rest) ).
 pp_cond_word(if, open). pp_cond_word(ifdef, open). pp_cond_word(ifndef, open).

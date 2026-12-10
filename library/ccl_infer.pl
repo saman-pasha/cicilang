@@ -628,6 +628,7 @@ ccl_tag_struct(N, Ms) :- ccl_cached_named('$ccl_ts:', N, Ms, ( ccl_tab_member('$
 %% nothing to lay out.
 ccl_class_shape(Ms) :- member(M, Ms), \+ ccl_layout_marker(M), M \= member(_, _, _), !.
 ccl_layout_marker(align_as(_)).
+ccl_layout_marker(tagdef(_, _)).                                   % C'S DECLARATION OF NO MEMBER AMONG THE MEMBERS (1.6.123): `int;' and `struct V { int q; };' in a struct, no storage; the reader's mark, its line for clang's warning
 ccl_layout_marker(virtual_base).                                   % a class whose FIRST base is VIRTUAL (0.110): its `$base' is reached through the vtable's vbase offset
 ccl_layout_marker(virtual_base_of(_)).                             % ... and its base-subobject form `C.nv', the shared base not laid out (a diamond's later path)
 ccl_layout_marker(vbase_ref(_, _, _)).                           % A LATER VIRTUAL BASE's slot `$base$K' (0.172): a pseudo-member of no storage, reached through the table's vbase offset at its place

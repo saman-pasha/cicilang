@@ -1788,7 +1788,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ;   true ),
     ( catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    dr_token_warns(GWs0, TWs, GWs),
+    ( catch(dr_spec_warns(F, SWs), _, fail) -> true ; SWs = [] ), dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs),   % ... and the specifiers' own words (1.6.123), first on their line
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),   % _Generic's qualified associations (1.6.115), by line
     dr_pp_pending(F, PWs),
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )
@@ -1815,7 +1815,7 @@ dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, 
 %% header's stop -- and a read that stops say them first, as before
 dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
 dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
-    findall(w(ppw(M, Fl), P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> Fl = ' [-W#warnings]' ; W = warning(Q, L, M, Fl) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).
+    findall(w(PW, P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
 dr_pp_merge([], Ws, _, Ws) :- !.
 dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
@@ -1884,7 +1884,7 @@ dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), 
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
-dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
@@ -1925,6 +1925,9 @@ dr_ir_warnings_([w(pc(W, How), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
     ( Say == yes -> dr_ir_warning(F, Last, W, L), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(se(L2, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a statement expression's value thrown away, at its last expression's line, where the file writes it (1.6.113)
     ( catch(( dr_tok_file(F, Ts), append(_, [tok(p, '(', L), tok(p, '{', _)|_], Ts) ), _, fail) -> dr_ir_warning(F, Last, W, L2), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = sizeof_ptr_div(_, _, _) ; W = sizeof_arr_div(_, _, _, _, _, _) ), !, ( P == none -> F = F0 ; F = P ),   % sizeof over sizeof, as the file's tokens write it (1.6.123)
+    ( catch(dr_sizeof_div(F, L, W, W1, L1), _, fail) -> dr_ir_warning(F, Last, W1, L1), Last1 = F ; Last1 = Last ), dr_ir_warnings_(Ws, F0, Last1).
+dr_ir_warnings_([w(no_declaration, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_tok_file(F, Ts), memberchk(tok(kw, typedef, L), Ts) ), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % a typedef of no name: the tokens' own words (1.6.123, dr_spec_warns/2)
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
 %% a value's token that the file's line does not hold, where a macro's name stands on the line: the macro's body wrote it (above)
 dr_macro_body_word(F, L, Tok) :- Tok \== none, integer(L), dr_tok_file(F, Ts), findall(T, ( member(T, Ts), arg(3, T, L0), L0 == L ), LTs), LTs \== [],
@@ -2198,9 +2201,16 @@ dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
 dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
 dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
+dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
+dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
+dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
+dr_warn_note(sizeof_ptr_said(_, Nm, Note), F, _) :- !, dr_decl_note(Note, F, ['pointer \'', Nm, '\' declared here']).
+dr_warn_note(sizeof_arr_said(_, _, RTx, _, Nm, Note), F, L) :- !, dr_decl_note(Note, F, ['array \'', Nm, '\' declared here']), dr_note_line(F, L, ['place parentheses around the \'', RTx, '\' expression to silence this warning']).
+dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses after the \'!\' to evaluate the ', K, ' first']), dr_note_line(F, L, ['add parentheses around left hand side expression to silence this warning']).
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
+dr_warn_note(null_deref, F, L) :- !, dr_note_line(F, L, ['consider using __builtin_trap() or qualifying pointer with \'volatile\'']).   % 1.6.123
 dr_warn_note(reorder_at(Prev, _, LN), F, _) :- !, dr_note_line(F, LN, ['previous initialization for field \'', Prev, '\' is here']).
 dr_warn_note(reorder_init(Prev, _), F, L) :- !, dr_note_line(F, L, ['previous initialization for field \'', Prev, '\' is here']).   % 1.6.122
 dr_warn_note(init_over_at(_, no, LN, NN), F, _) :- !, dr_note_line(F, LN, ['previous initialization is here']), nb_setval('$dr_mnote', NN), dr_mnote_say.   % 1.6.115, ir_io_check/4
@@ -2243,10 +2253,14 @@ dr_token_checked(empty_body(_, _)).
 dr_token_checked(prec_bit(_, _, _, _)).
 dr_token_checked(prec_shift(_, _, _, _)).
 dr_token_checked(fmt(_, _, _)).
+dr_token_checked(lnot(_, _, _)).
+dr_token_checked(dangling_else(_)).
 dr_token_line(assign_cond(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_assign_kw(Ts, K, L, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(empty_body(K, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_empty_kw(Ts, F, K, L, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(lnot(Op, _, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_lnot_match(Ts, L, Op, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(dangling_else(N), F, L, L1) :- dr_tok_file(F, Ts), findall(LE, dr_if_else(Ts, L, LE), Es), nth1(N, Es, L1).
 dr_token_line(fmt(c(shift(N, D), K), Where0, X), F, L, L1) :- !, dr_fmt_shift(Where0, D, Where), dr_token_line(fmt(c(N, K), Where, X), F, L, L1).   % a C++ member's call, its object first among the desugared arguments (1.6.111)
 dr_token_line(fmt(c(N, K), Where, _), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
     findall(LN-As, dr_call_in(Run, N, LN, As), Calls), nth1(K, Calls, LC-Args), dr_fmt_where(Where, LC, Args, L1).   % a format's warning (1.6.109), a size's (1.6.110)
@@ -2278,6 +2292,92 @@ dr_fmt_shift(def(W0, DL), D, def(W, DL)) :- !, dr_fmt_shift(W0, D, W).
 dr_fmt_shift(W, _, W).   % a const object's format: at the call's argument (1.6.111)
 dr_fmt_piece([tok(str, Cs, Lx)|Ts], Off, L) :- !, length(Cs, N), ( Off < N -> L = Lx ; Off1 is Off - N, dr_fmt_piece(Ts, Off1, L) ).
 dr_fmt_piece([_|Ts], Off, L) :- dr_fmt_piece(Ts, Off, L).
+%% THE NOTES OF 1.6.123: the function that fits an absolute value's argument, and the header that declares it where nothing does;
+%% a sizeof's operand's declaration, a local's or a global's line, a parameter's by its place in its function (dr_param_line/7)
+dr_abs_note(use(N), F, L) :- !, dr_note_line(F, L, ['use function \'', N, '\' instead']).
+dr_abs_note(use(N, H), F, L) :- !, dr_note_line(F, L, ['use function \'', N, '\' instead']), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).
+dr_abs_note(_, _, _).
+dr_decl_note(line(DL), F, Parts) :- integer(DL), !, dr_note_line(F, DL, Parts).
+dr_decl_note(param(C, DL, I, PN), F, Parts) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, Parts) ; true ).
+dr_decl_note(_, _, _).
+%% SIZEOF OVER SIZEOF AMONG THE FILE'S TOKENS (1.6.123, ir_sizeof_div_warn/2): in a statement that begins at the line, `sizeof',
+%% its operand -- a group, or the tokens up to the `/' --, the `/' and a second `sizeof', the K-th whose operand is the candidate's
+%% name; the words are said at the `/''s line, the left operand spelled as clang's printer spells it, `sizeof (p)' and `sizeof p',
+%% and the second note at the `/''s line too. `(sizeof(a)) / sizeof(b)' and `sizeof(a) / (sizeof(b))' are no match, as they
+%% are no warning of clang's, and a division that a macro writes is none
+dr_sizeof_div(F, L, W, W1, L1) :- ( W = sizeof_ptr_div(Nm, Note, N) ; W = sizeof_arr_div(Nm, _, _, _, Note, N) ), !, dr_tok_file(F, Ts),
+    findall(m(LD, LTx, RTx, LR), dr_sizeof_div_match(Ts, L, Nm, LD, LTx, RTx, LR), Ms), nth1(N, Ms, m(L1, LTx1, RTx1, LR1)),
+    (   W = sizeof_ptr_div(_, _, _) -> W1 = sizeof_ptr_said(LTx1, Nm, Note)
+    ;   W = sizeof_arr_div(_, ET, RT, RTp, _, _), ( RTp == expr -> RText = RTx1 ; atomic_list_concat(['sizeof(', RTp, ')'], RText) ), W1 = sizeof_arr_said(ET, RT, RText, LR1, Nm, Note) ).
+dr_sizeof_div_match(Ts, L, Nm, LD, LTx, RTx, LR) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_line_stmt(Run0, L, Run),
+    append(_, [tok(kw, sizeof, _)|R0], Run), dr_sizeof_operand(R0, In, Paren, [tok(p, '/', LD), tok(kw, sizeof, LR)|R1]),
+    ( Nm == none -> true ; In = [tok(id, Nm, _)] ), dr_sizeof_text(In, Paren, LTx),
+    ( R1 = [tok(p, '(', _)|R2], dr_group(R2, 0, [], In2, _, _) -> dr_sizeof_text(In2, yes, RTx) ; R1 = [T2|_] -> dr_sizeof_text([T2], no, RTx) ; RTx = sizeof ).
+dr_sizeof_operand([tok(p, '(', _)|R], In, yes, After) :- !, dr_group(R, 0, [], In, _, After).
+dr_sizeof_operand(R, In, no, After) :- append(In, After, R), After = [tok(p, '/', _)|_], !, In \== [], \+ ( member(tok(p, X, _), In), memberchk(X, [';', ',', '(', ')', '{', '}', '+', '-', '=']) ).
+dr_sizeof_text(In, Paren, Text) :- dr_spell_toks(In, none, Ps), atomic_list_concat(Ps, S), ( Paren == yes -> atomic_list_concat(['sizeof (', S, ')'], Text) ; atomic_list_concat(['sizeof ', S], Text) ).
+dr_spell_toks([], _, []).
+dr_spell_toks([tok(K, V, _)|Ts], Prev, Ps) :- ( atomic(V) -> A = V ; A = '?' ), ( Prev == word, memberchk(K, [id, kw]) -> Ps = [' ', A|Ps1] ; Ps = [A|Ps1] ), ( memberchk(K, [id, kw]) -> Now = word ; Now = other ), dr_spell_toks(Ts, Now, Ps1).
+%% A LOGICAL NOT ON THE LEFT OF A COMPARISON AMONG THE FILE'S TOKENS (1.6.123, ir_lnot_warn/3): in each statement that begins at the
+%% line, each binary operator of the kind whose left operand's top is a `!' -- the operand begins with it and has no binary
+%% operator at its depth --, at the `!''s line; one whose left operand is that in parentheses is `paren', counted and not said
+dr_lnot_match(Ts, L, Op, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_line_stmt(Run0, L, Run),
+    dr_tok_depths(Run, 0, none, Ds), append(Lf, [d(tok(p, Op, _), D, yes)|_], Ds), dr_op_prec(Op, P), reverse(Lf, RLf), dr_side(RLf, D, P, left, SL0), reverse(SL0, SL),
+    dr_lnot_side(SL, D, R).
+dr_lnot_side([d(tok(p, '!', LN), D, _)|Rest], D, at(LN)) :- !, \+ dr_side_top(Rest, D, _).
+dr_lnot_side([d(tok(p, '(', _), D, _)|Rest], D, paren) :- append(In, [d(tok(p, ')', _), D, _)], Rest), \+ ( member(d(_, D0, _), In), D0 =< D ), !, D1 is D + 1, dr_lnot_side(In, D1, _).
+%% A DANGLING ELSE AMONG THE FILE'S TOKENS (1.6.123, ir_trailing_else/2): an `if' at the line, its condition's group, its statement
+%% whole -- a block, an if with its else, a loop with its body, a labeled statement, else the tokens to the `;' --, then the
+%% `else', whose line it is
+dr_if_else(Ts, L, LE) :- append(_, [tok(kw, if, L)|R0], Ts), dr_if_head(R0, R1), dr_full_stmt(R1, Rest), Rest = [tok(kw, else, LE)|_].   % the rest asked after the walk: a rest given beforehand sent dr_to_semi/3 on to a later `; else'
+dr_if_head([tok(kw, K, _)|R0], R1) :- memberchk(K, [constexpr, consteval]), !, dr_if_head(R0, R1).
+dr_if_head([tok(p, '(', _)|R], R1) :- dr_group(R, 0, [], _, _, R1).
+dr_full_stmt([tok(p, '{', _)|Ts], Rest) :- !, dr_close_brace(Ts, 0, Rest).
+dr_full_stmt([tok(kw, if, _)|Ts], Rest) :- !, dr_if_head(Ts, R1), dr_full_stmt(R1, R2), ( R2 = [tok(kw, else, _)|R3] -> dr_full_stmt(R3, Rest) ; Rest = R2 ).
+dr_full_stmt([tok(kw, K, _), tok(p, '(', _)|Ts], Rest) :- memberchk(K, [while, for, switch]), !, dr_group(Ts, 0, [], _, _, R1), dr_full_stmt(R1, Rest).
+dr_full_stmt([tok(kw, do, _)|Ts], Rest) :- !, dr_full_stmt(Ts, R1), dr_to_semi(R1, 0, Rest).
+dr_full_stmt([tok(kw, K, _)|Ts], Rest) :- memberchk(K, [case, default]), !, dr_to_colon(Ts, 0, R1), dr_full_stmt(R1, Rest).
+dr_full_stmt([tok(id, _, _), tok(p, ':', _)|Ts], Rest) :- !, dr_full_stmt(Ts, Rest).
+dr_full_stmt(Ts, Rest) :- dr_to_semi(Ts, 0, Rest).
+dr_to_colon([tok(p, ':', _)|Rest], 0, Rest) :- !.
+dr_to_colon([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), dr_to_colon(Ts, D1, Rest).
+%% A SPECIFIER WRITTEN TWICE AND A TYPEDEF OF NO NAME (1.6.123; clang's parser, -Wduplicate-decl-specifier and
+%% -Wmissing-declarations): in a run of specifiers -- type words, qualifiers, storage words and names, up to the first token that is
+%% none --, a qualifier, a storage word or a sign written a second time is `duplicate 'const' declaration specifier' at the second;
+%% and a typedef whose tokens up to its `;' are type words alone, or end in a body's `}', is `typedef requires a name' at its line,
+%% where the lowering's `declaration does not declare anything' is not said. Both are the parser's words in clang, said before a
+%% word of their line's values; the read keeps one storage word and no typedef of no name, so the file's tokens are read. A run in
+%% a group that `#if 0' opens is none
+dr_spec_warns(F, Ws) :- dr_tok_file(F, Ts), dr_spec_scan(Ts, Ws0), Ws0 \== [], dr_if0_lines(F, Rs), exclude(dr_in_if0(Rs), Ws0, Ws).
+dr_spec_scan([], []) :- !.
+dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
+dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
+dr_spec_scan([_|Ts], Ws) :- dr_spec_scan(Ts, Ws).
+dr_spec_tok(tok(id, _, _)) :- !.
+dr_spec_tok(tok(kw, K, _)) :- dr_spec_word(K).
+dr_spec_word(K) :- memberchk(K, [const, volatile, restrict, '__restrict', '__restrict__', static, extern, inline, '__inline', '__inline__', unsigned, signed, short, long, int, char, float, double, void, '_Bool', bool,
+    struct, union, enum, typedef, register, auto, '_Atomic', '_Noreturn', '_Thread_local', '__thread', constexpr, thread_local, mutable, virtual, explicit, friend, typename, class, '__extension__', '__signed__', '__const',
+    '__volatile__', wchar_t, char8_t, char16_t, char32_t, '__int128', '_Complex']).
+dr_spec_run([T|Ts], [T|Run], Rest) :- dr_spec_tok(T), !, dr_spec_run(Ts, Run, Rest).
+dr_spec_run(Rest, [], Rest).
+dr_run_dups([], _, Ws, Ws).
+dr_run_dups([tok(_, W, L)|Ts], Seen, Ws, Ws0) :- dr_dup_word(W), !,
+    ( memberchk(W, Seen) -> atomic_list_concat(['duplicate \'', W, '\' declaration specifier'], M), Ws = [w(tokw(M, ' [-Wduplicate-decl-specifier]'), none, L)|Ws1], dr_run_dups(Ts, Seen, Ws1, Ws0) ; dr_run_dups(Ts, [W|Seen], Ws, Ws0) ).
+dr_run_dups([_|Ts], Seen, Ws, Ws0) :- dr_run_dups(Ts, Seen, Ws, Ws0).
+dr_dup_word(W) :- atom(W), memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef]).
+dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body), Body \== [], ( last(Body, tok(p, '}', _)) -> true ; forall(member(T, Body), ( T = tok(kw, K, _), dr_spec_word(K) )) ).
+dr_typedef_body([tok(p, ';', _)|_], 0, []) :- !.
+dr_typedef_body([T|Ts], D, [T|Body]) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_typedef_body(Ts, D1, Body).
+%% ... the lines that a `#if 0' group holds, to the #else, #elif or #endif that ends it
+dr_if0_lines(F, Rs) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), findall(D-L, ( member(tok(pp, Text, L), Ts), dr_pp_dir(Text, D) ), Ds), dr_if0_walk(Ds, Rs).
+dr_pp_dir(Text, D) :- atom(Text), atom_codes(Text, [0'#|Cs]), atom_codes(A, Cs), atomic_list_concat(Ws0, ' ', A), exclude(==(''), Ws0, [W|As]),
+    (   W == if, As = [A0|_], ( A0 == '0' ; A0 == 0 ) -> D = if0 ; memberchk(W, [if, ifdef, ifndef]) -> D = open ; memberchk(W, [else, elif, elifdef, elifndef]) -> D = mid ; W == endif -> D = close ).
+dr_if0_walk([], []).
+dr_if0_walk([if0-L|Ds], [L-L2|Rs]) :- !, dr_if0_end(Ds, 0, L2, Rest), dr_if0_walk(Rest, Rs).
+dr_if0_walk([_|Ds], Rs) :- dr_if0_walk(Ds, Rs).
+dr_if0_end([], _, 1000000000, []).
+dr_if0_end([D-L|Ds], N, L2, Rest) :- ( memberchk(D, [if0, open]) -> N1 is N + 1, dr_if0_end(Ds, N1, L2, Rest) ; D == close, N > 0 -> N1 is N - 1, dr_if0_end(Ds, N1, L2, Rest) ; N =:= 0 -> L2 = L, Rest = Ds ; dr_if0_end(Ds, N, L2, Rest) ).
+dr_in_if0(Rs, w(_, _, L)) :- member(A-B, Rs), L > A, L < B, !.
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; dr_file_tokens(F, Ts), nb_setval('$dr_tok_file', F-Ts) ).
 dr_assign_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), ( dr_wrapped(Cond, In) -> dr_top_assign(In, _), R = paren ; dr_top_assign(Cond, LA), R = at(LA) ).
 dr_empty_kw(Ts, F, K0, L, R) :- ( K0 == range_for -> K = for ; K = K0 ), append(Pre, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, LC, After),
@@ -2392,6 +2492,7 @@ dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hf
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
 dr_warn_words(ppw(M, Fl), M, Fl) :- !.
+dr_warn_words(ppw(M, Fl, _), M, Fl) :- !.
 dr_warn_words(tent_array, 'tentative array definition assumed to have one element', ' [-Wtentative-definition-array]') :- !.   % C's array of no bound that nothing completes (1.6.120, ir_tent_one/5)   % a preprocessor's warning said among the lowering's (1.6.120, dr_pp_merge/4)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
@@ -2425,12 +2526,32 @@ dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
+dr_warn_words(switch_bool, 'switch condition has boolean value', ' [-Wswitch-bool]') :- !.   % 1.6.123, ir_switch_warns/4
+dr_warn_words(switch_overflow(V, W), M, ' [-Wswitch]') :- !, atomic_list_concat(['overflow converting case value to switch condition type (', V, ' to ', W, ')'], M).
+dr_warn_words(switch_not_enum(T), M, ' [-Wswitch]') :- !, atomic_list_concat(['case value not in enumerated type ''', T, ''''], M).
+dr_warn_words(switch_missing(1, [A]), M, ' [-Wswitch]') :- !, atomic_list_concat(['enumeration value ''', A, ''' not handled in switch'], M).
+dr_warn_words(switch_missing(2, [A, B]), M, ' [-Wswitch]') :- !, atomic_list_concat(['enumeration values ''', A, ''' and ''', B, ''' not handled in switch'], M).
+dr_warn_words(switch_missing(3, [A, B, C]), M, ' [-Wswitch]') :- !, atomic_list_concat(['enumeration values ''', A, ''', ''', B, ''', and ''', C, ''' not handled in switch'], M).
+dr_warn_words(switch_missing(K, [A, B, C]), M, ' [-Wswitch]') :- !, atomic_list_concat([K, ' enumeration values not handled in switch: ''', A, ''', ''', B, ''', ''', C, '''...'], M).
+dr_warn_words(str_cmp, 'result of comparison against a string literal is unspecified (use an explicit string comparison function instead)', ' [-Wstring-compare]') :- !.   % 1.6.123, ir_cmp_warn/5
+dr_warn_words(ptr_distinct(A, B), M, ' [-Wcompare-distinct-pointer-types]') :- !, atomic_list_concat(['comparison of distinct pointer types (''', A, ''' and ''', B, ''')'], M).
+dr_warn_words(extern_init, '''extern'' variable has an initializer', ' [-Wextern-initializer]') :- !.   % 1.6.123
+dr_warn_words(no_declaration, 'declaration does not declare anything', ' [-Wmissing-declarations]') :- !.   % 1.6.123, ir_declares_nothing/1
+dr_warn_words(null_deref, 'indirection of non-volatile null pointer will be deleted, not trap', ' [-Wnull-dereference]') :- !.   % 1.6.123, ir_null_deref_warn/1
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
 dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- !, dr_never_null_words(K, N, W), ( Op == '==' -> E = equal ; E = 'not equal' ),
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1
+dr_warn_words(abs_unsigned(S, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['taking the absolute value of unsigned type \'', S, '\' has no effect'], M).   % 1.6.123
+dr_warn_words(abs_small(F, S, PS, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['absolute value function \'', F, '\' given an argument of type \'', S, '\' but has parameter of type \'', PS, '\' which may cause truncation of value'], M).
+dr_warn_words(abs_kind(F, KW, AW, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['using ', KW, ' absolute value function \'', F, '\' when argument is of ', AW, ' type'], M).
+dr_warn_words(sizeof_ptr_said(LT, _, _), M, ' [-Wsizeof-pointer-div]') :- !, atomic_list_concat(['\'', LT, '\' will return the size of the pointer, not the array itself'], M).
+dr_warn_words(sizeof_arr_said(ET, RT, _, _, _, _), M, ' [-Wsizeof-array-div]') :- !, atomic_list_concat(['expression does not compute the number of elements in this array; element type is \'', ET, '\', not \'', RT, '\''], M).
+dr_warn_words(lnot(_, K, _), M, ' [-Wlogical-not-parentheses]') :- !, atomic_list_concat(['logical not is only applied to the left hand side of this ', K], M).
+dr_warn_words(dangling_else(_), 'add explicit braces to avoid dangling else', ' [-Wdangling-else]') :- !.
+dr_warn_words(tokw(M, Fl), M, Fl) :- !.
 dr_warn_words(sizeof_arr(PS, AS, _), M, ' [-Wsizeof-array-argument]') :- !, atomic_list_concat(['sizeof on array function parameter will return size of \'', PS, '\' instead of \'', AS, '\''], M).   % 1.6.107
 dr_warn_words(lit_mag(M, Ty), W, ' [-Wliteral-range]') :- !, dr_lit_mag_type(Ty, TS, Max, Min), ( M == large -> atomic_list_concat(['magnitude of floating-point constant too large for type \'', TS, '\'; maximum is ', Max], W) ; atomic_list_concat(['magnitude of floating-point constant too small for type \'', TS, '\'; minimum is ', Min], W) ).   % 1.6.107
 dr_warn_words(cond_ptr_int(A, B), W, ' [-Wconditional-type-mismatch]') :- !, atomic_list_concat(['pointer/integer type mismatch in conditional expression (''', A, ''' and ''', B, ''')'], W).   % 1.6.114, ir_cond_mismatch_warn/4
@@ -2478,6 +2599,7 @@ dr_fmt_words(kind(K0, K), M, ' [-Wformat]') :- atomic_list_concat(['passing ''',
 dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
+dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
     write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).

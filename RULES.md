@@ -2214,6 +2214,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - In the user's file `#error` throws `pp_error(L, Text)`, and `#warning` goes to `'$pp_warnings'`, printed by the
   driver after the read (`dr_pp_warnings`). In a header `#error` stops that file (`'$pp_errors'`, unread) and
   `#warning` is nothing. Why: a program's own `#error` compiled to `cicilang: ok`. (0.93)
+- A MACRO DEFINED AGAIN, A BUILTIN MACRO AND A DIRECTIVE'S EXTRA TOKENS ARE CLANG'S WARNINGS (1.6.123; C17 6.10.3/2 and
+  6.10.8/4, clang's `HandleDefineDirective`, `CheckMacroName` and `CheckEndOfDirective`; `pp_redef_warn/2`,
+  `pp_undef_warn/2`, `pp_body_norm/2`, `pp_lang_builtin/1`, `pp_dir_extra/3`, `pp_skip_end_extra/2`, `pp_warn_note/5`):
+  in the file's run, its own headers' lines among them. A #define of a name that the run's files defined before, with
+  other parameters or another body, is `'N' macro redefined [-Wmacro-redefined]` with the note `previous definition is
+  here` at the earlier one's file and line (`'$pp@:N'`, the place of the run's last #define of N); the bodies are
+  compared as clang's `isIdenticalTo` compares them, token by token with the white space between them, a run of it one
+  space and none at the ends, a literal as written, and the parameters by their names; an #undef between the two makes
+  none. A #define of a builtin macro -- `__LINE__`, `__FILE__` and kin, and the predefined names that begin `__STDC` or
+  `__cpp` and `__cplusplus` -- is `redefining builtin macro [-Wbuiltin-macro-redefined]` and its #undef `undefining
+  builtin macro`; a name of that form that only the file defined is the file's. Tokens after `#else` and `#endif`, after
+  the name of `#ifdef`, `#ifndef` and `#undef`, and after an #include's file are `extra tokens at end of #else directive
+  [-Wextra-tokens]`: a live directive's, the #else that begins a taken group and the #endif that ends a skipped one
+  where its line said none before (`'$pp_extra_said'`: clang does not read a guarded header again), a skipped group's
+  own directives none. Each goes to `'$pp_warnings'` and is said among the lowering's by its line (1.6.120), a header's
+  after its include's chain, the chain said again after a note in another file (`'$dr_chain_owed'`). They said nothing.
+  The driver gate's four checks of 1.6.123. (1.6.123)
 - `#embed "f"` and `#embed <f>` (with `limit`, `prefix`, `suffix`, `if_empty`, and their `__x__` spellings) put the
   bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`). The name resolves as an
   `#include`'s; a code past 255 goes in as UTF-8; a resource nowhere is a `pp_error`. Reader `k89`. (0.93)
@@ -3235,6 +3252,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   conversion rules. (0.108)
 - A C11 anonymous struct or union member is a hidden member `$anonK` (`ccl_anon_name`, C only), its members the
   holder's, reached through `ccl_anon_route`. (0.108)
+- C'S DECLARATION OF NO MEMBER AMONG A STRUCT'S MEMBERS IS NO MEMBER (1.6.123, reader 264; C17 6.7.2.1/2 asks for a
+  declarator, and clang takes it with a warning; `ccl_member_decl//2`, `ccl_note_members/1`, `ccl_collect_members/5`,
+  `ccl_layout_marker/1`): `int;`, `struct V { int q; };`, `union W { ... };` and `enum K { ... };` among a struct's or a
+  union's members, with no declarator and no anonymous struct or union, are the mark `tagdef(Line, Base)` in the member
+  list -- no storage and no member, read by no layout --, the tags and the enumerators of its base declared as the
+  enclosing scope's by both noters, the parser's and the passes'; the lowering says clang's `declaration does not
+  declare anything` at its line (`ir_member_nothing/1`). It was C++'s `nested(Base)`, which no walk of C's members knew:
+  `not lowered yet: phase(check)`. `test/c/run/nomember.c`; the driver gate's check of 1.6.123. (1.6.123)
 - A label's body may be a declaration ([stmt.label], C23): `ccl_label_body` falls to `ccl_block_item`. (0.91)
 - `__func__`, `__FUNCTION__`, `__PRETTY_FUNCTION__` name the enclosing function unless the program declares them
   (`ccl_func_name/1`); their text is clang's since 0.166 (the topic Function names and source locations). (0.108,
@@ -17198,6 +17223,94 @@ in the first topic (The ccllib gate).
   THAT BEGINS ON THE LINE IS ASKED, in its order (1.6.122, `dr_line_stmt/3`): the line's first statement alone was, and
   `c = (a & b) == 1; c = a & b == 1;` said no word, the second statement's operator never asked and the first's in its
   parentheses. `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108 and 1.6.122. (1.6.108, 1.6.122)
+- ... A SWITCH'S WARNINGS (1.6.123; clang's `ActOnFinishSwitchStmt`; `ir_switch_warns/4`, `ir_bool_valued/2`,
+  `ir_case_all/3`, `ir_switch_overflow/3`, `ir_switch_enum/3`, `ir_switch_missing/3`): said at the switch's end, in
+  clang's order. A condition known to have a boolean value -- a `_Bool`'s, a comparison's, a logical operator's, a
+  `!`'s, and what clang's `isKnownToHaveBooleanValue` makes of them, a conditional of two such arms among them -- is
+  `switch condition has boolean value [-Wswitch-bool]`. In C a case's value that the condition's own type does not hold,
+  before the promotion, is `overflow converting case value to switch condition type (300 to 44) [-Wswitch]`, the cases
+  from the last to the first, as clang walks its list, a `_Bool`'s value by its one bit. Over a condition of an
+  enumeration's type, a bit-field's too, a case that is no enumerator's value is `case value not in enumerated type
+  'enum color'`, by the values' order, the enumeration named by its scope with no `enum` in C++; and where the switch
+  has no default, the enumerators that no case and no GNU range holds, by their values, one of a value, are `enumeration
+  value 'B' not handled in switch`, `enumeration values 'B' and 'C' ...`, `enumeration values 'A', 'B', and 'C' ...` and
+  `4 enumeration values not handled in switch: 'A', 'B', 'C'...`, at the switch's line. They were lowered with no word.
+  The driver gate's check of 1.6.123. (1.6.123)
+- ... A COMPARISON AGAINST A STRING LITERAL AND, IN C, OF DISTINCT POINTER TYPES (1.6.123; clang's
+  `CheckCompareOperands`; `ir_cmp_warn/5`, `ir_str_operand/1`, `ir_ptr_distinct/2`): a comparison one of whose operands
+  is a string literal, through casts, and the other no null pointer constant is `result of comparison against a string
+  literal is unspecified (use an explicit string comparison function instead) [-Wstring-compare]`, once where both are
+  literals; and in C a comparison of two pointers whose pointees are not compatible, neither a pointer to void, is
+  `comparison of distinct pointer types ('int *' and 'long *') [-Wcompare-distinct-pointer-types]`, a cast null
+  pointer's too, `ip == (char *)0`, which is no null pointer constant; a qualifier's difference is none. The driver
+  gate's check of 1.6.123. (1.6.123)
+- ... AN EXTERN OBJECT'S INITIALIZER, A DECLARATION THAT DECLARES NOTHING AND A NULL POINTER'S INDIRECTION (1.6.123; C17
+  6.9.2, 6.7/2; `ir_globals/1`, `ir_const_object_type/1`, `ir_declares_nothing/1`, `ir_member_nothing/1`,
+  `ir_warn_line/2`, `ir_null_deref_warn/1`): a file's `extern int x = 3;` is `'extern' variable has an initializer
+  [-Wextern-initializer]`, C's each and C++'s that is not const; `int;`, `long;` and C's unnamed struct or union with no
+  declarator, at file scope and in a block, are `declaration does not declare anything [-Wmissing-declarations]` -- a
+  tag's declaration and an enumeration's declare theirs, and in C++ type words alone are asked --, and so is C's member
+  declaration of no declarator, at its own line, said where the declaration that holds the body is lowered (the C
+  reader's topic); `*` over a null pointer constant, through casts, whose pointee is not volatile, read or assigned to,
+  is `indirection of non-volatile null pointer will be deleted, not trap [-Wnull-dereference]` with clang's note
+  `consider using __builtin_trap() or qualifying pointer with 'volatile'`, held to the body's end and said where a path
+  reaches it; a member's access through one and an index say none, as clang says none. The driver gate's checks of
+  1.6.123. (1.6.123)
+- ... C'S ABSOLUTE VALUE FUNCTIONS (1.6.123; clang's `CheckAbsoluteValueFunction`; `ir_abs_fn/4`, `ir_abs_table/3`,
+  `ir_abs_warn/5`, `ir_abs_best/5`, `ir_abs_note/4`, `ir_declared_type/2`): a call of `abs`, `labs`, `llabs`, `fabsf`,
+  `fabs`, `fabsl`, `cabsf`, `cabs` or `cabsl`, or of its `__builtin_` form, is held to its one argument's own type,
+  before the conversion to the parameter's. An unsigned argument, a `_Bool` and an enumeration of no negative value
+  among them, is `taking the absolute value of unsigned type 'unsigned int' has no effect [-Wabsolute-value]` with the
+  note `remove the call to 'abs' since unsigned values cannot be negative`; an argument of the function's kind and wider
+  than its parameter is `absolute value function 'abs' given an argument of type 'long' but has parameter of type 'int'
+  which may cause truncation of value`; one of another kind is `using integer absolute value function 'abs' when
+  argument is of floating point type`. The note names the function that fits, `use function 'labs' instead`: the first
+  of the argument's kind, from the called one's rank up, whose parameter holds the argument, a later one of the
+  argument's very type before it (clang's `getBestAbsFunction`), none where none holds it (`labs` of an `__int128`); a
+  second note names the header where nothing declares the function, `include the header <math.h> or explicitly provide a
+  declaration for 'fabs'`, and a name that is an object's has no note. C alone: C++'s call is an overload's. The driver
+  gate's two checks of 1.6.123. (1.6.123)
+- ... SIZEOF OVER SIZEOF THAT COUNTS NO ELEMENTS, CONFIRMED BY THE FILE'S TOKENS (1.6.123; clang's
+  `DiagnoseDivisionSizeofPointerOrArray`; `ir_sizeof_div_warn/2`, `ir_sizeof_operand_type/2`, `ir_sizeof_decl_note/2`,
+  `'$ir_fn_params'`, the driver's `dr_sizeof_div/5`, `dr_sizeof_div_match/7`, `dr_sizeof_text/3`, `dr_decl_note/3`):
+  `sizeof(p) / sizeof(X)` where p is a pointer, a parameter declared as an array among them, and X's type is its
+  pointee's and no pointer is `'sizeof (p)' will return the size of the pointer, not the array itself
+  [-Wsizeof-pointer-div]` with the note `pointer 'p' declared here` at a local's, a parameter's or a global's
+  declaration; where the left operand is an array of one dimension whose elements are no characters and X's size is not
+  an element's, `expression does not compute the number of elements in this array; element type is 'int', not 'char'
+  [-Wsizeof-array-div]` with the notes `array 'a' declared here` and `place parentheses around the 'sizeof(char)'
+  expression to silence this warning`. The words stand after the operands' own, at the `/`'s line. The read keeps no
+  parentheses: the lowering notes the K-th candidate of its operand's name at the statement's line, and the driver finds
+  among the statement's tokens `sizeof`, its operand, the `/` and a second `sizeof`, the left operand spelled as clang's
+  printer spells it, `sizeof (p)` and `sizeof p`; an operand in parentheses of its own, `(sizeof(a)) / sizeof(b)`, is no
+  match, as it is no warning of clang's. The driver gate's check of 1.6.123. (1.6.123)
+- ... A LOGICAL NOT ON THE LEFT OF A COMPARISON, CONFIRMED BY THE FILE'S TOKENS (1.6.123; clang's
+  `diagnoseLogicalNotOnLHSofCheck`; `ir_lnot_warn/3`, `ir_kw_count/3`, `ir_known_bool/1`, the driver's
+  `dr_lnot_match/4`, `dr_lnot_side/3`): `!a == b`, `!a < b` and `!a & b`, where neither `a` nor the right operand is
+  known to have a boolean value, are `logical not is only applied to the left hand side of this comparison
+  [-Wlogical-not-parentheses]` (`this bitwise operator`) with clang's notes `add parentheses after the '!' to evaluate
+  the comparison first` and `add parentheses around left hand side expression to silence this warning`, at the `!`'s
+  line, the first of the comparison's words. Every such operator is counted at its statement's line, said or not, and
+  the driver finds the K-th binary operator of the kind whose left operand begins with `!` and has no binary operator at
+  its depth; one whose left operand is that in parentheses, `(!a) == b`, is counted and not said. The driver gate's
+  check of 1.6.123. (1.6.123)
+- ... A DANGLING ELSE (1.6.123; clang's parser, `ParseIfStatement`; `ir_trailing_else/2`, the driver's `dr_if_else/3`,
+  `dr_if_head/2`, `dr_full_stmt/2`): an if with no else whose statement, with no braces, ends in the else of an inner if
+  -- the if itself, or the body of a while or a for -- is `add explicit braces to avoid dangling else [-Wdangling-else]`
+  at that else, after the statement's own words; a label, a switch and a do hand no else on. The else's line is no part
+  of the read: the lowering notes the candidate at the inner if's line, and the driver walks the file's tokens from that
+  if over its condition's group and its statement whole -- a block, an if with its else, a loop with its body, a labeled
+  statement, else the tokens to the `;` -- to the else. The driver gate's check of 1.6.123. (1.6.123)
+- ... A SPECIFIER WRITTEN TWICE AND A TYPEDEF OF NO NAME, FOUND AMONG THE FILE'S TOKENS (1.6.123; clang's parser; the
+  driver's `dr_spec_warns/2`, `dr_spec_scan/2`, `dr_spec_run/3`, `dr_run_dups/4`, `dr_typedef_nameless/1`,
+  `dr_if0_lines/2`): in a run of specifiers -- type words, qualifiers, storage words and names, up to the first token
+  that is none of them -- a qualifier, a storage word, a sign or `short` written a second time is `duplicate 'const'
+  declaration specifier [-Wduplicate-decl-specifier]` at the second; and a typedef whose tokens up to its `;` are type
+  words alone, or end in a body's `}`, is `typedef requires a name [-Wmissing-declarations]`, where the lowering's
+  `declaration does not declare anything` of that line is not said. The read keeps one storage word and no typedef of no
+  name, so the file's tokens are read (`'$dr_tok_file'`); the words stand among the lowering's by their line, first on
+  it, as the parser's are clang's (`dr_merge_by_line/3`'s tokw); a run in a group that `#if 0` opens is none. The driver
+  gate's check of 1.6.123. (1.6.123)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -20676,7 +20789,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   suffix, is its value's decimal digits, where clang++ hands each its spelling (1.6.100 takes the line's text; its
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
-- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.122 LEAVES (found at 1.6.104; the driver's topic, the
+- CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.123 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a direct call of
   the library's `__memcpy_chk` in C++, which the desugaring's builtin becomes, held to the builtin's sizes, where clang
   holds none; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
@@ -20718,7 +20831,22 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
   The word of a tentative array of no bound, at the unit's end, is not said after an error. `-Wfatal-errors` is accepted
   and does nothing more than the build's stop at its first error does. The safe part refuses `return &x;` of a local
-  before clang's `-Wreturn-stack-address` could be said.
+  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs
+  in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --, and a pointer's, an array's or
+  a function's argument (`taking the absolute value of pointer type 'int *' is suspicious`) says none, clang's error of
+  the argument standing before it and the build stopping there, and a call in an unevaluated operand, `sizeof`'s and
+  `_Generic`'s, says none where clang says its word; sizeof over sizeof, a logical not on a comparison's left, a
+  dangling else and a specifier written twice say nothing where a macro writes them, the file's tokens not showing them,
+  nor does a sizeof division or a logical not in a global's initializer, which no lowering of an expression reaches; a
+  typedef of no name over a typedef's name or a tag alone, `typedef T;` and `typedef struct S;`, says none; a macro
+  defined again says nothing where the earlier definition is a header's table's, a predefined name's or the command
+  line's -- clang's note names its own header's line, `<built-in>` or `<command line>` --, and `#line`'s and
+  `#include_next`'s extra tokens none; a C++ class's member declaration that declares nothing says none, and C++'s
+  struct of no name at file scope is taken where clang++ refuses (`anonymous structs and classes must be class
+  members`). Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wsizeof-pointer-memaccess`,
+  `-Wunknown-attributes`, `-Wmultichar`, `-Wunknown-escape-sequence`, `-Wimplicitly-unsigned-literal`, `-Wvisibility`,
+  `-Wcomment`, `-Wtrigraphs`, `-Wincompatible-library-redeclaration`, `-Wunused-result` and `-Wdeprecated-declarations`,
+  the last two over attributes that the reader does not keep.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.

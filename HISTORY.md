@@ -439,6 +439,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.120 | the -W flags as clang reads them -- `-Werror` and its forms, a flag that names no group with clang's nearest name --, a preprocessor's warning in its place, a second C++ build's warnings, a long double literal's words and range, C's arrays of no bound, a new-expression's line | the chain GREEN; ten driver checks against clang 23, 31 broken copies (reader 263, lowering 282) |
 | 1.6.121 | C++'s literal for a class's enumeration refused at each place, the enumeration named as the place writes it; a constant past 2^60 for a bit-field; stdbool's true for a one-bit field quiet in C; a macro's note of a conversion's value; an assignment's conversion warnings in clang's order | the chain GREEN; six driver checks against clang 23, 47 broken copies (reader 263, lowering 283) |
 | 1.6.122 | a conversion's warning at its value's line, the narrowing's note and line, a double literal that rounds to zero, C++'s designators out of order, an enumerator's enumeration, a warned file's read not kept, C's undeclared type name in a cast, an array member's braced items, a file's constexpr object's and a static member's constant, a later statement's precedence, braces around a scalar | the chain GREEN; thirteen driver checks against clang 23, 52 broken copies (reader 263, lowering 284) |
+| 1.6.123 | clang's default warnings that the compiler did not say: a switch's, a string literal's and distinct pointers' comparison, an extern initializer, a declaration that declares nothing, a null indirection, C's absolute value functions, sizeof over sizeof, a logical not on a comparison's left, a dangling else, a specifier twice, a typedef of no name, a macro defined again, builtin macros, a directive's extra tokens; a struct's member that declares nothing builds | the chain GREEN; fifteen driver checks against clang 23, 124 broken copies (reader 264, lowering 285) |
 
 ## M5 — the C++ mode
 
@@ -33737,3 +33738,105 @@ reader gate GREEN, 174 ok and 0 failed (3 s); the compile gate GREEN, 559 ok and
 (0 s); the cross gate GREEN, 343 ok and 0 failed (309 s); the libcxx gate GREEN, 24 ok and 0 failed (199 s); the cpp
 gate GREEN, 2141 ok and 0 failed (1474 s); the ccllib gate GREEN, 625 ok and 0 failed (1273 s). No CI job ran (the
 owner's rule of 0.271).
+
+## 1.6.123 — clang's default warnings that the compiler did not say: a switch's, comparisons', declarations', absolute values', sizeof divisions', a logical not's, a dangling else's, specifiers', macros' and directives'; a struct's member that declares nothing builds
+
+**1.6.123: at the user's word "Next", a batch of the record of clang's warnings in Not done: a survey of clang 23's
+default warnings over twelve probe files found the kinds that this compiler said nothing of, and twenty-three forms of
+them are said now, each against clang 23 (`.ci-bin`). cocolog's master has no commit after 3.82.1 (b323c42), and its pin
+stays.**
+
+1. A SWITCH'S WARNINGS, at the switch's end, in clang's order (`ir_switch_warns/4`): a condition of a boolean value,
+   `switch condition has boolean value [-Wswitch-bool]`; in C a case's value that the condition's own type does not
+   hold, `overflow converting case value to switch condition type (300 to 44)`, from the last case to the first, a
+   `_Bool`'s by its one bit; over an enumeration's condition, a bit-field's too, a case that is no enumerator, `case
+   value not in enumerated type 'enum color'`, by the values' order, and with no default the enumerators that no case
+   holds, one, two, three and more of them in clang's four forms. C++ names the enumeration by its scope and says no
+   overflow.
+2. A COMPARISON AGAINST A STRING LITERAL (`-Wstring-compare`), a null pointer constant's none, and in C A COMPARISON OF
+   DISTINCT POINTER TYPES (`-Wcompare-distinct-pointer-types`), a pointer to void's and a qualifier's none
+   (`ir_cmp_warn/5`).
+3. AN EXTERN OBJECT'S INITIALIZER (`-Wextern-initializer`), C's each and C++'s that is not const; A DECLARATION THAT
+   DECLARES NOTHING (`-Wmissing-declarations`), `int;` and C's unnamed struct with no declarator, at file scope and in a
+   block, type words alone in C++; THE INDIRECTION OF A NULL POINTER CONSTANT (`-Wnull-dereference`) with clang's note,
+   a volatile pointee's none.
+4. C'S ABSOLUTE VALUE FUNCTIONS (`-Wabsolute-value`, `ir_abs_warn/5`): an unsigned argument, one wider than the
+   parameter and one of another kind, each with clang's note of the function that fits -- clang's `getBestAbsFunction`,
+   the first of the kind that holds the argument, a later one of its very type before it -- and the header's note where
+   nothing declares it; the `__builtin_` forms by their names.
+5. SIZEOF OVER SIZEOF THAT COUNTS NO ELEMENTS (`-Wsizeof-pointer-div`, `-Wsizeof-array-div`): a pointer's size over its
+   pointee's, a parameter declared as an array one, and an array's over a size that is not its element's, with the notes
+   at the operand's declaration. The read keeps no parentheses, so the driver confirms the candidate among the file's
+   tokens and spells the operand as clang's printer does (`dr_sizeof_div/5`).
+6. A LOGICAL NOT ON THE LEFT OF A COMPARISON OR A BITWISE AND (`-Wlogical-not-parentheses`) with clang's two notes,
+   where neither side is known boolean; `(!a) == b` none, the driver telling the two apart among the tokens
+   (`dr_lnot_match/4`). Every candidate is counted, said or not, so that the K-th of a statement is the tokens' K-th.
+7. A DANGLING ELSE (`-Wdangling-else`) at the else's line, which the driver finds by a walk of the tokens from the inner
+   if (`dr_if_else/3`); through a while's and a for's body, as clang's parser hands the place on.
+8. A SPECIFIER WRITTEN TWICE (`-Wduplicate-decl-specifier`) AND A TYPEDEF OF NO NAME (`typedef requires a name`), found
+   among the file's tokens (`dr_spec_warns/2`): the read keeps one storage word and no typedef of no name. They stand
+   first on their line, as the parser's words are clang's.
+9. A STRUCT'S MEMBER DECLARATION THAT DECLARES NOTHING (a fault the probes found): `struct S { int; int a; };` and a
+   struct, a union or an enumeration with a tag and no declarator among the members stopped the build, `not lowered yet:
+   phase(check)` -- the reader gave C++'s `nested(Base)`, which no walk of C's members knew. It is the mark
+   `tagdef(Line, Base)` now, no member and no storage, its tags and enumerators noted by both noters, and clang's
+   warning at its line. The bulk noter has a member walk of its own (`ccl_collect_members/5`), which the first form of
+   the fix missed: `struct V` was incomplete at its use. `test/c/run/nomember.c`.
+10. THE PREPROCESSOR'S OWN WARNINGS: a macro defined again with another body or other parameters (`-Wmacro-redefined`)
+   with the note at the earlier definition, the bodies compared as clang's `isIdenticalTo` compares them; a builtin
+   macro defined or undefined (`-Wbuiltin-macro-redefined`); tokens after a directive that takes none
+   (`-Wextra-tokens`), a live directive's, a taken #else's and the #endif that ends a skipped group. A warning of the
+   preprocessor carries a note now (`pp_warn_note/5`), and a header's chain is said again after a note in another file.
+
+WHAT IS LEFT is in RULES.md's Not done, the warnings' record: the absolute value functions in C++ and a pointer's
+argument, the forms that a macro writes, a global's initializer, a typedef of no name over a name, a macro of a header's
+table or of the command line defined again, a C++ class's member that declares nothing, and twelve of clang's default
+warnings that have no rule here.
+
+THE CHECKS. Fifteen checks of the driver gate, each against clang 23 live, over twenty-nine files: the switch in C and
+C++, the comparisons, the declarations, the absolute values and their notes, the sizeof divisions, the logical not, the
+dangling else, the specifiers with the C++ forms, the members, the macros, the extra tokens, the own headers, the
+preprocessor in C++, and a file of several of them. THE NET. Every C run fixture, 305 files, was read with -fsyntax-only
+by this compiler and by clang, and the words of the step's sixteen flags were compared line by line: 304 the same.
+`builtinabs.c` differed at two calls in `sizeof`'s and `_Generic`'s operands, where clang says the absolute value's word
+and no lowering reaches (Not done), and it showed a fault: a qualified argument's type was taken for a parameter's very
+type, so that `volatile long long` gave the note `llabs` for clang's `labs`, and a value's type kept its operand's
+qualifier, `-big` a `volatile long long`; an lvalue keeps its qualifiers and a value has none now, and a check holds
+both. A sample of the C++ run fixtures, 83 files -- each that has a switch, and every thirty-eighth of the others twice
+--, was read the same way by clang++: its first run showed a fault in one, `enumscope.cpp`, false words of a switch over
+an enumeration whose enumerators' names another scope's enumeration holds, an enumerator's value having been asked by
+its name alone; the values are the enumeration's own list's now (`ccl_enum_values/4`), a check holds the form, and the
+second run was the same as clang++ in each of the 83.
+
+FAULTS ON THE WAY. The flow gate's first run was RED, two findings: the helpers of two rules stood between the clauses
+of `ir_expr_/4` and of `ir_stmt_/1`; they stand before `ir_switch_cases/3` now. The dangling else's matcher gave
+`dr_full_stmt/2` its rest already bound to an `else`, so that `dr_to_semi/3` went on to a later `; else`: the rest is
+asked after the walk. An edit's anchor that a later edit made stand twice left the tree half made, with no module, and
+every probe failed at once: the tree's script stops at the first edit that fails, and its last line is read before a
+probe is believed.
+
+THE BROKEN COPIES. 124 copies of the step's tree, each one rule broken alone, and the checks caught each. Their first
+run, 126 copies, left fourteen uncaught. Seven showed a form that no check held -- two cases that are no enumerators on
+lines of their own, in an order that is not their values', a string literal beside a null pointer constant, `labs` of an
+`__int128`, which no function fits, an object named as the function that fits, a division on a later line of its
+statement, a conditional of two boolean arms, a third definition of a macro -- and each has its form in a check now;
+one, the tags' note at the read, is told apart by an array's bound and an enumerator's value that name the nested tags
+before the passes run. Five texts were no rule that a check could fail, and were taken out of the code: a null pointer's
+exclusion in the rule of distinct pointers, which the pointer to void's holds already, the null constant's walk through
+casts, which the constant fold does itself, a clause of its own for a parameter declared as an array, whose type is the
+pointer already, and a comment's handling in a macro's body and after a directive, which is white space before the
+directive is read. One copy was no copy of a rule: the absolute value's words stand before the argument's by the order
+of the conversion warnings (1.6.112), wherever the lowering says them. Three more copies came with the fault that the
+net showed, of a qualified argument's type and a value's. One more came with the C++ net's fault, an enumerator's value
+by its name alone.
+
+THE VERSIONS. The module 1.6.123. The reader 264: C's declaration of no member is the mark tagdef/2 in a kept read. The
+lowering 285. cocolog 3.82.1 (b323c42).
+
+THE CHAIN. The chain ran over wt102, the step's tree with its edits, after its two modules were built over cocolog
+3.82.1, one gate at a time with a fresh HOME and nothing beside it: the toolchain gate GREEN, 17 ok and 0 failed (2 s);
+the flow gate GREEN, 61 ok and 0 failed (512 s); the reader gate GREEN, 174 ok and 0 failed (4 s); the compile gate
+GREEN, 560 ok and 0 failed (42 s); the driver gate GREEN, 563 ok and 0 failed (824 s); the objects gate GREEN, 29 ok and
+0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (349 s); the
+libcxx gate GREEN, 24 ok and 0 failed (221 s); the cpp gate GREEN, 2141 ok and 0 failed (1524 s); the ccllib gate GREEN,
+625 ok and 0 failed (1348 s). No CI job ran (the owner's rule of 0.271).
