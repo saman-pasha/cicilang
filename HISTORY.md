@@ -444,6 +444,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.125 | clang's default warnings that the compiler did not say, III: C's deprecated on a typedef, a tag, an enumerator and a member, a deprecated name in a constant initializer and an unevaluated operand, a name's attributes over every declaration of it, a word at its name's own line, C23's spellings of GCC's attributes, the attributes and specifiers that clang ignores, strncat's size | the chain GREEN; sixteen driver checks against clang 23, 180 broken copies (reader 266, lowering 287) |
 | 1.6.126 | the Not done list, I: C forms that clang builds and the compiler refused -- a function that frees through its parameter (GCC's cleanup's), a freed pointer's address given a value, a copy that holds another's very value, an own pointer of static storage as an own array of one element, a volatile local across a longjmp, a goto into a for that declares its variables, a computed goto beside a defer, calls with no prototype and the declarations before a call, an #include in a begun item; clang 23's predefined macros, `-P`, `-dM`, a CPU's name | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN, the others running; six driver checks against clang 23, seven run fixtures and twenty-eight refusals; no broken copies yet (reader 267, lowering 288) |
 | 1.6.127 | the Not done list, II: a local record holds the borrows that it is given -- a pointer member, an array's element and a compound literal's slot hold a parameter's, an owner's and new memory's; a copy of a local record; a parameter's borrow stored through another parameter, through an out-parameter or in a global is a flow, in C too; new memory handed to a plain parameter; a pointer that a local record keeps; the driver gate's three failures over 1.6.126 | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN (compile 628 over the committed tree), the others running; 45 broken copies of this step's and of 1.6.126's rules, all caught; two run fixtures and thirty-four refusals (reader 267, lowering 289) |
+| 1.6.128 | the Not done list, III: memory and places through an out-parameter -- strtol's end and strtok_r's save are flows, the library's and the program's own allocating functions leave new memory in the caller's pointer, and the result's test says where it holds nothing; a plain struct handed by its address after a move or a free of its field; the own fields of a global array of records; a call into another unit ends the borrows of an own array of external linkage; a switch that no path leaves, a conditional's arm that does not return, and the closing brace's line; `pv[0]` and a pointer to a local pointer | committed before its chain: the flow gate GREEN before the last edits, the compile gate GREEN (670) over the committed tree; 1.6.127's chain GREEN to its libcxx gate, its cpp gate 2 failed of 2146, both mended here, its ccllib gate running; 60 broken copies, all caught, and one test that no copy caught taken out; seven run fixtures, forty-one refusals (reader 267, lowering 290) |
 
 ## M5 — the C++ mode
 
@@ -34239,3 +34240,108 @@ nine fixtures more, the scan's test that no copy caught went out of the check, a
 gate over the committed tree is GREEN, 628 ok and 0 failed (72 s). The driver gate, the objects gate, the proof, the
 cross gate, the libcxx gate, the cpp gate and the ccllib gate run as the commit is made, and nothing is claimed of them:
 the next commit carries their numbers and mends what they find. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.128 — the Not done list, III: memory and places through an out-parameter; a struct handed after a move; a global table's own fields; another unit's call; a switch that no path leaves; two levels of a pointer
+
+**1.6.128: the third step over the record of Not done, in the safe part: the record of 0.299 that memory which a
+function writes through an out-parameter is not followed, and seven records beside it. The address of a plain local made
+the pointer an anchor, a state that no rule follows, so `getline(&line, &n, f)` with no free was built, `strtod(buf,
+&end); g = end;` kept a pointer into a dead array, and the program's own `*out = malloc(4)` was refused in the callee.
+Each form was probed against clang 23, and each run fixture is clang's and clean under valgrind.**
+
+1. THE C LIBRARY'S OUT-PARAMETERS THAT TAKE A PLACE IN AN ARGUMENT ARE FLOWS (`ck_lib_flow/3`). `strtol`'s end pointer
+   and its kin's hold a place in the string, and `strtok_r`'s save pointer does: the store is the one that a flow of the
+   program's own function makes (1.6.127), so the rules of a stored borrow hold with no new rule. A null string keeps
+   what the pointer held. The first text refused `test/c/run/outparam.c`, `gend = end + 1`: the library's write was no
+   write of the flow's walk, and `ck_flow_write/3` took a clause for it.
+2. A POINTER WHOSE ADDRESS AN ALLOCATING FUNCTION TAKES HOLDS NEW MEMORY AFTER THE CALL (`ck_out_allocates/3`). The
+   library's by a table: `asprintf`, `vasprintf`, `posix_memalign`, `getline`, `getdelim`, `getaddrinfo`, `getifaddrs`,
+   `open_memstream`, and the records that `regcomp`, `glob` and `wordexp` fill, with their closers. The program's own by
+   its body: the first use of `*out` in the text's order decides, a store an allocator, a free a releaser
+   (`ck_out_first_use/3`). The first text asked for a body that never frees through `*out`, and a function that stores
+   and then frees on a road of failure was `owner_overwritten`; the order of the first use mends it. getline grows what
+   it is given, so its pointer may hold memory before the call, and a freed one is refused as before (`freed_getline.c`
+   compiled under the first text).
+3. THE RESULT'S TEST SAYS WHERE THE POINTER HOLDS NOTHING (`ck_out_refine/5`). Without it every `if (asprintf(&p, ...) <
+   0) return 1;` was a leak at the return. A result has a class -- zero, positive, negative, another --, the table gives
+   the classes with memory for the library, and an allocator's own walk gives them for the program's
+   (`'$ck_out_lives'`). `open_memstream`'s test is the stream's null test, so the refinement runs before the null test's
+   and joins with it (`ck_refine_null/4`).
+4. A RELEASER IS FOUND AT ANY PARAMETER. 1.6.126's search asked `ccl_nth/3` with an unbound place, which answers the
+   first alone: a function that frees through its second parameter was no releaser. The allocators' search showed it,
+   and the three searches use `nth1/3`.
+5. A PLAIN STRUCT WHOSE OWN FIELD WENT, HANDED BY ITS ADDRESS (`ck_dropped_arg/6`): `person d = c; show(&c);`, the
+   record of 0.262, and `free(c.name); show(&c);` are `use_after_move`.
+6. AN OWN FIELD OF AN ELEMENT OF A GLOBAL ARRAY OF RECORDS IS AN OWN SLOT (`ck_slot_path/3`; the lowering's
+   `ir_static_place/1`). The fields of all the elements are one key, `table[].data`. The lowering frees what a store
+   replaces and nulls the slot at a free and a move, as 1.6.126 made it for a global's own pointer. A copy of a whole
+   record of the table is `slot_not_moved`. The helper's first name, `ck_slot_root/2`, was taken by a predicate over
+   expressions, a type error in every file: the name is looked up before it is given.
+7. A FUNCTION OF ANOTHER UNIT WRITES THE OWN ARRAYS AND OWN SLOTS OF STATIC STORAGE THAT IT CAN NAME
+   (`ck_extern_fns/2`): the record of 0.307. A function that the program's own text declares and no unit of the build
+   defines may store into each such object of external linkage, so the caller's borrows of them end at its call; a
+   static one is the unit's own, and a library's function names none.
+8. A SWITCH THAT NO PATH LEAVES (`ck_switch_never/1`), A CONDITIONAL'S ARM THAT DOES NOT RETURN, AND THE CLOSING BRACE'S
+   LINE. The search of the functions that return never follows a switch with a default label, no break and no continue
+   out of it, its labels at the body's own level, and a last label whose statements end the path. `bad ? exit(1) :
+   free(p);` goes on with the other arm's state. The end of a function declared not to return is named at its closing
+   brace, as clang names it: the check gives the definition's line and the driver counts the braces (`dr_close_line/3`).
+   `noreturn_switch.c`, which held the old limit, is a switch with no default now.
+9. `pv[0]` IS `*pv`, AND A POINTER TO A LOCAL POINTER IS FOLLOWED (`ck_two_levels/3`): the record of 0.303.
+   `grow(&pv[0], &pv[0][0])` and `grow(*ppv, data(**ppv))` are refused as `grow(pv, data(*pv))` is.
+10. WHAT THE C++ GATE FOUND IN 1.6.126, two failures of the chain over 1.6.127's tree, the first chain whose C++ gate
+    ran since 1.6.125. (a) `test/cpp/run/vslotorder.cpp`: `delete (S2 *) p0;` was `a borrow consumed: '$del_6'`.
+    1.6.126's rule of whole copies frees new memory through a copy of its pointer alone, and the desugaring's block of a
+    new-expression was no whole shape, so no copy of a new-expression's pointer could delete it: `int *p = new int(3);
+    int *q = p; delete q;` was refused in C++ for two versions. A statement expression's value is its last expression's
+    now, a new-expression's allocation is whole, and a named cast is looked through (`ck_whole_value/2`). The C net of
+    1.6.126 could not see it: the form is C++'s. (b) `test/cpp/run/gnusource.cpp` printed `nce 202606` where its
+    `.expect` held 202207: 1.6.126 took clang 23's value of `__cpp_named_character_escapes`, which clang++ 23 gives at
+    each level, and the `.expect` of this one fixture was not asked. The `.expect` holds clang's value now.
+11. A LIBRARY FUNCTION THAT THE PROGRAM DECLARES ITSELF IS THE LIBRARY'S STILL (`ck_lib_item/2`, `ck_c_library_name/1`).
+    The first text of item 7 took every name that the program's text declares with no body for another unit's: `int
+    atoi(const char *);` beside `<stdlib.h>` ended the borrows at each call of atoi. A name that a library header of the
+    unit declares, and one of the driver's table of the C library or of clang's library builtins, is the library's.
+12. TWO RECORDS LEFT NOT DONE AS LIMITS OF THE LANGUAGE, WITH THEIR REASONS IN THE TOPIC. `scandir`'s list holds new
+    memory behind a plain pointer of no constant bound, which the own arrays' rule gives no owner; the pointer stays an
+    anchor. A freed pointer's address handed to a function of another unit stays freed: the check asks the body, and
+    with none it takes the callee for one that reads the pointer; the program nulls it first.
+
+THE BROKEN COPIES. Sixty-one copies of the library, each with one rule broken, were run over the fixtures that hold the
+rule: twenty-nine of the out-parameters' rules, eight of the struct handed by its address and of the table's slots --
+two of them in the lowering, judged by valgrind over a run fixture --, and twenty-four of the other unit's call, the
+switch, the conditional's arm, the closing brace's line, the two levels and the whole value. Sixty were caught. One was
+not: the search of another unit's functions left out each name that a unit defines, and the rules that ask it answer a
+defined function's own writes first; the test went out of the text. Earlier in the step a test of the flows' locals, a
+local's address, was caught by no copy and went out too.
+
+WHAT IS LEFT, IN NOT DONE. An allocator that frees what it stored and leaves the freed pointer in `*out`; a function
+whose first use of `*out` is a read or a hand-over; a result that a local or a call carries; a library function that is
+in no table. A switch whose labels stand in an inner block, a `try`, a `goto`. A pointer of three levels and an index
+that is no constant zero. A function of another unit that a block declares.
+
+THE FIXTURES. Seven run fixtures, each as clang's and clean under valgrind: `outmemory.c` and `noreturnswitch.c`, as C++
+too, `structhanded.c`, `tableowners.c`, `stmtcopies.c`, and `test/cpp/run/outalloc.cpp` and `wholecopiescpp.cpp`.
+Thirty-seven new refusals in `test/c/safe`: nineteen `out_*.c`, two `struct_*_handed.c`, four `table_owner_*.c`, three
+`extern_call_*.c`, four `noreturn_switch_*.c` and `noreturn_cond_arm.c`, four `borrow_into_call_*.c` of two levels;
+`noreturn_switch.c` changed. Three refusals in `test/ccllib/safe`, as C and as C++, and
+`test/ccllib/alone/borrow_through_ok.c` keeps the forms that stay. `test/cpp/deleted_interior.cpp`, refused. The driver
+gate has a check of another unit's call, with `test/c/extern_static.c`, `extern_lib.c` and `extern_decl.c`, and its
+check of the no-return lines names the closing brace. `test/cpp/run/gnusource.expect` holds clang 23's value.
+
+THE VERSIONS. The module 1.6.128. The reader 267. The lowering 290. cocolog 3.82.1 (b323c42).
+
+THE GATES. 1.6.127 OWED ITS CHAIN'S NUMBERS: the chain over its snapshot gave the toolchain gate GREEN, 17 ok (1 s); the
+flow gate GREEN, 61 ok and 0 failed (637 s); the reader gate GREEN, 174 ok (5 s); the compile gate GREEN, 619 ok (58 s);
+the driver gate GREEN, 602 ok and 0 failed (1076 s); the objects gate GREEN, 29 ok (6 s); the proof GREEN; the cross
+gate GREEN, 352 ok and 0 failed (403 s); the libcxx gate GREEN, 24 ok (243 s); the cpp gate RED, 2144 ok and 2 failed
+(2362 s), `vslotorder.cpp` and `gnusource.cpp`, which item 10 mends; the ccllib gate had 625 lines ok and none failed
+where this commit was made, its programs' three runs, its refusals and its programs that stand alone done and the tables
+of the costs running: the next commit carries its line. THIS STEP is committed before its chain, on the owner's word to
+run fewer gates and chains, and it claims GREEN for what ran over its tree alone: the flow gate GREEN, 61 ok and 0
+findings (1256 s, beside the chain), before the step's last edits of the check -- the library's names of item 11 and the
+whole value of item 10 --, which the chain's flow gate reads; the compile gate GREEN, 670 ok and 0 failed (57 s), over
+the tree as it is committed; the driver gate's two changed checks, each ok alone; a net of twenty C++ fixtures that the
+whole value can reach, each the same as its `.expect`. The chain runs over a snapshot of the committed tree after the
+commit, and nothing is claimed of it: the next commit carries its numbers and mends what it finds. No CI job ran (the
+owner's rule of 0.271).

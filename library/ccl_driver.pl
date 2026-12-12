@@ -1342,7 +1342,8 @@ dr_diag(F, macro_failed(N, As), _) :- !, dr_error(F, 0, ['macro \'', N, '\' fail
 dr_diag(F, ownership(assign_to_const, N, const_type(T)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified type ''', T, '''']).   % clang's words (0.265)
 dr_diag(F, ownership(assign_to_const, _, const_method(M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member within const member function ''', M, '''']).   % C++: through a const member function's `this', clang's words (0.272)
 dr_diag(F, ownership(noreturn_returns, N, return), where(_, line(L))) :- !, dr_error(F, L, ['function ''', N, ''' declared ''noreturn'' should not return']).   % A FUNCTION DECLARED NOT TO RETURN THAT RETURNS (1.6.17), clang's words: its return
-dr_diag(F, ownership(noreturn_returns, _, function_end), where(_, line(L))) :- !, dr_error(F, L, ['function declared ''noreturn'' should not return']).   % ... and its end, which a path reaches
+dr_diag(F, ownership(noreturn_returns, _, function_end(L0)), where(_, line(L))) :- !, ( integer(L0), catch(dr_close_line(F, L0, L1), _, fail), integer(L1), L1 >= L -> true ; L1 = L ),   % ... and its end, which a path reaches: at the body's closing brace, as clang's (1.6.128)
+    dr_error(F, L1, ['function declared ''noreturn'' should not return']).
 dr_diag(F, ownership(break_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''break'' statement not in loop or switch statement']).   % clang's words (1.6.76)
 dr_diag(F, ownership(continue_outside, _, _), where(_, line(L))) :- !, dr_error(F, L, ['''continue'' statement not in loop statement']).
 dr_diag(F, ownership(undeclared_label, N, _), where(_, line(L))) :- !, dr_error(F, L, ['use of undeclared label ''', N, '''']).

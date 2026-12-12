@@ -14262,15 +14262,18 @@ in the first topic (The ccllib gate).
   `_Noreturn`, `[[noreturn]]`, GCC's `noreturn` (the reader's topic): glibc's `exit`, `abort`, `_Exit`, `quick_exit`,
   `longjmp`, `pthread_exit`, a program's own, libc++'s `std::terminate` --, a trap that does not go on
   (`__builtin_trap()`, `__builtin_verbose_trap`) or `__builtin_unreachable()`; a cast of such a call to void, a comma
-  with one on either side, a conditional whose two arms are such calls. Its arguments are walked as any call's; then no
-  owner is asked and no defer runs, as the program ends there -- or goes on where `longjmp` leads, a jump that the check
-  follows since 1.6.17 (below). The path went on to the block's end, and new memory still live there was refused, `plain
-  pointer not consumed`, where clang builds the program. A call through a pointer goes on, the pointer's type naming no
-  mark, as clang has it; a function's body is read for the mark since 1.6.17 (below). `test/c/run/noreturn.c` (each case
-  in a child of its own), `noreturn23.c` (C23's spellings and `unreachable()`), `test/cpp/run/noreturncpp.cpp`
-  (`std::exit`, `std::abort`, `std::_Exit`, `std::quick_exit`, `std::terminate`, a member function in its class and a
-  static one defined after it, a `[[noreturn]]` function that throws, caught); `test/c/safe/noreturn_ptr.c`. (1.6.15,
-  1.6.17)
+  with one on either side, a conditional whose two arms are such calls. A CONDITIONAL ONE OF WHOSE ARMS IS SUCH A CALL
+  GOES ON WITH THE OTHER ARM'S STATE (1.6.128; `ck_expr/3`'s clause of a conditional): `bad ? exit(1) : free(p);` joined
+  the two arms, and p, freed on one and live on the other, was `plain pointer not consumed` at the return. Its arguments
+  are walked as any call's; then no owner is asked and no defer runs, as the program ends there -- or goes on where
+  `longjmp` leads, a jump that the check follows since 1.6.17 (below). The path went on to the block's end, and new
+  memory still live there was refused, `plain pointer not consumed`, where clang builds the program. A call through a
+  pointer goes on, the pointer's type naming no mark, as clang has it; a function's body is read for the mark since
+  1.6.17 (below). `test/c/run/noreturn.c` (each case in a child of its own), `noreturn23.c` (C23's spellings and
+  `unreachable()`), `test/cpp/run/noreturncpp.cpp` (`std::exit`, `std::abort`, `std::_Exit`, `std::quick_exit`,
+  `std::terminate`, a member function in its class and a static one defined after it, a `[[noreturn]]` function that
+  throws, caught); `test/c/safe/noreturn_ptr.c`; `test/c/run/noreturnswitch.c`, as C++ too, and
+  `test/c/safe/noreturn_cond_arm.c` (1.6.128). (1.6.15, 1.6.17, 1.6.128)
 - A FUNCTION WHOSE BODY RETURNS NEVER IS A FUNCTION THAT DOES NOT RETURN (1.6.17; `ck_noreturn_fns/1`, `ck_never/1`,
   `ck_free_jump/2`): before the walk, a function of the program's units -- not the library's -- whose body holds no
   `return` and no label -- a `goto`'s target, which is in the function or the goto is refused (C17 6.8.6.1/1), or an
@@ -14284,10 +14287,16 @@ in the first topic (The ccllib gate).
   least fixpoint: a function that ends in a call of one found already is found in a later round, and a recursion alone
   proves nothing. The lowering ends no block after such a call, as clang's does not. Until 1.6.17 the check read no
   body: `static void die(int c) { exit(c); }` was a call that goes on, and new memory live after `die(9);` was refused,
-  `plain pointer not consumed`. A `switch` and any other `try` are not followed: a function that ends in one is not
-  found, and its call goes on. `test/c/run/noreturnbody.c` (each case in a child of its own); refused,
-  `test/c/safe/noreturn_partial.c`, `noreturn_value.c`, `noreturn_switch.c`, `noreturn_loopbreak.c` (a `while` and a
-  `for`), `noreturn_goto.c`, `noreturn_dobreak.c` (two `do`s), `noreturn_docontinue.c`, `noreturn_asmgoto.c`. (1.6.17)
+  `plain pointer not consumed`. A SWITCH THAT NO PATH LEAVES ends so since 1.6.128 (`ck_switch_never/1`,
+  `ck_switch_flat/2`, `ck_switch_tail/3`, `ck_inner_label/1`): it has a `default` label, so that a label takes each
+  value; no `break` and no `continue` leaves it; its labels stand at the body's own level; and the statements from its
+  last label on end so -- an earlier label's statements end so themselves, or fall through to them. `static void die(int
+  c) { switch (c) { case 1: exit(1); default: abort(); } }` was a call that goes on. Any other `try` is not followed: a
+  function that ends in one is not found, and its call goes on. `test/c/run/noreturnbody.c` (each case in a child of its
+  own); refused, `test/c/safe/noreturn_partial.c`, `noreturn_value.c`, `noreturn_switch.c` (a switch with no default,
+  since 1.6.128), `noreturn_switch_break.c`, `noreturn_switch_falls.c`, `noreturn_loopbreak.c` (a `while` and a `for`),
+  `noreturn_goto.c`, `noreturn_dobreak.c` (two `do`s), `noreturn_docontinue.c`, `noreturn_asmgoto.c`;
+  `test/c/run/noreturnswitch.c`, each case in a child of its own, as C++ too. (1.6.17, 1.6.128)
 - A THROW ENDS ITS PATH (1.6.17; `ck_noreturn_call/1`): `throw x;` -- the desugaring's block that ends in the throw --
   and `throw;`; the walk goes on in a handler, from the try's notes (`ck_try_note/1`), and the throw point's unwinding
   asks what is live as before (the defer rule). The path went on after the throw: a `[[noreturn]]` function that throws
@@ -14296,15 +14305,17 @@ in the first topic (The ccllib gate).
   it shall not return to its caller; `ck_declared_noreturn/2`, `ck_noreturn_no_return/2`, `ck_body_end_line/3`,
   `ck_display_name/2`), in clang's words: its first `return` at its line, a dead one too, as clang warns at each --
   `function 'f' declared 'noreturn' should not return` --, and its end, where the walk reaches it, `function declared
-  'noreturn' should not return`, at the line of the body's last statement (a noexcept function's guard looked through):
-  clang's is the closing brace's, which the reader keeps under `-g` alone. The mark is the definition's or an earlier
-  declaration's, the table's. A path ends where a call does not return, a loop does not end or a throw leaves, so a
-  `_Noreturn` function that ends in a call of a function whose body returns never is not refused, where clang, which
-  reads no body, warns. In C++ the function is named as clang++ names it: its class's prefix, an anonymous namespace's
-  and its parameters' keys off the desugaring's name. Until 1.6.17 it was not refused: the path after its call was
-  walked by no rule. Refused, `test/c/safe/noreturn_return.c`, `noreturn_end.c`, `noreturn_decl_end.c`,
-  `noreturn_def_end.c`; `test/cpp/noreturnreturn.cpp`, `noreturnmember.cpp`, `noreturnend.cpp`, `noreturnnxend.cpp`,
-  `noreturnanon.cpp`, `noreturnoverload.cpp`; the driver gate holds the lines. (1.6.17)
+  'noreturn' should not return`, at the line of the body's closing brace, as clang's, since 1.6.128: the check gives the
+  definition's line and the driver counts the braces of the file's tokens from it (`dr_close_line/3`), and where it
+  finds none, the line of the body's last statement (a noexcept function's guard looked through), which the words named
+  until then. The mark is the definition's or an earlier declaration's, the table's. A path ends where a call does not
+  return, a loop does not end or a throw leaves, so a `_Noreturn` function that ends in a call of a function whose body
+  returns never is not refused, where clang, which reads no body, warns. In C++ the function is named as clang++ names
+  it: its class's prefix, an anonymous namespace's and its parameters' keys off the desugaring's name. Until 1.6.17 it
+  was not refused: the path after its call was walked by no rule. Refused, `test/c/safe/noreturn_return.c`,
+  `noreturn_end.c`, `noreturn_decl_end.c`, `noreturn_def_end.c`; `test/cpp/noreturnreturn.cpp`, `noreturnmember.cpp`,
+  `noreturnend.cpp`, `noreturnnxend.cpp`, `noreturnanon.cpp`, `noreturnoverload.cpp`; the driver gate holds the lines.
+  (1.6.17, 1.6.128)
 - A LONGJMP IS FOLLOWED (1.6.17; C17 7.13.1.1, 7.13.2.1/3; [csetjmp.syn]/4; `ck_jump_call/3`, `ck_jump_point/3`,
   `ck_jump_to/5`, `ck_jump_same/4`, `ck_jump_out/2`): a call of `setjmp` (glibc's macro is `_setjmp`) or `sigsetjmp`
   (`__sigsetjmp`) notes its buffer -- the name of its argument, or any --, the state there, the depth of its frames and
@@ -14774,14 +14785,19 @@ in the first topic (The ccllib gate).
   &(*pv)[0])`, a parameter's `grow(pv, data(*pv))`, `grow2(hp, data(hp->v))`, `growb(bp, &bp->data[0])` and `growb(bp,
   (*bp).data)` over a plain struct, and C++'s `pv->grow(&pv->data[0])` and `r.grow(&r.data[0])` are `borrow_into_call`,
   where each built and its buffer was read after the call freed it; `const item *p = data(*pv); push_back(*pv, x); p->a`
-  and C++'s `int *p = &r.data[1]; r.grow(&x); *p` are `borrow_after_call`. A pointer to another object borrows nothing
-  that the call replaces, a callee whose pointee is const replaces nothing, and a borrow made again after the call is a
-  new one. `test/ccllib/safe/borrow_into_call_ptr.c`, `borrow_into_call_param.c`, `borrow_into_call_holder.c`,
-  `borrow_into_call_copy.c` and `push_through_ptr.c`, as C and as C++; `test/c/safe/borrow_into_call_arrow.c`,
+  and C++'s `int *p = &r.data[1]; r.grow(&x); *p` are `borrow_after_call`. `pv[0]` IS `*pv`, AND A POINTER TO A LOCAL
+  POINTER IS FOLLOWED TO THE LOCAL THAT THE SECOND BORROWS (1.6.128; `ck_resolve/3`'s clauses of an index of zero,
+  `ck_two_levels/3`, two clauses of `ck_replaced_base/3`): `grow(&pv[0], &pv[0][0])` and, over `vector<item> **ppv =
+  &pv`, `grow(*ppv, data(**ppv))` built, and the callee read the buffer that it freed; `&pv[0]` hands what pv hands,
+  `*ppv` is pv, and `**ppv` and `ppv[0][0]` are what pv points to. A pointer to another object borrows nothing that the
+  call replaces, a callee whose pointee is const replaces nothing, and a borrow made again after the call is a new one.
+  `test/ccllib/safe/borrow_into_call_ptr.c`, `borrow_into_call_param.c`, `borrow_into_call_holder.c`,
+  `borrow_into_call_copy.c`, `push_through_ptr.c` and, since 1.6.128, `borrow_into_call_index.c`,
+  `borrow_into_call_two.c` and `push_through_two.c`, as C and as C++; `test/c/safe/borrow_into_call_arrow.c`,
   `borrow_into_call_deref.c` and `borrow_after_call_arrow.c`, the first two as C++ too; `test/cpp/callborrowptr.cpp`,
   `callborrowref.cpp`, `callreplaceptr.cpp` and `callreplaceref.cpp`; `test/ccllib/alone/borrow_through_ok.c`,
   `test/c/run/ptrfields.c` and `test/cpp/run/borrowptrok.cpp` keep what stays, the last two printing what clang's and
-  clang++'s builds print. (0.303)
+  clang++'s builds print. (0.303, 1.6.128)
 - **A RESULT TIED TO A STRUCT WITH OWN FIELDS IS A BORROW OF THEM** (0.266; `CCLLIB.md`'s phase 0.9): the result of `V
   *f(S *s, ...) tie s` over `&x`, over a pointer that borrows x, or over `&*p` of such a pointer (0.303), may be a place
   in a buffer that x owns -- `&m[k]` over a dictionary, `&*dict_int_int_index(&m, k)` -- so it is a borrow of an own
@@ -15089,32 +15105,84 @@ in the first topic (The ccllib gate).
   one road and memory on another is the releaser's own leak. A releaser is walked once for its summary before the units'
   walk, so that a call above its definition has it. `test/c/run/releasers.c`, as C++ too, clean under valgrind; refused,
   `test/c/safe/release_then_use.c`, `release_twice.c`, `release_borrow.c`, `release_partial.c`, `release_double.c`,
-  `release_read_after.c`, `release_borrow_after.c`, `release_refill_leak.c`, `release_cleanup_twice.c`. (1.6.126)
+  `release_read_after.c`, `release_borrow_after.c`, `release_refill_leak.c`, `release_cleanup_twice.c`. A RELEASER IS
+  FOUND AT ANY PARAMETER since 1.6.128: the three searches of `ck_releasers/1` asked `ccl_nth/3` for the parameter's
+  place, which binds an unbound place to the first alone, so `void drop2(int n, char **p) { free(*p); }` was no
+  releaser, `a borrow consumed` in its body (`nth1/3`; `test/c/safe/out_releaser_second.c`). (1.6.126, 1.6.128)
+- **A POINTER WHOSE ADDRESS AN ALLOCATING FUNCTION TAKES HOLDS NEW MEMORY AFTER THE CALL** (1.6.128; the record of
+  0.299; POSIX: `asprintf` and `vasprintf` store the string that they allocate in `*strp`, `posix_memalign` its block in
+  `*memptr`, `getline` and `getdelim` a buffer that they allocate or grow in `*lineptr`, which the program frees even
+  where the call failed; `ck_out_allocates/3`, `ck_out_alloc/3`, `ck_out_kind/3`, `ck_out_alloc_param/2`,
+  `ck_out_store/2`, `ck_out_first_use/3`, `ck_fresh_call/1`, `ck_fresh_local/2`, the first clause of `ck_args_/5` over
+  `addr(E)`, `'$ck_out_allocs'`). THE C LIBRARY'S, by a table: `asprintf`, `vasprintf`, `posix_memalign`, `getline`,
+  `getdelim`, `getaddrinfo`'s list in `*res`, which `freeaddrinfo` frees, `getifaddrs`'s, which `freeifaddrs` frees,
+  `open_memstream`'s and `open_wmemstream`'s buffer; and `regcomp`, `glob`, `glob64` and `wordexp` fill the caller's
+  RECORD, which `regfree`, `globfree` and `wordfree` free by its address -- the record is the key that holds the memory,
+  and the five are closers (`ck_lib_closer/1`). The address made the pointer an anchor, which no rule follows, so
+  `getline(&line, &n, f);` with no free and `asprintf(&p, ...)` with none were built. THE PROGRAM'S OWN: `int make(char
+  **out) { *out = malloc(4); ... }` was `no owner behind: '*out'` in the function, where clang builds it. A function
+  whose body, in the order of its text, first STORES new memory through `*out` of a parameter `T **out` -- a call that
+  gives new memory, a new-expression, or a local that such a call gave, under casts -- is an ALLOCATOR of that
+  parameter, found before the units' walk as a releaser is; one whose first use of `*out` is a free is a releaser, which
+  may store again (1.6.126). In the allocator's body `*out` is an owner that is null at the entry, which takes new
+  memory once -- a second store over it is `owner_overwritten` -- and is handed to the caller live or null; it may free
+  what it stored on a road that fails and leave a null. AFTER THE CALL the caller's plain pointer is new memory to give
+  back and an own pointer is live; a pointer that held new memory before the call, or a live owner, is refused at the
+  call -- `plain pointer not consumed`, `owner_overwritten`: the callee overwrites it -- but getline's and getdelim's,
+  which grow what they are given: there a freed pointer is `use after free`, as before (`test/c/safe/freed_getline.c`).
+  `test/c/run/outmemory.c`, as C++ too, and `test/cpp/run/outalloc.cpp`, each as clang's and clean under valgrind;
+  refused, `test/c/safe/out_asprintf_leak.c`, `out_getline_leak.c`, `out_memalign_twice.c`, `out_memstream_leak.c`,
+  `out_regex_leak.c`, `out_glob_leak.c`, `out_addrinfo_leak.c`, `out_make_leak.c`, `out_make_overwrite.c`,
+  `out_make_twice.c`, `out_make_owner.c`, `out_two_leak.c`. (1.6.128)
+- THE RESULT'S TEST SAYS WHERE THE POINTER HOLDS NOTHING (1.6.128; `ck_out_lives/3`, `ck_out_test/4`, `ck_out_cmp/3`,
+  `ck_road_classes/2`, `ck_out_road/5`, `ck_out_result_of/2`, `ck_out_refine/5` before `ck_refine_null/4` in
+  `ck_refine/4`, `ck_note_out_results/1`, `ck_ret_class/2`, `'$ck_out_lives'`, `'$ck_out_results'`,
+  `'$ck_released_ends'`): `if (asprintf(&p, ...) < 0) return 1;`, `if (make(&p) != 0) return 1;` and `int r =
+  getaddrinfo(...); if (r) return 1;` leave by a road where the call gave no memory, and the pointer was new memory
+  there, `plain pointer not consumed` at the return. A result is of a CLASS -- zero, positive, negative, or another --
+  and an allocator gives memory with some classes: the library's by the table (`asprintf` a count that is zero or
+  positive, `posix_memalign`, `getaddrinfo`, `getifaddrs`, `regcomp`, `glob` and `wordexp` zero, `open_memstream` a
+  stream that is not null), the program's own by the returns of its walk -- the class of each return's value where
+  `*out` is live there, a return of a conditional over `*out` read as an `if`. On a road of a test that admits no class
+  with memory the pointer holds nothing. The value tested is the call, an assignment of it, or a local that the call's
+  result is the one write of; a comparison is with zero, with `-1` or with a null. A result that is no constant says
+  nothing, and neither does a local written twice: the road of failure holds the memory, and its return is refused
+  (`out_fail_other.c`, `out_result_rewritten.c`). `test/c/run/outmemory.c`; refused, `test/c/safe/out_fail_other.c`,
+  `out_result_rewritten.c`, `out_two_leak.c`. (1.6.128)
 - A FREED POINTER WHOSE ADDRESS A FUNCTION OF THE UNITS TAKES AND ONLY STORES THROUGH IS GIVEN A VALUE BY IT (1.6.126;
   `'$ck_ptr_fillers'`, `ck_fills_through/2`, `ck_fills_param/2`, `ck_freed_addrs/5` in `ck_anchor_addrs/3`): `free(p);
   init(&p);` over `void init(char **p) { *p = 0; }` kept p freed, and its next read was `use after free`, where clang
   builds it. The pointer is anchored, as an out-writer's is (`ck_out_writer/2`, 1.6.35), where the callee is a function
   of the units whose body names the parameter only to store through it, `*p = ...`: it reads no freed value. A callee
   that reads `*p` or hands p on leaves the pointer freed -- `void grow(char **p) { *p = realloc(*p, 8); }` frees it
-  again --, and so does one with no body in the units, as getline's is (`test/c/safe/freed_getline.c`); a releaser's
-  argument is its own rule. `test/c/run/wholecopies.c`; refused, `test/c/safe/freed_addr_read.c`. (1.6.126)
+  again --, and so does one with no body in the units -- another unit's, a library's that is no allocator of the table
+  (1.6.128), as getline's is (`test/c/safe/freed_getline.c`): the check asks the body what it does with `*p`, and with
+  none it takes the callee for one that reads it, so `free(p); init(&p);` over another unit's `init` leaves p's next
+  read `use after free`, where clang builds it; the program gives the pointer a null before the call (found at 1.6.18).
+  A releaser's argument is its own rule. `test/c/run/wholecopies.c`; refused, `test/c/safe/freed_addr_read.c`. (1.6.126)
 - **A LOCAL THAT HOLDS ANOTHER'S VALUE AS IT IS** (1.6.126; `ck_note_whole/1` before a function's walk, `'$ck_whole'`,
-  `ck_ptr_write/3`, `ck_whole_shape/1`, `ck_whole_fix/3`, `ck_whole/1`, `ck_exact_copy/3`): a borrow says whose memory a
-  pointer reaches, not where in it -- `t = q` and `t = q + 1` are both borrows of q. A local is WHOLE where every value
-  that the function gives it is a null, another local's value as it is (a cast aside), or a call's result that is no
-  place in an argument and has no tie -- never a sum, an address, a member, a conditional --, where it is not stepped,
-  assigned by a compound operator or named by `&`, and where each local that it copies is whole too. A whole local that
-  borrows a whole one holds its very value. Four rules ask it. THE NULL TEST OF A COPY of new memory finds the memory's
-  pointer null too (`ck_set_null/3`). REALLOC'S OLD BLOCK is refined by a copy of the result's local
-  (`ck_realloc_refine/4`): `char *q = realloc(p, 8); char *t = q; if (t == NULL) { free(p); return 1; }` was `use after
-  free` of p. A FREE OF A BORROW OF NEW MEMORY frees it only where the borrow is its copy (`ck_args_/5`), `a borrow
-  consumed` else: `char *q = p + 1; free(q);` was built, and the run stopped in free (`invalid pointer`). NEW MEMORY
-  GOES OUT OF ITS BLOCK TO THE COPIES ALONE (`ck_hand_out/4`, `ck_hand_copy/4`): `p = q + 1;` in the block took the
-  memory too, and `free(p)` after it stopped the run in free; and with two copies, `char *p, *r; { char *q = malloc(4);
-  p = q; r = q; } free(p);`, the first holds the memory and the others are its copies, which a free of any one frees --
-  it was `plain pointer not consumed: 'q'`, where clang builds it. `test/c/run/wholecopies.c`, as C++ too, clean under
-  valgrind; refused, `test/c/safe/interior_free.c`, `interior_handout.c`, `interior_maybe.c`, `copies_one_freed.c`,
-  `copy_sum_test.c`. (1.6.126)
+  `ck_ptr_write/3`, `ck_whole_shape/1`, `ck_whole_value/2`, `ck_whole_fix/3`, `ck_whole/1`, `ck_exact_copy/3`): a borrow
+  says whose memory a pointer reaches, not where in it -- `t = q` and `t = q + 1` are both borrows of q. A local is
+  WHOLE where every value that the function gives it is a null, another local's value as it is (a cast aside), or a
+  call's result that is no place in an argument and has no tie -- never a sum, an address, a member, a conditional --,
+  where it is not stepped, assigned by a compound operator or named by `&`, and where each local that it copies is whole
+  too. A whole local that borrows a whole one holds its very value. A STATEMENT EXPRESSION'S VALUE IS THE VALUE OF ITS
+  LAST EXPRESSION, AND C++'S NEW-EXPRESSION IS ITS ALLOCATION (1.6.128; `ck_whole_value/2`, which looks through a cast,
+  a named cast of C++ and such a block): the desugaring's block of `new T` was no whole shape, so in C++ `int *p = new
+  int(3); int *q = p; delete q;` and `delete (S2 *) p0`, whose `$del` copies p0, were `a borrow consumed` from 1.6.126
+  to 1.6.127 -- the C++ gate over 1.6.127 found it in `test/cpp/run/vslotorder.cpp`, and no chain ran its C++ gate over
+  1.6.126. Four rules ask it. THE NULL TEST OF A COPY of new memory finds the memory's pointer null too
+  (`ck_set_null/3`). REALLOC'S OLD BLOCK is refined by a copy of the result's local (`ck_realloc_refine/4`): `char *q =
+  realloc(p, 8); char *t = q; if (t == NULL) { free(p); return 1; }` was `use after free` of p. A FREE OF A BORROW OF
+  NEW MEMORY frees it only where the borrow is its copy (`ck_args_/5`), `a borrow consumed` else: `char *q = p + 1;
+  free(q);` was built, and the run stopped in free (`invalid pointer`). NEW MEMORY GOES OUT OF ITS BLOCK TO THE COPIES
+  ALONE (`ck_hand_out/4`, `ck_hand_copy/4`): `p = q + 1;` in the block took the memory too, and `free(p)` after it
+  stopped the run in free; and with two copies, `char *p, *r; { char *q = malloc(4); p = q; r = q; } free(p);`, the
+  first holds the memory and the others are its copies, which a free of any one frees -- it was `plain pointer not
+  consumed: 'q'`, where clang builds it. `test/c/run/wholecopies.c`, as C++ too, clean under valgrind; refused,
+  `test/c/safe/interior_free.c`, `interior_handout.c`, `interior_maybe.c`, `copies_one_freed.c`, `copy_sum_test.c`;
+  `test/c/run/stmtcopies.c` and `test/cpp/run/wholecopiescpp.cpp`, as clang's and clean under valgrind, and
+  `test/cpp/deleted_interior.cpp`, refused (1.6.128). (1.6.126, 1.6.128)
 
 ### Own arrays and their drains
 
@@ -15169,27 +15237,44 @@ in the first topic (The ccllib gate).
   the array: a store into the array ends the borrow (`borrow_after_move`), and so does A CALL THAT MAY STORE INTO THE
   ARRAY (`borrow_after_call`): a function of the unit writes the arrays that its body stores into, moves an element out
   of or hands an element to a call, and those that the functions it calls write -- a fixpoint over the unit's functions
-  (`'$ck_static_writes'`) --; a call through a pointer writes every such array, and a function with no body in the unit
-  -- the C library's -- none. A BORROW OF SUCH AN ARRAY LEAVES A FUNCTION ONLY BY A TIE ON ITS RESULT: `thing
-  *peek(void) tie slot { return slot[0]; }` gives the caller a borrow of the array, which a store and such a call end
-  (the ties' topic); with no tie it is `result_untied` (`ck_static_borrow_result/2`), where the caller took the result
-  for new memory, `plain pointer not consumed` at the caller's end; a result whose type carries no pointer is no borrow
-  (`ck_carries_type/1`). A LOCAL ARRAY OF ANOTHER TYPE UNDER AN OWN ARRAY'S NAME IS NO OWN ARRAY
-  (`ck_plain_array_named/1`): the check knows an element by its array's key (`'$ck_arrays'`), and a local that hides one
-  -- `int slot[2];` or `thing *slot[1];` in a function or a block over `static own thing *slot[2];`, or a block's array
-  under a local own array's name -- is known by its type, its elements plain slots, where `slot[0] = &x;` over it was
-  `borrow_stored` (under a local own array's name over 0.306 too); and a function whose parameter or declaration hides
-  the name writes none of the file's array (`ck_writes_in/4`, which walks a block's items in their order).
-  `test/c/run/staticarrays.c` holds each form that the rules take, valgrind finding no error and nothing lost, as C --
-  in C++ the defer rule refuses its owner live across `make`'s call, which may throw --, `test/c/run/statichide.c` the
-  names that a local shares with an own array, as C and as C++, and `test/cpp/run/staticscoped.cpp` a namespace's and a
-  class's own arrays; fifteen refusals, each built as C++ too, in the C++ gate: `test/c/safe/static_elem_kept.c`, the
-  finding's form, `static_elem_assign.c`, `static_elem_field.c`, `static_elem_elem.c`, `static_elem_return.c`,
-  `static_member_elem.c`, `static_local_elem.c` and `local_elem_kept.c` (`elem_not_moved`), `static_borrow_store.c` and
-  `static_tied_store.c` (`borrow_after_move`), `static_borrow_call.c`, `static_borrow_deep.c`, `static_borrow_pointer.c`
-  and `static_tied_call.c` (`borrow_after_call`), and `static_result_untied.c` (`result_untied`); and in the C++ gate's
-  list of the safe part's refusals `test/cpp/staticns.cpp` and `staticmember.cpp` (`elem_not_moved`); lowering 171.
-  (0.307)
+  (`'$ck_static_writes'`) --; a call through a pointer writes every such array, a function with no body in the units
+  that a library header declares -- the C library's -- none, and one that the program's own text declares, another
+  unit's, each of external linkage (1.6.128, the bullet below). A BORROW OF SUCH AN ARRAY LEAVES A FUNCTION ONLY BY A
+  TIE ON ITS RESULT: `thing *peek(void) tie slot { return slot[0]; }` gives the caller a borrow of the array, which a
+  store and such a call end (the ties' topic); with no tie it is `result_untied` (`ck_static_borrow_result/2`), where
+  the caller took the result for new memory, `plain pointer not consumed` at the caller's end; a result whose type
+  carries no pointer is no borrow (`ck_carries_type/1`). A LOCAL ARRAY OF ANOTHER TYPE UNDER AN OWN ARRAY'S NAME IS NO
+  OWN ARRAY (`ck_plain_array_named/1`): the check knows an element by its array's key (`'$ck_arrays'`), and a local that
+  hides one -- `int slot[2];` or `thing *slot[1];` in a function or a block over `static own thing *slot[2];`, or a
+  block's array under a local own array's name -- is known by its type, its elements plain slots, where `slot[0] = &x;`
+  over it was `borrow_stored` (under a local own array's name over 0.306 too); and a function whose parameter or
+  declaration hides the name writes none of the file's array (`ck_writes_in/4`, which walks a block's items in their
+  order). `test/c/run/staticarrays.c` holds each form that the rules take, valgrind finding no error and nothing lost,
+  as C -- in C++ the defer rule refuses its owner live across `make`'s call, which may throw --,
+  `test/c/run/statichide.c` the names that a local shares with an own array, as C and as C++, and
+  `test/cpp/run/staticscoped.cpp` a namespace's and a class's own arrays; fifteen refusals, each built as C++ too, in
+  the C++ gate: `test/c/safe/static_elem_kept.c`, the finding's form, `static_elem_assign.c`, `static_elem_field.c`,
+  `static_elem_elem.c`, `static_elem_return.c`, `static_member_elem.c`, `static_local_elem.c` and `local_elem_kept.c`
+  (`elem_not_moved`), `static_borrow_store.c` and `static_tied_store.c` (`borrow_after_move`), `static_borrow_call.c`,
+  `static_borrow_deep.c`, `static_borrow_pointer.c` and `static_tied_call.c` (`borrow_after_call`), and
+  `static_result_untied.c` (`result_untied`); and in the C++ gate's list of the safe part's refusals
+  `test/cpp/staticns.cpp` and `staticmember.cpp` (`elem_not_moved`); lowering 171. (0.307)
+- A FUNCTION OF ANOTHER UNIT WRITES THE OWN ARRAYS AND OWN SLOTS OF STATIC STORAGE THAT IT CAN NAME (1.6.128; the record
+  of 0.307; `ck_extern_fns/2` in `ck_static_writes/1`, `ck_proto_item/2`, `ck_own_item/2`, `ck_lib_item/2`,
+  `ck_c_library_name/1`, `'$ck_extern_fns'`, `'$ck_extern_keys'`, clauses of `ck_static_writes_of/2` and
+  `ck_callee_writes/4`): a function that the program's own text declares -- the file's, a header's of the program -- and
+  that no unit of the build defines is another unit's, and what it can name is each own array and own slot of static
+  storage whose root has external linkage. A call of it, and of a function of the unit that calls it, ends the borrows
+  of those, `borrow_after_call`, as a call of a function of the unit that stores into them does. Two units over one `own
+  thing *slot[2];`, the second storing into `slot[0]` in a function that the first calls while it keeps a borrow of
+  `slot[0]`, built as C and as C++, and the run read the block that the store freed (valgrind: `Invalid read of size
+  4`). A library's function names none of the program's objects and writes none: one that a library header of the unit
+  declares, the program's own declaration of it beside the header too (`int atoi(const char *);`), and one that the
+  program declares with no header under a name of the driver's table of the C library (`dr_lib_fn/3`) or of clang's
+  library builtins. A `static` array or slot is the unit's own. A function that a block declares is not found: its call
+  writes none. Refused, `test/c/safe/extern_call_borrow.c`, `extern_call_slot.c`, `extern_call_through.c`; the driver
+  gate's check of 1.6.128, with `test/c/extern_static.c`, `test/c/extern_lib.c` and `test/c/extern_decl.c`, which build.
+  (1.6.128)
 - `test/c/run/btree.c` (`own node *C[4]`) and `btree_del.c` (`own node *C[nc]`, with deletion) are the ownership test
   case, and `leaks` finds nothing in them. `slots.c` gates a local own array, `flex.c` a flexible member. The `own_*`,
   `flex_unbounded` and `array_unset` programs in `test/c/safe/` are refused. (M3)
@@ -15213,6 +15298,20 @@ in the first topic (The ccllib gate).
   `static_owner_after_store.c`, `static_owner_after_call.c`, `static_owner_after_deep.c`, `static_owner_after_free.c`,
   `static_owner_no_move.c`, `static_owner_release_frees.c`; `loaded_own_alias.c` is `a borrow stored` now, the global's
   borrow in a plain global. (1.6.126)
+- AN OWN FIELD OF AN ELEMENT OF A GLOBAL ARRAY OF RECORDS IS AN OWN SLOT TOO (1.6.128; the record of 0.290 and 1.6.126;
+  `ck_static_slot_keys/3`'s clause of an array, `ck_slot_path/3`, `ck_slot_key_root/2`, `ck_own_elem/2`,
+  `ck_slot_holder/2` in `ck_fill/7`, `ck_borrows_from/3`'s clause of a member; the lowering's `ir_static_place/1` over
+  an element): over `struct V { own char *data; }; static struct V table[2];` a store over `table[0].data` freed
+  nothing, so two stores lost the first block (valgrind), and `char *q = table[0].data; free(q);` was built, the element
+  left with the freed pointer -- the field's value was new memory to the check. The fields of all the elements are ONE
+  KEY, `table[].data`, as an own array's elements are one (0.307): the value of any is a borrow, which a store into any,
+  a free, a move and a call that may store end; a store takes an owner, a null or new memory, and the lowering frees
+  what the slot held; `free(table[i].data)` and `move(table[i].data)` take the pointer out, and the lowering nulls the
+  slot. A RECORD OF STATIC STORAGE THAT HOLDS OWN SLOTS IS NOT COPIED WHOLE: `struct V v = table[0]; free(v.data);` was
+  built, and the element kept the pointer that the copy freed; the copy's field would own what the slot holds still,
+  `slot_not_moved`, and the program takes the field by `move()`. `test/c/run/tableowners.c`, clean under valgrind;
+  refused, `test/c/safe/table_owner_free.c`, `table_owner_copy.c`, `table_owner_after_store.c`,
+  `table_owner_after_call.c`. (1.6.128)
 
 ### Objects that have a drop (autodrop)
 
@@ -15274,6 +15373,12 @@ in the first topic (The ccllib gate).
   `use_after_move` (`ck_hand_drop/5`). In C++ a destructor's `this` is no drop by hand (`ck_dtor_this/2`, 0.267): the
   desugaring calls the destructor where an object's life ends, a moved object's too, which the move left empty --
   `v.push(Name("gamma"))` destroys the moved temporary (`test/cpp/run/bag.cpp`, `member.cpp`). (0.262, 0.267, 0.287)
+- ... AND A PLAIN STRUCT WHOSE OWN FIELD WENT (1.6.128; the record of 0.262; a clause of `ck_dropped_arg/6`): `person d
+  = c; show(&c);` was built, and `show` read `c.name`, which d holds; `free(c.name); show(&c);` handed the callee a
+  freed block. The callee may read the field whatever its parameter's constness, so the struct's address is refused
+  while a field of it is moved or freed, `use_after_move`; a field given a null or new memory since is as any other, and
+  a constructor's and a destructor's object are their own rules. `test/c/run/structhanded.c`; refused,
+  `test/c/safe/struct_moved_handed.c`, `struct_freed_handed.c`. (1.6.128)
 - WHAT A BRACED LIST DOES NOT NAME IS ZERO (C17 6.7.9/21; 0.262; `ck_unlisted_null/3`): an own field that a C
   initializer's list leaves out is null, as a static object's is; it was unset, garbage to the check, and autodrop's
   empty object, `= {0}`, was refused at its first use. In C++ too (0.267; [dcl.init.aggr]/5, an element that the list
@@ -15503,6 +15608,18 @@ in the first topic (The ccllib gate).
   was refused in 0.221's gate) and a place in a pointer parameter's pointee (`&p->f`, `&p[i]`, `&*p`), which no flow
   took: `out.push_back(&p->v)` over the caller's `&s` let `s` escape with `out`, and `out.push_back(p + 1)` over a local
   array alike. `flowarith.cpp`, `flowarith2.cpp` (refused), `test/cpp/run/flowarithok.cpp`.
+- THE C LIBRARY'S OUT-PARAMETERS THAT TAKE A PLACE IN AN ARGUMENT ARE FLOWS (1.6.128; the record of 0.299; C17
+  7.22.1.3/5 and 7.22.1.4/5: `strtod` and `strtol` store a pointer to the final string in the object that `endptr`
+  points to; 7.29.4.5.7; POSIX's `strtok_r`; `ck_lib_flow/3` in `ck_flow_store/4`, `ck_flow_write/3`): after `strtol(s,
+  &end, 10)` and its kin -- `strtoll`, `strtoul`, `strtoull`, `strtod`, `strtof`, `strtold`, `strtoimax`, `strtoumax`,
+  `strtoq`, `strtouq` and the wide `wcsto*` -- the pointer whose address the second argument is holds a place in the
+  first argument's string, and after `strtok_r(s, delim, &save)` and `wcstok` the third's holds one, as the store of a
+  flow of the program's own function does: a borrow of what the string borrows. A null string -- `strtok_r`'s later
+  calls -- keeps what the pointer held, and a string of static storage ends what a local's slot held (`ck_unhold/3`).
+  The address made the pointer an anchor, which no rule follows: `char buf[8]; ... strtod(buf, &end); g = end;` into a
+  global was built, a pointer into a dead array, and so was a read of `end` after the string's free.
+  `test/c/run/outmemory.c`, as C++ too, and `test/c/run/outparam.c` keep what stays; refused,
+  `test/c/safe/out_strtol_global.c`, `out_strtol_freed.c`, `out_save_global.c`, `out_save_null_keeps.c`. (1.6.128)
 - AN OWN PARAMETER'S VALUE IS NO BORROW (1.6.5; `ck_flow_value/3`): the call moves the caller's owner into it, so its
   store is the owner's and no flow -- `put(b)` over `size_t put(own blk *b) { slot[0] = b; return 1; }` was
   `borrow_stored` in C++, and taken in C and as `put(move(b))`; so was a chain of two such calls, and ccllib's own text
@@ -21123,12 +21240,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
   the name differs, the debug hardening mode's of a failed assertion among them.
-- WHAT A CALL THAT DOES NOT RETURN LEAVES (found at 1.6.15, narrowed at 1.6.17; the safe part's topic): a call through a
-  pointer goes on, and GCC's `noreturn` on a pointer's type is dropped; a function not declared not to return whose
-  every path ends through a `switch`, a `try` other than a noexcept function's guard, a `goto` or a label is not found,
-  nor one whose recursion alone never returns, and the library's functions are read for none of it; the end of a
-  function declared not to return is refused at the line of its body's last statement, not of its closing brace, which
-  the reader keeps under `-g` alone; a conditional with one such arm goes on.
+- WHAT A CALL THAT DOES NOT RETURN LEAVES (found at 1.6.15, narrowed at 1.6.17 and at 1.6.128, which follows a switch
+  that no path leaves and a conditional's arm, and names the closing brace's line; the safe part's topic): a call
+  through a pointer goes on, and GCC's `noreturn` on a pointer's type is dropped; a function not declared not to return
+  whose every path ends through a `try` other than a noexcept function's guard, a `goto` or a label, or a switch whose
+  labels stand in an inner block, is not found, nor one whose recursion alone never returns, and the library's functions
+  are read for none of it.
 - WHAT A LONGJMP LEAVES (found at 1.6.17; the safe part's topic): a setjmp's value that is used otherwise than in a test
   -- `switch (setjmp(e))` -- joins the jumps' states of a volatile local and the first return's on every road (1.6.126);
   a write since the setjmp is noted in the walk's order, not on its path, so a write on an earlier branch, in a block
@@ -21143,10 +21260,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - A CYCLE OF A BACKWARD GOTO IS WALKED IN THE ORDER OF ITS FIRST PASS (found at 1.6.17, narrowed at 1.6.19, which walks
   a loop's body again until its state settles; the safe part's topic): the function is walked again from the label's
   join, as the gotos' walk has it, and a write in the goto's cycle after the jump is not noted for its next pass.
-- A FREED PLAIN POINTER'S ADDRESS HANDED TO A FUNCTION OF ANOTHER UNIT (found at 1.6.18; the safe part's topic of a
-  freed pointer whose address a function takes): `free(p); init(&p);` keeps p freed where `init` has no body in the
-  units -- another unit's, a library's that is no out-writer of the table -- and p's next read is `use after free`,
-  where clang builds it: the check asks the body for what it does with `*p`.
 - CLANG'S LIBRARY BUILTINS, WHAT 1.6.47 LEAVES (the Builtins topic; narrowed at 1.6.54, which takes `__builtin_alloca`,
   its two forms and the complex functions): on Apple's machines clang lowers the math functions that errno would set,
   `sqrt`, `pow`, `exp` and kin, to LLVM's intrinsics too, where they are the library's calls here, the same values. In
@@ -21405,11 +21518,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   each member; the program drops each member by name under a `defer`. A drop of each member that has one -- of a local,
   of a member of a member, of an array's elements, at an assignment over the struct -- is a rule of the language, the
   owner's.
-- AN OWN FIELD OF AN ELEMENT OF A GLOBAL ARRAY OF RECORDS IS NOT FOLLOWED (probed at 0.290 and at 1.6.126, which follows
-  a global's own pointer, a global record's own field and a static local's; the own arrays' topic): over `struct V { own
-  char *data; }; static struct V table[2];`, `struct V v = table[0]; free(v.data);` is taken, and the table's element
-  keeps the pointer; and a store over `table[0].data` frees nothing, so `table[0].data = strdup("ab"); table[0].data =
-  strdup("cd");` loses the first block (valgrind).
 - AN OWN ARRAY'S STORE AND ITS DRAIN RELEASE AN ELEMENT WITH `free()`, WHATEVER ITS TYPE (the Ambitious session's
   finding 38, its second part; probed at 0.307): a library object with a release of its own -- an OpenSSL `SSL_SESSION`,
   a `FILE` -- is freed with `free()` where a store replaces it and where a local array's scope ends. Over `static own
@@ -21419,43 +21527,34 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   lowered yet: undeclared(free)`. The reporter's program moves each element out through an own parameter and empties it
   before a store. A release for each element type -- `fclose` for a `FILE`, a function that the program names for a type
   of its own or of a library -- is a rule of the language, the owner's.
-- A CALL INTO ANOTHER UNIT KEEPS THE BORROWS OF AN OWN ARRAY OF STATIC STORAGE (0.307; the own arrays' topic): a
-  function that the unit declares with no body writes none of the unit's own arrays of static storage, as the C
-  library's write none. Two units over one `own thing *slot[2];` of external linkage, the second storing into `slot[0]`
-  in a function that the first calls while it keeps a borrow of `slot[0]`, build as C and as C++, and the run reads the
-  block that the store freed (valgrind: `Invalid read of size 4`); over 0.306 the borrow was `plain pointer not
-  consumed` at the first unit's function's end. A rule for them is what each function of the program writes, across its
-  units: a summary of a unit that the others read.
 - A CONDITIONAL OF STATIC STORAGE AND NEW MEMORY IS A BORROW TO THE CHECK (0.294): `char *p = c ? "a" : malloc(4);` --
   its free is refused, `borrow_consumed`, as a free of static storage on one road must be, and the new memory's leak on
   the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so
   is a decision of the language: refused as neither, the owner's. (A POINTER READ OUT OF A PLAIN SLOT of the program's
   global object, freed, is refused since 1.6.31; one through a pointer is not followed.)
-- THE C LIBRARY'S RESULTS, WHAT 1.6.83 AND 1.6.97 LEAVE (the safe part's topic): `dirname` and POSIX's `basename` answer
-  the library's "." for a path with no slash, and GNU's `strerror_r` the library's text, each taken as a borrow of the
-  argument, so its return out of the argument's function is refused where it may not dangle; the handles that
-  `getaddrinfo`, `getifaddrs`, `scandir`, `glob` and `regcomp` give through an out-parameter, and their closers
-  `freeaddrinfo`, `freeifaddrs`, `globfree` and `regfree`, are not followed, as getline's memory is not (the record
-  above); a library function the tables do not name answers new memory still. In C++ the const of a typedef's name and
-  of a class's const member are the program's code's alone (`cpp_type_const/1`, `cpp_member_own_const_/3`), as 1.6.51's
-  mutable member is: a library template's body keeps its old reading.
-- MEMORY THAT A LIBRARY FUNCTION WRITES THROUGH AN OUT-PARAMETER IS NOT FOLLOWED (probed at 0.299, as on 0.298):
-  `getline(&line, &n, f)` gives new memory through the address of a plain local, which is an anchor
-  (`ck_anchor_addrs/3`), and a program that never frees `line` is built. An own slot takes the pointer's value as new
-  memory, as before, but a plain copy of it holds none to the check, so `char *c = line; own char *o = c;` with no free
-  is built. A pointer that a library function writes into the function's own buffer is not followed either: after
-  `strtod(buf, &end)` over a local `char buf[8]`, `g = end` into a global dangles at the return and is built, where
-  0.298 refused it, `no owner behind: 'g'`, by the accident that refused `g = end` over the caller's string too. A
-  program's own function that stores new memory through its out-parameter, `*out = malloc(4)`, is refused in the callee,
-  `no owner behind: '*out'` (0.216).
+- THE C LIBRARY'S RESULTS, WHAT 1.6.83, 1.6.97 AND 1.6.128 LEAVE (the safe part's topic): `dirname` and POSIX's
+  `basename` answer the library's "." for a path with no slash, and GNU's `strerror_r` the library's text, each taken as
+  a borrow of the argument, so its return out of the argument's function is refused where it may not dangle; `scandir`'s
+  list is not followed -- its elements are new memory behind a plain pointer of no constant bound, which the language
+  has no owner for (the own arrays' rule), so the pointer is an anchor and a list never freed is built; a library
+  function the tables do not name answers new memory still. In C++ the const of a typedef's name and of a class's const
+  member are the program's code's alone (`cpp_type_const/1`, `cpp_member_own_const_/3`), as 1.6.51's mutable member is:
+  a library template's body keeps its old reading.
+- MEMORY AND PLACES THROUGH AN OUT-PARAMETER, WHAT 1.6.128 LEAVES (the record of 0.299; the safe part's topic of an
+  allocating function): an allocator of the program's that frees what it stored on a road of failure and leaves the
+  freed pointer in `*out`, with no null, is `owner leaked: '*out'` in the callee, where clang builds it; a function
+  whose first use of `*out` is a read, a test or a hand-over to another function is neither an allocator nor a releaser,
+  and its store of new memory is `no owner behind: '*out'` as before; an allocator's result is classed by a return's own
+  constant, so a result that a local or a call carries says nothing of the pointer, and the caller's road of failure
+  holds the memory; in the search of a function's own flows a local that a call of another flow wrote is not followed; a
+  library function that is in no table and writes memory or a place through an argument leaves the pointer an anchor.
 - A BORROW THROUGH A PLACE THAT THE CHECK DOES NOT FOLLOW (0.303; the safe part's topic of a place through a local
-  pointer): the check follows one level of a borrow, a local pointer to a local or to a parameter's pointee, and a local
-  reference. A pointer reached through a pointer to a pointer, `vector<item> **ppv = &pv; grow(*ppv, data(**ppv))`, and
-  `&pv[0]` for `pv`, `grow(&*pv, &pv[0][0])`, build still, and the callee reads the freed buffer: a rule for them is a
-  base of every pointer argument, what it borrows, and a borrow of two levels. A pointer to a member of an object,
-  `vector<item> *pv = &h.v`, borrows the object, so what is borrowed through it is the object's first own field in the
-  words. An own field of an array's element is no owner to the check, and such programs are refused before, `a borrow
-  consumed` at the free.
+  pointer): the check follows a local pointer to a local or to a parameter's pointee, a local reference, and since
+  1.6.128 a pointer to a local pointer and `pv[0]` for `*pv`. A pointer of three levels, a pointer to a pointer that is
+  a parameter's or a member's, and an index that is no constant zero are not followed: such a call builds still. A
+  pointer to a member of an object, `vector<item> *pv = &h.v`, borrows the object, so what is borrowed through it is the
+  object's first own field in the words. An own field of a LOCAL array's element is no owner to the check, and such
+  programs are refused before, `a borrow consumed` at the free; a global array's is an own slot since 1.6.128.
 
 ### Tools and performance
 
@@ -21617,8 +21716,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   instance's use; `first.pl` writes `0`. ccllib's iostreams over C's stdio (phase 1d) need such names: a road for them
   (the text's identifiers looked up in the unit's macro table, or a hole that the macro fills from it) comes with the
   first module that needs one.
-- A PLAIN STRUCT HANDED BY ITS ADDRESS AFTER A MOVE OF ITS OWNERS (found at 0.262): `person d = c; show(&c);` is
-  accepted, and `show` reads `c.name`, which `d` holds.
 - THE RAW LEXER ENDS A DIRECTIVE AT ITS LINE'S END INSIDE A COMMENT (found at 0.290; `ccl_pp_line//3`): C ends a
   directive where a comment that begins on its line ends (C17 5.1.1.2/1: a comment is one space in phase 3, before the
   directive is taken in phase 4). The raw read takes the comment's later lines as code: where they do not parse the read

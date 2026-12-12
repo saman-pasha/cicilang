@@ -1528,15 +1528,15 @@ check "a call of a function that does not return ends its block in unreachable, 
 # body returns never (clang warns there, reading no body), an if and a conditional whose two arms end, and the loops that do
 # not end leave no path to the end. Through 1.6.16 none was refused
 nr_pre='#include <stdlib.h>\n#include <setjmp.h>\nstatic jmp_buf env;'
-check "a function declared not to return that returns is refused in clang's words: a return at its line, an end at its body's last statement (1.6.17)" "$(n=0; for body in '_Noreturn void a(void) { exit(1); return; }' '_Noreturn void a(void) { while (1) { } return; }' '_Noreturn int a(void) { return 1; }' '_Noreturn void a(int x) { if (x) { return; } exit(0); }' '_Noreturn void a(void) { for (;;) { break; } }' '_Noreturn void a(void);\nvoid a(void) { }' '__attribute__((noreturn)) void a(int x) {\n    if (x)\n        exit(1);\n}' '_Noreturn void a(int x) {\n    char *p = malloc(4);\n    if (!p) exit(1);\n    p[0] = (char)x;\n    free(p);\n}' '_Noreturn void a(int x) {\n    while (x > 0) {\n        x--;\n    }\n}' '_Noreturn int a(void) { exit(1); }' '_Noreturn void a(int x) { switch (x) { case 0: exit(0); default: abort(); } }' '_Noreturn void a(void) { goto x; x: exit(0); }' '_Noreturn void a(void) { longjmp(env, 1); }' 'static void g(void) { exit(3); }\n_Noreturn void a(void) { g(); }' '_Noreturn void a(int x) { if (x) exit(1); else abort(); }' '_Noreturn void a(int x) { do { } while (1); }' '_Noreturn void a(int x) { x ? exit(1) : abort(); }'; do n=$((n + 1)); printf '%b\n%b\nint main(void) { return 0; }\n' "$nr_pre" "$body" > nr$n.c; o=$("$CICILI" -std=c17 -fsyntax-only nr$n.c 2>&1 | head -1); if [ -n "$o" ]; then echo "$o"; else echo "nr$n.c: ok"; fi; done)" "nr1.c:4: error: function 'a' declared 'noreturn' should not return
+check "a function declared not to return that returns is refused in clang's words: a return at its line, an end at its body's closing brace (1.6.17, 1.6.128)" "$(n=0; for body in '_Noreturn void a(void) { exit(1); return; }' '_Noreturn void a(void) { while (1) { } return; }' '_Noreturn int a(void) { return 1; }' '_Noreturn void a(int x) { if (x) { return; } exit(0); }' '_Noreturn void a(void) { for (;;) { break; } }' '_Noreturn void a(void);\nvoid a(void) { }' '__attribute__((noreturn)) void a(int x) {\n    if (x)\n        exit(1);\n}' '_Noreturn void a(int x) {\n    char *p = malloc(4);\n    if (!p) exit(1);\n    p[0] = (char)x;\n    free(p);\n}' '_Noreturn void a(int x) {\n    while (x > 0) {\n        x--;\n    }\n}' '_Noreturn int a(void) { exit(1); }' '_Noreturn void a(int x) { switch (x) { case 0: exit(0); default: abort(); } }' '_Noreturn void a(void) { goto x; x: exit(0); }' '_Noreturn void a(void) { longjmp(env, 1); }' 'static void g(void) { exit(3); }\n_Noreturn void a(void) { g(); }' '_Noreturn void a(int x) { if (x) exit(1); else abort(); }' '_Noreturn void a(int x) { do { } while (1); }' '_Noreturn void a(int x) { x ? exit(1) : abort(); }'; do n=$((n + 1)); printf '%b\n%b\nint main(void) { return 0; }\n' "$nr_pre" "$body" > nr$n.c; o=$("$CICILI" -std=c17 -fsyntax-only nr$n.c 2>&1 | head -1); if [ -n "$o" ]; then echo "$o"; else echo "nr$n.c: ok"; fi; done)" "nr1.c:4: error: function 'a' declared 'noreturn' should not return
 nr2.c:4: error: function 'a' declared 'noreturn' should not return
 nr3.c:4: error: function 'a' declared 'noreturn' should not return
 nr4.c:4: error: function 'a' declared 'noreturn' should not return
 nr5.c:4: error: function declared 'noreturn' should not return
 nr6.c:5: error: function declared 'noreturn' should not return
-nr7.c:5: error: function declared 'noreturn' should not return
-nr8.c:8: error: function declared 'noreturn' should not return
-nr9.c:5: error: function declared 'noreturn' should not return
+nr7.c:7: error: function declared 'noreturn' should not return
+nr8.c:9: error: function declared 'noreturn' should not return
+nr9.c:8: error: function declared 'noreturn' should not return
 nr10.c: ok
 nr11.c: ok
 nr12.c: ok
@@ -1545,6 +1545,15 @@ nr14.c: ok
 nr15.c: ok
 nr16.c: ok
 nr17.c: ok"
+# A CALL INTO ANOTHER UNIT (1.6.128): a function that the program declares and no unit of the build defines may store into each own
+# array and own slot of static storage with external linkage, so the caller's borrows of them end at its call; a static one is
+# the unit's own, and a library's function names none of the program's objects
+check "a call into another unit ends the borrows of an own array of external linkage, and keeps a static one's and a library function's (1.6.128)" "$(for f in safe/extern_call_borrow safe/extern_call_slot safe/extern_call_through extern_static extern_lib extern_decl; do o=$("$CICILI" -c "$R/$f.c" -o xu.o 2>&1 | head -1 | sed 's|.*/||'); if [ -n "$o" ]; then echo "$o"; else echo "$f.c: ok"; fi; done)" "extern_call_borrow.c:13: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from(slot) (function main)
+extern_call_slot.c:11: error: use of a borrow after a call that may replace its owner: 'q' in borrowed_from(g) (function main)
+extern_call_through.c:14: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from(slot) (function main)
+extern_static.c: ok
+extern_lib.c: ok
+extern_decl.c: ok"
 # A LOOP WHOSE STATE DOES NOT SETTLE IN EIGHT PASSES (1.6.19): the walk of a loop's body goes on while a pass changes what the
 # next one finds, eight passes at most; a loop that does not settle in eight is refused by name at its line -- eight own
 # pointers that pass memory on, one a pass, need nine --, and seven, which settle in the eighth pass, are taken

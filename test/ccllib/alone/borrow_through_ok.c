@@ -1,6 +1,7 @@
 /* <vector.pl>: WHAT THE RULES OF 0.303 KEEP (0.303): a borrow through a pointer to another vector, a callee whose
    vector is const, a borrow made again after the call through the pointer and through a parameter, and another
-   holder's vector -- each a borrow that no call of the program may end */
+   holder's vector -- each a borrow that no call of the program may end; and the same through `pw[0]' and through a
+   pointer to the pointer (1.6.128) */
 #include <stdio.h>
 #include <vector.pl>
 typedef struct item { int a, b; } item;
@@ -28,6 +29,11 @@ int main(void) {
     int r = grow(pv, &g);
     printf("%d %d\n", r, data(*pv)->a);
     printf("%d\n", again(pw));
+    vector<item> **ppw = &pw;                           // `pw[0]' and `**ppw' are w (1.6.128)
+    printf("%d\n", grow(&pv[0], &pw[0][0]));
+    printf("%d\n", growc(*ppw, data(**ppw)));
+    r = grow(*ppw, &g);
+    printf("%d %d\n", r, data(**ppw)->a);
     holder h = {0}, j = {0};
     defer(h) { vector_item_drop(&h.v); }
     defer(j) { vector_item_drop(&j.v); }

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.127 the versions are: the module 1.6.127 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 289 (`ccl_lowering_version/1`,
+At 1.6.128 the versions are: the module 1.6.128 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 290 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -577,7 +577,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             tdaka_sizeof.c, a file's and a block's typedef of void and a typedef of a struct declared
                             only, in a variable and in sizeof, by the typedef's name, for the driver gate (1.6.67);
                             fmtuse_later.c, fmtuse_val.c, fmtuse_lib.c, fmtuse_none.c and fmtuse_later23.c, a format
-                            macro's argument that nothing declares yet, for the driver gate (1.6.72)
+                            macro's argument that nothing declares yet, for the driver gate (1.6.72); extern_static.c,
+                            extern_lib.c and extern_decl.c, a borrow of an own array kept across another unit's call of
+                            a static array and across a library function's call, for the driver gate (1.6.128)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -741,7 +743,12 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             variables, and the compiler's version strings (1.6.126); recordholds.c, local records,
                             arrays and pointers that hold the borrows that they are given and functions whose flows
                             store a parameter's borrow, built as C and as C++, and recordlits.c, compound literals that
-                            hold a borrow and a pointer that a local record keeps (1.6.127)
+                            hold a borrow and a pointer that a local record keeps (1.6.127); outmemory.c, the library's
+                            and the program's own allocating functions through an out-parameter, strtol's end and
+                            strtok_r's save, built as C and as C++, structhanded.c, a plain struct handed by its
+                            address, tableowners.c, the own fields of a global array of records, and noreturnswitch.c, a
+                            switch that no path leaves and a conditional's arm that does not return, built as C and as
+                            C++, and stmtcopies.c, copies of a statement expression's value (1.6.128)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -821,7 +828,17 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             borrow stored where no flow carries it, and what a call of a flow may not hand;
                             arg_dropped*.c, new memory handed to a plain parameter; goto_for_pointer.c, a goto into a
                             for that declares a pointer; borrow_stored.c, owner_stored.c, param_stored.c and
-                            shadow_store.c name a slot that outlives the function (1.6.127)
+                            shadow_store.c name a slot that outlives the function (1.6.127); out_*.c, memory and places
+                            through an out-parameter -- strtol's end and strtok_r's save stored where they outlive the
+                            string, an allocating function's memory leaked, overwritten or tested by another value, a
+                            releaser at a second parameter; struct_moved_handed.c and struct_freed_handed.c, a plain
+                            struct handed by its address after a move or a free of its own field; table_owner_*.c, an
+                            own field of a global array of records freed through a copy, copied whole and read after a
+                            store or a call; extern_call_*.c, a borrow of an own array or an own pointer of external
+                            linkage read after a call into another unit; noreturn_switch_*.c and noreturn_cond_arm.c, a
+                            switch that a path leaves and a conditional's arm that frees nothing;
+                            borrow_into_call_two*.c and borrow_into_call_index.c, a borrow through a pointer to a local
+                            pointer and through an index of zero (1.6.128)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1004,7 +1021,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             and a handle closed twice, and constthis_*.cpp, a const object's non-const member by an
                             alias's and a typedef's name, through a const member, a class template's and the library's
                             pair's, and in a function template's instance at the body's line, each refused in clang++'s
-                            words to the end of its line (1.6.83)
+                            words to the end of its line (1.6.83); deleted_interior.cpp, a delete of a pointer into the
+                            middle of new memory (1.6.128)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1190,7 +1208,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             (1.6.113); condconvs.cpp, conditionals of two types, a conversion function over a
                             conditional, members made by a value's conversion function and the temporaries' destructors,
                             and userconvs.cpp, a user conversion ranked below a derived-to-base one and a return through
-                            the value's conversion function (1.6.114)
+                            the value's conversion function (1.6.114); outalloc.cpp, allocating functions through an
+                            out-parameter in C++, and wholecopiescpp.cpp, copies and casts of a new-expression's pointer
+                            that delete its object (1.6.128)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
@@ -1244,8 +1264,10 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             the numbers refuse (1.6.4); void_assign.c, a void value assigned over a vector, refused as
                             C by its type macro and as C++ in clang++'s words (1.6.14); drop_in_loop.c, a vector that a
                             for declares, dropped in each pass and pushed to again in the next (1.6.19); seven
-                            refusals of a value of no conversion, in clang's words of its site as C, their C++ words
-                            in NAME.expect.cpp (1.6.26)
+                            refusals of a value of no conversion, in clang's words of its site as C, their C++ words in
+                            NAME.expect.cpp (1.6.26); borrow_into_call_index.c, borrow_into_call_two.c and
+                            push_through_two.c, a borrow through `pv[0]` and through a pointer to the pointer to the
+                            vector (1.6.128)
 test/ccllib/alone/          ccllib programs with no twin, built as C and as C++ (0.281): NAME.c, NAME.expect;
                             stops.c, what stops a ccllib program, each case in a child of its own; tree_rules.c,
                             the rules of the tree of a set and a map, read from the instance's own fields;
