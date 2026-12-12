@@ -445,6 +445,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.126 | the Not done list, I: C forms that clang builds and the compiler refused -- a function that frees through its parameter (GCC's cleanup's), a freed pointer's address given a value, a copy that holds another's very value, an own pointer of static storage as an own array of one element, a volatile local across a longjmp, a goto into a for that declares its variables, a computed goto beside a defer, calls with no prototype and the declarations before a call, an #include in a begun item; clang 23's predefined macros, `-P`, `-dM`, a CPU's name | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN, the others running; six driver checks against clang 23, seven run fixtures and twenty-eight refusals; no broken copies yet (reader 267, lowering 288) |
 | 1.6.127 | the Not done list, II: a local record holds the borrows that it is given -- a pointer member, an array's element and a compound literal's slot hold a parameter's, an owner's and new memory's; a copy of a local record; a parameter's borrow stored through another parameter, through an out-parameter or in a global is a flow, in C too; new memory handed to a plain parameter; a pointer that a local record keeps; the driver gate's three failures over 1.6.126 | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN (compile 628 over the committed tree), the others running; 45 broken copies of this step's and of 1.6.126's rules, all caught; two run fixtures and thirty-four refusals (reader 267, lowering 289) |
 | 1.6.128 | the Not done list, III: memory and places through an out-parameter -- strtol's end and strtok_r's save are flows, the library's and the program's own allocating functions leave new memory in the caller's pointer, and the result's test says where it holds nothing; a plain struct handed by its address after a move or a free of its field; the own fields of a global array of records; a call into another unit ends the borrows of an own array of external linkage; a switch that no path leaves, a conditional's arm that does not return, and the closing brace's line; `pv[0]` and a pointer to a local pointer | committed before its chain: the flow gate GREEN before the last edits, the compile gate GREEN (670) over the committed tree; 1.6.127's chain GREEN to its libcxx gate, its cpp gate 2 failed of 2146, both mended here, its ccllib gate running; 60 broken copies, all caught, and one test that no copy caught taken out; seven run fixtures, forty-one refusals (reader 267, lowering 290) |
+| 1.6.129 | the Not done list, IV: a `mutable` own member written in a const member function, whose call ends the caller's borrows; a member function's result tied to its object, `tie this`; a record of static pointers stored into new memory; a switch over a setjmp's value; a type declared in an anonymous union refused; GCC's `noreturn` on a pointer to a function; six sentences of Not done that were done already taken out | committed while its chain runs: the chain's toolchain, flow (61, 0 findings), reader (174) and compile (675) gates GREEN over a snapshot before the noreturn pointer, the compile gate GREEN (676) over the committed tree; 1.6.127's ccllib gate GREEN (625); 19 broken copies, all caught; seven run fixtures, ten refusals (reader 268, lowering 291) |
 
 ## M5 — the C++ mode
 
@@ -34345,3 +34346,69 @@ the tree as it is committed; the driver gate's two changed checks, each ok alone
 whole value can reach, each the same as its `.expect`. The chain runs over a snapshot of the committed tree after the
 commit, and nothing is claimed of it: the next commit carries its numbers and mends what it finds. No CI job ran (the
 owner's rule of 0.271).
+
+## 1.6.129 — the Not done list, IV: a mutable own member; `tie this`; a record of static pointers in new memory; a switch over a setjmp's value; a type in an anonymous union; sentences that were done
+
+**1.6.129: the fourth step over the record of Not done, in C++'s safety rules and beside them. Each form was probed
+against clang++ 23, and each run fixture is clang's where clang reads it.**
+
+1. A `mutable` OWN MEMBER IS WRITTEN IN A CONST MEMBER FUNCTION (`ck_const_owner_slot/1`). The rule of 0.272 refused
+   every own field through a const `this`, and 1.6.51's mutable member was a plain member's alone. The other half of the
+   rule follows from it: a const pointee kept the caller's borrows, since nothing could replace the fields, and a
+   mutable owner can be replaced -- so a call of a const member function of a class with a mutable owner ends the
+   borrows, as a call through a pointee that is not const does (`ck_param_mutable_own/2`). Without it `int *p = b.cache;
+   b.refill(); *p` would build and read the block that refill freed.
+2. A MEMBER FUNCTION'S RESULT TIED TO ITS OBJECT, `int *begin() tie this` (the reader's `ccl_tie//2`, reader 268).
+   `this` is a keyword, and the member's clause read no tie. The desugaring gives the function a parameter named `this`,
+   and the tie's rules of 0.266 hold with no change of the check: the result is a borrow of the object's own field,
+   which a call that may replace it ends and which leaves no function that the object does not outlive.
+3. A RECORD'S VALUE WHOSE POINTERS ARE STATIC STORAGE'S, STORED INTO NEW MEMORY (`ck_static_record/1`): `new O{11, &g,
+   12}`, found at 1.6.69, and C's `*r = (struct R){1, &g}`. THE FIRST TEXT GAVE A NAME THAT WAS TAKEN:
+   `ck_static_items/1` is 1.6.35's rule of a local record that its function fills with static values, and a second
+   definition of it stood beside the first. Two broken copies of the new clauses were caught by nothing, because the old
+   clauses answered; the name was looked up then, the new clauses went out, and the rule calls the old ones, which say
+   what it needs. The chain over the first snapshot was stopped in its flow gate and started again over the mended tree.
+4. A SWITCH OVER A SETJMP'S VALUE (`ck_switch_entry/6`): `case 0` is the first return's road, each other label and a
+   value that no label takes a jump's. The walk of such a switch starts dead before its first label: the state before
+   the switch, the two returns joined, was merged into the first label and made its road the join again.
+5. A TYPE DECLARED IN AN ANONYMOUS UNION IS REFUSED in clang++'s words at the type's line (the reader's
+   `ccl_anon_union_type/2`).
+6. GCC'S `noreturn` ON A POINTER TO A FUNCTION (`ccl_init_take/2`, `ccl_noreturn_type/1`): the reader dropped the mark
+   where the declarator was no function's, so a call through `void (*die)(int) __attribute__((noreturn))` went on. The
+   mark is the pointee's function type's now, through a typedef too, and the check and the lowering read it through the
+   pointer.
+7. SIX SENTENCES OF NOT DONE WERE DONE ALREADY, each probed against clang 23 before it went out: a write of a scalar and
+   of an element through a const path, refused in clang's words in C and in C++; the names of C++'s init-statements, out
+   of scope after their statement; `int *p = realloc(...)` with no cast in C++, refused in clang++'s words; a file-scope
+   array whose bound a bit count does not fold, clang's words -- its bullet had no other sentence and is gone. Two
+   sentences that are facts of the language, not work, moved to their topic: a callee built elsewhere that casts the
+   const away, and the C fixtures that C++'s defer rule meets first.
+8. FOUND AND LEFT, IN NOT DONE: an anonymous union at namespace or block scope declares no names (`use of undeclared
+   identifier`), and a global reference bound to a member of a global is `not lowered yet: global_init`. A union with a
+   method whose member defines a class has no such member type still.
+
+THE BROKEN COPIES. Nineteen copies of the library, each with one rule of the step broken, eleven of them judged by a C++
+fixture through `cicilang++ -c` (the tool's new kind of fixture). Five were caught by nothing at first: two because of
+the second definition of item 3; two for want of a fixture -- a mutable member that holds no owner, whose const call
+must keep the borrows, and a jump's value that no label of the switch takes -- so `mutableown.cpp` and
+`anonunionkept.cpp` took a case each and `lj_switch_miss_leak.c` is new; and one, a copy of the reader's rule of item 6,
+because the tool judged it by the store's kept read of the fixture, which a copy of the library does not make cold -- a
+reader's copy is judged by a fresh read. All nineteen are caught.
+
+THE FIXTURES. Seven run fixtures: `test/c/run/ljswitch.c` and `noreturnptr.c`, as C++ too, and `recordstatics.c`, each
+as clang's and clean under valgrind; `test/cpp/run/mutableown.cpp`, `newstatics.cpp` and `anonunionkept.cpp`, as
+clang++'s, and `tiethis.cpp`, the language's own form, held to its `.expect`. Three refusals in `test/c/safe`,
+`lj_switch_*.c`, and seven in `test/cpp`: `mutableown_plain.cpp`, `mutableown_borrow.cpp`, `tiethis_grow.cpp`,
+`tiethis_leaves.cpp`, `new_record_fresh.cpp`, `anonunion_type.cpp`, `anonunion_enum.cpp`.
+
+THE VERSIONS. The module 1.6.129. The reader 268. The lowering 291. cocolog 3.82.1 (b323c42).
+
+THE GATES. 1.6.127'S CHAIN ENDED: its ccllib gate, which ran where 1.6.128 was committed, is GREEN, 36 programs in three
+runs, 189 refused, 21 alone, 625 ok and 0 failed (1627 s). 1.6.128 OWED ITS CHAIN, and one chain runs over 1.6.128 and
+this step together, over a snapshot of this step's tree made before item 6: the toolchain gate GREEN, 17 ok (1 s); the
+flow gate GREEN, 61 ok, 0 findings (638 s); the reader gate GREEN, 174 ok (5 s); the compile gate GREEN, 675 ok and 0
+failed (61 s). The driver gate and the gates after it run where this commit is made, on the owner's word to run fewer
+gates and chains, and nothing is claimed of them: the next commit carries their numbers and mends what they find. OVER
+THE TREE AS IT IS COMMITTED, with item 6 and its fixture: the compile gate GREEN, 676 ok and 0 failed (60 s); the flow
+gate over it runs where this commit is made, and the next commit carries its line. No CI job ran (the owner's rule of
+0.271).

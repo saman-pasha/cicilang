@@ -1760,6 +1760,7 @@ ccl_init_of(_, []).
 ccl_add_noreturn(base(Q, B), base(Q1, B)) :- !, ( memberchk(noreturn, Q) -> Q1 = Q ; Q1 = [noreturn|Q] ).
 ccl_add_noreturn(T, T).
 ccl_noreturn_type(fn(base(Q, _), _, _)) :- memberchk(noreturn, Q), !.
+ccl_noreturn_type(ptr(_, F)) :- nonvar(F), F = fn(_, _, _), ccl_noreturn_type(F).   % a pointer to a function that does not return, GCC's attribute on the pointer's declaration (1.6.129)
 %% the label of a name at file scope, from ANY of its declarations: a prototype's is its definition's (`int f(int)
 %% __asm__("g"); int f(int x) { ... }' defines @g) and an extern's its definition's, as GCC and clang have it. The answer,
 %% a miss among them, is kept per name, since the lowering asks it of every global it names

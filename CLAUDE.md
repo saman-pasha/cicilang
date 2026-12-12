@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.128 the versions are: the module 1.6.128 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 290 (`ccl_lowering_version/1`,
+At 1.6.129 the versions are: the module 1.6.129 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 268 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 291 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -748,7 +748,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             strtok_r's save, built as C and as C++, structhanded.c, a plain struct handed by its
                             address, tableowners.c, the own fields of a global array of records, and noreturnswitch.c, a
                             switch that no path leaves and a conditional's arm that does not return, built as C and as
-                            C++, and stmtcopies.c, copies of a statement expression's value (1.6.128)
+                            C++, and stmtcopies.c, copies of a statement expression's value (1.6.128); ljswitch.c, a
+                            switch over a setjmp's value, built as C and as C++, recordstatics.c, a record of static
+                            pointers stored into new memory, and noreturnptr.c, GCC's noreturn on a pointer to a
+                            function, built as C and as C++ (1.6.129)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -838,7 +841,8 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             linkage read after a call into another unit; noreturn_switch_*.c and noreturn_cond_arm.c, a
                             switch that a path leaves and a conditional's arm that frees nothing;
                             borrow_into_call_two*.c and borrow_into_call_index.c, a borrow through a pointer to a local
-                            pointer and through an index of zero (1.6.128)
+                            pointer and through an index of zero (1.6.128); lj_switch_*.c, what a switch over a setjmp's
+                            value refuses still (1.6.129)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1022,7 +1026,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             alias's and a typedef's name, through a const member, a class template's and the library's
                             pair's, and in a function template's instance at the body's line, each refused in clang++'s
                             words to the end of its line (1.6.83); deleted_interior.cpp, a delete of a pointer into the
-                            middle of new memory (1.6.128)
+                            middle of new memory (1.6.128); mutableown_plain.cpp and mutableown_borrow.cpp, an own
+                            member that is not mutable written in a const member function and a borrow read after a
+                            const call that may replace a mutable owner, tiethis_grow.cpp and tiethis_leaves.cpp, a
+                            member function's tied result read after a call that may replace its field and returned out
+                            of its object's function, new_record_fresh.cpp, new memory in a record stored into new
+                            memory, and anonunion_type.cpp and anonunion_enum.cpp, a type declared in an anonymous union
+                            (1.6.129)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1210,7 +1220,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             and userconvs.cpp, a user conversion ranked below a derived-to-base one and a return through
                             the value's conversion function (1.6.114); outalloc.cpp, allocating functions through an
                             out-parameter in C++, and wholecopiescpp.cpp, copies and casts of a new-expression's pointer
-                            that delete its object (1.6.128)
+                            that delete its object (1.6.128); mutableown.cpp, mutable own members written in const
+                            member functions, tiethis.cpp, member functions' results tied to their objects,
+                            newstatics.cpp, records of static pointers in braced new-expressions, and anonunionkept.cpp,
+                            what the rule of a type in an anonymous union keeps (1.6.129)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

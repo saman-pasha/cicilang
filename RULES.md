@@ -4091,7 +4091,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **`x tie y` is the tie** (owner's rule, and the spelling): x lives within y. `tie` is CONTEXTUAL, read only where a
   tie can stand and only before a name (`ccl_id(tie), ccl_id(Y)`), so `std::tie` and a C variable `tie` are untouched.
   `ccl_tie//2` reads it after a declarator (init-declarator, member, parameter, function definition before `{`),
-  `ccl_tie_name//1` after the `:=` forms. (0.109)
+  `ccl_tie_name//1` after the `:=` forms. IN C++ A MEMBER FUNCTION TIES ITS RESULT TO ITS OBJECT, `int *begin() tie this
+  { return data; }` (1.6.129; reader 268): the tie stands after the function's qualifiers, `const int *cbegin() const
+  tie this`, in the class and where the member is defined out of it, and `this`, a keyword, is the parameter that the
+  desugaring gives the function; a parameter's name ties as a free function's. It did not read (`could not read this
+  item`), and a member function's plain pointer result was new memory to its caller. (0.109, 1.6.129)
 - `ccl_add_tie/3` puts `tie(Y)` in the OUTERMOST qualifier list, through an array to its element and a function to its
   result; `ccl_tie_of/2` reads it. Only the check reads a tie. Reader `k81`. (0.109)
 
@@ -5887,12 +5891,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member, a class in C's form (one with no method and no base, `struct('P', Ms)`) and an unnamed one of C++'s form (one
   with a default member initializer), named after its first member, `__anon_an`; an outer class in C's form takes C++'s
   once a nested class stands among its members, a union's own members stay as they are, and the class is found at the
-  declarator's type alone, never in another class's body (an anonymous union's member was taken). `in` was no member of
-  `A` (`no member named 'in' in 'A'`, in a const member function too), `In::P` in A's member `undeclared('In.P')` and
-  `A::P` of a class in C's form `no_member_type('A','P')`. The check of a member of its own record's type walks such a
-  nested record (`cpp_self_member/3`): `struct N { struct M { M m; } x; };` is `field has incomplete type 'M'`, as
-  1.6.95 has it, where the split made it a stack overflow again. `test/cpp/run/membernested.cpp`; the driver gate's
-  checks of 1.6.108. (1.6.108)
+  declarator's type alone, never in another class's body. A TYPE DECLARED IN AN ANONYMOUS UNION IS REFUSED (1.6.129;
+  [class.union.anon]/1; the reader's `ccl_anon_union_type/2` among a member's faults, at the type's name's line): `union
+  { struct S { int a, b; } s; long l; };` in a class, a class's or an enumeration's definition, is clang++'s `types
+  cannot be declared in an anonymous union`; it built. An unnamed struct among the union's members and a named union's
+  member that defines a class stay (`test/cpp/run/anonunionkept.cpp`; refused, `test/cpp/anonunion_type.cpp`,
+  `anonunion_enum.cpp`). `in` was no member of `A` (`no member named 'in' in 'A'`, in a const member function too),
+  `In::P` in A's member `undeclared('In.P')` and `A::P` of a class in C's form `no_member_type('A','P')`. The check of a
+  member of its own record's type walks such a nested record (`cpp_self_member/3`): `struct N { struct M { M m; } x; };`
+  is `field has incomplete type 'M'`, as 1.6.95 has it, where the split made it a stack overflow again.
+  `test/cpp/run/membernested.cpp`; the driver gate's checks of 1.6.108. (1.6.108)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -14268,12 +14276,16 @@ in the first topic (The ccllib gate).
   are walked as any call's; then no owner is asked and no defer runs, as the program ends there -- or goes on where
   `longjmp` leads, a jump that the check follows since 1.6.17 (below). The path went on to the block's end, and new
   memory still live there was refused, `plain pointer not consumed`, where clang builds the program. A call through a
-  pointer goes on, the pointer's type naming no mark, as clang has it; a function's body is read for the mark since
-  1.6.17 (below). `test/c/run/noreturn.c` (each case in a child of its own), `noreturn23.c` (C23's spellings and
-  `unreachable()`), `test/cpp/run/noreturncpp.cpp` (`std::exit`, `std::abort`, `std::_Exit`, `std::quick_exit`,
-  `std::terminate`, a member function in its class and a static one defined after it, a `[[noreturn]]` function that
-  throws, caught); `test/c/safe/noreturn_ptr.c`; `test/c/run/noreturnswitch.c`, as C++ too, and
-  `test/c/safe/noreturn_cond_arm.c` (1.6.128). (1.6.15, 1.6.17, 1.6.128)
+  pointer goes on where the pointer's type names no mark, as clang has it, and ends its path where the pointer's
+  declaration, or its typedef's, has GCC's `noreturn` (1.6.129; `void (*die)(int) __attribute__((noreturn));`: the
+  reader's `ccl_init_take/2` gives the mark to the pointee's function type, `ccl_noreturn_type/1` reads it through the
+  pointer, and the lowering ends the block there; the mark was dropped, and memory live after `die(1);` was refused;
+  `test/c/run/noreturnptr.c`, as C++ too); a function's body is read for the mark since 1.6.17 (below).
+  `test/c/run/noreturn.c` (each case in a child of its own), `noreturn23.c` (C23's spellings and `unreachable()`),
+  `test/cpp/run/noreturncpp.cpp` (`std::exit`, `std::abort`, `std::_Exit`, `std::quick_exit`, `std::terminate`, a member
+  function in its class and a static one defined after it, a `[[noreturn]]` function that throws, caught);
+  `test/c/safe/noreturn_ptr.c`; `test/c/run/noreturnswitch.c`, as C++ too, and `test/c/safe/noreturn_cond_arm.c`
+  (1.6.128). (1.6.15, 1.6.17, 1.6.128)
 - A FUNCTION WHOSE BODY RETURNS NEVER IS A FUNCTION THAT DOES NOT RETURN (1.6.17; `ck_noreturn_fns/1`, `ck_never/1`,
   `ck_free_jump/2`): before the walk, a function of the program's units -- not the library's -- whose body holds no
   `return` and no label -- a `goto`'s target, which is in the function or the goto is refused (C17 6.8.6.1/1), or an
@@ -14343,13 +14355,18 @@ in the first topic (The ccllib gate).
   nothing. Each jump notes the state of the setjmp's volatile keys (`'$ck_sj_vol'`, Site-Key-State; of several jumps
   their join), and the body is walked again with them (`'$ck_sj_seed'`, in `ck_walk_iter/5`) until they settle, as a
   back edge's state does. Where the setjmp's value is tested -- `if (setjmp(e))`, `!= 0`, `== 0`, `!` -- the road of the
-  second return holds the jumps' states and the first return's the setjmp's own; another use of the value joins the two
-  on every road. A handler that does not free what the jump left is the leak, at the handler's end
+  second return holds the jumps' states and the first return's the setjmp's own. A SWITCH OVER THE VALUE HAS THE TWO
+  ROADS TOO (1.6.129; C17 7.13.1.1/4; `ck_switch_entry/6`, `ck_label_entry/3`, `ck_case_zero/1` in the switch's walk):
+  `case 0` is the first return's, each other label and a value that no label takes a jump's, and the walk starts dead
+  before the first label; with no `case 0` each label holds the join. Another use of the value joins the two on every
+  road. A handler that does not free what the jump left is the leak, at the handler's end
   (`test/c/safe/lj_handler_leak.c`); one that frees what was freed before the jump is a use after free
   (`lj_handler_twice.c`); a pointer that is not volatile and was given memory since the setjmp is refused as before
   (`lj_unsplit_overwrite.c`). A typedef's own `volatile` is the local's (`ck_volatile_local/1`).
   `test/c/run/ljvolatile.c`, as C++ too, holds the three programs that were refusals until 1.6.126 (`lj_volatile.c`,
-  `lj_volatile_held.c`, `lj_volatile_typedef.c`). (1.6.17, 1.6.19, 1.6.20, 1.6.126)
+  `lj_volatile_held.c`, `lj_volatile_typedef.c`); `test/c/run/ljswitch.c`, as C++ too, and refused,
+  `test/c/safe/lj_switch_handler_leak.c`, `lj_switch_handler_twice.c`, `lj_switch_miss_leak.c` (1.6.129). (1.6.17,
+  1.6.19, 1.6.20, 1.6.126, 1.6.129)
 - A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17; C17 7.13.2.1/3: its value after the jump is not known; `ck_sj_write/1`,
   `ck_sj_walk/3`, `ck_sj_loop/1`, `ck_sj_dead_block/3`, `ck_written_since/2`): a local's path that an assignment or a
   step gives a value while a setjmp is noted is noted with the number of the last setjmp (`'$ck_sj_writes'`), once the
@@ -14502,6 +14519,14 @@ in the first topic (The ccllib gate).
   a parameter's that a flow of the function carries (1.6.127). A fresh non-static value or a loose pointer is `untied`;
   a value read out of a plain slot is not fresh, and goes in as a plain local's copy does (0.290; `ck_loaded_value/1`,
   the topic of loose pointers below). (M3, 0.217, 0.290, 1.6.127)
+- A RECORD'S VALUE WHOSE POINTERS ARE STATIC STORAGE'S HAS NO OWNER TO ASK FOR (1.6.129; found at 1.6.69;
+  `ck_static_record/1` in `ck_into_plain/6`'s last branch, over the items' rule of a local record that its function
+  fills with static values, `ck_static_items/1`, 1.6.35): `new O{11, &g, 12}` over `struct O { R a; int z; }` and
+  `struct R { int k; int *p; }`, braced or elided -- the desugaring's `*$new = (O){11, &g, 12}` -- and C's `*r = (struct
+  R){1, &g}` were `no owner behind`, the literal a fresh value that no rule named. Each item is a null, a value of
+  static storage, a value that carries no pointer, or a braced list of such; a record that holds new memory is refused
+  as before. `test/c/run/recordstatics.c` and `test/cpp/run/newstatics.cpp`, as clang's and clean under valgrind;
+  refused, `test/cpp/new_record_fresh.cpp`. (1.6.129)
 - **AN ELEMENT OF AN OWN BUFFER THAT CARRIES NO POINTER IS A PLAIN VALUE'S SLOT** (0.274): `own int *data` puts `own`
   with the pointee (`ck_own_type/1`), so `b->data[i]` has the type `own int`, and the assignment by the place's type
   (the last clause of `ck_expr/3`'s `=`) took it for an own slot: `b->data[i] = q[i]` over a parameter `q` was `a
@@ -14799,16 +14824,17 @@ in the first topic (The ccllib gate).
   `test/c/run/ptrfields.c` and `test/cpp/run/borrowptrok.cpp` keep what stays, the last two printing what clang's and
   clang++'s builds print. (0.303, 1.6.128)
 - **A RESULT TIED TO A STRUCT WITH OWN FIELDS IS A BORROW OF THEM** (0.266; `CCLLIB.md`'s phase 0.9): the result of `V
-  *f(S *s, ...) tie s` over `&x`, over a pointer that borrows x, or over `&*p` of such a pointer (0.303), may be a place
-  in a buffer that x owns -- `&m[k]` over a dictionary, `&*dict_int_int_index(&m, k)` -- so it is a borrow of an own
-  field of x, the first that the check's state holds (`ck_tied_own/4`), which a call that may replace x's own fields
-  ends with the others (the rule above), as a move or a drop of x ends it. It was a borrow of x, which no such call
-  ends: `int *p = &m[3]; m[9] = 1; *p` read the buffer that the insertion's `realloc` had freed, and ran. The message
-  names that field (`borrowed_from('m.vals')`). A result tied to a struct with no own fields stays a borrow of it
-  (`ring<int, 4>`'s `[]`). `test/c/safe/index_after_insert.c`, `tied_after_call.c`; `test/c/run/operators.c` keeps such
-  a place and reads it before the next call; the driver gate's message. In C++ too (0.272), a result tied to a reference
-  parameter among them (`int *at(Buf &b, size_t i) tie b`): `test/cpp/tiedrefreplace.cpp`, and `index_after_insert.c`
-  built as C++. (0.266, 0.272, 0.303)
+  *f(S *s, ...) tie s` -- and in C++ of a member function `V *f(...) tie this` (1.6.129; `test/cpp/run/tiethis.cpp`;
+  refused, `test/cpp/tiethis_grow.cpp`, `tiethis_leaves.cpp`) -- over `&x`, over a pointer that borrows x, or over `&*p`
+  of such a pointer (0.303), may be a place in a buffer that x owns -- `&m[k]` over a dictionary,
+  `&*dict_int_int_index(&m, k)` -- so it is a borrow of an own field of x, the first that the check's state holds
+  (`ck_tied_own/4`), which a call that may replace x's own fields ends with the others (the rule above), as a move or a
+  drop of x ends it. It was a borrow of x, which no such call ends: `int *p = &m[3]; m[9] = 1; *p` read the buffer that
+  the insertion's `realloc` had freed, and ran. The message names that field (`borrowed_from('m.vals')`). A result tied
+  to a struct with no own fields stays a borrow of it (`ring<int, 4>`'s `[]`). `test/c/safe/index_after_insert.c`,
+  `tied_after_call.c`; `test/c/run/operators.c` keeps such a place and reads it before the next call; the driver gate's
+  message. In C++ too (0.272), a result tied to a reference parameter among them (`int *at(Buf &b, size_t i) tie b`):
+  `test/cpp/tiedrefreplace.cpp`, and `index_after_insert.c` built as C++. (0.266, 0.272, 0.303)
 - **A NULL OWN FIELD THAT SUCH A CALL MAY FILL IS LIVE AFTER IT** (0.267; `ck_null_filled/3` in
   `ck_replaced_arg/5`): the callee returns the struct's own fields live or null (`ck_complete_owners/2`), and one that
   was null may hold a buffer now -- `realloc(NULL, n)` allocates -- so the caller holds an owner that it must free or
@@ -14817,18 +14843,26 @@ in the first topic (The ccllib gate).
   cicilang++ met it (`vector<int>`'s push over a vector whose buffer was `nullptr`). In C++ too (0.272), with 0.265's
   rule: `Slot s = { nullptr }; fill(s); return 0;` over `void fill(Slot &)` was taken and leaked.
   `test/c/safe/null_filled.c`, `test/cpp/nullfilledref.cpp`. (0.267, 0.272)
-- **AN OWN FIELD OF A CONST OBJECT IS NO MODIFIABLE LVALUE** (C17 6.5.16/2; 0.265): its assignment is refused in
-  clang's words, `cannot assign to variable 'b' with const-qualified type 'const buf *'` (`ck_const_owner_slot/1`;
-  through `->` the object is const where the pointee is, through `.` where its own type or its object is), so a callee
-  whose pointee is const cannot replace what the caller borrowed, and the rule above keeps those borrows. cicilang took
-  `free(b->data); b->data = malloc(4);` over a `const buf *b`, which clang refuses; a free alone leaves the field
-  moved, `borrow_incomplete` at the return. `test/c/safe/const_replace.c`, `const_local.c`. IN C++ TOO (0.272;
-  [dcl.type.cv]/4, [class.this]/1), where cicilang++ held no assignment to const before: a const member function's
-  `this` points to a const object, refused in clang++'s words, `cannot assign to non-static data member within const
-  member function 'bad'` (`ownership(assign_to_const, this, const_method(M))`, the name by `cpp_dbg_fn/2`), and a
-  reference to const is spelled as one, `'const Buf &'` (`ck_const_text/3`; `r.f` is the referent's field,
-  `ck_const_place/1`). `test/cpp/constmethod.cpp`, `constrefslot.cpp`; `const_replace.c` and `const_local.c` built as
-  C++. (0.265, 0.272)
+- **AN OWN FIELD OF A CONST OBJECT IS NO MODIFIABLE LVALUE** (C17 6.5.16/2; 0.265): its assignment is refused in clang's
+  words, `cannot assign to variable 'b' with const-qualified type 'const buf *'` (`ck_const_owner_slot/1`; through `->`
+  the object is const where the pointee is, through `.` where its own type or its object is), so a callee whose pointee
+  is const cannot replace what the caller borrowed, and the rule above keeps those borrows. cicilang took
+  `free(b->data); b->data = malloc(4);` over a `const buf *b`, which clang refuses; a free alone leaves the field moved,
+  `borrow_incomplete` at the return. `test/c/safe/const_replace.c`, `const_local.c`. IN C++ TOO (0.272; [dcl.type.cv]/4,
+  [class.this]/1), where cicilang++ held no assignment to const before: a const member function's `this` points to a
+  const object, refused in clang++'s words, `cannot assign to non-static data member within const member function 'bad'`
+  (`ownership(assign_to_const, this, const_method(M))`, the name by `cpp_dbg_fn/2`), and a reference to const is spelled
+  as one, `'const Buf &'` (`ck_const_text/3`; `r.f` is the referent's field, `ck_const_place/1`).
+  `test/cpp/constmethod.cpp`, `constrefslot.cpp`; `const_replace.c` and `const_local.c` built as C++. A `mutable` OWN
+  MEMBER IS WRITTEN IN A CONST MEMBER FUNCTION (1.6.129; [dcl.stc]/9; the first clause of `ck_const_owner_slot/1` over
+  the reader's mark, `cpp_member_kept/3`): the member itself and a member of a mutable record member; it was refused as
+  any own field. So A CONST POINTEE WHOSE CLASS HAS A MUTABLE MEMBER THAT HOLDS AN OWNER MAY HAVE IT REPLACED
+  (`ck_param_mutable_own/2` in `ck_may_replace/2`): a call of a const member function of such a class, and a call that
+  takes it by a reference or a pointer to const, ends the caller's borrows of the object's own fields,
+  `borrow_after_call`, as a call through a pointee that is not const does; a class with no mutable owner keeps them. A
+  callee built elsewhere that casts the const away is not seen. `test/cpp/run/mutableown.cpp`, as clang++'s with `own`
+  defined away; refused, `test/cpp/mutableown_plain.cpp`, in clang++'s words, and `mutableown_borrow.cpp`. (0.265,
+  0.272, 1.6.129)
 
 ### What a local's storage holds
 
@@ -21062,13 +21096,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
   constructor that a part deletes): a library class's destructor is not asked, nor a library class's default constructor
   where the class has a constructor that may take no argument; an item of a class's value for an aggregate member is
-  taken by the member whole, never elided into its members; and `new O{11, &g, 12}` over `struct O { R a; int z; }` and
-  `struct R { int k; int *p; }`, braced or elided, stores a borrow of a global into new memory, which the safe part
-  refuses, `no owner behind: '*$new_1'`, where clang++ builds it (found at 1.6.69, whose elision holds the other forms).
-  THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES (found by 1.6.65's broken copies KA16, KA19 and KA25): the
-  test of a constructor of the class's own where it declared one, the library's guard of an inherited constructor that a
-  part deletes, and a defaulted constructor among those that the record drops -- `defpart_copydef.cpp` is refused over
-  the last copy too.
+  taken by the member whole, never elided into its members. THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES
+  (found by 1.6.65's broken copies KA16, KA19 and KA25): the test of a constructor of the class's own where it declared
+  one, the library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that
+  the record drops -- `defpart_copydef.cpp` is refused over the last copy too.
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   IN A NAMESPACE'S BRACES is the namespace's text, put in place (0.310), and a clash in it is refused at the
   `#include`'s line of the file, where clang++ names the header's line, `./h.h:2:5`.
@@ -21242,21 +21273,21 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the name differs, the debug hardening mode's of a failed assertion among them.
 - WHAT A CALL THAT DOES NOT RETURN LEAVES (found at 1.6.15, narrowed at 1.6.17 and at 1.6.128, which follows a switch
   that no path leaves and a conditional's arm, and names the closing brace's line; the safe part's topic): a call
-  through a pointer goes on, and GCC's `noreturn` on a pointer's type is dropped; a function not declared not to return
-  whose every path ends through a `try` other than a noexcept function's guard, a `goto` or a label, or a switch whose
-  labels stand in an inner block, is not found, nor one whose recursion alone never returns, and the library's functions
-  are read for none of it.
+  through a pointer with no mark of GCC's on its declaration goes on -- one that is given a function that does not
+  return among them --; a function not declared not to return whose every path ends through a `try` other than a
+  noexcept function's guard, a `goto` or a label, or a switch whose labels stand in an inner block, is not found, nor
+  one whose recursion alone never returns, and the library's functions are read for none of it.
 - WHAT A LONGJMP LEAVES (found at 1.6.17; the safe part's topic): a setjmp's value that is used otherwise than in a test
-  -- `switch (setjmp(e))` -- joins the jumps' states of a volatile local and the first return's on every road (1.6.126);
-  a write since the setjmp is noted in the walk's order, not on its path, so a write on an earlier branch, in a block
-  that a `break`, a `continue` or a `goto` leaves, and in C++ in any block is held to a later jump; a jump is held to
-  every setjmp of its buffer that the function walked before it, the earlier ones too, where the last that ran is its
-  target; a buffer is named by its argument's name alone -- a pointer to one, a member, an element are any, and a local
-  that hides a global buffer of its name is the global; a longjmp to a setjmp of a function that has returned is not
-  refused (undefined), and a callee that sets its caller's global buffer again leaves it at the callee's ended frame for
-  the caller's later jumps; a function that may longjmp is refused as a value, not followed through a pointer, a signal
-  or a library's callback; a setjmp outside the contexts that 7.13.1.1/4 allows (`int r = setjmp(e);`) is taken, as
-  clang takes it.
+  or as a switch's controlling expression with a `case 0` -- `int r = setjmp(e);`, a switch with no `case 0` -- joins
+  the jumps' states of a volatile local and the first return's on every road (1.6.126, 1.6.129); a write since the
+  setjmp is noted in the walk's order, not on its path, so a write on an earlier branch, in a block that a `break`, a
+  `continue` or a `goto` leaves, and in C++ in any block is held to a later jump; a jump is held to every setjmp of its
+  buffer that the function walked before it, the earlier ones too, where the last that ran is its target; a buffer is
+  named by its argument's name alone -- a pointer to one, a member, an element are any, and a local that hides a global
+  buffer of its name is the global; a longjmp to a setjmp of a function that has returned is not refused (undefined),
+  and a callee that sets its caller's global buffer again leaves it at the callee's ended frame for the caller's later
+  jumps; a function that may longjmp is refused as a value, not followed through a pointer, a signal or a library's
+  callback; a setjmp outside the contexts that 7.13.1.1/4 allows (`int r = setjmp(e);`) is taken, as clang takes it.
 - A CYCLE OF A BACKWARD GOTO IS WALKED IN THE ORDER OF ITS FIRST PASS (found at 1.6.17, narrowed at 1.6.19, which walks
   a loop's body again until its state settles; the safe part's topic): the function is walked again from the label's
   join, as the gotos' walk has it, and a write in the goto's cycle after the jump is not noted for its next pass.
@@ -21265,8 +21296,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `sqrt`, `pow`, `exp` and kin, to LLVM's intrinsics too, where they are the library's calls here, the same values. In
   C++ a C library function that the program declares with no `extern "C"`, `int printf(const char *, ...);`, is linked
   by its C name, where clang++ mangles it and the link fails.
-- CLANG'S BUILTINS, WHAT 1.6.81, 1.6.96 AND 1.6.98 LEAVE (the Builtins topic): (since 1.6.90) a file-scope array whose
-  bound a bit count does not fold is refused in clang's words.
 - A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE (the C reader's topic and the
   Classes topic): a bit-field of an unnamed record's type is taken, where clang names the record by its place, `'struct
   (unnamed at b8.c:3:3)'`, the tokens holding no column; a member's bound of no constant is asked where the reader types
@@ -21394,13 +21423,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a named class defined in an
-  anonymous union's member, `union { struct S { int a, b; } s; long l; };`, builds, as it did before 1.6.108, where
-  clang++ refuses (`types cannot be declared in an anonymous union`); a local class in a member function's body is not
-  walked (`cpp_sco_local/2` walks a free function's), nor a union's own members, whose C form is right already: a named
-  class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long l; int f() const; };`,
-  is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where clang++ builds it, with
-  the union's members split or not.
+- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a local class in a member
+  function's body is not walked (`cpp_sco_local/2` walks a free function's), nor a union's own members, whose C form is
+  right already: a named class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long
+  l; int f() const; };`, is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where
+  clang++ builds it, with the union's members split or not.
+- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE IS NOT READ AS ONE (found at 1.6.129; [class.union.anon]/1):
+  `static union { int i; long l; };` at file scope and `union { int a; float f; };` in a block declare no names, and a
+  use of a member is `use of undeclared identifier 'l'`, where clang++ makes each member a name of the enclosing scope
+  over one storage. The hand-written form, an object of the union and a reference to each member, meets a second gap at
+  file scope: a global reference bound to a member of a global, `static int &i = u0.i;`, is `not lowered yet:
+  global_init(member(id(u0),i))`.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
@@ -21586,29 +21619,20 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   parameter's pointer, a borrow, `borrow_stored`, so `[5: "me"]` waits: a map of strings waits for the containers of
   owners (decision 2). A map compares its keys with `==`, so a key must be a scalar. `FOO([int; 1, 2])` of a `#define`
   macro is two arguments, as a compound literal is: written `FOO(([int; 1, 2]))`.
-- THE SAFETY RULES OF 0.265 TO 0.267, THEIR LIMITS (`CCLLIB.md`'s phases 0.8 and 0.10): the constraint on a const lvalue
-  is held for an own field alone: another member, an element or a scalar written through a const path is taken, as
-  before -- in C++ too, where clang++ refuses `b.len = 3` over a `const Buf &b` and cicilang++ takes it --; and a callee
-  built elsewhere that casts the const away is not seen. IN C++: a `mutable` own member is refused in a const member
-  function as any own field is, where C++ lets it be assigned ([dcl.stc]/9): the reader keeps no `mutable` on a member.
-  A member function has no way to tie its result to its object -- `int *begin() tie this { return data; }` does not read
-  --, so a plain pointer that one answers is fresh memory to its caller (`plain pointer not consumed`); a free function
-  ties its result to a reference parameter. A C fixture with a plain struct's live owner across a call meets C++'s defer
-  rule first (`owner live where a call may throw`): `borrow_after_grow.c`, `grow_through_ptr.c`, `tied_after_call.c`,
-  `null_filled.c` and `elemborrow.c` do not build as C++ as they stand, and `test/cpp/` holds their rules in C++'s
-  forms.
+- THE SAFETY RULES OF 0.265 TO 0.267 IN C++, WHAT 1.6.129 LEAVES (`CCLLIB.md`'s phases 0.8 and 0.10): a C fixture with a
+  plain struct's live owner across a call meets C++'s defer rule first (`owner live where a call may throw`):
+  `borrow_after_grow.c`, `grow_through_ptr.c`, `tied_after_call.c`, `null_filled.c` and `elemborrow.c` do not build as
+  C++ as they stand, and `test/cpp/` holds their rules in C++'s forms. A member function's tie names `this` or a
+  parameter; a tie to a member of the object, `tie this->v`, does not read.
 - AN ARGUMENT TAKEN UNREAD, ITS LIMITS (0.264; `CCLLIB.md`'s phase 0.7): a DCG macro (`name(R) --> ...`) takes no
-  argument unread. The split knows
-  brackets, and `<...>` after a type macro's or a typed call's name: a `>` in parentheses inside the list closes it
-  early. A text that puts an unread argument twice reads it twice, its macros run twice, as a `#define` macro's argument
-  is expanded where each `#` of it stands. C++'s other init-statements (`if (int x = f(); x)`, `switch`, `while`'s
-  condition) still leave their names in the reader's scope after the statement, as `for`'s did before 0.264.
+  argument unread. The split knows brackets, and `<...>` after a type macro's or a typed call's name: a `>` in
+  parentheses inside the list closes it early. A text that puts an unread argument twice reads it twice, its macros run
+  twice, as a `#define` macro's argument is expanded where each `#` of it stands.
 - CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): in C++ a list literal's first element is no list
   literal: two `[` tokens begin an attribute there ([dcl.attr.grammar]/7), so `[[int; 1], [int; 2]]` reads as no
-  literal. cicilang++ takes `int *p = realloc(...)` with no cast, which clang++ refuses ([conv.ptr]/2 converts a `T *`
-  to `void *`, not back): the macro files cast, as C++ asks. A program's own header that does not read whole in C++
-  through the preprocessor in the file's mode goes the old way (0.268): raw, its macros unexpanded, or flattened, a
-  library header to the desugaring. The safety rules' limits in C++ are the item above.
+  literal. A program's own header that does not read whole in C++ through the preprocessor in the file's mode goes the
+  old way (0.268): raw, its macros unexpanded, or flattened, a library header to the desugaring. The safety rules'
+  limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266; `CCLLIB.md`'s phase 0.9): `!a`, `*it`, `++it` and `it++` over an instance
   are no calls; a compound assignment of an element that `[]` gives as a value is refused (`b[i] |= 1`), and so is its
   address (`&b[i]`, since 0.286); the left operand decides, so `2 * a` is refused where C++ finds a free

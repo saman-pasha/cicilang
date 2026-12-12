@@ -2390,8 +2390,8 @@ ck_stmt(switch(L, E, S), St0, St) :- !, ck_line(L),
     ck_cond_expr(E, St0, St1),
     ( S = block(Is) -> true ; Is = [S] ),
     ck_switch_defers(Is, no),
-    ccl_scope_push, ck_bpath_push, ck_push(St1, St2), ck_loop_enter(St2, switch), ck_switch_items(Is, St2, St2, St3), ck_loop_leave(Brk),
-    ck_merge_all([St3|Brk], St4), ( ck_has_default(Is) -> St5 = St4 ; ck_merge(St4, St2, St5) ),
+    ccl_scope_push, ck_bpath_push, ck_push(St1, St2), ck_switch_entry(E, Is, St1, St2, Entry, Miss), ( Entry = sj(_, _) -> Start = dead ; Start = St2 ), ck_loop_enter(St2, switch), ck_switch_items(Is, Entry, Start, St3), ck_loop_leave(Brk),   % no statement before a switch's first label is reached: a setjmp's roads start at their labels (1.6.129)
+    ck_merge_all([St3|Brk], St4), ( ck_has_default(Is) -> St5 = St4 ; ck_merge(St4, Miss, St5) ),
     ck_scope_end(St5, St), ck_bpath_pop, ccl_scope_pop.
 ck_stmt(assume(L, E), St0, St) :- !, ck_line(L), ck_expr(E, St0, St).   % C++23's [[assume(e)]]: its expression is read, nothing else
 ck_stmt(case(_, _, S), St0, St) :- !, ck_stmt(S, St0, St).
@@ -2609,9 +2609,24 @@ ck_try_note_([], _, _, []).
 ck_try_note_([t(D, R)|Ts], Fs, N, [t(D, R1)|Ts1]) :- K is N - D, ( K >= 0, length(Pre, K), append(Pre, P, Fs) -> R1 = [st(P)|R] ; R1 = R ), ck_try_note_(Ts, Fs, N, Ts1).
 
 ck_switch_items([], _, St, St).
-ck_switch_items([case(_, E, S)|Is], Entry, St0, St) :- !, ck_merge(St0, Entry, St1), ck_switch_items([S|Is], Entry, St1, St).
-ck_switch_items([default(_, S)|Is], Entry, St0, St) :- !, ck_merge(St0, Entry, St1), ck_switch_items([S|Is], Entry, St1, St).
+ck_switch_items([case(_, E, S)|Is], Entry, St0, St) :- !, ck_label_entry(Entry, E, E0), ck_merge(St0, E0, St1), ck_switch_items([S|Is], Entry, St1, St).
+ck_switch_items([default(_, S)|Is], Entry, St0, St) :- !, ck_label_entry(Entry, default, E0), ck_merge(St0, E0, St1), ck_switch_items([S|Is], Entry, St1, St).
 ck_switch_items([S|Is], Entry, St0, St) :- ck_stmt(S, St0, St1), ck_switch_items(Is, Entry, St1, St).
+%% A SWITCH OVER A SETJMP'S VALUE (1.6.129; C17 7.13.1.1/4 allows it as the controlling expression of a selection statement):
+%% `case 0' is the road of the first return, which holds the call's own state, and every other label, `default' among
+%% them, the road of a jump's return, which holds the jumps' states of the volatile locals (ck_sj_seeds/2, 1.6.126), as
+%% the two roads of `if (setjmp(e))' do (ck_refine/4); a value that no label takes is a jump's. With no `case 0' the
+%% roads are not told apart, and each label holds the join, as before -- `switch (setjmp(env)) { case 0: buf =
+%% malloc(10); work(1); free(buf); return 0; default: free(buf); return 1; }' over a volatile buf joined the two on
+%% every road, and its first road freed what the setjmp saw
+ck_switch_entry(E, Is, St1, _, sj(First, Second), Second) :- St1 = st(_), ck_setjmp_test(E, second), nb_current('$ck_sj_cond', Site-StP), ck_case_zero(Is), !,
+    ck_sj_seeds(Site, Ps), foldl(ck_sj_put, Ps, StP, StS), ck_push(StP, First), ck_push(StS, Second).
+ck_switch_entry(_, _, _, St2, St2, St2).
+ck_label_entry(sj(First, Second), V, E0) :- !, ( V \== default, ck_zero(V) -> E0 = First ; E0 = Second ).
+ck_label_entry(Entry, _, Entry).
+ck_case_zero(Is) :- member(I, Is), ck_case_zero_(I), !.
+ck_case_zero_(case(_, V, S)) :- ( ck_zero(V) -> true ; ck_case_zero_(S) ).
+ck_case_zero_(default(_, S)) :- ck_case_zero_(S).
 ck_has_default(Is) :- member(default(_, _), Is), !.
 ck_has_default(Is) :- member(case(_, _, S), Is), ck_has_default([S]), !.
 %% A CASE LABEL AFTER A DEFER OF THE SWITCH'S OWN BLOCK (0.262), or of a block in it (1.6.25) -- a `defer', an object's drop, a C++ local's destructor
@@ -2761,7 +2776,13 @@ ck_into_plain(Name, R, Form, W, St0, St) :-
                             ;   W == out, ck_flow_carried(P, Form) -> ck_expr(R, St0, St)   % a parameter's borrow stored where the function's flow carries it to the caller (1.6.127, ck_flow_carried/2)
                             ;   ck_fail(borrow_stored, P, Form) )
     ;   Kind == null -> ck_expr(R, St0, St1), ck_unhold_at(W, St1, St)
-    ;   ( ck_static_value(R) -> true ; ck_loaded_value(R) -> true ; ck_plain_value(St0, R, anchor) -> true ; ck_fail(untied, Name, Form) ), ck_expr(R, St0, St1), ck_unhold_at(W, St1, St) ).   % what a plain slot held goes into a plain slot (0.290, ck_loaded_value/1), and an anchored pointer's value (0.299, ck_plain_value/3)
+    ;   ( ck_static_value(R) -> true ; ck_loaded_value(R) -> true ; ck_plain_value(St0, R, anchor) -> true ; ck_static_record(R) -> true ; ck_fail(untied, Name, Form) ), ck_expr(R, St0, St1), ck_unhold_at(W, St1, St) ).   % what a plain slot held goes into a plain slot (0.290, ck_loaded_value/1), and an anchored pointer's value (0.299, ck_plain_value/3)
+%% A RECORD'S VALUE WHOSE POINTERS ARE STATIC STORAGE'S HAS NO OWNER TO ASK FOR (1.6.129; found at 1.6.69): `new O{11, &g, 12}' over
+%% `struct O { R a; int z; }' and `struct R { int k; int *p; }' -- the desugaring's `*$new = (O){11, &g, 12}' -- and C's
+%% `*r = (struct R){1, &g}' were `no owner behind', the literal a fresh value that no rule named; each item is a null,
+%% a value of static storage, a value that carries no pointer, or a braced list of such -- the items' rule of a local
+%% record that its function fills with static values (ck_static_items/1, 1.6.35)
+ck_static_record(compound_lit(T, init(Items))) :- \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_static_items(Items).
 ck_il_slot(Name) :- atom(Name), atom_concat('$il', _, Name).
 %% A SLOT OF A LOCAL'S OWN STORAGE HOLDS THE BORROW THAT IT IS GIVEN (1.6.127): a pointer member of a local record, an element of
 %% a local array of pointers. 0.217 held a local's address there (ck_anchor_stored/5); every other borrow was refused --
@@ -3689,6 +3710,8 @@ ck_fail_dangling(K, P) :- ( nb_current('$ck_replaced', Rs), memberchk(P, Rs) -> 
 %% malloc(4)' over a `const buf *b', which clang refuses. IN C++ TOO (0.272; [dcl.type.cv]/4, [class.this]/1): a const
 %% member function's `this' points to a const object -- clang's words there, `cannot assign to non-static data member
 %% within const member function 'bad'' -- and a reference to const is spelled as one, 'const Buf &'
+ck_const_owner_slot(L) :- ccl_lang(cpp), ck_path_root(L, R), R == this, catch(cpp_this_path(L, [], Path), _, fail),   % C++: A `mutable' OWN MEMBER IS WRITTEN IN A CONST MEMBER FUNCTION ([dcl.stc]/9; 1.6.129): the reader's mark, as a plain member's (cpp_member_kept/3, 1.6.51) -- it was refused, `cannot assign to non-static data member within const member function'
+    catch(ccl_type_of(id(this), ptr(_, base(_, [TS]))), _, fail), ( TS = typedef(C) ; TS = struct(C, _) ), atom(C), catch(cpp_member_kept(C, Path, K), _, fail), K == mutable, !.
 ck_const_owner_slot(L) :- ck_const_place(L), ck_path_root(L, N), atom(N), catch(ccl_type_of(id(N), T), _, fail), !,
     nb_getval('$ck_fn', F), nb_getval('$ck_line', Ln),
     (   N == this, ccl_lang(cpp), catch(cpp_dbg_fn(F, member(_, M)), _, fail) -> What = const_method(M)
@@ -3804,8 +3827,16 @@ ck_by_address(A, Callee, I, addr(A)) :- ccl_lang(cpp), ck_lvalue_form(A), ck_cal
 ck_by_address(A, _, _, A).
 ck_may_replace(Callee, I) :-
     (   ck_callee_params(Callee, Ps)
-    ->  ccl_nth(I, Ps, param(_, _)), \+ ck_param_const_pointee(Callee, I), \+ ck_dying_param(Callee, I), \+ ck_fresh_param(Callee, I)
+    ->  ccl_nth(I, Ps, param(_, _)), ( \+ ck_param_const_pointee(Callee, I) -> true ; ck_param_mutable_own(Callee, I) ), \+ ck_dying_param(Callee, I), \+ ck_fresh_param(Callee, I)
     ;   true ).
+%% C++: A CONST POINTEE WHOSE CLASS HAS A `mutable' MEMBER THAT HOLDS AN OWNER MAY HAVE IT REPLACED (1.6.129; [dcl.stc]/9): a const
+%% member function writes a mutable own member (ck_const_owner_slot/1), so its call ends the caller's borrows of the
+%% object's own fields, as a call through a pointee that is not const does -- `int *p = b.cache; b.refill(); *p' over
+%% `void refill() const' would read the block that refill freed
+ck_param_mutable_own(Callee, I) :- ccl_lang(cpp), ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)),
+    ( ( PT = ref(_, T) ; PT = rref(_, T) ) -> true ; catch(ccl_resolve_type(PT, ptr(_, T)), _, fail) ),
+    catch(cpp_class_of_type(T, C), _, fail), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(mutable(F), Ms), memberchk(member(MT, F, _), Ms),
+    ( ck_own_type(MT) -> true ; catch(ck_var_fields('$m', MT, Fs), _, fail), Fs \== [] ), !.
 ck_arg_ties(Args, Callee, St) :- ( ck_callee_params(Callee, Ps) -> ck_arg_ties_(Ps, 1, Ps, Args, Callee, St) ; true ).
 ck_arg_ties_([], _, _, _, _, _).
 ck_arg_ties_([param(PT, _)|Rest], I, Ps, Args, Callee, St) :-
