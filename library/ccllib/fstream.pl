@@ -17,5 +17,6 @@ fn_fstream(Name, [T], Items) :- ccl_instance_name(fstream, [T], N), D = expr(cal
     (   ccllib_stream_common_fn(Name, D, Text)
     ;   ccllib_stream_out_fn(Name, D, Text)
     ;   ccllib_stream_in_fn(Name, D, Text)
-    ;   ccllib_stream_file_fn(Name, Text) ),
+    ;   ccllib_stream_file_fn(Name, Text)
+    ;   ccllib_stream_inst_fn(_, Name, Text) ),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'D' = D], Items).

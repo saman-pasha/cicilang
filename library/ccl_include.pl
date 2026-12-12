@@ -412,16 +412,76 @@ ccl_inc_kind(_, local).
 %% that line on; the block stays in the AST as cocolog(Line, Text), which
 %% the check and the lowering pass over (the expansion already happened)
 ccl_cocolog_block(L, Text) :-
+    nb_setval('$ccl_inc_line', L),
     tmp_file(cocolog, P0), atomic_list_concat([P0, '-', L, '.pl'], P),
     atom_codes(Text, Cs), write_file_from_codes(P, Cs),
     ccl_load_macros(P, _).
-ccl_load_macros(Path, Preds) :- ccl_macro_loaded(Path, Preds), !, ccl_register_macros(Preds).
+ccl_load_macros(Path, Preds) :- ccl_macro_loaded(Path, Preds), !,
+    ccl_macro_taken(Path, Preds, Taken), ( Taken == [] -> true ; consult(Path), ccl_macro_own(Path, Preds) ),   % its predicates that another file took since: the file read again (1.6.130)
+    ccl_register_macros(Preds).
 ccl_load_macros(Path, Preds) :-
     read_file_to_codes(Path, Codes),
     ccl_pl_clauses(Codes, Texts), ccl_pl_heads(Texts, Preds),
+    ccl_macro_clash(Path, Preds),
+    ccl_macro_taken(Path, Preds, _),
     ensure_loaded(Path),
+    ccl_macro_own(Path, Preds),
     ccl_macro_note(Path, Preds),
     ccl_register_macros(Preds).
+%% TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE PROCESS (1.6.130; found at 0.263 and at 1.1.2): a macro file's
+%% clauses are the process's, loaded once, so where two files define `type_vector/3' -- ccllib's <vector.pl> and a
+%% program's own `tvector.pl' -- the second one's clauses joined the first one's, the first answered every call, and a
+%% unit over the second file was refused in the first file's words, or built in the other order: `cicilang a.c b.c'
+%% built and `cicilang b.c a.c' did not. EACH PREDICATE OF A MACRO FILE HAS ONE OWNER, the file whose clauses the
+%% process holds now ('$ccl_macro_owner', Name/Arity-Path, the process's): before a file is loaded, each predicate
+%% that it defines and that another macro file owns is abolished (cocolog's abolish/1), so the load leaves this file's
+%% clauses alone; and a file that was loaded before, whose predicate another file took since, is read again (consult/1,
+%% which puts its clauses in the place of its old ones). So each unit meets the clauses of the macro files that it
+%% includes, in any order of the units. TWO MACRO FILES OF ONE UNIT that define one predicate are refused by name at
+%% the second one's #include: the unit's registry ('$ccl_macros') holds the predicate already. A file is named by its absolute path. A DCG head is not
+%% followed -- its arity is its body's --, nor a predicate of a file that a macro file loads by a directive
+ccl_macro_taken(Path0, Preds, Taken) :-
+    ccl_macro_path(Path0, Path), ( nb_current('$ccl_macro_owner', O) -> true ; O = [] ),
+    findall(K-Q, ( member(macro(_, N, A), Preds), integer(A), K = N/A, memberchk(K-Q, O), Q \== Path ), Taken0), sort(Taken0, Taken),
+    (   member(N/A-Q, Taken), ccl_global('$ccl_macros', Ms, []), memberchk(macro(_, N, A), Ms)
+    ->  file_base_name(Path, B), file_base_name(Q, QB),
+        atomic_list_concat(['the macro files ', QB, ' and ', B, ' of one unit define ', N, '/', A, ': a predicate is one file''s'], M),
+        ccl_global('$ccl_file', From, none), ( nb_current('$ccl_inc_line', L), integer(L) -> true ; L = 0 ),
+        throw(error(macro_error(M, here(From, L)), _))
+    ;   forall(member(K-_, Taken), abolish(K)) ).
+ccl_macro_own(Path0, Preds) :-
+    ccl_macro_path(Path0, Path), ( nb_current('$ccl_macro_owner', O0) -> true ; O0 = [] ),
+    findall(N/A, ( member(macro(_, N, A), Preds), integer(A) ), Ks0), sort(Ks0, Ks),
+    findall(K-Q, ( member(K-Q, O0), \+ memberchk(K, Ks) ), O1), findall(K-Path, member(K, Ks), O2),
+    append(O2, O1, O), nb_setval('$ccl_macro_owner', O).
+%% a file is one owner under every spelling of its path: `run/topers.pl' from test/c and `../../c/run/topers.pl' from
+%% test/cpp/run are one file, which cocolog loads once -- the first text of the rule took them for two, abolished the
+%% predicate and found the file loaded already
+ccl_macro_path(Path, Abs) :- ( catch(absolute_file_name(Path, A), _, fail) -> Abs = A ; Abs = Path ).
+%% A MACRO FILE'S CLAUSE FOR A PREDICATE THAT EXISTS ALREADY IS REFUSED AT THE LOAD (1.6.130; found at 0.273): a head that
+%% names a builtin of cocolog's was never called, and one that names a predicate of cocolog's library or of the
+%% compiler's joined it, with one answer more for every caller -- no message either way. Before the file is loaded each
+%% predicate that it defines is asked (predicate_property/2): a builtin, a predicate of cocolog's library (defined, and
+%% of no file: its property is the module it is imported from), or one of a file of the compiler's library (the
+%% directory of this file) stops
+%% the load at the #include's line ('$ccl_inc_line', which the reader's include item sets), by name, with the cure --
+%% `ccl_macro_<name>' is the macro <name>. A predicate that
+%% another macro file defines is that file's until this one is loaded (ccl_macro_taken/3, below). A DCG head is not
+%% asked: its arity is its body's
+ccl_macro_clash(Path, Preds) :-
+    (   member(macro(_, N, A), Preds), integer(A), functor(H, N, A), ccl_macro_exists(H, What)
+    ->  file_base_name(Path, B),
+        ( atom_concat(ccl_macro_, _, N) -> Cure = 'it takes another name' ; atomic_list_concat(['it takes another name, and a macro of that name is written ccl_macro_', N], Cure) ),
+        atomic_list_concat(['the macro file ', B, ' defines ', N, '/', A, ', ', What, ': ', Cure], M),
+        ccl_global('$ccl_file', From, none), ( nb_current('$ccl_inc_line', L), integer(L) -> true ; L = 0 ),
+        throw(error(macro_error(M, here(From, L)), _))
+    ;   true ).
+ccl_macro_exists(H, 'a builtin of cocolog''s, which no clause replaces') :- catch(predicate_property(H, built_in), _, fail), !.
+ccl_macro_exists(H, What) :- catch(predicate_property(H, defined), _, fail),
+    (   catch(predicate_property(H, file(F)), _, fail)
+    ->  ccl_macro_lib_dir(D), file_directory_name(F, D), What = 'a predicate of the compiler''s library, which its clauses would join'
+    ;   What = 'a predicate of cocolog''s library, which its clauses would join' ), !.
+ccl_macro_lib_dir(D) :- predicate_property(ccl_load_macros(_, _), file(Me)), file_directory_name(Me, D).
 
 %% the heads a Prolog file defines -- current_predicate/1 names no file (and,
 %% before cocolog 1.10.28, listed no consulted clause), so the text is split

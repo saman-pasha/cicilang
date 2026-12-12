@@ -1409,6 +1409,13 @@ printf '#include <stdio.h>\n#include "%s/absh.h"\nint main(void) { printf("%%d\\
 check "an #include of an absolute path finds the file, as clang does (0.260)" "$("$CICILI" absinc.c -o absinc 2>&1 && ./absinc)" "42"   # the path was joined to the includer's directory: the header was never read, and the build failed later at undeclared(twice_h)
 check "two units that both make vector<int> link: its functions linkonce_odr, one kept (0.261)" "$("$CICILI" "$R/link/inst_a.c" "$R/link/inst_b.c" -o inst 2>&1 && ./inst)" "5 7 6"   # each unit defines vector_int_push, _at and _len; plain definitions would be duplicate symbols at the link
 check "two units over <vector.pl> link, each with the functions of vector<int> that it calls, one kept of what both made (0.274)" "$("$CICILI" "$R/link/vec_a.c" "$R/link/vec_b.c" -o vecab 2>&1 && ./vecab)" "6 9 7 6"
+# TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE BUILD (1.6.130): ccllib's <vector.pl> and the fixtures' tvector.pl both define
+# type_vector/3. One command is one process, and the second file's clauses joined the first one's: the order of the files
+# decided which unit was refused. Each unit meets its own file's clauses now, in every order of three units
+for mf_o in "mfiles_a.c mfiles_b.c mfiles_c.c" "mfiles_b.c mfiles_a.c mfiles_c.c" "mfiles_c.c mfiles_b.c mfiles_a.c" "mfiles_b.c mfiles_c.c mfiles_a.c"; do
+  mf_f=""; for mf_n in $mf_o; do mf_f="$mf_f $R/link/$mf_n"; done
+  check "units over two macro files that define one predicate are built by one command in the order $mf_o, each over its own file's clauses (1.6.130)" "$("$CICILI" $mf_f -o mfiles 2>&1 && ./mfiles)" "7 32 45"
+done
 check "two units over <memory.pl> share the program's pool: a handle one made, cloned in the other (1.6.5)" "$("$CICILI" "$R/link/sp_a.c" "$R/link/sp_b.c" -o spab 2>&1 && ./spab)" "a 5 1
 b 17
 count 2 1"   # the review's r15: through 1.6.4 each unit had its own pool, the linker kept one unit's `unique', and the other's call aborted

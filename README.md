@@ -820,9 +820,23 @@ moves a handle, and `clone` copies it.
 `negate`, `logical_*`, `bit_*`, `identity` and `hash(x)`. A name works where
 C++ passes a type: `set<int, less>` orders by `<`, and `sort_by(v, a, b,
 greater(a, b))` hands its comparison the expression. `hash` is one FNV-1a
-step of an integer, an enum or a pointer. A name that the program declares
+step of an integer, an enum, a pointer or a floating number's bits, and the
+own hash of a string, a view, a bitset, an optional, a variant, a unique_ptr
+and a shared_ptr (1.6.130). A name that the program declares
 itself -- a function, an object, a parameter -- stays the program's (1.6.2).
 `test/ccllib/functional.c` is the example.
+
+The streams take ccllib's own values (1.6.130): `cout << s` over a string, a
+view, a bitset, a unique_ptr and a shared_ptr; `in >> s` reads a word into a
+string, and `getline(in, s)` and `getline(in, s, ';')` a line, so `while
+(getline(in, s))` ends where the text does. A unique_ptr, a shared_ptr, an
+optional and a stream have a truth value: `if (p)`, `!p`, `p && q`, `p ? a : b`,
+and a pointer's handle is compared with `NULL` and `nullptr`. In a member
+function of a C++ class, a data member that is an instance's object takes the
+instance's calls and operators: `len(items)`, `items[i]`, `if (p)`.
+`to_string(b)` gives a bitset's text, `variant_size(v)` a variant's count, and
+`equal_range(m, k)` the two places of a key in a set or a map.
+`test/ccllib/textstreams.c` and `values.c` are the examples.
 
 `#include <any.pl>` gives `std::any` (1.1.5) as `any<> a = 5;`,
 `any_cast<int>(a)`, `has_value(a)`, `reset(a)`, `swap(a, b)` and `clone(a)`.

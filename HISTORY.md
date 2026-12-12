@@ -446,6 +446,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.127 | the Not done list, II: a local record holds the borrows that it is given -- a pointer member, an array's element and a compound literal's slot hold a parameter's, an owner's and new memory's; a copy of a local record; a parameter's borrow stored through another parameter, through an out-parameter or in a global is a flow, in C too; new memory handed to a plain parameter; a pointer that a local record keeps; the driver gate's three failures over 1.6.126 | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN (compile 628 over the committed tree), the others running; 45 broken copies of this step's and of 1.6.126's rules, all caught; two run fixtures and thirty-four refusals (reader 267, lowering 289) |
 | 1.6.128 | the Not done list, III: memory and places through an out-parameter -- strtol's end and strtok_r's save are flows, the library's and the program's own allocating functions leave new memory in the caller's pointer, and the result's test says where it holds nothing; a plain struct handed by its address after a move or a free of its field; the own fields of a global array of records; a call into another unit ends the borrows of an own array of external linkage; a switch that no path leaves, a conditional's arm that does not return, and the closing brace's line; `pv[0]` and a pointer to a local pointer | committed before its chain: the flow gate GREEN before the last edits, the compile gate GREEN (670) over the committed tree; 1.6.127's chain GREEN to its libcxx gate, its cpp gate 2 failed of 2146, both mended here, its ccllib gate running; 60 broken copies, all caught, and one test that no copy caught taken out; seven run fixtures, forty-one refusals (reader 267, lowering 290) |
 | 1.6.129 | the Not done list, IV: a `mutable` own member written in a const member function, whose call ends the caller's borrows; a member function's result tied to its object, `tie this`; a record of static pointers stored into new memory; a switch over a setjmp's value; a type declared in an anonymous union refused; GCC's `noreturn` on a pointer to a function; six sentences of Not done that were done already taken out | committed while its chain runs: the chain's toolchain, flow (61, 0 findings), reader (174) and compile (675) gates GREEN over a snapshot before the noreturn pointer, the compile gate GREEN (676) over the committed tree; 1.6.127's ccllib gate GREEN (625); 19 broken copies, all caught; seven run fixtures, ten refusals (reader 268, lowering 291) |
+| 1.6.130 | the Not done list, V: ccllib's values -- the hash of a string, a view, a bitset, an optional, a variant, the pointers and a floating number; the streams over a string, a view, a bitset and the pointers, `>>` into a string and `getline`; the truth value of an instance, `if (p)`, its `!` and its steps, and `p == nullptr`; a data member's calls in a member function; `to_string` of a bitset, `variant_size`, `equal_range`; a macro file's clause for a predicate that exists refused at the load, and two macro files of one predicate each its unit's; a step over a plain struct in C++ in clang++'s words | 1.6.129's chain GREEN in every gate (driver 603, cross 360, library read 24, C++ 2163, ccllib 631) and its tree's flow gate GREEN; this step's reader (179), compile (678), ccllib (655) and flow (61, 0 findings) gates GREEN over a snapshot, the flow gate after one lint finding in a fixture; a net of 34 C++ fixtures, all the same; 74 broken copies, all caught; the driver, C++, cross and library gates over this step are the next chain's (reader 269, lowering 292) |
 
 ## M5 — the C++ mode
 
@@ -34412,3 +34413,111 @@ gates and chains, and nothing is claimed of them: the next commit carries their 
 THE TREE AS IT IS COMMITTED, with item 6 and its fixture: the compile gate GREEN, 676 ok and 0 failed (60 s); the flow
 gate over it runs where this commit is made, and the next commit carries its line. No CI job ran (the owner's rule of
 0.271).
+
+## 1.6.130 — the Not done list, V: ccllib's values -- the hash, the streams, the truth value; a member's calls in a member function; a macro file's predicates: one that exists, and one of two files
+
+**1.6.130: the fifth step over the record of Not done, in ccllib: what the modules' own records said would come, the
+reader's rules that they stand on, and the load of a macro file. Each program of `test/ccllib` has its twin over
+`std::`, which clang++ 23 builds over libc++ 23.**
+
+1. THE TRUTH VALUE OF AN INSTANCE (the reader's `ccl_iop_truth/2`, `ccl_truth_expr//1`; reader 269). Where a condition
+   stands -- an `if`'s, C++17's `if (init; cond)`, a `while`'s, a `do`'s and a `for`'s, the first operand of `?:`, each
+   operand of `&&` and `||`, the operand of `!` -- an object of an instance is the call of its type macro's
+   `<name>_bool`. C takes no struct in these places, and C++ asks `explicit operator bool` in them alone, so nothing
+   else asks the function. `!a` is the type macro's `<name>_not` where it defines one, else the negation
+   (`ccl_iop_not/2`). An instance with neither is refused as a struct is.
+2. A STEP OVER AN INSTANCE IS A CALL (`ccl_iop_step/5`): `++a`, `--a`, `a++` and `a--` are `<name>_inc`, `_dec`,
+   `_post_inc` and `_post_dec` over the object's address; in C a type macro that defines none is refused by the
+   function's name, and in C++ the operator is then C++'s own. This closes what 0.266 left of the operators: `*it` alone
+   stays a pointer's type macro's.
+3. `p == nullptr` ASKS `<name>_eq_nullptr_t`: the type of `nullptr` had no word (`ccl_basic_word/2`), so the reader
+   asked the plain `_eq`, which takes an object. C17 has no `nullptr`: there `p == NULL` asks `<name>_eq_ptr_void`, and
+   a module defines both.
+4. A CLASS'S DATA MEMBER IS TYPED IN A MEMBER FUNCTION'S BODY (`ccl_iop_type_of/2`): the reader's tests of an instance
+   open the frame that 1.6.73 made for the format macros, so `len(items)`, `push_back(this->items, x)`, `items[i]`, `if
+   (p)` and `*p` over a member that is an instance's object are the instance's calls there. The record of 0.297 goes out
+   but for one case, which stays: the member of ANOTHER object of the class, `o.items`, in the class's own body, where
+   the class is not complete.
+5. A STEP OVER A PLAIN STRUCT IN C++ IS REFUSED IN CLANG++'S WORDS, found while the refusals of item 2 were written:
+   `++s` was `not lowered yet: no_operator(++)`, and `s--` reached LLVM's parser, `sub nsw %struct.s`. The desugaring
+   words the prefix one (`cpp_builtin_op_words/4`) and the lowering the postfix one, in C++ as in C (`ir_step/7`;
+   lowering 292).
+6. THE HASH. `hash(x)` over an instance's object is the call of its `<name>_hash` (`ccl_macro_hash/2`): a string's and a
+   view's FNV-1a over their characters, a view as the string of its characters; a bitset's over its words; an optional's
+   its value's; a variant's its alternative's mixed with the index; a unique_ptr's and a shared_ptr's their pointer's. A
+   floating number hashes by the bits of its double, both zeros alike. The hash of a scalar is one text
+   (`ccllib_hash_text/3`). `test/ccllib/safe/hash_float.c`, which held the refusal of a double, goes out with the
+   refusal.
+7. THE STREAMS OVER CCLLIB'S OWN VALUES (`ccllib_stream_inst_fn/3`, `ccllib_instance/3`): `out << s` over a string, a
+   view, a bitset, a unique_ptr and a shared_ptr; `in >> s` into a string; `getline(in, s)` and `getline(in, s, d)`. One
+   text serves the three kinds of stream that write and the three that read, over two inner functions of each kind,
+   `__getc` and `__ungetc`. THE FIRST TEXT EMPTIED THE STRING BEFORE IT KNEW THAT A READ WOULD COME: the twin showed
+   that C++ leaves the string as it was where the sentry fails -- `while (in >> w)` ends with the last word in w, a
+   getline after the end with the last line. The text follows the sentry now.
+8. WHAT THE MODULES LACKED BESIDE THEM: the truth value of a unique_ptr, a shared_ptr, an optional and a stream
+   (`_bool`), and the pointers' relations with a null pointer; `to_string(b)` of a bitset, which names the string's
+   instance and tells a unit with no `<string.pl>` so; `variant_size(v)` and `variant_npos`; `equal_range(m, k)` over a
+   set, a multiset, a map and a multimap, a struct of two places; `compare(s, pos, n, v)` of a part of a string with a
+   view and of a part of a view with a string.
+9. A MACRO FILE'S CLAUSE FOR A PREDICATE THAT EXISTS ALREADY IS REFUSED AT THE LOAD (`ccl_macro_clash/2`; the record of
+   0.273). cocolog's `predicate_property/2` tells a builtin, a predicate of its library -- defined, and of no file --
+   and a predicate of a file of the compiler's library; each stops the load at the `#include`'s line with the cure,
+   `ccl_macro_<name>`. The first text refused nothing that it should not: the reader gate and the compile gate, which
+   load every macro file of `test/c`, are GREEN over it.
+10. TWO MACRO FILES THAT DEFINE ONE PREDICATE ARE EACH THEIR UNIT'S (`ccl_macro_taken/3`, `ccl_macro_own/2`; the records
+    of 0.263 and of 1.1.2). A probe showed what cocolog gives: two files that define one predicate join their clauses,
+    `abolish/1` takes a consulted predicate away, and `consult/1` puts a file's clauses in the place of its old ones. So
+    each predicate of a macro file has one owner, the file whose clauses the process holds now: a load abolishes what
+    another macro file owns, and a file whose predicate was taken is read again at its next include. `cicilang a.c b.c`
+    over `<vector.pl>` and `tvector.pl` builds in both orders, where the first refused `b.c`. THE FIRST TEXT NAMED A
+    FILE BY THE PATH THAT ITS INCLUDE GAVE, and the reader gate and the compile gate were RED over it: `run/topers.pl`
+    and `../../c/run/topers.pl` are one file, which cocolog loads once, and the rule abolished its predicate and found
+    the file loaded already. A file is named by its absolute path now. Two macro files of ONE unit that define one
+    predicate are refused by name.
+11. THREE SENTENCES OF THE DOCS WERE WRONG AND ARE MENDED: `2 * a` over an instance on the right has been the type
+    macro's `_rmul_<word>` since 0.291, where Not done said that it was refused; and the topic of ccllib said that
+    `std::hash` of a pair and of a tuple would come, where C++ has none.
+12. FOUND AND LEFT, IN NOT DONE: the member of another object of the class in the class's own body (item 4); `in >> b`
+    into a bitset; a hash table's `equal_range`, which its form does not give -- the entries of one key are not next to
+    one another in its walk.
+
+THE BROKEN COPIES. Seventy-four copies of the library, each with one rule of the step broken: twenty of the reader, the
+inference and the lowering, forty-four of the modules, ten of the macro files' load. The tool has a new kind of fixture,
+a program built by the broken tree and run against its `.expect`. Three copies were caught by nothing at first. The
+condition of a `do` that names the object alone had no case -- `while (!z)` is the `!`'s rule --, and `operators3.c`
+took one. The refusal of a step was judged over a copy of its fixture in another directory, where its `#include
+"run/topers3.pl"` found no file, in the broken tree and in the whole one alike: the tool reads a file with an include of
+its own directory in its place now. And a test of the stream's state at the head of `>>` changed nothing that a program
+sees -- the read fails at the end by itself --, so the test went out and the copy with it. All seventy-four are caught.
+
+THE FIXTURES. `test/ccllib/textstreams.c` and `values.c`, each with its twin over `std::` and its three runs, the C
+build clean under valgrind; `test/c/run/operators3.c` over `topers3.pl`, built as C and as C++, with reader checks
+`k174` to `k176`; `test/cpp/run/ccllibmembers.cpp`, clean under valgrind; `test/c/run/ccvector.c`, over `<vector.pl>`,
+which sorts before the four run fixtures over `tvector.pl`; `test/c/link/mfiles_a.c`, `mfiles_b.c` and `mfiles_c.c`,
+which the driver gate builds by one command in four orders. Refusals: `test/c/op_step.c` and `op_post_step.c`;
+`test/c/mclash_builtin.c`, `mclash_library.c` and `mclash_compiler.c` with their macro files, reader check `k177`;
+`test/c/mfiles_two.c` and `mfiles_after.c`, reader check `k178`; `test/cpp/step_pre_struct.cpp` and
+`step_post_struct.cpp`; eight new programs of `test/ccllib/safe` and `bitset_to_string_no_string.c`, which was
+`bitset_no_to_string.c`.
+
+THE VERSIONS. The module 1.6.130. The reader 269. The lowering 292. cocolog 3.82.1 (b323c42).
+
+THE GATES. 1.6.129 OWED ITS CHAIN'S END, and it is here: the chain over the snapshot made before the noreturn pointer is
+GREEN in every gate -- the toolchain gate, 17 ok (1 s); the flow gate, 61 ok, 0 findings (638 s); the reader gate, 174
+ok (5 s); the compile gate, 675 ok and 0 failed (61 s); the driver gate, 603 ok and 0 failed (1169 s); the objects gate,
+29 ok (5 s); the proof GREEN; the cross gate, 360 ok and 0 failed (388 s); the library read, 24 ok (255 s); the C++
+gate, 2163 ok and 0 failed (2543 s); the ccllib gate, 36 programs in three runs, 192 refused, 21 alone, 631 ok and 0
+failed (1735 s). The flow gate over 1.6.129's tree as it was committed is GREEN, 0 findings (729 s). THIS STEP'S GATES,
+over a snapshot of its tree, on the owner's word to run fewer gates and chains: the reader gate GREEN, 179 ok (5 s); the
+compile gate GREEN, 678 ok and 0 failed (59 s); the ccllib gate GREEN, 38 programs in three runs, 199 refused, 21 alone,
+655 ok and 0 failed (1863 s). THE FLOW GATE WAS RED AT ITS FIRST RUN, by cocolint: `test/c/mclash_library.pl` defines
+`append/3`, a predicate of cocolog's library, which is the fault that the fixture holds; the file carries cocolint's
+acknowledgement at the clause now (`% cocolint: N1 -- ...`), and the gate over the tree with it is GREEN, 61 ok, 0
+findings, cocolint over 110 Prolog files with no finding and two acknowledged (659 s). A NET OF 34 C++ FIXTURES that the
+reader's rules of a condition, of `!` and of a step can reach -- the classes with `explicit operator bool`, `operator!`
+and `operator++`, the library's optional, variant, vector, string, pointers and streams, the fixtures over the type
+macros -- built over the tree and ran: 34 the same, 0 differ. The driver gate, whose new checks build `mfiles_a.c`,
+`mfiles_b.c` and `mfiles_c.c` in four orders, the C++ gate with the two new refusals and the three C fixtures built as
+C++, the cross gate and the library read did not run over this step's tree: the four orders were built and run by hand,
+clean under valgrind, and nothing is claimed of those gates; the chain over this commit runs them, and the next commit
+carries its numbers and mends what it finds. No CI job ran (the owner's rule of 0.271).

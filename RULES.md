@@ -4107,16 +4107,47 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `'$splice'/1`, spliced in blocks and at file scope (`ccl_splice/3`). A file-scope `name(args);` is its own
   `ccl_external` clause. `name(R) --> ...` is `dcg(name)`, called as `phrase(name(R), Args)`. Reader `k19` to `k24`.
   (M1b)
-- The registry `'$ccl_macros'` holds `macro(CName, Pred, Arity | dcg)`; `ccl_macro_X` defines `X`
-  (`ccl_macro_cname/2`). `ccl_load_macros/2` loads by `ensure_loaded/1` and records `'$ccl_macro_files'`;
-  `ccl_pl_clauses/2` finds the heads by splitting the text and `term_to_atom/2` per clause, since `current_predicate/1`
-  does not list consulted clauses. `ccl_with_file/2` saves and restores the registry. (M1b)
-- A MACRO NAMED AS A PREDICATE OF COCOLOG'S IS WRITTEN `ccl_macro_NAME` (found at 0.273, the first proof's `sort`): a
-  macro file's clauses are the process's, and cocolog has one namespace. A clause `sort(V, R) :- ...` or `length(V, R)`
-  gives a builtin nothing: the builtin answers the call, `in the expansion of macro 'sort': expected a list, got
-  id(v)`. A clause `append(V, W, R)`, `reverse(V, R)` or `last(V, R)` is one more clause of cocolog's own predicate: it
-  answers the macro's call, and after it `append([1], [2], X)` has three answers, in the compiler's own calls too. No
-  load refuses such a head yet (Not done). (0.273)
+- The registry `'$ccl_macros'` holds `macro(CName, Pred, Arity | dcg)`; `ccl_macro_X` defines `X` (`ccl_macro_cname/2`).
+  `ccl_load_macros/2` loads by `ensure_loaded/1` and records `'$ccl_macro_files'` -- and each predicate's owner since
+  1.6.130 --; `ccl_pl_clauses/2` finds the heads by splitting the text and `term_to_atom/2` per clause, since
+  `current_predicate/1` does not list consulted clauses. `ccl_with_file/2` saves and restores the registry. (M1b)
+- A MACRO NAMED AS A PREDICATE OF COCOLOG'S IS WRITTEN `ccl_macro_NAME`, AND A CLAUSE FOR A PREDICATE THAT EXISTS IS
+  REFUSED AT THE LOAD (found at 0.273, the first proof's `sort`; refused since 1.6.130): a macro file's clauses are the
+  process's, and cocolog has one namespace. A clause `sort(V, R) :- ...` or `length(V, R)` gave a builtin nothing -- the
+  builtin answered the call, `in the expansion of macro 'sort': expected a list, got id(v)` --, and a clause `append(V,
+  W, R)`, `reverse(V, R)` or `last(V, R)` was one more clause of cocolog's own predicate: it answered the macro's call,
+  and after it `append([1], [2], X)` had three answers, in the compiler's own calls too. BEFORE A MACRO FILE IS LOADED
+  EACH PREDICATE THAT IT DEFINES IS ASKED (`ccl_macro_clash/2`, `ccl_macro_exists/2`, over cocolog's
+  `predicate_property/2`): a builtin; a predicate of cocolog's library, which is defined and of no file (its property is
+  the module it is imported from); a predicate of a file of the compiler's library, the directory of `ccl_include.pl`.
+  Each stops the load at the `#include`'s line (`'$ccl_inc_line'`, which the reader's include item and a `#cocolog`
+  block set) by name, with the cure: `the macro file m.pl defines append/3, a predicate of cocolog's library, which its
+  clauses would join: it takes another name, and a macro of that name is written ccl_macro_append`. A predicate that
+  another macro file defines stays -- the gates read their fixtures in one process, and two of them may name one
+  predicate (Not done) --, and a DCG head is not asked, since its arity is its body's. Reader `k177` over
+  `test/c/mclash_builtin.c`, `mclash_library.c` and `mclash_compiler.c`, each with its macro file; five copies of the
+  rule broken on purpose are each caught, and no fixture's macro file is refused. (0.273, 1.6.130)
+- EACH PREDICATE OF A MACRO FILE HAS ONE OWNER, THE FILE WHOSE CLAUSES THE PROCESS HOLDS NOW (1.6.130; found at 0.263
+  and at 1.1.2, TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE PROCESS): a macro file's clauses are the process's,
+  loaded once, so where two files define `type_vector/3` -- ccllib's `<vector.pl>` and the fixtures' `tvector.pl` -- the
+  second one's clauses joined the first one's, the first file answered every call, and a unit over the second was
+  refused in the first one's words: `cicilang a.c b.c`, `a.c` over `<vector.pl>` and `b.c` over `tvector.pl`, refused
+  `b.c`, `call to undeclared function 'vector_int_push'`, and `cicilang b.c a.c` built both; the compile gate, one
+  process for its run fixtures in their names' order, could hold no fixture over `<vector.pl>` that sorts before
+  `elemborrow.c`. BEFORE A MACRO FILE IS LOADED, each predicate that it defines and that another macro file owns
+  (`'$ccl_macro_owner'`, Name/Arity-Path, the process's) is abolished (`ccl_macro_taken/3`, cocolog's `abolish/1`), so
+  the load leaves this file's clauses alone; A FILE THAT WAS LOADED BEFORE, whose predicate another file took since, is
+  read again (`consult/1`, which puts its clauses in the place of its old ones). So each unit meets the clauses of the
+  macro files that it includes, in any order of the units. A file is named by its absolute path (`ccl_macro_path/2`):
+  the first text took `run/topers.pl` from `test/c` and `../../c/run/topers.pl` from `test/cpp/run` for two files,
+  abolished the predicate and found the file loaded already, and the reader gate and the compile gate were RED over it.
+  TWO MACRO FILES OF ONE UNIT that define one predicate are refused by name at the second one's `#include` -- the unit's
+  registry holds the predicate already --: `the macro files vector.pl and tvector.pl of one unit define type_vector/3: a
+  predicate is one file's`. What is not followed: a DCG head, whose arity is its body's, and a predicate of a file that
+  a macro file loads by a directive. The driver gate builds `test/c/link/mfiles_a.c`, `mfiles_b.c` and `mfiles_c.c` by
+  one command in four orders; `test/c/run/ccvector.c`, over `<vector.pl>`, sorts before the four run fixtures over
+  `tvector.pl` in the compile gate's one process; reader `k178` over `test/c/mfiles_two.c` and `mfiles_after.c`. Five
+  copies of the rule broken on purpose are each caught. (1.6.130)
 - A macro's error carries both places, `here(File, Line, in_macro(Pred, MacroFile))` on `macro_failed/2` and
   `macro_error/3` (`ccl_macro_file/2`). Each expansion is `expansion(Line, Name, Args)` in `'$ccl_expansions'`; the
   unit ends with `'$expansions'(List)`, and the driver adds `note: expanded from macro` (`dr_remember_expansions/1`).
@@ -4563,6 +4594,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and `op_item_set.c`; `test/c/run/operators2.c` over `topers2.pl` -- a set of bits in a word; a number in a struct, its
   functions made at their first use; a word whose bits `[]` reads -- prints what clang's build of its hand expansion
   prints, as C and, by the C++ gate, as C++. Reader 183. (0.284, 0.288, 0.304)
+- **OPERATORS ON INSTANCES, PART 3: THE TRUTH VALUE, `!` AND THE STEPS** (1.6.130; what a unique_ptr, an optional and a
+  stream need, and what 0.266 left): WHERE A CONDITION STANDS, AN OBJECT OF AN INSTANCE IS ITS TYPE MACRO'S
+  `<name>_bool` (`ccl_iop_truth/2`, `ccl_truth_expr//1`): the condition of an `if` -- C++17's `if (init; cond)` too --,
+  a `while`, a `do` and a `for`, the first operand of `?:`, each operand of `&&` and `||`, and the operand of `!`. C
+  takes no struct in these places (C17 6.8.4.1/1, 6.5.3.3/1), and C++ asks a class's `explicit operator bool` in them
+  alone ([conv]/4, a contextual conversion), so no other use of the object asks the function: `int n = p` stays refused.
+  `!a` IS THE TYPE MACRO'S `<name>_not` where it defines one, else the negation of the truth value (`ccl_iop_not/2`). An
+  instance with neither is read as it is written, and refused as a struct is there: `statement requires expression of
+  scalar type ('vector_int' invalid)`, in C++ `value of type 'vector_int' is not contextually convertible to 'bool'`. A
+  STEP IS A CALL (`ccl_iop_step/5`): `++a` and `--a` are `<name>_inc(&a)` and `<name>_dec(&a)`, `a++` and `a--`
+  `<name>_post_inc(&a)` and `<name>_post_dec(&a)` -- two functions each, as C++'s `operator++()` and `operator++(int)`
+  are --; in C a type macro that defines none is refused by the function's name (`the operator ++ of plain is not
+  defined: its type macro defines no plain_inc`), and in C++ the operator is then C++'s own. `p == nullptr` ASKS
+  `<name>_eq_nullptr_t`: the type of `nullptr` has a word (`ccl_basic_word/2`), as `(void *)0`'s is `ptr_void`, so C's
+  `p == NULL` asks `<name>_eq_ptr_void`. A CLASS'S DATA MEMBER IS TYPED IN A MEMBER FUNCTION'S BODY
+  (`ccl_iop_type_of/2`, over the frame that the format macros read, 1.6.73): `len(items)`, `push_back(this->items, x)`,
+  `items[i]`, `if (p)` and `*p` over a member that is an instance's object are the instance's calls there. They were
+  read as they were written -- the reader declares neither `this` nor the class's members in the body --, and the safe
+  part refused what it was handed (`a borrowed struct's own field not whole at the return`). A local of the member's
+  name is the local. Reader `k174` to `k176` over `test/c/run/operators3.c` and its `topers3.pl`, built as C++ too, and
+  the refusals `test/c/op_step.c` and `op_post_step.c`; `test/cpp/run/ccllibmembers.cpp`;
+  `test/ccllib/safe/truth_vector.c` and `step_vector.c`. Eighteen copies of the reader's rules broken on purpose are
+  each caught. (1.6.130)
 - **AN OPERATOR WHOSE RIGHT OPERAND IS AN INSTANCE AND WHOSE LEFT ONE IS NOT** (0.291; what a string needs: `"abc" ==
   s`, `"<" + s`, `'(' + s`). A RELATION IS THE INSTANCE'S OWN, ITS OPERANDS EXCHANGED (the second clause of
   `ccl_iop_binary/4`, the table `ccl_iop_mirror/4`): `x == a` is `<name>_eq_<word>(a, x)` and `x != a` its `!`, `x < a`
@@ -9434,13 +9488,17 @@ is in `test/cpp/run/`.
   CLANG++'S WORDS (1.6.22; [expr.unary.op], [expr.arith.conv]; `cpp_builtin_op_words/4`, `cpp_deref_operand/1`): `-s`,
   `!s`, `s + 1`, `*s` and `*x` over an int are `invalid argument type 'S' to unary expression`, `invalid operands to
   binary expression ('S' and 'int')` and `indirection requires pointer operand ('S' invalid)`, as C's lowering words
-  them; they were `no_operator(...)` and `deref_of_arithmetic(...)`, and `!s` reached LLVM's parser. An assignment over
-  a class that no `operator=` takes is clang++'s `no viable overloaded '+='` (1.6.24; `cpp_assign_op/1`), where 1.6.22
-  named it as a binary operator's operands and 1.6.21 `no_operator(+=)` (`freeoprval.cpp`, which 1.6.23's net found so),
-  and a library's body keeps its own words, which its substitution failures read. A SUBSCRIPT'S ARE ITS LEFT OPERAND'S
-  (1.6.26; `cpp_subscript_words/3`): `type 'S' does not provide a subscript operator`, and over a pointer or an array
-  `no viable overloaded operator[] for type 'int *'`, where they were a binary operator's operands -- 1.6.25's net found
-  them in the ccllib gate, `set_no_index.c` as C++. The driver gate's seven bodies and four. (1.6.22, 1.6.24, 1.6.26)
+  them; they were `no_operator(...)` and `deref_of_arithmetic(...)`, and `!s` reached LLVM's parser. A STEP TOO
+  (1.6.130; [expr.pre.incr]/1, [expr.post.incr]/1): `++s` and `s--` over a plain struct are `cannot increment value of
+  type 'S'` and `cannot decrement value of type 'S'`, C's words (`cpp_builtin_op_words/4` for the prefix one, which was
+  `no_operator(++)`; the lowering's `ir_step/7` in C++ too for the postfix one, whose `sub nsw %struct.S` reached LLVM's
+  parser): `test/cpp/step_pre_struct.cpp` and `step_post_struct.cpp`. An assignment over a class that no `operator=`
+  takes is clang++'s `no viable overloaded '+='` (1.6.24; `cpp_assign_op/1`), where 1.6.22 named it as a binary
+  operator's operands and 1.6.21 `no_operator(+=)` (`freeoprval.cpp`, which 1.6.23's net found so), and a library's body
+  keeps its own words, which its substitution failures read. A SUBSCRIPT'S ARE ITS LEFT OPERAND'S (1.6.26;
+  `cpp_subscript_words/3`): `type 'S' does not provide a subscript operator`, and over a pointer or an array `no viable
+  overloaded operator[] for type 'int *'`, where they were a binary operator's operands -- 1.6.25's net found them in
+  the ccllib gate, `set_no_index.c` as C++. The driver gate's seven bodies and four. (1.6.22, 1.6.24, 1.6.26)
 - A CONDITION OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS NO BOOL (1.6.22; [conv]/4, [stmt.pre]/4,
   [expr.log.and]/1; `cpp_cond_bool/2`, `cpp_logic_bool/5`): an `if`'s, a loop's and a conditional's condition and an
   operand of `&&` and `||` are clang++'s `value of type 'S' is not contextually convertible to 'bool'`, where the
@@ -13494,11 +13552,11 @@ in the first topic (The ccllib gate).
   COUNT: a set of another count is refused, as in C++, and a number too (`b == 5`, `b &= 5`), which C++ takes through
   its constructor -- `no conversion from 'int' to 'bitset_12'`; `bitset<12> five = 5;` makes the set first. N is one at
   least (`a bitset has one bit at least`), and a type in its place is refused (`a bitset takes the count of its bits, a
-  number`). There is no `to_string` -- ccllib's string came at 0.291, and a bitset's text in one waits --, no hash and
-  no stream operator; a list literal makes none, since a literal's slots have the type of the instance's first argument;
-  there is no `<`, as in C++. Nine programs of `test/ccllib/safe/`, as C and as C++: `bitset_literal.c`,
-  `bitset_of_none.c`, `bitset_of_type.c`, `bitset_no_lt.c`, `bitset_bit_assign.c`, `bitset_bit_address.c`,
-  `bitset_no_to_string.c`, `bitset_sizes.c`, `bitset_number.c`. (0.286)
+  number`). `to_string(b)`, `hash(b)` and `out << b` came at 1.6.130 (THE HASH, THE STREAMS AND THE TRUTH VALUE, below);
+  a list literal makes none, since a literal's slots have the type of the instance's first argument; there is no `<`, as
+  in C++. Nine programs of `test/ccllib/safe/`, as C and as C++: `bitset_literal.c`, `bitset_of_none.c`,
+  `bitset_of_type.c`, `bitset_no_lt.c`, `bitset_bit_assign.c`, `bitset_bit_address.c`, `bitset_to_string_no_string.c`,
+  `bitset_sizes.c`, `bitset_number.c`. (0.286)
 - **EACH RULE OF THE MODULE HAS A BROKEN TEXT OF ITS OWN** (the rule of 0.283): nineteen copies of `bitset.pl`, each
   broken in one place, and each is reported. By `test/ccllib/alone/bitset_rules.c`, which names the rule (`NOT HELD for
   65 bits: == sees each bit`): `~`, a shift left, a set made of a number, a set of all and a flip of all that leave the
@@ -13736,11 +13794,10 @@ in the first topic (The ccllib gate).
   argument names no instance, and no `in_place`. THE PLACE THAT `emplace` GIVES BACK STAYS THE OPTIONAL'S OWN STORAGE:
   after `reset(o)` it holds the old value and is read with no fault, where C++'s value is destroyed -- a borrow of the
   object's storage, as `&a[i]` of an array is, which no call frees, and which does not leave the function that holds the
-  optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else` are C++23's (phase 3), and
-  `std::hash` of an optional comes with phase 1b's `hash`. ITS VALUE IS A VALUE WITH NO POINTER IN IT (decision 2), NO
-  ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an optional's value is a value with no pointer in it,
-  and ptr_int holds one`, `an optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301,
-  0.304)
+  optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else` are C++23's (phase 3), and `hash(o)`,
+  its value's, and `if (o)` came at 1.6.130. ITS VALUE IS A VALUE WITH NO POINTER IN IT (decision 2), NO ARRAY AND NO
+  `nullopt_t`, as C++ takes none of the last two: `an optional's value is a value with no pointer in it, and ptr_int
+  holds one`, `an optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301, 0.304)
 - `test/ccllib/optional.c` calls each function over `int`, `double`, `char` and a plain struct, and each relation over
   the pairs of an optional with no value, one with a value, a value and nullopt, on either side; its twin `optional.cpp`
   over `std::optional` prints the same lines, and the count run fills, empties, reads and compares an array of 64
@@ -13781,8 +13838,8 @@ in the first topic (The ccllib gate).
   defines no pair_int_double_of`, where C++ converts each member, and `a == b` of the two is `the operator == of
   pair_int_int takes an object of pair_int_int, which its operand is not`; there is no `make_pair`, whose arguments name
   no instance; a pair of two members of one type takes no `get<T>`, as C++'s does not, and `get<2>(p)` is
-  `pair_int_double has no function get<2>` (0.305). `std::hash` of a pair comes with phase 1b's `hash`. (0.301, 0.304,
-  0.305)
+  `pair_int_double has no function get<2>` (0.305). C++ has no `std::hash` of a pair, and ccllib has none. (0.301,
+  0.304, 0.305)
 - `test/ccllib/pair.c` over two numbers, a character and a number, a plain struct and a number, a pair of pairs and an
   optional of a pair, each relation over five pairs of pairs of numbers and over a NaN, and its twin `pair.cpp` over
   `std::pair` print the same lines; the count run sets and compares the pairs of an array of 64 a hundred million times.
@@ -13824,7 +13881,7 @@ in the first topic (The ccllib gate).
   all, are refused by the name of the function that the module does not make, where C++ fails a static assertion; the
   first argument of `get` is an lvalue, so `get<0>(value(o))` is named first; there is no `make_tuple`, `tie`,
   `forward_as_tuple`, `tuple_cat` or `apply`, whose arguments name no instance, and no `tuple_size` or `tuple_element`,
-  whose count and types are the instance's own. `std::hash` of a tuple comes with phase 1b's `hash`. (0.305)
+  whose count and types are the instance's own. C++ has no `std::hash` of a tuple, and ccllib has none. (0.305)
 - `test/ccllib/tuple.c` -- each element by `get<I>` and `get<T>` as a value and as a place, the birth, a copy, a value
   parameter, `swap`, a pointer to a tuple, each relation over four tuples of three numbers, a tuple of one element, of a
   struct, of a pair, of a tuple, an optional of a tuple and a NaN, and the pair's and the array's `get` -- and its twin
@@ -13891,10 +13948,11 @@ in the first topic (The ccllib gate).
   `int`, so `v = 'c'` makes the int alternative where C++ makes the char one, and `(char)'c'` makes the char one in
   both; there is no `in_place_index` or `in_place_type`; a variant is compared with a variant of its own type, `the
   operator == of variant_int_double takes an object of variant_int_double, which its operand is not`; `visit` takes one
-  variant and a family of functions, where C++'s takes a callable and any count of variants; there is no `variant_size`
-  or `variant_alternative`, whose count and types are the instance's own; the place that `get` or `get_if` gave stays
-  the variant's storage after a store of another alternative, where C++ ends the alternative's object. `std::hash` of a
-  variant comes with phase 1b's `hash`. (0.308)
+  variant and a family of functions, where C++'s takes a callable and any count of variants; `variant_size(v)`, a
+  function of the object, and `variant_npos` came at 1.6.130, and there is no `variant_alternative`, whose type is the
+  instance's own; the place that `get` or `get_if` gave stays the variant's storage after a store of another
+  alternative, where C++ ends the alternative's object. `hash(v)`, the alternative's own mixed with the index, came at
+  1.6.130. (0.308)
 - `test/ccllib/variant.c` -- the birth, a variant made of a value of each alternative's type, `index`,
   `holds_alternative`, `get` and `get_if` by an index and by a type, as values and as places, `emplace`, a copy, `swap`,
   `valueless_by_exception`, each relation over a NaN too, and `visit` by value, by a pointer and with a result, over
@@ -13945,9 +14003,10 @@ in the first topic (The ccllib gate).
   type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter, and the release of an object of
   another kind, wait for the owner's word (0.307's question of a `FILE` and an `SSL_SESSION`); make_unique takes a value
   of T or none, where C++ passes its arguments to a constructor; a unique_ptr is made of an own pointer, and the address
-  of a local is none, `a unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `p == nullptr` and `p
-  == 0` have no form, and `get(p)` and `get(p) == 0` are their spelling; `clone(p)` is refused by name, as C++ deletes
-  the copy; there is no `get_deleter`, and `std::hash` and `operator<<` come with phase 1b's `hash` and with 1d. (0.309)
+  of a local is none, `a unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `!p`, `p == NULL` and
+  `p == nullptr` are its `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` has no form;
+  `clone(p)` is refused by name, as C++ deletes the copy; there is no `get_deleter`; `hash(p)` and `out << p` came at
+  1.6.130. (0.309)
 - `test/ccllib/unique_ptr.c` -- the birth, make_unique of a value and of none, a unique_ptr made of an own pointer, `*p`
   and `p->m` as values and as places, `get`, `release`, `reset` of none and of an own pointer, `swap`, each relation, a
   move by an assignment, into a function and out of one, and a unique_ptr of an int, of a struct, of a pair and of an
@@ -13993,14 +14052,14 @@ in the first topic (The ccllib gate).
   replace the block or its handle (`reset`, `swap`, a move), and does not leave the function that holds the handle. The
   module's header `memory.pl.h` includes `<stdlib.h>`. (1.1.3)
 - WHAT DIFFERS FROM C++: an assignment or a call MOVES a shared_ptr, as every object of an instance's type is moved, and
-  `clone(p)` is the copy, where C++ copies; `if (p)`, `p == nullptr` and `p == 0` have no form, and `get(p) == 0` is
-  their spelling; the object is a value with no pointer in it (decision 2), no array and no void -- `a shared_ptr's
-  object is a value with no pointer in it, and ptr_char holds one`, `a shared_ptr's object is no array: shared_ptr<T[]>
-  waits`, `a shared_ptr's object is no void` --; one type, `a shared_ptr takes one type, its object's: a deleter waits`;
-  make_shared takes a value of T or none, where C++ passes its arguments to a constructor; there is no deleter, no
-  aliasing constructor, no `weak_ptr<T>` and no `enable_shared_from_this` yet, and `std::hash` and `operator<<` come with
-  phase 1b's `hash` and with 1d. `weak_ptr` waits because it shares the block's counts and needs the pool and a
-  `shared_ptr<T>` of the unit. (1.1.3)
+  `clone(p)` is the copy, where C++ copies; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its `_bool` and its
+  relations with a null pointer since 1.6.130, and `p == 0` has no form; the object is a value with no pointer in it
+  (decision 2), no array and no void -- `a shared_ptr's object is a value with no pointer in it, and ptr_char holds
+  one`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's object is no void` --; one type, `a
+  shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a value of T or none, where C++ passes
+  its arguments to a constructor; there is no deleter, no aliasing constructor, no `weak_ptr<T>` and no
+  `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits because it shares the
+  block's counts and needs the pool and a `shared_ptr<T>` of the unit. (1.1.3)
 - `test/ccllib/shared_ptr.c` -- the birth, make_shared of a value and of none, make_shared_for_overwrite, `*p` and
   `p->m` as values and as places, `get`, `use_count`, `unique`, `clone` as a second owner, `reset` of none and of a
   value, `swap`, each relation, a move by an assignment, into a function and out of one, and a shared_ptr of an int, of
@@ -14034,21 +14093,23 @@ in the first topic (The ccllib gate).
   arithmetic is C's: `divides` of two integers truncates, as `std::divides<int>` does. (1.1.4)
 - `hash(x)` is one FNV-1a step of x's bits as an `unsigned long long`: `(x ^ 2166136261) * 16777619` over FNV-1a's
   32-bit basis and prime, `hash(0)` its `(basis ^ 0) * prime`. It takes an integer, an enum or a pointer -- the cast is
-  C's, so a pointer's address and an enumerator's value hash alike -- and refuses another type by name: `a hash of the
-  type double is not there: hash takes an integer, an enum or a pointer; a floating number, a struct and a text hash by
-  a function of the program's`. It is a value's hash, not a type: a container that hashes an element of another type
-  takes its hash function's name, as `<unordered_set.pl>` does. (1.1.4)
+  C's, so a pointer's address and an enumerator's value hash alike --; A FLOATING NUMBER SINCE 1.6.130, the same step
+  over the bits of its double, zero for both zeros, which are equal ([unord.hash]/5.3); and AN INSTANCE'S OBJECT, its
+  own `<name>_hash` (the bullet below). It refuses another type by name: `a hash of the type point is not there: hash
+  takes an integer, an enum, a pointer, a floating number and an instance that has a hash; a struct hashes by a function
+  of the program's`. It is a value's hash, not a type: a container that hashes an element of another type takes its hash
+  function's name, as `<unordered_set.pl>` does. (1.1.4, 1.6.130)
 - `test/ccllib/functional.c` -- each comparison, the arithmetic, the floating forms of `plus`, `minus`, `multiplies` and
   `divides`, the logical and bit forms, `identity`, and a `set<int, less>` and a `set<int, greater>` walked in their
   names' order -- and its twin `functional.cpp` over `<functional>` and `std::set<int, std::less<int>>` print the same
-  eight lines. Two programs of `test/ccllib/safe/`: `hash_float.c` and `hash_struct.c`, each refused with the type's
-  name. `test/ccllib/alone/functional_rules.c` holds every name to its operator over a walk of chance of 4000 steps,
-  every hash to a model of FNV-1a for int, char, short, long, unsigned, an enum and a pointer, and two sets of 200 keys
-  to their names' order, at 84,391 checks. TWELVE COPIES BROKEN ON PURPOSE, a rule each, are each reported: eleven by
-  `functional.c`'s three runs and by the rules program (a `less` and a `greater` exchanged, a `not_equal_to` that is
-  `==`, a `plus` that is `-`, a `divides` and a `modulus` that are `*`, a `logical_not` that gives its argument, a
-  `bit_and` that is `|`, a `bit_not` that is `-`, an `identity` that gives zero, a `less_equal` that is `<`), and the
-  hash's prime by the rules program alone. (1.1.4)
+  eight lines. `test/ccllib/safe/hash_struct.c` is refused with the type's name (`hash_float.c` beside it until 1.6.130,
+  when a floating number got its hash). `test/ccllib/alone/functional_rules.c` holds every name to its operator over a
+  walk of chance of 4000 steps, every hash to a model of FNV-1a for int, char, short, long, unsigned, an enum and a
+  pointer, and two sets of 200 keys to their names' order, at 84,391 checks. TWELVE COPIES BROKEN ON PURPOSE, a rule
+  each, are each reported: eleven by `functional.c`'s three runs and by the rules program (a `less` and a `greater`
+  exchanged, a `not_equal_to` that is `==`, a `plus` that is `-`, a `divides` and a `modulus` that are `*`, a
+  `logical_not` that gives its argument, a `bit_and` that is `|`, a `bit_not` that is `-`, an `identity` that gives
+  zero, a `less_equal` that is `<`), and the hash's prime by the rules program alone. (1.1.4)
 
 ### any.pl and weak_ptr
 
@@ -14100,6 +14161,39 @@ in the first topic (The ccllib gate).
   and `std::thread` -- four threads each clone, count, take a weak handle, lock it, reset the lock and make a block of
   their own, 20,000 times, and the count is 1 again --, its C IR under ThreadSanitizer, and its three runs under
   valgrind. (1.6.5)
+- **THE HASH, THE STREAMS AND THE TRUTH VALUE OF THE MODULES' VALUES** (1.6.130; what the modules' own bullets said
+  would come: C++'s `std::hash` specializations, `operator<<`, `operator>>` and `std::getline`, `explicit operator bool`
+  and the relations with `nullptr`). THE HASH: `hash(x)` over an instance's object is the call of its `<name>_hash`
+  (`ccl_macro_hash/2`'s first clause, a call by name) -- a string's and a view's FNV-1a over their characters, so that a
+  view hashes as the string of its characters, as C++'s does; a bitset's over its words; an optional's its value's, and
+  zero where it has none; a variant's its alternative's mixed with the index, a monostate's the index alone; a
+  unique_ptr's and a shared_ptr's their pointer's, so `hash(p) == hash(get(p))`, as C++'s. The hash of a scalar is one
+  text (`ccllib_hash_text/3`, in `ccllib.pl`), and an optional or a variant of a struct is refused by name (`a variant's
+  hash is its alternative's, and the alternative point has none`); a vector has none, as C++'s has none (`vector_int has
+  no function hash`). The numbers are ccllib's own, as libc++'s are libc++'s. THE STREAMS (`ccllib_stream_inst_fn/3`, in
+  `iostream_impl.pl`; an instance of the unit by its name, `ccllib_instance/3`): `out << s` over a string and a view
+  writes their characters with the stream's width and fill; over a bitset its bits, the bit 0 last; over a unique_ptr
+  and a shared_ptr their pointer, as `out << get(p)`. `in >> s` reads a word into a string, the white space before it
+  passed, up to the next white space or the stream's width; `getline(in, s)` and `getline(in, s, d)` read a line, its
+  end taken away; each gives the stream, or a null pointer where it failed, so `while (getline(in, s))` ends where the
+  text does. THE STRING IS AS C++'S SENTRY LEAVES IT ([istream.sentry], [string.io]): a getline on a stream that is not
+  good fails it and leaves the string as it was; `>>` that meets the end in the white space too; else the string is
+  emptied first, and a getline that takes no character at all fails the stream with the string empty. Each kind of
+  stream that reads has two inner functions for them, `__getc` and `__ungetc`. `to_string(b)` of a bitset gives a string
+  of ccllib's, and a unit with no `<string.pl>` is told so by name. THE TRUTH VALUE (the reader's `_bool`, the
+  operators' part 3): `if (p)`, `!p` and `p && q` over a unique_ptr and a shared_ptr ask whether they hold an object,
+  over an optional whether it has a value, over a stream whether no read failed; `p == NULL`, `p == nullptr` and their
+  `!=`, with the null pointer on either side, are a unique_ptr's and a shared_ptr's `_eq_ptr_void` and `_eq_nullptr_t`.
+  AND BESIDE THEM: `variant_size(v)`, the count of v's alternatives, a function of the object where C++'s is a type's
+  trait, and `variant_npos`; `equal_range(m, k)` over a set, a multiset, a map and a multimap, the two places of
+  `lower_bound` and `upper_bound` as `first` and `second` (a hash table has none still: the entries of a key are not
+  next to one another in its walk); `compare(s, pos, n, v)` of a part of a string with a view, and of a part of a view
+  with a string. `test/ccllib/textstreams.c` and `values.c` with their twins over `std::`, each in its three runs, the C
+  build clean under valgrind; eight more programs of `test/ccllib/safe/` -- `hash_vector.c`, `hash_optional_struct.c`,
+  `hash_variant_struct.c`, `truth_vector.c`, `step_vector.c`, `stream_write_vector.c`, `stream_read_view.c`,
+  `unique_ptr_eq_number.c` --, and `bitset_to_string_no_string.c`, which was `bitset_no_to_string.c`. Forty-four copies
+  of the modules broken on purpose are each caught; one, a test of the stream's state at the head of `>>`, changed
+  nothing that a program sees -- the read fails at the end by itself --, and the test went out. (1.6.130)
 
 ## The safe part
 
@@ -21051,16 +21145,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   it, since 1.6.74, and the macro's where the reader names the argument's class otherwise -- a typedef's, an alias's, a
   call's result.
 
-- TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE PROCESS (an older behaviour, found at 1.1.2): a macro file is loaded
-  once in a process (`ccl_load_macros/2`, `ensure_loaded/1`), and its predicates are the database's, so where two files
-  define `type_vector/3` -- ccllib's `<vector.pl>` and `test/c/run/tvector.pl` -- and `<vector.pl>` is loaded first, a
-  later unit over `tvector.pl` is refused: `the type vector_int takes no literal: its instance defines no
-  vector_int_from`, or a call of `vector_int_len` that nothing declares; with `tvector.pl` first, both build. So it is
-  over 1.1.1. A build is one process for its files: `cicilang a.c b.c`, `a.c` over `<vector.pl>` and `b.c` over
-  `tvector.pl`, refuses `b.c`, `call to undeclared function 'vector_int_push'`, and `cicilang b.c a.c` builds both
-  (`p112/two`), over 1.1.1 as over 1.1.2. The compile gate builds its run fixtures in one process in their names' order:
-  `elemborrow.c`, over `tvector.pl`, sorts before `hdrinst.c`, over `<vector.pl>`, and a run fixture over `<vector.pl>`
-  that sorts before `elemborrow.c` breaks the six over `tvector.pl` (1.1.2's `declorder.c` takes `<deque.pl>` so).
 
 - GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103 AND 1.6.104 LEAVE (the C reader's topic): an alias of a member function that is
   not static, of a template's instance or of a class nested in a class goes on as written, and the lowering refuses it.
@@ -21069,8 +21153,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
   walked: a function of the program's under the name of a function that such a header defines builds with one body, and
   two of the program's own macro files' C headers that define one helper with no shared guard build with the first one's
-  -- ccllib's own are held by its gate. AN INSTANCE'S `linkonce` FUNCTION is not walked, so the two macro files of one
-  predicate that a process loaded (the bullet below) still make one function two times with no word.
+  -- ccllib's own are held by its gate. AN INSTANCE'S `linkonce` FUNCTION is not walked: two units that make one
+  instance's function from two macro files of one type macro's name -- each unit over its own file since 1.6.130 -- link
+  with one of the two bodies and no word.
 - C++: WHAT 1.6.44 FOUND BESIDE GCC'S `error` (the C reader's topic of the attribute, the overloads' topic; narrowed at
   1.6.49, whose rule refuses a prvalue for a free function's non-const lvalue reference, at 1.6.51, whose rule refuses a
   member's, a `const volatile` reference's rvalue and an lvalue of another type or of more qualifiers, at 1.6.52, whose
@@ -21633,68 +21718,62 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   literal. A program's own header that does not read whole in C++ through the preprocessor in the file's mode goes the
   old way (0.268): raw, its macros unexpanded, or flattened, a library header to the desugaring. The safety rules'
   limits in C++ are the item above.
-- OPERATORS ON INSTANCES, THEIR LIMITS (0.266; `CCLLIB.md`'s phase 0.9): `!a`, `*it`, `++it` and `it++` over an instance
-  are no calls; a compound assignment of an element that `[]` gives as a value is refused (`b[i] |= 1`), and so is its
-  address (`&b[i]`, since 0.286); the left operand decides, so `2 * a` is refused where C++ finds a free
-  `operator*(double, pt)`; the word of an operand is its type's own -- with the instance's name through a typedef, and
-  the pointer to const's after a pointer to an object that is not const (0.288) --, so an `int` operand asks `_add_int`
-  and a `long` one `_add_long`, with no conversion between them; a result tied to a struct with own fields is a borrow
-  of one of them, so a hand free of another does not end it, as none did before 0.266. In C++ (0.270) the type macro's
-  function goes first where it is defined: a program that defines its own `operator==` over an instance whose macro
-  defines `_eq` calls the macro's. WHERE A TYPE MACRO DEFINES NO `_le` AND `_ge`, `<=` AND `>=` ARE THE NEGATIONS OF `>`
-  AND `<` -- `a <= b` is `!lt(b, a)`, `a >= b` `!lt(a, b)`, and their typed forms `!_gt_W` and `!_lt_W` (0.266, 0.291)
-  --, which hold for a total order alone: over a NaN a program's own macro gets C++17's `<=` and `>=`, not C++20's.
+- OPERATORS ON INSTANCES, THEIR LIMITS (0.266; `CCLLIB.md`'s phase 0.9): `*it` over an instance is a call for a
+  pointer's type macro alone (0.309; the truth value, `!` and the steps are calls since 1.6.130); a compound assignment
+  of an element that `[]` gives as a value is refused (`b[i] |= 1`), and so is its address (`&b[i]`, since 0.286); an
+  operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is
+  `<name>_rmul_int`), a relation the mirrored one, and no other free operator is found; the word of an operand is its
+  type's own -- with the instance's name through a typedef, and the pointer to const's after a pointer to an object that
+  is not const (0.288) --, so an `int` operand asks `_add_int` and a `long` one `_add_long`, with no conversion between
+  them; a result tied to a struct with own fields is a borrow of one of them, so a hand free of another does not end it,
+  as none did before 0.266. In C++ (0.270) the type macro's function goes first where it is defined: a program that
+  defines its own `operator==` over an instance whose macro defines `_eq` calls the macro's. WHERE A TYPE MACRO DEFINES
+  NO `_le` AND `_ge`, `<=` AND `>=` ARE THE NEGATIONS OF `>` AND `<` -- `a <= b` is `!lt(b, a)`, `a >= b` `!lt(a, b)`,
+  and their typed forms `!_gt_W` and `!_lt_W` (0.266, 0.291) --, which hold for a total order alone: over a NaN a
+  program's own macro gets C++17's `<=` and `>=`, not C++20's.
 - AN INSTANCE'S BIRTH, ITS LIMITS (0.285, 0.297): an object that `malloc` gave is not given zero, where C++'s `new`
   makes each element and each member empty, and an array of an instance's objects that have a drop is refused by name,
   its elements dropped by nothing (0.262); a value of another type makes an instance in a block's declaration, a `for`'s
   and an assignment only -- an argument of a call and a `return` are not converted, where C++ converts each by a
   constructor that is not explicit --, and at file scope its `_of` is no constant; `T a(x)` and `T a{x}` are C++'s own.
-  A CALL BY NAME IN A MEMBER FUNCTION OVER A DATA MEMBER IS READ AS IT IS WRITTEN (0.297's probes): `int count() {
-  return (int)len(items); }` and `len(this->items)` in `struct H { vector<int> items; ... }` -- the reader expands a
-  call by name by its argument's type, and in a member function's body it declares neither `this` nor the class's
-  members --, so the call stays `len`, and the safe part refuses what it is handed, `a borrowed struct's own field not
-  whole at the return`; the instance's own function by its name, `vector_int_len(&items)`, is the way.
-- A BITSET, ITS LIMITS (0.286): no `to_string` (a bitset's text in ccllib's string waits), no hash and no stream
-  operator; the text that makes one takes no place, no count and no other characters than 0 and 1, which C++'s
-  constructor takes; a number is no operand of its operators (`b == 5`, `b &= 5`), which C++ takes through its
-  constructor; `set`, `reset` and `flip` give nothing back; `~b[i]` is C's `~` of the int 0 or 1, where C++'s is the
-  other bit; a list literal makes none, since a literal's slots have the type of the instance's first argument, which is
-  the count here.
+  A CALL BY NAME OVER THE MEMBER OF ANOTHER OBJECT OF THE CLASS, IN THE CLASS'S OWN BODY, IS READ AS IT IS WRITTEN
+  (0.297's probes, narrowed at 1.6.130, which types the class's own members there): `bool same(Bag &o) { return items ==
+  o.items; }` -- the class is not complete where its body is read, so `o.items` has no type yet, and the operator is
+  refused (`the operator == of vector_int takes an object of vector_int, which its operand is not`); the instance's own
+  function by its name, `vector_int_eq(&items, &o.items)`, and a function outside the class are the ways.
+- A BITSET, ITS LIMITS (0.286, narrowed at 1.6.130, which gives `to_string`, the hash and `out << b`): there is no `in
+  >> b`; the text that makes one takes no place, no count and no other characters than 0 and 1, which C++'s constructor
+  takes; a number is no operand of its operators (`b == 5`, `b &= 5`), which C++ takes through its constructor; `set`,
+  `reset` and `flip` give nothing back; `~b[i]` is C's `~` of the int 0 or 1, where C++'s is the other bit; a list
+  literal makes none, since a literal's slots have the type of the instance's first argument, which is the count here.
 - A STRING, ITS LIMITS (0.291): its element is `char` alone -- `wchar_t`, `char8_t`, `char16_t` and `char32_t` wait --;
-  a compare of a part of a string with a view waits (0.295); `a + b + c` and `stoi(to_string(42))` are refused, since a
-  string that an operator or a call makes has no name and a function of the instance takes its object's address; a text
-  is no value of a string parameter, where C++ converts it by a constructor; a struct with a string member is refused at
-  its scope's end (`owner leaked: 'r.name.data'`), where C++ destroys each member -- the owner's decision 6, a struct's
-  drop made of its members' --; a container of strings waits for decision 2; there is no stream operator (1d), no
-  `std::hash<string>` (1b), no `getline`, no `<=>` and no literal `"abc"s`; `to_string` of a floating value writes `%f`,
-  as C++ before C++26 does, where C++26's writes the shortest text that reads back.
-- A VIEW AND A SPAN, THEIR LIMITS (0.295): a view of another character type than `char`; `<=>`, `hash` and `operator<<`
-  of a view; a compare of a part of a string with a view; a span of a fixed extent, `as_bytes`, reverse iterators; a
-  span of `T` handed where a span of `const T` is taken at a call -- C converts no struct at a call, and the span of
-  const elements is declared first. (0.295)
-- A VARIANT, ITS LIMITS (0.308): `visit` of several variants, and of a callable -- a lambda, a function object --;
-  `in_place_index` and `in_place_type`; a variant made of a value that converts to one alternative; `variant_size`,
-  `variant_alternative` and `variant_npos`; `<=>`; `std::hash` (1b).
-- A UNIQUE_PTR, ITS LIMITS (0.309): `unique_ptr<T[]>`, whose type of no bound has no word; a deleter, and the release of
-  an object of another kind (the owner's question of 0.307); a unique_ptr of an object with a pointer in it (decision
-  2); `if (p)` and `p == nullptr`; `get_deleter`; `std::hash` (1b) and `operator<<` (1d).
+  `a + b + c` and `stoi(to_string(42))` are refused, since a string that an operator or a call makes has no name and a
+  function of the instance takes its object's address; a text is no value of a string parameter, where C++ converts it
+  by a constructor; a struct with a string member is refused at its scope's end (`owner leaked: 'r.name.data'`), where
+  C++ destroys each member -- the owner's decision 6, a struct's drop made of its members' --; a container of strings
+  waits for decision 2; there is no `<=>` and no literal `"abc"s` (the stream operators, `getline` and the hash came at
+  1.6.130); `to_string` of a floating value writes `%f`, as C++ before C++26 does, where C++26's writes the shortest
+  text that reads back.
+- A VIEW AND A SPAN, THEIR LIMITS (0.295, narrowed at 1.6.130, which gives a view's hash, `out << v` and the compare of
+  a part with a string): a view of another character type than `char`; `<=>` of a view; a span of a fixed extent,
+  `as_bytes`, reverse iterators; a span of `T` handed where a span of `const T` is taken at a call -- C converts no
+  struct at a call, and the span of const elements is declared first.
+- A VARIANT, ITS LIMITS (0.308, narrowed at 1.6.130, which gives `variant_size(v)`, `variant_npos` and the hash):
+  `visit` of several variants, and of a callable -- a lambda, a function object --; `in_place_index` and
+  `in_place_type`; a variant made of a value that converts to one alternative; `variant_alternative`; `<=>`; the hash of
+  a variant whose alternative is a struct.
+- A UNIQUE_PTR, ITS LIMITS (0.309, narrowed at 1.6.130, which gives `if (p)`, `!p`, `p == NULL`, `p == nullptr`, the
+  hash and `out << p`): `unique_ptr<T[]>`, whose type of no bound has no word; a deleter, and the release of an object
+  of another kind (the owner's question of 0.307); a unique_ptr of an object with a pointer in it (decision 2); `p == 0`
+  and the ordered relations with a null pointer; `get_deleter`.
 - A PAIR'S, A TUPLE'S, AN OPTIONAL'S AND A VARIANT'S RELATIONS OVER A PLAIN STRUCT ARE REFUSED IN THE MODULE'S TEXT
   (found at 0.308): `a == b` over two `variant<point, int>` meets the struct's `==` in the module's function,
   `variant_point_int_eq` in C, where C++ refuses it too, in its own words, since the struct has no `operator==`.
-- TWO MACRO FILES THAT DEFINE ONE PREDICATE, IN ONE PROCESS (found at 0.263): a macro file's predicates are the
-  process's, consulted once, so a second file that defines a name the first defines is not its own there -- the reader
-  gate and the compile gate read every fixture in one process, and `literal.pl`'s own `type_vector/3` was `tvector.pl`'s
-  (`the type vector_double takes no literal`). A program built alone meets one file per name; the fixtures share
-  `tvector.pl`, and ccllib has one file per type. ccllib's `type_vector/3` and the fixtures' are such a pair (0.274):
-  a fixture over `<vector.pl>` stands in `test/ccllib/` and `test/c/link/`, whose builds are processes of their own,
-  and in no gate that reads its fixtures in one. ccllib's `type_stack/3` and `test/c/run/lazy.pl`'s are such a pair
-  too (0.280), and ccllib's `type_map/3` and `test/c/run/literal.pl`'s (0.281): no process reads both.
 - A TREE'S PLACE, ITS LIMITS (0.281): the count of changes in a place has 28 bits, so a place that a program keeps over
   268,435,456 changes of its tree may pass; a place of one container that is handed to another of its type is stopped
   only where their counts differ; a `size_t` of 32 bits holds no place, and no target of cicilang's has one. `set` and
-  `map` have no `equal_range` (`lower_bound` and `upper_bound` give its two places), no `extract`, no insert with a hint
-  and no names for a walk back but `prev`. A whole tree is not compared by its order's function: `==` and `<` are the
-  elements', as C++'s.
+  `map` have no `extract`, no insert with a hint and no names for a walk back but `prev`. A whole tree is not compared
+  by its order's function: `==` and `<` are the elements', as C++'s.
 - A HASH TABLE'S LIMITS (0.283): a place's count of changes has 28 bits, as a tree's, and a place that is handed to
   another table of its type is stopped only where the counts differ. A table has 2^30 slots at most and a hash of 32
   bits; a key of a multi table has 2^31 - 1 entries at most. The load of three slots of four is not set. A walk has the
@@ -21703,11 +21782,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++; a multi table stops the program where it does not find an entry that it counts. The unordered containers have no
   `equal_range` (`count` and `find(m, k, i)` stand for it), no walk of one bucket, no `extract`, no insert with a hint,
   and no object of the hash or of the equality.
-- A MACRO FILE'S CLAUSE FOR A PREDICATE THAT EXISTS IS NOT REFUSED AT THE LOAD (found at 0.273; the topic of the macro
-  files): a head that names a builtin of cocolog's is never called, and one that names a predicate of cocolog's library
-  or of the compiler's joins it, with one answer more for every caller. `ccl_macro_NAME` is the cure that an author
-  must know; a load that names the clash, the two files of the item above among its cases, is a step of its own, with
-  every fixture's macro files read against it.
 - A HEADER THAT CALLS A MACRO OF A MACRO FILE WHICH ANOTHER FILE INCLUDES (found at 0.282): an included file's kept read
   names the macro files that it includes itself, and what they load (the Includes topic); a user's header whose macro
   calls come from a macro file that the user's file, or another header, includes is kept with no dep on that file, and a

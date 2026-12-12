@@ -17,5 +17,5 @@ type_stringstream([T], base([], [typedef(N)]), Items) :-
     ( ccl_arg_words([T], [char]) -> true ; ccl_macro_error('a stringstream''s element is char: the other character types wait') ),
     ccl_instance_name(stringstream, [T], N), ccllib_sstream_type(N, Items).
 fn_stringstream(Name, As, Items) :- ( As == [] ; As == [base([], [char])] ), ccl_instance_name(stringstream, As, N),
-    ( ccllib_sstream_fn(Name, Text) ; ccllib_sstream_in_fn(Name, Text) ),
+    ( ccllib_sstream_fn(Name, Text) ; ccllib_sstream_in_fn(Name, Text) ; ccllib_stream_inst_fn(_, Name, Text) ),
     ccl_c_items(Text, ['N' = name(N)], Items).

@@ -32,6 +32,9 @@ ccllib_stream_common_fn(fail, _, "int @{N}_fail(const @N *o) { return o->fail ||
 ccllib_stream_common_fn(clear, _, "void @{N}_clear(@N *o) { o->fail = 0; clearerr(@{N}__f(o)); }").
 ccllib_stream_common_fn(flush, _, "void @{N}_flush(@N *o) { fflush(@{N}__f(o)); }").
 ccllib_stream_common_fn(eof, _, "int @{N}_eof(const @N *o) { return feof(@{N}__f(o)) != 0; }").
+%% the truth value (1.6.130; the reader's `_bool'): `if (in)', `while (in)' and `!in' ask whether no read failed, as
+%% C++'s `explicit operator bool' does
+ccllib_stream_common_fn(bool, _, "int @{N}_bool(const @N *o) { return !@{N}_fail(o); }").
 
 %% -- a value written: the width and the fill are applied once, then given up, as C++'s do
 ccllib_stream_out_fn('_emit', _, "static void @{N}__emit(@N *o, const char *s, size_t n) {
@@ -122,6 +125,8 @@ ccllib_stream_in_fn(read_ullong, _, "@N *@{N}_read_ullong(@N *o, unsigned long l
 ccllib_stream_in_fn(read_double, _, "@N *@{N}_read_double(@N *o, double *x) tie o { int r; if (!o || o->fail) return 0; r = fscanf(@{N}__f(o), \"%lf\", x); if (r == 1) return o; if (r == 0) *x = 0; o->fail = 1; return 0; }").
 ccllib_stream_in_fn(read_float, _, "@N *@{N}_read_float(@N *o, float *x) tie o { int r; if (!o || o->fail) return 0; r = fscanf(@{N}__f(o), \"%f\", x); if (r == 1) return o; if (r == 0) *x = 0; o->fail = 1; return 0; }").
 ccllib_stream_in_fn(read_char, _, "@N *@{N}_read_char(@N *o, char *x) tie o { if (!o || o->fail) return 0; if (fscanf(@{N}__f(o), \" %c\", x) == 1) return o; o->fail = 1; return 0; }").
+ccllib_stream_in_fn('_getc', _, "static int @{N}__getc(@N *o) { return fgetc(@{N}__f(o)); }").
+ccllib_stream_in_fn('_ungetc', _, "static void @{N}__ungetc(@N *o, int c) { ungetc(c, @{N}__f(o)); }").
 ccllib_stream_in_fn(get, _, "int @{N}_get(@N *o) { int c; if (o->fail) return -1; c = fgetc(@{N}__f(o)); if (c < 0) o->fail = 1; return c; }").
 %% a line, its end taken away and a carriage return before it kept, as C++'s getline keeps it; a line of n - 1
 %% characters or more is n - 1 of them in the buffer and fails the stream, unless its end comes next, as C++'s
@@ -239,6 +244,7 @@ ccllib_sstream_fn(rewind, "void @{N}_rewind(@N *s) { s->pos = 0; s->fail = 0; s-
 ccllib_sstream_fn(good, "int @{N}_good(const @N *s) { return !s->fail && !s->eofbit; }").
 ccllib_sstream_fn(fail, "int @{N}_fail(const @N *s) { return s->fail; }").
 ccllib_sstream_fn(eof, "int @{N}_eof(const @N *s) { return s->eofbit; }").
+ccllib_sstream_fn(bool, "int @{N}_bool(const @N *s) { return !s->fail; }").
 ccllib_sstream_fn(flush, "void @{N}_flush(@N *s) { (void)s; }").
 %% a read skips the white space before its value; where none is left -- an empty stream, one whose buffer was never
 %% made, among them (1.6.3: strtoll was handed the null buffer) -- it meets the end and fails, the object as it was
@@ -256,6 +262,8 @@ ccllib_sstream_in_fn(read_ullong, "@N *@{N}_read_ullong(@N *s, unsigned long lon
 ccllib_sstream_in_fn(read_double, "@N *@{N}_read_double(@N *s, double *x) tie s { char *e; double v; if (!s || s->fail || !@{N}__skip(s)) return 0; v = strtod(s->buf + s->pos, &e); if (e == s->buf + s->pos) { *x = 0; s->fail = 1; return 0; } *x = v; s->pos = (size_t)(e - s->buf); if (s->pos >= s->len) s->eofbit = 1; return s; }").
 ccllib_sstream_in_fn(read_float, "@N *@{N}_read_float(@N *s, float *x) tie s { char *e; float v; if (!s || s->fail || !@{N}__skip(s)) return 0; v = (float)strtod(s->buf + s->pos, &e); if (e == s->buf + s->pos) { *x = 0; s->fail = 1; return 0; } *x = v; s->pos = (size_t)(e - s->buf); if (s->pos >= s->len) s->eofbit = 1; return s; }").
 ccllib_sstream_in_fn(read_char, "@N *@{N}_read_char(@N *s, char *x) tie s { if (!s || s->fail || !@{N}__skip(s)) return 0; *x = s->buf[s->pos++]; return s; }").
+ccllib_sstream_in_fn('_getc', "static int @{N}__getc(@N *s) { if (s->pos < s->len) return (unsigned char)s->buf[s->pos++]; s->eofbit = 1; return -1; }").
+ccllib_sstream_in_fn('_ungetc', "static void @{N}__ungetc(@N *s, int c) { (void)c; if (s->pos) s->pos--; }").
 ccllib_sstream_in_fn(get, "int @{N}_get(@N *s) { if (s->fail) return -1; if (s->pos < s->len) return (unsigned char)s->buf[s->pos++]; s->eofbit = 1; s->fail = 1; return -1; }").
 ccllib_sstream_in_fn(getline, "char *@{N}_getline(@N *s, char *b, size_t n) {
     size_t k = 0;
@@ -271,3 +279,70 @@ ccllib_sstream_in_fn(getline, "char *@{N}_getline(@N *s, char *b, size_t n) {
     return b;
 }").
 ccllib_sstream_in_fn(read, "size_t @{N}_read(@N *s, char *b, size_t n) { size_t k; if (s->fail) return 0; k = s->len - s->pos; if (k > n) k = n; if (k) memcpy(b, s->buf + s->pos, k); s->pos += k; if (k < n) { s->eofbit = 1; s->fail = 1; } return k; }").
+
+%% AN INSTANCE WRITTEN TO A STREAM AND READ FROM ONE (1.6.130; C++'s `operator<<' and `operator>>' of <string>,
+%% <string_view>, <bitset> and <memory>, and std::getline): the stream's function named with the instance's name --
+%% `o << s' over a string is `<stream>_write_basic_string_char(o, &s)', the reader's second spelling of `<<' with the
+%% right operand's word (1.3.1) -- is made here for every kind of stream, by the kind of the instance
+%% (ccllib_instance/3): a string's and a view's characters, with the stream's width and fill, as C++'s; a bitset's bits,
+%% the bit 0 last; a unique_ptr's and a shared_ptr's pointer, as `o << get(p)'. `i >> s' reads a word into a string --
+%% the white space before it passed, its characters up to the next white space or the stream's width --, and
+%% `getline(i, s)' and `getline(i, s, d)' a line, its end taken away. THE STRING IS AS C++'S SENTRY LEAVES IT
+%% ([istream.sentry], [string.io]): on a stream that is not good -- a read failed, or one met the end -- a getline
+%% fails the stream and the string stays as it was; `>>' that meets the end in the white space, a stream at its end
+%% among them, fails it and leaves the string so too; else the string is emptied before its characters come, and a
+%% getline that takes no character at all fails the stream with the string empty. Each gives the stream, or a null pointer where it failed, as each `_read_<word>' does. The texts call the two inner functions that each kind of
+%% stream that reads has: `__getc', a character or -1 with no failure, and `__ungetc', which puts one back.
+%% ccllib_stream_inst_fn(+Dir, +Name, -Text), Dir `out' or `in'
+ccllib_stream_inst_fn(out, Name, Text) :- atom(Name), atom_concat(write_, W, Name), ccllib_instance(W, Kind, As),
+    ccllib_stream_writes(Kind, As, W, Text), !.
+ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), atom_concat(read_, W, Name), ccllib_instance(W, basic_string, _), !,
+    atomic_list_concat(['@N *@{N}_read_', W, '(@N *o, ', W, ' *x) tie o {
+    int c; size_t n = 0; long w;
+    if (!o || o->fail) return 0;
+    w = o->width; o->width = 0;
+    do c = @{N}__getc(o); while (c == 32 || (c >= 9 && c <= 13));
+    if (c < 0) { o->fail = 1; return 0; }
+    ', W, '_clear(x);
+    for (;;) {
+        ', W, '_push_back(x, (char)c); n++;
+        if (w > 0 && n >= (size_t)w) return o;
+        c = @{N}__getc(o);
+        if (c < 0) return o;
+        if (c == 32 || (c >= 9 && c <= 13)) { @{N}__ungetc(o, c); return o; }
+    }
+}'], Text).
+ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), ccllib_stream_getline(Pre, Param, End), atom_concat(Pre, W, Name),
+    ccllib_instance(W, basic_string, _), !,
+    atomic_list_concat(['@N *@{N}_', Name, '(@N *o, ', W, ' *x', Param, ') tie o {
+    int c; size_t n = 0;
+    if (!o) return 0;
+    if (!@{N}_good(o)) { o->fail = 1; return 0; }
+    ', W, '_clear(x);
+    for (;;) {
+        c = @{N}__getc(o);
+        if (c < 0) break;
+        n++;
+        if (c == ', End, ') return o;
+        ', W, '_push_back(x, (char)c);
+    }
+    if (!n) { o->fail = 1; return 0; }
+    return o;
+}'], Text).
+%% getline's two forms, told by the count of the call's arguments: the line's end, or the character that the call gives
+ccllib_stream_getline(getline_, '', '10').
+ccllib_stream_getline(getline3_, ', char d', '(unsigned char)d').
+%% what a stream writes of an instance, by its kind
+ccllib_stream_writes(basic_string, _, W, Text) :-
+    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, const ', W, ' *x) tie o { @{N}__emit(o, ', W, '_c_str(x), ', W, '_size(x)); return o; }'], Text).
+ccllib_stream_writes(basic_string_view, _, W, Text) :-
+    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, ', W, ' x) tie o { @{N}__emit(o, x.data, x.len); return o; }'], Text).
+ccllib_stream_writes(bitset, [int(K)], W, Text) :- integer(K),
+    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, const ', W, ' *x) tie o {
+    char b[', K, '];
+    for (size_t i = 0; i < ', K, '; i++) b[i] = (char)(48 + (x->w[(', K, ' - 1 - i) / 64] >> ((', K, ' - 1 - i) % 64) & 1));
+    @{N}__emit(o, b, ', K, ');
+    return o;
+}'], Text).
+ccllib_stream_writes(Kind, _, W, Text) :- memberchk(Kind, [unique_ptr, shared_ptr]),
+    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, const ', W, ' *x) tie o { return @{N}_write_ptr_void(o, (void *)', W, '_get(x)); }'], Text).

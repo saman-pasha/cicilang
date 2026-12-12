@@ -26,14 +26,16 @@
 %%   visit<f>(v) takes one variant, and calls f_<word> for its alternative -- f_int, f_double, f_monostate -- each
 %%     declared before the visit, taking the alternative by value or by a pointer to it, and all giving one type: C has
 %%     no overloaded function; C++'s visit takes a callable and any count of variants;
-%%   variant_size and variant_alternative have no form: the count and the types are the instance's own;
+%%   variant_size(v) is the count of v's alternatives (1.6.130), a function of the object where C++'s is a type's
+%%     trait, and variant_npos the index of no alternative; variant_alternative has no form;
 %%     valueless_by_exception is false: C has no exception;
 %%   the relations are C++20's: two variants that hold different alternatives are ordered by the index, and two that
 %%     hold one by its own relation, so that a NaN makes `==', `<', `<=', `>' and `>=' false; two monostates are
 %%     equal, and monostate has no relation of its own;
 %%   the place that get or get_if gives is the variant's storage, and a store of another alternative leaves it so, where
 %%     C++ ends the alternative's object;
-%%   hash comes with phase 1b's hash.
+%%   hash(v) is the alternative's own hash mixed with the index (1.6.130); an alternative that is a struct has none,
+%%     and is refused by name.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_variant([], _, _) :- !, ccl_macro_error('a variant takes one type at least, its first alternative''s').
 type_variant(Ts, base([], [typedef(N)]), Items) :-
@@ -72,6 +74,14 @@ ccllib_variant_text(lt, Ts, Text) :- !, ccllib_variant_cases(Ts, lt, Cs),
 ccllib_variant_text(le, Ts, Text) :- !, ccllib_variant_cases(Ts, le, Cs),
     atomic_list_concat(['int @{N}_le(const @N *a, const @N *b) { if (a->index != b->index) return a->index < b->index; switch (a->index) { ', Cs, '} return 1; }'], Text).
 ccllib_variant_text(ge, _, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_le(b, a); }") :- !.
+%% variant_size(v), the count of the alternatives, and the hash (1.6.130): the alternative's own
+%% (ccllib_hash_text/3), mixed with the index, so that two alternatives of one value hash apart
+ccllib_variant_text(variant_size, Ts, Text) :- !, length(Ts, K),
+    atomic_list_concat(['size_t @{N}_variant_size(const @N *v) { (void)v; return ', K, '; }'], Text).
+ccllib_variant_text(hash, Ts, Text) :- !,
+    findall(C, ( nth0(I, Ts, T), ccllib_variant_hash_case(I, T, C) ), L), atomic_list_concat(L, Cs),
+    atomic_list_concat(['unsigned long long @{N}_hash(const @N *v) { unsigned long long h = 0; switch (v->index) { ', Cs,
+                        '} return (h ^ (v->index + 1ULL)) * 1099511628211ULL; }'], Text).
 ccllib_variant_text(Name, Ts, Text) :- atom(Name), atom_concat(of_, W, Name), ccllib_variant_type_index(W, Ts, I), !,
     atomic_list_concat(['@N @{N}_', Name, '(@T', I, ' x) { @N v = {0}; v.u._', I, ' = x; v.index = ', I, '; return v; }'], Text).
 ccllib_variant_text(Name, Ts, Text) :- atom(Name), atom_concat(holds_alternative_, W, Name), ccllib_variant_type_index(W, Ts, I), !,
@@ -99,6 +109,16 @@ ccllib_variant_case(Rel, I, _, C) :- ccllib_variant_op(Rel, Op),
 ccllib_variant_op(eq, '==').
 ccllib_variant_op(lt, '<').
 ccllib_variant_op(le, '<=').
+%% the case of the hash for alternative I: a monostate's is the index alone; an alternative whose type has no hash is
+%% refused by name
+ccllib_variant_hash_case(I, T, C) :- catch(ccl_type_word(T, monostate), _, fail), !, atomic_list_concat(['case ', I, ': break; '], C).
+ccllib_variant_hash_case(I, T, C) :- atomic_list_concat(['v->u._', I], X),
+    (   ccllib_hash_text(T, X, H) -> true
+    ;   ( catch(ccl_type_word(T, W), _, fail) -> true ; W = 'of that type' ),
+        atomic_list_concat(['a variant''s hash is its alternative''s, and the alternative ', W,
+                            ' has none: a hash takes an integer, an enum, a pointer or a floating number'], M),
+        ccl_macro_error(M) ),
+    atomic_list_concat(['case ', I, ': h = ', H, '; break; '], C).
 %% VISIT<F>(V) (0.308; std::visit, which C's names cannot spell: a callable that takes each alternative): the typed call
 %% by name with a function's name between its < and >, `visit<show>(v)', whose word is the name (ccl_typed_name_word/2),
 %% is `variant_int_double_visit_show(&v)': it calls the function of the program that the alternative's type names,

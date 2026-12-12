@@ -51,12 +51,16 @@ ccl_macro_identity(A, A).
 %% hash(x): one FNV-1a step over x's bits as an unsigned long long. The cast is C's, so a pointer's address and an
 %% enumerator's value hash alike; the two constants are FNV-1a's 32-bit basis and prime, carried in a 64-bit product. A type that is no scalar is
 %% refused by name, with the word of its type
+ccl_macro_hash(X, R) :- ccl_inst_call(hash, X, [], R), !.      % an instance's own hash: a string's, a view's, a bitset's, an optional's, a variant's, a pointer's (1.6.130)
 ccl_macro_hash(X, R) :-
     ccl_type_of(X, T), T \== unknown, ( ccl_is_integer(T) ; ccl_is_pointer(T) ), !,
     R = bin('*', bin('^', cast(base([], [unsigned, long, long]), X), int(2166136261)), int(16777619)).
+ccl_macro_hash(X, R) :-                                         % a floating number's: its double's bits (1.6.130)
+    catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_is_float(T), _, fail), !,
+    ccllib_hash_text(T, '@x', Text), ccl_c_expr(Text, [x = expr(X)], R).
 ccl_macro_hash(X, _) :-
     ( catch(ccl_type_of(X, T0), _, fail) -> T = T0 ; T = unknown ),
     (   T \== unknown, catch(ccl_type_word(T, W), _, fail) -> Where = W ; Where = 'that type' ),
-    atomic_list_concat(['a hash of the type ', Where, ' is not there: hash takes an integer, an enum or a pointer; ',
-                        'a floating number, a struct and a text hash by a function of the program''s'], M),
+    atomic_list_concat(['a hash of the type ', Where, ' is not there: hash takes an integer, an enum, a pointer, ',
+                        'a floating number and an instance that has a hash; a struct hashes by a function of the program''s'], M),
     ccl_macro_error(M).

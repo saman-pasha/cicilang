@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(268).   % 268 (1.6.129): a member function's tie after its qualifiers, `int *begin() tie this' and a parameter's (ccl_tie//2 in the member's clause, `this' a keyword in C++), a type declared in an anonymous union refused among a member's faults (ccl_anon_union_type/2), and GCC's noreturn on a pointer to a function kept in its pointee's type (ccl_init_take/2); 267 (1.6.126): an #include inside an item that has begun is its file's text in place (pp_top_inner/0, pp_depth_tag/3), and the predefined macros are clang 23's -- the minima of wchar_t, wint_t and sig_atomic_t on Linux, __clang_patchlevel__, the two version strings (pp_version_text/2), aarch64's three more of the ACLE -- so a read kept under the old ones is not this read's; 266 (1.6.125): C's deprecated on a tag and an enumerator, the base's qualifiers gattr(tagdep(Tag, Line, Words)) and gattr(edep(Name, Line, Words)) and their entries of the enumerators' table (ccl_tagdeps_close/3, ccl_collect_deps/3), and on a member, its type's gattr(deprecated(Line, Words)) (ccl_member_dep/2); a declaration's notes set aside over a record's body (ccl_gattrs_saved/1); [[gnu::warn_unused_result]], gattr(fattr(wur(Scope))), [[gnu::pure]], [[gnu::const]] and [[gnu::gnu_inline]] (ccl_skip_attr//0), deprecated's second argument; gnu_inline on a function that is not inline, gattr(ignored(gnu_inline, Line)) (ccl_ginl_mark/3); 265 (1.6.124): C's warn_unused_result, [[nodiscard]] and deprecated kept as the declarator's notes, gattr(fattr(wur)), gattr(fattr(nodiscard(Words))) and gattr(deprecated(Line, Words)) (ccl_layout_scan/1, ccl_skip_attr//0), an enumerator's attributes no note of the declaration after it (ccl_enumerator//1); 264 (1.6.123): C's declaration of no member among a struct's members, the mark tagdef(Line, Base) where C++'s nested(Base) stood (ccl_member_decl//2), its tags noted by both noters (ccl_note_members/1, ccl_collect_members/5); 263 (1.6.115): C's GNU range whose value has side effects stays one item (ccl_range_effects/1), the lowering's to refuse, which a kept read would serve expanded; 262 (1.6.113): GCC's const and pure attributes, the qualifier gattr(fattr(K)) of a function's result, which a kept read holds (ccl_fattr_word/2); 261 (1.6.112): _Generic's association whose type is compatible with an earlier one's, and one of a qualified type, which a kept read's pick holds (ccl_generic_dup/3); 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
+ccl_reader_version(269).   % 269 (1.6.130): the truth value of an instance, its type macro's `_bool', where a condition stands, `!a' its `_not' or the negation of `_bool', and the steps, `_inc', `_dec', `_post_inc' and `_post_dec' (ccl_iop_truth/2, ccl_iop_not/2, ccl_iop_step/5); a class's data member typed in a member function's body for the instance's calls and operators (ccl_iop_type_of/2); the word of nullptr's type (ccl_basic_word/2), so that a kept read's operators are not this read's; 268 (1.6.129): a member function's tie after its qualifiers, `int *begin() tie this' and a parameter's (ccl_tie//2 in the member's clause, `this' a keyword in C++), a type declared in an anonymous union refused among a member's faults (ccl_anon_union_type/2), and GCC's noreturn on a pointer to a function kept in its pointee's type (ccl_init_take/2); 267 (1.6.126): an #include inside an item that has begun is its file's text in place (pp_top_inner/0, pp_depth_tag/3), and the predefined macros are clang 23's -- the minima of wchar_t, wint_t and sig_atomic_t on Linux, __clang_patchlevel__, the two version strings (pp_version_text/2), aarch64's three more of the ACLE -- so a read kept under the old ones is not this read's; 266 (1.6.125): C's deprecated on a tag and an enumerator, the base's qualifiers gattr(tagdep(Tag, Line, Words)) and gattr(edep(Name, Line, Words)) and their entries of the enumerators' table (ccl_tagdeps_close/3, ccl_collect_deps/3), and on a member, its type's gattr(deprecated(Line, Words)) (ccl_member_dep/2); a declaration's notes set aside over a record's body (ccl_gattrs_saved/1); [[gnu::warn_unused_result]], gattr(fattr(wur(Scope))), [[gnu::pure]], [[gnu::const]] and [[gnu::gnu_inline]] (ccl_skip_attr//0), deprecated's second argument; gnu_inline on a function that is not inline, gattr(ignored(gnu_inline, Line)) (ccl_ginl_mark/3); 265 (1.6.124): C's warn_unused_result, [[nodiscard]] and deprecated kept as the declarator's notes, gattr(fattr(wur)), gattr(fattr(nodiscard(Words))) and gattr(deprecated(Line, Words)) (ccl_layout_scan/1, ccl_skip_attr//0), an enumerator's attributes no note of the declaration after it (ccl_enumerator//1); 264 (1.6.123): C's declaration of no member among a struct's members, the mark tagdef(Line, Base) where C++'s nested(Base) stood (ccl_member_decl//2), its tags noted by both noters (ccl_note_members/1, ccl_collect_members/5); 263 (1.6.115): C's GNU range whose value has side effects stays one item (ccl_range_effects/1), the lowering's to refuse, which a kept read would serve expanded; 262 (1.6.113): GCC's const and pure attributes, the qualifier gattr(fattr(K)) of a function's result, which a kept read holds (ccl_fattr_word/2); 261 (1.6.112): _Generic's association whose type is compatible with an earlier one's, and one of a qualified type, which a kept read's pick holds (ccl_generic_dup/3); 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
 %% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
 %% ccl_reader_version(254).   % 254 (1.6.102): a file whose run said a #warning is read at every build, not kept (ccl_read_file_/3), which a store of an older reader may hold
@@ -1960,6 +1960,7 @@ ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist'
 ccl_hoist(Items) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), reverse(Items, R), append(R, H0, H), nb_setval('$ccl_hoist', H).
 %% one #include read: its node, and what it brings into scope
 ccl_include_item(L, Spec, Env0, Env, include(L, Spec, R)) :-
+    nb_setval('$ccl_inc_line', L),                                                % the line of a macro file's refusal at its load (1.6.130)
     G = ( ccl_include(Spec, R), ccl_include_typedefs(R, Env0, Env), ccl_include_macros(R), ccl_include_scope(R), ccl_include_constants(Spec, R) ),   % a program's own header's named constants (0.195)
     ( ccl_inc_cfg_at(L, Cfg) -> ccl_cfg_inner(Cfg), pp_with_cfg(Cfg, G), ccl_note_path_cfg(R, Cfg) ; call(G) ).   % under the configuration at the #include (0.239)
 %% the read of a header of the program's own took its run's configuration at an #include of it (0.298, ccl_inc_cfg_at/2),
@@ -2771,7 +2772,7 @@ ccl_inst_call_miscount(N0, TN, Ps, K) :- length(Ps, N),
 %% pointer to const is taken -- C's string literal is a `char *' and C++'s a `const char *', and one function named
 %% `_ptr_const_char' serves both
 ccl_arg_type_words(B, Ws) :-
-    catch(ccl_type_of(B, T0), _, fail), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
+    ( nb_current('$ccl_instances', [_|_]) -> ccl_iop_type_of(B, T0) ; catch(ccl_type_of(B, T0), _, fail) ), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
     catch(ccl_decay(T1, T2), _, fail), ccl_strip_quals(T2, T),
     findall(W, ccl_arg_type_word(T, W), Ws0), ccl_arg_words_once(Ws0, [], Ws), Ws \== [].
 ccl_arg_type_word(T, W) :- nb_current('$ccl_instances', [_|_]), ccl_iop_inst_type(T, W).
@@ -4836,7 +4837,7 @@ ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(c
     ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_stmt_items(Init1, [if_constexpr(L, C, T, E)], Items) }.
 ccl_statement_(Env, if_constexpr(L, C, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), !, ccl_p('('), ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ).   % C++17: decided at compile time
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_for_init(Env, Init), !,                       % C++17: if (init; cond), a block of the two
-    ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, T), ccl_init_redef(Init1, E), ccl_init_stmt_items(Init1, [if(L, C, T, E)], Items) }.
+    ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, T), ccl_init_redef(Init1, E), ccl_init_stmt_items(Init1, [if(L, C, T, E)], Items) }.
 %% C++26's `if (auto [a, b] = e)' ([stmt.pre]/2: a structured binding as the condition, the OBJECT converted to bool):
 %% a temporary holds e, the names bind into it (bindings(L, yes, Ns, id(Tmp)), the desugaring's deferred road), and
 %% the test is the temporary's -- a class through its operator bool, as any condition is
@@ -4844,10 +4845,10 @@ ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('(
     ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { append(Ds, [if(L, id(Tmp), T, E)], Items) }.
 ccl_statement_(Env, block([D, if(L, id(N), T, E)])) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !,   % if (T x = e): the declaration, then the test of x
     ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_cond_redef(N, T), ccl_cond_redef(N, E) }.
-ccl_statement_(Env, if(L, C, T, E)) --> ccl_line(L), ccl_kw(if), !, ccl_p('('), ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ).
+ccl_statement_(Env, if(L, C, T, E)) --> ccl_line(L), ccl_kw(if), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ).
 ccl_statement_(Env, for(L, none, none, none, block([D, if(L, not(id(N)), break(L), none), S]))) --> ccl_cpp, ccl_line(L), ccl_kw(while), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !, ccl_statement(Env, S), { ccl_cond_redef(N, S) }.   % while (T x = e): x made and tested in each pass (1.6.78)
-ccl_statement_(Env, while(L, C, S)) --> ccl_line(L), ccl_kw(while), !, ccl_p('('), ccl_expr(C), ccl_p(')'), ccl_statement(Env, S).
-ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_statement(Env, S), ccl_kw(while), ccl_p('('), ccl_line(LC), { ccl_do_line_note(L, LC), ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', LC) }, ccl_expr(C), { b_setval('$ccl_stmt_line', O) }, ccl_p(')'), ccl_p(';').   % the condition's calls at its own line (1.6.74, ccl_do_line_note/2)
+ccl_statement_(Env, while(L, C, S)) --> ccl_line(L), ccl_kw(while), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, S).
+ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_statement(Env, S), ccl_kw(while), ccl_p('('), ccl_line(LC), { ccl_do_line_note(L, LC), ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', LC) }, ccl_truth_expr(C), { b_setval('$ccl_stmt_line', O) }, ccl_p(')'), ccl_p(';').   % the condition's calls at its own line (1.6.74, ccl_do_line_note/2)
 %% A `for' IS A BLOCK (C17 6.8.5/5, [stmt.for]/1; 0.264): its init's names end with it, as a compound statement's do --
 %% `double m = 0.5; for (int m = 0; ...) ...; println("{}", m);' printed the double by `%d', the loop's int still in scope
 ccl_statement_(Env, S) --> ccl_line(L), ccl_kw(for), !, ccl_p('('), ccl_push_scope, ccl_for_rest(Env, L, S), ccl_pop_scope.
@@ -4902,7 +4903,7 @@ ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_for_init(Env, Init), 
 ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_statement(Env, S), { ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
 ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D), ccl_p(';'), !, ccl_opt_expr(Step), ccl_p(')'), ccl_statement(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
     { ccl_cond_redef(N, S), ( Step \== none, ccl_names_id(N, Step) -> ccl_gensym('$fstep', Lab), ccl_cont_goto(S, Lab, S1), ccl_cleanup_for(L, Init, none, none, block([D, if(L, not(id(N)), break(L), none), S1, label(L, Lab, expr(L, Step))]), Out) ; ccl_cleanup_for(L, Init, none, Step, block([D, if(L, not(id(N)), break(L), none), S]), Out) ) }.
-ccl_for_rest(Env, L, Out) --> ccl_for_init(Env, Init), ccl_opt_expr(C), ccl_p(';'), ccl_opt_expr(Step), ccl_p(')'), ccl_statement(Env, S), { ccl_cleanup_for(L, Init, C, Step, S, Out) }.
+ccl_for_rest(Env, L, Out) --> ccl_for_init(Env, Init), ccl_opt_expr(C0), { ccl_iop_truth(C0, C) }, ccl_p(';'), ccl_opt_expr(Step), ccl_p(')'), ccl_statement(Env, S), { ccl_cleanup_for(L, Init, C, Step, S, Out) }.
 %% ... AND ITS STEP NAMES IT ([stmt.for]/1, [stmt.pre]/2; 1.6.79, 1.6.80): `for (; int x = next(); s += x)' was `use of undeclared
 %% identifier 'x'', the step standing outside the body's block that declares x. The step is the block's last statement, behind a
 %% label of the desugaring's own, `{ statement expression ; }' as [stmt.for]/1 writes it, and each `continue' of the body's own
@@ -4975,7 +4976,7 @@ ccl_assign_right(I) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(I).
 ccl_assign_right(E) --> ccl_assign_expr(E).
 ccl_assign_op(Op) --> ccl_p(Op), { memberchk(Op, ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|=']) }.
 
-ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_expr(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_expr(B), { E = cond(C, A, B) } ) ; { E = C } ).
+ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_expr(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_expr(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
 %% GNU'S CONDITIONAL WITH NO MIDDLE OPERAND (1.6.22): `x ?: y' is `x ? x : y' with x evaluated once, as clang reads it, in
 %% C and in C++. An operand that no evaluation changes -- a constant, a name, a member of one -- is read twice, which keeps
 %% a constant one a constant (`enum { E = 0 ?: 4 }') and C++'s lvalue of two names (`int &e = (x ?: y);'); any other is
@@ -5053,6 +5054,7 @@ ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, _, _), ccl_iop_inst(B, N), \+ cc
     ;   \+ ccl_lang(cpp), ccl_iop_mirror_refused(Op, N, Mw, A) ), !,
     ( Swap == yes -> Os = [B, A] ; Os = [A, B] ),
     ccl_iop_args(Os, Ps, Op, N, Args), C = call(id(F), Args), ( Mo == not_ab -> X = not(C) ; X = C ).
+ccl_iop_binary(Op, A, B, bin(Op, A1, B1)) :- ( Op == '&&' ; Op == '||' ), !, ccl_iop_truth(A, A1), ccl_iop_truth(B, B1).
 ccl_iop_binary(Op, A, B, bin(Op, A, B)).
 %% `<=' AND `>=' ASK THE TYPE MACRO'S OWN FUNCTION FIRST (0.304): `<name>_le' and `<name>_ge', named with the right
 %% operand's word and plain, the operands in their order; the negations of `>' and `<' after them, which hold for a
@@ -5129,6 +5131,28 @@ ccl_iop_unary(Op, A, _, X) :- ccl_iop_unary_word(Op, W), ccl_iop_inst(A, N), ato
     ccl_iop_args([A], Ps, Op, N, Args), X = call(id(F), Args).
 ccl_iop_unary(_, _, E, E).
 ccl_iop_unary_word('-', neg).   ccl_iop_unary_word('~', compl).
+%% THE TRUTH VALUE OF AN INSTANCE (1.6.130; what a unique_ptr, a shared_ptr and an optional need: `if (p)', `!p', `p && q',
+%% `p ? a : b'): where a condition's operand is an object of an instance whose type macro defines `<name>_bool', the
+%% reader writes its call -- the condition of an `if', a `while', a `do' and a `for', the first operand of `?:', each
+%% operand of `&&' and `||' and the operand of `!'. C takes no struct there, and C++ asks the class's conversion to
+%% bool in these places alone ([conv]/4, a contextual conversion), so no other use of the object asks the function: `int
+%% n = p' stays refused. `!a' IS THE TYPE MACRO'S `<name>_not' WHERE IT DEFINES ONE, else the negation of its truth
+%% value. An instance with neither is read as it is written, and refused as C refuses a struct there
+ccl_truth_expr(C) --> ccl_expr(C0), { ccl_iop_truth(C0, C) }.
+ccl_iop_truth(E, X) :- ccl_iop_inst(E, N), atom_concat(N, '_bool', F), ccl_iop_declared(F, Ps), !,
+    ccl_iop_args([E], Ps, 'bool', N, Args), X = call(id(F), Args).
+ccl_iop_truth(E, E).
+ccl_iop_not(A, X) :- ccl_iop_inst(A, N), atom_concat(N, '_not', F), ccl_iop_declared(F, Ps), !,
+    ccl_iop_args([A], Ps, '!', N, Args), X = call(id(F), Args).
+ccl_iop_not(A, not(X)) :- ccl_iop_truth(A, X).
+%% A STEP OVER AN INSTANCE (1.6.130): `++a' and `--a' are `<name>_inc(&a)' and `<name>_dec(&a)', `a++' and `a--'
+%% `<name>_post_inc(&a)' and `<name>_post_dec(&a)' -- the two forms are two functions, as C++'s `operator++()' and
+%% `operator++(int)' are --, the operand by its address where the function's parameter is a pointer. In C a type macro
+%% that defines none is refused by the function's name; in C++ the operator is then C++'s own
+ccl_iop_step(Op, W, A, _, X) :- ccl_iop_inst(A, N), atomic_list_concat([N, '_', W], F),
+    ( ccl_iop_declared(F, Ps) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, W) ), !,
+    ccl_iop_args([A], Ps, Op, N, Args), X = call(id(F), Args).
+ccl_iop_step(_, _, _, E, E).
 %% A POINTER'S TYPE MACRO (0.309; what std::unique_ptr needs: `*p', `p->x'): one whose macro file has the fact
 %% `pointer_<N>' beside its type_<N>/3 makes instances whose `*p' is `*<name>_deref(&p)' and whose `p->m' is
 %% `<name>_arrow(&p)->m': the two functions give the object's address, and C's own `*' and `->' give its place, so
@@ -5172,10 +5196,16 @@ ccl_iop_inst_named(N) :- nb_current('$ccl_instances', Is), \+ nb_current('$ccl_l
     member(inst(_, _, IT, _), Is), ccl_inst_type_name(IT, N0), N0 == N, !.
 %% the instance whose type an object has, a reference's the object's it refers to; the instance that a pointer points
 %% to; none in a library header's read (C++'s, ccl_lib_unit/1)
-ccl_iop_inst(A, N) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(A, T0), _, fail), T0 \== unknown,
+ccl_iop_inst(A, N) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), ccl_iop_type_of(A, T0), T0 \== unknown,
     ( T0 = ref(_, T) -> true ; T0 = rref(_, T) -> true ; T = T0 ), ccl_iop_inst_type(T, N).
-ccl_iop_ptr_inst(A, N) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(A, T), _, fail), T \== unknown,
+ccl_iop_ptr_inst(A, N) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), ccl_iop_type_of(A, T), T \== unknown,
     catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), ccl_iop_inst_type(PT, N).
+%% AN OPERAND'S TYPE IN A MEMBER FUNCTION'S BODY (1.6.130): a class's data member is typed there as the format macros
+%% type it (1.6.73, ccl_cls_member_type/2, under their flag), so `len(items)', `items[i]' and `push_back(this->items, x)'
+%% over a member that is an instance's object are the instance's calls. They were read as they were written -- the
+%% reader declares neither `this' nor the class's members in the body --, and the safe part refused what it was handed
+ccl_iop_type_of(A, T) :- ( nb_current('$ccl_fmt_cls', F0) -> true ; F0 = no ), nb_setval('$ccl_fmt_cls', yes),
+    ( catch(ccl_type_of(A, T0), _, fail) -> nb_setval('$ccl_fmt_cls', F0), T = T0 ; nb_setval('$ccl_fmt_cls', F0), fail ).
 ccl_iop_inst_type(T, N) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag), nb_getval('$ccl_instances', Is),
     member(inst(_, _, IT, _), Is), catch(ccl_resolve_type(IT, IR), _, fail), IR = base(_, [struct(Tag2, _)]), Tag2 == Tag, ccl_inst_type_name(IT, N), !.
 %% an operand by its address where the parameter is a pointer to an instance -- an lvalue of that instance's type; an
@@ -5263,15 +5293,15 @@ ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A
 ccl_unary_('__alignof__', id, A) --> !, ccl_id('__alignof__'), ccl_alignof_operand(A).
 ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_kw(co_yield), ccl_assign_expr(E).
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
-ccl_unary_('++', p, preinc(E)) --> !, ccl_p('++'), ccl_unary(E).
-ccl_unary_('--', p, predec(E)) --> !, ccl_p('--'), ccl_unary(E).
+ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_unary(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
+ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_unary(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
 ccl_unary_('&&', p, label_addr(L, N)) --> !, ccl_line(L), ccl_p('&&'), ccl_id(N).   % GNU'S ADDRESS OF A LABEL, `&&L' (1.6.79): a `void *', its line kept for a label that the function does not declare
 ccl_unary_('&', p, addr(E))    --> !, ccl_p('&'), ccl_cast_expr(E), { ccl_iop_address(E) }.
 ccl_unary_('*', p, D)          --> !, ccl_p('*'), ccl_cast_expr(E), { ccl_iop_deref(E, D) }.
 ccl_unary_('+', p, pos(E))     --> !, ccl_p('+'), ccl_cast_expr(E).
 ccl_unary_('-', p, E)          --> !, ccl_p('-'), ccl_cast_expr(X), { ccl_iop_unary('-', X, neg(X), E) }.
 ccl_unary_('~', p, E)          --> !, ccl_p('~'), ccl_cast_expr(X), { ccl_iop_unary('~', X, bitnot(X), E) }.
-ccl_unary_('!', p, not(E))     --> !, ccl_p('!'), ccl_cast_expr(E).
+ccl_unary_('!', p, E)          --> !, ccl_p('!'), ccl_cast_expr(X), { ccl_iop_not(X, E) }.
 ccl_unary_('_Alignof', id, A) --> !, ccl_id('_Alignof'), ccl_alignof_operand(A).           % C11's spelling; C23's `alignof' is the same word made the language's
 ccl_unary_(alignof, id, A) --> ccl_c23, !, ccl_id(alignof), ccl_alignof_operand(A).
 ccl_unary_(sizeof, kw, E)      --> !, ccl_kw(sizeof), ( ccl_p('...'), !, ccl_p('('), ccl_id(N), ccl_p(')'), { E = sizeof_pack(N) } ; ccl_p('('), ccl_type_name([], T), ccl_p(')'), !, { E = sizeof_type(T) } ; ccl_unary(X), { E = sizeof(X) } ).   % sizeof...(Ts)
@@ -5353,8 +5383,8 @@ ccl_postfix_p('->', A, E) --> ccl_cpp, ccl_p('->'), ccl_p('~'), !, ccl_id(T), cc
 ccl_postfix_p('.', A, E) --> !, ccl_p('.'), ccl_member_name(N), ccl_postfix_(member(A, N), E).
 ccl_postfix_p('->', A, E) --> !, ccl_p('->'), ccl_member_name(N), { ccl_iop_arrow(A, A1) }, ccl_postfix_(arrow(A1, N), E).
 ccl_postfix_p('...', A, E) --> ccl_cpp, ccl_p('...'), ccl_p('['), !, ccl_expr(I), ccl_p(']'), ccl_postfix_(pack_index(A, I), E).   % C++26's pack indexing in an expression, `args...[1]' (a bare `args...' is the caller's expansion, left to it)
-ccl_postfix_p('++', A, E) --> !, ccl_p('++'), ccl_postfix_(postinc(A), E).
-ccl_postfix_p('--', A, E) --> !, ccl_p('--'), ccl_postfix_(postdec(A), E).
+ccl_postfix_p('++', A, E) --> !, ccl_p('++'), { ccl_iop_step('++', post_inc, A, postinc(A), X) }, ccl_postfix_(X, E).
+ccl_postfix_p('--', A, E) --> !, ccl_p('--'), { ccl_iop_step('--', post_dec, A, postdec(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p(_, E, E) --> [].
 %% `__f_.~__compressed_pair<_Target, _Alloc>()' (libc++ 18's __alloc_func::destroy): the destructor named with its class's
 %% template arguments, which are DROPPED -- the destructor called is the object's own class's whatever the spelling (0.93)

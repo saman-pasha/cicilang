@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.129 the versions are: the module 1.6.129 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 268 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 291 (`ccl_lowering_version/1`,
+At 1.6.130 the versions are: the module 1.6.130 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 269 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 292 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -579,7 +579,12 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             fmtuse_later.c, fmtuse_val.c, fmtuse_lib.c, fmtuse_none.c and fmtuse_later23.c, a format
                             macro's argument that nothing declares yet, for the driver gate (1.6.72); extern_static.c,
                             extern_lib.c and extern_decl.c, a borrow of an own array kept across another unit's call of
-                            a static array and across a library function's call, for the driver gate (1.6.128)
+                            a static array and across a library function's call, for the driver gate (1.6.128);
+                            op_step.c and op_post_step.c over run/topers3.pl, a step that the type macro does not
+                            define, and mclash_builtin.c, mclash_library.c and mclash_compiler.c, each over its macro
+                            file, a macro file's clause for a predicate that exists already (1.6.130); mfiles_two.c, one
+                            unit over two macro files that define one predicate, refused, and mfiles_after.c, a unit
+                            over the second file read after it (1.6.130)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -591,7 +596,9 @@ test/c/link/                two files linked into one program; the ABI against c
                             that share a handle, over the program's one pool (sp_a.c, sp_b.c, 1.6.5); a function and an
                             extern object that a block declares, another unit defining them (blockfn_main.c,
                             blockfn_def.c, 1.6.14); _BitInt values across the calls both ways, as clang passes them
-                            (bitint_main.c and bitint_helper.c over bitint.h, 1.6.57)
+                            (bitint_main.c and bitint_helper.c over bitint.h, 1.6.57); three units over two macro files
+                            that define one predicate, built by one command in any order (mfiles_a.c, mfiles_b.c,
+                            mfiles_c.c, 1.6.130)
 test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.std, NAME.needs (0.224), NAME.ref
                             (0.225); pp_defs.h, fileconst.h, ppinclude.h, hdrdefs.h, ftmacro.h, embed.txt, empty.txt;
                             ctext.pl, the macro file of ctext.c (0.260); tvector.pl, tvhdr.h and
@@ -751,7 +758,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             C++, and stmtcopies.c, copies of a statement expression's value (1.6.128); ljswitch.c, a
                             switch over a setjmp's value, built as C and as C++, recordstatics.c, a record of static
                             pointers stored into new memory, and noreturnptr.c, GCC's noreturn on a pointer to a
-                            function, built as C and as C++ (1.6.129)
+                            function, built as C and as C++ (1.6.129); topers3.pl, of operators3.c: the truth value of
+                            an instance, its `!' and its steps, built as C and as C++ (1.6.130); ccvector.c, a program
+                            over <vector.pl> that sorts before the fixtures over tvector.pl, two macro files of one
+                            predicate in the compile gate's one process (1.6.130)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1032,7 +1042,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             member function's tied result read after a call that may replace its field and returned out
                             of its object's function, new_record_fresh.cpp, new memory in a record stored into new
                             memory, and anonunion_type.cpp and anonunion_enum.cpp, a type declared in an anonymous union
-                            (1.6.129)
+                            (1.6.129); step_pre_struct.cpp and step_post_struct.cpp, a step over a plain struct, refused
+                            in clang++'s words (1.6.130)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1223,7 +1234,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             that delete its object (1.6.128); mutableown.cpp, mutable own members written in const
                             member functions, tiethis.cpp, member functions' results tied to their objects,
                             newstatics.cpp, records of static pointers in braced new-expressions, and anonunionkept.cpp,
-                            what the rule of a type in an anonymous union keeps (1.6.129)
+                            what the rule of a type in an anonymous union keeps (1.6.129); ccllibmembers.cpp over
+                            <vector.pl>, <memory.pl>, <string.pl> and <string_view.pl>, a data member that is an
+                            instance's object in a member function's calls by name and operators (1.6.130)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
@@ -1250,8 +1263,10 @@ test/ccllib/                the three runs' programs: NAME.c, a ccllib program; 
                             precision, the reads that fail, a stringstream's room and its empty reads (1.6.3);
                             numbers.c, the numbers as C++'s: the ratio operations, the engine and the
                             distributions, complex, a bool's limits, to_chars and from_chars (1.6.4);
-                            sharedthreads.c, shared_ptr and weak_ptr over four threads, and mutex.c's threads
-                            (1.6.5)
+                            sharedthreads.c, shared_ptr and weak_ptr over four threads, and mutex.c's threads (1.6.5);
+                            textstreams.c, the streams over a string, a view, a bitset and the pointers, getline and the
+                            reads into a string, and values.c, the hashes, the truth values, the null pointer's
+                            relations, variant_size, equal_range and the compare with a view (1.6.130)
 test/ccllib/safe/           ccllib programs that the safe part refuses, as C and as C++: NAME.c, NAME.expect, and
                             NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c and
                             string_self_c_str.c, a borrow handed to a call that may replace its owner (0.293);
@@ -1267,20 +1282,25 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             not hold, be made of or be compared with, the typed calls that name no alternative, and
                             the visits whose family does not fit (0.308); unique_ptr_*.c and make_unique_*.c, what a
                             unique_ptr may not hold or be made of, its borrows, its moves and its release (0.309);
-                            shared_ptr_*.c and make_shared_*.c, the same of a shared_ptr (1.1.3); hash_float.c and
-                            hash_struct.c, the types that hash refuses (1.1.4); any_of_pointer.c, any_of_array.c,
-                            weak_ptr_of_pointer.c and weak_ptr_two_types.c (1.1.5); algorithm_view_sort.c (1.2.0),
-                            iostream_no_word.c (1.3.0), charconv_rvalue.c (1.4.0), atomic_of_struct.c (1.5.0) and
-                            mutex_of_int.c (1.6.0); sstream_str_write.c and sstream_str_free.c, a stringstream's str,
-                            a borrow (1.6.3); ratio_zero_den.c, ratio_overflow.c, ratio_sum_overflow.c,
-                            ratio_divide_zero.c, complex_of_int.c, charconv_bool.c and charconv_prec_int.c, what
-                            the numbers refuse (1.6.4); void_assign.c, a void value assigned over a vector, refused as
-                            C by its type macro and as C++ in clang++'s words (1.6.14); drop_in_loop.c, a vector that a
-                            for declares, dropped in each pass and pushed to again in the next (1.6.19); seven
-                            refusals of a value of no conversion, in clang's words of its site as C, their C++ words in
-                            NAME.expect.cpp (1.6.26); borrow_into_call_index.c, borrow_into_call_two.c and
-                            push_through_two.c, a borrow through `pv[0]` and through a pointer to the pointer to the
-                            vector (1.6.128)
+                            shared_ptr_*.c and make_shared_*.c, the same of a shared_ptr (1.1.3); hash_struct.c, the
+                            type that hash refuses (1.1.4; hash_float.c beside it until 1.6.130); any_of_pointer.c,
+                            any_of_array.c, weak_ptr_of_pointer.c and weak_ptr_two_types.c (1.1.5);
+                            algorithm_view_sort.c (1.2.0), iostream_no_word.c (1.3.0), charconv_rvalue.c (1.4.0),
+                            atomic_of_struct.c (1.5.0) and mutex_of_int.c (1.6.0); sstream_str_write.c and
+                            sstream_str_free.c, a stringstream's str, a borrow (1.6.3); ratio_zero_den.c,
+                            ratio_overflow.c, ratio_sum_overflow.c, ratio_divide_zero.c, complex_of_int.c,
+                            charconv_bool.c and charconv_prec_int.c, what the numbers refuse (1.6.4); void_assign.c, a
+                            void value assigned over a vector, refused as C by its type macro and as C++ in clang++'s
+                            words (1.6.14); drop_in_loop.c, a vector that a for declares, dropped in each pass and
+                            pushed to again in the next (1.6.19); seven refusals of a value of no conversion, in clang's
+                            words of its site as C, their C++ words in NAME.expect.cpp (1.6.26);
+                            borrow_into_call_index.c, borrow_into_call_two.c and push_through_two.c, a borrow through
+                            `pv[0]` and through a pointer to the pointer to the vector (1.6.128); hash_vector.c,
+                            hash_optional_struct.c and hash_variant_struct.c, the hashes that are not there,
+                            truth_vector.c and step_vector.c, a vector where a condition stands and under a step,
+                            stream_write_vector.c and stream_read_view.c, what a stream neither writes nor reads,
+                            unique_ptr_eq_number.c, and bitset_to_string_no_string.c, a bitset's to_string in a unit
+                            with no string (1.6.130)
 test/ccllib/alone/          ccllib programs with no twin, built as C and as C++ (0.281): NAME.c, NAME.expect;
                             stops.c, what stops a ccllib program, each case in a child of its own; tree_rules.c,
                             the rules of the tree of a set and a map, read from the instance's own fields;

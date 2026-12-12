@@ -672,6 +672,45 @@ k158 :- check('the address of an element that [] gives as a place is the place\'
     ( fn_body('run/operators.c', main, B), sub_t(var(q, _, addr(deref(call(id(F), [addr(id(r)), int(2)])))), B), F == ring_int_4_index,
       op_refused('op_item_addr.c', 7, 'the address of an element of bits_12 is not taken: v[i] is a value there, with no place of its own') )).
 
+%% OPERATORS ON INSTANCES, PART 3 (1.6.130): test/c/run/operators3.c over its topers3.pl, and the refusals op_step.c and
+%% op_post_step.c
+k174 :- check('the truth value of an instance is its type macro\'s _bool: the condition of an if, a while, a do and a for, the first operand of ?:, each operand of && and ||, the operand of !, and an object through a pointer',
+    ( fn_body('run/operators3.c', main, B), A = call(id(tally_int_bool), [addr(id(a))]), Z = call(id(tally_int_bool), [addr(id(z))]),
+      sub_t(if(_, A, _, none), B), sub_t(if(_, Z, _, expr(_, _)), B), sub_t(if(_, not(Z), _, none), B),
+      sub_t(bin('&&', A, Z), B), sub_t(bin('||', A, Z), B), sub_t(cond(A, int(1), int(2)), B), sub_t(cond(Z, int(1), int(2)), B),
+      sub_t(while(_, A, _), B), sub_t(do(_, _, not(Z)), B), sub_t(do(_, _, Z), B), sub_t(for(_, _, call(id(tally_int_bool), [addr(id(i))]), _, _), B),
+      sub_t(cond(call(id(tally_double_bool), [addr(id(f))]), int(1), int(0)), B),
+      fn_body('run/operators3.c', twice, T), sub_t(cond(call(id(tally_int_bool), [addr(deref(id(t)))]), _, _), T) )).
+
+k175 :- check('!a over an instance is its type macro\'s _not where it defines one, and the negation of its _bool where it does not; a scalar\'s ! and a pointer\'s stay C\'s',
+    ( fn_body('run/operators3.c', main, B), G = addr(id(g)),
+      sub_t(var(x, _, call(id(toggle_not), [G])), B), sub_t(if(_, call(id(toggle_not), [G]), _, none), B),
+      sub_t(bin('&&', call(id(toggle_bool), [G]), call(id(tally_int_bool), [addr(id(a))])), B),
+      \+ sub_t(not(call(id(toggle_bool), _)), B), sub_t(not(id(k)), B), sub_t(not(id(p)), B) )).
+
+k176 :- check('++a and --a over an instance are its _inc and _dec, a++ and a-- its _post_inc and _post_dec, each over the object\'s address; a scalar\'s steps stay C\'s; a type macro that defines none is refused at its line by the function\'s name',
+    ( fn_body('run/operators3.c', main, B), A = addr(id(a)),
+      sub_t(var(b, _, call(id(tally_int_inc), [A])), B), sub_t(var(c, _, call(id(tally_int_post_inc), [A])), B),
+      sub_t(var(d, _, call(id(tally_int_dec), [A])), B), sub_t(var(e, _, call(id(tally_int_post_dec), [A])), B),
+      sub_t(for(_, _, _, call(id(tally_int_dec), [addr(id(i))]), _), B), sub_t(expr(_, call(id(tally_double_post_inc), [addr(id(f))])), B),
+      sub_t(postinc(id(k)), B), sub_t(preinc(id(k)), B), sub_t(predec(id(p)), B), sub_t(postinc(id(p)), B),
+      op_refused('op_step.c', 5, 'the operator ++ of plain is not defined: its type macro defines no plain_inc'),
+      op_refused('op_post_step.c', 5, 'the operator -- of plain is not defined: its type macro defines no plain_post_dec') )).
+
+%% A MACRO FILE'S CLAUSE FOR A PREDICATE THAT EXISTS ALREADY (1.6.130): mclash_builtin.c, mclash_library.c and
+%% mclash_compiler.c, each over its macro file
+k177 :- check('a macro file\'s clause for a predicate that exists already is refused at its #include\'s line by name, with the cure: a builtin of cocolog\'s, a predicate of cocolog\'s library, a predicate of the compiler\'s library',
+    ( op_refused('mclash_builtin.c', 3, 'the macro file mclash_builtin.pl defines atom_length/2, a builtin of cocolog\'s, which no clause replaces: it takes another name, and a macro of that name is written ccl_macro_atom_length'),
+      op_refused('mclash_library.c', 2, 'the macro file mclash_library.pl defines append/3, a predicate of cocolog\'s library, which its clauses would join: it takes another name, and a macro of that name is written ccl_macro_append'),
+      op_refused('mclash_compiler.c', 2, 'the macro file mclash_compiler.pl defines ccl_type_word/2, a predicate of the compiler\'s library, which its clauses would join: it takes another name, and a macro of that name is written ccl_macro_ccl_type_word') )).
+
+%% TWO MACRO FILES THAT DEFINE ONE PREDICATE (1.6.130): mfiles_two.c, one unit over both, and mfiles_after.c, a unit over
+%% the second file read after the first file took the predicate
+k178 :- check('two macro files of one unit that define one predicate are refused at the second one\'s #include by name; a later unit over the second file meets that file\'s clauses, read again',
+    ( op_refused('mfiles_two.c', 5, 'the macro files vector.pl and tvector.pl of one unit define type_vector/3: a predicate is one file\'s'),
+      c('mfiles_after.c', P), cicilang_ast(P, unit(Is)), sub_t(call(id(vector_int_push), [addr(id(v)), int(5)]), Is),
+      sub_t(function(_, _, _, vector_int_from, _, _, _), Is) )).
+
 %% CALLS BY NAME TOLD BY AN ARGUMENT'S TYPE (0.288): test/c/run/typednames.c over its tnames.pl
 k159 :- check('a call by name asks the function named with the word of an argument\'s type before the plain one: a text, a literal, an array of char, a pointer to const char, a character; a form told by the count, and by the count with the word; the third argument\'s word',
     ( fn_body('run/typednames.c', main, B), atom_codes(ef, S1),
@@ -1172,6 +1211,14 @@ t_checks :-
     k157,
     section('the address of an element: a place\'s is taken, a value\'s refused (0.286)'),
     k158,
+    section('operators on instances, part 3: the truth value, !, and the steps (1.6.130)'),
+    k174,
+    k175,
+    k176,
+    section('a macro file\'s clause for a predicate that exists already (1.6.130)'),
+    k177,
+    section('two macro files that define one predicate (1.6.130)'),
+    k178,
     section('calls by name told by an argument\'s type; each word that a type asks (0.288)'),
     k159,
     k160,

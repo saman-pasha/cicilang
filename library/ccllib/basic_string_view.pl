@@ -41,6 +41,12 @@ ccllib_view_fn(of_basic_string_char, "@N @{N}_of_basic_string_char(const basic_s
 }").
 %% -- the size and the characters
 ccllib_view_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
+%% the hash (1.6.130): FNV-1a over the characters, the number that a string of them has
+ccllib_view_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
+    unsigned long long h = 14695981039346656037ULL;
+    for (size_t i = 0; i < v->len; i++) { h ^= (unsigned char)v->data[i]; h *= 1099511628211ULL; }
+    return h;
+}").
 ccllib_view_fn(length, "size_t @{N}_length(const @N *v) { return v->len; }").
 ccllib_view_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_view_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
@@ -100,6 +106,13 @@ ccllib_view_fn(compare4_ptr_const_char, "int @{N}_compare4_ptr_const_char(const 
     if (pos > v->len) abort();
     if (n > v->len - pos) n = v->len - pos;
     return @{N}__cmp(v->data + pos, n, s, strlen(s));
+}").
+%% a part of the view with a string (1.6.130)
+ccllib_view_fn(compare4_basic_string_char,
+"int @{N}_compare4_basic_string_char(const @N *v, size_t pos, size_t n, const basic_string_char *t) {
+    if (pos > v->len) abort();
+    if (n > v->len - pos) n = v->len - pos;
+    return @{N}__cmp(v->data + pos, n, t->data ? t->data : t->u.small, t->len);
 }").
 ccllib_view_fn(compare5_ptr_const_char,
 "int @{N}_compare5_ptr_const_char(const @N *v, size_t pos, size_t n, const char *s, size_t k) {

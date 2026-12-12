@@ -551,6 +551,7 @@ ccl_basic_word([long, long], llong).         ccl_basic_word([int, long, long], l
 ccl_basic_word([int, long, long, signed], llong).  ccl_basic_word([long, long, unsigned], ullong).  ccl_basic_word([int, long, long, unsigned], ullong).
 ccl_basic_word([float], float).              ccl_basic_word([double], double).              ccl_basic_word([double, long], ldouble).
 ccl_basic_word(['_Bool'], bool).             ccl_basic_word([bool], bool).                  ccl_basic_word([void], void).
+ccl_basic_word([nullptr_t], nullptr_t).      % the type of `nullptr' (1.6.130): `p == nullptr' over an instance asks `<name>_eq_nullptr_t'
 
 %% ---- resolving ------------------------------------------------------------------
 %% a typedef resolves to its end in one step: the chain (size_t -> __darwin_size_t

@@ -123,3 +123,20 @@ ccllib_alg_element_type(V, T) :- ccllib_alg_range(V, _, _, T).
 %% a range that a mutating algorithm may write, or the module's refusal by name
 ccllib_alg_mut(V, Kind, N, T, What) :- ccllib_alg_range(V, Kind, N, T),
     ( ccllib_alg_mutable(Kind) -> true ; atomic_list_concat([What, ' over a view: a view is read-only'], M), ccl_macro_error(M) ).
+
+%% AN INSTANCE OF THE UNIT BY ITS NAME (1.6.130; a stream that writes a string, a bitset that gives one): Kind is the
+%% type macro's name and As its arguments. ccllib_instance(+N, -Kind, -As)
+ccllib_instance(N, Kind, As) :- atom(N), nb_current('$ccl_instances', Is),
+    member(inst(Kind, As, IT, _), Is), ccl_inst_type_name(IT, N0), N0 == N, !.
+
+%% THE HASH OF A SCALAR (1.6.130; <functional.pl>'s hash, and the hash of an optional and of a variant, which are their
+%% value's): Text is the C text of the hash of X, an expression's text, of the type T -- an integer's, an enum's and a
+%% pointer's one FNV-1a step over the value as an unsigned long long, as hash(x) has been since 1.1.4; a floating
+%% number's the same step over the bits of its double, zero for both zeros, which are equal ([unord.hash]/5.3: equal
+%% values hash alike). It fails for another type. ccllib_hash_text(+T, +X, -Text)
+ccllib_hash_text(T, X, Text) :- catch(( ccl_is_integer(T) ; ccl_is_pointer(T) ), _, fail), !,
+    atomic_list_concat(['(((unsigned long long)(', X, ') ^ 2166136261ULL) * 16777619ULL)'], Text).
+ccllib_hash_text(T, X, Text) :- catch(ccl_is_float(T), _, fail), !,
+    atomic_list_concat(['({ double __ccl_hd = (double)(', X, '); unsigned long long __ccl_hb = 0; ',
+                        'if (__ccl_hd != 0) __builtin_memcpy(&__ccl_hb, &__ccl_hd, sizeof __ccl_hb); ',
+                        '(__ccl_hb ^ 2166136261ULL) * 16777619ULL; })'], Text).

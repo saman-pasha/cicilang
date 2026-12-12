@@ -18,7 +18,7 @@
 %%   bitset<12> c = "1010" reads its text as C++'s constructor does -- the LAST character is the bit 0, the first 12
 %%     characters are taken -- and stops the program at a character that is no 0 and no 1, where C++ throws;
 %%   to_ulong(b) and to_ullong(b) stop the program where a bit past the result's width is set, where C++'s throw;
-%%   there is no to_string (ccllib's string comes later) and no hash; a list literal makes no bitset;
+%%   to_string(b), hash(b) and `out << b' are there since 1.6.130; a list literal makes no bitset;
 %%   the operators take their operands by value: `a & b | c' chains, and an operand of 1000 bits is 125 bytes copied.
 %%     `a &= b' changes a in its place. Both operands are sets of one count: a number is no operand -- `b == 5' and
 %%     `b &= 5', which C++ takes through its constructor, are refused by name (`no conversion from 'int' to
@@ -28,6 +28,17 @@ type_bitset([int(K)], base([], [typedef(N)]), Items) :- integer(K), !,
     ( K >= 1 -> true ; ccl_macro_error('a bitset has one bit at least') ),
     ccllib_bitset_holes(K, N, Hs), ccl_c_items("typedef struct @N { unsigned long long w[@w]; } @N;", Hs, Items).
 type_bitset(_, _, _) :- ccl_macro_error('a bitset takes the count of its bits, a number').
+%% to_string(b) (1.6.130): the bits as a string of ccllib's, the bit 0 its last character, as C++'s; its text names the
+%% string's instance, which <string.pl> makes, so a unit with none is told so by name
+fn_bitset(to_string, [int(K)], Items) :- integer(K), !,
+    (   ccllib_instance(basic_string_char, basic_string, _) -> true
+    ;   ccl_macro_error('a bitset''s to_string gives a string: include <string.pl> before the call') ),
+    ccllib_bitset_holes(K, _, Hs),
+    ccl_c_items("basic_string_char @{N}_to_string(const @N *v) {
+    basic_string_char r = {0};
+    for (size_t i = @k; i > 0; i--) basic_string_char_push_back(&r, (v->w[(i - 1) / 64] >> ((i - 1) % 64) & 1) ? '1' : '0');
+    return r;
+}", Hs, Items).
 fn_bitset(Name, [int(K)], Items) :-
     integer(K), ccllib_bitset_fn(Name, Text), ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
 %% the holes of a text: @N the instance's name, @k the count of its bits, @w the count of its words
@@ -39,6 +50,12 @@ ccllib_bitset_fn('_trim', "static void @{N}__trim(@N *v) {
     v->w[@w - 1] &= @k % 64 ? (1ULL << (@k % 64)) - 1 : ~0ULL;
 }").
 ccllib_bitset_fn(size, "size_t @{N}_size(const @N *v) { return @k; }").
+%% the hash (1.6.130): FNV-1a over the words, whose bits past the count are zero
+ccllib_bitset_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
+    unsigned long long h = 14695981039346656037ULL;
+    for (size_t i = 0; i < @w; i++) { h ^= v->w[i]; h *= 1099511628211ULL; }
+    return h;
+}").
 ccllib_bitset_fn(count, "size_t @{N}_count(const @N *v) {
     size_t n = 0;
     for (size_t i = 0; i < @w; i++) n += (size_t)__builtin_popcountll(v->w[i]);

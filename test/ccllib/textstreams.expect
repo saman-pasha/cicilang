@@ -1,0 +1,27 @@
+hello view 0000100101
+...hello|
+...view|
+..0000100101|
+[][]
+a string that is longer than the fifteen characters of the small form
+0000100101 10
+1000000000000000000000000000000000000000000000000000000000000000000001
+1000000000000000000000000000000000000000000000000000000000000000000001 70
+alpha
+[ beta]
+[gamma delta]
+<rest of it><><last>
+3 failed [last]
+one(3)two(3)three(5)four(4)
+4 1 [four]
+0 [kept]
+abc defgh
+hello/view/0000100101
+1 []
+110
+hello view 0000100101
+[][third line here]
+open and good
+no more: [third line here]
+01
+exit 0

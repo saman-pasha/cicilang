@@ -18,7 +18,7 @@
 %%     over an optional<double>, where `o == 5' is refused by name, an operand of another type;
 %%   an optional is made of a value by `=' and of its own type alone: there is no make_optional, whose argument names
 %%     no instance, no in_place, and no optional<double> made of an optional<int>;
-%%   and_then, transform and or_else are C++23's (phase 3), and hash comes with phase 1b's hash.
+%%   and_then, transform and or_else are C++23's (phase 3); hash(o) is its value's, and `if (o)' asks has_value (1.6.130).
 :- ensure_loaded(library(ccllib/ccllib)).
 type_optional([T], base([], [typedef(N)]), Items) :- !,
     ccllib_plain_element('an optional''s value', T),
@@ -26,6 +26,13 @@ type_optional([T], base([], [typedef(N)]), Items) :- !,
     ( catch(ccl_type_word(T, nullopt_t), _, fail) -> ccl_macro_error('an optional''s value is no nullopt_t') ; true ),
     ccllib_optional_holes(T, N, Hs), ccl_c_items("typedef struct @N { @T value; unsigned char has; } @N;", Hs, Items).
 type_optional(_, _, _) :- ccl_macro_error('an optional takes one type, its value''s').
+%% the hash (1.6.130): its value's (ccllib_hash_text/3), and zero where it has none; a value whose type has no hash is
+%% refused by name
+fn_optional(hash, [T], Items) :- !,
+    (   ccllib_hash_text(T, 'v->value', H) -> true
+    ;   ccl_macro_error('an optional''s hash is its value''s: the value is an integer, an enum, a pointer or a floating number') ),
+    atomic_list_concat(['unsigned long long @{N}_hash(const @N *v) { return v->has ? ', H, ' : 0; }'], Text),
+    ccllib_optional_holes(T, _, Hs), ccl_c_items(Text, Hs, Items).
 fn_optional(Name, [T], Items) :-
     ccllib_optional_key(Name, T, Key), ccllib_optional_fn(Key, Text), ccllib_optional_holes(T, _, Hs),
     ccl_c_items(Text, Hs, Items).
@@ -55,6 +62,8 @@ ccllib_optional_fn(of_nullopt_t, "@N @{N}_of_nullopt_t(nullopt_t n) {
     return v;
 }").
 ccllib_optional_fn(has_value, "int @{N}_has_value(const @N *v) { return v->has; }").
+%% the truth value (1.6.130; the reader's `_bool'): `if (o)', `!o', `o && p' ask whether it has a value
+ccllib_optional_fn(bool, "int @{N}_bool(const @N *v) { return v->has; }").
 ccllib_optional_fn(value, "@T @{N}_value(const @N *v) {
     if (!v->has) abort();
     return v->value;

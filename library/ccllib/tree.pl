@@ -37,6 +37,7 @@ ccllib_tree_type(O, Items) :-
         "} @{N}_node;",
         unique-"typedef struct @N { size_t len, cap, top, free, root, mods; own @{N}_node *data; } @N;",
         multi-"typedef struct @N { size_t len, cap, top, free, root, mods, seq; own @{N}_node *data; } @N;",
+        "typedef struct @{N}_range { size_t first, second; } @{N}_range;",
         "void @{N}_drop(@N *v) { free(v->data); }"], Text),
     ccllib_tree_holes(N, K, V, Hs), ccl_c_items(Text, Hs, Items).
 ccllib_tree_fn(O, Name, Items) :-
@@ -464,6 +465,15 @@ ccllib_tree_text(lower_bound, _, [
     "size_t @{N}_lower_bound(const @N *v, @K k) { return @{N}__place(v, @{N}__lb(v, k)); }"]).
 ccllib_tree_text(upper_bound, _, [
     "size_t @{N}_upper_bound(const @N *v, @K k) { return @{N}__place(v, @{N}__ub(v, k)); }"]).
+%% equal_range(m, k) (1.6.130): the two places of lower_bound and upper_bound in one value, `first' and `second', as
+%% C++'s pair of iterators -- the entries of the key k are the places from `first' up to `second', which next(m, p) walks
+ccllib_tree_text(equal_range, _, [
+    "@{N}_range @{N}_equal_range(const @N *v, @K k) {",
+    "    @{N}_range r;",
+    "    r.first = @{N}_lower_bound(v, k);",
+    "    r.second = @{N}_upper_bound(v, k);",
+    "    return r;",
+    "}"]).
 ccllib_tree_text(at, tree(map, unique, _, _, _, _), [
     "@V @{N}_at(const @N *v, @K k) {",
     "    size_t q = @{N}__lb(v, k);",

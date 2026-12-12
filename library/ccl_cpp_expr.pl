@@ -2862,7 +2862,8 @@ cpp_operator(Op, A, Args, Plain, E) :-
 %% lowering words them; they were `no_operator(...)', and `!s' reached LLVM's parser. A class's operand keeps its term, and
 %% a library's body its own, which its substitution failures read
 cpp_builtin_op_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(A, TA, RA),
-    (   Args == [] -> ( Op == '*' -> W = pointer_operand(indirection, TA) ; memberchk(Op, ['-', '+', '~', '!']) -> W = unary_operand(TA) )
+    (   Args == [] -> ( Op == '*' -> W = pointer_operand(indirection, TA) ; memberchk(Op, ['-', '+', '~', '!']) -> W = unary_operand(TA)
+                      ; Op == '++' -> W = step_record(add, TA) ; Op == '--' -> W = step_record(sub, TA) )   % `++s' over a plain struct (1.6.130): `cannot increment value of type 'S'', which was `no_operator(++)'
     ;   Args = [B], cpp_plain_operand_text(B, TB, RB), ( RA == record ; RB == record ),
         ( RA == record, cpp_assign_op(Op) -> W = no_viable_assign(Op) ; Op == '[]' -> cpp_subscript_words(A, TA, W) ; W = binary_operands(TA, TB) ) ), !,
     ( Args == [] -> RA == record ; true ).

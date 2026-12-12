@@ -23,12 +23,12 @@ type_ostream([T], base([], [typedef(N)]), Items) :-
     ( ccl_arg_words([T], [char]) -> true ; ccl_macro_error('an ostream''s element is char: the other character types wait') ),
     ccl_instance_name(ostream, [T], N), ccllib_stream_type(N, Items).
 fn_ostream(Name, [T], Items) :- ccl_instance_name(ostream, [T], N), D = expr(call(id(ccllib_stdout), [])),
-    ( ccllib_stream_common_fn(Name, D, Text) ; ccllib_stream_out_fn(Name, D, Text) ),
+    ( ccllib_stream_common_fn(Name, D, Text) ; ccllib_stream_out_fn(Name, D, Text) ; ccllib_stream_inst_fn(out, Name, Text) ),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'D' = D], Items).
 
 %% std::cerr: the same stream with stderr for its file
 type_cerrstream([], base([], [typedef(N)]), Items) :-
     ccl_instance_name(cerrstream, [], N), ccllib_stream_type(N, Items).
 fn_cerrstream(Name, [], Items) :- ccl_instance_name(cerrstream, [], N), D = expr(call(id(ccllib_stderr), [])),
-    ( ccllib_stream_common_fn(Name, D, Text) ; ccllib_stream_out_fn(Name, D, Text) ),
+    ( ccllib_stream_common_fn(Name, D, Text) ; ccllib_stream_out_fn(Name, D, Text) ; ccllib_stream_inst_fn(out, Name, Text) ),
     ccl_c_items(Text, ['N' = name(N), 'D' = D], Items).

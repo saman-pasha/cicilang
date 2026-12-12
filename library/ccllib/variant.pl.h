@@ -5,4 +5,5 @@
 #define _CICILANG_CCLLIB_VARIANT_PL_H
 #include <stdlib.h>
 typedef struct monostate { char none; } monostate;
+static const size_t variant_npos = (size_t)-1;   /* the index of no alternative (1.6.130) */
 #endif

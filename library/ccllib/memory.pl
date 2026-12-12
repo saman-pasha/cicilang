@@ -26,9 +26,11 @@
 %%     constructor; a unique_ptr is made of an own pointer, `unique_ptr<point> p = r;', which moves r into it;
 %%   *p and p->m over an empty unique_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
 %%     pointer;
-%%   `if (p)', `p == nullptr' and `p == 0' have no form: `get(p)' and `get(p) == 0' are their spelling;
+%%   `if (p)', `!p', `p == NULL' and `p == nullptr' are its truth value and its relations with a null pointer (1.6.130);
+%%     `p == 0' has no form;
 %%   a unique_ptr is not copied: clone(p) is refused by name, as C++ deletes the copy;
-%%   the relations compare the pointers, as C++'s do; hash comes with phase 1b's hash, and operator<< with 1d.
+%%   the relations compare the pointers, as C++'s do; hash(p) is its pointer's hash, and `out << p' writes its pointer
+%%     (1.6.130).
 %%
 %% type_shared_ptr/3 gives `shared_ptr_point', a struct of ONE OWN POINTER that names a block's slot, and its drop: the
 %% block is one of a pool of 4096 that the instance keeps (an own array), and a block holds the object's value and the
@@ -49,7 +51,7 @@
 %%   the object is a value with no pointer in it (CCLLIB.md's open decision 2), no array and no void, and there is no
 %%     deleter and no aliasing constructor;
 %%   *p and p->m over an empty shared_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
-%%     pointer; `if (p)', `p == nullptr' and `p == 0' have no form;
+%%     pointer; `if (p)', `!p', `p == NULL' and `p == nullptr' as a unique_ptr's (1.6.130), and `p == 0' has no form;
 %%   weak_ptr<T> is there (1.1.5): `weak_ptr<int> w = p;', lock, expired, use_count, reset, swap and clone, below;
 %%   the relations compare the objects' addresses, as C++'s do; use_count(p) and unique(p) read the strong count, and
 %%     a block whose last strong owner is gone but whose weak count is not stays until the weak count ends;
@@ -86,6 +88,13 @@ ccllib_unique_ptr_text(eq, _, "int @{N}_eq(const @N *a, const @N *b) { return a-
 ccllib_unique_ptr_text(lt, _, "int @{N}_lt(const @N *a, const @N *b) { return a->p < b->p; }") :- !.
 ccllib_unique_ptr_text(le, _, "int @{N}_le(const @N *a, const @N *b) { return a->p <= b->p; }") :- !.
 ccllib_unique_ptr_text(ge, _, "int @{N}_ge(const @N *a, const @N *b) { return a->p >= b->p; }") :- !.
+%% the truth value, `if (p)' and `!p' (1.6.130; the reader's `_bool'); the relations with a null pointer, `p == NULL'
+%% by the word of C's `(void *)0' and `p == nullptr' by the word of C23's and C++'s null pointer; and the hash, the
+%% pointer's own, so that hash(p) == hash(get(p)), as C++'s is
+ccllib_unique_ptr_text(bool, _, "int @{N}_bool(const @N *u) { return u->p != 0; }") :- !.
+ccllib_unique_ptr_text(eq_ptr_void, _, "int @{N}_eq_ptr_void(const @N *a, const void *z) { return (const void *)a->p == z; }") :- !.
+ccllib_unique_ptr_text(eq_nullptr_t, _, "int @{N}_eq_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return !a->p; }") :- !.
+ccllib_unique_ptr_text(hash, _, "unsigned long long @{N}_hash(const @N *u) { return ((unsigned long long)u->p ^ 2166136261ULL) * 16777619ULL; }") :- !.
 %% `unique_ptr<point> p = r;' over an own pointer r: the birth by the word of r's type, ptr_own_point, moves r in
 ccllib_unique_ptr_text(Name, T, Text) :- atom(Name), atom_concat(of_ptr_own_, W, Name), catch(ccl_type_word(T, W), _, fail), !,
     atomic_list_concat(['@N @{N}_', Name, '(own @T *x) { @N u; u.p = x; return u; }'], Text).
@@ -157,6 +166,11 @@ ccllib_shared_ptr_text(eq, "int @{N}_eq(const @N *a, const @N *b) { return @{N}_
 ccllib_shared_ptr_text(lt, "int @{N}_lt(const @N *a, const @N *b) { return @{N}_get(a) < @{N}_get(b); }") :- !.
 ccllib_shared_ptr_text(le, "int @{N}_le(const @N *a, const @N *b) { return @{N}_get(a) <= @{N}_get(b); }") :- !.
 ccllib_shared_ptr_text(ge, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_get(a) >= @{N}_get(b); }") :- !.
+%% the truth value, the relations with a null pointer and the hash, as a unique_ptr's (1.6.130)
+ccllib_shared_ptr_text(bool, "int @{N}_bool(const @N *u) { return @{N}_get(u) != 0; }") :- !.
+ccllib_shared_ptr_text(eq_ptr_void, "int @{N}_eq_ptr_void(const @N *a, const void *z) { return (const void *)@{N}_get(a) == z; }") :- !.
+ccllib_shared_ptr_text(eq_nullptr_t, "int @{N}_eq_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return !@{N}_get(a); }") :- !.
+ccllib_shared_ptr_text(hash, "unsigned long long @{N}_hash(const @N *u) { return ((unsigned long long)@{N}_get(u) ^ 2166136261ULL) * 16777619ULL; }") :- !.
 %% the instance's `*p' and `p->m' are its deref and arrow, and make_shared and make_shared_for_overwrite its makers
 pointer_shared_ptr.
 maker_shared_ptr_make_shared.

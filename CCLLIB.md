@@ -656,12 +656,12 @@ cicilang++'s take 1.76 s and 1.78 s, nearly three times the set's twin. The targ
 
 `bitset<N>` is a struct of `(N + 63) / 64` words of 64 bits: a value with no heap and no drop, born with no bit set
 (0.11), made of a number or of a text of 0 and 1. 32 functions that a program calls, the surface of `std::bitset` but
-`to_string`, the hash and the stream operators: `count`, `any`, `none`, `all`, `test`, `b[i]` and `b[i] = x`, `set`,
-`reset`, `flip`, `to_ulong`, `to_ullong`, `& | ^ ~ << >>`, `==`, `&= |= ^= <<= >>=`. The bits of the last word past the
-count are zero after every function. `b[i]` is the bit's value, the int 0 or 1, and no reference: a bit has no address.
-A place past the last bit stops the program. `test/ccllib/bitset.c` and its twin over `std::bitset`, nine programs of
-`test/ccllib/safe/`, `test/ccllib/alone/bitset_rules.c`, and 12 cases more of `stops.c`; nineteen copies of the module
-broken on purpose are each reported. The costs over libc++ 22, as above:
+`to_string`, the hash and the stream operators, which came at 1.6.130: `count`, `any`, `none`, `all`, `test`, `b[i]` and
+`b[i] = x`, `set`, `reset`, `flip`, `to_ulong`, `to_ullong`, `& | ^ ~ << >>`, `==`, `&= |= ^= <<= >>=`. The bits of the
+last word past the count are zero after every function. `b[i]` is the bit's value, the int 0 or 1, and no reference: a
+bit has no address. A place past the last bit stops the program. `test/ccllib/bitset.c` and its twin over `std::bitset`,
+nine programs of `test/ccllib/safe/`, `test/ccllib/alone/bitset_rules.c`, and 12 cases more of `stops.c`; nineteen
+copies of the module broken on purpose are each reported. The costs over libc++ 22, as above:
 
 | | build | peak | IR types | IR functions | IR lines | object | `bitset 10000000` at `-O2` | its peak |
 |---|---|---|---|---|---|---|---|---|
@@ -678,16 +678,16 @@ cicilang++'s takes 1.04 s, twice the twin's. The target of phase 1 stays.
 `string` is `basic_string<char>`: an own pointer, a count, and sixteen bytes that hold the capacity or -- while the
 string has fifteen characters or fewer -- the characters themselves, so a short string has no block of the heap. 182
 functions, which a call, an operator or `to_string` asks: the surface of `std::string` but the stream operators,
-`getline`, the hash and `<=>`. Every change of the characters is one of two inner functions, and a source in the string
-itself is copied first (a pointer into the string handed beside it, `append(s, c_str(s) + 2)`, is refused since 0.293, a
-borrow handed to a call that may replace its owner: the part goes by the string and its place, `append(s, s, 2)`); a NUL
-stands after the last character, and a growth is to twice the capacity at least. `==`, `<` and the other relations, and
-`+`, take a text on either side: the reader's mirrored operators, a part of phase 0.9 that the string needed. `c_str(s)`
-and `&s[i]` are borrows, which a change of the string ends. A place past the last character, a change past `max_size`,
-and a number of a text where there is none, stop the program. `a + b + c` is refused, since the string that `a + b`
-makes has no name. `test/ccllib/string.c` and its twin over `std::string`, thirteen programs of `test/ccllib/safe/`,
-`test/ccllib/alone/string_rules.c`, and 22 cases more of `stops.c`; fifty-seven copies of the tree broken on purpose are
-each reported. The costs over libc++ 22, as above:
+`getline`, the hash (each at 1.6.130) and `<=>`. Every change of the characters is one of two inner functions, and a
+source in the string itself is copied first (a pointer into the string handed beside it, `append(s, c_str(s) + 2)`, is
+refused since 0.293, a borrow handed to a call that may replace its owner: the part goes by the string and its place,
+`append(s, s, 2)`); a NUL stands after the last character, and a growth is to twice the capacity at least. `==`, `<` and
+the other relations, and `+`, take a text on either side: the reader's mirrored operators, a part of phase 0.9 that the
+string needed. `c_str(s)` and `&s[i]` are borrows, which a change of the string ends. A place past the last character, a
+change past `max_size`, and a number of a text where there is none, stop the program. `a + b + c` is refused, since the
+string that `a + b` makes has no name. `test/ccllib/string.c` and its twin over `std::string`, thirteen programs of
+`test/ccllib/safe/`, `test/ccllib/alone/string_rules.c`, and 22 cases more of `stops.c`; fifty-seven copies of the tree
+broken on purpose are each reported. The costs over libc++ 22, as above:
 
 | | build | peak | IR types | IR functions | IR lines | object | `string 10000000` at `-O2` | its peak |
 |---|---|---|---|---|---|---|---|---|
@@ -899,15 +899,15 @@ and `*p`, `p->m`, `get` and the relations see the object as long as any handle h
 handle made in one unit is used in another; each count and each slot changes under the pool's spin lock, so threads
 share the blocks, as C++'s control block is shared (through 1.6.4 the pool was the unit's own, a `static` array, and a
 handle handed to another unit's function stopped the program). What differs from C++: `clone(p)` is the copy, where `q =
-p` moves p (as every object of an instance's type is moved); `if (p)`, `p == nullptr` and `p == 0` have no form, and
-`*p` of an empty one stops the program (abort), where C++ is undefined; there is no deleter, no aliasing constructor, no
-array and no void; and `weak_ptr<T>` and `enable_shared_from_this` wait -- a weak pointer shares the block's counts, and
-its own step gives it the pool and a `shared_ptr<T>` of the unit. `test/ccllib/shared_ptr.c`, its twin over
-`std::shared_ptr`, twelve programs of `test/ccllib/safe/`, `test/ccllib/alone/shared_ptr_rules.c` -- a model of three
-handles over a walk of chance of 4000 steps, 295,091 checks -- and `stops.c`'s cases of an empty one; twelve copies of
-the module broken on purpose are each caught, one of them by the safe part in the module's own text. The pool of 4096 is
-the step's decision, for the owner to see: it bounds a program's live blocks, never the blocks that a run makes in all,
-and a creation past it stops the program.
+p` moves p (as every object of an instance's type is moved); `if (p)`, `p == nullptr` and `p == 0` had no form until
+1.6.130, which gives the first two, and `*p` of an empty one stops the program (abort), where C++ is undefined; there is
+no deleter, no aliasing constructor, no array and no void; and `weak_ptr<T>` and `enable_shared_from_this` wait -- a
+weak pointer shares the block's counts, and its own step gives it the pool and a `shared_ptr<T>` of the unit.
+`test/ccllib/shared_ptr.c`, its twin over `std::shared_ptr`, twelve programs of `test/ccllib/safe/`,
+`test/ccllib/alone/shared_ptr_rules.c` -- a model of three handles over a walk of chance of 4000 steps, 295,091 checks
+-- and `stops.c`'s cases of an empty one; twelve copies of the module broken on purpose are each caught, one of them by
+the safe part in the module's own text. The pool of 4096 is the step's decision, for the owner to see: it bounds a
+program's live blocks, never the blocks that a run makes in all, and a creation past it stops the program.
 
 The costs over libc++ 23, as above, the run `shared_ptr 100000000`:
 
@@ -930,17 +930,17 @@ is an operator; C has no such type, so `less(a, b)`, `greater`, `less_equal`, `g
 `logical_not`, `bit_and`, `bit_or`, `bit_xor`, `bit_not` and `identity` are macros that expand to the operator's
 expression. They are ordinary expressions, so a name works where C++ passes a type: `set<int, less>` orders a set by
 `<`, `set<int, greater>` by `>`, and `sort_by(v, a, b, greater(a, b))` hands its comparison the expression. A bare
-`less` stays a name for C, so a program may declare one; only a call with two arguments is the macro.
-`hash(x)` is one FNV-1a step of x's bits as an `unsigned long long`, over FNV-1a's 32-bit basis and prime
-(`hash(0)` is `(basis ^ 0) * prime`); it takes an integer, an enum or a pointer and refuses another type by its name --
-a floating number's bits, a struct's and a text's are a function of the program's, where `std::hash` has a
-specialization for each. What differs from C++: the names are macros, not types, so `auto f = less` and a function that
-takes a `std::less` are not there, and `hash` is a value's hash, not a type. `test/ccllib/functional.c`, its twin over
-`<functional>` and `std::set<int, std::less<int>>`, two programs of `test/ccllib/safe/` -- `hash_float.c` and
-`hash_struct.c` -- and `test/ccllib/alone/functional_rules.c`, which holds every name to its operator over a walk of
-chance of 4000 steps, every hash to a model of FNV-1a for int, char, short, long, unsigned, an enum and a pointer, and
-two sets of 200 keys to their names' order, at 84,391 checks. Twelve copies of the module broken on purpose are each
-caught: eleven by `functional.c`'s three runs and by the rules program, and the hash's prime by the rules program alone.
+`less` stays a name for C, so a program may declare one; only a call with two arguments is the macro. `hash(x)` is one
+FNV-1a step of x's bits as an `unsigned long long`, over FNV-1a's 32-bit basis and prime (`hash(0)` is `(basis ^ 0) *
+prime`); it takes an integer, an enum or a pointer and refuses another type by its name -- a struct's and a text's are a
+function of the program's; a floating number's bits and an instance's own hash came at 1.6.130. What differs from C++:
+the names are macros, not types, so `auto f = less` and a function that takes a `std::less` are not there, and `hash` is
+a value's hash, not a type. `test/ccllib/functional.c`, its twin over `<functional>` and `std::set<int,
+std::less<int>>`, a program of `test/ccllib/safe/` -- `hash_struct.c`, and `hash_float.c` beside it until 1.6.130 -- and
+`test/ccllib/alone/functional_rules.c`, which holds every name to its operator over a walk of chance of 4000 steps,
+every hash to a model of FNV-1a for int, char, short, long, unsigned, an enum and a pointer, and two sets of 200 keys to
+their names' order, at 84,391 checks. Twelve copies of the module broken on purpose are each caught: eleven by
+`functional.c`'s three runs and by the rules program, and the hash's prime by the rules program alone.
 
 The costs over libc++ 23, as above, the run the program itself:
 
@@ -1058,6 +1058,28 @@ the chains, `endl`, the bases, the precision, the reads that fail, a character r
 stringstream's room and its empty reads, and the lines longer than `getline`'s buffer; `safe/sstream_str_write.c` and
 `safe/sstream_str_free.c` hold `str` as a borrow.
 
+### 1, what the modules' sections said would come (1.6.130)
+
+The sections above name what each module left for a later phase: the hash of a string, a view, a bitset, an optional, a
+variant and the pointers; the stream operators of a string, a view, a bitset and the pointers, and `getline`; `if (p)`
+and `p == nullptr`; a bitset's `to_string`; `variant_size`; `equal_range`. 1.6.130 gives them. `hash(x)` over an
+instance's object calls its `<name>_hash`, and a floating number hashes by its double's bits; a view hashes as the
+string of its characters, a pointer's handle as its pointer, an optional as its value, a variant as its alternative
+mixed with the index. A stream's function for an instance is made by the instance's kind (`ccllib_stream_inst_fn/3`):
+`<stream>_write_<instance>`, `_read_<instance>` and `_getline_<instance>`, for each kind of stream. The string after a
+read is as C++'s sentry leaves it. THE TRUTH VALUE is a reader rule (phase 0.9's part 3): where a condition stands, an
+object of an instance is the call of its `_bool`, `!a` its `_not` or the negation, and the steps `++a`, `a++`, `--a`,
+`a--` its `_inc`, `_post_inc`, `_dec` and `_post_dec`; a unique_ptr, a shared_ptr, an optional and each stream define
+`_bool`, and the two pointers `_eq_ptr_void` and `_eq_nullptr_t`. In a C++ class's member function a data member that is
+an instance's object is typed, so the calls by name and the operators reach it there. `variant_size(v)` is a function of
+the object, `variant_npos` a constant of the header; `equal_range(m, k)` over a tree gives a struct of two places,
+`first` and `second`; a hash table has none, since the entries of one key are not next to one another in its walk.
+`test/ccllib/textstreams.c` and `values.c` with their twins, eight more programs of `test/ccllib/safe/`,
+`test/c/run/operators3.c` and `test/cpp/run/ccllibmembers.cpp` hold them; 64 copies of the reader and of the modules
+broken on purpose are each caught. What is left: `in >> b` into a bitset, a string made of a text at a call, `a + b +
+c`, `<=>`, the hash of a struct -- a function of the program's --, and the member of ANOTHER object of the class in the
+class's own body.
+
 ### The parts of phase 1
 
 - 1a. Containers and strings: `vector`, `array`, `deque`, `list`, `forward_list`, `map`, `set`, `multimap`,
@@ -1127,13 +1149,13 @@ C, as C++ and at C++23, threads among them, and its C IR runs under ThreadSaniti
 
 ### 2b, atomic (1.5.0)
 
-`<atomic.pl>` gives `std::atomic<T>` and `std::atomic_flag` over clang's atomic builtins. The type is a struct of one `T`
-member, so `atomic<int> a;` is born zero and `atomic<int> a = {5};` makes one with a value, and every operation is
+`<atomic.pl>` gives `std::atomic<T>` and `std::atomic_flag` over clang's atomic builtins. The type is a struct of one
+`T` member, so `atomic<int> a;` is born zero and `atomic<int> a = {5};` makes one with a value, and every operation is
 clang's `__atomic_*` over that member (an `_Atomic` object is what `<stdatomic.h>` names it, and libc++'s C++23 one is
-no `<stdatomic.h>`, its `_Atomic(T)` a class of the library's). The functions are C++'s
-names: `load`, `store`, `exchange`, `is_lock_free`, `compare_exchange_strong`, `compare_exchange_weak`, and for an
-integer object `fetch_add`, `fetch_sub`, `fetch_and`, `fetch_or`, `fetch_xor`. `atomic_flag<> f;` gives
-`test_and_set(f)` and `clear(f)`. Every operation is sequentially consistent. What differs from C++:
+no `<stdatomic.h>`, its `_Atomic(T)` a class of the library's). The functions are C++'s names: `load`, `store`,
+`exchange`, `is_lock_free`, `compare_exchange_strong`, `compare_exchange_weak`, and for an integer object `fetch_add`,
+`fetch_sub`, `fetch_and`, `fetch_or`, `fetch_xor`. `atomic_flag<> f;` gives `test_and_set(f)` and `clear(f)`. Every
+operation is sequentially consistent. What differs from C++:
 
   `atomic<T> a = 0;` is not read, since the type is a struct of one member: write `atomic<T> a = {0};` or leave it
   born zero;
