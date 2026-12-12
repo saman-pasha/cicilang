@@ -5271,6 +5271,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_destructure`, `ccl_bind_refs` for `auto &`). Else it is `bindings(L, Ref, Ns, E)`, its names declared `auto`
   (`ccl_bind_names`, `ccl_declare_autos`), also as a range-for's declaration (`ccl_range_decl`). Why: libc++'s
   `auto [__parent, __child] = __find_equal(__key)`. (0.44, 0.79)
+- A STRUCTURED BINDING BY `auto &` OVER WHAT IS NO LVALUE IS REFUSED IN CLANG++'S WORDS (1.6.133; [dcl.struct.bind]/3,
+  [dcl.init.ref]/5; `ccl_bindings_decl/5`, `ccl_lvalue_form/1`, the value `lref` of `bindings/4`, judged in
+  `cpp_stmt_/3`'s clause of the binding): `auto &[a, b] = make();` over a function's value built, the names bound into a
+  copy -- `non-const lvalue reference to type 'P' cannot bind to a temporary of type 'P'`. The read says `lref` where
+  the declaration is `auto &` with no const and its initializer is no name, member, element or `*p`; the desugaring
+  refuses it where the initializer is no lvalue, so a call that gives a reference binds. `const auto &` and `auto &&`
+  bind a value, as before. `test/cpp/run/autorefconst.cpp`; refused, `test/cpp/refbind_binding.cpp`. Four copies of the
+  rule broken on purpose are each caught. (1.6.133)
 - C++26's `if (auto [a, b] = e)` (`ccl_bind_cond`): a temporary `bindif…` holds `e`, `bindings(L, yes, Ns, id(Tmp))`
   binds into it, and the test is the temporary's. In an init-statement, the bindings clause of `ccl_for_init` comes
   FIRST, else `auto [c2]` read as an array. (0.93)
@@ -6846,6 +6854,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_decl_pieces`, `cpp_aggregate_inits/5`), then the destructor's defer: `Person p = {"ann", 30}`. A class with a
   written constructor takes `{12}` as its constructor's arguments, never as items: `std::atomic<int> a{12}`.
   (0.41, 0.100)
+- AN AGGREGATE'S DEFAULT MEMBER INITIALIZER NAMES THE CLASS'S MEMBER, AND AN RVALUE REFERENCE MEMBER IS BOUND (1.6.133;
+  [basic.scope.class]/1, [class.mem.general]/12, [dcl.init.aggr]/5.1; `cpp_dmi_members/3` and `cpp_dmi_subst/3` in
+  `cpp_agg_dmi/4`, `cpp_member_from/6`'s clause of a reference member): the initializer is desugared where the aggregate
+  is made, among that function's locals, so `int &r = x;` in `struct A { int x; int &r = x; }` bound r to a LOCAL `x` of
+  the function that wrote `A a{1};` -- each data member's bare name that a local hides is written `this->x` first. An
+  rvalue reference member, `int &&rr = 6;`, was ASSIGNED through the member's garbage where a reference is bound: the
+  store went through whatever pointer the frame held. `test/cpp/run/refmembers.cpp`, whose `fresh()` takes a frame that
+  holds no pointer, and `autorefconst.cpp`, clang++'s lines. Two copies of the rules broken on purpose are each caught.
+  (1.6.133)
 - **AN AGGREGATE WHOSE MEMBER CONSTRUCTS, AND AN AGGREGATE'S DEFAULT MEMBER INITIALIZERS** (1.6.56; [dcl.init.aggr]/4,
   /5, [class.mem.general]/12, [expr.prim.this]/2; `cpp_agg_member_constructs/1` in `cpp_decl_pieces` and
   `cpp_global_object/5`; `cpp_agg_dmis/4`, `cpp_agg_dmi/4`, `cpp_this_is/3` in `cpp_aggregate_inits/5`;
@@ -9519,11 +9536,73 @@ is in `test/cpp/run/`.
   `arrayprvalues.cpp`, `const A2 &q = A2{7, 8};` refused, a const through a typedef of an array, and a const lvalue
   reference is not asked; and `bindsubrange.cpp`, a structured binding over the tuple protocol, which is `auto &b =
   get<0>($bind)` here, bound to what the call gives -- the desugaring's own declarations are not asked
-  (`cpp_generated_init/1`). A class's VALUE is not asked, as a call's is not, and a deduced reference at namespace scope
-  is not asked. `test/cpp/run/localrefkept.cpp`, what the rule keeps -- fifty references --, clang++'s lines; refused,
-  `test/cpp/localref_temp.cpp`, `localref_decltype.cpp`, `localref_unrelated.cpp`, `localref_drops.cpp`,
-  `localref_call.cpp`, `localref_rref.cpp`, `localref_class.cpp`, `localref_classtemp.cpp` and `globalref_temp.cpp`, the
-  C++ gate's pairs. Eleven copies of the rule broken on purpose are each caught. (1.6.132)
+  (`cpp_generated_init/1`). A class's value is judged by its form since 1.6.133 (the next rule), and a deduced reference
+  at namespace scope is not asked. `test/cpp/run/localrefkept.cpp`, what the rule keeps -- fifty references --,
+  clang++'s lines; refused, `test/cpp/localref_temp.cpp`, `localref_decltype.cpp`, `localref_unrelated.cpp`,
+  `localref_drops.cpp`, `localref_call.cpp`, `localref_rref.cpp`, `localref_class.cpp`, `localref_classtemp.cpp` and
+  `globalref_temp.cpp`, the C++ gate's pairs. Eleven copies of the rule broken on purpose are each caught. (1.6.132)
+- ... AND AT EVERY OTHER SITE THAT BINDS A REFERENCE (1.6.133; [dcl.init.ref]/5; `cpp_ref_init_check/2` at each): A
+  RETURN'S VALUE for a reference result (`cpp_return_ref_check/2` in `cpp_stmt_/3`'s return): `int &f() { return 5; }`,
+  `double &h() { return gi; }`, `int &k() { return ci; }` and `int &&m() { return gi; }` built -- clang++'s four
+  sentences. A LOCAL RETURNED BY ITS NAME IS READ BY THE LEVEL ([class.copy.elision]/3, P2266; `cpp_return_movable/2`,
+  by the frame's declared type: a local that is no static and no reference): below C++23 it is an lvalue, so an rvalue
+  reference result refuses it, `rvalue reference to type 'int' cannot bind to lvalue of type 'int'`, and at C++23 it is
+  an xvalue, so a non-const lvalue reference result refuses it, `non-const lvalue reference to type 'int' cannot bind to
+  a temporary of type 'int'`, and an rvalue reference result takes it -- as clang 23 does at each level. A MEMBER
+  REFERENCE'S MEM-INITIALIZER (`cpp_ref_member_binds/3` in a constructor's body; a memberwise copy's or move's own
+  initializers are not asked): `A(const int &c) : r(c) {}` over `int &r` and `A(int &c) : r(c) {}` over `double &r`
+  built, and `r(4)` over `int &r` has the binding's words, where it had the words of a const reference's lifetime. A
+  REFERENCE MEMBER'S DEFAULT MEMBER INITIALIZER, at the member's line (`cpp_ref_default_members_check/2`, with the
+  class's item): `int &r = 5;`. AN AGGREGATE'S ITEM FOR A REFERENCE MEMBER, at the item's line (`cpp_init_convs_/6`,
+  before the narrowing's rule): `A a{5};` over `int &r`, and `A a = {1, i};` over a `double &r` and an int, which had
+  the narrowing's words. A REFERENCE PARAMETER'S DEFAULT ARGUMENT where the function declares it, a free function's, a
+  prototype's, a member function's, a static's and a constructor's (`cpp_param_default_refs/1`, in two clauses of
+  `cpp_item/2` and in `cpp_members_defaults_check/1`): `int f(int &r = 5)` is refused whether a call takes the default
+  or not. AN INIT-CAPTURE BY REFERENCE (`cpp_init_capture/4`): `[&r = 5] {}` -- it was `not lowered yet:
+  lvalue(int(5))`. A STATIC CAST TO A NON-CONST LVALUE REFERENCE (`cpp_cast_ref_words/3` in `cpp_expr/3`):
+  `static_cast<int &>(5)`, `static_cast<long &>(i)` and `static_cast<int &>(ci)`. `test/cpp/run/refbindkept.cpp`, what
+  the sites keep, and `refretnamed23.cpp` at C++23, clang++'s lines; refused, `test/cpp/refbind_ret*.cpp`,
+  `refbind_mem*.cpp`, `refbind_dmi*.cpp`, `refbind_agg*.cpp`, `refbind_defarg*.cpp`, `refbind_memberdefarg*.cpp`,
+  `refbind_ctordefarg.cpp`, `refbind_initcap.cpp`, `refbind_cast*.cpp` and `refbind_memberdrops.cpp`,
+  `refbind_arrowdrops.cpp`, the C++ gate's pairs, each clang++'s line to its end. Sixteen copies of the rules broken on
+  purpose are each caught. (1.6.133)
+- A CLASS'S VALUE FOR A REFERENCE IS JUDGED BY ITS FORM (1.6.133; [dcl.init.ref]/5.1 and 5.4.4; third and fourth clause
+  of `cpp_ref_init_words/3`: `cpp_ref_class_prvalue/3` over `cpp_prvalue_class/3`, `cpp_ref_class_lvalue/3`,
+  `cpp_ref_class_name/2`): a class's prvalue -- `S()`, `S{1}`, a call of the one function of its name whose call is no
+  lvalue, and a derived class's -- for a non-const lvalue reference to the class is `non-const lvalue reference to type
+  'S' cannot bind to a temporary of type 'S'`, and a class's lvalue -- a name, `*p`, `a[i]`, `p->m` -- of the class or
+  of one derived from it for an rvalue reference is `rvalue reference to type 'S' cannot bind to lvalue of type 'S'`;
+  both built, the reference bound to the temporary or to the object. A plain struct's and a union's tag is a class's
+  name here. A REFERENCE BOUND TO A MOVED OBJECT OF A CLASS IS BOUND TO THE OBJECT ([expr.static.cast]/3; a clause of
+  `cpp_decl_pieces/6`): `S &&r = std::move(s);` over a class with a constructor was the safe part's `move of a
+  non-owner: 's'`; the declaration is the cast `static_cast<S &&>(s)`'s. `test/cpp/run/refbindkept.cpp` and
+  `refoverloads.cpp` -- a call of an overloaded name is not judged, whichever overload the file writes first --,
+  clang++'s lines; refused, `test/cpp/refbind_class*.cpp`, `refbind_derived.cpp`, `refbind_rrefclass.cpp`,
+  `refbind_rrefderived.cpp` and `refbind_retclass.cpp`. Eleven copies of the rules broken on purpose are each caught.
+  (1.6.133)
+- AN `auto &` OVER A CONST PLACE IS A REFERENCE TO CONST (1.6.133; [dcl.type.auto.deduct]/4, [expr.ref]/6.2,
+  [expr.prim.lambda.closure]/5; the reader's note `'$ccl_auto_ref'/2`, `ccl_auto_ref_note/2` in `ccl_auto_decl/5` and
+  `ccl_bind_refs/2`; a clause of `cpp_decl_pieces/6` over `cpp_const_place/1`; `cpp_auto_ref_const/3` and
+  `cpp_const_member_place/1` in the deduction of an auto that the reader left): `auto &c = cp.a;` over a `const P cp`,
+  `auto &f = pp->b;` over a pointer to const, `auto &g = *pp;`, `auto &h = ci;`, `auto &m = carr[1];`, `auto &e =
+  cq.arr[1];`, `auto &rp = cp9;` over an `int *const`, `auto &&j = cp.a;`, `auto &r = v;` over a value capture in a
+  lambda that is not mutable and over a member in a const member function, and the names of `auto &[x, y] = cp;` were
+  each `int &`, by the reader's type, which has no const of the object -- the rule of a const lvalue refused them,
+  `binding reference of type 'int' to value of type 'const int' drops 'const' qualifier` since 1.6.132 and `not lowered
+  yet: binds_const(c)` before, where clang++ builds each. The reader notes each name that `auto &` declares with its
+  line, in the program's code, and the desugaring makes the reference one to const where the place is const to it: a
+  name or `*p` whose type is const, a member of a const object -- a mutable member is not --, an element of its array
+  member. A write through such a name is then clang++'s `cannot assign to variable 'c' with const-qualified type 'const
+  int &'`. AN `auto &` OVER AN ARRAY IS A REFERENCE TO THE ARRAY (`ccl_auto_ref_deferred/1`: the reader's inferred type
+  is decayed, so the declaration is left to the desugaring's deduction; `cpp_binds_const_lvalue/2` takes an array of
+  const elements as const): `auto &o = arr;` was `int *&o = arr`, refused, and `sizeof(o)` is the array's. A RANGE-FOR
+  OVER A REFERENCE TO AN ARRAY RUNS BY THE BOUND ([stmt.ranged]/1; a clause of `cpp_stmt_/3`'s `for_each`, by the
+  range's declared type in its frame): `for (auto &x : o)` and `int (&q)[3] = arr; for (int x : q)` were the check's
+  `not_checked 'range_for'`. `test/cpp/run/autorefconst.cpp`, `autoreflib.cpp` over the library's pair, vector, string
+  and map, and `autorefcaptures.cpp`, clang++'s lines; refused, `test/cpp/autoref_*.cpp`, nine writes through such a
+  reference. THE NET MET ONE FAULT OF THE RANGE-FOR CLAUSE'S FIRST TEXT: a cut ahead of its test of the range's type
+  stopped every other range-for over a local, `loops.cpp` and `rangeforbraced.cpp`, `not lowered yet:
+  phase(desugaring)`. Fourteen copies of the rules broken on purpose are each caught. (1.6.133)
 - A MEMBER FUNCTION'S ARGUMENT THAT ITS PARAMETER DOES NOT TAKE BY ITS TYPE (1.6.64; [over.match.viable]/4,
   [dcl.init.general]/16.6; `cpp_found_type_misfit/6` under `cpp_member_ptr_check/5` where the call found its member,
   `cpp_member_type_misfit/5` where it found none, `cpp_arg_misfit_words/3`, and `cpp_member_misfit/5`'s qualified call):
@@ -17320,6 +17399,13 @@ in the first topic (The ccllib gate).
   temporary object whose lifetime would be shorter than the lifetime of the constructed object` at the constructor's
   line, in the program's code; it built, the member dangling once the constructor returned. A member bound to an object,
   `c(g)`, is taken.
+- ... AND BY A DEFAULT MEMBER INITIALIZER THAT A CONSTRUCTOR TAKES (1.6.133; [class.base.init]/11, CWG 1696;
+  `cpp_ref_default_temps/4`): `const int &c = 5;` and `int &&rr = 6;` beside `A() : x(1) {}`, which names no initializer
+  for the member, are the same clang++ error at the constructor's line; they built, the member dangling once the
+  constructor returned. An aggregate's object extends the temporary's life and is not asked, and an implicit
+  constructor, which is made with its class whether the program uses it or not, is not asked either. Refused,
+  `test/cpp/refbind_dmitemp.cpp` and `refbind_dmitempconst.cpp`; `test/cpp/run/refmembers.cpp`, what the rule keeps.
+  Three copies of the rule broken on purpose are each caught. (1.6.133)
 - C++: A REFERENCE MEMBER'S EMPTY MEM-INITIALIZER IS CLANG++'S WORDS (1.6.98; [dcl.init.ref]/1, [dcl.init.list]/3.10;
   reader 251, lowering 262; `ccl_einit_note/4`, `cpp_ref_empty_kind/3`, `cpp_ref_empty_words/5`): `c()` is `reference to
   type 'const int' requires an initializer`; `c{}` makes a temporary, `reference member 'c' binds to a temporary object
@@ -21738,14 +21824,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
   pointer to a function (`no viable conversion from '(lambda at ...)' to 'int (*)()'`), where clang++ converts it -- its
   body names the static's global --, and the closure's size is a pointer's a static, where clang++'s is empty.
-- C++: A REFERENCE'S INITIALIZER, WHAT 1.6.132 LEAVES (the overloads' topic; [dcl.init.ref]/5): a class's value is not
-  asked -- a class's prvalue for a non-const lvalue reference to its class, `S &r = S();`, builds, the reference bound
-  to the temporary, where clang++ says `non-const lvalue reference to type 'S' cannot bind to a temporary of type 'S'`,
-  and `S &&r = s;` builds too: whether an operator's or a conversion function's call gives an lvalue is not judged
-  there. A member's reference that its constructor's initializer binds to a temporary, `A() : r(4) {}` over `int &r`, is
-  refused in the words of a const reference's (`reference member 'r' binds to a temporary object whose lifetime would be
-  shorter ...`), where clang++'s are the non-const reference's. `S &&r = std::move(s);` over a class with a constructor
-  is refused by the safe part, `move of a non-owner: 's'`, an older fault that the probes of 1.6.132 met.
+- C++: A REFERENCE'S BINDING, WHAT 1.6.133 LEAVES (the overloads' topic; [dcl.init.ref]/5): a class's value that a call
+  of an overloaded name, a member function, an operator or a conversion function gives is not judged -- `S &r =
+  pick(1.5);` over `S &pick(int)` and `S pick(double)` builds, the reference bound to the temporary. A structured
+  binding's name is a reference in the words of a write through it, `cannot assign to variable 'y' with const-qualified
+  type 'const int &'`, where clang++ names `'const int'`. An IMPLICIT default constructor that takes a default member
+  initializer which binds a reference member to a temporary is not refused -- `struct V { const int &c = 5; virtual void
+  f(); }; V v;` builds, where clang++ says `reference member 'c' binds to a temporary object ...` at the class's line. A
+  class with an rvalue reference member is copied: `A3 o(m);` builds, where clang++ says `call to implicitly-deleted
+  copy constructor of 'A3'`. A range-for over an array that a member or a call gives by reference is the check's
+  `not_checked 'range_for'` still; a name's is taken (1.6.133).
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where

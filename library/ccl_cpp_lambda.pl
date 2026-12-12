@@ -316,6 +316,12 @@ cpp_capturable(Ctx, N, CT) :- atom(Ctx), Ctx \== none, atom(N), \+ sub_atom(N, 0
 %% scope. The reader has taken it since 0.91 (libc++'s radix sort, `[__map = std::move(__map)]') and nothing made the
 %% member, so the body named nothing and the result type was refused (lambda_result_type; test/cpp/run/initcapture.cpp).
 %% The initializer is walked ONCE, here, and passed on as walked (0.60's rule for an initializer).
+%% AN INIT-CAPTURE BY REFERENCE OF WHAT IS NO LVALUE (1.6.133; [expr.prim.lambda.capture]/6: `[&r = e]' declares `auto &r = e;'):
+%% `[&r = 5]' is clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''; it was `not
+%% lowered yet: lvalue(int(5))'
+cpp_init_capture(_, K, E, _) :- K \== init, nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', Ts, none),
+    catch(( cpp_arg_type(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), \+ cpp_record_type(T), \+ cpp_arg_lvalue(E), ir_type_aka(T, TS) ), _, fail),
+    ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_prog(ref_temp_bind('non-const', TS, TS)).
 cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), cpp_arg_type(E1, T0), T0 \== unknown, ccl_unref(T0, T1),
     ( K == init -> cpp_decayed(T1, CT), How = val(CT, '$cpp_walked'(E1)) ; How = ref(T1, '$cpp_walked'(E1)) ).
 %% A NON-MUTABLE LAMBDA'S BY-VALUE CAPTURES ARE CONST ([expr.prim.lambda.capture]/11, [expr.prim.lambda.closure]/5, 0.117): its

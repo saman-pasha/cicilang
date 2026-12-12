@@ -449,6 +449,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.130 | the Not done list, V: ccllib's values -- the hash of a string, a view, a bitset, an optional, a variant, the pointers and a floating number; the streams over a string, a view, a bitset and the pointers, `>>` into a string and `getline`; the truth value of an instance, `if (p)`, its `!` and its steps, and `p == nullptr`; a data member's calls in a member function; `to_string` of a bitset, `variant_size`, `equal_range`; a macro file's clause for a predicate that exists refused at the load, and two macro files of one predicate each its unit's; a step over a plain struct in C++ in clang++'s words | 1.6.129's chain GREEN in every gate (driver 603, cross 360, library read 24, C++ 2163, ccllib 631) and its tree's flow gate GREEN; this step's reader (179), compile (678), ccllib (655) and flow (61, 0 findings) gates GREEN over a snapshot, the flow gate after one lint finding in a fixture; a net of 34 C++ fixtures, all the same; 74 broken copies, all caught; the driver, C++, cross and library gates over this step are the next chain's (reader 269, lowering 292) |
 | 1.6.131 | the Not done list, VI: a declaration that a goto jumps past is followed, a hole of the safe part that the probes found; C++'s references at namespace scope and a static local's address in another static local's initializer; C++'s anonymous unions at namespace and at block scope; a union's member types and a local class's member classes; GCC's alias of a member function, each class of the unit asked; four redundant tests out, and the records of unreached tests moved from Not done to the instruments' findings | committed before its chain: reader (180), compile (688) and flow (61, 0 findings) gates GREEN over snapshots; two C++ nets, the first with one refusal that the union's rule was narrowed for, the second of 46 fixtures all the same; 31 broken copies, all caught, two by a new reader check; the driver, C++, cross, library and ccllib gates over 1.6.130 and this step are the next chain's (reader 270, lowering 293) |
 | 1.6.132 | the Not done list, VII: a braced new of plain records and arrays; a plain union's member type; GCC's alias of a function template's instance; ccllib's bitset from a stream and beside a number, its pointers beside a null pointer, a literal zero, an element's compound assignment; a lambda and a block's anonymous union, a static local, an unevaluated operand's local; a reference's initializer judged as a call's argument is; the chain over 1.6.130 and 1.6.131 | committed before its chain: reader (180), compile (689) and flow (61, 0 findings) gates GREEN over a snapshot; four C++ nets, the last of 120 fixtures all the same, the second and the third with three faults of the reference rule's first text, mended; 65 broken copies, all caught; the chain over 1.6.131 GREEN to its C++ gate (driver 607, cross 365, libcxx 24, cpp 2176, 0 failed), its ccllib gate still running; the driver, C++, cross, library and ccllib gates over this step are the next chain's (reader 271, lowering 294) |
+| 1.6.133 | the Not done list, VIII: a reference's binding at every site -- a return, a member's initializer and its default, an aggregate's item, a default argument, an init-capture, a static cast, a structured binding -- and over a class's value; an auto reference to a const place is a reference to const; a reference to an array and its range-for; an rvalue reference member bound; a default member initializer's own member; the chain's ccllib line over 1.6.131 | committed at its chain's fourth gate: toolchain (17), flow (61, 0 findings), reader (180) and compile (689) GREEN over a snapshot; a C++ net of 49 fixtures, its first run with one fault of the new range-for clause, mended, its second all the same; 45 refusals each clang++'s line; 50 broken copies, all caught; the chain over 1.6.131 GREEN in every gate (ccllib 655, 0 failed); the chain over 1.6.132 did not run, and this step's chain covers both; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 
 ## M5 — the C++ mode
 
@@ -34711,3 +34712,102 @@ fourth, over the step's last text, of 120 fixtures -- the references, the bindin
 lambdas, the aliases and the step's own --: 120 the same, 0 differ. THE DRIVER, C++, CROSS, LIBRARY AND CCLLIB GATES
 OVER THIS STEP DID NOT RUN: one chain over this commit runs them, and the next commit carries its numbers and mends what
 it finds. Nothing is claimed of those gates. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.133 — the Not done list, VIII: a reference's binding at every site and over a class's value; an auto reference to a const place; references to arrays; reference members and their default member initializers
+
+**1.6.133: the eighth step over the record of Not done. The record of a reference's initializer is closed for the forms
+that 1.6.132 left, and seven older faults that its probes met are mended in the same step: an auto reference to a const
+place was refused, a reference to an array was a reference to a pointer, a range-for over a reference to an array was
+not checked, an rvalue reference member with a default was written through garbage, a default member initializer that
+names a member took a local of the name, a default that binds a reference member to a temporary in a constructor built,
+and a moved class object for an rvalue reference was the safe part's refusal.**
+
+1. A REFERENCE IS JUDGED WHERE IT IS BOUND, AT EACH SITE (`cpp_ref_init_check/2`; the record of 1.6.132). A return's
+   value for a reference result (`cpp_return_ref_check/2`): `int &f() { return 5; }` built. A local returned by its name
+   is read by the level (`cpp_return_movable/2`): an lvalue below C++23, an xvalue at C++23, as clang 23 has it -- an
+   rvalue reference result refuses the name below C++23 and takes it at C++23, a non-const lvalue reference result the
+   other way. A member reference's mem-initializer (`cpp_ref_member_binds/3`): `A(const int &c) : r(c) {}` over `int &r`
+   built, and `r(4)` had the words of a const reference's lifetime. A reference member's default member initializer, at
+   the member's line (`cpp_ref_default_members_check/2`). An aggregate's item for a reference member, at the item's line
+   (`cpp_init_convs_/6`): `A a = {1, i};` over a `double &r` had the narrowing's words. A reference parameter's default
+   argument, where the function declares it, a member's and a constructor's too (`cpp_param_default_refs/1`). An
+   init-capture by reference (`cpp_init_capture/4`): `[&r = 5] {}` was `not lowered yet: lvalue(int(5))`. A static cast
+   to a non-const lvalue reference (`cpp_cast_ref_words/3`).
+2. A CLASS'S VALUE FOR A REFERENCE, BY ITS FORM (`cpp_ref_class_prvalue/3`, `cpp_ref_class_lvalue/3`,
+   `cpp_prvalue_class/3`; the record of 1.6.132). `S &r = S();`, `S &r = S{1};`, `S &r = make();` and a derived class's
+   value are clang++'s `non-const lvalue reference to type 'S' cannot bind to a temporary of type 'S'`; `S &&r = s;`,
+   `*p`, `a[i]` and `p->m` are `rvalue reference to type 'S' cannot bind to lvalue of type 'S'`. A call is judged where
+   one function has the name; the copy that judged every call refused `S &r = pick(1);` over `S pick(double)` written
+   before `S &pick(int)`, and `refoverloads.cpp` holds it.
+3. A REFERENCE BOUND TO A MOVED OBJECT OF A CLASS (a clause of `cpp_decl_pieces/6`; the record of 1.6.132). `S &&r =
+   std::move(s);` over a class with a constructor was the safe part's `move of a non-owner: 's'`; the reference is bound
+   to the object.
+4. AN `auto &` OVER A CONST PLACE IS A REFERENCE TO CONST (`ccl_auto_ref_note/2`, `'$ccl_auto_ref'/2`, a clause of
+   `cpp_decl_pieces/6`, `cpp_const_place/1`, `cpp_auto_ref_const/3`, `cpp_const_member_place/1`; reader 272), an older
+   fault that the probes of item 1 met, eighteen forms of it: `auto &c = cp.a;` over a const object, `auto &f = pp->b;`,
+   `auto &g = *pp;`, `auto &h = ci;`, `auto &m = carr[1];`, `auto &&j = cp.a;`, `auto &r = v;` over a value capture, the
+   names of `auto &[x, y] = cp;`. Each was `int &` by the reader's type and refused -- `not lowered yet:
+   binds_const(c)`, and since 1.6.132 the words of a dropped const, which were wrong: clang++ builds each. The FIRST
+   TEXT of the mend let the reader tell a const place by its types and leave such a declaration to the desugaring's
+   deduction; a value capture's const is the desugaring's alone, and the SECOND TEXT, the reader's note of each `auto &`
+   name and one clause of the desugaring, served every form of the first, whose reader part went out again -- nine
+   copies of it changed nothing.
+5. A REFERENCE TO AN ARRAY, AND A RANGE-FOR OVER ONE (`ccl_auto_ref_deferred/1`, `cpp_binds_const_lvalue/2`, a clause of
+   `cpp_stmt_/3`'s `for_each`), older faults that the probes of item 4 met: `auto &o = arr;` was `int *&o = arr`, the
+   reader's type decayed, refused; and `for (auto &x : o)` was the check's `not_checked 'range_for'`, with `int (&q)[3]
+   = arr;` too.
+6. A STRUCTURED BINDING BY `auto &` OVER A VALUE IS REFUSED (`ccl_bindings_decl/5`, the value `lref` of `bindings/4`;
+   the record of 1.6.132): `auto &[a, b] = make();` built, the names bound into a copy.
+7. AN RVALUE REFERENCE MEMBER IS BOUND, AND A DEFAULT MEMBER INITIALIZER NAMES THE CLASS'S MEMBER (`cpp_member_from/6`,
+   `cpp_dmi_members/3`), two older faults that one probe of item 1 met as a segmentation fault: `int &&rr = 6;` in an
+   aggregate was assigned through whatever pointer the frame held, and `int &r = x;` in `struct A { int x; int &r = x;
+   }` was bound to a local `x` of the function that made the aggregate.
+8. A DEFAULT THAT BINDS A REFERENCE MEMBER TO A TEMPORARY IN A CONSTRUCTOR IS REFUSED (`cpp_ref_default_temps/4`), an
+   older fault that the probes of item 7 met: `const int &c = 5;` beside `A() : x(1) {}` built, the member dangling. The
+   first text asked an implicit constructor too, and refused an aggregate -- its implicit constructor is made with the
+   class --; an implicit constructor is not asked.
+9. FOUND AND LEFT, IN NOT DONE: a class's value that a call of an overloaded name, a member function, an operator or a
+   conversion function gives is not judged; a structured binding's name is a reference in the words of a write through
+   it; an implicit default constructor that takes a default which binds a reference member to a temporary is not
+   refused; a class with an rvalue reference member is copied, where its copy constructor is deleted; a range-for over
+   an array that a member or a call gives by reference is not checked still.
+
+THE BROKEN COPIES. Fifty copies of the library, each with one rule of the step broken: eleven of a class's value and a
+moved object, sixteen of the other sites, fourteen of an auto reference and of a reference to an array, four of a
+binding by `auto &`, three of a default's temporary and two of the aggregate's default member initializers. Each is
+caught by a fixture of the step. The runs before the last met ten copies that no fixture caught. For two a fixture was
+added -- a call of an overloaded name where the value's overload is written first, and an element of an array member of
+a const object --; seven clauses and guards whose copies changed nothing went out -- a clause of a reference's own type,
+two clauses for parentheses, which no read gives there, a second site of the default member initializer's check, a
+clause of the substitution, the reader's route of a binding by a const place, and with it the reader's const test whole,
+which the note of an `auto &` name replaced, and a clause of the desugaring's const test --; and one guard stays with
+its reason beside it: the clause of a noted name walks an initializer of a name's, a member's, an element's or `*p`'s
+form alone, so that nothing of a call's temporaries is made twice. Three more guards went out by their reading, with no
+copy: of an xvalue, of a function's type and of a memberwise constructor.
+
+THE FIXTURES. `test/cpp/run/refbindkept.cpp`, `refretnamed23.cpp` (at C++23), `refoverloads.cpp`, `refmembers.cpp`,
+`autorefconst.cpp`, `autoreflib.cpp` and `autorefcaptures.cpp`, each clang++'s lines. Refused, each clang++'s line to
+its end and compared with clang++ 23 at the gate's level: `test/cpp/refbind_*.cpp`, thirty-six, and `autoref_*.cpp`,
+nine; `refbind_retnamed23.cpp` is built at C++23 by a loop of its own in `test/cpp.sh`.
+
+THE VERSIONS. The module 1.6.133. The reader 272: a binding's `lref`, the note of an `auto &` name, an array's `auto &`
+left to the desugaring. The lowering 295. cocolog 3.82.1 (b323c42).
+
+THE CHAINS THAT 1.6.131 AND 1.6.132 OWED. The chain over 1.6.131 ended: its ccllib gate GREEN, 38 programs in three
+runs, 199 refused, 21 alone, 655 ok and 0 failed (1756 s). With the gates that 1.6.132's entry has -- the toolchain, the
+flow, reader, compile, driver and objects gates, the proof, the cross gate, the library read and the C++ gate -- every
+gate of that chain is GREEN. THE CHAIN OVER 1.6.132 DID NOT RUN: the command that waited for the chain before it matched
+its own command line and waited without end. It was stopped, and one chain, over the tree of 1.6.133, runs every gate
+over both steps.
+
+THE GATES, on the owner's word to run fewer gates and chains. THIS STEP'S GATES are the first gates of its chain, over a
+snapshot of the tree as it is committed: the toolchain GREEN, 17 ok (1 s); the flow gate GREEN, 61 ok, 0 findings (685
+s); the reader gate GREEN, 180 ok (5 s); the compile gate GREEN, 689 ok and 0 failed (59 s). The chain went on to the
+driver gate where this step was committed: the next commit carries its other lines, for 1.6.132 and for this step. A NET
+OF 49 C++ FIXTURES -- every fixture of a structured binding by reference, of an auto reference to a member or an
+element, of a range-for by reference and of a reference parameter's default argument, with the step's own -- ran twice.
+The first run met two differing, `loops.cpp` and `rangeforbraced.cpp`: a range-for over a local of no reference to an
+array was `not lowered yet: phase(desugaring)`, the fault of the new clause's cut, mended. The second, over the mended
+tree: 49 the same, 0 differ. THE REFUSALS: each of the forty-five pairs' first error line is the pair's and clang++
+23's, compared one by one. THE BROKEN COPIES: 50, all caught. Not run for this step where it was committed: the driver,
+objects, cross, library, C++ and ccllib gates and the proof.

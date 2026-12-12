@@ -288,6 +288,15 @@ cpp_expr(Ctx, ccast(functional, T0, X), E) :- cpp_type(T0, T), ( cpp_class_of_ty
     ( cpp_class_l(C, _) -> cpp_aggregate_class(C) ; true ),
     cpp_expr(Ctx, X, X1), cpp_class_of_type_of(X1, XC), XC \== C, !, cpp_expr(Ctx, compound_lit(T, init([item([], '$cpp_walked'(X1))])), E).
 cpp_expr(Ctx, ccast(functional, base(Q, [typedef(C)]), X), E) :- cpp_class_l(C, _), !, cpp_expr(Ctx, X, X1), cpp_void_cast_check(functional, base(Q, [typedef(C)]), X1), cpp_temporary(base(Q, [typedef(C)]), C, [X1], E).
+%% A STATIC CAST TO AN LVALUE REFERENCE THAT ITS OPERAND DOES NOT BIND (1.6.133; [expr.static.cast]/4, [dcl.init.ref]/5):
+%% `static_cast<double &>(x)' over an int bound the int's bytes as a double, and `static_cast<double &>(5)' a temporary --
+%% clang++'s `non-const lvalue reference to type 'double' cannot bind to a value of unrelated type 'int'' and `... cannot bind to
+%% a temporary of type 'int'', and one that drops a qualifier `binding reference of type 'int' to value of type 'const int' drops
+%% 'const' qualifier'. The operand's typing leaves the statement's temporaries as they were
+cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, ref(_, X0)), _, fail), \+ cpp_type_const(X0), \+ cpp_generated_init(X),
+    ccl_global('$cpp_temps', Ts, none),
+    (   catch(cpp_cast_ref_words(T, X, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_stmt(W)
+    ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), fail ).
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
@@ -1787,6 +1796,7 @@ cpp_word_target(fp_ptr_cast(K, A, _), B, fp_ptr_cast(K, A, B)).
 cpp_static_ptr_check(static, T, X) :- nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_type_of(X, XT), XT \== unknown,
       ccl_resolve_type(XT, RX), ( RX = ptr(_, _) -> PT = XT ; RX = arr(_, E), PT = ptr([], E) ) ), _, fail), !, ir_type_aka(PT, A), ir_type_aka(T, B), cpp_refuse_stmt(static_ptr_int(A, B)).
 cpp_static_ptr_check(_, _, _).
+cpp_cast_ref_words(T, X, W) :- cpp_lref_misfit([param(T, '$r')], [X], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)

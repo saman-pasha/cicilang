@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.132 the versions are: the module 1.6.132 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 271 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 294 (`ccl_lowering_version/1`,
+At 1.6.133 the versions are: the module 1.6.133 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 272 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 295 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -1056,7 +1056,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             capture list, localref_temp.cpp, localref_decltype.cpp, localref_unrelated.cpp,
                             localref_drops.cpp, localref_call.cpp, localref_rref.cpp, localref_class.cpp,
                             localref_classtemp.cpp and globalref_temp.cpp, a reference's initializer that the reference
-                            does not bind, each refused in clang++'s words (1.6.132)
+                            does not bind, each refused in clang++'s words (1.6.132); refbind_*.cpp, a reference's
+                            binding at the sites beside a declaration -- a return's value, a local returned by its name
+                            at C++23, a member reference's initializer and its default member initializer, an
+                            aggregate's item, a reference parameter's default argument, an init-capture, a static cast,
+                            a structured binding by auto & over a value --, a class's value for a reference, and a
+                            default that binds a reference member to a temporary in a constructor, and autoref_*.cpp, a
+                            write through an auto reference to a const place, each refused in clang++'s words (1.6.133)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1261,7 +1267,14 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             lambdastaticlocals.cpp, static locals that a lambda's body names with no capture,
                             lambdaunevallocals.cpp, enclosing locals that a lambda names in unevaluated operands alone,
                             localrefkept.cpp, the references that the rule of a reference's initializer keeps, and
-                            ccllibnullptr.cpp over <memory.pl>, ccllib's pointers beside nullptr (1.6.132)
+                            ccllibnullptr.cpp over <memory.pl>, ccllib's pointers beside nullptr (1.6.132);
+                            refbindkept.cpp, the references that the rules of 1.6.133 keep, refretnamed23.cpp, a local
+                            returned by its name at C++23, refoverloads.cpp, a call of an overloaded name for a
+                            reference, refmembers.cpp, reference members and their default member initializers,
+                            autorefconst.cpp, auto references to const places, references to arrays and range-fors over
+                            them, autoreflib.cpp, the same over the library's pair, vector, string and map, and
+                            autorefcaptures.cpp, auto references over a lambda's value captures and in a const member
+                            function (1.6.133)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

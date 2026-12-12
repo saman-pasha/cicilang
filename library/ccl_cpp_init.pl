@@ -631,7 +631,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_temps(L, Data0, Inits),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, Data0, Inits, Defaults),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
@@ -908,9 +908,24 @@ cpp_init_arg_class(E, C) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp
 %% `const int &c' -- a literal, an arithmetic value, a braced one -- is clang++'s `reference member 'c' binds to a temporary
 %% object whose lifetime would be shorter than the lifetime of the constructed object' at the constructor's line, in the
 %% program's code; it built, the member dangling once the constructor returned
+%% A MEMBER REFERENCE'S INITIALIZER IS JUDGED AS A DECLARATION'S IS (1.6.133; [dcl.init.ref]/5, [class.base.init]/7;
+%% cpp_ref_init_check/2): `A(const int &c) : r(c) {}' over `int &r' and `A(int &c) : r(c) {}' over `double &r' built, the
+%% reference bound to the const object and to the int's bytes -- clang++'s `binding reference of type 'int' to value of type
+%% 'const int' drops 'const' qualifier' and `... cannot bind to a value of unrelated type 'int''; a literal for a reference that
+%% is not const, `r(4)', has the binding's words where it had the lifetime's of a const one
+cpp_ref_member_binds(L, Data, Inits) :-
+    ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_memberwise', yes) -> forall(( member(member(MT, N, _), Data), atom(N), memberchk(init(N, [A]), Inits) ), cpp_at_line(L, cpp_ref_init_check(MT, A))) ; true ).   % a memberwise copy's or move's initializers are the desugaring's own
 cpp_ref_member_temps(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
     memberchk(init(N, [A]), Inits), cpp_ref_temp_arg(A), !, cpp_refuse(L, ref_member_temp(N)).
 cpp_ref_member_temps(_, _, _).
+%% ... AND A DEFAULT MEMBER INITIALIZER THAT A CONSTRUCTOR TAKES (1.6.133; [class.base.init]/11, CWG 1696): `const int &c = 5;' and
+%% `int &&rr = 6;' beside `A() : x(1) {}', which names no initializer for the member, is the same clang++ error at the
+%% constructor's line -- it built, the member dangling once the constructor returned. An aggregate's object extends the
+%% temporary's life, and is not asked; an implicit constructor is made with its class, whether the program uses it or not,
+%% and is not asked either
+cpp_ref_default_temps(L, Data, Inits, Defaults) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), is_list(Defaults), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
+    \+ memberchk(init(N, _), Inits), memberchk(N-E, Defaults), cpp_ref_temp_arg(E), !, cpp_refuse(L, ref_member_temp(N)).
+cpp_ref_default_temps(_, _, _, _).
 cpp_ref_temp_arg('$braced'(X)) :- !, cpp_ref_temp_arg(X).
 cpp_ref_temp_arg(X) :- compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, ldbl, chr]), !.
 cpp_ref_temp_arg(X) :- atom(X), memberchk(X, [true, false, nullptr]), !.
@@ -1129,6 +1144,11 @@ cpp_method_body_(Ctx, Ret, Params, Body, Body1) :-
 %% class is loaded when it is first asked (cpp_class/2) -- the callee's destructor defers asked it of every parameter, and with them
 %% gone `void operator delete(D *, std::destroying_delete_t)' was `class(destroying_delete_t)', the tag's class never loaded
 cpp_param_classes(Ps) :- forall(( member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ), N \== this ), ( cpp_class_of_type(T, _) -> true ; true )).
+%% A DEFAULT ARGUMENT FOR A REFERENCE PARAMETER IS JUDGED AS A DECLARATION'S INITIALIZER IS (1.6.133; [dcl.fct.default]/5,
+%% [dcl.init.ref]/5; cpp_ref_init_check/2): `int f(int &x = 5)' built, the reference bound to a temporary at each call that
+%% gave no argument; clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''. A function
+%% of the program's at file or namespace scope is asked, a definition and a declaration, at its line (cpp_item/2)
+cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), cpp_ref_init_check(T, D)) ; true ).
 %% UNDER -g A DESTRUCTOR RUN AT A SCOPE'S END HAS THE LINE OF THE SCOPE'S CLOSING BRACE, on every exit (0.139), as clang's
 %% has: the reader recorded it against the declaration's line and name (ccl_note_scope_end/2); without the record (no -g,
 %% or a library's code) the declaration's own line, as before

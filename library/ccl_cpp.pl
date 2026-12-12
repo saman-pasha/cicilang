@@ -511,9 +511,15 @@ cpp_default_arg_check(L, Ps) :- ( nb_getval('$cpp_in_lib', no), is_list(Ps), mem
 %% ... AND A MEMBER FUNCTION'S, A STATIC'S AND A CONSTRUCTOR'S, WHERE THE CLASS DECLARES IT (1.6.65): `int m(X x = X())', `static
 %% int m(X x = X())', `int m(X x = X{})' and `S(X x = X())' over `X() = delete' are clang++'s `call to deleted constructor of
 %% 'X'' at the member's line; each built, the call that gave its argument. A member template's are its instances'
-cpp_members_defaults_check(Ms) :- ( is_list(Ms) -> forall(( member(M, Ms), cpp_member_line_params(M, ML, Ps) ), cpp_default_arg_check(ML, Ps)) ; true ).
+cpp_members_defaults_check(Ms) :- ( is_list(Ms) -> forall(( member(M, Ms), cpp_member_line_params(M, ML, Ps) ), ( cpp_default_arg_check(ML, Ps), cpp_at_line(ML, cpp_param_default_refs(Ps)) )) ; true ).   % ... and a reference parameter's default argument (1.6.133, cpp_param_default_refs/1)
 cpp_member_line_params(method(L, _, _, _, Ps, _, _), L, Ps).
 cpp_member_line_params(ctor(L, _, Ps, _, _), L, Ps).
+%% A REFERENCE MEMBER'S DEFAULT MEMBER INITIALIZER IS JUDGED AS A DECLARATION'S IS, at the member's line (1.6.133; [dcl.init.ref]/5,
+%% [class.mem]/10; cpp_ref_init_check/2): `int &r = 5;' and `double &r = gi;' in a class built, the reference bound to a
+%% temporary where a constructor took the default -- clang++'s `non-const lvalue reference to type 'int' cannot bind to a
+%% temporary of type 'int'' and `... cannot bind to a value of unrelated type 'int'', whether a constructor takes it or not
+cpp_ref_default_members_check(L, Ms) :-
+    ( nb_getval('$cpp_in_lib', no), is_list(Ms) -> forall(( member(default_init(N, I), Ms), atom(N), member(member(T, N, _), Ms) ), ( cpp_member_line(L, N, T, ML), cpp_at_line(ML, cpp_ref_init_check(T, I)) )) ; true ).
 %% ... AND ONE OF TWO USER CONVERSIONS ([dcl.fct.default]/1, [over.best.ics]/4; 1.6.114): `void f(Plain p = Tag{6})' and `void
 %% f(const Plain &p = Tag{6})' over `Plain(int)' and `Tag::operator int()' are clang++'s `no viable conversion from 'Tag' to
 %% 'Plain'' (or `'const Plain'') at the declaration's line, the default walked unevaluated (cpp_copy_init_users/4); each built
@@ -1068,7 +1074,7 @@ cpp_items([I|Is], Out) :- ( compound(I), arg(1, I, IL), integer(IL) -> nb_setval
 cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item_name(C0, C) -> true ; C = C0 ), '$cpp_friends'(C, Fs), Fs \== [], !,   % the program's hidden friends, emitted with their class
     retract('$cpp_friends'(C, Fs)), assertz('$cpp_friends'(C, [])),
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0), cpp_in_class(C, cpp_friend_items(Fs, FItems)), append(Items0, FItems, Items).   % their bodies walked in the class (0.115)
-cpp_item(declare(L, base(Q, [class(_, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
+cpp_item(declare(L, base(Q, [class(_, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ),
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1),
     (   cpp_is_lazy(C) -> Fns0 = []                                                                  % a LAZY class's statics come as they are named (cpp_use_static, 0.112)
@@ -1102,6 +1108,8 @@ cpp_item(function(L, nxif(E, Sto), Ret, N, Ps, V, Body), Out) :- !, ( cpp_class_
 %% -- its class found through the whole path, as a qualified type's is (cpp_scope_class/2), and the item taken as the
 %% one-segment definition below. Only `C::m' was taken: the others reached the lowering, `member_of_class(scoped([n, 'C'], m))'.
 cpp_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), Out) :- cpp_member_path_class(Path, C), !, cpp_item(function(L, Sto, Ret, scoped([C], M), Ps, V, Body), Out).
+cpp_item(function(L, _, _, _, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % a reference parameter's default argument (1.6.133, cpp_param_default_refs/1)
+cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), is_list(Vs), member(var(_, FT, _), Vs), nonvar(FT), FT = fn(_, Ps, _), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % ... and a declaration's
 cpp_item(declaration(L, _, B, _), _) :- nb_getval('$cpp_in_lib', no), cpp_decl_record_members(B, Ms), cpp_decl_record_checks(L, Ms), fail.   % A RECORD DEFINED IN AN OBJECT'S DECLARATION, ITS MEMBERS ASKED (1.6.92, cpp_decl_record_members/2); then the declaration's own road
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), cpp_alias_targets(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % GCC's alias of the program's mangled name (1.6.58, cpp_alias_targets/2)
 %% CLASS TEMPLATE ARGUMENT DEDUCTION OF A GLOBAL (1.6.111; [dcl.type.class.deduct]): `Box w{5};', `Box w(5);', `Box w = Box(5);' at
