@@ -443,6 +443,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.124 | clang's default warnings that the compiler did not say, II: the words of the file's text -- a multi-character constant, an unknown escape, an implicitly unsigned literal, a nested comment, a trigraph, a backslash before a space --, C's result thrown away of warn_unused_result and [[nodiscard]], C's deprecated names, sizeof of a pointer in a memory function, a command line's macro defined again, #line's and #include_next's extra tokens, a typedef of a tag alone | the chain GREEN; seventeen driver checks against clang 23, 152 broken copies (reader 265, lowering 286) |
 | 1.6.125 | clang's default warnings that the compiler did not say, III: C's deprecated on a typedef, a tag, an enumerator and a member, a deprecated name in a constant initializer and an unevaluated operand, a name's attributes over every declaration of it, a word at its name's own line, C23's spellings of GCC's attributes, the attributes and specifiers that clang ignores, strncat's size | the chain GREEN; sixteen driver checks against clang 23, 180 broken copies (reader 266, lowering 287) |
 | 1.6.126 | the Not done list, I: C forms that clang builds and the compiler refused -- a function that frees through its parameter (GCC's cleanup's), a freed pointer's address given a value, a copy that holds another's very value, an own pointer of static storage as an own array of one element, a volatile local across a longjmp, a goto into a for that declares its variables, a computed goto beside a defer, calls with no prototype and the declarations before a call, an #include in a begun item; clang 23's predefined macros, `-P`, `-dM`, a CPU's name | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN, the others running; six driver checks against clang 23, seven run fixtures and twenty-eight refusals; no broken copies yet (reader 267, lowering 288) |
+| 1.6.127 | the Not done list, II: a local record holds the borrows that it is given -- a pointer member, an array's element and a compound literal's slot hold a parameter's, an owner's and new memory's; a copy of a local record; a parameter's borrow stored through another parameter, through an out-parameter or in a global is a flow, in C too; new memory handed to a plain parameter; a pointer that a local record keeps; the driver gate's three failures over 1.6.126 | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN (compile 628 over the committed tree), the others running; 45 broken copies of this step's and of 1.6.126's rules, all caught; two run fixtures and thirty-four refusals (reader 267, lowering 289) |
 
 ## M5 — the C++ mode
 
@@ -34158,3 +34159,83 @@ driver gate, the objects gate, the proof, the cross gate, the libcxx gate, the c
 commit is made, and nothing is claimed of them: the next commit carries their numbers and mends what they find. The six
 new checks of the driver gate each said ok alone. No broken copies were made of the step's rules; they are owed. No CI
 job ran (the owner's rule of 0.271).
+
+## 1.6.127 — the Not done list, II: a local record holds the borrows that it is given; a parameter's borrow stored through another parameter is a flow, in C too; new memory for a plain parameter; what the driver gate found in 1.6.126
+
+**1.6.127: the second step over the record of Not done, in the safe part: the record of 0.290 that a record's borrow has
+no state of its own, and the part of 0.303's record of a pointer kept in a struct. Eight probes of a tokenizer's record
+(`struct tok { const char *s; int n; }`) were refused, each in another way, where clang builds each; forty more probes
+followed the rules as they were made. cocolog's master has no commit after 3.82.1 (b323c42), and its pin stays.**
+
+1. A SLOT OF A LOCAL'S OWN STORAGE HOLDS THE BORROW THAT IT IS GIVEN (`ck_local_slot/1` in `ck_into_plain/6`). 0.217's
+   keys for what a local's storage holds took a local's address alone; they take a parameter's borrow, an owner's and
+   new memory's pointer now, and the rules that the keys had follow them: the holder may not leave, a read after the
+   free is refused, the memory stays its pointer's. One clause of two lines did it for sixteen probes; the rest of the
+   step is what the probes then found.
+2. FOUR HOLES, EACH OLDER THAN THE STEP OR OPENED BY IT, EACH CLOSED. (a) `*out = t;` over a local record that held a
+   local's address was BUILT since 0.217: the rule of a plain local with no state answered before the holder's, and the
+   value was a null's (`ck_kind/3`'s new clause). (b) `int *a[2]; { int y; a[0] = &y; a[1] = 0; } *a[0]` was BUILT since
+   0.217: a store of a null into one element let go what the array held (`ck_unhold/3`, `ck_unhold_at/3`). (c) A member
+   of an element, `a[0].s = m`, had no key, so the first clause held nothing there and `free(m); puts(a[0].s);` was
+   built by the step's own change (`ck_elem_place/2`). (d) `fill(&t, m); free(m); puts(t.s);` was built once the flows
+   ran in C: a flow's store is under the object's `$held`, which a member's read did not read (`ck_held_member_read/3`).
+3. A COPY OF A LOCAL RECORD is no new memory (`ck_local_record/1`). The first text put the local record among the values
+   read out of a slot, which the rule of static results asks too: a function that gave back a record with its
+   parameter's borrow became a function of static storage, and its caller built with no tie. The probe k6 showed it, and
+   the rule stands in `ck_fresh_value/1` alone.
+4. A PARAMETER'S BORROW STORED THROUGH ANOTHER PARAMETER, THROUGH AN OUT-PARAMETER OR IN A GLOBAL IS A FLOW, IN C TOO
+   (`ck_flow_carried/2`, `'$ck_flow_forms'`). 0.217 made the flows for C++'s library objects and refused a plain
+   pointer's store in the function itself, in C and in C++. The flows run in C now; a plain store is taken where the
+   scan took it for that parameter and the walk finds that parameter's borrow stored. The first text asked only that the
+   function had some flow of the parameter: `g = q` beside `t->s = s` was then taken with no flow of its own, and the
+   form and the parameter's place are compared now. A LOCAL THAT HOLDS A PARAMETER'S BORROW AT ITS EVERY WRITE is the
+   parameter to the scan (`ck_flow_locals/4`): `char *p = strchr(s, '='); *right = p + 1;`, C's own way to split a
+   string, was no flow.
+5. NEW MEMORY HANDED TO A PLAIN PARAMETER OF THE PROGRAM'S OWN FUNCTION IS THROWN AWAY (`ck_arg_dropped/4`).
+   `setg(strdup("x"))` over a flow into a global showed it, and `use(strdup("x"))` was built before the step too: the
+   rule of 0.309 had no word for an argument.
+6. A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (`ck_member_points_to/3`): `ctx c = {
+   &v }; grow(c.b, c.b->data)`, 0.303's record, is refused as `grow(&v, v.data)` is.
+7. THE FOUR REFUSALS OF THE OLD RULE -- `borrow_stored.c`, `owner_stored.c`, `param_stored.c`, `shadow_store.c` -- were
+   programs that the new rule builds. Each names a slot that outlives the function now, and the old programs run in
+   `recordholds.c`.
+8. WHAT THE DRIVER GATE FOUND IN 1.6.126, three failures of 602 checks, each from the calls with no prototype. Two
+   checks took the first line of the output, which is clang's warning now where it was the error; their commands take
+   the error's line, and `callc8`'s words are clang's warning. The third was a fault: a call in a block that declares
+   the function read the file's declarations, not the block's, and said the file's parameter's name
+   (`ir_block_declared/1`). The three checks say ok alone.
+
+THE BROKEN COPIES OF 1.6.126 AND 1.6.127, which 1.6.126 owed. Forty-five copies of the library, each with one rule
+broken -- twenty-one of this step's rules, twenty-four of 1.6.126's, in the check, the lowering, the preprocessor and
+the driver -- were run over the fixtures that hold the rule, by the check alone or by the command's words: forty-five
+caught. A first run judged eighteen copies by a store that the tool had not made, and they were run again; five copies
+were not caught at first and showed what no fixture held: a compound literal's slot, a list's item that lets go nothing,
+a nested array's element, a parameter given another's value, a store in a compound literal (fixtures `recordlits.c`,
+`array_init_freed.c`, `array_nested_elem_freed.c`, `flow_param_reassigned.c`, `flow_literal_store.c`), and the handler's
+leak for the setjmp's join. A forty-sixth copy took out the scan's test of a local whose address is taken; no program
+caught it, since the walk finds a local that a write through its address changed, and the test is gone from the code.
+
+WHAT IS LEFT, IN NOT DONE. The elements of a local array are one holder, so a read of another element after the free of
+what one held is refused. A flow is found by the forms: a store of a conditional's value, of a compound literal or of a
+local that two parameters may give is none. New memory stored through an out-parameter of the program's own function is
+refused in the callee. Not done holds 105 bullets, where it held 106.
+
+THE FIXTURES. Two run fixtures, each as clang's and clean under valgrind: `recordholds.c`, as C++ too, and
+`recordlits.c`. Thirty-four refusals in `test/c/safe`: ten `record_*.c` and two `record_ptr_*.c`, five `array_*.c`,
+thirteen `flow_*.c`, three `arg_dropped*.c`, `goto_for_pointer.c`; four changed. The compile gate over the tree holds
+them.
+
+THE VERSIONS. The module 1.6.127. The reader 267. The lowering 289. cocolog 3.82.1 (b323c42).
+
+THE GATES. 1.6.126 OWED ITS CHAIN'S NUMBERS: the chain over its snapshot gave the toolchain gate GREEN, 17 ok (1 s); the
+flow gate GREEN, 61 ok and 0 failed (660 s); the reader gate GREEN, 174 ok (5 s); the compile gate GREEN, 592 ok (58 s);
+the driver gate RED, 599 ok and 3 failed (1105 s, with probes beside it), which item 8 mends; the objects gate GREEN, 29
+ok (7 s); the proof GREEN. It was stopped there, in its cross gate: the chain over this step's tree proves both steps,
+and one chain is run where two were. THIS STEP is committed before that chain ended, on the owner's word to run fewer
+gates and chains. The chain runs over a snapshot of the step's tree, one gate at a time with a fresh HOME: at the commit
+the toolchain gate GREEN, 17 ok and 0 failed (1 s); the flow gate GREEN, 61 ok and 0 failed (637 s); the reader gate
+GREEN, 174 ok and 0 failed (5 s); the compile gate GREEN, 619 ok and 0 failed (58 s). After the snapshot the tree took
+nine fixtures more, the scan's test that no copy caught went out of the check, and two comments changed; the compile
+gate over the committed tree is GREEN, 628 ok and 0 failed (72 s). The driver gate, the objects gate, the proof, the
+cross gate, the libcxx gate, the cpp gate and the ccllib gate run as the commit is made, and nothing is claimed of them:
+the next commit carries their numbers and mends what they find. No CI job ran (the owner's rule of 0.271).

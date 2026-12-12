@@ -1,3 +1,4 @@
 node { char *name; }
-static void keep(node *n, char *s) { n->name = s; }
-int main(void) { return 0; }
+static node g;
+static void keep(char *s) { g.name = s; }
+int main(void) { char buf[4] = "a"; keep(buf); return 0; }

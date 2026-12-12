@@ -14425,8 +14425,8 @@ in the first topic (The ccllib gate).
   declaration, whose object holds no value yet (C17 6.8.6.1 constrains a jump into the scope of a variably modified type
   alone). The variables are declared with no initializer, in a scope and a frame of the for's own, and the loop is
   walked as one with no declaration is. A variable that is a pointer or holds one, whose garbage the check would follow,
-  stays `not_checked`. `test/c/run/gotofor.c`, C alone: C++ refuses a jump past an initialization, as clang++ does.
-  (1.6.126)
+  stays `not_checked`. `test/c/run/gotofor.c`, C alone: C++ refuses a jump past an initialization, as clang++ does;
+  refused, `test/c/safe/goto_for_pointer.c`. (1.6.126)
 - ... AND A LOOP WHOSE BODY HOLDS A LABEL (1.6.97; `ck_stmt/3`'s dead `while`, `do` and `for`, `ck_loop_label/1`): `goto
   in; while (c) { in: n++; c--; }` was `not_checked`, the body that only the goto reaches never walked, where clang
   builds it; the body is walked from the goto's edge, as a block's is, and the loop from where that pass ends -- a for's
@@ -14485,11 +14485,12 @@ in the first topic (The ccllib gate).
   value. A borrow is `borrow_stored`, unless it borrows a loose pointer: the slot then takes that memory over
   (`ck_retarget/4`). A live owner assigned is `owner_overwritten`. An owner from an own FIELD has complete fields
   (`ck_complete_rest/4`). Fields move or fill only for a struct held BY VALUE (`ck_by_value/1`). (M3)
-- `ck_into_plain/6` assigns a plain slot. An owner is `owner_stored`. A borrow is `borrow_stored`, unless it borrows an
-  anchor or static storage; an anchor's borrow is held where the slot is a local's own storage and `borrow_stored` where
-  the slot outlives the function since 0.217 (What a local's storage holds, below). A fresh non-static value or a loose
-  pointer is `untied`; a value read out of a plain slot is not fresh, and goes in as a plain local's copy does (0.290;
-  `ck_loaded_value/1`, the topic of loose pointers below). (M3, 0.217, 0.290)
+- `ck_into_plain/6` assigns a plain slot. Where the slot is a local's own storage it holds the borrow that it is given,
+  an owner's among them, since 1.6.127 (What a local's storage holds, below; an anchor's since 0.217). Where the slot
+  outlives the function, an owner is `owner_stored` and a borrow `borrow_stored`, unless it borrows static storage or is
+  a parameter's that a flow of the function carries (1.6.127). A fresh non-static value or a loose pointer is `untied`;
+  a value read out of a plain slot is not fresh, and goes in as a plain local's copy does (0.290; `ck_loaded_value/1`,
+  the topic of loose pointers below). (M3, 0.217, 0.290, 1.6.127)
 - **AN ELEMENT OF AN OWN BUFFER THAT CARRIES NO POINTER IS A PLAIN VALUE'S SLOT** (0.274): `own int *data` puts `own`
   with the pointee (`ck_own_type/1`), so `b->data[i]` has the type `own int`, and the assignment by the place's type
   (the last clause of `ck_expr/3`'s `=`) took it for an own slot: `b->data[i] = q[i]` over a parameter `q` was `a
@@ -14850,7 +14851,47 @@ in the first topic (The ccllib gate).
   reference, whose type the walk did not know, is refused a local's address too and is otherwise unchecked as before
   (`ck_ref_slot/5`; `test/cpp/refparamfield.cpp`); a library value assigned to a member or an element is held as a
   library member's store is (`ck_into_lib_slot/5`: `s.sv = str`). `test/c/run/fieldsok.c` builds what the rules let C
-  keep and prints clang's and gcc's output.
+  keep and prints clang's and gcc's output. A local's slot holds every borrow since 1.6.127, and a parameter's borrow in
+  a slot that outlives the function is a flow (the two bullets below).
+- **A SLOT OF A LOCAL'S OWN STORAGE HOLDS THE BORROW THAT IT IS GIVEN** (1.6.127; the record of 0.290: a record's borrow
+  had no state of its own; `ck_local_slot/1` in `ck_into_plain/6`, `ck_kind/3`'s clause of a holder, `ck_local_record/1`
+  in `ck_fresh_value/1`, `ck_init_where/3`'s `temp`): a pointer member of a local record, an element of a local array of
+  pointers and a slot of a compound literal hold a borrow of a parameter, of an owner or of new memory, as a local
+  pointer does. 0.217 held a local's address there; every other borrow was refused -- `struct tok t = { s, n };` over a
+  parameter s `a borrow stored where it cannot be followed`, `t.s = m;` over an owner m `an owner stored in a plain
+  slot`, over new memory `no owner behind` -- where clang builds each. The slot's key follows the borrow: the holder may
+  not leave with a local's or an owner's (`borrow_escapes`), a read of what it holds after the owner's free, its move or
+  the block's end is `borrow_after_move`, and new memory stays its pointer's to give back -- the record owns nothing
+  (`unconsumed`). An owner moved into the slot is `owner_stored` still. A HOLDER'S VALUE IS WHAT IT HOLDS, before the
+  rule of a plain local with no state: `*out = t;` over a local record that holds a local's address was built, the value
+  taken for a null's (`ck_kind/3`), and is `borrow_stored`. A COPY OF A LOCAL RECORD is no new memory: `struct tok w =
+  u;` was `no owner behind: 'w'`; it holds what its source holds, or static storage and nulls. A COMPOUND LITERAL'S SLOT
+  is the block's unnamed object's, and the literal's value carries the borrow: `return (struct tok){ s, n };` leaves by
+  the result's tie, and a call takes the literal by value. A record given back with no tie on the result is `no owner
+  behind` in its caller, as a pointer given back so is new memory there: the language's rule of a tie.
+  `test/c/run/recordholds.c`, as C++ too, and `recordlits.c`, each clean under valgrind and as clang's; refused,
+  `test/c/safe/record_read_after_free.c`, `record_owner_read_after_free.c`, `record_owner_moved.c`,
+  `record_owner_moved_in.c`, `record_escapes.c`, `record_block_dangle.c`, `record_leak.c`, `record_out_copy.c`,
+  `record_join_freed.c`, `record_result_untied.c`. The four refusals of the old rule -- `borrow_stored.c`,
+  `owner_stored.c`, `param_stored.c`, `shadow_store.c` -- name a slot that outlives the function now, and their old
+  programs run in `recordholds.c`. (1.6.127)
+- A PLACE IN AN ELEMENT OF AN ARRAY IS HELD UNDER ITS ARRAY'S ONE KEY (1.6.127; `ck_elem_place/2`, `ck_held_key/3`,
+  `ck_held_key_array/2`, `ck_unhold/3`, `ck_unhold_at/3`): `a[i]`, `a[i].p`, `a[i].in.p` and `s.rows[i][j].p` are held
+  under the array's `$held`, with what the other elements hold. A member of an element had no key, so its store held
+  nothing; and a store of a null or of static storage into ONE element let go what ALL held -- `int *a[2]; { int y; a[0]
+  = &y; a[1] = 0; } *a[0]` was built, a read of a dead local, since 0.217. An element's store and a list's item let go
+  nothing now; a whole holder's assignment does. The elements are one holder: a read of another element after the free
+  of what one held is refused too. Refused, `test/c/safe/array_elem_freed.c`, `array_elem_null_keeps.c`,
+  `array_init_freed.c`, `array_record_elem_freed.c`, `array_nested_elem_freed.c`. A MEMBER'S READ READS WHAT ITS OBJECT
+  WAS HANDED AT NO MEMBER'S NAME (`ck_held_member_read/3`): a flow's store and a library member's are under the object's
+  `$held`, so a read of a member that carries a pointer and has no state of its own reads that key -- `fill(&t, m);
+  free(m); puts(t.s);` was built (`flow_read_after_free.c`). (1.6.127)
+- A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (1.6.127; the record of 0.303;
+  `ck_member_points_to/3` in `ck_resolve/3` and `ck_replaced_base/3`): `ctx c = { &v }; grow(c.b, c.b->data)` built, and
+  the callee read the buffer that it freed. The slot's key holds the borrow of v, so `c.b->data` is `v.data` and `c.b`
+  hands v, as a local pointer's do (`ck_points_to/3`): the call is `a borrow handed to a call that may replace its
+  owner`, and a borrow of the field read after the call `use of a borrow after a call`. `test/c/run/recordlits.c`;
+  refused, `test/c/safe/record_ptr_into_call.c`, `record_ptr_after_call.c`. (1.6.127)
 - OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`): of a join's, a
   holder's, what a library member is handed -- a local's before a parameter's or static storage's (0.216), and of two
   locals the inner one, whose scope ends first (`ck_inner_of/2`): a vector given `&a` and then an inner block's `&b`
@@ -15024,6 +15065,13 @@ in the first topic (The ccllib gate).
   `dropped_void_cast.c`, `dropped_comma.c`, `dropped_cond.c`, `dropped_for_step.c`, `dropped_for_init.c` and
   `dropped_clone.c`, each built as C++ too, and `test/cpp/dropped_new.cpp`, `dropped_new_array.cpp` and
   `dropped_new_nothrow.cpp`. Lowering 172. (0.309)
+- ... AND NEW MEMORY HANDED TO A PLAIN PARAMETER OF THE PROGRAM'S OWN FUNCTION (1.6.127; `ck_arg_dropped/4` in
+  `ck_args_/5`, `'$ck_bodied'`): `use(strdup("x"));` over `void use(const char *s)` was built, and the block leaked -- a
+  function that the units define frees no plain parameter (`a borrow consumed`) and keeps none but by a flow, whose
+  holder owns nothing. The argument is new memory for certain (`ck_dropped_memory/2`), the parameter is not own, and the
+  callee has a body in the units; a library's function and one of another unit may keep what they are handed (`putenv`,
+  a thread's argument), and are not asked. Refused, `test/c/safe/arg_dropped.c`, `arg_dropped_flow.c`,
+  `arg_dropped_global.c`. (1.6.127)
 - **A FUNCTION THAT FREES WHAT ITS PARAMETER POINTS TO RELEASES THE CALLER'S POINTER** (1.6.126; GCC's manual, Common
   Variable Attributes: a cleanup's function is given a pointer to the variable; `ck_releasers/1` before the units' walk,
   `'$ck_releasers'` F-I-P, `ck_ptr_to_ptr/1`, `ck_releases/2`, `ck_released/1`, `ck_released_out/2`,
@@ -15430,17 +15478,31 @@ in the first topic (The ccllib gate).
   for the holder, the borrow of what it hands for the stored one, as a library member's store does (`ck_flow_apply/6`),
   and a borrow of the caller's local handed to a flow out is `borrow_stored`: `Registry r; r.add(&w); return r;` and `V
   w; w.set(s); return w;` are `borrow_escapes`, `r.add(&w)` over a reference parameter r and `reg(&x)` over `void
-  reg(int *p) { g.push_back(p); }` `borrow_stored`; until 0.217 the call stored nothing. A PLAIN POINTER'S STORE NEEDS
-  NO FLOW, nor does C: a pointer parameter's borrow stored anywhere -- a member through `this` or another parameter,
-  `*pp`, a reference's referent, a global -- is `borrow_stored` in the function itself (`ck_into_plain/6`), as it was
-  before 0.217. Fixtures: `flowmember.cpp`, `flowwrap.cpp`, `flowfree.cpp`, `flowview.cpp`, `flowout.cpp`,
-  `flowglobalvec.cpp`, `flowstaticlocal.cpp`; `test/cpp/run/flowstores.cpp` builds what the flows let through. A VALUE
-  COMPUTED FROM A PARAMETER IS STORED AS THE PARAMETER IS (0.221; `ck_flow_value/3`, `ck_flow_pointee/1`): a pointer or
-  an iterator moved within what it points into by an integer (`p + n`, `n + p`, `p - n`; `ck_flow_ptr_operand/2`: `b -
-  a` of two pointers is a number, which borrows nothing -- `n = (int) (b - a)` made a flow of b into `*this`, and
-  `sfinaedefs.cpp` was refused in 0.221's gate) and a place in a pointer parameter's pointee (`&p->f`, `&p[i]`, `&*p`),
-  which no flow took: `out.push_back(&p->v)` over the caller's `&s` let `s` escape with `out`, and `out.push_back(p +
-  1)` over a local array alike. `flowarith.cpp`, `flowarith2.cpp` (refused), `test/cpp/run/flowarithok.cpp`.
+  reg(int *p) { g.push_back(p); }` `borrow_stored`; until 0.217 the call stored nothing. A PLAIN POINTER'S STORE IS A
+  FLOW TOO, AND C HAS THE FLOWS (1.6.127; `'$ck_flow_forms'`, `ck_flow_carried/2`): a pointer parameter's borrow stored
+  through another parameter -- a member through `this`, `t->s = s`, `*out = s + 1` --, or in a global or a static, was
+  `borrow_stored` in the function itself, in C and in C++, where clang builds it: `void fill(struct tok *t, const char
+  *s) { t->s = s; }`, a parser's `*end = s;`, `void set_name(const char *s) { gname = s; }`. The store is taken where
+  the flows' scan took it for that parameter and where the walk finds the parameter's borrow stored there; each call
+  answers for it -- the caller's local record or pointer holds the argument's borrow, and an object that outlives the
+  caller may not take a borrow of the caller's local or of memory that the caller frees (`borrow_stored` at the call). A
+  LOCAL THAT HOLDS A PARAMETER'S BORROW AT ITS EVERY WRITE is the parameter to the scan (`ck_flow_locals/4`,
+  `ck_flow_write/3`, `ck_flow_locals_fix/5`, `ck_flow_in/1`, `'$ck_flow_ljs'`): `char *p = strchr(s, '='); *right = p +
+  1;` stores s's borrow -- each value that the function gives the local, nulls aside, is the parameter, a pointer moved
+  within it, a place that a C library call answers in it (`ck_library_place/3`) or another such local. A store that is
+  no flow is refused in the function as before: of a local's borrow, of an owner's, of a local that two parameters may
+  give, of a parameter that the function gave another value, of a compound literal's value. `test/c/run/recordholds.c`,
+  as C++ too; refused, `test/c/safe/flow_local_to_global.c`, `flow_loose_to_global.c`, `flow_out_holder.c`,
+  `flow_escapes.c`, `flow_two_params.c`, `flow_param_reassigned.c`, `flow_literal_store.c`, `flow_reassigned.c`,
+  `flow_local_join.c`, `flow_read_after_free.c`, `flow_by_value.c`, `flow_out_read_after_free.c`, `flow_out_escapes.c`.
+  Fixtures: `flowmember.cpp`, `flowwrap.cpp`, `flowfree.cpp`, `flowview.cpp`, `flowout.cpp`, `flowglobalvec.cpp`,
+  `flowstaticlocal.cpp`; `test/cpp/run/flowstores.cpp` builds what the flows let through. A VALUE COMPUTED FROM A
+  PARAMETER IS STORED AS THE PARAMETER IS (0.221; `ck_flow_value/3`, `ck_flow_pointee/1`): a pointer or an iterator
+  moved within what it points into by an integer (`p + n`, `n + p`, `p - n`; `ck_flow_ptr_operand/2`: `b - a` of two
+  pointers is a number, which borrows nothing -- `n = (int) (b - a)` made a flow of b into `*this`, and `sfinaedefs.cpp`
+  was refused in 0.221's gate) and a place in a pointer parameter's pointee (`&p->f`, `&p[i]`, `&*p`), which no flow
+  took: `out.push_back(&p->v)` over the caller's `&s` let `s` escape with `out`, and `out.push_back(p + 1)` over a local
+  array alike. `flowarith.cpp`, `flowarith2.cpp` (refused), `test/cpp/run/flowarithok.cpp`.
 - AN OWN PARAMETER'S VALUE IS NO BORROW (1.6.5; `ck_flow_value/3`): the call moves the caller's owner into it, so its
   store is the owner's and no flow -- `put(b)` over `size_t put(own blk *b) { slot[0] = b; return 1; }` was
   `borrow_stored` in C++, and taken in C and as `put(move(b))`; so was a chain of two such calls, and ccllib's own text
@@ -15836,12 +15898,15 @@ in the first topic (The ccllib gate).
   `int g(); int g(int a) { ... }` was held to no prototype, and one before a later definition with a prototype to that
   prototype -- `too many arguments to function call`, where clang builds it. The call takes the newest prototype among
   the declarations before it, or, where none has one, no prototype -- a K&R definition's count among them; a name that
-  the file declares nowhere before the call, a header's, keeps the table's type. A DECLARATION WITH NO PROTOTYPE BESIDE
-  ONE WITH PARAMETERS is clang's warning at the former's line, with its note at the latter's (`ir_warn_file/3`): `a
-  function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter
-  prototype in C23, conflicting with a subsequent definition` (`declaration`, and `a previous ...` where the prototype
-  came first), `conflicting prototype is here`; before a K&R definition with parameters there is no note.
-  `test/c/run/protoorder.c`; the driver gate's check of 1.6.126. (1.6.126)
+  the file declares nowhere before the call, a header's, keeps the table's type, and a block's own declaration of the
+  function is the one that its calls read (1.6.127; C17 6.2.1/4; `ir_block_declared/1`: `int f(int a) { ... }` and in a
+  block `int f(int); f(1, 2);` said the file's parameter's name, `expected single argument 'a'`, where clang says the
+  block's, `expected 1, have 2` -- the driver gate's check of 1.6.61). A DECLARATION WITH NO PROTOTYPE BESIDE ONE WITH
+  PARAMETERS is clang's warning at the former's line, with its note at the latter's (`ir_warn_file/3`): `a function
+  declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in
+  C23, conflicting with a subsequent definition` (`declaration`, and `a previous ...` where the prototype came first),
+  `conflicting prototype is here`; before a K&R definition with parameters there is no note. `test/c/run/protoorder.c`;
+  the driver gate's check of 1.6.126. (1.6.126, 1.6.127)
 - THE LANGUAGE'S OWN QUALIFIERS ARE NONE OF C'S IN A POINTER CONVERSION'S WORDS (1.6.126; `ir_canon_c_quals/2`,
   `ir_c_quals/2`, `ir_own_qual/1`): `own` and a tie at a nested level made `&o` of an `own char *o` for a `char **`
   parameter `passing 'char **' to parameter of type 'char **' discards qualifiers in nested pointer types`; the two are
@@ -21307,18 +21372,19 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   storage holds, where a store lands and what a function of the program stores since 0.217 (the safe part's topics),
   with these limits: a store through a pointer the check does not follow -- a call's result, an own pointer's pointee, a
   pointer member (`s.p->q = &x`), a local pointer whose type is not the borrowed local's -- is accepted; a flow is found
-  by the forms alone: a store through a pointer the function computes, or into an object reached through a pointer
-  member, is none, and a copy constructor's member stores carry nothing; a container, an array and a whole struct each
-  hold one `$held` key, so what one element or one member of a copy holds is what all of them hold; a free library
-  function stores by its template's name, the swaps, fills and copies of `<algorithm>` and `<utility>`, and any other
-  stores nothing; a slot reached through a reference whose type the walk does not know is checked for a local's address
-  only; a lookup is known by its member's name, and another non-const member's argument counts as stored. EACH WAS
-  PROBED AT 0.238, a program a limit: a local's address stored through an own pointer's pointee and the owner returned,
-  stored through a pointer member (`s.p->q = &x`), stored through a pointer the function computes (`int **slot = &h.p;
-  *slot = &x`), held by a copy of a holder that is returned, and stored by `std::generate` -- each accepted where the
-  borrow outlives its local; and a map's one `$held` key kept the borrow of an element the program had erased, so a read
-  after the local's end was refused (`borrow_after_move`) where nothing dangled. Following an own pointer's pointee asks
-  every move, return and store of the owner to carry what it holds.
+  by the forms alone: a store of a conditional's value, of a compound literal or of a local that two parameters may
+  give, through a pointer the function computes, or into an object reached through a pointer member, is none, and a copy
+  constructor's member stores carry nothing; a container, an array and a whole struct each hold one `$held` key, so what
+  one element or one member of a copy holds is what all of them hold; a free library function stores by its template's
+  name, the swaps, fills and copies of `<algorithm>` and `<utility>`, and any other stores nothing; a slot reached
+  through a reference whose type the walk does not know is checked for a local's address only; a lookup is known by its
+  member's name, and another non-const member's argument counts as stored. EACH WAS PROBED AT 0.238, a program a limit:
+  a local's address stored through an own pointer's pointee and the owner returned, stored through a pointer member
+  (`s.p->q = &x`), stored through a pointer the function computes (`int **slot = &h.p; *slot = &x`), held by a copy of a
+  holder that is returned, and stored by `std::generate` -- each accepted where the borrow outlives its local; and a
+  map's one `$held` key kept the borrow of an element the program had erased, so a read after the local's end was
+  refused (`borrow_after_move`) where nothing dangled. Following an own pointer's pointee asks every move, return and
+  store of the owner to carry what it holds.
 - A MODULE'S FUNCTION THAT TAKES A SOURCE IN ITS OWN OBJECT (0.293; the owner's decision): a borrow of an own field
   handed beside its struct to a call that may replace it is refused, whatever the callee does with it (the safe part's
   topic of borrows), so `append(s, c_str(s) + 2)` over `<string.pl>`, whose change copies a source in the string first,
@@ -21360,11 +21426,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   block that the store freed (valgrind: `Invalid read of size 4`); over 0.306 the borrow was `plain pointer not
   consumed` at the first unit's function's end. A rule for them is what each function of the program writes, across its
   units: a summary of a unit that the others read.
-- A FUNCTION THAT GIVES BACK A RECORD WITH A BORROW IN IT GIVES A VALUE WITH NO OWNER BEHIND (probed at 0.290, narrowed
-  at 1.6.35, whose static results take records): one that holds a parameter's pointer is refused in its function, `a
-  borrow stored where it cannot be followed: 's'` at `struct tok t = { s, n };`, and a copy of a local record that is no
-  static copy, `struct tok u = { "x", 1 }; struct tok v = u;`, is `no owner behind: 'v'`, where clang builds each. A
-  record's borrow has no state of its own: a state of each pointer member would follow it.
 - A CONDITIONAL OF STATIC STORAGE AND NEW MEMORY IS A BORROW TO THE CHECK (0.294): `char *p = c ? "a" : malloc(4);` --
   its free is refused, `borrow_consumed`, as a free of static storage on one road must be, and the new memory's leak on
   the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so
@@ -21385,16 +21446,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   is built. A pointer that a library function writes into the function's own buffer is not followed either: after
   `strtod(buf, &end)` over a local `char buf[8]`, `g = end` into a global dangles at the return and is built, where
   0.298 refused it, `no owner behind: 'g'`, by the accident that refused `g = end` over the caller's string too. A
-  program's own function that stores new memory or a borrow through its out-parameter, `*out = malloc(4)` or `*out = s +
-  1`, is refused in the callee, `no owner behind: '*out'` and `a borrow stored where it cannot be followed` (0.216).
+  program's own function that stores new memory through its out-parameter, `*out = malloc(4)`, is refused in the callee,
+  `no owner behind: '*out'` (0.216).
 - A BORROW THROUGH A PLACE THAT THE CHECK DOES NOT FOLLOW (0.303; the safe part's topic of a place through a local
   pointer): the check follows one level of a borrow, a local pointer to a local or to a parameter's pointee, and a local
-  reference. A pointer reached through a pointer to a pointer, `vector<item> **ppv = &pv; grow(*ppv, data(**ppv))`, a
-  pointer kept in a struct, `ctx c = { &v }; grow(c.v, data(*c.v))`, and `&pv[0]` for `pv`, `grow(&*pv, &pv[0][0])`,
-  build still, and the callee reads the freed buffer: a rule for them is a base of every pointer argument, what it
-  borrows, and a borrow of two levels. A pointer to a member of an object, `vector<item> *pv = &h.v`, borrows the
-  object, so what is borrowed through it is the object's first own field in the words. An own field of an array's
-  element is no owner to the check, and such programs are refused before, `a borrow consumed` at the free.
+  reference. A pointer reached through a pointer to a pointer, `vector<item> **ppv = &pv; grow(*ppv, data(**ppv))`, and
+  `&pv[0]` for `pv`, `grow(&*pv, &pv[0][0])`, build still, and the callee reads the freed buffer: a rule for them is a
+  base of every pointer argument, what it borrows, and a borrow of two levels. A pointer to a member of an object,
+  `vector<item> *pv = &h.v`, borrows the object, so what is borrowed through it is the object's first own field in the
+  words. An own field of an array's element is no owner to the check, and such programs are refused before, `a borrow
+  consumed` at the free.
 
 ### Tools and performance
 

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.126 the versions are: the module 1.6.126 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 288 (`ccl_lowering_version/1`,
+At 1.6.127 the versions are: the module 1.6.127 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 289 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -738,7 +738,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             of static storage, and ljvolatile.c, volatile pointers across a longjmp, each built as C and
                             as C++; igotodefers.c, computed gotos beside a defer; protoorder.c, calls with no prototype
                             and the declarations before a call; gotofor.c, a goto into a for that declares its
-                            variables, and the compiler's version strings (1.6.126)
+                            variables, and the compiler's version strings (1.6.126); recordholds.c, local records,
+                            arrays and pointers that hold the borrows that they are given and functions whose flows
+                            store a parameter's borrow, built as C and as C++, and recordlits.c, compound literals that
+                            hold a borrow and a pointer that a local record keeps (1.6.127)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -811,7 +814,14 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             it; static_owner_*.c and static_local_owner_free.c, an own pointer of static storage taken
                             with no move, freed twice, returned with no tie and read after a store, a call or a free;
                             lj_handler_leak.c, lj_handler_twice.c and lj_unsplit_overwrite.c, a jump's handler that
-                            leaks or frees twice (1.6.126)
+                            leaks or frees twice (1.6.126); record_*.c, a local record that holds a borrow read after
+                            the free, returned, copied where it outlives the function, and a pointer that it keeps
+                            handed to a call; array_elem_*.c, array_init_freed.c, array_record_elem_freed.c and
+                            array_nested_elem_freed.c, what the elements of a local array hold; flow_*.c, a parameter's
+                            borrow stored where no flow carries it, and what a call of a flow may not hand;
+                            arg_dropped*.c, new memory handed to a plain parameter; goto_for_pointer.c, a goto into a
+                            for that declares a pointer; borrow_stored.c, owner_stored.c, param_stored.c and
+                            shadow_store.c name a slot that outlives the function (1.6.127)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
