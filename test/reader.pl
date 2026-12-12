@@ -711,6 +711,16 @@ k178 :- check('two macro files of one unit that define one predicate are refused
       c('mfiles_after.c', P), cicilang_ast(P, unit(Is)), sub_t(call(id(vector_int_push), [addr(id(v)), int(5)]), Is),
       sub_t(function(_, _, _, vector_int_from, _, _, _), Is) )).
 
+%% C++'S ANONYMOUS UNION AT NAMESPACE AND AT BLOCK SCOPE (1.6.131): test/cpp/run/anonunions.cpp
+k179 :- check('in C++ an anonymous union at namespace scope and in a block is an object under a name of its own and a reference a member, each declared with its member\'s base type: a scalar\'s, a pointer\'s pointee\'s, an array\'s element\'s',
+    ( c('../cpp/run/anonunions.cpp', P), nb_getval('$ccl_lang', L0), nb_setval('$ccl_lang', cpp),
+      ( catch(cicilang_ast(P, U), _, fail) -> nb_setval('$ccl_lang', L0) ; nb_setval('$ccl_lang', L0), fail ), U = unit(Is),
+      member(declaration(9, static, base(_, [union(anon, _)]), [var(O, _, none)]), Is), atom(O),
+      member(declaration(9, static, base([], [int]), [var(gi, ref([], base([], [int])), member(id(O), gi))]), Is),
+      member(declaration(10, static, base([const], [char]), [var(text, ref([], ptr([], base([const], [char]))), member(id(_), text))]), Is),
+      sub_t(declaration(17, none, base([], [unsigned, char]), [var(b, ref([], arr(int(4), base([], [unsigned, char]))), member(id(_), b))]), Is),
+      sub_t(declaration(13, static, base([], [char]), [var(raw, ref([], arr(int(4), base([], [char]))), member(id(_), raw))]), Is) )).
+
 %% CALLS BY NAME TOLD BY AN ARGUMENT'S TYPE (0.288): test/c/run/typednames.c over its tnames.pl
 k159 :- check('a call by name asks the function named with the word of an argument\'s type before the plain one: a text, a literal, an array of char, a pointer to const char, a character; a form told by the count, and by the count with the word; the third argument\'s word',
     ( fn_body('run/typednames.c', main, B), atom_codes(ef, S1),
@@ -1219,6 +1229,8 @@ t_checks :-
     k177,
     section('two macro files that define one predicate (1.6.130)'),
     k178,
+    section('C++\'s anonymous union at namespace and at block scope (1.6.131)'),
+    k179,
     section('calls by name told by an argument\'s type; each word that a type asks (0.288)'),
     k159,
     k160,

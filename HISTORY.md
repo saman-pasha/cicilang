@@ -447,6 +447,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.128 | the Not done list, III: memory and places through an out-parameter -- strtol's end and strtok_r's save are flows, the library's and the program's own allocating functions leave new memory in the caller's pointer, and the result's test says where it holds nothing; a plain struct handed by its address after a move or a free of its field; the own fields of a global array of records; a call into another unit ends the borrows of an own array of external linkage; a switch that no path leaves, a conditional's arm that does not return, and the closing brace's line; `pv[0]` and a pointer to a local pointer | committed before its chain: the flow gate GREEN before the last edits, the compile gate GREEN (670) over the committed tree; 1.6.127's chain GREEN to its libcxx gate, its cpp gate 2 failed of 2146, both mended here, its ccllib gate running; 60 broken copies, all caught, and one test that no copy caught taken out; seven run fixtures, forty-one refusals (reader 267, lowering 290) |
 | 1.6.129 | the Not done list, IV: a `mutable` own member written in a const member function, whose call ends the caller's borrows; a member function's result tied to its object, `tie this`; a record of static pointers stored into new memory; a switch over a setjmp's value; a type declared in an anonymous union refused; GCC's `noreturn` on a pointer to a function; six sentences of Not done that were done already taken out | committed while its chain runs: the chain's toolchain, flow (61, 0 findings), reader (174) and compile (675) gates GREEN over a snapshot before the noreturn pointer, the compile gate GREEN (676) over the committed tree; 1.6.127's ccllib gate GREEN (625); 19 broken copies, all caught; seven run fixtures, ten refusals (reader 268, lowering 291) |
 | 1.6.130 | the Not done list, V: ccllib's values -- the hash of a string, a view, a bitset, an optional, a variant, the pointers and a floating number; the streams over a string, a view, a bitset and the pointers, `>>` into a string and `getline`; the truth value of an instance, `if (p)`, its `!` and its steps, and `p == nullptr`; a data member's calls in a member function; `to_string` of a bitset, `variant_size`, `equal_range`; a macro file's clause for a predicate that exists refused at the load, and two macro files of one predicate each its unit's; a step over a plain struct in C++ in clang++'s words | 1.6.129's chain GREEN in every gate (driver 603, cross 360, library read 24, C++ 2163, ccllib 631) and its tree's flow gate GREEN; this step's reader (179), compile (678), ccllib (655) and flow (61, 0 findings) gates GREEN over a snapshot, the flow gate after one lint finding in a fixture; a net of 34 C++ fixtures, all the same; 74 broken copies, all caught; the driver, C++, cross and library gates over this step are the next chain's (reader 269, lowering 292) |
+| 1.6.131 | the Not done list, VI: a declaration that a goto jumps past is followed, a hole of the safe part that the probes found; C++'s references at namespace scope and a static local's address in another static local's initializer; C++'s anonymous unions at namespace and at block scope; a union's member types and a local class's member classes; GCC's alias of a member function, each class of the unit asked; four redundant tests out, and the records of unreached tests moved from Not done to the instruments' findings | committed before its chain: reader (180), compile (688) and flow (61, 0 findings) gates GREEN over snapshots; two C++ nets, the first with one refusal that the union's rule was narrowed for, the second of 46 fixtures all the same; 31 broken copies, all caught, two by a new reader check; the driver, C++, cross, library and ccllib gates over 1.6.130 and this step are the next chain's (reader 270, lowering 293) |
 
 ## M5 — the C++ mode
 
@@ -34521,3 +34522,87 @@ macros -- built over the tree and ran: 34 the same, 0 differ. The driver gate, w
 C++, the cross gate and the library read did not run over this step's tree: the four orders were built and run by hand,
 clean under valgrind, and nothing is claimed of those gates; the chain over this commit runs them, and the next commit
 carries its numbers and mends what it finds. No CI job ran (the owner's rule of 0.271).
+
+## 1.6.131 — the Not done list, VI: a goto past a declaration; references at namespace scope; anonymous unions; a union's member types and local classes; an alias of a member function; the records of unreached tests
+
+**1.6.131: the sixth step over the record of Not done. Six of its records are closed or narrowed, and fourteen records
+that named no open work leave it. One of the records, a goto into a for that declares a pointer, led to a hole of the
+safe part.**
+
+1. A DECLARATION THAT A GOTO JUMPS PAST (the safe part; `ck_dead_decls/2`, `ck_dd_note/3`, `ck_dd_all/4`,
+   `ck_dd_state/7`; lowering 293). The record said that `goto in; for (char *p = s; *p; p++) { in: ... }` was
+   `not_checked`. The probes of the block's form beside it found more: `goto in; { own char *p = malloc(4); in: p =
+   malloc(2); }` built, and its memory leaked; `in: free(p);` built, a free of garbage; a plain pointer given new memory
+   after the label leaked too. The dead walk of a block that holds a label (1.6.79) skipped its declarations, so the
+   name was no local and its owner no key. The rule of 0.138 reads the keys of the state that falls through to the
+   label, and here nothing falls through. Each declaration of a block is noted with its block now, and a label that
+   nothing falls through to gives each edge that holds no key of the name what a declaration with no initializer gives:
+   an own pointer `unset`, a record's own fields `unset`, a static owner its slot; an own array and a tied name are
+   `goto_with_owners`. A declaration that another path ran and left by a return is the same case. The for that declares
+   a pointer takes the rule and builds, as clang builds it.
+2. C++: A REFERENCE AT NAMESPACE SCOPE IS ITS OBJECT'S ADDRESS (`ir_gconst_t/5`, `ir_gref_object/1`). `int &m = s.a;`,
+   `int &e = arr[1][2];`, a reference to an array, in a namespace, a class's static reference member and one declared
+   `extern` first were `not lowered yet: global_init(...)`. One bound to a constant, `const int &lit = 42;`, was `@lit =
+   global ptr 42`, which LLVM's parser refused; it is the address of a temporary of static storage now
+   (`ir_ref_temp_global/3`).
+3. A STATIC LOCAL'S ADDRESS IN ANOTHER STATIC LOCAL'S INITIALIZER (`ir_static_local_sym/3`), a fault of C and of C++
+   that the probes of item 2 met: `static struct S s; static int *p = &s.b;` named `@s`, a symbol that nothing defines,
+   and LLVM's parser refused the unit. The name is the function's private global.
+4. C++: AN ANONYMOUS UNION AT NAMESPACE AND AT BLOCK SCOPE (the reader's `ccl_anon_union/5`; reader 270; the record of
+   1.6.129). The union is an object under a name of its own, and each member a reference to its member of the object; at
+   namespace scope the reference is the object's address by item 2, in a block the desugaring's local reference. One at
+   namespace scope that is not `static` is refused in clang++'s words.
+5. A UNION CLASS'S MEMBER TYPES, AND A LOCAL CLASS'S MEMBER CLASSES (`cpp_sco_body/2`, `cpp_sco_local/2`,
+   `cpp_sco_members/2`; the record of 1.6.108). A named class that a union class's member declaration defines is a
+   member type of the union: `U::In x;` was `no_member_type('U','In')`. A local class defined in its objects'
+   declaration, and one in a member function's body, a constructor's, a destructor's, a member template's, a function
+   template's and a lambda's, is walked for the classes that its members define: `in.deep` was `no member named 'deep'
+   in 'In'`. TWO TEXTS OF THE UNION'S RULE WERE WRONG. The first gave the union a class's form, and its size was a
+   struct's, 16 for 8: the union keeps its own form. The second made every union with such a member a union class, one
+   of data members alone too, and the net of the unions' fixtures met `anonunionkept.cpp` refused: a nested union of
+   data members is no class on its road, and its struct was no type. A union of data members alone stays C's union now,
+   and its member type is a record of Not done.
+6. GCC'S ALIAS OF A MEMBER FUNCTION'S ITANIUM NAME (`cpp_own_itanium_fn/2`, `cpp_own_itanium_var/2`; the record of
+   1.6.8). A member function that is not static, a namespace's class's and a nested class's members are found by the
+   class's chain. WHILE THE PROBE WAS CUT DOWN, AN OLDER FAULT SHOWED: 1.6.58's clause of a static member function, and
+   its clause of a static data member, enumerated the classes with `cpp_class/2`, which commits to the first class that
+   it finds, so each answered for the unit's first class alone; `aliasmangled.cpp` has one class. Both ask each class
+   now.
+7. FOUR REDUNDANT TESTS ARE TAKEN OUT, each named by a record of a broken copy that no fixture caught:
+   `ck_deref_place/2`'s clause for an address (1.6.83), a character constant among `ck_int_valued/1`'s literal kinds and
+   the test of no initializer in a block's array of no bound (1.6.86), and a template's head in
+   `dr_syn_next_statement/3` (1.6.87). The compile gate holds the tree without the three of the check; the driver gate,
+   which holds the fourth, is the next chain's.
+8. THE RECORDS OF TESTS THAT NO PROGRAM REACHES LEAVE NOT DONE (the owner's rule that Not done holds open work alone).
+   Ten records, each of a guard that a probe found needed against a road that a later rule may open, stand in the topic
+   of the findings about the instruments now, under one head that says what such a record is; three more named the tests
+   of item 7 and are gone.
+9. FOUND AND LEFT, IN NOT DONE: a member type of a union of data members alone; a braced `new` of a plain union with
+   inner braces, an older fault; an anonymous union with a bit-field, which stays its type's declaration; a lambda that
+   captures a member of an anonymous union, which builds where clang++ refuses it; an alias of a function template's
+   instance.
+
+THE BROKEN COPIES. Thirty-one copies of the library, each with one rule of the step broken: seven of the lowering, five
+of the reader, nine of the desugaring, ten of the safe part. Twenty-nine were caught at once. Two were caught by
+nothing: the base type of an anonymous union's array member and of its pointer member, which the passes after the reader
+do not ask where the declarator has its whole type. The reader gate took a check of the read's own form, `k179`, and the
+reader gate over a tree with each of the two copies fails that check.
+
+THE FIXTURES. `test/c/run/gotopast.c`, clang's lines with `own` defined away, clean under valgrind, and nine refusals
+`test/c/safe/goto_past_*.c`; `test/c/safe/goto_for_pointer.c`, which held `not_checked`, goes out.
+`test/c/run/staticaddrs.c`, built as C and as C++. `test/cpp/run/globalrefs.cpp`, `anonunions.cpp`, `unionmembers.cpp`,
+`localnested.cpp` and `aliasmembers.cpp`, each clang++'s lines; refused, `test/cpp/anonunion_static.cpp`. Reader check
+`k179`.
+
+THE VERSIONS. The module 1.6.131. The reader 270. The lowering 293. cocolog 3.82.1 (b323c42).
+
+THE GATES, on the owner's word to run fewer gates and chains. THIS STEP'S GATES, over snapshots of its tree: the reader
+gate GREEN, 180 ok (5 s); the compile gate GREEN, 688 ok and 0 failed (63 s); the flow gate GREEN over the tree as it is
+committed, 61 ok, 0 findings (602 s). TWO NETS OF C++ FIXTURES, a rule of the desugaring that every class reaches being
+changed. The first, of 46 fixtures -- the step's five, 24 with a union, the classes defined in a declaration, the
+references and the aliases --, met one refused, `anonunionkept.cpp`, by the second text of the union's rule (item 5);
+the second, over the mended tree, of 46 fixtures -- every run fixture of the C++ gate that holds a union, and the step's
+-- built and ran: 46 the same, 0 differ. 1.6.130 OWES ITS DRIVER GATE, ITS C++ GATE, ITS CROSS GATE AND ITS LIBRARY
+READ, and this step owes the same: no chain ran between the two commits, and one chain over this commit runs every gate
+over both steps; the next commit carries its numbers and mends what it finds. Nothing is claimed of those gates. No CI
+job ran (the owner's rule of 0.271).

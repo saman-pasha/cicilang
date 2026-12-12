@@ -202,12 +202,13 @@ cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), decla
 cpp_sco_items([namespace(L, N, Is0)|Is], [namespace(L, N, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([extern_c(X, Is0)|Is], [extern_c(X, Js0)|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
 cpp_sco_items([include(L, K, file(F, X, unit(Is0)))|Is], [include(L, K, file(F, X, unit(Js0)))|Js]) :- is_list(Is0), !, cpp_sco_items(Is0, Js0), cpp_sco_items(Is, Js).
-cpp_sco_items([template(L, Ps, D0)|Is], [template(L, Ps, D)|Js]) :- D0 = declare(_, _), cpp_sco_items([D0], [D]), D \== D0, !, cpp_sco_items(Is, Js).   % a class template's body (1.6.108)
+cpp_sco_items([template(L, Ps, D0)|Is], [template(L, Ps, D)|Js]) :- ( D0 = declare(_, _) ; D0 = function(_, _, _, _, _, _, _) ), cpp_sco_items([D0], [D]), D \== D0, !, cpp_sco_items(Is, Js).   % a class template's body (1.6.108), and a function template's (1.6.131)
 cpp_sco_items([function(L, Sto, R, N, Ps, V, B0)|Is], [function(L, Sto, R, N, Ps, V, B)|Js]) :- cpp_sco_local(B0, B), B \== B0, !, cpp_sco_items(Is, Js).   % a local class's (1.6.108)
 cpp_sco_items([I|Is], [I|Js]) :- cpp_sco_items(Is, Js).
 %% ... a local class of a function's body, at any depth of its blocks (1.6.108)
 cpp_sco_local(X, X) :- \+ compound(X), !.
 cpp_sco_local(declare(L, base(Q, [C0])), declare(L, base(Q, [C]))) :- cpp_sco_body(C0, C), !.
+cpp_sco_local(declaration(L, Sto, base(Q, [C0]), Vs0), declaration(L, Sto, base(Q, [C]), Vs)) :- cpp_sco_body(C0, C), C \== C0, !, cpp_subst_term(C0, C, Vs0, Vs).   % ... and one defined in its objects' declaration (1.6.131): `struct In { struct Deep { int d; } deep; } in;' in a body -- `in.deep' was `no member named 'deep' in 'In''
 cpp_sco_local(X, Y) :- X =.. [F|As], cpp_sco_local_l(As, Bs), Y =.. [F|Bs].
 cpp_sco_local_l([], []).
 cpp_sco_local_l([A|As], [B|Bs]) :- cpp_sco_local(A, B), cpp_sco_local_l(As, Bs).
@@ -219,13 +220,15 @@ cpp_sco_members([], []).
 cpp_sco_members([member(T, V, I)|Ms], [nested(base(Q, [C])), M1|Ns]) :- cpp_sco_decl_class(T, Q, C0), compound(C0), cpp_sco_named(C0, V, K, N, C00),
     cpp_sco_body(C00, C), !, cpp_sco_tag(K, N, E), cpp_subst_term(C0, E, [member(T, V, I)|Ms], [M1|Ms1]), cpp_sco_members(Ms1, Ns).
 cpp_sco_members([nested(base(Q, [C0]))|Ms], [nested(base(Q, [C]))|Ns]) :- cpp_sco_body(C0, C), !, cpp_sco_members(Ms, Ns).
+cpp_sco_members([M|Ms], [M1|Ns]) :- compound(M), M \= member(_, _, _), M \= nested(_), !, cpp_sco_local(M, M1), cpp_sco_members(Ms, Ns).   % a member function's body, a constructor's, a destructor's and a member template's (1.6.131): a local class of it, `cpp_sco_local/2'
 cpp_sco_members([M|Ms], [M|Ns]) :- cpp_sco_members(Ms, Ns).
-%% ... a class's body in its forms: C++'s, and C's struct, which a class with no method and no base is; a union's members as they
-%% are, a C union's struct of its own being right already
+%% ... a class's body in its forms: C++'s, and C's struct, which a class with no method and no base is; a union class's
+%% members; a union of data members alone as it is, a C union's struct of its own being right already
 cpp_sco_body(C0, C) :- compound(C0), C0 = class(K, N, Bs, Ms0), K \== union, is_list(Ms0), !, cpp_sco_members(Ms0, Ms), C = class(K, N, Bs, Ms).
 cpp_sco_body(C0, C) :- compound(C0), C0 = struct(N, Ms0), is_list(Ms0), !, cpp_sco_members(Ms0, Ms),
     ( Ms == Ms0 -> C = C0 ; C = class(struct, N, [], Ms) ).   % C's form with a nested class among its members is C++'s
-cpp_sco_body(C0, C0) :- compound(C0), ( C0 = union(_, Ms) ; C0 = class(union, _, _, Ms) ), is_list(Ms).
+cpp_sco_body(C0, C) :- compound(C0), C0 = union(N, Ms0), is_list(Ms0), cpp_union_class_decl(Ms0), !, cpp_sco_members(Ms0, Ms), C = union(N, Ms).   % A UNION CLASS'S (1.6.131), one with a constructor, a destructor, a method or a default member initializer: `union U { struct In { int a, b; } in; long l; int f() const; };' -- `U::In x;' was `no_member_type('U','In')'
+cpp_sco_body(C0, C0) :- compound(C0), C0 = union(_, Ms), is_list(Ms).   % a union of data members alone stays C's, its braces, copies and `new' the plain union's
 %% ... the class that a declarator's type defines: the type's, an array's element's, a pointer's pointee's
 cpp_sco_decl_class(base(Q, [C]), Q, C) :- !.
 cpp_sco_decl_class(arr(_, X), Q, C) :- !, cpp_sco_decl_class(X, Q, C).
@@ -986,13 +989,18 @@ cpp_alias_targets([var(N, T0, I)|Vs0], [var(N, T, I)|Vs]) :-
 cpp_own_itanium_target(fn(_, _, _), Tg, Name) :- !, cpp_own_itanium_fn(Tg, Name).
 cpp_own_itanium_target(_, Tg, Name) :- cpp_own_itanium_var(Tg, Name).
 cpp_own_itanium_fn(Tg, Name) :- '$cpp_fn'(F, _, Ps, yes, own(V)), atom(F), cpp_own_itanium(F, Ps, V, Tg), !, cpp_fn_name_va(F, Ps, V, yes, Name).
-cpp_own_itanium_fn(Tg, Name) :- cpp_class(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), member(method(_, Qs, _, M, Ps0, V0, _), Ms), memberchk(static, Qs), atom(M),
-    cpp_plain_ns_name(C, CN, CNP), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail), cpp_ita_function(CNP, [plain(CN)], M, [], Ps1, V0, Tg), !,
-    cpp_mangle_q(C, M, Qs, Ps0, MN), cpp_static_thunk(C, M, MN, Name).
+%% ... OF A MEMBER FUNCTION, STATIC OR NOT, OF ANY CLASS OF THE UNIT AND OF A NESTED CLASS (1.6.131): `int c_get(const S *)
+%% __attribute__((alias("_ZNK1S3getEv")));' names `int S::get() const' -- its `const' the `K' of the nested name, its class's
+%% chain the prefix (cpp_class_scope/3) --, by the name that the member is emitted by, a static one's its value with no `this'.
+%% One that is not static went on as written, and the lowering said `alias must point to a defined variable or function'; a
+%% static one was found in the unit's first class alone
+cpp_own_itanium_fn(Tg, Name) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), member(method(_, Qs, _, M, Ps0, V0, _), Ms), atom(M),   % each class of the unit: cpp_class/2 commits to the first one, and 1.6.58's clause of a static member asked that one alone
+    catch(cpp_class_scope(C, Path, Chain), _, fail), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail), catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), !,
+    cpp_mangle_q(C, M, Qs, Ps0, MN), ( memberchk(static, Qs) -> cpp_static_thunk(C, M, MN, Name) ; Name = MN ).
 cpp_own_itanium_var(Tg, Name) :- catch('$cpp_type_ns'(K, _), _, fail), catch(ccl_gdeclared(K, T), _, fail), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail),
     cpp_plain_ns_name(K, N, NP), NP \== [], cpp_ita_prefix(NP, [], [], PT, _), cpp_ita_member_name(N, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg), !, Name = K.
-cpp_own_itanium_var(Tg, Name) :- cpp_class_l(C, cls(_, _, Ss, _, _)), atom(C), \+ cpp_lib_class(C), member(SN-_, Ss), atom(SN),
-    cpp_plain_ns_name(C, CN, CNP), cpp_ita_prefix(CNP, [plain(CN)], [], PT, _), cpp_ita_member_name(SN, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg), !,
+cpp_own_itanium_var(Tg, Name) :- '$cpp_clsl'(C, cls(_, _, Ss, _, _)), atom(C), \+ cpp_lib_class(C), member(SN-_, Ss), atom(SN),
+    catch(cpp_class_scope(C, CNP, Chain), _, fail), cpp_ita_prefix(CNP, Chain, [], PT, _), cpp_ita_member_name(SN, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg), !,   % the class's chain (1.6.131): a nested class's static data member, `_ZN1S2In1kE'
     cpp_static_use(C, SN, Name).
 cpp_own_itanium(F, Ps, V, Ita) :- cpp_plain_ns_name(F, N, NP),
     (   NP == [] -> cpp_ita_member_text(N, Ps, MT), cpp_ita_params(Ps, V, [], PT, _), atomic_list_concat(['_Z', MT, PT], Ita)

@@ -3203,6 +3203,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   are emitted by names of their own. A target that is none of the program's goes on as written, and the lowering asks
   it. `test/c/run/aliastypes.c`, `test/cpp/run/aliasmangled.cpp`; the driver gate's `test/c/alias_missing.c`,
   `alias_declonly.c` and `test/cpp/alias_missing.cpp`, each refused at clang's line. Lowering 224, 225. (1.6.58, 1.6.59)
+- C++: AN ALIAS OF A MEMBER FUNCTION'S ITANIUM NAME (1.6.131; `cpp_own_itanium_fn/2`'s clause of a class's member,
+  `cpp_class_scope/3`): `int c_get(const S *) __attribute__((alias("_ZNK1S3getEv")));` names `int S::get() const` -- its
+  `const` the `K` of the nested name, its class's chain the prefix, a namespace's and a nested class's too -- by the
+  name that the member is emitted by, a static one's its value with no `this`. A member that is not static went on as
+  written, and the lowering said `alias must point to a defined variable or function`. EACH CLASS OF THE UNIT IS ASKED:
+  `cpp_class/2` commits to the first class that it finds, so 1.6.58's clause of a static member function, and its clause
+  of a static data member, answered for the unit's first class alone, and a static member of a later class was refused;
+  a static data member is named by its class's chain too, a nested class's `_ZN1S2In4deepE`.
+  `test/cpp/run/aliasmembers.cpp`, clang++'s line. (1.6.131)
 - ONE REFUSAL AT A PLACE (1.6.8; `ccl_refuse_at/3`): the reader refuses a form by name at a file and a line given,
   `ccl_refuse/1` at the farthest line it reached, `ccl_refuse_line/2` at a line of the file that it reads; 1.6.7's walk
   wrote the pattern again, `ccl_redef_refuse/3`, which is this one now. (1.6.8)
@@ -5955,6 +5964,31 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member of its own record's type walks such a nested record (`cpp_self_member/3`): `struct N { struct M { M m; } x; };`
   is `field has incomplete type 'M'`, as 1.6.95 has it, where the split made it a stack overflow again.
   `test/cpp/run/membernested.cpp`; the driver gate's checks of 1.6.108. (1.6.108)
+- ... IN A UNION CLASS'S MEMBERS, AND IN A LOCAL CLASS'S (1.6.131; [class.nest]/1, [class.local]; `cpp_sco_body/2`'s
+  clause of a union, `cpp_sco_local/2`'s clause of a declaration, `cpp_sco_members/2`'s of a member function): 1.6.108
+  left a union's members as they were, and walked a free function's `struct L { ... };` alone. A UNION CLASS -- one with
+  a constructor, a destructor, a method or a default member initializer (`cpp_union_class_decl/1`) -- whose member's
+  declaration defines a named class holds it as a member type: `union U { struct In { int a, b; } in; long l; int f()
+  const; }; U::In x;` was `not lowered yet: no_member_type('U','In')`. A union of data members alone stays C's union,
+  its braces, its copies and its `new` the plain union's: the first text made it a union class, and the net of the
+  unions' fixtures met `anonunionkept.cpp` refused, a nested one's struct no type. A LOCAL CLASS defined in its objects'
+  declaration, `struct In { struct Deep { int d; } deep; } in, in2;`, and one in a member function's body, a
+  constructor's, a destructor's, a static member's, a member template's, a member defined out of its class, a function
+  template's and a lambda's is walked too: `in.deep` was `no member named 'deep' in 'In'`.
+  `test/cpp/run/unionmembers.cpp` and `localnested.cpp`, clang++'s lines. Five copies of the rule broken on purpose are
+  each caught. (1.6.131)
+- C++: AN ANONYMOUS UNION AT NAMESPACE AND AT BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; the reader's
+  `ccl_anon_union/5`, reader 270; found at 1.6.129): `static union { int i; float f; };` at namespace scope and `union {
+  int i; unsigned char b[4]; };` in a block declare an unnamed object of the union's type, and its members' names are
+  names of the scope. The reader declared the type and no name, `use of undeclared identifier 'i'`. It makes the object
+  under a name of its own, `__ccl_anon_union_N`, and each member a reference to its member of the object, `int &i =
+  <object>.i;` -- at namespace scope the object's address (the lowering's rule of a reference there, 1.6.131), in a
+  block the desugaring's local reference --, so each use of a name is the member's place: read, written, its address
+  taken, its size asked; in a namespace, in a loop's body and a block's static one too. One at namespace scope that is
+  not `static` is refused in clang++'s words, `anonymous unions at namespace or global scope must be declared 'static'`.
+  A union with a bit-field, whose place no reference names, stays a declaration of its type.
+  `test/cpp/run/anonunions.cpp`, clang++'s lines; refused, `test/cpp/anonunion_static.cpp`. Five copies of the rule
+  broken on purpose are each caught. (1.6.131)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -14542,13 +14576,31 @@ in the first topic (The ccllib gate).
   in: ... }` was `not_checked`; each branch is walked from the dead state, its condition never evaluated, and the label
   takes the goto's edge -- in C++ the jump past an initialization in it is refused by the scopes, as clang++ refuses it.
   `test/c/run/gnuforms.c`, `test/cpp/jumpinit_deadif.cpp`. (1.6.80)
-- ... AND A FOR THAT DECLARES ITS VARIABLES (1.6.126; `ck_stmt/3`'s dead `for` with a declaration, `ck_for_scalars/1`):
-  `goto in; for (int i = 0; i < c; i++) { in: ... }` was `not_checked`, where clang builds it -- the jump passes the
-  declaration, whose object holds no value yet (C17 6.8.6.1 constrains a jump into the scope of a variably modified type
-  alone). The variables are declared with no initializer, in a scope and a frame of the for's own, and the loop is
-  walked as one with no declaration is. A variable that is a pointer or holds one, whose garbage the check would follow,
-  stays `not_checked`. `test/c/run/gotofor.c`, C alone: C++ refuses a jump past an initialization, as clang++ does;
-  refused, `test/c/safe/goto_for_pointer.c`. (1.6.126)
+- ... AND A FOR THAT DECLARES ITS VARIABLES (1.6.126; `ck_stmt/3`'s dead `for` with a declaration): `goto in; for (int i
+  = 0; i < c; i++) { in: ... }` was `not_checked`, where clang builds it -- the jump passes the declaration, whose
+  object holds no value yet (C17 6.8.6.1 constrains a jump into the scope of a variably modified type alone). The
+  variables are declared with no initializer, in a scope and a frame of the for's own, and the loop is walked as one
+  with no declaration is. A variable that is a pointer or holds one is a declaration that the goto jumps past (the next
+  bullet, 1.6.131), where it was `not_checked`. `test/c/run/gotofor.c`, C alone: C++ refuses a jump past an
+  initialization, as clang++ does. (1.6.126, 1.6.131)
+- A DECLARATION THAT A GOTO JUMPS PAST, WHERE NOTHING FALLS THROUGH TO THE LABEL, IS A DECLARATION WITH NO INITIALIZER
+  THERE (1.6.131; C17 6.8.6.1 and 6.2.4/6: the object lives from its block's entry, and its value is indeterminate where
+  the jump passed its declaration; `ck_dead_decls/2`, `ck_dd_note/3`, `ck_dd_all/4`, `ck_dd_state/7`, `'$ck_dds'`). THE
+  DEAD WALK OF A BLOCK SKIPPED ITS DECLARATIONS (1.6.79), so the name was no local and its owner no key, and the check
+  followed nothing of it: `goto in; { own char *p = malloc(4); in: p = malloc(2); }` built, and its memory leaked; `in:
+  free(p);` built, a free of garbage. The rule above (0.138) reads the keys of the state that falls through, and here
+  there is none. Each declaration of a block is noted with its block -- one in dead code is declared with its type too
+  --, and a label that nothing falls through to gives each edge that holds no key of the name, in the name's frame, what
+  a declaration with no initializer gives: an own pointer `unset` and its own fields with it, a record's own fields
+  `unset`, a static own pointer and a static own array their slots; an own array that is not static and a name with a
+  tie are `goto_with_owners`, as the fall-through's are. A plain pointer has no state, as `char *p;` has none, and what
+  the code after the label gives it is followed from there. A DECLARATION THAT ANOTHER PATH RAN AND LEFT BY A RETURN is
+  the same: `if (c) goto in; { own char *a = malloc(1); free(a); return 0; in: free(a); }`. A FOR THAT DECLARES A
+  POINTER takes the rule: `goto in; for (char *p = s; *p; p++) { in: ... }` was `not_checked`, where clang builds it.
+  `test/c/run/gotopast.c`, clang's lines with `own` defined away, clean under valgrind; refused,
+  `test/c/safe/goto_past_plain.c`, `goto_past_owner.c`, `goto_past_unset.c`, `goto_past_for.c`, `goto_past_record.c`,
+  `goto_past_array.c`, `goto_past_tied.c`, `goto_past_ran.c` and `goto_past_ran_unset.c`. Ten copies of the rule broken
+  on purpose are each caught. (1.6.131)
 - ... AND A LOOP WHOSE BODY HOLDS A LABEL (1.6.97; `ck_stmt/3`'s dead `while`, `do` and `for`, `ck_loop_label/1`): `goto
   in; while (c) { in: n++; c--; }` was `not_checked`, the body that only the goto reaches never walked, where clang
   builds it; the body is walked from the goto's edge, as a block's is, and the loop from where that pass ends -- a for's
@@ -16572,6 +16624,23 @@ in the first topic (The ccllib gate).
   global_init(id(undeclared_thing)) (function file)` at no line, or at a line of the last function's; they are `use of
   undeclared identifier 'undeclared_thing'` at the global's line (`'$ir_gline'`). The driver gate's check of 1.6.74,
   `test/cpp/ginit_undeclared*.cpp`. (1.6.74)
+- C++: A REFERENCE AT NAMESPACE SCOPE IS ITS OBJECT'S ADDRESS (1.6.131; [dcl.init.ref]/5, [basic.start.static]/2;
+  `ir_gconst_t/5`'s clauses of a reference, `ir_gref_object/1`): `int &r = g;`, `int &m = s.a;`, `int &e = arr[1][2];`,
+  `int (&whole)[3] = arr[0];`, a reference to a function, a namespace's, a class's static reference member and one
+  declared `extern` first are constant initializations over objects of static storage -- the address that `int *p =
+  &s.a;` has. A name, a member of one and an element of one at a constant place are such an object; each but the bare
+  name was `not lowered yet: global_init(...)`, the initializer asked as a value of the reference's type. ONE BOUND TO A
+  CONSTANT, `const int &lit = 42;` and `const double &d = 2.5;`, is the address of a temporary of static storage
+  ([class.temporary]/6): an object of the unit's, `@.reftemp.K`, that holds the value (`ir_ref_temp_global/3`); it was
+  `@lit = global ptr 42`, which LLVM's parser refused. `test/cpp/run/globalrefs.cpp`, clang++'s lines. Four copies of
+  the rule broken on purpose are each caught. (1.6.131)
+- A STATIC LOCAL'S ADDRESS IN ANOTHER STATIC LOCAL'S INITIALIZER (1.6.131; C17 6.6/9, an address constant;
+  `ir_static_local_sym/3`, asked by `ir_gconst/3`'s clauses of a name's and a member's address and by `ir_glval/4`):
+  `static struct S s; static int *p = &s.b;` in a function named `@s`, a symbol that nothing defines -- LLVM's parser
+  refused the unit, in C and in C++ --, where the object is the function's private global, `@f.s.1`. A name in a
+  constant address is the static local's symbol where the function that is lowered now holds one of that name, else the
+  global's. `test/c/run/staticaddrs.c`, built as C and as C++, clang's line. Three copies of the rule broken on purpose
+  are each caught. (1.6.131)
 ### Control flow and defer
 
 - `defer` is scope-bound and static, with no runtime (owner's rule). `ir_defer_push/1` registers a body in its scope's
@@ -20242,6 +20311,88 @@ in the first topic (The ccllib gate).
   instruction for, and the ccllib gate's report of a run under valgrind names an instruction that valgrind does not
   know. A program of the user's that converts an unsigned number of 64 bits to a floating one does not run under
   valgrind 3.22 where such a box built it. (0.283)
+- THE TESTS THAT NO PROGRAM REACHES (the broken copies' records, kept in Not done until 1.6.131): a copy of the library
+  with one rule broken on purpose is built for each rule of a step, and a copy that no fixture tells from the whole tree
+  names a test that no program of the gates reaches. Such a test guards its rule against a road that a later rule may
+  open, or it is redundant. Each record below is one that was probed and found a guard: the test stays, and the record
+  says what it guards. A test that a probe finds redundant is taken out -- three of the check's and one of the driver's
+  at 1.6.131: `ck_deref_place/2`'s clause for an address (1.6.83), a character constant among `ck_int_valued/1`'s
+  literal kinds and the test of no initializer in a block's array of no bound (1.6.86), and a template's head in
+  `dr_syn_next_statement/3` (1.6.87); the compile gate and the driver gate hold the tree without them. (1.6.131)
+- SEVEN TESTS OF 1.6.67'S BLOCK TYPEDEFS AND OBJECT CALLS THAT NO PROGRAM REACHES (found by its broken copies MA2, MA3,
+  MA7, MA21, MA34, MA37 and MA38): a library's code keeps its block typedefs substituted (`cpp_blktd_named/3`'s first
+  clause), and its walk reads their targets either way; a typedef walked again takes its first key (`cpp_blktd_key/4`),
+  and a second key would be a second typedef of one target; a file typedef's and a tag's tests, and a file typedef's
+  target asked (`cpp_blktd_spec/1`), for which no probe found a form; an instance's site refusal inside another
+  instance's (`cpp_site_refused/2`'s first branch), which the deduced road refuses at the inner instance; and a base's
+  and a member template's `operator()` (`cpp_object_callable/1`), whose calls an earlier road takes. Two tests more
+  (MA32 and MA33), the held test of a library's class and the order of `cpp_blktd_spec/1`'s tests, which `throw
+  RE("re")` over `typedef std::runtime_error RE;` reaches, are reached by `stdexceptobjs.cpp` since 1.6.68, whose run is
+  right since the layout's rule of 1.6.68, and the surrogate call's test (MA36) by `objcall_convptr.cpp`; 1.6.68's
+  broken copies, which ran after its commit, find two of them held -- the held test by `stdexceptobjs.cpp` (NA37) and
+  the surrogate call's by `objcall_convptr.cpp` (NA39) -- and the order of the tests (NA38) reached by no program still
+  (HISTORY.md's 1.6.69).
+- FOUR TESTS OF 1.6.68 THAT NO PROGRAM REACHES (found by its broken copies NA5, NA36, NA40 and NA41, which ran after its
+  commit): the names that the desugaring deduced from `auto`, which C++'s rule of the operands over a pointer does not
+  ask (`'$cpp_autov'/1` in `cpp_sure_operand/1`, its note in `cpp_decl_pieces/6` and its reset per unit) -- the
+  desugaring's deduction is the call's or the instance's own type, and no program meets a wrong one; and the file
+  table's road of a qualified call's C declaration beside a block's object (`cpp_c_decl_put/2`): its test
+  `cpp_c_decl_seen/2` finds the header's declaration in the file's table first, and a second overload under the name,
+  the 0.117 case beside a block's object, is in no fixture.
+- TWO TESTS OF 1.6.77 AND 1.6.78 THAT NO PROGRAM REACHES (found at 1.6.83 by their broken copies WA30 and XA15, which
+  ran in 1.6.80's chain): the catch around the lowering's names of a C++ switch's labels (`cpp_switch_dups/3`) matters
+  only where a label is no constant to the lowering, and the one such label that probes found, a namespace's constant,
+  is refused with or without it; and `cpp_abstract_params_check/3`'s test of a body, since a declaration with an
+  abstract parameter is a declaration item, not a function item, and a function item with no body comes only from the
+  library's instances, where the check is off -- seven forms of a prototype, a namespace's, a friend's, a static
+  member's, a template's and a pointer to a function, built with and without the test.
+- A TEST OF 1.6.125 THAT NO PROGRAM REACHES (the lowering's topic of a deprecated typedef and tag): a library header's
+  definition over a deprecated type says none (`ir_dep_lib/1`, asked of an object's and of a function's definition that
+  the file takes from a header), and no library header that a gate reads defines an object or a function over a
+  deprecated typedef or tag; a header of an `-isystem` directory is read as the program's own. It guards the rule
+  against a word in a system header on a road that may reach it.
+- FOUR TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK TELLS APART (found by their broken copies in 1.6.95's chain; the driver's
+  topic, the Classes topic; 1.6.99 told apart seventeen of the twenty-one, three by a check of its forms, eleven of them
+  the stopped read's guards, and three whose texts it replaced or removed): AN26, the guard of a specifier word before a
+  cast's `)` in an enumerator's value, `dr_syn_walk/7`'s -- the clauses after it give that form no words either; AP5,
+  the stop asked before a namespace's fault (`dr_syn_stop/4` before `dr_syn_scope_fault/5`) -- no form that both answer,
+  and differently, was found; AP8, the cut of a namespace's `}` (`dr_syn_ns_items/5`) -- the clauses after it take no
+  `}`; AQ19, the class test of a member named with its scope (`cpp_incomplete_members_check/2`) -- the lowering keeps
+  the tags by their bare names, so a complete `q::I` beside the file's `struct I;` builds with the test and without it,
+  and a `q::I` declared only beside a complete `::I` builds with both (Not done, `A RECORD'S MEMBERS ...`). Each copy
+  built and refused as the tree does over every check's form: a form that tells it apart is a check to write.
+- THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
+  refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
+  one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the
+  address first as `a compound literal`'s borrow; and a slot of a global's object is reached through an index of an
+  array alone, where through a pointer, `gp[i]`, it is the pointer's pointee -- and no program that the safe part takes
+  frees or owns such a pointee, since a global plain pointer takes no new memory. Each guards the rule against a road
+  that a later rule may open.
+- FOUR TESTS OF 1.6.28'S MISFITS AND ONE OF ITS KINDS THAT NO PROGRAM REACHES (found at 1.6.32 by 1.6.28's broken
+  copies): an argument of a class or of an enumeration takes its namespace's road first, a qualified call's too, where
+  `cpp_type_misfit_pair/2` is not asked -- the tests of the same enumeration, of a class's parameter, of a pointer to a
+  function's pointee and of a pointee that is no plain type are reached by no program of thirteen probes --; and a
+  quoted include of a system header holds no unit for the kinds' walk, whose test of a system path (`cpp_system_path/1`)
+  is reached by none: `#include "stdio.h"` and `int printf;` built, where clang++ says `redefinition of 'printf' as
+  different kind of symbol`. Each guards the rule against a false refusal on a road that may reach it.
+- SIX TESTS OF 1.6.63'S NAMES THAT NO PROGRAM REACHES ALONE (found at 1.6.63 by its broken copies JA27, JA28, JA29,
+  JA30, JA40 and JA44; the C reader's topic of a type name that nothing declares): `cpp_names_no_type/1`'s tests of a
+  program's namespace's name and of the desugaring's own resolution of the name, and of a template's name; a class's own
+  names beside its members (`cpp_members_own_names/2`); a scope's head that is the global scope's mark; and `no type
+  named` of a namespace's whole scoped name that the desugaring resolves (`cpp_spec_unknown/3`). A copy without any one
+  of them builds the judge's fixtures and the run fixtures of its theme, 14 to 42 of them (the ranges views, the
+  deduction guides, the namespaces' aliases and using-directives, the classes with member aliases), since the others
+  cover it: the step added them together, after its first nets refused 32 programs of the C++ gate, and which of them a
+  program needs alone is not known.
+- THREE TESTS OF 1.6.65 THAT NO FIXTURE OF THE STEP'S JUDGE REACHES (found by its broken copies KA16, KA19 and KA25; the
+  Classes topic of the default constructors): the test of a constructor of the class's own where it declared one, the
+  library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that the
+  record drops -- `defpart_copydef.cpp` is refused over the last copy too.
+- FOUR TESTS OF 1.6.64'S MEMBER CALL THAT NO PROGRAM REACHES (found by its broken copies JB36, JB44, JB46 and JB47; the
+  overloads' topic of a member's argument): where the call found its member, the tests of a library class and of a
+  member template, the test that no member of the class's own of the name takes the call, and the found member's own
+  parameters for the class's first member of the name -- 1.6.53's choice already leaves out a member that an argument
+  misfits, so the found member fits wherever another does.
 
 ## What runs
 
@@ -21146,8 +21297,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   call's result.
 
 
-- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103 AND 1.6.104 LEAVE (the C reader's topic): an alias of a member function that is
-  not static, of a template's instance or of a class nested in a class goes on as written, and the lowering refuses it.
+- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103, 1.6.104 AND 1.6.131 LEAVE (the C reader's topic): an alias of a function
+  template's instance, `alias("_Z5twiceIiET_S0_")`, goes on as written, and the lowering refuses it.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
@@ -21181,16 +21332,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
   constructor that a part deletes): a library class's destructor is not asked, nor a library class's default constructor
   where the class has a constructor that may take no argument; an item of a class's value for an aggregate member is
-  taken by the member whole, never elided into its members. THREE TESTS THAT NO FIXTURE OF THE STEP'S JUDGE REACHES
-  (found by 1.6.65's broken copies KA16, KA19 and KA25): the test of a constructor of the class's own where it declared
-  one, the library's guard of an inherited constructor that a part deletes, and a defaulted constructor among those that
-  the record drops -- `defpart_copydef.cpp` is refused over the last copy too.
+  taken by the member whole, never elided into its members.
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   IN A NAMESPACE'S BRACES is the namespace's text, put in place (0.310), and a clash in it is refused at the
   `#include`'s line of the file, where clang++ names the header's line, `./h.h:2:5`.
-- A GOTO INTO A FOR THAT DECLARES A POINTER (the safe part's topic of a for that a goto enters, 1.6.126): `goto in; for
-  (char *p = s; *p; p++) { in: ... }` is `not_checked`, where clang builds it: the jump passes the declaration, and the
-  check would follow the garbage of a pointer that holds no value yet.
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A LIBRARY'S BODY is not asked. A pack's expansion in a braced
   mem-initializer of a scalar, `a{t...}` made over one double, builds, where clang++ refuses its narrowing in the
   instance (found at 1.6.80).
@@ -21308,50 +21453,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`, so a cast through `typename C::D`
   names `'C::D' (aka 'int')` and a variable of `typename T::P` its target, `'int *'`, where clang++ writes `'typename
   C::D' (aka 'int')` and `'typename C::P' (aka 'int *')`.
-- SEVEN TESTS OF 1.6.67'S BLOCK TYPEDEFS AND OBJECT CALLS THAT NO PROGRAM REACHES (found by its broken copies MA2, MA3,
-  MA7, MA21, MA34, MA37 and MA38): a library's code keeps its block typedefs substituted (`cpp_blktd_named/3`'s first
-  clause), and its walk reads their targets either way; a typedef walked again takes its first key (`cpp_blktd_key/4`),
-  and a second key would be a second typedef of one target; a file typedef's and a tag's tests, and a file typedef's
-  target asked (`cpp_blktd_spec/1`), for which no probe found a form; an instance's site refusal inside another
-  instance's (`cpp_site_refused/2`'s first branch), which the deduced road refuses at the inner instance; and a base's
-  and a member template's `operator()` (`cpp_object_callable/1`), whose calls an earlier road takes. Two tests more
-  (MA32 and MA33), the held test of a library's class and the order of `cpp_blktd_spec/1`'s tests, which `throw
-  RE("re")` over `typedef std::runtime_error RE;` reaches, are reached by `stdexceptobjs.cpp` since 1.6.68, whose run is
-  right since the layout's rule of 1.6.68, and the surrogate call's test (MA36) by `objcall_convptr.cpp`; 1.6.68's
-  broken copies, which ran after its commit, find two of them held -- the held test by `stdexceptobjs.cpp` (NA37) and
-  the surrogate call's by `objcall_convptr.cpp` (NA39) -- and the order of the tests (NA38) reached by no program still
-  (HISTORY.md's 1.6.69).
-- FOUR TESTS OF 1.6.68 THAT NO PROGRAM REACHES (found by its broken copies NA5, NA36, NA40 and NA41, which ran after its
-  commit): the names that the desugaring deduced from `auto`, which C++'s rule of the operands over a pointer does not
-  ask (`'$cpp_autov'/1` in `cpp_sure_operand/1`, its note in `cpp_decl_pieces/6` and its reset per unit) -- the
-  desugaring's deduction is the call's or the instance's own type, and no program meets a wrong one; and the file
-  table's road of a qualified call's C declaration beside a block's object (`cpp_c_decl_put/2`): its test
-  `cpp_c_decl_seen/2` finds the header's declaration in the file's table first, and a second overload under the name,
-  the 0.117 case beside a block's object, is in no fixture.
-- TWO TESTS OF 1.6.77 AND 1.6.78 THAT NO PROGRAM REACHES (found at 1.6.83 by their broken copies WA30 and XA15, which
-  ran in 1.6.80's chain): the catch around the lowering's names of a C++ switch's labels (`cpp_switch_dups/3`) matters
-  only where a label is no constant to the lowering, and the one such label that probes found, a namespace's constant,
-  is refused with or without it; and `cpp_abstract_params_check/3`'s test of a body, since a declaration with an
-  abstract parameter is a declaration item, not a function item, and a function item with no body comes only from the
-  library's instances, where the check is off -- seven forms of a prototype, a namespace's, a friend's, a static
-  member's, a template's and a pointer to a function, built with and without the test.
-- A TEST OF 1.6.83 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AE9; the safe part's topic of the C
-  library's results): `ck_deref_place/2`'s clause for an address, `strsep(&p, ...)`'s and `strtok_r(NULL, ..., &save)`'s
-  place named as `p` and `save` themselves, gives what its general clause gives, a place through the pointer, which the
-  check follows to the same object; no program of the gates tells the two apart, and the clause stays as the place's
-  plain form.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads' topic):
   a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels in,
   `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so. The list of a C text's
   functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture holds: each gate's build is a
-  process of its own. FOUR TESTS OF A MEMBER CALL THAT NO PROGRAM REACHES (found by 1.6.64's broken copies JB36, JB44,
-  JB46 and JB47): where the call found its member, the tests of a library class and of a member template, the test that
-  no member of the class's own of the name takes the call, and the found member's own parameters for the class's first
-  member of the name -- 1.6.53's choice already leaves out a member that an argument misfits, so the found member fits
-  wherever another does. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void pointer of
-  a long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
+  process of its own. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void pointer of a
+  long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
@@ -21499,26 +21608,19 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Clang's default warnings that have no rule here: `-Wunsequenced`, `-Wunknown-attributes` (clang's table of the names
   and its nearest name, `did you mean 'noreturn'?`), `-Wvisibility` (the reader keeps no record of a tag that is only
   declared) and `-Wincompatible-library-redeclaration`.
-- A TEST OF 1.6.125 THAT NO PROGRAM REACHES (the lowering's topic of a deprecated typedef and tag): a library header's
-  definition over a deprecated type says none (`ir_dep_lib/1`, asked of an object's and of a function's definition that
-  the file takes from a header), and no library header that a gate reads defines an object or a function over a
-  deprecated typedef or tag; a header of an `-isystem` directory is read as the program's own. It guards the rule
-  against a word in a system header on a road that may reach it.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.108 LEAVES (the classes' topic): a local class in a member
-  function's body is not walked (`cpp_sco_local/2` walks a free function's), nor a union's own members, whose C form is
-  right already: a named class defined in a member of a union with a method, `union U { struct In { int a, b; } in; long
-  l; int f() const; };`, is no member type of the union, `U::In x;` `not lowered yet: no_member_type('U','In')`, where
-  clang++ builds it, with the union's members split or not.
-- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE IS NOT READ AS ONE (found at 1.6.129; [class.union.anon]/1):
-  `static union { int i; long l; };` at file scope and `union { int a; float f; };` in a block declare no names, and a
-  use of a member is `use of undeclared identifier 'l'`, where clang++ makes each member a name of the enclosing scope
-  over one storage. The hand-written form, an object of the union and a reference to each member, meets a second gap at
-  file scope: a global reference bound to a member of a global, `static int &i = u0.i;`, is `not lowered yet:
-  global_init(member(id(u0),i))`.
+- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.131 LEAVES (the Classes topic; [class.union.anon]/1):
+  one with a bit-field is read as its type's declaration still, and a use of its member's name is `use of undeclared
+  identifier`; a lambda that captures a member of one builds, where clang++ refuses it, `unnamed variable cannot be
+  implicitly captured in a lambda expression`.
+- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.131 LEAVES (the Classes topic): a named class defined in a member
+  of a union of data members alone is no member type of the union -- `union V { struct In { int a, b; } in; long l; };
+  V::In x;` is `not lowered yet: no_member_type('V','In')`, where clang++ builds it: the union stays C's, and its inner
+  struct is the file's. A braced `new` of a plain union with inner braces, `new V{ { 1, 2 } }`, is `not lowered yet:
+  expr(init(...))`, an older fault that the probes of 1.6.131 met.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
@@ -21530,46 +21632,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   it moves, `{ .two = 1, true }`, is found at the item's member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
-- A TEST OF 1.6.87 THAT NO PROGRAM REACHES (found at chain87 by its broken copy AI23; the driver's topic): a template's
-  head before a template-id's `>`, which `dr_syn_next_statement/3` sets apart, is never followed on a later line by a
-  statement's word, the only tokens after a `>` that end a statement.
-- FOUR TESTS OF 1.6.92 TO 1.6.95 THAT NO CHECK TELLS APART (found by their broken copies in 1.6.95's chain; the driver's
-  topic, the Classes topic; 1.6.99 told apart seventeen of the twenty-one, three by a check of its forms, eleven of them
-  the stopped read's guards, and three whose texts it replaced or removed): AN26, the guard of a specifier word before a
-  cast's `)` in an enumerator's value, `dr_syn_walk/7`'s -- the clauses after it give that form no words either; AP5,
-  the stop asked before a namespace's fault (`dr_syn_stop/4` before `dr_syn_scope_fault/5`) -- no form that both answer,
-  and differently, was found; AP8, the cut of a namespace's `}` (`dr_syn_ns_items/5`) -- the clauses after it take no
-  `}`; AQ19, the class test of a member named with its scope (`cpp_incomplete_members_check/2`) -- the lowering keeps
-  the tags by their bare names, so a complete `q::I` beside the file's `struct I;` builds with the test and without it,
-  and a `q::I` declared only beside a complete `::I` builds with both (Not done, `A RECORD'S MEMBERS ...`). Each copy
-  built and refused as the tree does over every check's form: a form that tells it apart is a check to write.
-- TWO TESTS OF 1.6.86 THAT NO PROGRAM REACHES (found at chain87 by its broken copies AH20 and AH23; the lowering's topic
-  of arrays, the safe part's): a block's array of no bound is refused only where it has no initializer, and `int z[] =
-  {1, 2};` reaches the test with the bound that its items gave it already; and a character constant among
-  `ck_int_valued/1`'s literal kinds, which its test by the type takes as well.
-- THREE TESTS OF 1.6.31 THAT NO PROGRAM REACHES (found at 1.6.36 by 1.6.31's broken copies CA3, CK3 and GS4): C++'s
-  refusal of a compound literal's address leaves a library's body out, and no library body that a fixture reads holds
-  one; a compound literal's address is no new memory to `ck_fresh_value/1`, and each place that asks it takes the
-  address first as `a compound literal`'s borrow; and a slot of a global's object is reached through an index of an
-  array alone, where through a pointer, `gp[i]`, it is the pointer's pointee -- and no program that the safe part takes
-  frees or owns such a pointee, since a global plain pointer takes no new memory. Each guards the rule against a road
-  that a later rule may open.
-- FOUR TESTS OF 1.6.28'S MISFITS AND ONE OF ITS KINDS THAT NO PROGRAM REACHES (found at 1.6.32 by 1.6.28's broken
-  copies): an argument of a class or of an enumeration takes its namespace's road first, a qualified call's too, where
-  `cpp_type_misfit_pair/2` is not asked -- the tests of the same enumeration, of a class's parameter, of a pointer to a
-  function's pointee and of a pointee that is no plain type are reached by no program of thirteen probes --; and a
-  quoted include of a system header holds no unit for the kinds' walk, whose test of a system path (`cpp_system_path/1`)
-  is reached by none: `#include "stdio.h"` and `int printf;` built, where clang++ says `redefinition of 'printf' as
-  different kind of symbol`. Each guards the rule against a false refusal on a road that may reach it.
-- SIX TESTS OF 1.6.63'S NAMES THAT NO PROGRAM REACHES ALONE (found at 1.6.63 by its broken copies JA27, JA28, JA29,
-  JA30, JA40 and JA44; the C reader's topic of a type name that nothing declares): `cpp_names_no_type/1`'s tests of a
-  program's namespace's name and of the desugaring's own resolution of the name, and of a template's name; a class's own
-  names beside its members (`cpp_members_own_names/2`); a scope's head that is the global scope's mark; and `no type
-  named` of a namespace's whole scoped name that the desugaring resolves (`cpp_spec_unknown/3`). A copy without any one
-  of them builds the judge's fixtures and the run fixtures of its theme, 14 to 42 of them (the ranges views, the
-  deduction guides, the namespaces' aliases and using-directives, the classes with member aliases), since the others
-  cover it: the step added them together, after its first nets refused 32 programs of the C++ gate, and which of them a
-  program needs alone is not known.
 - A JOIN OF NEW MEMORY AND A BORROW IS THE BORROW (M3, 0.216; found at 1.6.18; the safe part's topic): the other path's
   new memory is never asked for -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` and `char *p = c ? argv[0] :
   malloc(8);`, each with no free after, are taken; and `if (p == NULL) p = argv[0];` over new memory, refused until

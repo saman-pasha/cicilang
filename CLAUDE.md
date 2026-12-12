@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.130 the versions are: the module 1.6.130 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 269 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 292 (`ccl_lowering_version/1`,
+At 1.6.131 the versions are: the module 1.6.131 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 270 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 293 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -761,7 +761,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             function, built as C and as C++ (1.6.129); topers3.pl, of operators3.c: the truth value of
                             an instance, its `!' and its steps, built as C and as C++ (1.6.130); ccvector.c, a program
                             over <vector.pl> that sorts before the fixtures over tvector.pl, two macro files of one
-                            predicate in the compile gate's one process (1.6.130)
+                            predicate in the compile gate's one process (1.6.130); staticaddrs.c, a static local's
+                            address in another static local's initializer, built as C and as C++, and gotopast.c,
+                            declarations that a goto jumps past, what the code after the label gives them followed
+                            (1.6.131)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -839,20 +842,22 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             handed to a call; array_elem_*.c, array_init_freed.c, array_record_elem_freed.c and
                             array_nested_elem_freed.c, what the elements of a local array hold; flow_*.c, a parameter's
                             borrow stored where no flow carries it, and what a call of a flow may not hand;
-                            arg_dropped*.c, new memory handed to a plain parameter; goto_for_pointer.c, a goto into a
-                            for that declares a pointer; borrow_stored.c, owner_stored.c, param_stored.c and
-                            shadow_store.c name a slot that outlives the function (1.6.127); out_*.c, memory and places
-                            through an out-parameter -- strtol's end and strtok_r's save stored where they outlive the
-                            string, an allocating function's memory leaked, overwritten or tested by another value, a
-                            releaser at a second parameter; struct_moved_handed.c and struct_freed_handed.c, a plain
-                            struct handed by its address after a move or a free of its own field; table_owner_*.c, an
-                            own field of a global array of records freed through a copy, copied whole and read after a
-                            store or a call; extern_call_*.c, a borrow of an own array or an own pointer of external
-                            linkage read after a call into another unit; noreturn_switch_*.c and noreturn_cond_arm.c, a
-                            switch that a path leaves and a conditional's arm that frees nothing;
-                            borrow_into_call_two*.c and borrow_into_call_index.c, a borrow through a pointer to a local
-                            pointer and through an index of zero (1.6.128); lj_switch_*.c, what a switch over a setjmp's
-                            value refuses still (1.6.129)
+                            arg_dropped*.c, new memory handed to a plain parameter; borrow_stored.c, owner_stored.c,
+                            param_stored.c and shadow_store.c name a slot that outlives the function (1.6.127); out_*.c,
+                            memory and places through an out-parameter -- strtol's end and strtok_r's save stored where
+                            they outlive the string, an allocating function's memory leaked, overwritten or tested by
+                            another value, a releaser at a second parameter; struct_moved_handed.c and
+                            struct_freed_handed.c, a plain struct handed by its address after a move or a free of its
+                            own field; table_owner_*.c, an own field of a global array of records freed through a copy,
+                            copied whole and read after a store or a call; extern_call_*.c, a borrow of an own array or
+                            an own pointer of external linkage read after a call into another unit; noreturn_switch_*.c
+                            and noreturn_cond_arm.c, a switch that a path leaves and a conditional's arm that frees
+                            nothing; borrow_into_call_two*.c and borrow_into_call_index.c, a borrow through a pointer to
+                            a local pointer and through an index of zero (1.6.128); lj_switch_*.c, what a switch over a
+                            setjmp's value refuses still (1.6.129); goto_past_*.c, a declaration that a goto jumps past
+                            -- a plain pointer's and an owner's new memory never freed, an owner freed with no value, a
+                            for's owner given memory in each pass, a record's own field, an own array, a tied pointer,
+                            and a declaration that another path ran (1.6.131)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1043,7 +1048,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             of its object's function, new_record_fresh.cpp, new memory in a record stored into new
                             memory, and anonunion_type.cpp and anonunion_enum.cpp, a type declared in an anonymous union
                             (1.6.129); step_pre_struct.cpp and step_post_struct.cpp, a step over a plain struct, refused
-                            in clang++'s words (1.6.130)
+                            in clang++'s words (1.6.130); anonunion_static.cpp, an anonymous union at namespace scope
+                            that is not static, refused in clang++'s words (1.6.131)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1236,7 +1242,13 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             newstatics.cpp, records of static pointers in braced new-expressions, and anonunionkept.cpp,
                             what the rule of a type in an anonymous union keeps (1.6.129); ccllibmembers.cpp over
                             <vector.pl>, <memory.pl>, <string.pl> and <string_view.pl>, a data member that is an
-                            instance's object in a member function's calls by name and operators (1.6.130)
+                            instance's object in a member function's calls by name and operators (1.6.130);
+                            globalrefs.cpp, references at namespace scope, over a name, a member, an element and a
+                            constant, anonunions.cpp, anonymous unions at namespace and at block scope,
+                            unionmembers.cpp, the classes that a union's member declarations define, localnested.cpp,
+                            local classes whose members define a class, in functions, member functions, templates and
+                            lambdas, and aliasmembers.cpp, GCC's alias of member functions' and static data members'
+                            Itanium names (1.6.131)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
