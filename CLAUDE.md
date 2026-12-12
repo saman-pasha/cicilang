@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.133 the versions are: the module 1.6.133 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 272 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 295 (`ccl_lowering_version/1`,
+At 1.6.134 the versions are: the module 1.6.134 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 273 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 296 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -1062,7 +1062,18 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             aggregate's item, a reference parameter's default argument, an init-capture, a static cast,
                             a structured binding by auto & over a value --, a class's value for a reference, and a
                             default that binds a reference member to a temporary in a constructor, and autoref_*.cpp, a
-                            write through an auto reference to a const place, each refused in clang++'s words (1.6.133)
+                            write through an auto reference to a const place, each refused in clang++'s words (1.6.133);
+                            refcall_*.cpp, a call's class value for a non-const lvalue reference by the function that
+                            the call chose -- an overload's, a member function's, an operator's, a return's, a derived
+                            class's and another class's --, refclass_unrelated.cpp, refclass_unrelatedptr.cpp and
+                            refbind_classother.cpp, an lvalue and a prvalue of another class, constbind_*.cpp and
+                            bind_constobj.cpp, a write through a name of a const structured binding, dmitemp_*.cpp, an
+                            object that an implicit default constructor makes where a default binds a reference member
+                            to a temporary, rrefcopy_*.cpp, a copy of a class or a plain struct with a member of rvalue
+                            reference type, refmember_constwrite.cpp and refmember_constwritearrow.cpp, a write through
+                            a plain struct's reference member to const, and anonbits_capture.cpp and
+                            anonbits_capturelist.cpp, a lambda that names a bit-field of a block's anonymous union, each
+                            refused in clang++'s words (1.6.134)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1274,7 +1285,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             autorefconst.cpp, auto references to const places, references to arrays and range-fors over
                             them, autoreflib.cpp, the same over the library's pair, vector, string and map, and
                             autorefcaptures.cpp, auto references over a lambda's value captures and in a const member
-                            function (1.6.133)
+                            function (1.6.133); refclasskept.cpp and refclasslib.cpp, the class values that a non-const
+                            lvalue reference binds, constbindkept.cpp, constbindmembers.cpp and bindarrays.cpp,
+                            structured bindings whose head is const and records with reference and array members,
+                            refmemberconst.cpp, a plain struct's reference members through a const object,
+                            rrefmoves.cpp, members of rvalue reference type moved, and anonbits.cpp and
+                            anonbitslambda.cpp, the bit-fields of anonymous unions, in lambdas too (1.6.134)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

@@ -454,12 +454,23 @@ cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, R, K, Cls),
     (   Cls = class(C) -> cpp_default_init_form(K, I, C), cpp_default_fault(C, F), cpp_object_words(T0, R, C, A), cpp_default_fault_words(F, A, W)
     ;   Cls = struct(SN, Ms), ( I == none ; I == paren ), cpp_struct_default_gone(Ms), cpp_object_words(T0, R, SN, A), W = deleted_call(implicit_default, A, none)   % a plain struct: an aggregate, which braces initialize member by member
     ;   Cls = union(SN, Ms), ( I == none ; I == paren ), cpp_union_default_gone(Ms), cpp_object_words(T0, R, SN, A), W = deleted_call(implicit_default, A, none) ), !.   % ... and a plain union (1.6.62)
+%% ... AND AN OBJECT THAT AN IMPLICIT DEFAULT CONSTRUCTOR MAKES, WHERE THAT CONSTRUCTOR TAKES A DEFAULT WHICH BINDS A REFERENCE
+%% MEMBER TO A TEMPORARY (1.6.134; [class.base.init]/11, CWG 1696): `Ag h;', `Ag()', `new Ag', an array's elements, a static
+%% object and a member of a plain struct or of a class with no constructor of its own, over `struct Ag { int x; const int &c =
+%% 5; }', are clang++'s `reference member 'c' binds to a temporary object ...' at the CLASS's line -- its implicit
+%% constructor's --; each built, the member dangling. `Ag h{};' and `Ag h{3};' initialize the aggregate member by member, and
+%% the temporary lives as long as the object. The word carries the class's line (the driver's clause of it)
+cpp_default_ctor_fault(T0, I, ref_member_temp_at(N, CL)) :- cpp_object_class(T0, _, K, class(C)), cpp_default_init_form(K, I, C), cpp_implicit_default_temp(C, N, CL), !.
 %% ... AND A BRACED LIST OF AN AGGREGATE WHOSE REFERENCE MEMBER IT GIVES NO ITEM ([dcl.init.aggr]/5, /11; 1.6.62): such a
 %% member has no default member initializer, and no list initializes a reference of nothing -- `Y y{};', `Y{}', `new Y{}' and
 %% `Z z{1}' over `struct Z { int a; Y y; }', a nested aggregate's member from its empty list, are clang++'s `reference member
 %% of type 'int &' uninitialized', the type as it names it. Each built, the reference's slot zero
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ref_fault(T0, Items, W).
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ptr_fault(T0, Items, W).   % ... and its pointer member's item of another pointer (1.6.64), below
+%% the class's own noted fault, or a data member's class's where the class declares no constructor and gives the member no default
+cpp_implicit_default_temp(C, N, CL) :- catch('$cpp_default_temp'(C, N, CL), _, fail), !.
+cpp_implicit_default_temp(C, N, CL) :- atom(C), \+ '$cpp_udecl_ctor'(C), catch(cpp_class_l(C, cls(_, Data, _, Defaults, _)), _, fail), member(member(MT, M, _), Data), \+ memberchk(M-_, Defaults),
+    cpp_part_class(MT, MC), MC \== C, cpp_implicit_default_temp(MC, N, CL), !.
 %% the class of an object of type T0, or of its array's element: a registered class, or a plain struct by its members
 cpp_object_class(T0, R, K, Cls) :- nonvar(T0), cpp_object_resolved(T0, R), R \= ref(_, _), R \= rref(_, _), R \= ptr(_, _), R \= fn(_, _, _),
     ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail), K = array ; E = R, K = object ),
@@ -915,7 +926,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_ctype'/3), cpp_reset('$cpp_sinit'/3), cpp_reset('$cpp_sinline'/2), cpp_reset('$cpp_encl'/2),
     cpp_reset('$cpp_own_tmplfn'/3), cpp_reset('$cpp_cross_map'/3), cpp_reset('$cpp_cross_none'/2), cpp_reset('$cpp_cross_made'/2), nb_setval('$cpp_ast_gen', 0), nb_setval('$cpp_cross_table', none),   % the cross-read names' memos, by the ASTs loaded (0.219, cpp_cross_table/1)
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2),
-    cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
+    cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/2), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
@@ -1108,6 +1119,7 @@ cpp_item(function(L, nxif(E, Sto), Ret, N, Ps, V, Body), Out) :- !, ( cpp_class_
 %% -- its class found through the whole path, as a qualified type's is (cpp_scope_class/2), and the item taken as the
 %% one-segment definition below. Only `C::m' was taken: the others reached the lowering, `member_of_class(scoped([n, 'C'], m))'.
 cpp_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), Out) :- cpp_member_path_class(Path, C), !, cpp_item(function(L, Sto, Ret, scoped([C], M), Ps, V, Body), Out).
+cpp_item('$anon_bits'(Obj, Ns), []) :- !, nb_setval('$cpp_anon_bits', yes), forall(member(N, Ns), assertz('$cpp_anon_bit'(N, Obj))).   % an anonymous union's bit-fields at namespace scope (1.6.134, cpp_anon_bit/2)
 cpp_item(function(L, _, _, _, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % a reference parameter's default argument (1.6.133, cpp_param_default_refs/1)
 cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), is_list(Vs), member(var(_, FT, _), Vs), nonvar(FT), FT = fn(_, Ps, _), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % ... and a declaration's
 cpp_item(declaration(L, _, B, _), _) :- nb_getval('$cpp_in_lib', no), cpp_decl_record_members(B, Ms), cpp_decl_record_checks(L, Ms), fail.   % A RECORD DEFINED IN AN OBJECT'S DECLARATION, ITS MEMBERS ASKED (1.6.92, cpp_decl_record_members/2); then the declaration's own road

@@ -47,6 +47,10 @@ cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), leng
 %% A LITERAL OPERATOR TEMPLATE CALLED BY ITS NAME WITH ITS ARGUMENTS WRITTEN ([over.literal]/5; 1.6.98), `operator""_t<'1', '2'>()', is
 %% the template keyed as a free operator of no parameter, as `12_t' calls it (cpp_udl_raw/3); its read was `syntax error'
 cpp_expr(Ctx, call(tmpl(operator(literal(Sfx)), Ts), As), E) :- atom(Sfx), cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail), !, cpp_expr(Ctx, call(tmpl(TN, Ts), As), E).
+%% A BIT-FIELD OF AN ANONYMOUS UNION IS THE MEMBER OF THE UNION'S OBJECT (1.6.134; [class.union.anon]/1): no reference names a
+%% bit-field's place, so each use of the name is written `<object>.name' here -- a block's by the mark in its frame, which an
+%% inner declaration of the name hides, a namespace's by its fact, which a local of the name hides
+cpp_expr(Ctx, id(N), E) :- nb_current('$cpp_anon_bits', yes), atom(N), cpp_anon_bit(N, Obj), !, cpp_expr(Ctx, member(id(Obj), N), E).
 cpp_expr(Ctx, this, _) :- cpp_static_body_now(Ctx), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
@@ -307,6 +311,7 @@ cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
 cpp_expr(Ctx, stmt_expr(block(Is)), stmt_expr(block(Js))) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), findall(TN, ( is_list(Caps), member(tparams(TPs), Caps), member(TP, TPs), arg(2, TP, TN) ), Ex), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W), !, cpp_refuse_prog(W).   % ... a lambda's parameter's, at the statement that makes it (1.6.63), where its call operator was refused at the function's end
+cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', yes), cpp_lambda_anon_bits(Ps, Body0, Body), Body \== Body0, !, cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E).   % a block's static anonymous union's bit-field in a lambda's body (1.6.134, cpp_lambda_anon_bits/3)
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
 cpp_expr(_, str(S), str(S)) :- !.
 cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
@@ -408,7 +413,7 @@ cpp_raw_callee_name(call(id(F), _), F) :- atom(F).
 %% C++: A CONST-QUALIFIED PLACE IS NO MODIFIABLE LVALUE EITHER ([expr.ass]/1, [expr.pre.incr]/1; 1.6.22), in the program's
 %% own code: C's rule over the desugared place (ir_c_const_place/2) and its words, which are clang++'s too; a
 %% constructor's member initializers are the desugaring's own assignments, which pass no assignment's clause here
-cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
+cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), \+ cpp_ref_member_write(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
 %% ... AND A PLACE THROUGH `this' (1.6.24; [class.this]/1, [dcl.stc]/9): a const member is clang++'s `cannot assign to
 %% non-static data member 'cm' with const-qualified type 'const int'' in any member function, and in a const member
 %% function a member that is not `mutable' (the reader's mark, ccl_mutable_marks/3), its own or a base's, written by
@@ -418,8 +423,31 @@ cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A),
     cpp_fsig_now(fsig(member, C, M, _, _, _, FQs, _)), atom(C), \+ memberchk(closure, FQs), \+ catch('$cpp_pf_closure'(C, _, _), _, fail),
     catch(ir_c_const_place(A, W0), _, fail), cpp_this_const_words(A, C, M, FQs, W0, W).
+%% a write through a reference member that is not a reference to const, or to a part of what it refers to, is no write of the object
+%% that holds the reference (1.6.134, cpp_ref_member_of/3)
+cpp_ref_member_write(member(O, M)) :- catch(cpp_obj_const(member(O, M), nonconst), _, fail), cpp_ref_member_of(O, M, _), !.
+cpp_ref_member_write(arrow(P, M)) :- !, cpp_ref_member_write(member(deref(P), M)).
+cpp_ref_member_write(member(O, _)) :- !, cpp_ref_member_write(O).
+cpp_ref_member_write(index(O, _)) :- cpp_ref_member_write(O).
+%% an anonymous union's bit-field by its name (1.6.134): a block's mark in the innermost frame that knows the name, else the namespace's fact
+cpp_anon_bit(N, Obj) :- ccl_locals(Fs), cpp_anon_bit_in(Fs, N, R), !, R = bit(Obj).
+cpp_anon_bit(N, Obj) :- catch('$cpp_anon_bit'(N, Obj), _, fail), !.
+cpp_anon_bit_in([F|_], N, bit(Obj)) :- memberchk('$ab'(N)-Obj, F), !.
+cpp_anon_bit_in([F|_], N, shadowed) :- memberchk(N-_, F), !.
+cpp_anon_bit_in([_|Fs], N, R) :- cpp_anon_bit_in(Fs, N, R).
+%% A LAMBDA'S BODY THAT NAMES SUCH A BIT-FIELD OF A BLOCK'S UNION NAMES THE UNION'S OBJECT (1.6.134): the closure's call operator
+%% is a function of its own, with none of its maker's frames, so the name is written as the member of the object before the
+%% body is walked -- a static union's object is a static local, which the closure reaches with no capture (cpp_static_shared/2),
+%% and an automatic union's the reader refused (ccl_lambda_capture_fault/3). It was `use of undeclared identifier'
+cpp_lambda_anon_bits(Ps, B0, B) :- cpp_ids(B0, Ids0), sort(Ids0, Ids), cpp_bound(B0, Bound), ccl_locals(Fs),
+    findall(N-Obj, ( member(N, Ids), \+ memberchk(N, Bound), \+ ( member(P, Ps), compound(P), functor(P, param, A), A >= 2, arg(2, P, N0), N0 == N ), cpp_anon_bit_in(Fs, N, R), R = bit(Obj) ), NOs),
+    cpp_anon_bits_subst(NOs, B0, B).
+cpp_anon_bits_subst([], B, B).
+cpp_anon_bits_subst([N-Obj|NOs], B0, B) :- cpp_subst_term(id(N), member(id(Obj), N), B0, B1), cpp_anon_bits_subst(NOs, B1, B).
 %% ... a reference's name as its own type, `'const int &'', as clang++ names it, where the place's type is its referent's
+cpp_const_words(_, const_var(N, _), const_var(N, T)) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-R, F) )), memberchk('$bn'(N)-_, F), ( R = ref(_, X) ; R = rref(_, X) ), catch(ir_type_aka(X, T), _, fail), !.   % ... but a structured binding's name as its referent's type (1.6.134, cpp_mark_bindings/1)
 cpp_const_words(_, const_var(N, _), const_var(N, T)) :- atom(N), catch(ccl_declared(N, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), catch(ir_type_aka(R, T), _, fail), !.   % through a member of it too, `b.data = ...' over `const Buf &b' (1.6.24)
+cpp_const_words(A, read_only, const_member(M, T)) :- ( A = member(O, M) ; A = arrow(P, M), O = deref(P) ), cpp_ref_member_of(O, M, X), catch(ir_type_aka(ref([], X), T), _, fail), !.   % a plain struct's reference member to const, as the member and its type (1.6.134)
 cpp_const_words(_, const_data_member(_, _), _) :- !, fail.   % a class with a const member: its copy assignment is deleted, the deleted assignment's words (cpp_deleted_assign_check/2, 1.6.24)
 cpp_const_words(_, W, W).
 cpp_this_const_words(_, _, _, _, const_member(F, T), const_member(F, T)) :- !.

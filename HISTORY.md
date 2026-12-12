@@ -450,6 +450,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.131 | the Not done list, VI: a declaration that a goto jumps past is followed, a hole of the safe part that the probes found; C++'s references at namespace scope and a static local's address in another static local's initializer; C++'s anonymous unions at namespace and at block scope; a union's member types and a local class's member classes; GCC's alias of a member function, each class of the unit asked; four redundant tests out, and the records of unreached tests moved from Not done to the instruments' findings | committed before its chain: reader (180), compile (688) and flow (61, 0 findings) gates GREEN over snapshots; two C++ nets, the first with one refusal that the union's rule was narrowed for, the second of 46 fixtures all the same; 31 broken copies, all caught, two by a new reader check; the driver, C++, cross, library and ccllib gates over 1.6.130 and this step are the next chain's (reader 270, lowering 293) |
 | 1.6.132 | the Not done list, VII: a braced new of plain records and arrays; a plain union's member type; GCC's alias of a function template's instance; ccllib's bitset from a stream and beside a number, its pointers beside a null pointer, a literal zero, an element's compound assignment; a lambda and a block's anonymous union, a static local, an unevaluated operand's local; a reference's initializer judged as a call's argument is; the chain over 1.6.130 and 1.6.131 | committed before its chain: reader (180), compile (689) and flow (61, 0 findings) gates GREEN over a snapshot; four C++ nets, the last of 120 fixtures all the same, the second and the third with three faults of the reference rule's first text, mended; 65 broken copies, all caught; the chain over 1.6.131 GREEN to its C++ gate (driver 607, cross 365, libcxx 24, cpp 2176, 0 failed), its ccllib gate still running; the driver, C++, cross, library and ccllib gates over this step are the next chain's (reader 271, lowering 294) |
 | 1.6.133 | the Not done list, VIII: a reference's binding at every site -- a return, a member's initializer and its default, an aggregate's item, a default argument, an init-capture, a static cast, a structured binding -- and over a class's value; an auto reference to a const place is a reference to const; a reference to an array and its range-for; an rvalue reference member bound; a default member initializer's own member; the chain's ccllib line over 1.6.131 | committed at its chain's fourth gate: toolchain (17), flow (61, 0 findings), reader (180) and compile (689) GREEN over a snapshot; a C++ net of 49 fixtures, its first run with one fault of the new range-for clause, mended, its second all the same; 45 refusals each clang++'s line; 50 broken copies, all caught; the chain over 1.6.131 GREEN in every gate (ccllib 655, 0 failed); the chain over 1.6.132 did not run, and this step's chain covers both; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
+| 1.6.134 | the Not done list, IX: a call's class value for a reference by the function that the call chose, and a value of another class; a structured binding's const head; a record with a reference or an array member bound by the desugaring; a plain struct's reference member's own const; an implicit default constructor's default temporary at its object; a member of rvalue reference type deletes the copy; a bit-field of an anonymous union, in a lambda too; the chain over 1.6.133 | committed at its chain's fourth gate: toolchain (17), reader (180), compile (689) and flow (61, 0 findings) GREEN over a snapshot; 90 refusals of 1.6.133 and of this step each clang++'s line; 16 run fixtures the same; 53 broken copies, all caught; the chain over 1.6.133 GREEN in its first nine gates (driver 607, cross 366, library 24), stopped in its C++ gate for this step's chain; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 
 ## M5 — the C++ mode
 
@@ -34811,3 +34812,112 @@ array was `not lowered yet: phase(desugaring)`, the fault of the new clause's cu
 tree: 49 the same, 0 differ. THE REFUSALS: each of the forty-five pairs' first error line is the pair's and clang++
 23's, compared one by one. THE BROKEN COPIES: 50, all caught. Not run for this step where it was committed: the driver,
 objects, cross, library, C++ and ccllib gates and the proof.
+
+## 1.6.134 — the Not done list, IX: a call's class value by its chosen function; a structured binding's const head; a reference member's own const; an implicit constructor's default temporary; an rvalue reference member's deleted copy; a bit-field of an anonymous union
+
+**1.6.134: the ninth step over the record of Not done. It closes what 1.6.133 left of a reference's binding -- a class's
+value that a call of an overloaded name, a member function, an operator or a conversion gives, a structured binding's
+names in a write's words, an implicit default constructor's default temporary, a copy of a class with an rvalue
+reference member -- and what 1.6.131 and 1.6.132 left of an anonymous union, its bit-fields. Seven older faults that its
+probes met are mended in the same step.**
+
+1. A CALL'S CLASS VALUE FOR A NON-CONST LVALUE REFERENCE, BY THE FUNCTION THAT THE CALL CHOSE
+   (`cpp_ref_call_value_check/2`, `cpp_ref_call_value/3`, at a declaration and at a return, over the desugared
+   initializer; the record of 1.6.133). The desugared call names its one function, whose declared result says the
+   value's category: `S &r = pick(1.5);` over `S &pick(int)` and `S pick(double)`, `S &r = s.make();`, `S &r = a + b;`
+   and `return s.make();` for an `S &` result built, the reference bound to the temporary. A PRVALUE OF ANOTHER CLASS is
+   a temporary too, by its form and by its call (`cpp_ref_class_prvalue/3`): `S &r = T();`. AN LVALUE OF ANOTHER CLASS
+   (`cpp_ref_class_unrelated/3`), `S &r = t;`, is `... cannot bind to a value of unrelated type 'T'`; it built. A class
+   with a conversion function to an lvalue reference (`cpp_conv_to_lref/1`), written so or through the class's own
+   alias, binds what it gives.
+2. A STRUCTURED BINDING'S CONST HEAD (`ccl_binding_head//1`, `ccl_binding_ref/3`, `ccl_bind_consts/2`,
+   `ccl_const_top/2`, the value `c(Ref)` of `bindings/4`; reader 273), an older fault that the probes of item 1 met: the
+   const of `const auto [u, v] = cp;`, `const auto &[x, y] = np;`, a range-for's and an init-statement's was read and
+   dropped, and a write to such a name built. A BINDING'S NAME HAS NO REFERENCE IN A WRITE'S WORDS
+   (`cpp_mark_bindings/1`, the mark `'$bn'(N)`, the reader's `'$bind_names'(Ns)`, `cpp_const_words/3`): `auto &[x, y] =
+   cp; y = 2;` said `'const int &'`, where clang++ says `'const int'` (the record of 1.6.133).
+3. A RECORD WITH A REFERENCE OR AN ARRAY MEMBER IS BOUND BY THE DESUGARING (`ccl_has_ref_member/1`, `cpp_binding_vt/3`),
+   an older fault that the probes of item 2 met: the reader's declaration by inference copied a reference member's
+   referent and decayed an array member, so `auto [q, v] = rr; q = 42;` wrote a copy, and `sizeof` of an array's name
+   was a pointer's.
+4. A PLAIN STRUCT'S REFERENCE MEMBER HAS ITS OWN CONST (`cpp_ref_member_of/3`, `cpp_member_own_const/3`,
+   `cpp_ref_member_write/1`), an older fault that the probes of item 3 met: `const R cr{z, 1}; cr.r = 5;` over `struct R
+   { int &r; int v; }` was refused by the object's const, and `auto &a = cr.r;` too; clang++ builds each. A WRITE
+   THROUGH A MEMBER THAT IS A REFERENCE TO CONST (a clause of `cpp_const_words/3`): `r.c = 5;`, `p->c = 5;`, `a[1].c +=
+   5;` and `q.c++` are clang++'s `cannot assign to non-static data member 'c' with const-qualified type 'const int &'`,
+   where the words were `read-only variable is not assignable`. A copy of the rule whose test asked the object's const
+   was not caught by the run fixture: the refusal `refmember_constwrite.cpp` catches it.
+5. AN IMPLICIT DEFAULT CONSTRUCTOR THAT TAKES A DEFAULT WHICH BINDS A REFERENCE MEMBER TO A TEMPORARY
+   (`cpp_ref_default_temps/5`'s note `'$cpp_default_temp'/3`, `cpp_implicit_default_temp/3`, a clause of
+   `cpp_default_ctor_fault/3`, the driver's `ref_member_temp_at/2`; the record of 1.6.133): the constructor is made with
+   its class whether the program uses it or not, so its fault is noted, and the object that the constructor makes -- `Ag
+   h;`, `Ag()`, `new Ag`, an array's elements, a static object, a member of a class with no constructor of its own -- is
+   refused at the class's line, in clang++'s words. Each built, the member dangling. `Ag h{};` initializes the aggregate
+   member by member.
+6. A MEMBER OF RVALUE REFERENCE TYPE DELETES THE COPY (`cpp_part_copyable/2`; for a plain struct
+   `cpp_plain_uncopyable/1`, `cpp_plain_part_uncopyable/1`, `cpp_plain_uncopy_check/2` in `cpp_plain_copy_check/2` and
+   in a parameter's clause of `cpp_copies_/3`; the record of 1.6.133): `A3 o(m);`, `H g(h);` and `take(m)` by value are
+   `call to implicitly-deleted copy constructor`; they built, two objects holding one reference.
+7. A BIT-FIELD OF AN ANONYMOUS UNION IS THE MEMBER OF THE UNION'S OBJECT (`ccl_anon_union/5`'s item
+   `'$anon_bits'(Object, Names)`, `cpp_anon_bit/2`, `cpp_anon_bit_in/3`; the record of 1.6.131 and 1.6.132): no
+   reference names a bit-field's place, so a union with one stayed a declaration of its type, and its members were `use
+   of undeclared identifier`. Each use of a bit-field's name is written `<object>.name`, a block's by a mark in its
+   frame that an inner declaration hides, a namespace's by a fact that a local hides. IN A LAMBDA'S BODY
+   (`cpp_lambda_anon_bits/3`, a clause of `cpp_expr/3`): a block's static union's bit-field is written as the member of
+   the object before the body is walked, and the object, a static local, is reached with no capture; an automatic
+   union's is refused as its other members are -- the reader declares a bit-field's name in its table as the others',
+   which the capture's rule asks.
+8. A FAULT OF THE STEP'S OWN TEXT, FOUND BY TWO BROKEN COPIES. When a filter of `cpp_ref_call_value/3` went out (its
+   copy changed nothing), the next line joined the line of the filter's comment, and the comment held the goals that
+   name the result's class and ask whether it derives or converts to an lvalue: every call of a function whose result is
+   a record was refused for any non-const lvalue reference to a record. The two copies that broke those goals changed
+   nothing, which showed it. The line is split again; `refclasskept.cpp` holds two free calls whose class converts to an
+   lvalue, which the joined text refused, and two refusals over an overloaded name, a derived class's value and another
+   class's, catch the two copies.
+9. FOUND AND LEFT, IN NOT DONE: OVERLOADS THAT A UNIT DECLARES AND DOES NOT DEFINE are called by their own name with the
+   first declaration's type, `pick(1.5)` over `int pick(int); double pick(double);` -- an older fault that the refusals
+   of item 8 met, whose mend is a name for the program's functions by their parameters across units, an owner's
+   decision; a structured binding over the tuple protocol names its type in clang++'s longer words; `S &&r = t;` over
+   another class that converts to no S builds; a class that declares a constructor is not asked a member's implicit
+   default constructor's default temporary; a lambda's refusal of a member of a block's anonymous union is at its
+   statement's first line.
+
+THE BROKEN COPIES. Fifty-three copies of the library, each with one rule of the step broken: twelve of a call's class
+value, thirteen of a binding's const head and its names, seven of a reference member's const, six of an implicit
+constructor's default temporary, six of an rvalue reference member's deleted copy and nine of a bit-field. Each is
+caught by a fixture of the step. The first runs met copies that no fixture caught: for three a fixture was added -- a
+write through a reference member to const, whose test of the object's const no run fixture told apart, and the two
+refusals of item 8 --; two texts whose copies changed nothing went out -- a filter of a reference result, which no call
+reaches, since a function's reference result is desugared as a dereference of its call, and a clause of an array's top
+const --; and one guard stays with its reason beside it: the rule of an lvalue of another class asks a name's, a
+member's, an element's and `*p`'s form alone, so that a call is the call rule's.
+
+THE FIXTURES. `test/cpp/run/refclasskept.cpp`, `refclasslib.cpp`, `constbindkept.cpp`, `constbindmembers.cpp`,
+`bindarrays.cpp`, `refmemberconst.cpp`, `rrefmoves.cpp`, `anonbits.cpp` and `anonbitslambda.cpp`, each clang++'s lines;
+with 1.6.133's seven, sixteen run fixtures built and the same. Refused, each clang++'s line to its end and compared with
+clang++ 23 at the gate's level: `test/cpp/refcall_*.cpp`, nine, `refclass_unrelated.cpp`, `refclass_unrelatedptr.cpp`,
+`refbind_classother.cpp`, `constbind_*.cpp`, fourteen, `bind_constobj.cpp`, `dmitemp_*.cpp`, nine, `rrefcopy_*.cpp`,
+five, `refmember_constwrite.cpp`, `refmember_constwritearrow.cpp`, `anonbits_capture.cpp` and
+`anonbits_capturelist.cpp`: forty-five pairs, and with 1.6.133's forty-five, ninety, each the pair's and clang++'s line.
+
+THE VERSIONS. The module 1.6.134. The reader 273: a binding's const head, `'$bind_names'`, a record with a reference or
+an array member left to the desugaring, a bit-field's name in the read's table and `'$anon_bits'`. The lowering 296.
+cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.133, which 1.6.133 and 1.6.132 owed, over a snapshot of 1.6.133's committed tree: the toolchain
+GREEN, 17 ok (1 s); the flow gate GREEN, 61 ok, 0 findings (685 s); the reader gate GREEN, 180 ok (5 s); the compile
+gate GREEN, 689 ok and 0 failed (59 s); the driver gate GREEN, 607 ok and 0 failed (1097 s); the objects gate GREEN, 29
+ok (6 s); the proof GREEN; the cross gate GREEN, 366 ok and 0 failed (411 s); the library read GREEN, 24 ok (243 s). It
+was stopped in its C++ gate, 66 fixtures ok and none failed, so that one chain, over this step's tree, which holds every
+line of code and every fixture of 1.6.133, runs the C++ and ccllib gates once for both steps.
+
+THE GATES, on the owner's word to run fewer gates and chains. THIS STEP'S GATES are the first gates of its chain, over a
+snapshot of the tree as it is committed: the toolchain GREEN, 17 ok (2 s); the reader gate GREEN, 180 ok (5 s); the
+compile gate GREEN, 689 ok and 0 failed (64 s); the flow gate GREEN, 61 ok, 0 findings (1217 s, beside the chain, over
+the same snapshot). The chain went on to the driver gate where this step was committed: the next commit carries its
+other lines, for 1.6.133 and for this step. No C++ net ran: the chain's C++ gate builds every run fixture, 1.6.133's and
+this step's among them. THE REFUSALS: each of the ninety pairs of 1.6.133 and of this step, its first error line the
+pair's and clang++ 23's, compared one by one over the final library. THE RUN FIXTURES: the sixteen of 1.6.133 and of
+this step, each built and the same as clang++'s lines. THE BROKEN COPIES: 53, all caught, in a last run over the final
+library. Not run for this step where it was committed: the driver, objects, cross, library, C++ and ccllib gates and the
+proof.

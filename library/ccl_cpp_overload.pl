@@ -275,6 +275,14 @@ cpp_move_not_deleted(C) :-
 cpp_plain_copy_check(T, E) :-
     (   cpp_class_of_type(T, C), cpp_class_of_type_of(E, C)
     ->  ( cpp_lvalue(E) -> cpp_copy_not_deleted(C) ; E = move(X), cpp_lvalue(X) -> cpp_move_not_deleted(C) ; true )
+    ;   cpp_plain_uncopy_check(T, E) ).
+%% ... AND A PLAIN STRUCT WITH A MEMBER OF RVALUE REFERENCE TYPE, COPIED FROM AN LVALUE OF ITS OWN (1.6.134; cpp_plain_uncopyable/1):
+%% `A3 o = m;', `H g(h);' over a member of such a struct and `take(m)' for a parameter by value are clang++'s `call to
+%% implicitly-deleted copy constructor of 'A3''; they built, two objects holding one reference. A move binds it
+cpp_plain_uncopy_check(T, E) :-
+    (   nb_getval('$cpp_in_lib', no), \+ cpp_class_of_type(T, _), nonvar(E), cpp_lvalue(E), cpp_plain_uncopyable(T), cpp_plain_tag(T, Tag),
+        catch(cpp_arg_type(E, ET), _, fail), ET \== unknown, ccl_unref(ET, ET1), cpp_plain_tag(ET1, Tag)
+    ->  cpp_refuse_prog(deleted_call(implicit_copy, Tag, none))
     ;   true ).
 %% A DEFAULTED COPY'S OWN BODY IS MADE WITH ITS CLASS, deleted or not (cpp_ctor_body/7 of `memberwise'): it asks no check of its parts,
 %% since a defaulted copy whose part does not copy is DEFINED AS DELETED ([class.copy.ctor]/10), no error where nothing calls it --
@@ -498,8 +506,12 @@ cpp_obj_const(arrow(P, M), K) :- cpp_ptr_const(P, K0), K0 \== none, cpp_member_o
 cpp_obj_const(member(O, M), K) :- cpp_obj_const(O, K0), K0 \== none, cpp_member_own_const(obj(O), M, K1), !, ( K1 == inherit -> K = K0 ; K = K1 ).
 cpp_obj_const(Obj, K) :- ( ccl_type_of(Obj, T), T \== unknown -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = none ).
 %% ... unless the member is a REFERENCE, whose referent keeps its own constness; a member the class's own list does not hold (a base's) inherits
-cpp_member_own_const(ptr(P), M, K) :- !, ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)), cpp_class_of_type(PT, C) -> cpp_member_own_const_(C, M, K) ; K = inherit ).
-cpp_member_own_const(obj(O), M, K) :- ( cpp_class_of_type_of(O, C) -> cpp_member_own_const_(C, M, K) ; K = inherit ).
+cpp_member_own_const(ptr(P), M, K) :- !, ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)), cpp_class_of_type(PT, C) -> cpp_member_own_const_(C, M, K) ; cpp_ref_member_of(deref(P), M, X) -> ( cpp_type_const(X) -> K = const ; K = nonconst ) ; K = inherit ).
+cpp_member_own_const(obj(O), M, K) :- ( cpp_class_of_type_of(O, C) -> cpp_member_own_const_(C, M, K) ; cpp_ref_member_of(O, M, X) -> ( cpp_type_const(X) -> K = const ; K = nonconst ) ; K = inherit ).
+%% ... AND A PLAIN STRUCT'S REFERENCE MEMBER (1.6.134; [dcl.ref]/1, [expr.ref]/6.1): its referent has its own const, whatever its
+%% object's -- `const R cr{z, 1}; cr.r = 5;' over `struct R { int &r; int v; }' was `cannot assign to variable 'cr' with
+%% const-qualified type 'const R'', and `auto &a = cr.r;' the rule of a const lvalue's; clang++ builds both
+cpp_ref_member_of(O, M, X) :- atom(M), catch(( ccl_type_of(O, OT), OT \== unknown, ccl_unref(OT, OT1), ccl_members_of(OT1, Ms) ), _, fail), memberchk(member(MT, M, _), Ms), nonvar(MT), ( MT = ref(_, X) ; MT = rref(_, X) ), !.
 cpp_member_own_const_(C, M, nonconst) :- nb_getval('$cpp_in_lib', no), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(mutable(M), Ms), !.   % a MUTABLE member is no const object's ([dcl.stc]/10; 1.6.51): 1.6.51's rule refused `r(p.v)' of `void r(int &)' over a `const P p' and a `mutable int v'
 cpp_member_own_const_(C, M, const) :- nb_getval('$cpp_in_lib', no), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), T \= ref(_, _), T \= rref(_, _), cpp_type_const(T), !.   % A CONST MEMBER IS CONST IN ANY OBJECT ([dcl.type.cv]; 1.6.83): `t.m.get()' over `const S m;' in a T that is no const took the non-const get, where clang++ refuses it
 cpp_member_own_const_(C, M, K) :- ( cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), ( T = ref(_, _) ; T = rref(_, _) ) -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = inherit ).

@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
+ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
+%% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
 %% ccl_reader_version(271).   % 271 (1.6.132): `new T[n][c]' is read, its element an array (ccl_new_dims//2); a literal zero beside an instance asks the function of a void pointer (ccl_arg_type_words/2), and a typed form of an operator goes before the plain one (ccl_iop_binary/4); a compound assignment of an element that `[]' gives as a value is the call of `_set_item' (ccl_iop_assign/4); a block's anonymous union's members are marked, a C++ block's static object is marked in its frame (ccl_note_static_locals/2), and a lambda that names either in its capture list, or the union's member in its body where it is used, is refused in clang++'s words at the line of the use (ccl_lambda_capture_fault/3, ccl_used_names/3, ccl_name_line/3), where a kept read of an accepted program would serve the old one; 270 (1.6.131): C++'s anonymous union at namespace and at block scope is an object of the unit's and a reference a member (ccl_anon_union/5), where a kept read holds the type's declaration alone; 269 (1.6.130): the truth value of an instance, its type macro's `_bool', where a condition stands, `!a' its `_not' or the negation of `_bool', and the steps, `_inc', `_dec', `_post_inc' and `_post_dec' (ccl_iop_truth/2, ccl_iop_not/2, ccl_iop_step/5); a class's data member typed in a member function's body for the instance's calls and operators (ccl_iop_type_of/2); the word of nullptr's type (ccl_basic_word/2), so that a kept read's operators are not this read's; 268 (1.6.129): a member function's tie after its qualifiers, `int *begin() tie this' and a parameter's (ccl_tie//2 in the member's clause, `this' a keyword in C++), a type declared in an anonymous union refused among a member's faults (ccl_anon_union_type/2), and GCC's noreturn on a pointer to a function kept in its pointee's type (ccl_init_take/2); 267 (1.6.126): an #include inside an item that has begun is its file's text in place (pp_top_inner/0, pp_depth_tag/3), and the predefined macros are clang 23's -- the minima of wchar_t, wint_t and sig_atomic_t on Linux, __clang_patchlevel__, the two version strings (pp_version_text/2), aarch64's three more of the ACLE -- so a read kept under the old ones is not this read's; 266 (1.6.125): C's deprecated on a tag and an enumerator, the base's qualifiers gattr(tagdep(Tag, Line, Words)) and gattr(edep(Name, Line, Words)) and their entries of the enumerators' table (ccl_tagdeps_close/3, ccl_collect_deps/3), and on a member, its type's gattr(deprecated(Line, Words)) (ccl_member_dep/2); a declaration's notes set aside over a record's body (ccl_gattrs_saved/1); [[gnu::warn_unused_result]], gattr(fattr(wur(Scope))), [[gnu::pure]], [[gnu::const]] and [[gnu::gnu_inline]] (ccl_skip_attr//0), deprecated's second argument; gnu_inline on a function that is not inline, gattr(ignored(gnu_inline, Line)) (ccl_ginl_mark/3); 265 (1.6.124): C's warn_unused_result, [[nodiscard]] and deprecated kept as the declarator's notes, gattr(fattr(wur)), gattr(fattr(nodiscard(Words))) and gattr(deprecated(Line, Words)) (ccl_layout_scan/1, ccl_skip_attr//0), an enumerator's attributes no note of the declaration after it (ccl_enumerator//1); 264 (1.6.123): C's declaration of no member among a struct's members, the mark tagdef(Line, Base) where C++'s nested(Base) stood (ccl_member_decl//2), its tags noted by both noters (ccl_note_members/1, ccl_collect_members/5); 263 (1.6.115): C's GNU range whose value has side effects stays one item (ccl_range_effects/1), the lowering's to refuse, which a kept read would serve expanded; 262 (1.6.113): GCC's const and pure attributes, the qualifier gattr(fattr(K)) of a function's result, which a kept read holds (ccl_fattr_word/2); 261 (1.6.112): _Generic's association whose type is compatible with an earlier one's, and one of a qualified type, which a kept read's pick holds (ccl_generic_dup/3); 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
 %% ccl_reader_version(256).   % 256 (1.6.104): a program's own header read from the #pragma pack cap at its #include (ccl_pack_start/2), its read and its includer's not kept (ccl_pack_header/1, ccl_read_file_/3), the cap that a header leaves taken by its includer (ccl_pack_walk/4); the preprocessor's state across the header (pp_pack_before/2, pp_pack_after/4)
 %% ccl_reader_version(255).   % 255 (1.6.103): GCC's mode taken in every read (ccl_mode_note/2, ccl_mode_take/2), C++'s init_priority noted (ccl_layout_scan/1), a header's table holds its poison (ccl_pp_macros/1), a read with a weak alias's ambiguous name not kept (ccl_read_file_/3), the build's search directories in the store's key (ccl_kb_dirs_key/2)
@@ -2452,16 +2453,20 @@ ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(
 %% of that object. The reader declared the type and no name -- `use of undeclared identifier 'i'' --; it makes the object under
 %% a name of its own and each member a reference to its member of the object, `int &i = <object>.i;', so every use of the name
 %% is the member's place: a reference at namespace scope is its object's address (the lowering, 1.6.131), and one in a block the
-%% desugaring's local reference. At namespace scope the union is `static', or it is refused in clang++'s words. A union with a
-%% bit-field, whose place a reference does not name, stays a declaration of its type
+%% desugaring's local reference. At namespace scope the union is `static', or it is refused in clang++'s words. A BIT-FIELD'S
+%% PLACE NO REFERENCE NAMES ([dcl.init.ref]/5.1.1; 1.6.134): its name is declared with its type, and the union's item
+%% `'$anon_bits'(Object, Names)' tells the desugaring, which reads each use of such a name as the member of the object
+%% (cpp_anon_bit/2); a union with a bit-field was a declaration of its type, and its members `use of undeclared identifier'
 ccl_anon_union(Where, L, Sto, base(Q, [union(anon, Ms)]), Item) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), Ms \== [],
-    forall(member(M, Ms), ( M = member(_, N, Bits), atom(N), Bits == none )), !,
+    forall(member(M, Ms), ( M = member(_, N, _), atom(N) )), !,
     ( Where == file, Sto \== static -> ccl_refuse(['anonymous unions at namespace or global scope must be declared ''static''']) ; true ),
     B = base(Q, [union(anon, Ms)]), ccl_gensym('__ccl_anon_union', Obj), ccl_declare(Obj, B),
-    findall(declaration(L, Sto, MB, [var(N, ref([], MT), member(id(Obj), N))]), ( member(member(MT, N, _), Ms), ccl_anon_base(MT, MB) ), Rs),
+    findall(declaration(L, Sto, MB, [var(N, ref([], MT), member(id(Obj), N))]), ( member(member(MT, N, Bits), Ms), Bits == none, ccl_anon_base(MT, MB) ), Rs),
     ( Where == block, Sto \== static -> RQ = ['$anon_member'] ; RQ = [] ),   % a block's, which no lambda captures (ccl_lambda_capture_fault/3): the mark is the read's table's alone
-    forall(member(member(MT, N, _), Ms), ccl_declare(N, ref(RQ, MT))),
-    Item = '$splice'([declaration(L, Sto, B, [var(Obj, B, none)])|Rs]).
+    forall(member(member(MT, N, _), Ms), ccl_declare(N, ref(RQ, MT))),   % a bit-field's name too: the read's table alone, for the lambdas' rule and the types of the read
+    findall(N, ( member(member(_, N, Bits), Ms), Bits \== none ), BNs),
+    ( BNs == [] -> Rs1 = Rs ; append(Rs, ['$anon_bits'(Obj, BNs)], Rs1) ),
+    Item = '$splice'([declaration(L, Sto, B, [var(Obj, B, none)])|Rs1]).
 ccl_anon_union(_, L, _, Base, declare(L, Base)).
 ccl_anon_base(arr(_, T), B) :- !, ccl_anon_base(T, B).
 ccl_anon_base(ptr(_, T), B) :- !, ccl_anon_base(T, B).
@@ -4782,7 +4787,7 @@ ccl_block_item(Env, Env, '$local_labels'([N|Ns])) --> ccl_id('__label__'), !, cc
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id('__auto_type'), ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D) }, ccl_p(';'), !.   % GNU'S `__auto_type x = e;' (1.6.80), C23's auto at every level, of one declarator
 %% C++17: structured bindings, `auto [a, b] = e;' -- Cicili's pattern `{ a, b } := e' by another spelling, a declaration per
 %% name (a struct's members in order, an array's elements); `auto &[a, b]' binds references
-ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ( ccl_kw(const), { C = const } ; { C = none } ), ccl_kw(auto), ( ccl_p('&&'), { Ref = yes } ; ccl_p('&'), { ( C == none -> Ref = lref ; Ref = yes ) } ; { Ref = no } ),   % `auto &' with no const is `lref' (1.6.133, ccl_bindings_decl/5)
+ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_head(Ref),   % `auto &' with no const is `lref' (1.6.133, ccl_bindings_decl/5), a const head `c(Ref)' (1.6.134)
     ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_p('='), !, ccl_expr(E), ccl_p(';'), { ccl_bindings_decl(L, Ref, Ps, E, Ds) }.
 ccl_block_item(Env0, [N|Env0], typedef(L, [var(N, T, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(N), ccl_attrs, ccl_p('='), !, { ccl_own_not(N) }, ccl_alias_rhs(Env0, T0),   % C++11: using T = type; in a block
     { ccl_vec_take(T0, T1), ccl_talign_take(T1, T), ccl_add_env(N), ccl_note_item(typedef(L, [var(N, T, none)])) }.
@@ -4859,10 +4864,32 @@ ccl_term_subst_l([A0|As0], Old, New, [A|As]) :- ccl_term_subst(Old, New, A0, A),
 %% keep the reader's road, each name noted (ccl_auto_ref_note/2): over a const object the desugaring makes it a reference to
 %% const, where the rule of a const lvalue refused `int &c = cp.a' for `auto &[c, d] = cp;'
 ccl_bindings_decl(L, Ref0, Ps, E, Ds) :-
-    ccl_own_bound(L, Ps), ( Ref0 == lref -> Ref = yes ; Ref = Ref0 ),
-    (   Ref0 == lref, \+ ccl_lvalue_form(E) -> ccl_bind_names(Ps, Ns), Ds = [bindings(L, lref, Ns, E)], ccl_declare_autos(Ns)
-    ;   \+ memberchk(pack(_), Ps), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0), \+ ccl_auto_type(T0) -> ccl_destructure(L, Ps, E, Ds0), ( Ref == yes -> ccl_bind_refs(Ds0, Ds) ; Ds = Ds0 )
-    ;   ccl_bind_names(Ps, Ns), Ds = [bindings(L, Ref, Ns, E)], ccl_declare_autos(Ns) ).   % A BINDING THE READER CANNOT TYPE IS DEFERRED to the desugaring, as an `auto' it cannot infer is (0.49): libc++'s tree writes `auto [__parent, __child] = __find_equal(__key);', a member template's call no reader can type, and the read of <map> died on it
+    ccl_own_bound(L, Ps), ( Ref0 = c(R1) -> Const = yes ; R1 = Ref0, Const = no ), ( R1 == lref -> Ref = yes ; Ref = R1 ),
+    (   R1 == lref, \+ ccl_lvalue_form(E) -> ccl_bind_names(Ps, Ns), Ds = [bindings(L, lref, Ns, E)], ccl_declare_autos(Ns)
+    ;   \+ memberchk(pack(_), Ps), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0), \+ ccl_auto_type(T0), \+ ccl_has_ref_member(T0)
+    ->  ccl_destructure(L, Ps, E, Ds0), ( Const == yes -> ccl_bind_consts(Ds0, Ds1) ; Ds1 = Ds0 ),
+        ( Ref == yes -> ccl_bind_refs(Ds1, Ds2), ccl_bind_names(Ps, BNs), append(Ds2, ['$bind_names'(BNs)], Ds) ; Ds = Ds1 )   % the names marked a binding's for the desugaring (1.6.134): no reference in clang++'s words of one
+    ;   ccl_bind_names(Ps, Ns), ( Const == yes -> RefD = c(Ref) ; RefD = Ref ), Ds = [bindings(L, RefD, Ns, E)], ccl_declare_autos(Ns) ).   % A BINDING THE READER CANNOT TYPE IS DEFERRED to the desugaring, as an `auto' it cannot infer is (0.49): libc++'s tree writes `auto [__parent, __child] = __find_equal(__key);', a member template's call no reader can type, and the read of <map> died on it
+%% THE HEAD OF A STRUCTURED BINDING, `auto', `auto &', `auto &&' and each after `const' (1.6.134; the declaration's, a range-for's
+%% and an init-statement's, one production): the names are copies, `no', or references, `yes'; `auto &' with no const is `lref'
+%% (1.6.133); and A CONST HEAD IS `c(Ref)' ([dcl.struct.bind]/1: the cv-qualifiers are the hidden object's, so each name is
+%% const) -- the const was read and dropped, and `const auto [u, v] = cp; v = 2;' and `const auto &[x, y] = np; x = 5;' built,
+%% where clang++ says `cannot assign to variable 'v' with const-qualified type 'const int''
+ccl_binding_head(Ref) --> ( ccl_kw(const), { C = const } ; { C = none } ), ccl_kw(auto), ( ccl_p('&&'), { R = yes } ; ccl_p('&'), { R = amp } ; { R = no } ), { ccl_binding_ref(C, R, Ref) }.
+%% ... AND A RECORD WITH A REFERENCE MEMBER IS THE DESUGARING'S (1.6.134; [dcl.struct.bind]/5): a name bound to a reference member
+%% is the reference's referent, whatever the binding's head -- the reader's declaration by inference copied it, so `auto [q, v] =
+%% rr; q = 42;' over `struct R { int &r; int v; }' wrote a copy; the desugaring binds it (cpp_binding_vt/3)
+ccl_has_ref_member(T) :- catch(ccl_members_of(T, Ms), _, fail), member(member(MT, _, _), Ms), nonvar(MT), ( MT = ref(_, _) ; MT = rref(_, _) ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ), !.   % ... and an array member, which a declaration by inference decays to a pointer
+ccl_binding_ref(none, amp, lref) :- !.
+ccl_binding_ref(none, R, R) :- !.
+ccl_binding_ref(const, amp, c(yes)) :- !.
+ccl_binding_ref(const, R, c(R)).
+%% the names of a const binding that the reader typed: each declaration's type const at its top, the name declared again with it
+ccl_bind_consts([], []).
+ccl_bind_consts([declaration(L, S, B, [var(N, T, A)])|Ds], [declaration(L, S, B, [var(N, T1, A)])|Es]) :- \+ sub_atom(N, 0, 3, _, tmp), ccl_const_top(T, T1), !, ccl_declare(N, T1), ccl_bind_consts(Ds, Es).
+ccl_bind_consts([D|Ds], [D|Es]) :- ccl_bind_consts(Ds, Es).
+ccl_const_top(base(Q, S), base([const|Q], S)) :- is_list(Q), \+ memberchk(const, Q), !.
+ccl_const_top(ptr(Q, T), ptr([const|Q], T)) :- is_list(Q), \+ memberchk(const, Q), !.
 %% AN `auto &' OVER AN ARRAY IS THE DESUGARING'S TO DEDUCE (1.6.133): the reader's inferred type is decayed: `auto &o = arr;' was `int *&o = arr', refused (ccl_auto_decl/5)
 ccl_auto_ref_deferred(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
 ccl_lvalue_form(E) :- compound(E), functor(E, F, _), memberchk(F, [id, member, arrow, index, deref]), !.
@@ -5004,7 +5031,7 @@ ccl_range_stmt(L, Decl, init(Items), S, block([declaration(L, none, Base, [var(T
     Items = [item(_, E0)|_], length(Items, N), ccl_type_of(E0, T0), T0 \== unknown, !,
     ccl_decay(T0, T1), ccl_strip_quals(T1, ET), ccl_base_of(ET, Base), ccl_gensym('$rg', Tmp).
 ccl_range_stmt(L, Decl, R, S, for_each(L, Decl, R, S)).
-ccl_range_decl(_, bindings(Ref, Ns)) --> ccl_line(L), ( ccl_kw(const) ; [] ), ccl_kw(auto), ( ccl_p('&&'), { Ref = yes } ; ccl_p('&'), { Ref = yes } ; { Ref = no } ), ccl_p('['), !, ccl_pattern(Ps), ccl_p(']'), { ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.   % `for (auto &[k, v] : m)': a structured binding as the declaration, deferred to the desugaring as bindings/4 (the element's type is the iterator's)
+ccl_range_decl(_, bindings(Ref, Ns)) --> ccl_line(L), ccl_binding_head(Ref), ccl_p('['), !, ccl_pattern(Ps), ccl_p(']'), { ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.   % `for (auto &[k, v] : m)': a structured binding as the declaration, deferred to the desugaring as bindings/4 (the element's type is the iterator's)
 ccl_range_decl(_, var(N, T, none)) --> ( ccl_kw(const) ; [] ), ccl_kw(auto), !, ( ccl_p('&&'), !, { T = rref([], base([], [auto])) } ; ccl_p('&'), !, { T = ref([], base([], [auto])) } ; ccl_p('*'), !, { T = ptr([], base([], [auto])) } ; { T = base([], [auto]) } ), ccl_id(N).
 ccl_range_decl(Env, var(N, T, none)) --> ccl_decl_specs(Env, block, _, Base), ccl_declarator(Env, Base, N, T).
 ccl_catches(Env, [catch(P, B)|Cs]) --> ccl_kw(catch), !, ccl_p('('), ( ccl_p('...'), !, { P = any } ; ccl_param(Env, P) ), ccl_p(')'), ccl_compound(Env, B), ccl_catches(Env, Cs).
@@ -5015,7 +5042,7 @@ ccl_label_body(Env, S) --> ccl_block_item(Env, _, S).
 
 ccl_defer_vars([id(V)|Vs]) --> ccl_id(V), ( ccl_p(','), !, ccl_defer_vars(Vs) ; { Vs = [] } ).
 ccl_defer_vars([]) --> [].
-ccl_for_init(_, bindings(Ds)) --> ccl_cpp, ccl_line(L), ( ccl_kw(const) ; [] ), ccl_kw(auto), ( ccl_p('&&'), { Ref = yes } ; ccl_p('&'), { Ref = yes } ; { Ref = no } ),   % C++17: `if (auto [a, b] = f(); c)', the binding as the init-statement
+ccl_for_init(_, bindings(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_head(Ref),   % C++17: `if (auto [a, b] = f(); c)', the binding as the init-statement
     ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_p('='), !, ccl_expr(E), ccl_p(';'), { ccl_bindings_decl(L, Ref, Ps, E, Ds) }.
 ccl_for_init(Env, alias(N, T)) --> ccl_cpp, ccl_kw(using), !, ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_alias_rhs(Env, T), { ccl_add_env(N), ccl_note_item(typedef(0, [var(N, T, none)])) }.   % C++23: an alias in an init-statement
 ccl_for_init(_, decl(Base, Ds)) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E0), ccl_tie_name(Y), ccl_p(';'), { ccl_lit_resolve(E0, none, E), ccl_infer_decl(L, N, E, Y, D), D = declaration(_, _, Base, Ds), ccl_note_item(D) }.

@@ -264,7 +264,7 @@ cpp_parts_copyable(C, K) :- cpp_class_l(C, cls(_, Data, _, _, _)), !, ( cpp_dire
         \+ cpp_union_untrivial(C, Data)
     ->  V = yes ; V = no ), assertz('$cpp_cpok'(C, K, V)), V == yes.
 cpp_parts_copyable(_, _).
-cpp_part_copyable(T0, K) :- catch(ccl_resolve_type(T0, T), _, fail), !, ( T = arr(_, E) -> cpp_part_copyable(E, K) ; cpp_class_of_type(T, D) -> cpp_special_there(D, K) ; true ).
+cpp_part_copyable(T0, K) :- catch(ccl_resolve_type(T0, T), _, fail), !, ( T = arr(_, E) -> cpp_part_copyable(E, K) ; T = rref(_, _) -> K \== copy ; cpp_class_of_type(T, D) -> cpp_special_there(D, K) ; true ).   % a member of rvalue reference type deletes the copy ([class.copy.ctor]/10.4; 1.6.134): `A3 o(m);' over `int &&rr;' copied the reference, where clang++ says `call to implicitly-deleted copy constructor of 'A3''; the move binds it
 cpp_part_copyable(_, _).
 %% A UNION'S VARIANT MEMBER OF A CLASS WHOSE COPIES ARE NOT TRIVIAL deletes the union's implicit copy, move and copy and move
 %% assignment ([class.copy.ctor]/10, [class.copy.assign]/7; 0.200): `union U { std::string s; int i; U() {} ~U() {} };' was
@@ -333,6 +333,10 @@ cpp_plain_part_fixed(T0) :- catch(ccl_resolve_type(T0, T), _, fail),
     ;   T = arr(_, E) -> cpp_plain_part_fixed(E)
     ;   cpp_top_const(T) -> true
     ;   cpp_plain_unassignable(T) ).
+%% ... AND A PLAIN STRUCT WHOSE COPY IS DELETED (1.6.134; [class.copy.ctor]/10.4): a data member of rvalue reference type, its own, an
+%% element's or a plain struct member's -- the struct has no class record, so its copy was C's copy of the bytes
+cpp_plain_uncopyable(T) :- cpp_plain_aggregate(T), ccl_members_of(T, Ms), member(member(MT, _, _), Ms), cpp_plain_part_uncopyable(MT), !.
+cpp_plain_part_uncopyable(T0) :- catch(ccl_resolve_type(T0, T), _, fail), ( T = rref(_, _) -> true ; T = arr(_, E) -> cpp_plain_part_uncopyable(E) ; cpp_plain_uncopyable(T) ).
 cpp_assign_member(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [_], _, _), Ms), !.
 cpp_assign_member(C) :- '$cpp_mt'(C, _, _, method(_, _, _, operator('='), [_], _, _)).   % an assignment TEMPLATE counts, as a constructor template does (cpp_ctor_arity_fits): `std::ignore' is a class whose only `operator=' is `template <class _Tp> const __ignore_type &operator=(const _Tp &) const', and read as not assignable it rejected tuple's CONVERTING assignment -- the copy assignment then took a `tuple<int, int>' for a `tuple<int &, __ignore_type &>' and read an int as an address
 %% THE TRAIT OF A CONVERSION ([conv]: `To t = declval<From>();', a copy-initialization; 0.200): a reference binds as a construction

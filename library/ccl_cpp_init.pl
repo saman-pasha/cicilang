@@ -631,7 +631,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, Data0, Inits, Defaults),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
@@ -921,11 +921,14 @@ cpp_ref_member_temps(_, _, _).
 %% ... AND A DEFAULT MEMBER INITIALIZER THAT A CONSTRUCTOR TAKES (1.6.133; [class.base.init]/11, CWG 1696): `const int &c = 5;' and
 %% `int &&rr = 6;' beside `A() : x(1) {}', which names no initializer for the member, is the same clang++ error at the
 %% constructor's line -- it built, the member dangling once the constructor returned. An aggregate's object extends the
-%% temporary's life, and is not asked; an implicit constructor is made with its class, whether the program uses it or not,
-%% and is not asked either
-cpp_ref_default_temps(L, Data, Inits, Defaults) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), is_list(Defaults), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
-    \+ memberchk(init(N, _), Inits), memberchk(N-E, Defaults), cpp_ref_temp_arg(E), !, cpp_refuse(L, ref_member_temp(N)).
-cpp_ref_default_temps(_, _, _, _).
+%% temporary's life, and is not asked; an implicit constructor is made with its class, whether the program uses it or not:
+%% its fault is noted, '$cpp_default_temp'(Class, Member, Line), and an object that the implicit constructor makes is refused
+%% at the class's line, as clang++ has it (1.6.134; cpp_default_ctor_fault/3's clause, cpp_implicit_default_temp/3)
+cpp_ref_default_temps(L, C, Data, Inits, Defaults) :- nb_getval('$cpp_in_lib', no), is_list(Defaults), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
+    \+ memberchk(init(N, _), Inits), memberchk(N-E, Defaults), cpp_ref_temp_arg(E), !,
+    (   nb_current('$cpp_implicit_ctor', yes) -> ( atom(C), \+ catch('$cpp_default_temp'(C, _, _), _, fail) -> assertz('$cpp_default_temp'(C, N, L)) ; true )   % AN IMPLICIT ONE IS NOTED, and refused where an object takes it (1.6.134, cpp_implicit_default_temp/3)
+    ;   cpp_refuse(L, ref_member_temp(N)) ).
+cpp_ref_default_temps(_, _, _, _, _).
 cpp_ref_temp_arg('$braced'(X)) :- !, cpp_ref_temp_arg(X).
 cpp_ref_temp_arg(X) :- compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, ldbl, chr]), !.
 cpp_ref_temp_arg(X) :- atom(X), memberchk(X, [true, false, nullptr]), !.

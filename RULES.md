@@ -5279,6 +5279,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   refuses it where the initializer is no lvalue, so a call that gives a reference binds. `const auto &` and `auto &&`
   bind a value, as before. `test/cpp/run/autorefconst.cpp`; refused, `test/cpp/refbind_binding.cpp`. Four copies of the
   rule broken on purpose are each caught. (1.6.133)
+- A STRUCTURED BINDING'S CONST HEAD MAKES ITS NAMES CONST, AND A BINDING'S NAME HAS NO REFERENCE IN ITS TYPE'S WORDS
+  (1.6.134; [dcl.struct.bind]/1, /3 and /5; the reader's `ccl_binding_head//1` -- the declaration's, a range-for's and
+  an init-statement's one production --, `ccl_binding_ref/3`, `ccl_bind_consts/2`, `ccl_const_top/2`, the value `c(Ref)`
+  of `bindings/4`; the desugaring's clause of the binding, `cpp_mark_bindings/1`, the mark `'$bn'(N)` in the name's
+  frame, the reader's statement `'$bind_names'(Ns)`, `cpp_const_words/3`): the const of `const auto [u, v] = cp;`,
+  `const auto &[x, y] = np;`, `for (const auto &[k, v] : ps)` and `if (const auto [u, v] = np; u)` was read and dropped,
+  and a write to such a name built -- clang++'s `cannot assign to variable 'v' with const-qualified type 'const int'`.
+  The names that the reader types are const at their top, a pointer's `int *const`; where the desugaring binds, the
+  hidden object's type is const, and so each name. A binding by reference is a reference here, and clang++ names its
+  type with none: `auto &[x, y] = cp; y = 2;` is `... 'const int'`, where the words were `'const int &'`. A RECORD WITH
+  A REFERENCE MEMBER OR AN ARRAY MEMBER IS BOUND BY THE DESUGARING (`ccl_has_ref_member/1`, `cpp_binding_vt/3`): a name
+  bound to a reference member is the reference's referent whatever the head, and one bound to an array member is the
+  array -- the reader's declaration by inference copied the first and decayed the second, so `auto [q, v] = rr; q = 42;`
+  over `struct R { int &r; int v; }` wrote a copy, and `sizeof` of an array's name was a pointer's.
+  `test/cpp/run/constbindkept.cpp`, `constbindmembers.cpp` and `bindarrays.cpp`, clang++'s lines; refused,
+  `test/cpp/constbind_*.cpp` and `bind_constobj.cpp`. Thirteen copies of the rules broken on purpose are each caught.
+  (1.6.134)
 - C++26's `if (auto [a, b] = e)` (`ccl_bind_cond`): a temporary `bindif…` holds `e`, `bindings(L, yes, Ns, id(Tmp))`
   binds into it, and the test is the temporary's. In an init-statement, the bindings clause of `ccl_for_init` comes
   FIRST, else `auto [c2]` read as an array. (0.93)
@@ -6039,6 +6056,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   namespace scope or a block's `static` one, needs no capture. Refused, `test/cpp/anonunion_capture.cpp`,
   `anonunion_capturelist.cpp` and `anonunion_captureline.cpp`, the C++ gate's pairs. Six copies of the rule broken on
   purpose are each caught. (1.6.132)
+- ... AND A BIT-FIELD OF AN ANONYMOUS UNION IS THE MEMBER OF THE UNION'S OBJECT (1.6.134; [class.union.anon]/1,
+  [dcl.init.ref]/5.1.1; the reader's `ccl_anon_union/5` and its item `'$anon_bits'(Object, Names)`; `cpp_anon_bit/2`,
+  `cpp_anon_bit_in/3`, a clause of `cpp_expr/3` of a name, a clause of `cpp_item/2` and of `cpp_stmt_/3`): no reference
+  names a bit-field's place, so a union with a bit-field stayed a declaration of its type, and a use of its member's
+  name was `use of undeclared identifier`. The members that are no bit-fields are references as before; each use of a
+  bit-field's name is written `<object>.name` -- a block's by the mark `'$ab'(N)` in its frame, which an inner
+  declaration of the name hides, a namespace's by its fact, which a local of the name hides. `static union { int a : 3;
+  unsigned b : 5; int w; };`, a namespace's and a block's. IN A LAMBDA'S BODY (`cpp_lambda_anon_bits/3`, a clause of
+  `cpp_expr/3` of a lambda; the reader declares a bit-field's name in the read's table as it declares the other
+  members', `ccl_lambda_capture_fault/3`): the closure's call operator has none of its maker's frames, so a bit-field of
+  a block's STATIC union is written as the member of the union's object before the body is walked, and the object, a
+  static local, is reached with no capture; a parameter or a local of the lambda with the bit-field's name is the
+  lambda's own. A bit-field of a block's AUTOMATIC union is refused as its other members are, `unnamed variable cannot
+  be implicitly captured in a lambda expression` and `'lo' in capture list does not name a variable`.
+  `test/cpp/run/anonbits.cpp` and `anonbitslambda.cpp`, clang++'s lines; refused, `test/cpp/anonbits_capture.cpp` and
+  `anonbits_capturelist.cpp`. Nine copies of the rule broken on purpose are each caught. (1.6.134)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -9580,6 +9613,26 @@ is in `test/cpp/run/`.
   clang++'s lines; refused, `test/cpp/refbind_class*.cpp`, `refbind_derived.cpp`, `refbind_rrefclass.cpp`,
   `refbind_rrefderived.cpp` and `refbind_retclass.cpp`. Eleven copies of the rules broken on purpose are each caught.
   (1.6.133)
+- ... AND A CALL'S BY THE FUNCTION THAT THE CALL CHOSE, A VALUE OF ANOTHER CLASS AMONG THEM (1.6.134;
+  [dcl.init.ref]/5.1, [expr.call]/14; `cpp_ref_call_value_check/2` and `cpp_ref_call_value/3` in `cpp_decl_pieces/6`'s
+  plain road and in `cpp_stmt_/3`'s return, over the DESUGARED initializer; `cpp_ref_class_unrelated/3`, the fifth
+  clause of `cpp_ref_init_words/3`; `cpp_conv_to_lref/1`): the desugared call names its one function -- an overload's, a
+  member function's, an operator's --, whose declared result says the value's category, so `S &r = pick(1.5);` over `S
+  &pick(int)` and `S pick(double)`, `S &r = s.make();`, `S &r = a + b;` and `S &f(S &s) { return s.make(); }` are
+  clang++'s `non-const lvalue reference to type 'S' cannot bind to a temporary of type 'S'`; each built, the reference
+  bound to the temporary, since 1.6.133's rule of the form judges a name of one function alone. A PRVALUE OF ANOTHER
+  CLASS IS A TEMPORARY TOO, by its form and by its call: `S &r = T();` and `S &r = f.t();` are `... cannot bind to a
+  temporary of type 'T'`, a derived class's and one that converts to an S's VALUE among them. AN LVALUE OF ANOTHER CLASS
+  that neither is an S nor derives from one, `S &r = t;`, `S &r = *p;`, is `non-const lvalue reference to type 'S'
+  cannot bind to a value of unrelated type 'T'`; it built, the reference bound to a temporary of the conversion or to
+  the object's bytes. A CLASS WITH A CONVERSION FUNCTION TO AN LVALUE REFERENCE BINDS WHAT IT GIVES, written so or
+  through the class's own alias of a reference type, an lvalue and a prvalue of it. The lvalue rule asks a name's, a
+  member's, an element's and `*p`'s form alone: a call is the call rule's. `test/cpp/run/refclasskept.cpp` -- a call's
+  value of a class whose conversion gives an lvalue among them -- and `refclasslib.cpp` -- the library's
+  `reference_wrapper`, a class template's conversion, a derived instance, `*unique_ptr` and an optional's value --,
+  clang++'s lines; refused, `test/cpp/refcall_*.cpp`, an overloaded name's derived and other class among them,
+  `refclass_unrelated*.cpp` and `refbind_classother.cpp`. Twelve copies of the rules broken on purpose are each caught.
+  (1.6.134)
 - AN `auto &` OVER A CONST PLACE IS A REFERENCE TO CONST (1.6.133; [dcl.type.auto.deduct]/4, [expr.ref]/6.2,
   [expr.prim.lambda.closure]/5; the reader's note `'$ccl_auto_ref'/2`, `ccl_auto_ref_note/2` in `ccl_auto_decl/5` and
   `ccl_bind_refs/2`; a clause of `cpp_decl_pieces/6` over `cpp_const_place/1`; `cpp_auto_ref_const/3` and
@@ -17406,6 +17459,36 @@ in the first topic (The ccllib gate).
   constructor, which is made with its class whether the program uses it or not, is not asked either. Refused,
   `test/cpp/refbind_dmitemp.cpp` and `refbind_dmitempconst.cpp`; `test/cpp/run/refmembers.cpp`, what the rule keeps.
   Three copies of the rule broken on purpose are each caught. (1.6.133)
+- ... AND WHERE AN IMPLICIT DEFAULT CONSTRUCTOR TAKES IT, AT THE OBJECT THAT THE CONSTRUCTOR MAKES (1.6.134;
+  [class.base.init]/11, CWG 1696; the note `'$cpp_default_temp'/3` in `cpp_ref_default_temps/5`, a clause of
+  `cpp_default_ctor_fault/3`, `cpp_implicit_default_temp/3`, the driver's clause of `ref_member_temp_at/2`): an implicit
+  constructor is made with its class, whether the program uses it or not, so its fault is noted and no error is said
+  there; `Ag h;`, `Ag()`, `new Ag`, `new Ag()`, an array's elements, a static object and a member of a class with no
+  constructor of its own that gives the member no default, over `struct Ag { int x; const int &c = 5; }`, are clang++'s
+  `reference member 'c' binds to a temporary object ...` at the CLASS's line, its implicit constructor's. Each built,
+  the member dangling. `Ag h{};` and `Ag h{3};` initialize the aggregate member by member. Refused,
+  `test/cpp/dmitemp_*.cpp`, nine; `test/cpp/run/refmembers.cpp` and `constbindmembers.cpp`, what the rule keeps. Six
+  copies of the rule broken on purpose are each caught. (1.6.134)
+- A PLAIN STRUCT'S REFERENCE MEMBER HAS ITS OWN CONST, WHATEVER ITS OBJECT'S (1.6.134; [dcl.ref]/1, [expr.ref]/6.1;
+  `cpp_ref_member_of/3` in `cpp_member_own_const/3`, `cpp_ref_member_write/1` in `cpp_const_assign/2`): `const R cr{z,
+  1}; cr.r = 5;` over `struct R { int &r; int v; }` was `cannot assign to variable 'cr' with const-qualified type 'const
+  R'`, and `auto &a = cr.r;` and `auto &pa = p->r;` over a pointer to const were the rule of a const lvalue's refusal;
+  clang++ builds each -- a class's reference member had the rule since 1.6.83, a struct with no class record had not. A
+  write through a reference member that is no reference to const, or to a part of what it refers to, is no write of the
+  object that holds the reference. A WRITE THROUGH A MEMBER THAT IS A REFERENCE TO CONST IS THE MEMBER'S OWN FAULT (a
+  clause of `cpp_const_words/3`): `r.c = 5;`, `p->c = 5;`, `a[1].c += 5;` and `q.c++` over `struct R2 { const int &c;
+  int v; }` are clang++'s `cannot assign to non-static data member 'c' with const-qualified type 'const int &'`; the
+  words were `read-only variable is not assignable`. `test/cpp/run/refmemberconst.cpp`, clang++'s line; refused,
+  `test/cpp/refmember_constwrite.cpp` and `refmember_constwritearrow.cpp`. Seven copies of the rule broken on purpose
+  are each caught. (1.6.134)
+- A MEMBER OF RVALUE REFERENCE TYPE DELETES THE COPY ([class.copy.ctor]/10.4; 1.6.134; `cpp_part_copyable/2`'s clause,
+  and for a struct with no class record `cpp_plain_uncopyable/1`, `cpp_plain_part_uncopyable/1` and
+  `cpp_plain_uncopy_check/2` in `cpp_plain_copy_check/2` and in `cpp_copies_/3`'s clause of a parameter): `A3 o(m);`
+  over a class with `int &&rr;`, `A3 o = m;` and `H g(h);` over a plain struct with such a member, its own, an element's
+  or a plain struct member's, and `take(m)` for a parameter by value are clang++'s `call to implicitly-deleted copy
+  constructor of 'A3'`; they built, two objects holding one reference. A move binds the reference, and a prvalue is the
+  object. `test/cpp/run/rrefmoves.cpp`, over the library's `forward_as_tuple` too; refused, `test/cpp/rrefcopy_*.cpp`.
+  Six copies of the rule broken on purpose are each caught. (1.6.134)
 - C++: A REFERENCE MEMBER'S EMPTY MEM-INITIALIZER IS CLANG++'S WORDS (1.6.98; [dcl.init.ref]/1, [dcl.init.list]/3.10;
   reader 251, lowering 262; `ccl_einit_note/4`, `cpp_ref_empty_kind/3`, `cpp_ref_empty_words/5`): `c()` is `reference to
   type 'const int' requires an initializer`; `c{}` makes a temporary, `reference member 'c' binds to a temporary object
@@ -21815,25 +21898,32 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.131 AND 1.6.132 LEAVE (the Classes topic;
-  [class.union.anon]/1): one with a bit-field is read as its type's declaration still, and a use of its member's name is
-  `use of undeclared identifier`; a lambda's refusal of a member of a block's one (1.6.132) is at the first line of the
-  statement that names it, where clang++'s is at the name's line -- they differ where a statement is written over
-  several lines.
+- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.132 LEAVES (the Classes topic; [class.union.anon]/1): a
+  lambda's refusal of a member of a block's one (1.6.132) is at the first line of the statement that names it, where
+  clang++'s is at the name's line -- they differ where a statement is written over several lines. A bit-field's
+  (1.6.134) is refused in the same way.
 - C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
   static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
   pointer to a function (`no viable conversion from '(lambda at ...)' to 'int (*)()'`), where clang++ converts it -- its
   body names the static's global --, and the closure's size is a pointer's a static, where clang++'s is empty.
-- C++: A REFERENCE'S BINDING, WHAT 1.6.133 LEAVES (the overloads' topic; [dcl.init.ref]/5): a class's value that a call
-  of an overloaded name, a member function, an operator or a conversion function gives is not judged -- `S &r =
-  pick(1.5);` over `S &pick(int)` and `S pick(double)` builds, the reference bound to the temporary. A structured
-  binding's name is a reference in the words of a write through it, `cannot assign to variable 'y' with const-qualified
-  type 'const int &'`, where clang++ names `'const int'`. An IMPLICIT default constructor that takes a default member
-  initializer which binds a reference member to a temporary is not refused -- `struct V { const int &c = 5; virtual void
-  f(); }; V v;` builds, where clang++ says `reference member 'c' binds to a temporary object ...` at the class's line. A
-  class with an rvalue reference member is copied: `A3 o(m);` builds, where clang++ says `call to implicitly-deleted
-  copy constructor of 'A3'`. A range-for over an array that a member or a call gives by reference is the check's
-  `not_checked 'range_for'` still; a name's is taken (1.6.133).
+- C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): a call's class value is
+  judged by its chosen function at a declaration and at a return alone -- a member's initializer, a default argument and
+  an aggregate's item ask the form's rule, a name of one function. `S &&r = t;` over an lvalue of another class that
+  converts to no S builds, where clang++ says `no viable conversion from 'T' to 'S'`. A structured binding over the
+  tuple protocol names its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int,
+  int>>::type' (aka 'const int')`. A class that declares a constructor and gives a member of class type no initializer
+  is not asked that member's implicit default constructor's fault of a default's temporary. A namespace's anonymous
+  union's bit-field is found by its bare name in every scope of the unit that no local of the name hides. A range-for
+  over an array that a member or a call gives by reference is the check's `not_checked 'range_for'` still; a name's is
+  taken (1.6.133).
+- C++: OVERLOADS THAT A UNIT DECLARES AND DOES NOT DEFINE (the overloads' topic; [over.match], [basic.link]/9; found at
+  1.6.134): the program's functions are emitted under their own names, and a name with two definitions in the unit under
+  its parameters' keys (`cpp_fn_name/4`); a name whose overloads the unit declares alone keeps its own name for each,
+  and the symbol table holds its first declaration, so `int pick(int); double pick(double);` and `pick(1.5)` call `pick`
+  with `int pick(int)`'s type -- clang++ calls `_Z4pickd` -- and `T t = pick(1.5);` over `S &pick(int)` and `T
+  pick(double)` is refused `no viable conversion from 'S' to 'T'`. A unit that defines the overloads later is right. The
+  mend needs a function's name by its parameters wherever another unit may define it, as clang++'s Itanium name is: an
+  owner's decision about the names of the program's own functions.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
