@@ -1,1 +1,1 @@
-ownership(untied,gc)
+ownership(borrow_stored,gbuf)

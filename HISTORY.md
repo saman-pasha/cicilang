@@ -442,6 +442,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.123 | clang's default warnings that the compiler did not say: a switch's, a string literal's and distinct pointers' comparison, an extern initializer, a declaration that declares nothing, a null indirection, C's absolute value functions, sizeof over sizeof, a logical not on a comparison's left, a dangling else, a specifier twice, a typedef of no name, a macro defined again, builtin macros, a directive's extra tokens; a struct's member that declares nothing builds | the chain GREEN; fifteen driver checks against clang 23, 124 broken copies (reader 264, lowering 285) |
 | 1.6.124 | clang's default warnings that the compiler did not say, II: the words of the file's text -- a multi-character constant, an unknown escape, an implicitly unsigned literal, a nested comment, a trigraph, a backslash before a space --, C's result thrown away of warn_unused_result and [[nodiscard]], C's deprecated names, sizeof of a pointer in a memory function, a command line's macro defined again, #line's and #include_next's extra tokens, a typedef of a tag alone | the chain GREEN; seventeen driver checks against clang 23, 152 broken copies (reader 265, lowering 286) |
 | 1.6.125 | clang's default warnings that the compiler did not say, III: C's deprecated on a typedef, a tag, an enumerator and a member, a deprecated name in a constant initializer and an unevaluated operand, a name's attributes over every declaration of it, a word at its name's own line, C23's spellings of GCC's attributes, the attributes and specifiers that clang ignores, strncat's size | the chain GREEN; sixteen driver checks against clang 23, 180 broken copies (reader 266, lowering 287) |
+| 1.6.126 | the Not done list, I: C forms that clang builds and the compiler refused -- a function that frees through its parameter (GCC's cleanup's), a freed pointer's address given a value, a copy that holds another's very value, an own pointer of static storage as an own array of one element, a volatile local across a longjmp, a goto into a for that declares its variables, a computed goto beside a defer, calls with no prototype and the declarations before a call, an #include in a begun item; clang 23's predefined macros, `-P`, `-dM`, a CPU's name | committed before its chain ended: the toolchain, flow, reader and compile gates GREEN, the others running; six driver checks against clang 23, seven run fixtures and twenty-eight refusals; no broken copies yet (reader 267, lowering 288) |
 
 ## M5 — the C++ mode
 
@@ -34060,3 +34061,100 @@ GREEN, 560 ok and 0 failed (43 s); the driver gate GREEN, 596 ok and 0 failed (8
 0 failed (5 s); the proof gate GREEN, 0 ok and 0 failed (0 s); the cross gate GREEN, 344 ok and 0 failed (335 s); the
 libcxx gate GREEN, 24 ok and 0 failed (207 s); the cpp gate GREEN, 2141 ok and 0 failed (1581 s); the ccllib gate GREEN,
 625 ok and 0 failed (1398 s). No CI job ran (the owner's rule of 0.271).
+
+## 1.6.126 — the Not done list, I: the C forms that clang builds and the compiler refused, an own pointer of static storage, calls with no prototype, clang 23's predefined macros, `-P`, `-dM` and a CPU's name
+
+**1.6.126: at the user's word "Do all the not done list, don't give up, try to run less gates and chains, don't waste
+the time", the first large step over the record of Not done: thirteen C forms were probed against clang 23 (`.ci-bin`),
+eleven differed, and eleven rules were made for nine of them and for the flags. The work is done in the repository's
+tree now, with no copy of it a step: the chain runs over a snapshot of the tree while the next step begins. cocolog's
+master has no commit after 3.82.1 (b323c42), and its pin stays.**
+
+1. A FUNCTION THAT FREES WHAT ITS PARAMETER POINTS TO RELEASES THE CALLER'S POINTER (the safe part). `void free_str(char
+   **p) { free(*p); }`, the function that GCC's `cleanup` names, was `a borrow consumed: 'p'`, and the same call written
+   by hand too. Such a function is a releaser of that parameter (`ck_releasers/1`): in its body `*p` is an owner that
+   every path consumes or leaves null, and at a call `&v` consumes v as `free(v)` does. What the releaser leaves in `*p`
+   at its every exit -- null, new memory, freed -- is the caller's pointer's state after the call (`nulls`, `refills`,
+   `frees`). A first form kept the caller's pointer freed always; `if (*p) { free(*p); *p = NULL; }`, the idiom that
+   nulls, showed that the exits' states must be read. THE LANGUAGE'S OWN QUALIFIERS made `&o` of an `own char *o` for a
+   `char **` parameter a warning of discarded qualifiers in nested pointer types; the lowering takes `own` and a tie out
+   of each level before it compares them (`ir_canon_c_quals/2`; the canonical pointer of one argument, `ptr(X)`, was the
+   form that the first text missed).
+2. A FREED POINTER WHOSE ADDRESS A FUNCTION TAKES AND ONLY STORES THROUGH IS GIVEN A VALUE BY IT (`ck_freed_addrs/5`).
+   The first text anchored a freed pointer at any call that took its address, and `test/c/safe/freed_getline.c` was
+   built: getline reads `*lineptr`. The rule asks the callee's body, and a callee with no body in the units leaves the
+   pointer freed.
+3. A LOCAL THAT HOLDS ANOTHER'S VALUE AS IT IS (`ck_note_whole/1`, `ck_exact_copy/3`). A borrow says whose memory a
+   pointer reaches, not where in it. Four rules needed the difference: the null test of a copy, realloc's old block
+   refined by a copy of the result's local, a free of a borrow of new memory, and new memory that goes out of its block
+   to several copies. Two faults were found on the way, both built before this step and stopped in free at run time:
+   `char *q = p + 1; free(q);`, and `p = q + 1;` in the block of the memory's pointer with `free(p)` after it. A first
+   text kept a list of copies that the walk filled; it was flow-insensitive and unsound, and a scan of the function's
+   writes before its walk replaced it.
+4. AN OWN POINTER OF STATIC STORAGE IS AN OWN ARRAY OF ONE ELEMENT (`ck_static_slot/1`, the lowering's `ir_own_elem/1`
+   clause). A global's own pointer, a global record's own field and a static local's own pointer are followed as the own
+   arrays of static storage are since 0.307: the value is a borrow, a store frees what the slot held, `free(g)`,
+   `move(g)` and an own parameter null the slot, and a borrow leaves by its result's tie. The record of 0.290 and 0.307
+   named the store that frees its old value a rule of the language, the owner's; it is made here as the own array's
+   rule, which the owner decided at 0.307, and the owner may turn it back. A first design, the value as a borrow of
+   `static(G)` with no slot, left a use after a free unseen and broke `loaded_own_alias.c`; the slot design replaced it.
+   Three kinds word the refusals: `slot_not_moved`, `slot_untied`, `slot_left_freed`.
+5. A VOLATILE LOCAL ACROSS A LONGJMP (`ck_sj_after/3`, `ck_setjmp_test/2`). The cleanup idiom of a jump's handler, `char
+   *volatile buf` given memory after the setjmp and freed in the handler, was refused. Each jump notes the state of the
+   setjmp's volatile keys, the body is walked again with them until they settle, and a test of the setjmp's value splits
+   the two returns' roads. The three refusals `lj_volatile.c`, `lj_volatile_held.c` and `lj_volatile_typedef.c` are
+   valid programs and moved into the run fixture `ljvolatile.c`; three refusals of the handler's own faults take their
+   place.
+6. A GOTO INTO A FOR THAT DECLARES ITS VARIABLES (`ck_for_scalars/1`) is walked where the variables are arithmetic; it
+   was `not_checked`.
+7. A COMPUTED GOTO BESIDE A DEFER (`ir_jump_sig/1`, `ir_sig_agree/2`): only a jump out of a scope with pending defers or
+   into one is refused; every computed goto beside a defer was.
+8. A CALL OF A FUNCTION WITH NO PROTOTYPE IS BUILT WITH CLANG'S WARNINGS, AND A CALL READS THE DECLARATIONS BEFORE IT
+   (`ir_arg_count/4`, `'$ir_seen_fns'`). A K&R definition's other count was refused, where clang warns and builds;
+   arguments for `int f();` said nothing; and the table's one type a name held a call to a prototype that stood after
+   it. Six forms have clang's words, the notes among them; the lines have no column, as every word of the compiler.
+9. AN `#include` IN AN ITEM THAT HAS BEGUN (`pp_top_inner/0`, `pp_depth_tag/3`): `static const int`, then `#include
+   "names.inc"`, then `;` was a syntax error; and a tag's body at an item's own level ends no item, so that a header's
+   declarator after `struct s { ... }` is read. In C and in C++.
+10. CLANG 23'S PREDEFINED MACROS, NAME BY NAME, `-E -dM` AND `-P`. The list of `-E -dM` was the instrument: nine names
+    differed on x86-64 and aarch64 Linux and are clang's now, and `__VERSION__` and `__clang_version__`, which were no
+    macros, are the compiler's version strings. One comparison ran against the box's older clang, with `.ci-bin` not on
+    the PATH, and said that clang defines no `__WCHAR_MIN__`; clang 23 defines it. `-P` and `-dM` were `unknown
+    argument`.
+11. A CPU'S NAME THAT CLANG DOES NOT KNOW (`library/ccl_cpus.pl`, `module/gen-cpus.sh`): `-march=nosuch` stopped the run
+    in LLVM, and `-mcpu=nosuch` on aarch64 built for the generic CPU. The names are clang 23's own lists, read from its
+    refusals; `-mtune=`'s name is checked too.
+
+WHAT THE PROBES FOUND DONE ALREADY. `char *q = 5; return q == 0;` says clang's words of the conversion first, not the
+safe part's (since 1.6.85), and `-isystem` is taken since 1.6.103; the record's sentences of both are gone. Two of the
+thirteen forms built as clang's before the step.
+
+WHAT IS LEFT, IN NOT DONE. An own field of an element of a global array of records is not followed, and a store over it
+frees nothing (valgrind). A goto into a for that declares a pointer is `not_checked`. A freed pointer's address handed
+to a function of another unit keeps it freed. A setjmp's value used otherwise than in a test joins the two returns'
+states. A record that holds a borrow, C17's digit separator and the line of a list's excess item wait for the next
+steps. Not done holds 106 bullets, where it held 108.
+
+THE FIXTURES. Seven run fixtures: `releasers.c`, `wholecopies.c`, `staticowners.c`, `igotodefers.c`, `ljvolatile.c`,
+`protoorder.c`, `gotofor.c`; the builds of the first five are clean under valgrind (`--leak-check=full`), and four are
+built as C++ too by the C++ gate (`releasers`, `wholecopies`, `staticowners`, `ljvolatile`). Twenty-eight refusals in
+`test/c/safe`: nine `release_*.c`, `interior_free.c`, `interior_handout.c`, `interior_maybe.c`, `freed_addr_read.c`,
+`copies_one_freed.c`, `copy_sum_test.c`, nine `static_owner_*.c`, `static_local_owner_free.c`, `lj_handler_leak.c`,
+`lj_handler_twice.c`, `lj_unsplit_overwrite.c`. `loaded_own_alias.expect` is `borrow_stored` now. Six checks in the
+driver gate, each against clang 23: the #include in a begun item in C and in C++, the words of the calls with no
+prototype, the computed gotos that stay refused, `-E -dM`, and the CPU names. A net over the 311 C run fixtures compared
+the words of `-fsyntax-only` with clang 23's: 249 are the same, and the 62 that differ are the files of the language's
+own forms, which clang does not read.
+
+THE VERSIONS. The module 1.6.126. The reader 267: the run's depth and what an #include in an item puts in place are
+parts of a kept read. The lowering 288. cocolog 3.82.1 (b323c42).
+
+THE GATES. The step is committed before its chain ended, on the owner's word to run fewer gates and chains. The chain
+runs over a snapshot of the committed tree, one gate at a time with a fresh HOME and nothing beside it but small probes.
+At the commit: the toolchain gate GREEN, 17 ok and 0 failed (1 s); the flow gate GREEN, 61 ok and 0 failed (660 s),
+after a first run over the tree that found one predicate whose clauses a new helper split (`pp_predef_macro/3`), which
+was mended; the reader gate GREEN, 174 ok and 0 failed (5 s); the compile gate GREEN, 592 ok and 0 failed (58 s). The
+driver gate, the objects gate, the proof, the cross gate, the libcxx gate, the cpp gate and the ccllib gate run as the
+commit is made, and nothing is claimed of them: the next commit carries their numbers and mends what they find. The six
+new checks of the driver gate each said ok alone. No broken copies were made of the step's rules; they are owed. No CI
+job ran (the owner's rule of 0.271).

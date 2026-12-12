@@ -1162,6 +1162,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing, a `-mcpu=` on x86 was dropped, and `cortex-a72+crypto` was a CPU's name that LLVM did not know, its generic
   CPU taken. The driver hands `--cpu=NAME` and `--features=+a,+b` to the embedded LLVM, whose topic names the default
   and the checks.
+- A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; `library/ccl_cpus.pl`, clang 23's own lists --
+  79 names of x86-64's `-march=`, 105 of its `-mtune=`, 101 of aarch64's `-mcpu=` --, written by `module/gen-cpus.sh`
+  from clang's note of an unknown name and its `--print-supported-cpus`, and loaded at a run's first CPU flag;
+  `dr_cpu_known/3`, `dr_cpu_unknown/3`, `dr_diag/3`'s `unknown_cpu(N, L)`): `-march=nosuch` and `-mtune=nosuch` on
+  x86-64 are `unknown target CPU 'nosuch'` with the note of the valid names in clang's order, and `-mcpu=nosuch` and
+  `-mtune=nosuch` on aarch64 `unsupported argument 'nosuch' to option '-mcpu='` (`'-mtune='`). The embedded LLVM asks no
+  name: the first stopped the run in LLVM (`64-bit code requested on a subtarget that doesn't support it`), and the
+  others built for the generic CPU with no word. `-mtune=NAME` joins the CPU flags for its name's check, and goes to the
+  link as before. The driver gate's check of 1.6.126. (1.6.126)
 - `-f* -pedantic`, `-Wl,`, `-Wa,` and `-Wp,`, clang's driver's `-W` flags of a value (`-Wframe-larger-than=N`,
   `-Wlarger-than=N`, `-Wsystem-headers-in-module=`, `-Wundef-prefix=`, `-W[no-]nonportable-cfstrings`) and an unknown
   `-g` form are accepted and ignored, and `-w` says no warning, as clang's (1.6.102: it was `unknown argument: '-w'`);
@@ -2430,6 +2439,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `darwin` holds the Apple rows (`__APPLE__`, `__MACH__`, `TARGET_OS_*`); `linux` holds `__linux__`, `__gnu_linux__`,
   `__unix__`, `__ELF__`, `__PIE__` and kin, and `gnu_linux` a GNU mode's `linux` and `unix` (0.214). Why: Linux compiled
   as a Mac. (0.93, 0.214)
+- THE PREDEFINED MACROS ARE CLANG 23'S, NAME BY NAME (1.6.126; measured by `-E -dM` of an empty file against clang 23's,
+  on x86-64 and aarch64 Linux, in C and in C++): `__SIG_ATOMIC_MIN__`, `__SIG_ATOMIC_TYPE__` and Linux's `__WCHAR_MIN__`
+  are defined, `__WINT_MIN__` is `0U`, aarch64's `__WCHAR_MIN__` `0U` and its `__GCC_DESTRUCTIVE_SIZE` 256,
+  `__ARM_NEON_SVE_BRIDGE`, `__ARM_PREFETCH_RANGE` and `__FUNCTION_MULTI_VERSIONING_SUPPORT_LEVEL` are defined,
+  `__clang_patchlevel__` is 6 and `__cpp_named_character_escapes` 202606L. THE COMPILER'S VERSION STRINGS
+  (`pp_version_text/2`, the facts' text `'$version'(clang)` and `'$version'(compiler)`): `__clang_version__` is the
+  clang that the compiler stands for and its own version, `"23.1.6 (cicilang 1.6.126)"`, and `__VERSION__` the
+  compiler's, `"cicilang 1.6.126 (Clang 23.1.6 compatible)"` -- clang's own name its distribution's build; both were no
+  macros, and a program that prints one did not build. The two lists are equal but for these two and for
+  `_FORTIFY_SOURCE`, which this compiler defines 0 (the fortify topic). An Apple target's SDK version macros are not
+  measured on the gates' box. (1.6.126)
 
 ### Configuration chosen through the macros
 
@@ -2529,6 +2549,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enum of properties lost its rows, and its table of `CSS_NPROPS` rows was refused as longer than its bound since 0.302
   (the lowering's topic of initializers), `resource_error(stack)` before it. `-E` shows the rows in place, as `clang -E`
   does. `test/c/run/xmacro.c`, as C and as C++; the driver gate. Reader 200. (0.310)
+- ... AND AN ITEM THAT HAS BEGUN IS INNER TOO (1.6.126; C17 6.10.2/3; `pp_top_inner/0`, `pp_depth_el/3`,
+  `pp_depth_tok/6`, `pp_depth_tag/3`, `pp_depth_close/3`): `static const int`, then `#include "names.inc"`, then `;` was
+  `syntax error: could not read this item`, the #include passed on as an item after the declaration's first tokens,
+  where clang reads the names. The run keeps the tokens since the last `;`, `{` or `}` of the top level, and an #include
+  after one of them runs in place; a directive that the run keeps for the reader (a #define's event, a #pragma) is none
+  of them. A TAG'S BODY AT AN ITEM'S OWN LEVEL ends no item at its `}`: the brace of `struct s {`, `union u {` or `enum
+  e {` -- a tag's word among the item's first tokens, the token before the brace no `)`, `=`, `noexcept` or `try`, which
+  end a function's head or begin an initializer -- is a tag's, so `struct s { int a; }`, then `#include "obj.inc"`, then
+  `;` reads the header's declarator, as clang reads it. The driver's word of a typedef that names nothing is not said
+  where an #include stands among the declaration's lines (`dr_typedef_spans_include/2`, `dr_inc_lines/2`): its file's
+  text may hold the name. The driver gate's check of 1.6.126, in C and in C++. (1.6.126)
 - A run is not re-entrant, so `ccl_pp_prescan/1` first sends each literal `#include`, and each C++ header-unit `import`,
   to `ccl_header_macros_ready/2` (the header by `ccl_include_read/2`, then `ccl_header_macros/2`). The table's kind is
   memoized per level in `'$ccl_hm:<Path>@<Level>'` (`ccl_hm_key/2` over `ccl_read_level/1`, `t` appended with trigraphs
@@ -2709,6 +2740,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name is written as its character, and its stringized spelling as written, as clang writes both. The driver gate
   compares `-E` of `test/c/espell.c` and of `test/cpp/espell.cpp` (C++23) with clang's `-E -P`, white space aside.
   (0.228)
+- `-E -dM` SAYS THE MACROS DEFINED AT THE RUN'S END (1.6.126; clang's `-dM` with `-E`; `pp_dump_macros/1`,
+  `pp_dump_line/2`, `pp_dump_params/2`, `pp_dump_body/2`, `pp_dump_ws/3`; the driver's `dump_macros` in
+  `dr_preprocess`): a `#define` a line, sorted by the name, the body as its line wrote it with one space where it had
+  white space and none at its ends -- the names that the run defined, the predefined ones, and those of the tables of
+  the headers that it passed, each asked of the table as a use is. `-P` is taken and changes nothing: the flattened text
+  holds no line marker. Both were `unknown argument`. The driver gate's check of 1.6.126 compares an empty file's list
+  and a file's own macros with clang 23's. (1.6.126)
 
 ### The compiler's own headers
 
@@ -14283,13 +14321,24 @@ in the first topic (The ccllib gate).
   has ended is no target for a frame that held an owner there (`longjmp_into_ended`). The path was a plain call's: a
   `longjmp` ended it and asked nothing, and a call that jumped went on -- `char *p = malloc(4); if (setjmp(e) == 0) {
   free(p); longjmp(e, 1); } free(p);` freed p twice, and memory live where a jump left its frame was never refused.
-  `test/c/run/longjmps.c`; refused, `test/c/safe/lj_freed_between.c`, `lj_changed_borrow.c`, `lj_volatile.c`,
-  `lj_leak_block.c`, `lj_leak_callee.c`, `lj_leak_since.c`, `lj_leak_deep.c`, `lj_into_ended.c`, `lj_incomplete.c`;
-  `test/cpp/lj_dtor.cpp`, `lj_dtor_block.cpp`, `lj_dtor_out.cpp`. A VOLATILE LOCAL KEEPS ITS VALUE ACROSS THE JUMP
-  (1.6.20; C17 7.13.2.1/3 names the objects that are not volatile; `ck_volatile_local/1`): it is no key changed since
-  the setjmp, and what it holds at the jump is held to the leak's rule, as the walk of the second return starts from the
-  state that the setjmp saw -- `char *volatile p` given new memory again before the jump is `plain pointer not consumed`
-  there (`test/c/safe/lj_volatile.c`, `lj_volatile_held.c`). (1.6.17, 1.6.19, 1.6.20)
+  `test/c/run/longjmps.c`; refused, `test/c/safe/lj_freed_between.c`, `lj_changed_borrow.c`, `lj_leak_block.c`,
+  `lj_leak_callee.c`, `lj_leak_since.c`, `lj_leak_deep.c`, `lj_into_ended.c`, `lj_incomplete.c`; `test/cpp/lj_dtor.cpp`,
+  `lj_dtor_block.cpp`, `lj_dtor_out.cpp`. A VOLATILE LOCAL KEEPS ITS VALUE ACROSS THE JUMP (1.6.20; C17 7.13.2.1/3 names
+  the objects that are not volatile; `ck_volatile_local/1`): it is no key changed since the setjmp. WHAT IT HOLDS AT THE
+  JUMP IS WHAT THE SECOND RETURN FINDS IN IT (1.6.126; `ck_sj_note_vol/2`, `ck_sj_seeds/2`, `ck_sj_after/3`,
+  `ck_setjmp_test/2`, the first clause of `ck_refine/4`): `char *volatile buf = NULL; if (setjmp(env) != 0) { free(buf);
+  return 1; } buf = malloc(10); work(1); free(buf);`, the cleanup idiom of a jump's handler, was `plain pointer not
+  consumed: 'buf'` at the jump -- the second return was walked from the state that the setjmp saw, where buf held
+  nothing. Each jump notes the state of the setjmp's volatile keys (`'$ck_sj_vol'`, Site-Key-State; of several jumps
+  their join), and the body is walked again with them (`'$ck_sj_seed'`, in `ck_walk_iter/5`) until they settle, as a
+  back edge's state does. Where the setjmp's value is tested -- `if (setjmp(e))`, `!= 0`, `== 0`, `!` -- the road of the
+  second return holds the jumps' states and the first return's the setjmp's own; another use of the value joins the two
+  on every road. A handler that does not free what the jump left is the leak, at the handler's end
+  (`test/c/safe/lj_handler_leak.c`); one that frees what was freed before the jump is a use after free
+  (`lj_handler_twice.c`); a pointer that is not volatile and was given memory since the setjmp is refused as before
+  (`lj_unsplit_overwrite.c`). A typedef's own `volatile` is the local's (`ck_volatile_local/1`).
+  `test/c/run/ljvolatile.c`, as C++ too, holds the three programs that were refusals until 1.6.126 (`lj_volatile.c`,
+  `lj_volatile_held.c`, `lj_volatile_typedef.c`). (1.6.17, 1.6.19, 1.6.20, 1.6.126)
 - A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17; C17 7.13.2.1/3: its value after the jump is not known; `ck_sj_write/1`,
   `ck_sj_walk/3`, `ck_sj_loop/1`, `ck_sj_dead_block/3`, `ck_written_since/2`): a local's path that an assignment or a
   step gives a value while a setjmp is noted is noted with the number of the last setjmp (`'$ck_sj_writes'`), once the
@@ -14371,6 +14420,13 @@ in the first topic (The ccllib gate).
   in: ... }` was `not_checked`; each branch is walked from the dead state, its condition never evaluated, and the label
   takes the goto's edge -- in C++ the jump past an initialization in it is refused by the scopes, as clang++ refuses it.
   `test/c/run/gnuforms.c`, `test/cpp/jumpinit_deadif.cpp`. (1.6.80)
+- ... AND A FOR THAT DECLARES ITS VARIABLES (1.6.126; `ck_stmt/3`'s dead `for` with a declaration, `ck_for_scalars/1`):
+  `goto in; for (int i = 0; i < c; i++) { in: ... }` was `not_checked`, where clang builds it -- the jump passes the
+  declaration, whose object holds no value yet (C17 6.8.6.1 constrains a jump into the scope of a variably modified type
+  alone). The variables are declared with no initializer, in a scope and a frame of the for's own, and the loop is
+  walked as one with no declaration is. A variable that is a pointer or holds one, whose garbage the check would follow,
+  stays `not_checked`. `test/c/run/gotofor.c`, C alone: C++ refuses a jump past an initialization, as clang++ does.
+  (1.6.126)
 - ... AND A LOOP WHOSE BODY HOLDS A LABEL (1.6.97; `ck_stmt/3`'s dead `while`, `do` and `for`, `ck_loop_label/1`): `goto
   in; while (c) { in: n++; c--; }` was `not_checked`, the body that only the goto reaches never walked, where clang
   builds it; the body is walked from the goto's edge, as a block's is, and the loop from where that pass ends -- a for's
@@ -14968,6 +15024,49 @@ in the first topic (The ccllib gate).
   `dropped_void_cast.c`, `dropped_comma.c`, `dropped_cond.c`, `dropped_for_step.c`, `dropped_for_init.c` and
   `dropped_clone.c`, each built as C++ too, and `test/cpp/dropped_new.cpp`, `dropped_new_array.cpp` and
   `dropped_new_nothrow.cpp`. Lowering 172. (0.309)
+- **A FUNCTION THAT FREES WHAT ITS PARAMETER POINTS TO RELEASES THE CALLER'S POINTER** (1.6.126; GCC's manual, Common
+  Variable Attributes: a cleanup's function is given a pointer to the variable; `ck_releasers/1` before the units' walk,
+  `'$ck_releasers'` F-I-P, `ck_ptr_to_ptr/1`, `ck_releases/2`, `ck_released/1`, `ck_released_out/2`,
+  `ck_released_done/1`): `void free_str(char **p) { free(*p); }`, the function that `__attribute__((cleanup(free_str)))`
+  names, was `a borrow consumed: 'p'`, and so was the same call written by hand, where clang builds both. A function of
+  the program's whose body hands `*p` of a parameter `T **p` to free or to a closer is a RELEASER of that parameter. In
+  its body `*p` is an owner, live at the entry (`ck_path/2`'s key `*p`, its null test and its read), which every path
+  consumes or leaves null -- a leak else, `owner leaked: '*p'`. At a call the argument `&v` there consumes v as
+  `free(v)` does (`ck_args_/5`): an owner's and new memory's last use, a borrow's refusal, a freed one's double free; a
+  null one is freed with no harm, as free takes it. WHAT THE RELEASER LEAVES IN `*p` IS THE CALLER'S POINTER'S STATE
+  AFTER THE CALL (`'$ck_release_kinds'`, `ck_release_kind/3`, `ck_release_after/4`): the states of `*p` at the
+  function's every exit -- each null, `nulls`: `if (*p) { free(*p); *p = NULL; }` leaves a pointer that the caller may
+  read and give memory again; new memory or a null, `refills`: `free(*p); *p = strdup(s);` leaves the caller new memory
+  to give back; freed on every road, or freed and null, `frees`: the caller's pointer is as after `free(v)`; freed on
+  one road and memory on another is the releaser's own leak. A releaser is walked once for its summary before the units'
+  walk, so that a call above its definition has it. `test/c/run/releasers.c`, as C++ too, clean under valgrind; refused,
+  `test/c/safe/release_then_use.c`, `release_twice.c`, `release_borrow.c`, `release_partial.c`, `release_double.c`,
+  `release_read_after.c`, `release_borrow_after.c`, `release_refill_leak.c`, `release_cleanup_twice.c`. (1.6.126)
+- A FREED POINTER WHOSE ADDRESS A FUNCTION OF THE UNITS TAKES AND ONLY STORES THROUGH IS GIVEN A VALUE BY IT (1.6.126;
+  `'$ck_ptr_fillers'`, `ck_fills_through/2`, `ck_fills_param/2`, `ck_freed_addrs/5` in `ck_anchor_addrs/3`): `free(p);
+  init(&p);` over `void init(char **p) { *p = 0; }` kept p freed, and its next read was `use after free`, where clang
+  builds it. The pointer is anchored, as an out-writer's is (`ck_out_writer/2`, 1.6.35), where the callee is a function
+  of the units whose body names the parameter only to store through it, `*p = ...`: it reads no freed value. A callee
+  that reads `*p` or hands p on leaves the pointer freed -- `void grow(char **p) { *p = realloc(*p, 8); }` frees it
+  again --, and so does one with no body in the units, as getline's is (`test/c/safe/freed_getline.c`); a releaser's
+  argument is its own rule. `test/c/run/wholecopies.c`; refused, `test/c/safe/freed_addr_read.c`. (1.6.126)
+- **A LOCAL THAT HOLDS ANOTHER'S VALUE AS IT IS** (1.6.126; `ck_note_whole/1` before a function's walk, `'$ck_whole'`,
+  `ck_ptr_write/3`, `ck_whole_shape/1`, `ck_whole_fix/3`, `ck_whole/1`, `ck_exact_copy/3`): a borrow says whose memory a
+  pointer reaches, not where in it -- `t = q` and `t = q + 1` are both borrows of q. A local is WHOLE where every value
+  that the function gives it is a null, another local's value as it is (a cast aside), or a call's result that is no
+  place in an argument and has no tie -- never a sum, an address, a member, a conditional --, where it is not stepped,
+  assigned by a compound operator or named by `&`, and where each local that it copies is whole too. A whole local that
+  borrows a whole one holds its very value. Four rules ask it. THE NULL TEST OF A COPY of new memory finds the memory's
+  pointer null too (`ck_set_null/3`). REALLOC'S OLD BLOCK is refined by a copy of the result's local
+  (`ck_realloc_refine/4`): `char *q = realloc(p, 8); char *t = q; if (t == NULL) { free(p); return 1; }` was `use after
+  free` of p. A FREE OF A BORROW OF NEW MEMORY frees it only where the borrow is its copy (`ck_args_/5`), `a borrow
+  consumed` else: `char *q = p + 1; free(q);` was built, and the run stopped in free (`invalid pointer`). NEW MEMORY
+  GOES OUT OF ITS BLOCK TO THE COPIES ALONE (`ck_hand_out/4`, `ck_hand_copy/4`): `p = q + 1;` in the block took the
+  memory too, and `free(p)` after it stopped the run in free; and with two copies, `char *p, *r; { char *q = malloc(4);
+  p = q; r = q; } free(p);`, the first holds the memory and the others are its copies, which a free of any one frees --
+  it was `plain pointer not consumed: 'q'`, where clang builds it. `test/c/run/wholecopies.c`, as C++ too, clean under
+  valgrind; refused, `test/c/safe/interior_free.c`, `interior_handout.c`, `interior_maybe.c`, `copies_one_freed.c`,
+  `copy_sum_test.c`. (1.6.126)
 
 ### Own arrays and their drains
 
@@ -15046,6 +15145,26 @@ in the first topic (The ccllib gate).
 - `test/c/run/btree.c` (`own node *C[4]`) and `btree_del.c` (`own node *C[nc]`, with deletion) are the ownership test
   case, and `leaks` finds nothing in them. `slots.c` gates a local own array, `flex.c` a flexible member. The `own_*`,
   `flex_unbounded` and `array_unset` programs in `test/c/safe/` are refused. (M3)
+- **AN OWN POINTER OF STATIC STORAGE IS AN OWN ARRAY OF ONE ELEMENT** (1.6.126; the rule of the language that the record
+  of 0.290 and 0.307 asked for: a store over it frees its old value, as an own array's store does;
+  `ck_static_slot_keys/3`, `ck_member_slot_keys/3`, `'$ck_static_slots'`, `'$ck_local_slots'`, `ck_note_local_slot/1`,
+  `ck_static_slot/1`, `ck_body_static_slot/2`, `ck_own_elem/2`'s clause, `ck_slot_kind/3`; the lowering's
+  `ir_own_elem/1` clause, `ir_static_place/1`, `ir_elem_assign`): a global's own pointer, an own pointer member of a
+  global held by value at any depth, and a static local's are keys in state `array` of each function's first frame, as
+  the own arrays of static storage are (0.307), and the place itself is the element. So its value is a borrow of it,
+  which a store into it, its free, its move and a call that may store into it end; a store takes an owner, a null or new
+  memory, and the lowering frees what the slot held; `free(g)`, `move(g)` and an own parameter take the pointer out, and
+  the lowering nulls the slot; a borrow of it leaves a function only by its result's tie. The refusals name what the
+  program wrote: `slot_not_moved`, an own pointer of static storage given to an owner with no move; `slot_untied`, a
+  borrow of one returned with no tie on the result; `slot_left_freed`, one handed to a function that leaves it freed.
+  Until 1.6.126 the check followed none of it: `char *q = gbuf; use(q);` was `plain pointer not consumed: 'q'`,
+  `take(q)` over an own parameter left the global with the pointer that `take` freed, `g = make(1); g = make(2);` lost
+  the first block (valgrind), `move(g)` was `move of a non-owner`, and a static local's `free(last)` was `owner used
+  before it was given anything`. `test/c/run/staticowners.c`, as C++ too, clean under valgrind; refused,
+  `test/c/safe/static_owner_take.c`, `static_owner_free.c`, `static_local_owner_free.c`, `static_owner_untied.c`,
+  `static_owner_after_store.c`, `static_owner_after_call.c`, `static_owner_after_deep.c`, `static_owner_after_free.c`,
+  `static_owner_no_move.c`, `static_owner_release_frees.c`; `loaded_own_alias.c` is `a borrow stored` now, the global's
+  borrow in a plain global. (1.6.126)
 
 ### Objects that have a drop (autodrop)
 
@@ -15433,7 +15552,8 @@ in the first topic (The ccllib gate).
   `borrow_incomplete`, `owner_stored`, `owner_leaked`, `owner_overwritten`, `owner_across_throw`, `move_in_loop`,
   `move_of_non_owner`, `goto_with_owners`, `goto_over_defer`, `tie_unknown`, `tie_outlived`, `tie_escapes`,
   `tie_mismatch`, `own_unbounded`, `own_array_by_value`, `own_array_untagged`, `array_unset`, `elem_not_moved`,
-  `result_untied`, `dropped_memory`, `unconsumed`, `untied`, `not_checked`. (M3, 0.307, 0.309)
+  `result_untied`, `slot_not_moved`, `slot_untied`, `slot_left_freed` (1.6.126: an own pointer of static storage's, the
+  own arrays' topic), `dropped_memory`, `unconsumed`, `untied`, `not_checked`. (M3, 0.307, 0.309, 1.6.126)
 - The kinds not met above: `use_after_move` is a consumed owner used, freed or passed again, the double free.
   `owner_unset` is an owner used before it got a value. `move_of_non_owner` is `move` of no owner and no library value.
   `goto_with_owners` is a `goto` over the declaration of a plain pointer that holds fresh memory or of an own array
@@ -15700,6 +15820,32 @@ in the first topic (The ccllib gate).
   `too few arguments in call to 'add'`, clang's words for it. The type a call reads is the table's last of the name, a
   prototype that a later `()` declaration keeps (`ccl_kept_proto/2`). C alone: the desugaring chooses each C++ call (the
   overload resolution's topic). The driver gate holds ten forms. (0.302)
+- **A CALL OF A FUNCTION WITH NO PROTOTYPE IS BUILT WITH CLANG'S WARNINGS** (1.6.126; C17 6.5.2.2/6: undefined where the
+  count or the promoted types differ, no constraint; clang's `-Wdeprecated-non-prototype`; `ir_arg_count/4`,
+  `ir_noproto_defined/1`, `'$ir_noproto_defs'`, `ir_noproto_note/4`; the driver's `dr_warn_words` and `dr_warn_note`): a
+  K&R definition's other count of arguments was refused, `too few arguments in call to 'h'`, where clang says the words
+  as a warning and builds the call with the arguments that it has; arguments for a function whose declarations hold no
+  parameter, `int f();`, are `passing arguments to 'f' without a prototype is deprecated in all versions of C and is not
+  supported in C23`, through a pointer `... to a function without a prototype ...`, and after its definition `int f() {
+  ... }` `too many arguments in call to 'f'` first; a K&R definition with parameters says at its line `a function
+  definition without a prototype is deprecated in all versions of C and is not supported in C23`. Each was said by
+  nothing, or refused. A CALL READS THE DECLARATIONS THAT STAND BEFORE IT (C17 6.2.1/7, 6.2.7/3: a name's scope begins
+  after its declarator, and its type there is the composite of the declarations so far; `'$ir_seen_fns'`, s(Name, Type,
+  Line, Kind), the newest first; `ir_seen_fn_type/5`, `ir_seen_fn_note/4`, `ir_file_fn_addr/1`, noted by `ir_item`'s
+  clauses of a prototype and of a definition and by `ir_fdecl_vars/2`): the table holds one type a name, so a call after
+  `int g(); int g(int a) { ... }` was held to no prototype, and one before a later definition with a prototype to that
+  prototype -- `too many arguments to function call`, where clang builds it. The call takes the newest prototype among
+  the declarations before it, or, where none has one, no prototype -- a K&R definition's count among them; a name that
+  the file declares nowhere before the call, a header's, keeps the table's type. A DECLARATION WITH NO PROTOTYPE BESIDE
+  ONE WITH PARAMETERS is clang's warning at the former's line, with its note at the latter's (`ir_warn_file/3`): `a
+  function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter
+  prototype in C23, conflicting with a subsequent definition` (`declaration`, and `a previous ...` where the prototype
+  came first), `conflicting prototype is here`; before a K&R definition with parameters there is no note.
+  `test/c/run/protoorder.c`; the driver gate's check of 1.6.126. (1.6.126)
+- THE LANGUAGE'S OWN QUALIFIERS ARE NONE OF C'S IN A POINTER CONVERSION'S WORDS (1.6.126; `ir_canon_c_quals/2`,
+  `ir_c_quals/2`, `ir_own_qual/1`): `own` and a tie at a nested level made `&o` of an `own char *o` for a `char **`
+  parameter `passing 'char **' to parameter of type 'char **' discards qualifiers in nested pointer types`; the two are
+  taken out of each level before the levels are compared. `test/c/run/releasers.c`. (1.6.126)
 - **AN INTEGER AND A POINTER DO NOT CONVERT AS IF BY ASSIGNMENT** (0.302; C17 6.5.16.1/1, a constraint, which a call's
   arguments (6.5.2.2/7), an initializer (6.7.9/11) and a `return` (6.8.6.4/3) take; `ir_int_ptr_check/4` in
   `ir_args_/5`, `ir_init/3`, the assignment of `ir_expr_/4` and `ir_stmt_/1`'s `return`): a pointer to an integer other
@@ -16150,13 +16296,18 @@ in the first topic (The ccllib gate).
   'double' to parameter of incompatible type 'const void *'` and C++'s `assigning to 'const void *' from incompatible
   type 'double'`. A function that takes no label's address is `indirect goto in function with no address-of-label
   expressions`, a label that it does not declare `use of undeclared label 'x'` (the check's `ck_undeclared_label/1`). A
-  goto that leaves a scope whose defers, drops or destructors are pending, and a label taken so that stands where some
-  are or in a variable-length array's scope, are `cannot jump from this indirect goto statement to one of its possible
-  targets` at the goto's line: the jump cannot run them. A GOTO INTO A VARIABLE-LENGTH ARRAY'S SCOPE is clang's `cannot
-  jump from this goto statement to its label` at the goto's line, where it was `not lowered yet: goto_into_vla(L)` at
-  the array's: each forward goto keeps its line (`'$ir_fwdk'`, `ir_fwd_check/4`). `test/c/run/labeladdrs.c`,
-  `test/cpp/run/gnulabelscpp.cpp`, `test/cpp/igoto_*.cpp`, `test/cpp/goto_vla.cpp`, the driver gate's check of 1.6.79.
-  (1.6.79)
+  goto that leaves a scope whose defers, drops or destructors are pending or enters one, and a label taken so that
+  stands in a variable-length array's scope, are `cannot jump from this indirect goto statement to one of its possible
+  targets` at the goto's line: the jump cannot run them. ONLY A JUMP OUT OF SUCH A SCOPE OR INTO ONE IS REFUSED
+  (1.6.126; `ir_jump_sig/1`, `ir_sig_agree/2`, `'$ir_igoto_sigs'`, `'$ir_alabel_sigs'`): the goto and each label whose
+  address the function takes are compared by their blocks and the defers pending in each -- the frames that both stand
+  in hold the same count at the two, and a frame that the jump leaves or enters holds none. A defer pending at the goto
+  and at every label alike runs at the scope's exit after the jump as before it: `defer(p) { free(p); } goto *tab[i];
+  one: ... two: ...` in one block was refused, as every computed goto beside a defer was (`test/c/run/igotodefers.c`,
+  clean under valgrind). A GOTO INTO A VARIABLE-LENGTH ARRAY'S SCOPE is clang's `cannot jump from this goto statement to
+  its label` at the goto's line, where it was `not lowered yet: goto_into_vla(L)` at the array's: each forward goto
+  keeps its line (`'$ir_fwdk'`, `ir_fwd_check/4`). `test/c/run/labeladdrs.c`, `test/cpp/run/gnulabelscpp.cpp`,
+  `test/cpp/igoto_*.cpp`, `test/cpp/goto_vla.cpp`, the driver gate's checks of 1.6.79 and 1.6.126. (1.6.79, 1.6.126)
 - ... AND A TABLE OF THE DIFFERENCES OF LABELS' ADDRESSES (1.6.80; GCC's manual's own example; `ir_gconst/3`): `static
   const int offs[] = { &&bar - &&foo };` was `not lowered yet: global_init(bin(-, ...))`; each item is LLVM's `trunc
   (i64 sub (i64 ptrtoint (ptr blockaddress(...) to i64), ...) to i32)`, as clang emits it. A POINTER TO VOID OR TO A
@@ -20653,22 +20804,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
    measured: Apple's libc chooses its names by `_ANSI_SOURCE`, `_POSIX_C_SOURCE` and `_DARWIN_C_SOURCE`, its headers'
    reads under the ISO modes are no gate's, and `gnuasm.c` and `gnuasm.cpp` name its sections and its symbols'
    underscore without a run there.
-- THE CONSTRAINTS OF A CALL AND OF AN ASSIGNMENT (0.302; the lowering's topics of a call's count and of an integer and a
-  pointer): what is left. A FUNCTION DEFINED WITH `()` and called with arguments is taken (undefined behaviour, C17
-  6.5.2.2/6; clang warns, `too many arguments in call to 'f'`): the mark of no prototype does not tell its definition
-  from a declaration. The type a call reads is the table's last of the name, so a call before a later definition with a
-  prototype is held to it (undefined behaviour that clang does not name). WHERE THE SAFE PART REFUSES FIRST its words
-  come first: `char *q = 5; return q == 0;` is `plain pointer not consumed: 'q'`.
 
-- AN `#include` INSIDE AN ITEM, AND A TABLE'S BOUND (0.310; the Preprocessor's topic of the user's file, the C reader's
-  of initializers): what is left. A REFUSAL OF A LIST LONGER THAN ITS OBJECT NAMES THE DECLARATION'S LINE, where clang
-  names the first excess item's line and column: the items of a braced list carry no line in the AST, so a table of a
-  hundred rows is named by its first line. AN `#include` AT AN ITEM'S TOP LEVEL, after its first token and not after
-  `=`, is passed on as an item, and the reader gives up there: `static const int`, then `#include "names.inc"`, then
-  `;`, in the user's file is `syntax error: could not read this item`, where clang reads the names -- the run's depth
-  knows braces, parentheses, brackets and `=`, not a declaration's other places; in the program's own header the raw
-  read stops there and the preprocessed read takes the text. WITH `-g` the code of a file put in place stands at the
-  `#include`'s line of the program's file, where clang names the file's own lines.
+- A TABLE'S BOUND AND A FILE PUT IN PLACE (0.310; the Preprocessor's topic of the user's file, the C reader's of
+  initializers): THE WORDS OF A LIST LONGER THAN ITS OBJECT NAME THE DECLARATION'S LINE, where clang names the first
+  excess item's line and column: the items of a braced list carry no line in the AST, so a table of a hundred rows is
+  named by its first line. WITH `-g` the code of a file put in place stands at the `#include`'s line of the program's
+  file, where clang names the file's own lines.
 
 - A NAME USED BEFORE ITS DECLARATION (1.1.2; the C reader's topic of the symbol table, the lowering's of a name that
   nothing declares): what is left. THE PROGRAM'S OWN HEADER is not checked: a function of it that calls one that the
@@ -20705,11 +20846,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `elemborrow.c`, over `tvector.pl`, sorts before `hdrinst.c`, over `<vector.pl>`, and a run fixture over `<vector.pl>`
   that sorts before `elemborrow.c` breaks the six over `tvector.pl` (1.1.2's `declorder.c` takes `<deque.pl>` so).
 
-- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103 AND 1.6.104 LEAVE (the C reader's topic; a jump into a cleanup's scope is
-  clang's words since 1.6.25, the safe part's topic): A CLEANUP THAT FREES THROUGH ITS PARAMETER, `void free_str(char
-  **p) { free(*p); }`, is refused by the safe part, `a borrow consumed`, as the same defer written by hand is -- a
-  callee consumes no borrow, the safe part's own rule. An alias of a member function that is not static, of a template's
-  instance or of a class nested in a class goes on as written, and the lowering refuses it.
+- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103 AND 1.6.104 LEAVE (the C reader's topic): an alias of a member function that is
+  not static, of a template's instance or of a class nested in a class goes on as written, and the lowering refuses it.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
@@ -20752,11 +20890,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - C++: WHAT 1.6.42'S WALK OF A HEADER LEAVES (the C reader's topic of the kinds and of the second definitions). A HEADER
   IN A NAMESPACE'S BRACES is the namespace's text, put in place (0.310), and a clash in it is refused at the
   `#include`'s line of the file, where clang++ names the header's line, `./h.h:2:5`.
-- GNU'S LABELS AS VALUES, WHAT 1.6.79 LEAVES (the lowering's topic of a goto, the safe part's): a computed goto is
-  refused wherever a defer, a drop or a destructor is pending at it, or at a label whose address the function takes,
-  where only a jump out of such a scope or into one is unsafe; a label in a loop's body that only a goto reaches is
-  walked since 1.6.97, but not where a for declares its variable, `goto in; for (int i = 0; i < c; i++) { in: ... }`,
-  which is `not_checked` where clang builds it.
+- A GOTO INTO A FOR THAT DECLARES A POINTER (the safe part's topic of a for that a goto enters, 1.6.126): `goto in; for
+  (char *p = s; *p; p++) { in: ... }` is `not_checked`, where clang builds it: the jump passes the declaration, and the
+  check would follow the garbage of a pointer that holds no value yet.
 - NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7): A LIBRARY'S BODY is not asked. A pack's expansion in a braced
   mem-initializer of a scalar, `a{t...}` made over one double, builds, where clang++ refuses its narrowing in the
   instance (found at 1.6.80).
@@ -20835,8 +20971,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the IR spells some aggregates otherwise than clang's, with the same registers and slots: an eightbyte of one pointer
   as `i64` (clang's `ptr`), an `int` with only padding after it in its eightbyte as `i64` (clang's `i32`), a `byval`
   struct's tail padding, an `__int128` in registers as `i128` (clang's two `i64`) -- 25 of 867 conventions over 128 C
-  run fixtures (0.244). `bin/cicilang` refuses three of clang's arguments: `-isystem` (a CMake build passes it), `-P`
-  and `-dM`.
+  run fixtures (0.244).
 - The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
@@ -20929,31 +21064,24 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   nor one whose recursion alone never returns, and the library's functions are read for none of it; the end of a
   function declared not to return is refused at the line of its body's last statement, not of its closing brace, which
   the reader keeps under `-g` alone; a conditional with one such arm goes on.
-- WHAT A LONGJMP LEAVES (found at 1.6.17; the safe part's topic): the second return of a setjmp is walked from the state
-  that the setjmp saw, so a pointer whose state changed or that was given a value between the setjmp and a jump to it is
-  refused, volatile or not, where C keeps a volatile one's value (C17 7.13.2.1/3) -- `char *volatile buf` given memory
-  after the setjmp and freed after the jump, the cleanup idiom, is refused (`test/c/safe/lj_volatile.c`); a write since
-  the setjmp is noted in the walk's order, not on its path, so a write on an earlier branch, in a block that a `break`,
-  a `continue` or a `goto` leaves, and in C++ in any block is held to a later jump; a jump is held to every setjmp of
-  its buffer that the function walked before it, the earlier ones too, where the last that ran is its target; a buffer
-  is named by its argument's name alone -- a pointer to one, a member, an element are any, and a local that hides a
-  global buffer of its name is the global; a longjmp to a setjmp of a function that has returned is not refused
-  (undefined), and a callee that sets its caller's global buffer again leaves it at the callee's ended frame for the
-  caller's later jumps; a function that may longjmp is refused as a value, not followed through a pointer, a signal or a
-  library's callback; a setjmp outside the contexts that 7.13.1.1/4 allows (`int r = setjmp(e);`) is taken, as clang
-  takes it.
+- WHAT A LONGJMP LEAVES (found at 1.6.17; the safe part's topic): a setjmp's value that is used otherwise than in a test
+  -- `switch (setjmp(e))` -- joins the jumps' states of a volatile local and the first return's on every road (1.6.126);
+  a write since the setjmp is noted in the walk's order, not on its path, so a write on an earlier branch, in a block
+  that a `break`, a `continue` or a `goto` leaves, and in C++ in any block is held to a later jump; a jump is held to
+  every setjmp of its buffer that the function walked before it, the earlier ones too, where the last that ran is its
+  target; a buffer is named by its argument's name alone -- a pointer to one, a member, an element are any, and a local
+  that hides a global buffer of its name is the global; a longjmp to a setjmp of a function that has returned is not
+  refused (undefined), and a callee that sets its caller's global buffer again leaves it at the callee's ended frame for
+  the caller's later jumps; a function that may longjmp is refused as a value, not followed through a pointer, a signal
+  or a library's callback; a setjmp outside the contexts that 7.13.1.1/4 allows (`int r = setjmp(e);`) is taken, as
+  clang takes it.
 - A CYCLE OF A BACKWARD GOTO IS WALKED IN THE ORDER OF ITS FIRST PASS (found at 1.6.17, narrowed at 1.6.19, which walks
   a loop's body again until its state settles; the safe part's topic): the function is walked again from the label's
   join, as the gotos' walk has it, and a write in the goto's cycle after the jump is not noted for its next pass.
-- A FREED PLAIN POINTER, WHAT 1.6.34 LEAVES (found at 1.6.18, narrowed at 1.6.34; the safe part's topic): a freed
-  pointer's address handed to a call keeps it freed -- but `asprintf`'s, `vasprintf`'s and `posix_memalign`'s since
-  1.6.35 --, so `free(p); init(&p);` with no null between is refused at p's next read; and realloc's old block is
-  refined by the null test of the local that took the result alone, so a test of a copy of that local leaves it
-  `realloced`, and a free of it on the null path is `use after free`.
-- NEW MEMORY THAT TWO COPIES OF AN OUTER SCOPE HOLD IS THE INNER POINTER'S (found at 1.6.34, narrowed at 1.6.35; the
-  safe part's topic): with two, `char *p, *r; { char *q = malloc(4); p = q; r = q; } free(p);`, it is `plain pointer not
-  consumed: 'q'` at the block's end, where clang builds it: which copy gives it back is the program's, and a state that
-  the two share would tell it.
+- A FREED PLAIN POINTER'S ADDRESS HANDED TO A FUNCTION OF ANOTHER UNIT (found at 1.6.18; the safe part's topic of a
+  freed pointer whose address a function takes): `free(p); init(&p);` keeps p freed where `init` has no body in the
+  units -- another unit's, a library's that is no out-writer of the table -- and p's next read is `use after free`,
+  where clang builds it: the check asks the body for what it does with `*p`.
 - CLANG'S LIBRARY BUILTINS, WHAT 1.6.47 LEAVES (the Builtins topic; narrowed at 1.6.54, which takes `__builtin_alloca`,
   its two forms and the complex functions): on Apple's machines clang lowers the math functions that errno would set,
   `sqrt`, `pow`, `exp` and kin, to LLVM's intrinsics too, where they are the library's calls here, the same values. In
@@ -21160,10 +21288,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   here has no way to ask another direction --, keeps no exception flag (libgcc keeps its own, which no standard function
   reads), and makes a NaN's payload its own way, not as libgcc's plumbing does.
 - A CPU FLAG THAT CLANG READS OTHERWISE (1.6.46, narrowed at 1.6.48, which takes aarch64's architectures and refuses
-  `-mcpu=` on x86 in clang's words; `dr_cpu_flags/2`): a CPU's name that LLVM does not know, `-march=nosuch` on x86 or
-  `-mcpu=nosuch` on aarch64, builds with no word for LLVM's generic CPU, where clang refuses it, `unknown target CPU
-  'nosuch'` and `unsupported argument 'nosuch' to option '-mcpu='` -- llvm-c asks no CPU's name; an extension after `+`
-  is refused by name, where clang sets its features (`+crypto` is aes and sha2), and so is `+nolse`; `-mtune=` and the
+  `-mcpu=` on x86 in clang's words; `dr_cpu_flags/2`): an extension after `+` is refused by name, where clang sets its
+  features (`+crypto` is aes and sha2), and so is `+nolse`; `-mtune=`, whose name alone is checked (1.6.126), and the
   feature flags (`-mavx2`, `-mno-sse4.2`, `-mno-outline-atomics`) go to the link alone; and no `-march=` changes a
   predefined macro (`__AVX2__`, `__AVX512F__`, `__ARM_FEATURE_DOTPROD`), which clang defines for the CPU and the
   architecture. On aarch64 Linux clang 23 calls libgcc's outline atomics (`__aarch64_ldadd4_acq_rel`) where the CPU has
@@ -21213,18 +21339,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   each member; the program drops each member by name under a `defer`. A drop of each member that has one -- of a local,
   of a member of a member, of an array's elements, at an assignment over the struct -- is a rule of the language, the
   owner's.
-- A GLOBAL OWNER IS NOT FOLLOWED (probed at 0.290, as it was before): over `static own char *gbuf;`, `char *q = gbuf;
-  use(q);` is `plain pointer not consumed: 'q'` -- the read is new memory to the check, where it is a borrow of the
-  global's --; `char *q = gbuf; take(q);` over an own parameter is taken, and `gbuf` is left with the pointer that
-  `take` freed; `struct V v = table[0]; free(v.data);` over a global table of records with an own field is taken, and
-  the table's element keeps the pointer. `gc = gbuf;` into a plain global is refused, by the words of another rule (`no
-  owner behind: 'gc'`). 0.290's rule of a value read out of a slot leaves them as they were: it is a rule of plain slots
-  (`ck_plain_read/1`). PROBED AGAIN AT 0.307, beside the own arrays of static storage that the check follows since (the
-  own arrays' topic): a store over a global own pointer frees nothing, so `g = make(1); g = make(2);` loses the first
-  block, as a store over an own field of a global record does (valgrind); `move(g)` is `move of a non-owner: 'g'`; and a
-  static local own pointer is `owner used before it was given anything` at `free(last)` in its function, though static
-  storage is null at birth. A store over an own pointer of static storage that frees its old value, as an own array's
-  store does, is a rule of the language, the owner's.
+- AN OWN FIELD OF AN ELEMENT OF A GLOBAL ARRAY OF RECORDS IS NOT FOLLOWED (probed at 0.290 and at 1.6.126, which follows
+  a global's own pointer, a global record's own field and a static local's; the own arrays' topic): over `struct V { own
+  char *data; }; static struct V table[2];`, `struct V v = table[0]; free(v.data);` is taken, and the table's element
+  keeps the pointer; and a store over `table[0].data` frees nothing, so `table[0].data = strdup("ab"); table[0].data =
+  strdup("cd");` loses the first block (valgrind).
 - AN OWN ARRAY'S STORE AND ITS DRAIN RELEASE AN ELEMENT WITH `free()`, WHATEVER ITS TYPE (the Ambitious session's
   finding 38, its second part; probed at 0.307): a library object with a release of its own -- an OpenSSL `SSL_SESSION`,
   a `FILE` -- is freed with `free()` where a store replaces it and where a local array's scope ends. Over `static own

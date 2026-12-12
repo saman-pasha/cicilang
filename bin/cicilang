@@ -75,6 +75,8 @@ while [ $# -gt 0 ]; do
     -emit-llvm) opts="$opts emit_llvm," ;;
     -fsyntax-only) opts="$opts syntax_only," ;;
     -E) opts="$opts preprocess," ;;
+    -P) ;;   # no line markers in -E's text: it holds none (1.6.126: it was `unknown argument')
+    -dM) opts="$opts dump_macros," ;;   # with -E: the macros defined at the file's end, a #define a line, as clang's (1.6.126: it was `unknown argument')
     -ast-dump) opts="$opts ast," ;;
     -v) opts="$opts verbose,"; verbose=1 ;;
     --no-kb) store="--local" ;;
@@ -89,7 +91,7 @@ while [ $# -gt 0 ]; do
     -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}"))," ;;
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
     -I*) opts="$opts include($(q "${1#-I}"))," ;;
-    -march=*|-mcpu=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
+    -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
     -l*|-L*|-shared|-Wl,*|-framework|-static|-rdynamic|-fPIC|-pthread|-m*) case "$1" in -framework) need "$@"; opts="$opts link('-framework'),"; shift ;; esac; opts="$opts link($(q "$1"))," ;;
     -std=c++17|-std=c++1z) lvl="std(17), iso," ;;   # the language level: C++17 the baseline, then the majors; an ISO mode predefines __STRICT_ANSI__ (0.214)
     -std=gnu++17|-std=gnu++1z) lvl="std(17)," ;;

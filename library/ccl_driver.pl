@@ -76,13 +76,24 @@ dr_setup(Options, Flags) :-
 dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs), ( dr_cpu_x86 -> dr_cpu_x86_flags(Xs, Fs) ; dr_cpu_arm_flags(Xs, Fs) ).
 dr_cpu_x86_flags(Xs, Fs) :-
     forall(( member(X, Xs), atom_concat('-mcpu=', _, X) ), ( dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option('-mcpu=', T), cicilang)) )),
-    ( dr_cpu_last('-march=', Xs, N) -> atom_concat('--cpu=', N, F), Fs = [F] ; Fs = [] ).
+    ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(x86_64, mtune, TN) -> dr_cpu_unknown(x86_64, mtune, TN) ; true ),
+    (   dr_cpu_last('-march=', Xs, N) -> ( N \== native, \+ dr_cpu_known(x86_64, march, N) -> dr_cpu_unknown(x86_64, march, N), Fs = [] ; atom_concat('--cpu=', N, F), Fs = [F] )
+    ;   Fs = [] ).
+%% A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; library/ccl_cpus.pl, clang 23's own lists, loaded at a
+%% run's first CPU flag): `-march=nosuch' and `-mtune=nosuch' on x86-64 are `unknown target CPU 'nosuch'' with the note of
+%% the valid names in clang's order, and `-mcpu=nosuch' on aarch64 `unsupported argument 'nosuch' to option '-mcpu=''. The
+%% embedded LLVM asks no name: the first stopped the run in LLVM (`64-bit code requested on a subtarget that doesn't
+%% support it'), and the others built for the generic CPU with no word
+dr_cpu_known(A, Fl, N) :- catch(ensure_loaded(library(ccl_cpus)), _, fail), catch(ccl_cpu(A, Fl, N), _, fail), !.
+dr_cpu_unknown(A, Fl, N) :- findall(X, catch(ccl_cpu(A, Fl, X), _, fail), Ns), atomic_list_concat(Ns, ', ', L), dr_report(cicilang, error(unknown_cpu(N, L), cicilang)).
 dr_cpu_arm_flags(Xs, Fs) :-
+    ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(aarch64, mcpu, TN) -> dr_report(cicilang, error(unsupported_argument(TN, '-mtune='), cicilang)) ; true ),   % 1.6.126
     ( dr_cpu_last('-mcpu=', Xs, C) -> dr_cpu_arm_name(C, Fs1) ; Fs1 = [] ),
     ( dr_cpu_last('-march=', Xs, A) -> dr_cpu_arm_arch(A, Fs2) ; Fs2 = [] ),
     append(Fs1, Fs2, Fs).
 dr_cpu_arm_name(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-mcpu='), Fs = [] ; Fs = ['--cpu=native'] ).
 dr_cpu_arm_name(C, []) :- sub_atom(C, _, _, _, '+'), !, atom_concat('-mcpu=', C, O), dr_report(cicilang, error(cpu_extension(O), cicilang)).
+dr_cpu_arm_name(C, []) :- C \== generic, \+ dr_cpu_known(aarch64, mcpu, C), !, dr_report(cicilang, error(unsupported_argument(C, '-mcpu='), cicilang)).   % a name that clang does not know (1.6.126)
 dr_cpu_arm_name(C, [F]) :- atom_concat('--cpu=', C, F).
 dr_cpu_arm_arch(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-march='), Fs = [] ; Fs = ['--cpu=native'] ).
 dr_cpu_arm_arch(A, []) :- sub_atom(A, B, _, _, '+'), sub_atom(A, 0, B, _, A0), dr_arm_arch(A0, _), !, atom_concat('-march=', A, O), dr_report(cicilang, error(cpu_extension(O), cicilang)).
@@ -226,7 +237,7 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', none), dr_pp_thrown(F, E) ))
     ->  nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', none)
     ;   nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', none), fail ),
-    ccl_pp_spell(Tokens, Codes),
+    ( memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = []) ; ccl_pp_spell(Tokens, Codes) ),   % -dM: the macros at the file's end (1.6.126)
     (   memberchk(out(O), Options) -> write_file_from_codes(O, Codes)
     ;   atom_codes(A, Codes), write(A) ).
 %% the preprocessor's own throw, at the -E file's line (1.6.24): `fatal error: 'nope.h' file not found' and `expected
@@ -1436,6 +1447,7 @@ dr_diag(F, not_lowered(What), where(Fn, line(L))) :- !, dr_error(F, L, ['not low
 dr_diag(F, compile_failed(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).
 dr_diag(F, unknown_target(T), _) :- !, dr_error(F, 0, ['unknown target triple \'', T, '\'']).
 dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).   % a CPU flag, in clang's words (1.6.48)
+dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)
 dr_diag(F, unsupported_argument(A, O), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\'']).
 dr_diag(F, cpu_extension(O), _) :- !, dr_error(F, 0, ['not lowered yet: an extension of ', O]).
 dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not built: LLVM=... sh module/build-llvm.sh']).
@@ -1745,6 +1757,9 @@ dr_kind(borrow_into_call, 'a borrow handed to a call that may replace its owner:
 dr_kind(borrow_escapes, 'a borrow leaves the function:') :- !.
 dr_kind(borrow_stored, 'a borrow stored where it cannot be followed:') :- !.
 dr_kind(result_untied, 'a borrow of an own array returned with no tie on the result -- tie the result to the array:') :- !.   % (0.307)
+dr_kind(slot_untied, 'a borrow of an own pointer of static storage returned with no tie on the result -- tie the result to the pointer:') :- !.   % (1.6.126)
+dr_kind(slot_not_moved, 'an own pointer of static storage given to an owner with no move, which holds it still -- write move() around it, which empties it:') :- !.
+dr_kind(slot_left_freed, 'an own pointer of static storage handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(elem_not_moved, 'an own array''s element given to an owner with no move, which its array holds still -- write move() around it, which empties its slot:') :- !.   % (0.307)
 dr_kind(borrow_consumed, 'a borrow consumed:') :- !.
 dr_kind(borrow_incomplete, 'a borrowed struct''s own field not whole at the return:') :- !.
@@ -2261,6 +2276,8 @@ dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
     ( F == Last, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), dr_warn_level(Fl, K, Fl1),   % a warning or, by -Werror, an error (1.6.120)
     write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
+dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
+dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(member(Tag, Nm), _)) ; W = index_before(_, note(member(Tag, Nm), _)) ), !,
@@ -2426,7 +2443,7 @@ dr_to_colon([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), dr_to_colon(Ts, D1, Rest
 %% where the lowering's `declaration does not declare anything' is not said. Both are the parser's words in clang, said before a
 %% word of their line's values; the read keeps one storage word and no typedef of no name, so the file's tokens are read. A run in
 %% a group that `#if 0' opens is none
-dr_spec_warns(F, Ws) :- dr_tok_file(F, Ts), dr_spec_scan(Ts, WsA), ( \+ ccl_lang(cpp), catch(dr_ign_scan(Ts, none, WsB), _, fail) -> true ; WsB = [] ), dr_token_warns(WsA, WsB, Ws0), Ws0 \== [], dr_if0_lines(F, Rs), exclude(dr_in_if0(Rs), Ws0, Ws).
+dr_spec_warns(F, Ws) :- dr_tok_file(F, Ts), dr_inc_lines(F, ILs), nb_setval('$dr_inc_lines', ILs), dr_spec_scan(Ts, WsA), ( \+ ccl_lang(cpp), catch(dr_ign_scan(Ts, none, WsB), _, fail) -> true ; WsB = [] ), dr_token_warns(WsA, WsB, Ws0), Ws0 \== [], dr_if0_lines(F, Rs), exclude(dr_in_if0(Rs), Ws0, Ws).
 %% ... AND THE SPECIFIERS AND ATTRIBUTES OF A DECLARATION OF A TAG ALONE (1.6.125; clang's ParsedFreeStandingDeclSpec,
 %% -Wmissing-declarations and -Wignored-attributes): a statement that is specifiers, `struct', `union' or `enum' with its tag,
 %% its body or none, and `;' -- no declarator -- says of its storage word `'static' ignored on this declaration', of its thread
@@ -2481,7 +2498,7 @@ dr_ign_words(Ls, Form, Ws) :- ( memberchk(l(s, typedef, _), Ls) -> W1 = [] ; mem
     append([W1, W2, W3, W4, W5, W6], Ws).
 dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- atomic_list_concat(['\'', W, '\' ignored on this declaration'], M).
 dr_spec_scan([], []) :- !.
-dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
+dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), \+ dr_typedef_spans_include(L, Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
 dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
 dr_spec_scan([_|Ts], Ws) :- dr_spec_scan(Ts, Ws).
 dr_spec_tok(tok(id, _, _)) :- !.
@@ -2503,6 +2520,10 @@ dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body), Body \== [],
     ;   forall(member(T, Body), ( T = tok(kw, K, _), dr_spec_word(K) )) ).
 dr_typedef_body([tok(p, ';', _)|_], 0, []) :- !.
 dr_typedef_body([T|Ts], D, [T|Body]) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_typedef_body(Ts, D1, Body).
+%% ... but not where an #include stands among its lines (1.6.126): its file's text, which the run puts in place (pp_top_inner/0),
+%% may hold the name -- `typedef', then `#include "ty.inc"', then `num;' said the word, where clang reads `typedef unsigned long num;'
+dr_typedef_spans_include(L, Ts) :- nb_current('$dr_inc_lines', ILs), ILs \== [], memberchk(tok(p, ';', L2), Ts), member(IL, ILs), IL >= L, IL =< L2, !.
+dr_inc_lines(F, ILs) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), findall(L, ( member(tok(pp, Text, L), Ts), atom(Text), sub_atom(Text, 0, _, _, '#'), sub_atom(Text, _, _, _, include) ), ILs).
 %% ... the lines that a `#if 0' group holds, to the #else, #elif or #endif that ends it
 dr_if0_lines(F, Rs) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _), findall(D-L, ( member(tok(pp, Text, L), Ts), dr_pp_dir(Text, D) ), Ds), dr_if0_walk(Ds, Rs).
 dr_pp_dir(Text, D) :- atom(Text), atom_codes(Text, [0'#|Cs]), atom_codes(A, Cs), atomic_list_concat(Ws0, ' ', A), exclude(==(''), Ws0, [W|As]),
@@ -2630,6 +2651,14 @@ dr_warn_words(ppw(M, Fl), M, Fl) :- !.
 dr_warn_words(lexw(M, Fl), M, Fl) :- !.   % a word of the file's text (1.6.124)
 dr_warn_words(ppw(M, Fl, _), M, Fl) :- !.
 dr_warn_words(tent_array, 'tentative array definition assumed to have one element', ' [-Wtentative-definition-array]') :- !.   % C's array of no bound that nothing completes (1.6.120, ir_tent_one/5)   % a preprocessor's warning said among the lowering's (1.6.120, dr_pp_merge/4)
+dr_warn_words(knr_arg_count(many, Fn), M, '') :- !, atomic_list_concat(['too many arguments in call to \'', Fn, '\''], M).   % a call with no prototype (1.6.126, ir_arg_count/4)
+dr_warn_words(knr_arg_count(few, Fn), M, '') :- !, atomic_list_concat(['too few arguments in call to \'', Fn, '\''], M).
+dr_warn_words(noproto_args(none), 'passing arguments to a function without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
+dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
+    atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
+dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
 dr_warn_words(braced_scalar, 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % 1.6.122 (ir_gbraced/3, cpp_warn/1)

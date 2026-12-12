@@ -373,6 +373,25 @@ pp_define(N, Ps, Cs) :- pp_set_macro(N, Ps, Cs), pp_note_run_name(N).   % a name
 %% (the Ambitious session's finding 18); one of 27 glibc headers, 3,338 macros, takes 4 s
 pp_note_run_name(N) :- nb_getval('$pp_nnames', I0), I is I0 + 1, nb_setval('$pp_nnames', I), atom_concat('$pp_n:', I, K), nb_setval(K, N).
 pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), atom_concat('$pp_n:', J, K), nb_getval(K, N) ), Ns).
+%% THE MACROS DEFINED AT THE RUN'S END, AS `-dM' SAYS THEM (1.6.126; clang's -dM with -E): a `#define' a line, sorted by the
+%% name, the body as its line wrote it with one space where it had white space -- the names that the run defined, the
+%% predefined ones, and those of the tables of the headers that it passed, each asked of the table as a use is
+pp_dump_macros(Codes) :- pp_run_names(Rs), findall(N, pp_predef(N, _, _), Ps0),
+    ( nb_current('$pp_hdrs', Hs) -> true ; Hs = [] ), findall(N, ( member(hk(_, P, Kind), Hs), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail), atom(N) ), Hn),
+    append([Rs, Ps0, Hn], All0), sort(All0, All),
+    findall(L, ( member(N, All), atom(N), N \== '__FLT_EVAL_METHOD__', pp_dump_line(N, L) ), Ls), append(Ls, Codes).   % clang's builtin macro, which its -dM lists not
+pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
+    ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
+    atom_codes(N, NC), ( is_list(Ps) -> pp_dump_params(Ps, PC0), append([0'(|PC0], [0')], PC) ; PC = [] ),
+    append([32|Cs], [10], Tail), append(["#define ", NC, PC, Tail], L).   % a space after the name where the body is empty too, as clang writes it
+pp_dump_params([], []).
+pp_dump_params([P], Cs) :- !, pp_dump_param(P, Cs).
+pp_dump_params([P|Ps], Cs) :- pp_dump_param(P, C1), pp_dump_params(Ps, C2), append(C1, [0',|C2], Cs).
+pp_dump_param(P, Cs) :- ( P == va('__VA_ARGS__') -> Cs = "..." ; P = va(N) -> atom_codes(N, C0), append(C0, "...", Cs) ; atom(P) -> atom_codes(P, Cs) ; is_list(P) -> Cs = P ; format(codes(Cs), '~w', [P]) ).
+%% a body's text: its white space runs one space each, none at its ends
+pp_dump_body(Cs0, Cs) :- pp_dump_ws(Cs0, start, Cs1), ( append(Cs2, [32], Cs1) -> Cs = Cs2 ; Cs = Cs1 ).
+pp_dump_ws([], _, []).
+pp_dump_ws([C|Cs], S, Out) :- ( memberchk(C, [32, 9, 10, 13]) -> ( S == text -> Out = [32|Out1], pp_dump_ws(Cs, space, Out1) ; pp_dump_ws(Cs, S, Out) ) ; Out = [C|Out1], pp_dump_ws(Cs, text, Out1) ).
 pp_set_macro(N, Ps, Cs) :- nb_getval('$pp_gen', G), pp_key(N, K), nb_setval(K, mac(G, Ps, codes(Cs), none)).
 pp_undefine(N) :- nb_getval('$pp_gen', G), pp_key(N, K), nb_setval(K, undef(G)).
 %% a name's macro: this run's, or, in the user's file, one of its headers'
@@ -446,11 +465,16 @@ pp_predef_macro(N, obj, Cs) :-
     ;   \+ nb_current('$ccl_iso', yes), pp_gnu_table(Tab), pp_predef(N, Tab, T) -> true    % a GNU mode's own (0.214): linux and unix, C++'s __GLIBCXX_TYPE_INT_N_0
     ;   ccl_lang(cpp), pp_predef(N, cpp, T)
     ;   ccl_lang(c), pp_predef(N, c, T) ),                                            % C's own beyond the levels' (0.117): __SIZEOF_INT128__
-    atom_codes(T, Cs).
+    ( T = '$version'(W) -> pp_version_text(W, Cs) ; atom_codes(T, Cs) ).
 %% A FUNCTION-LIKE PREDEFINED MACRO (0.194), `__INT64_C(c)' and kin, is the fact whose name holds its parameter list as
 %% clang writes it, `'__INT64_C(c)'': asked by the name alone where no object-like one is, through the same tables. They
 %% were facts no lookup reached, and `__INT64_C(5)' was a call of an undeclared function
 pp_predef_macro(N, [c], Cs) :- atom_concat(N, '(c)', FN), pp_predef_macro(FN, obj, Cs).
+%% THE COMPILER'S VERSION STRINGS (1.6.126): `__clang_version__' is the clang that the compiler stands for and its own version,
+%% `"23.1.6 (cicilang 1.6.126)"', and `__VERSION__' the compiler's, `"cicilang 1.6.126 (Clang 23.1.6 compatible)"' --
+%% clang's own name its distribution's build; both were no macros, and a program that prints one did not build
+pp_version_text(W, Cs) :- ( catch(ccl_version(V), _, fail) -> true ; V = '1' ),
+    ( W == clang -> format(codes(Cs), '"23.1.6 (cicilang ~w)"', [V]) ; format(codes(Cs), '"cicilang ~w (Clang 23.1.6 compatible)"', [V]) ).
 pp_target_table(TT) :- pp_os(O), pp_arch(A), atomic_list_concat([O, '_', A], TT).
 %% C's levels, the newest first: what -std=c23 answers where C17's table would -- and C11's and C99's own `__STDC_VERSION__'
 %% (0.221; C11 6.10.8.1, C99 6.10.8): C17's 201710L answered -std=c11, and -std=c99, taken for C23 by `S >= 23', C23's 202311L
@@ -1414,28 +1438,38 @@ pp_reline_el(X, _, X).
 %% `namespace ns { #include "h.h" }' over h.h's `std::size_t' was `not lowered yet: typedef(scoped([std],size_t))',
 %% over 0.309 too. '$pp_depth' is d(Open, Recent, Last), set once a text line (pp_run/3): Open the stack, b(inner),
 %% b(outer), p and s; Recent the first three tokens since the last `;', `{' or `}'
+%% AN ITEM THAT HAS BEGUN IS INNER TOO (1.6.126; C17 6.10.2/3): `static const int', then `#include "names.inc"', then `;' was
+%% `syntax error: could not read this item', the #include passed on as an item after the declaration's first tokens, where
+%% clang reads the names -- Recent holds a token since the last `;', `{' or `}', and a directive that the run keeps for the
+%% reader (a #define's event, a #pragma) is none of them
 pp_depth_reset :- nb_setval('$pp_depth', d([], [], none)), nb_setval('$pp_spliced', []).
-pp_top_inner :- nb_current('$pp_depth', d(O, _, Last)), ( member(X, O), X \== b(outer) -> true ; Last == '=' ), !.
+pp_top_inner :- nb_current('$pp_depth', d(O, R, Last)), ( member(X, O), X \== b(outer) -> true ; Last == '=' -> true ; R = [_|_] ), !.   % ... or an item that has begun (1.6.126)
 pp_depth_seg(S, E) :- nb_getval('$pp_depth', D0), pp_depth_walk(S, E, D0, D), ( D == D0 -> true ; nb_setval('$pp_depth', D) ).
 pp_depth_walk(S, E, D, D) :- ( var(S) ; S == E ), !.
 pp_depth_walk([X|Xs], E, D0, D) :- !, pp_depth_el(X, D0, D1), pp_depth_walk(Xs, E, D1, D).
 pp_depth_walk(_, _, D, D).
 pp_depth_el(pp_out(K), D0, D) :- !, nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D).
 pp_depth_el(h(T, _), D0, D) :- !, pp_depth_el(T, D0, D).
-pp_depth_el(tok(K, V, _), d(O, R, _), D) :- !, pp_depth_tok(K, V, O, R, D).
+pp_depth_el(tok(pp, _, _), D, D) :- !.   % a directive kept for the reader is no token of an item (1.6.126)
+pp_depth_el(tok(K, V, _), d(O, R, Last), D) :- !, pp_depth_tok(K, V, O, R, Last, D).
 pp_depth_el(_, D, D).
-pp_depth_tok(dg, A, O, R, D) :- pp_digraph(A, P), !, pp_depth_tok(p, P, O, R, D).
-pp_depth_tok(p, '{', O, R, d([b(Kd)|O], [], '{')) :- !, ( ccl_lang(cpp), pp_depth_outer(R) -> Kd = outer ; Kd = inner ).
-pp_depth_tok(p, '}', O, _, d(O1, [], '}')) :- !, pp_depth_close(O, O1).
-pp_depth_tok(p, '(', O, R, d([p|O], R1, '(')) :- !, pp_depth_recent(R, p-'(', R1).
-pp_depth_tok(p, '[', O, R, d([s|O], R1, '[')) :- !, pp_depth_recent(R, p-'[', R1).
-pp_depth_tok(p, ')', O, R, d(O1, R1, ')')) :- !, ( O = [p|O1] -> true ; O1 = O ), pp_depth_recent(R, p-')', R1).
-pp_depth_tok(p, ']', O, R, d(O1, R1, ']')) :- !, ( O = [s|O1] -> true ; O1 = O ), pp_depth_recent(R, p-']', R1).
-pp_depth_tok(p, ';', O, _, d(O, [], ';')) :- !.
-pp_depth_tok(K, V, O, R, d(O, R1, V)) :- pp_depth_recent(R, K-V, R1).
-pp_depth_close([b(_)|O], O) :- !.
-pp_depth_close([_|O0], O) :- !, pp_depth_close(O0, O).
-pp_depth_close([], []).
+pp_depth_tok(dg, A, O, R, Last, D) :- pp_digraph(A, P), !, pp_depth_tok(p, P, O, R, Last, D).
+pp_depth_tok(p, '{', O, R, Last, d([b(Kd)|O], [], '{')) :- !, ( ccl_lang(cpp), pp_depth_outer(R) -> Kd = outer ; pp_depth_tag(O, R, Last) -> Kd = tag ; Kd = inner ).
+pp_depth_tok(p, '}', O, _, _, d(O1, R1, '}')) :- !, pp_depth_close(O, O1, Kd), ( Kd == tag -> R1 = [p-'}'] ; R1 = [] ).   % a tag's body ends no item (1.6.126)
+pp_depth_tok(p, '(', O, R, _, d([p|O], R1, '(')) :- !, pp_depth_recent(R, p-'(', R1).
+pp_depth_tok(p, '[', O, R, _, d([s|O], R1, '[')) :- !, pp_depth_recent(R, p-'[', R1).
+pp_depth_tok(p, ')', O, R, _, d(O1, R1, ')')) :- !, ( O = [p|O1] -> true ; O1 = O ), pp_depth_recent(R, p-')', R1).
+pp_depth_tok(p, ']', O, R, _, d(O1, R1, ']')) :- !, ( O = [s|O1] -> true ; O1 = O ), pp_depth_recent(R, p-']', R1).
+pp_depth_tok(p, ';', O, _, _, d(O, [], ';')) :- !.
+pp_depth_tok(K, V, O, R, _, d(O, R1, V)) :- pp_depth_recent(R, K-V, R1).
+pp_depth_close([b(K)|O], O, K) :- !.
+pp_depth_close([_|O0], O, K) :- !, pp_depth_close(O0, O, K).
+pp_depth_close([], [], none).
+%% A TAG'S BODY AT AN ITEM'S OWN LEVEL (1.6.126): the brace of `struct s {', `union u {' or `enum e {' -- a tag's word among the
+%% item's first tokens, the token before the brace no `)', `=', `noexcept' or `try', which end a function's head or begin
+%% an initializer -- ends no item at its `}': `struct s { int a; }', then `#include "obj.inc"', then `;' reads the header's
+%% declarator, as clang reads it
+pp_depth_tag(O, R, Last) :- \+ ( member(X, O), X \== b(outer) ), member(kw-K, R), memberchk(K, [struct, union, enum, class]), !, \+ memberchk(Last, [')', '=', noexcept, try, ']']).
 pp_depth_recent(R, T, R1) :- ( R = [_, _, _|_] -> R1 = R ; append(R, [T], R1) ).
 pp_depth_outer([K1-extern, lit-_]) :- pp_depth_word(K1), !.
 pp_depth_word(kw).
@@ -2227,7 +2261,9 @@ pp_predef('_FORTIFY_SOURCE', any, '0').
 pp_predef('__clang__', any, '1').
 pp_predef('__clang_major__', any, '23').
 pp_predef('__clang_minor__', any, '1').
-pp_predef('__clang_patchlevel__', any, '0').
+pp_predef('__clang_patchlevel__', any, '6').   % clang 23.1.6, the gates' and the embedded LLVM's (1.6.126: it was 0)
+pp_predef('__clang_version__', any, '$version'(clang)).   % the two version strings (1.6.126, pp_version_text/2): no macro until then
+pp_predef('__VERSION__', any, '$version'(compiler)).
 pp_predef('__llvm__', any, '1').
 pp_predef('__nonnull', any, '_Nonnull').
 pp_predef('__null_unspecified', any, '_Null_unspecified').
@@ -2354,7 +2390,7 @@ pp_predef('__arm64__', arm64, '1').
 %% machine (below, the x86-64 table): the 64-bit types spelled `long', no `__USER_LABEL_PREFIX__', an unsigned `wint_t'.
 pp_predef('__AARCH64_SIMD__', linux_arm64, '$undef').
 pp_predef('__ARM64_ARCH_8__', linux_arm64, '$undef').
-pp_predef('__ARM_ACLE', linux_arm64, '200').
+pp_predef('__GCC_DESTRUCTIVE_SIZE', linux_arm64, '256').   % clang 23's on aarch64 Linux (1.6.126); Apple's is 128
 pp_predef('__ARM_FEATURE_AES', linux_arm64, '$undef').
 pp_predef('__ARM_FEATURE_ATOMICS', linux_arm64, '$undef').
 pp_predef('__ARM_FEATURE_COMPLEX', linux_arm64, '$undef').
@@ -2371,12 +2407,9 @@ pp_predef('__ARM_FEATURE_RCPC', linux_arm64, '$undef').
 pp_predef('__ARM_FEATURE_SHA2', linux_arm64, '$undef').
 pp_predef('__ARM_FEATURE_SHA3', linux_arm64, '$undef').
 pp_predef('__ARM_FEATURE_SHA512', linux_arm64, '$undef').
-pp_predef('__ARM_NEON_SVE_BRIDGE', linux_arm64, '$undef').
 pp_predef('__ARM_NEON__', linux_arm64, '$undef').
-pp_predef('__ARM_PREFETCH_RANGE', linux_arm64, '$undef').
 pp_predef('__BIGGEST_ALIGNMENT__', linux_arm64, '16').
 pp_predef('__CHAR_UNSIGNED__', linux_arm64, '1').
-pp_predef('__FUNCTION_MULTI_VERSIONING_SUPPORT_LEVEL', linux_arm64, '$undef').
 pp_predef('__HAVE_FUNCTION_MULTI_VERSIONING', linux_arm64, '$undef').
 pp_predef('__LDBL_DECIMAL_DIG__', linux_arm64, '36').
 pp_predef('__LDBL_DENORM_MIN__', linux_arm64, '6.47517511943802511092443895822764655e-4966L').
@@ -2414,8 +2447,6 @@ pp_predef('__INT_LEAST64_FMTi__', linux_arm64, '"li"').
 pp_predef('__INT_LEAST64_MAX__', linux_arm64, '9223372036854775807L').
 pp_predef('__INT_LEAST64_TYPE__', linux_arm64, 'long int').
 pp_predef('__NO_MATH_ERRNO__', linux_arm64, '$undef').
-pp_predef('__SIG_ATOMIC_MIN__', linux_arm64, '$undef').
-pp_predef('__SIG_ATOMIC_TYPE__', linux_arm64, '$undef').
 pp_predef('__UINT64_C_SUFFIX__', linux_arm64, 'UL').
 pp_predef('__UINT64_FMTX__', linux_arm64, '"lX"').
 pp_predef('__UINT64_FMTo__', linux_arm64, '"lo"').
@@ -2436,9 +2467,9 @@ pp_predef('__UINT_LEAST64_FMTx__', linux_arm64, '"lx"').
 pp_predef('__UINT_LEAST64_MAX__', linux_arm64, '18446744073709551615UL').
 pp_predef('__UINT_LEAST64_TYPE__', linux_arm64, 'long unsigned int').
 pp_predef('__USER_LABEL_PREFIX__', linux_arm64, '').
-pp_predef('__WCHAR_MIN__', linux_arm64, '$undef').
+pp_predef('__WCHAR_MIN__', linux_arm64, '0U').   % clang 23 defines the minima on Linux too (1.6.126): an unsigned wchar_t's and wint_t's are 0U
 pp_predef('__WINT_MAX__', linux_arm64, '4294967295U').
-pp_predef('__WINT_MIN__', linux_arm64, '$undef').
+pp_predef('__WINT_MIN__', linux_arm64, '0U').
 pp_predef('__WINT_TYPE__', linux_arm64, 'unsigned int').
 pp_predef('__WINT_UNSIGNED__', linux_arm64, '1').
 pp_predef('__clang_literal_encoding__', linux_arm64, '"UTF-8"').
@@ -2471,8 +2502,6 @@ pp_predef('__INT_LEAST64_MAX__', linux_x86_64, '9223372036854775807L').
 pp_predef('__INT_LEAST64_TYPE__', linux_x86_64, 'long int').
 pp_predef('__LAHF_SAHF__', linux_x86_64, '$undef').
 pp_predef('__NO_MATH_ERRNO__', linux_x86_64, '$undef').
-pp_predef('__SIG_ATOMIC_MIN__', linux_x86_64, '$undef').
-pp_predef('__SIG_ATOMIC_TYPE__', linux_x86_64, '$undef').
 pp_predef('__SSE3__', linux_x86_64, '$undef').
 pp_predef('__SSE4_1__', linux_x86_64, '$undef').
 pp_predef('__SSSE3__', linux_x86_64, '$undef').
@@ -2496,9 +2525,8 @@ pp_predef('__UINT_LEAST64_FMTx__', linux_x86_64, '"lx"').
 pp_predef('__UINT_LEAST64_MAX__', linux_x86_64, '18446744073709551615UL').
 pp_predef('__UINT_LEAST64_TYPE__', linux_x86_64, 'long unsigned int').
 pp_predef('__USER_LABEL_PREFIX__', linux_x86_64, '').
-pp_predef('__WCHAR_MIN__', linux_x86_64, '$undef').
 pp_predef('__WINT_MAX__', linux_x86_64, '4294967295U').
-pp_predef('__WINT_MIN__', linux_x86_64, '$undef').
+pp_predef('__WINT_MIN__', linux_x86_64, '0U').   % clang 23's (1.6.126): wint_t is unsigned on Linux
 pp_predef('__WINT_TYPE__', linux_x86_64, 'unsigned int').
 pp_predef('__WINT_UNSIGNED__', linux_x86_64, '1').
 pp_predef('__clang_literal_encoding__', linux_x86_64, '"UTF-8"').
@@ -2584,7 +2612,7 @@ pp_predef('__cpp_init_captures', cpp, '201304L').
 pp_predef('__cpp_initializer_lists', cpp, '200806L').
 pp_predef('__cpp_inline_variables', cpp, '201606L').
 pp_predef('__cpp_lambdas', cpp, '200907L').
-pp_predef('__cpp_named_character_escapes', cpp, '202207L').   % P2071's value (0.194): 202606L was no value a clang has
+pp_predef('__cpp_named_character_escapes', cpp, '202606L').   % clang 23's value at each level (1.6.126); P2071's 202207L until then (0.194)
 pp_predef('__cpp_namespace_attributes', cpp, '201411L').
 pp_predef('__cpp_nested_namespace_definitions', cpp, '201411L').
 pp_predef('__cpp_noexcept_function_type', cpp, '201510L').

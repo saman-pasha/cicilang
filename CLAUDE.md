@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.125 the versions are: the module 1.6.125 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 266 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 287 (`ccl_lowering_version/1`,
+At 1.6.126 the versions are: the module 1.6.126 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 267 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 288 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -338,6 +338,7 @@ module/gen-xid.pl           writes library/ccl_xid.pl: an identifier's character
                             space past ASCII (Perl's Unicode::UCD, the Annex D lists), as clang 18 and 21 take them
 module/gen-wgroups.sh       writes library/ccl_wgroups.pl: clang's warning groups and their kinds, from LLVM's diagtool
                             tree (1.6.119, 1.6.120)
+module/gen-cpus.sh          writes library/ccl_cpus.pl: the CPU names that clang takes, from clang's own lists (1.6.126)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -381,6 +382,8 @@ library/ccl_xid.pl          an identifier's characters past ASCII by the languag
                             ASCII
 library/ccl_wgroups.pl      clang's warning groups, generated (1.6.119): ccl_wparent(Group, Parent), and each group's
                             kind, ccl_wgroup(Group, Kind) (1.6.120), loaded at a run's first -W flag
+library/ccl_cpus.pl         clang 23's CPU names, generated (1.6.126): ccl_cpu(Arch, Flag, Name) for x86-64's -march= and
+                            -mtune= and aarch64's -mcpu=, loaded at a run's first CPU flag
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call
@@ -729,7 +732,13 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             later reached goto names (1.6.116); heldplaces.c, designated items at a place that holds
                             another's, a character array's lists that brace elision makes and the items that elision
                             places overridden (1.6.117); nomember.c, a struct's member declarations that declare
-                            nothing, no members, their tags and enumerators the enclosing scope's (1.6.123)
+                            nothing, no members, their tags and enumerators the enclosing scope's (1.6.123);
+                            releasers.c, functions that free what their parameter points to, GCC's cleanups among them,
+                            wholecopies.c, copies that hold another pointer's very value, staticowners.c, own pointers
+                            of static storage, and ljvolatile.c, volatile pointers across a longjmp, each built as C and
+                            as C++; igotodefers.c, computed gotos beside a defer; protoorder.c, calls with no prototype
+                            and the declarations before a call; gotofor.c, a goto into a for that declares its
+                            variables, and the compiler's version strings (1.6.126)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -771,9 +780,8 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             an own copy (1.6.18);
                             loop_pass_leak.c, loop_pass_owner.c, loop_pass_three.c, loop_pass_after.c,
                             loop_pass_continue.c, loop_pass_do.c, loop_pass_goto.c, lj_loop_back.c and move_loop_do.c,
-                            what a later pass of a loop meets (1.6.19); skipped_null_decl.c, static_null_lazy.c,
-                            lj_volatile_held.c and lj_volatile_typedef.c, what a pointer declared null and a volatile
-                            local refuse still (1.6.20); complit_*.c and slot_*.c, a compound literal's address and a
+                            what a later pass of a loop meets (1.6.19); skipped_null_decl.c and static_null_lazy.c,
+                            what a pointer declared null refuses still (1.6.20); complit_*.c and slot_*.c, a compound literal's address and a
                             global plain slot's pointer freed, given to an owner or returned (1.6.31); freed_*.c, a
                             plain pointer freed twice, written through, read, copied, closed again or handed to getline
                             after its free (1.6.32); freed_one_path_twice.c, a free on one path, then a second;
@@ -795,7 +803,15 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             goto_loop_leak.c, a loop that a goto enters, its first pass's memory replaced in the next
                             (1.6.97); place_cond_leak.c, a place call over a conditional whose arm is new memory that no
                             path frees (1.6.98); gotoloop_leak.c, a loop that only a goto enters, whose body breaks with
-                            new memory in hand (1.6.103)
+                            new memory in hand (1.6.103);
+                            release_*.c, what a function that frees through its parameter refuses still;
+                            interior_free.c, interior_handout.c, interior_maybe.c, copies_one_freed.c and
+                            copy_sum_test.c, a pointer into the middle of new memory freed or handed out and a copy read
+                            after the free; freed_addr_read.c, a freed pointer's address handed to a function that reads
+                            it; static_owner_*.c and static_local_owner_free.c, an own pointer of static storage taken
+                            with no move, freed twice, returned with no tie and read after a store, a call or a free;
+                            lj_handler_leak.c, lj_handler_twice.c and lj_unsplit_overwrite.c, a jump's handler that
+                            leaks or frees twice (1.6.126)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
