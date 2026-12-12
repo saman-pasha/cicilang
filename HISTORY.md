@@ -448,6 +448,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.129 | the Not done list, IV: a `mutable` own member written in a const member function, whose call ends the caller's borrows; a member function's result tied to its object, `tie this`; a record of static pointers stored into new memory; a switch over a setjmp's value; a type declared in an anonymous union refused; GCC's `noreturn` on a pointer to a function; six sentences of Not done that were done already taken out | committed while its chain runs: the chain's toolchain, flow (61, 0 findings), reader (174) and compile (675) gates GREEN over a snapshot before the noreturn pointer, the compile gate GREEN (676) over the committed tree; 1.6.127's ccllib gate GREEN (625); 19 broken copies, all caught; seven run fixtures, ten refusals (reader 268, lowering 291) |
 | 1.6.130 | the Not done list, V: ccllib's values -- the hash of a string, a view, a bitset, an optional, a variant, the pointers and a floating number; the streams over a string, a view, a bitset and the pointers, `>>` into a string and `getline`; the truth value of an instance, `if (p)`, its `!` and its steps, and `p == nullptr`; a data member's calls in a member function; `to_string` of a bitset, `variant_size`, `equal_range`; a macro file's clause for a predicate that exists refused at the load, and two macro files of one predicate each its unit's; a step over a plain struct in C++ in clang++'s words | 1.6.129's chain GREEN in every gate (driver 603, cross 360, library read 24, C++ 2163, ccllib 631) and its tree's flow gate GREEN; this step's reader (179), compile (678), ccllib (655) and flow (61, 0 findings) gates GREEN over a snapshot, the flow gate after one lint finding in a fixture; a net of 34 C++ fixtures, all the same; 74 broken copies, all caught; the driver, C++, cross and library gates over this step are the next chain's (reader 269, lowering 292) |
 | 1.6.131 | the Not done list, VI: a declaration that a goto jumps past is followed, a hole of the safe part that the probes found; C++'s references at namespace scope and a static local's address in another static local's initializer; C++'s anonymous unions at namespace and at block scope; a union's member types and a local class's member classes; GCC's alias of a member function, each class of the unit asked; four redundant tests out, and the records of unreached tests moved from Not done to the instruments' findings | committed before its chain: reader (180), compile (688) and flow (61, 0 findings) gates GREEN over snapshots; two C++ nets, the first with one refusal that the union's rule was narrowed for, the second of 46 fixtures all the same; 31 broken copies, all caught, two by a new reader check; the driver, C++, cross, library and ccllib gates over 1.6.130 and this step are the next chain's (reader 270, lowering 293) |
+| 1.6.132 | the Not done list, VII: a braced new of plain records and arrays; a plain union's member type; GCC's alias of a function template's instance; ccllib's bitset from a stream and beside a number, its pointers beside a null pointer, a literal zero, an element's compound assignment; a lambda and a block's anonymous union, a static local, an unevaluated operand's local; a reference's initializer judged as a call's argument is; the chain over 1.6.130 and 1.6.131 | committed before its chain: reader (180), compile (689) and flow (61, 0 findings) gates GREEN over a snapshot; four C++ nets, the last of 120 fixtures all the same, the second and the third with three faults of the reference rule's first text, mended; 65 broken copies, all caught; the chain over 1.6.131 GREEN to its C++ gate (driver 607, cross 365, libcxx 24, cpp 2176, 0 failed), its ccllib gate still running; the driver, C++, cross, library and ccllib gates over this step are the next chain's (reader 271, lowering 294) |
 
 ## M5 — the C++ mode
 
@@ -34606,3 +34607,107 @@ the second, over the mended tree, of 46 fixtures -- every run fixture of the C++
 READ, and this step owes the same: no chain ran between the two commits, and one chain over this commit runs every gate
 over both steps; the next commit carries its numbers and mends what it finds. Nothing is claimed of those gates. No CI
 job ran (the owner's rule of 0.271).
+
+## 1.6.132 — the Not done list, VII: braced new-expressions; a plain union's member type; an alias of a template's instance; ccllib's bitset and pointers; lambdas over anonymous unions, static locals and unevaluated operands; a reference's initializer
+
+**1.6.132: the seventh step over the record of Not done. Eight of its records are closed or narrowed. Four older faults
+that the probes of those records met are mended in the same step: a static local in a lambda, an enclosing local in an
+unevaluated operand of a lambda, a braced new of an array of records, and a reference bound to a temporary.**
+
+1. A BRACED NEW OF A PLAIN RECORD AND OF AN ARRAY (`cpp_new_fill_all/5`, `cpp_new_fill/5`, `cpp_new_fill_elems/7`,
+   `cpp_aggregate_args/2`, the reader's `ccl_new_dims//2`; the record of 1.6.131). `new V{ { 6, 7 } }` over a union
+   whose first member is a struct was `not lowered yet: expr(init(...))`: one braced list was taken as a value of the
+   first member's type. The probes beside it found the same refusal for an array of structs whose elements have their
+   own lists, `new P[2]{ { 16, 17 }, { 18, 19 } }`, and that `new int[n][2]` was not read at all. Each item is stored a
+   leaf at a time.
+2. A PLAIN UNION'S MEMBER TYPE (`cpp_plain_member_type/3`; the record of 1.6.131). A union of data members alone stays
+   C's union, and `V::In` names the struct that its member's declaration defines, behind an array's and a pointer's
+   declarator too.
+3. GCC'S ALIAS OF A FUNCTION TEMPLATE'S INSTANCE (`cpp_own_itanium_fn/2`, `cpp_ita_own_fn_instance/7`,
+   `'$cpp_fninst'/7`; the record of 1.6.8). `alias("_Z5twiceIiET_S0_")` names `twice<int>`. An instance that the unit
+   makes after the alias is named too (`cpp_alias_late/2`): the first text named one made before the alias alone, and
+   the targets that no name answers are asked again when the unit's instances are made, in a linkage specification's
+   items too. The record leaves Not done.
+4. CCLLIB: A BITSET FROM A STREAM, AND A NUMBER BESIDE A BITSET (`ccllib_stream_inst_fn/3`, `ccllib_bitset_num_fn/2`;
+   the bitset's record). `in >> b` reads the characters 0 and 1, as libc++'s does; `b == 5`, `5 == b`, `b &= 6`, `b |=
+   1` and `b ^= 3` make the bitset of the number as C++'s constructor does.
+5. A LITERAL ZERO IS A NULL POINTER CONSTANT, AND THE POINTERS ORDER BESIDE A NULL POINTER (`ccl_arg_type_words/2`,
+   `ccl_iop_binary/4`, memory.pl's `_lt_ptr_void`, `_gt_ptr_void`, `_lt_nullptr_t`, `_gt_nullptr_t`; the unique_ptr's
+   record; reader 271). `p == 0` was refused; `p <= NULL` asked the plain `_le` first, which takes two pointers. The
+   typed forms of `<=` and `>=` go first now.
+6. A COMPOUND ASSIGNMENT OF AN ELEMENT THAT `[]` GIVES AS A VALUE (`ccl_iop_assign/4`; the operators' record). `v[i] |=
+   x` is the call of the macro's `_set_item` over the element's old value; an index with an effect is read once. C++'s
+   bitset has no such operator: the form is the language's own. The refusal fixture `op_item.c` holds a macro with no
+   `_set_item` now.
+7. A LAMBDA THAT NAMES A MEMBER OF A BLOCK'S ANONYMOUS UNION IS REFUSED IN CLANG++'S WORDS (the reader's
+   `ccl_lambda_capture_fault/3`; the record of 1.6.131), at the line of the statement that uses the name; an unevaluated
+   operand, `sizeof(i)`, uses nothing and is taken.
+8. A STATIC LOCAL THAT A LAMBDA'S BODY NAMES IS REACHED WITH NO CAPTURE (`cpp_static_shared/2`, `ccl_static_local/2`),
+   an older fault that the probes of item 7 met: under `[]` it was `use of undeclared identifier`, and under `[=]` the
+   static was copied into the closure, so a later read met an old value. The closure holds a reference to the static.
+   THE FIRST TEXT OF THE RULE TOOK A CONSTANT TOO, and a probe showed the fault before a gate did: a lambda that reads a
+   `static const int` lost its conversion to a pointer to a function, which it had. A constant is read by its value, as
+   before. A static local in a capture list is refused in clang++'s words.
+9. AN ENCLOSING LOCAL THAT A LAMBDA NAMES IN UNEVALUATED OPERANDS ALONE (`cpp_lambda_uneval_names/4`,
+   `ccl_used_names/3`), an older fault that the probes of item 7 met: `int x; auto f = [] { return sizeof(x); };` was
+   `use of undeclared identifier 'x'`, and `decltype(x) y;` there `decltype_unknown`. The first text declared the name
+   `extern` in the closure's body; a block's `extern` under `sizeof` is refused in C++ too, so the names are written out
+   of the body: `decltype(x)` is the declared type, and any other operand reads an lvalue of the type that nothing
+   evaluates.
+10. A REFERENCE'S INITIALIZER IS JUDGED AS A CALL'S ARGUMENT IS (`cpp_ref_init_check/2`, `cpp_global_ref_check/1`,
+    `cpp_rref_lvalue/4`), an older fault that a broken copy of item 9 showed: the copy made `decltype(x) y = 4;` a
+    reference, and the program built. `int &y = 4;`, `double &d = i;`, a namespace's `int &g = 4;` and `int &&e = x;`
+    built; `int &r = ci;` was refused by name. Each is clang++'s words now, by the rules that 1.6.49 and 1.6.51 wrote
+    for a call. THE NET FOUND THREE FAULTS OF THE RULE'S FIRST TEXT, which asked every reference: `lifeext.cpp` printed
+    a second `drop`, of nothing -- the typing of a class's value, `const Tag &a = Tag(1);`, made a temporary of the
+    declaration's --; `arrayprvalues.cpp` was refused, `const A2 &q = A2{7, 8};`, a const through a typedef of an array;
+    and `bindsubrange.cpp` was refused, a structured binding over the tuple protocol, which the desugaring writes `auto
+    &b = get<0>($bind)`. A const lvalue reference is not asked now, the typing leaves the list of temporaries as it was,
+    and the desugaring's own declarations are not asked. Two guards that copies showed to change nothing went out, and
+    with the first of them a scalar for a class's reference, `S &r = x;`, is refused in clang++'s words too.
+11. FOUND AND LEFT, IN NOT DONE: a lambda with no capture that names a static local converts to no pointer to a
+    function, and its closure is not empty; a class's prvalue for a non-const lvalue reference builds, a member
+    reference bound to a temporary has the const reference's words, and a reference bound to a moved class object is
+    refused by the safe part; the line of a lambda's refusal is the statement's first line.
+
+THE BROKEN COPIES. Sixty-five copies of the library, each with one rule of the step broken: seventeen of the
+desugaring's new-expressions, member types and aliases, thirteen of ccllib's modules, six of the reader's operators, six
+of the lambda's refusals over an anonymous union, twelve of the static local and the unevaluated names, eleven of the
+reference's initializer. Of the first forty-two, four were caught by nothing: the `nullptr` forms of the two pointers'
+order, which no C program reaches (C17 has no `nullptr`); a shared_ptr's `<` beside a null pointer; and the rule that
+keeps a static out of a default capture, whose copy changed no value that the fixture read.
+`test/cpp/run/ccllibnullptr.cpp`, a line of `values.c` and a class's static with a counting copy constructor hold them
+now. Of the later twenty-three, three were caught by nothing: the clause of `decltype` over an unevaluated name, whose
+copy built `decltype(x) y = 4;` as a reference bound to a literal -- the fault of item 10 --; the test of a name that
+the body uses, which no fixture reached before a constant read with no capture was added; and a guard of a deduced
+reference in the block's rule, which changed nothing, and went out of the text. All sixty-five are caught in one run
+over the step's last text.
+
+THE FIXTURES. `test/cpp/run/newbraces.cpp` (clean under valgrind), `plainmembers.cpp`, `aliasinstances.cpp`,
+`lambdastaticlocals.cpp`, `lambdaunevallocals.cpp`, `localrefkept.cpp` and `ccllibnullptr.cpp`, each clang++'s or std's
+lines; `test/c/run/elemassign.c`, built as C and as C++; the refusals `test/cpp/anonunion_capture.cpp`,
+`anonunion_capturelist.cpp`, `anonunion_captureline.cpp`, `staticcap_val.cpp`, `staticcap_ref.cpp`, `localref_temp.cpp`,
+`localref_decltype.cpp`, `localref_unrelated.cpp`, `localref_drops.cpp`, `localref_call.cpp`, `localref_rref.cpp`,
+`localref_class.cpp`, `localref_classtemp.cpp` and `globalref_temp.cpp`, fourteen pairs of the C++ gate;
+`test/ccllib/textstreams.c`, `bitset.c` and `values.c` with their twins, each grown; `test/ccllib/safe/bitset_number.c`,
+which holds a binary operator's number now; `test/c/op_item.c` and the reader check `k153`.
+
+THE VERSIONS. The module 1.6.132. The reader 271. The lowering 294. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.131, which 1.6.130 and 1.6.131 owed: one chain over the commit of 1.6.131 ran every gate over both
+steps. The toolchain GREEN, 17 ok (1 s); the flow gate GREEN, 61 ok, 0 findings (572 s); the reader gate GREEN, 180 ok
+(5 s); the compile gate GREEN, 688 ok and 0 failed (56 s); the driver gate GREEN, 607 ok and 0 failed (1058 s); the
+objects gate GREEN, 29 ok (6 s); the proof GREEN; the cross gate GREEN, 365 ok and 0 failed (410 s); the library read
+GREEN, 24 ok (399 s); the C++ gate GREEN, 2176 ok and 0 failed (2622 s). ITS CCLLIB GATE STILL RAN where this step was
+committed: the next commit carries its line.
+
+THE GATES, on the owner's word to run fewer gates and chains. THIS STEP'S GATES, over a snapshot of the tree as it is
+committed: the reader gate GREEN, 180 ok (5 s); the compile gate GREEN, 689 ok and 0 failed (72 s); the flow gate GREEN,
+61 ok, 0 findings (1216 s, two jobs beside the chain). FOUR NETS OF C++ FIXTURES, the lambda's captures, the reader's
+operators and a reference's declaration being rules that every program reaches. The first, of 73 fixtures of lambdas,
+new-expressions, unions, aliases and operators: 73 the same. The second, over the reference's rule, met two differing,
+`lifeext.cpp` and `arrayprvalues.cpp` (item 10). The third, of 118, met one refused, `bindsubrange.cpp` (item 10). The
+fourth, over the step's last text, of 120 fixtures -- the references, the bindings, the moves, the temporaries, the
+lambdas, the aliases and the step's own --: 120 the same, 0 differ. THE DRIVER, C++, CROSS, LIBRARY AND CCLLIB GATES
+OVER THIS STEP DID NOT RUN: one chain over this commit runs them, and the next commit carries its numbers and mends what
+it finds. Nothing is claimed of those gates. No CI job ran (the owner's rule of 0.271).

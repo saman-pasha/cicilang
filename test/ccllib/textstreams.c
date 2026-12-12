@@ -1,7 +1,8 @@
 /* The streams over ccllib's own types (1.6.130; CCLLIB.md's phase 1d): `<<' of a string, of a view and of a bitset,
-   with the stream's width and fill; to_string of a bitset; `>>' into a string, getline in its two forms, and the
-   string that a read leaves where it fails; a stream's truth value. cicilang builds this file as C and cicilang++ as
-   C++; textstreams.cpp is its twin over std::, which clang++ builds. The three print textstreams.expect. */
+   with the stream's width and fill; to_string of a bitset; `>>' into a string and into a bitset (1.6.132), getline in
+   its two forms, and the string that a read leaves where it fails; a stream's truth value. cicilang builds this file
+   as C and cicilang++ as C++; textstreams.cpp is its twin over std::, which clang++ builds. The three print
+   textstreams.expect. */
 #include <stdio.h>
 #include <unistd.h>
 #include <string.pl>
@@ -70,6 +71,25 @@ int main(void) {
     cout << w;
     wide_in >> w;
     cout << " " << w << endl;
+    stringstream<> bits_in;
+    bits_in << "  1011 0001x 111111111111 2 1";
+    bitset<6> ba;
+    bitset<4> bb;
+    bits_in >> ba;
+    cout << ba << " " << count(ba) << endl;
+    bits_in >> bb;
+    cout << bb;
+    char after;
+    bits_in >> after;
+    cout << after;
+    bits_in >> bb;
+    cout << " " << bb;
+    bits_in >> bb;
+    cout << " " << bb;
+    bits_in >> wide;
+    cout << " " << wide << endl;
+    set(ba, 5);
+    if (!(bits_in >> ba)) cout << "no bits: " << ba << " " << (bits_in ? 1 : 0) << endl;
     stringstream<> out;
     out << s << "/" << v << "/" << b;
     cout << str(out) << endl;

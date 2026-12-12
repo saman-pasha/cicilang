@@ -94,6 +94,12 @@ ccllib_unique_ptr_text(ge, _, "int @{N}_ge(const @N *a, const @N *b) { return a-
 ccllib_unique_ptr_text(bool, _, "int @{N}_bool(const @N *u) { return u->p != 0; }") :- !.
 ccllib_unique_ptr_text(eq_ptr_void, _, "int @{N}_eq_ptr_void(const @N *a, const void *z) { return (const void *)a->p == z; }") :- !.
 ccllib_unique_ptr_text(eq_nullptr_t, _, "int @{N}_eq_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return !a->p; }") :- !.
+%% ... and its order beside a null pointer (1.6.132; [unique.ptr.special]/11 to /14): nothing is less than the null pointer,
+%% and what holds an object is greater; `<=' and `>=' are their negations (the reader's rule of 0.266)
+ccllib_unique_ptr_text(lt_nullptr_t, _, "int @{N}_lt_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)a; (void)z; return 0; }") :- !.
+ccllib_unique_ptr_text(gt_nullptr_t, _, "int @{N}_gt_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return a->p != 0; }") :- !.
+ccllib_unique_ptr_text(lt_ptr_void, _, "int @{N}_lt_ptr_void(const @N *a, const void *z) { return (unsigned long)a->p < (unsigned long)z; }") :- !.
+ccllib_unique_ptr_text(gt_ptr_void, _, "int @{N}_gt_ptr_void(const @N *a, const void *z) { return (unsigned long)a->p > (unsigned long)z; }") :- !.
 ccllib_unique_ptr_text(hash, _, "unsigned long long @{N}_hash(const @N *u) { return ((unsigned long long)u->p ^ 2166136261ULL) * 16777619ULL; }") :- !.
 %% `unique_ptr<point> p = r;' over an own pointer r: the birth by the word of r's type, ptr_own_point, moves r in
 ccllib_unique_ptr_text(Name, T, Text) :- atom(Name), atom_concat(of_ptr_own_, W, Name), catch(ccl_type_word(T, W), _, fail), !,
@@ -170,6 +176,10 @@ ccllib_shared_ptr_text(ge, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_
 ccllib_shared_ptr_text(bool, "int @{N}_bool(const @N *u) { return @{N}_get(u) != 0; }") :- !.
 ccllib_shared_ptr_text(eq_ptr_void, "int @{N}_eq_ptr_void(const @N *a, const void *z) { return (const void *)@{N}_get(a) == z; }") :- !.
 ccllib_shared_ptr_text(eq_nullptr_t, "int @{N}_eq_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return !@{N}_get(a); }") :- !.
+ccllib_shared_ptr_text(lt_nullptr_t, "int @{N}_lt_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)a; (void)z; return 0; }") :- !.   % its order beside a null pointer (1.6.132), as a unique_ptr's
+ccllib_shared_ptr_text(gt_nullptr_t, "int @{N}_gt_nullptr_t(const @N *a, __typeof__(nullptr) z) { (void)z; return @{N}_get(a) != 0; }") :- !.
+ccllib_shared_ptr_text(lt_ptr_void, "int @{N}_lt_ptr_void(const @N *a, const void *z) { return (unsigned long)@{N}_get(a) < (unsigned long)z; }") :- !.
+ccllib_shared_ptr_text(gt_ptr_void, "int @{N}_gt_ptr_void(const @N *a, const void *z) { return (unsigned long)@{N}_get(a) > (unsigned long)z; }") :- !.
 ccllib_shared_ptr_text(hash, "unsigned long long @{N}_hash(const @N *u) { return ((unsigned long long)@{N}_get(u) ^ 2166136261ULL) * 16777619ULL; }") :- !.
 %% the instance's `*p' and `p->m' are its deref and arrow, and make_shared and make_shared_for_overwrite its makers
 pointer_shared_ptr.

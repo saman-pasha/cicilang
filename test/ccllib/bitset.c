@@ -138,7 +138,25 @@ static int many(long n) {
     printf("%lu %zu %zu %zu\n", h, count(a), count(b), count(c));
     return 0;
 }
+/* a number as the right operand of the member operators (1.6.132): the set that the number makes */
+static void numbers(void) {
+    bitset<12> b = 0x0f5;
+    bitset<70> w = 7;
+    unsigned long big = 0xffffUL;
+    long neg = -1;
+    printf("%d %d %d %d\n", b == 0x0f5, b == 5, b != 5, 0x0f5 == b);
+    b &= 0x0f0;
+    printf("%d %llu\n", b == 0xf0, to_ullong(b));
+    b |= 5u;
+    b ^= big;
+    printf("%llu %d\n", to_ullong(b), b == 0xf0a);
+    w |= neg;
+    printf("%zu %d\n", count(w), w == neg);
+    w &= 3;
+    printf("%zu %d %d\n", count(w), w == 3L, w != 3LL);
+}
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1]));
+    numbers();
     return surface();
 }

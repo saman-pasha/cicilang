@@ -1597,6 +1597,7 @@ dr_value_text(elementwise_minmax_arg(N, A), [N, ' argument must be a vector, int
 dr_value_text(elementwise_types(A, B), ['arguments are of different types (''', A, ''' vs ''', B, ''')']).
 dr_value_text(ref_rvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an rvalue of type ''', A, '''']).   % ... and a scalar's prvalue for a reference to a class that has no constructor (1.6.59)
 dr_value_text(ref_lvalue_bind(R, A), ['reference to type ''', R, ''' could not bind to an lvalue of type ''', A, '''']).   % ... an array of more qualifiers for a const reference
+dr_value_text(rref_lvalue_bind(R, A), ['rvalue reference to type ''', R, ''' cannot bind to lvalue of type ''', A, '''']).   % C++: an lvalue of its own type for a declared rvalue reference (1.6.132)
 dr_value_text(default_const_class(A), ['default initialization of an object of const type ''', A, ''' without a user-provided default constructor']).   % ... and of a class (1.6.50)
 dr_value_text(constexpr_uninit(N), ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % ... and a constexpr one
 dr_value_text(static_ptr_int(A, B), ['static_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++ (1.6.107, cpp_static_ptr_check/3)

@@ -62,6 +62,17 @@ cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :-
     cpp_ita_type(Ret, Subs3, _, RText, Subs4),                                              % the RETURN TYPE, which only a template's encoding carries
     cpp_ita_params(Ps, V, Subs4, PText, _),
     atomic_list_concat(['_ZN', T1, 'I', AText, 'EE', RText, PText], Name).
+%% ... AND THE PROGRAM'S OWN TEMPLATE'S INSTANCE (1.6.132), which this compiler emits under a name of its own: at file scope the
+%% name is unscoped, `_Z5twiceIiET_S0_' -- the template's name a candidate, no `N ... E' --, in a namespace nested as above
+cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Name) :- atom(F), cpp_plain_ns_name(F, N, NP),
+    cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args), nb_setval('$cpp_ita_tps', Refs),
+    (   cpp_ita_own_fn_inst_(NP, N, TPs, Args, Ret, Ps, V, Name0) -> nb_setval('$cpp_ita_tps', []), Name = Name0
+    ;   nb_setval('$cpp_ita_tps', []), fail ).
+cpp_ita_own_fn_inst_([], F, TPs, Args, Ret, Ps, V, Name) :- !,
+    ccl_byte_length(F, L), atomic_list_concat([L, F], C1), cpp_ita_level(C1, '', L, F, [], T1, Subs2),
+    cpp_ita_fn_targs(TPs, Args, Subs2, AText, Subs3), cpp_ita_type(Ret, Subs3, _, RText, Subs4), cpp_ita_params(Ps, V, Subs4, PText, _),
+    atomic_list_concat(['_Z', T1, 'I', AText, 'E', RText, PText], Name).
+cpp_ita_own_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :- cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name).
 %% A FUNCTION TEMPLATE'S ARGUMENTS BY ITS PARAMETERS (0.221; Itanium 5.1.5.4 and its <template-param-decl>, as clang 18 and 21
 %% spell them): a type is its type and a type pack `J ... E'; a value is `L', its parameter's type, the number, `E' (0.137's
 %% cpp_ita_value/3) -- and where the parameter's type is a placeholder or another parameter, the parameter's declaration

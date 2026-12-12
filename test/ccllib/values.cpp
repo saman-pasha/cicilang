@@ -52,6 +52,10 @@ int main() {
     std::printf("%d %d %d %d\n", p == nullptr, q == nullptr, p != nullptr, nullptr == q);
     std::printf("%d %d %d %d %d\n", p == nullptr, q == nullptr, nullptr != p, sp == nullptr, sq == nullptr);
     std::printf("%d %d %d %d\n", sp ? 1 : 0, sq ? 1 : 0, sp == nullptr, sq == nullptr);
+    std::printf("%d %d %d %d %d %d\n", p == 0, q == 0, p != 0, 0 == q, sp == 0, 0 != sq);
+    std::printf("%d %d %d %d %d %d %d %d\n", p < nullptr, p > nullptr, p <= nullptr, p >= nullptr, q < nullptr, q > nullptr, q <= nullptr, q >= nullptr);
+    std::printf("%d %d %d %d %d %d %d %d\n", nullptr < p, nullptr > p, nullptr <= q, nullptr >= q, sp < nullptr, sp > nullptr, sq <= nullptr, sq > nullptr);
+    std::printf("%d %d %d %d\n", sq < nullptr, sq >= nullptr, sp <= nullptr, sp >= nullptr);
     p.reset();
     std::printf("%d %d\n", p ? 1 : 0, p == nullptr);
     std::optional<double> on;

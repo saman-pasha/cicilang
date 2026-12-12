@@ -1221,11 +1221,23 @@ cpp_new_scalars(Ctx, Spec, T, N1, Items, E) :-
     PT = ptr([], T), SizeT = base([], [unsigned, long]), ccl_gensym('$an', Nv), ccl_gensym('$ap', P),
     Size = bin('*', id(Nv), sizeof_type(T)), cpp_alloc_call(Spec, T, Size, P, Call, Undo, NT),
     ( Items == none -> M = garbage, Items1 = [] ; NT == yes -> M = nzeroed(Size), Items1 = Items ; M = zeroed(Size), Items1 = Items ),
-    findall(expr(0, assign('=', index(id(P), int(J)), V)), ( nth0(J, Items1, V0), ( V0 = item(_, V) -> true ; V = V0 ) ), Sets),
+    findall(V, ( member(V0, Items1), ( V0 = item(_, V) -> true ; V = V0 ) ), Vs), cpp_new_fill_all(Vs, T, P, 0, Sets),
     ( Sets \== [], Undo \== none -> Sets1 = [eh_cleanup(0, block([expr(0, Undo)]))|Sets] ; Sets1 = Sets ),   % an item that throws gives the block back
     ( NT == yes, Sets1 \== [] -> Body = [if(0, id(P), block(Sets1), none)] ; Body = Sets1 ),
     append([declaration(0, none, SizeT, [var(Nv, SizeT, '$cpp_walked'(N1))]), declaration(0, none, T, [var(P, PT, alloc(M, T, Call))])|Body], [expr(0, id(P))], Stmts),
     cpp_expr(Ctx, stmt_expr(block(Stmts)), E).
+%% ... THE ITEMS OF `new T[n]{...}', stored over the zero bytes, an element after an element (1.6.132). AN ELEMENT'S OWN BRACED LIST
+%% is the compound literal of its values: `new P[2]{ { 16, 17 }, { 18, 19 } }' over a plain struct was `not lowered yet:
+%% expr(init(...))', the list stored as a value. AN ELEMENT THAT IS AN ARRAY, `new int[n][2]{ { 20, 21 }, { 22, 23 } }', takes its
+%% list an element at a time, or, with its braces elided ([dcl.init.aggr]/15), as many of the items as it has elements
+cpp_new_fill_all([], _, _, _, []) :- !.
+cpp_new_fill_all(Vs, T, P, J, Sets) :- cpp_new_fill(T, index(id(P), int(J)), Vs, Rest, S1), J1 is J + 1, cpp_new_fill_all(Rest, T, P, J1, S2), append(S1, S2, Sets).
+cpp_new_fill(T, Place, Vs0, Vs, Sets) :- catch(ccl_resolve_type(T, arr(BE, ET)), _, fail), catch(ccl_const_eval(BE, B), _, fail), integer(B), !,
+    (   Vs0 = [V|Vs], nonvar(V), V = init(Sub) -> findall(X, ( member(X0, Sub), ( X0 = item(_, X) -> true ; X = X0 ) ), Xs), cpp_new_fill_elems(ET, Place, 0, B, Xs, _, Sets)
+    ;   cpp_new_fill_elems(ET, Place, 0, B, Vs0, Vs, Sets) ).
+cpp_new_fill(T, Place, [V|Vs], Vs, [expr(0, assign('=', Place, V1))]) :- ( nonvar(V), V = init(_) -> V1 = compound_lit(T, V) ; V1 = V ).
+cpp_new_fill_elems(_, _, K, B, Vs, Vs, []) :- ( K >= B ; Vs == [] ), !.
+cpp_new_fill_elems(ET, Place, K, B, Vs0, Vs, Sets) :- cpp_new_fill(ET, index(Place, int(K)), Vs0, Vs1, S1), K1 is K + 1, cpp_new_fill_elems(ET, Place, K1, B, Vs1, Vs, S2), append(S1, S2, Sets).
 %% PLACEMENT `new T[n]' (0.117; refused by name before): n objects made in the storage the placement argument names,
 %% with NO cookie -- the Itanium ABI asks for none when the allocation function is the global placement
 %% `operator new[](size_t, void *)' -- each by the default constructor, or from its braced item, the rest

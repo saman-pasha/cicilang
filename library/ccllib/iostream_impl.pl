@@ -312,6 +312,26 @@ ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), atom_concat(read_, W, Name)
         if (c == 32 || (c >= 9 && c <= 13)) { @{N}__ungetc(o, c); return o; }
     }
 }'], Text).
+%% `in >> b' into a bitset (1.6.132; [bitset.operators]/5): after the white space, the characters 0 and 1, as many as the set
+%% has bits at most; the character that ends them stays in the stream. The set is the one that its constructor makes of that
+%% text -- the last character the bit 0 --, and with no character read it is empty and the stream fails, as libc++'s does
+ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), atom_concat(read_, W, Name), ccllib_instance(W, bitset, [int(K)]), integer(K), !,
+    atomic_list_concat(['@N *@{N}_read_', W, '(@N *o, ', W, ' *x) tie o {
+    int c; size_t n = 0; char b[', K, '];
+    if (!o || o->fail) return 0;
+    do c = @{N}__getc(o); while (c == 32 || (c >= 9 && c <= 13));
+    if (c < 0) { o->fail = 1; return 0; }
+    while (c == 48 || c == 49) {
+        b[n++] = (char)c;
+        if (n == ', K, ') { c = -2; break; }
+        c = @{N}__getc(o);
+    }
+    if (c >= 0) @{N}__ungetc(o, c);
+    for (size_t i = 0; i < sizeof x->w / sizeof x->w[0]; i++) x->w[i] = 0;
+    for (size_t i = 0; i < n; i++) if (b[i] == 49) x->w[(n - 1 - i) / 64] |= 1ull << ((n - 1 - i) % 64);
+    if (!n) { o->fail = 1; return 0; }
+    return o;
+}'], Text).
 ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), ccllib_stream_getline(Pre, Param, End), atom_concat(Pre, W, Name),
     ccllib_instance(W, basic_string, _), !,
     atomic_list_concat(['@N *@{N}_', Name, '(@N *o, ', W, ' *x', Param, ') tie o {

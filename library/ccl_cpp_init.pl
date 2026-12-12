@@ -1099,6 +1099,7 @@ cpp_paren_arith(MT, A) :- catch(( ccl_resolve_type(MT, base(_, [K|_])), atom(K),
 cpp_derived_value([E], C) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_class_of_type(AT1, D) ), _, fail), cpp_derives(D, C), !.
 cpp_aggregate_args([_, _|_], _).                                                          % several values: the list of an aggregate
 cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)
+cpp_aggregate_args([E], _) :- nonvar(E), E = init(_).   % ... and ONE BRACED LIST (1.6.132): the first member's own list, never a copy -- `new V{ { 6, 7 } }' over a union whose first member is a struct was `not lowered yet: expr(init(...))', the list stored as a value
 cpp_aggregate_arg_type(E, T) :- cpp_arg_type(E, T), T \== unknown, !.
 cpp_aggregate_arg_type(E, T) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, E, E1), E1 \== E, ccl_type_of(E1, T), T \== unknown.   % IN THE CLASS BEING BUILT, as cpp_init_arg_class asks: `__rep_(__short())' names a type nested in the class, which the raw form cannot tell
 %% a SCALAR member, its type resolved first (0.112): libc++'s basic_format_args writes `size_t __size_{0};', and the type

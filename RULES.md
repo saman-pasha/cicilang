@@ -3212,6 +3212,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   of a static data member, answered for the unit's first class alone, and a static member of a later class was refused;
   a static data member is named by its class's chain too, a nested class's `_ZN1S2In4deepE`.
   `test/cpp/run/aliasmembers.cpp`, clang++'s line. (1.6.131)
+- ... AND OF A FUNCTION TEMPLATE'S INSTANCE (1.6.132; Itanium 5.1.5.2; `cpp_own_itanium_fn/2`'s first clause,
+  `cpp_ita_own_fn_instance/7` over the notes of the instances, `'$cpp_fninst'/7`, `cpp_fninst_note/7`;
+  `cpp_alias_late/2`): `alias("_Z5twiceIiET_S0_")` names `twice<int>` -- the template-id in the name, the result first
+  and each parameter as the template writes it --, of one type parameter, of two, of a second instance of one template
+  and of a namespace's template. It went on as written, and the lowering said `alias must point to a defined variable or
+  function`. AN INSTANCE THAT THE UNIT MAKES AFTER THE ALIAS is named too: a target that no name answers where its
+  declaration is walked is asked again when the unit's instances are made (`cpp_units/2`), over the unit's own
+  declarations and a linkage specification's. `test/cpp/run/aliasinstances.cpp`, clang++'s lines. Seven copies of the
+  rule broken on purpose are each caught. (1.6.132)
 - ONE REFUSAL AT A PLACE (1.6.8; `ccl_refuse_at/3`): the reader refuses a form by name at a file and a line given,
   `ccl_refuse/1` at the farthest line it reached, `ccl_refuse_line/2` at a line of the file that it reads; 1.6.7's walk
   wrote the pattern again, `ccl_redef_refuse/3`, which is this one now. (1.6.8)
@@ -4596,13 +4605,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_iop_unary/4` after a unary operator's operand, `ccl_iop_assign/4` after an assignment's right side -- begins with
   the instance of its operand (`ccl_iop_inst/2`), which fails at once in a unit that has no instance. REFUSED BY NAME at
   the operator's line: in C a compound assignment, a unary operator and `% & | ^` that the type macro does not define
-  (`the operator += of pt_double is not defined: its type macro defines no pt_double_add_assign`); in C and in C++ a
-  compound assignment of an element that `[]` gives as a value (`the operator |= of an element of bits_12 is not
-  defined: v[i] is a value there, and v[i] = x writes one`), and an assignment of one where the macro defines no
-  `_set_item`. Reader `k148` to `k153`, the refusals over `test/c/op_assign.c`, `op_unary.c`, `op_bit.c`, `op_item.c`
-  and `op_item_set.c`; `test/c/run/operators2.c` over `topers2.pl` -- a set of bits in a word; a number in a struct, its
-  functions made at their first use; a word whose bits `[]` reads -- prints what clang's build of its hand expansion
-  prints, as C and, by the C++ gate, as C++. Reader 183. (0.284, 0.288, 0.304)
+  (`the operator += of pt_double is not defined: its type macro defines no pt_double_add_assign`); in C and in C++ an
+  assignment of an element that `[]` gives as a value where the macro defines no `_set_item`, and a compound assignment
+  of one there (`the operator |= of an element of peek_8 is not defined: v[i] is a value there, and v[i] = x writes
+  one`); where the macro defines `_set_item`, a compound assignment is that call since 1.6.132 (part 4). Reader `k148`
+  to `k153`, the refusals over `test/c/op_assign.c`, `op_unary.c`, `op_bit.c`, `op_item.c` and `op_item_set.c`;
+  `test/c/run/operators2.c` over `topers2.pl` -- a set of bits in a word; a number in a struct, its functions made at
+  their first use; a word whose bits `[]` reads -- prints what clang's build of its hand expansion prints, as C and, by
+  the C++ gate, as C++. Reader 183. (0.284, 0.288, 0.304)
 - **OPERATORS ON INSTANCES, PART 3: THE TRUTH VALUE, `!` AND THE STEPS** (1.6.130; what a unique_ptr, an optional and a
   stream need, and what 0.266 left): WHERE A CONDITION STANDS, AN OBJECT OF AN INSTANCE IS ITS TYPE MACRO'S
   `<name>_bool` (`ccl_iop_truth/2`, `ccl_truth_expr//1`): the condition of an `if` -- C++17's `if (init; cond)` too --,
@@ -4626,6 +4636,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the refusals `test/c/op_step.c` and `op_post_step.c`; `test/cpp/run/ccllibmembers.cpp`;
   `test/ccllib/safe/truth_vector.c` and `step_vector.c`. Eighteen copies of the reader's rules broken on purpose are
   each caught. (1.6.130)
+- **OPERATORS ON INSTANCES, PART 4: A LITERAL ZERO, THE TYPED RELATIONS, AN ELEMENT'S COMPOUND ASSIGNMENT** (1.6.132;
+  what the records of a unique_ptr and of the operators left): A LITERAL ZERO IS A NULL POINTER CONSTANT (C17 6.3.2.3/3,
+  [conv.ptr]/1; `ccl_arg_type_words/2`): after the word of its own type an operand that is the literal `0` asks the
+  function of a pointer to void, NULL's word -- `nullptr` is no word of C17 --, so `p == 0` and `0 != p` over a
+  unique_ptr and a shared_ptr are `_eq_ptr_void`, where they were refused, `the operator == of unique_ptr_int takes an
+  object of unique_ptr_int`; a type macro that defines `_eq_int` keeps it, since the type's own word goes first. `<=`
+  AND `>=` ASK THEIR TYPED FORMS BEFORE THE PLAIN ONES (`ccl_iop_binary/4`): `p <= NULL` is `!_gt_ptr_void`, where the
+  plain `_le`, which takes two pointers, was asked first and refused the operand. A COMPOUND ASSIGNMENT OF AN ELEMENT
+  THAT `[]` GIVES AS A VALUE IS THE CALL OF `_set_item` (`ccl_iop_assign/4`): `v[i] |= x` is `<name>_set_item(&v, i,
+  <name>_item(&v, i) | x)`, each of the ten operators; an index with an effect is read once, into a local of its type in
+  a statement expression, and the form has no value of its own. Where the macro defines no `_set_item`, or the object
+  has an effect, it is refused by name, as before. The form is the language's own: C++'s `std::bitset` has no such
+  operator over its reference. `test/c/run/elemassign.c` over `topers2.pl`, built as C and as C++;
+  `test/ccllib/values.c`, the zero and the order; reader `k153` over `test/c/op_item.c`, now a macro with no
+  `_set_item`. Six copies of the rules broken on purpose are each caught. (1.6.132)
 - **AN OPERATOR WHOSE RIGHT OPERAND IS AN INSTANCE AND WHOSE LEFT ONE IS NOT** (0.291; what a string needs: `"abc" ==
   s`, `"<" + s`, `'(' + s`). A RELATION IS THE INSTANCE'S OWN, ITS OPERANDS EXCHANGED (the second clause of
   `ccl_iop_binary/4`, the table `ccl_iop_mirror/4`): `x == a` is `<name>_eq_<word>(a, x)` and `x != a` its `!`, `x < a`
@@ -5977,6 +6002,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   template's and a lambda's is walked too: `in.deep` was `no member named 'deep' in 'In'`.
   `test/cpp/run/unionmembers.cpp` and `localnested.cpp`, clang++'s lines. Five copies of the rule broken on purpose are
   each caught. (1.6.131)
+- ... AND A PLAIN UNION'S MEMBER TYPE IS NAMED WITH ITS SCOPE (1.6.132; [class.nest]/1; `cpp_plain_member_type/3`,
+  `cpp_plain_member_defines/3`, asked where a scoped type names no class's member type): a union of data members alone
+  stays C's union, and a named struct or union that its member's declaration defines is the file's type, as C has it;
+  `V::In` names it -- a variable's type, a parameter's, a result's, a pointer's and `sizeof`'s operand --, behind an
+  array's and a pointer's declarator too. `union V { struct In { int a, b; } in; long l; }; V::In x;` was `not lowered
+  yet: no_member_type('V','In')`. `test/cpp/run/plainmembers.cpp`, clang++'s line. Four copies of the rule broken on
+  purpose are each caught. (1.6.132)
 - C++: AN ANONYMOUS UNION AT NAMESPACE AND AT BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; the reader's
   `ccl_anon_union/5`, reader 270; found at 1.6.129): `static union { int i; float f; };` at namespace scope and `union {
   int i; unsigned char b[4]; };` in a block declare an unnamed object of the union's type, and its members' names are
@@ -5989,6 +6021,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   A union with a bit-field, whose place no reference names, stays a declaration of its type.
   `test/cpp/run/anonunions.cpp`, clang++'s lines; refused, `test/cpp/anonunion_static.cpp`. Five copies of the rule
   broken on purpose are each caught. (1.6.131)
+- ... AND A LAMBDA THAT NAMES A MEMBER OF A BLOCK'S ONE IS REFUSED IN CLANG++'S WORDS (1.6.132;
+  [expr.prim.lambda.capture]/8; the reader's `ccl_lambda_capture_fault/3`, `ccl_anon_union_name/1`, the mark
+  `'$anon_member'` of the read's table, `ccl_used_names/3`, `ccl_name_line/3`): the union's object has no name, and a
+  capture names a variable -- `[i]` and `[&i]` are `'i' in capture list does not name a variable`, and a use in the body
+  under `[&]`, `[=]` or no capture `unnamed variable cannot be implicitly captured in a lambda expression`, at the line
+  of the statement that uses the name; they built, the member read through a reference that the closure copied. AN
+  UNEVALUATED OPERAND USES NOTHING ([basic.def.odr]/2): `sizeof(i)` there is taken. A union of static storage, at
+  namespace scope or a block's `static` one, needs no capture. Refused, `test/cpp/anonunion_capture.cpp`,
+  `anonunion_capturelist.cpp` and `anonunion_captureline.cpp`, the C++ gate's pairs. Six copies of the rule broken on
+  purpose are each caught. (1.6.132)
 - A MEMBER'S INITIALIZER THAT NO CONSTRUCTOR TAKES IS REFUSED IN CLANG++'S WORDS (1.6.22): `N() : m(1, 2) {}` over a
   member of a class M with no constructor of two arguments is `no matching constructor for initialization of 'M'`, at
   clang++'s line, where it was `not lowered yet: member_not_constructed(m, 'M', 2)`; an instance's or a keyed class's
@@ -9458,6 +9500,30 @@ is in `test/cpp/run/`.
   alike: a class's static member and a namespace's function of the name stay theirs, and a closure's capture of the
   local stands beside `::k`. The driver gate's twenty-four bodies against clang++ 23; `test/cpp/run/castcalls.cpp` holds
   the counts, the defaults and the ellipses that C++ takes. (0.302, 1.6.26, 1.6.27, 1.6.28, 1.6.34)
+- A REFERENCE'S INITIALIZER IS JUDGED AS A CALL'S ARGUMENT IS, A LOCAL'S AND A NAMESPACE'S (1.6.132; [dcl.init.ref]/5;
+  `cpp_ref_init_check/2` in `cpp_decl_pieces/6`'s plain road and `cpp_global_ref_check/1` in `cpp_global_decl/5`, over
+  the rules of 1.6.49 and 1.6.51, `cpp_lref_misfit/5`): `int &y = 4;`, `long &r = get();` and `decltype((x)) y = x + 1;`
+  built, the reference bound to a temporary, and `double &d = i;` over an int bound the int's bytes as a double --
+  clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int'` and `non-const lvalue
+  reference to type 'double' cannot bind to a value of unrelated type 'int'`; `int &r = ci;` over a const int is
+  `binding reference of type 'int' to value of type 'const int' drops 'const' qualifier`, where it was `not lowered yet:
+  binds_const(r)`; a namespace's `int &g = 4;` was the temporary of static storage that 1.6.131 makes for a const
+  reference. AN RVALUE REFERENCE BINDS NO LVALUE OF ITS OWN TYPE ([dcl.init.ref]/5.4.4; `cpp_rref_lvalue/4`): `int &&e =
+  x;` is `rvalue reference to type 'int' cannot bind to lvalue of type 'int'`; it built. An xvalue binds, a function's
+  lvalue binds, and an lvalue of another type makes a temporary. AN LVALUE REFERENCE THAT IS NOT CONST IS ASKED, AND AN
+  RVALUE ONE (`cpp_ref_init_asked/1`), in the program's code: a scalar for a class's reference too, `S &r = x;` over an
+  int and `S &r = 5;`, clang++'s `... cannot bind to a value of unrelated type 'int'` and `... cannot bind to a
+  temporary of type 'int'`. THE NET MET THREE FAULTS OF THE RULE'S FIRST TEXT, which asked every reference:
+  `lifeext.cpp`, a second destructor's call of nothing after `const Tag &a = Tag(1);` -- the typing of a class's value
+  made a temporary of the declaration's; the typing leaves the declaration's list of temporaries as it was now --;
+  `arrayprvalues.cpp`, `const A2 &q = A2{7, 8};` refused, a const through a typedef of an array, and a const lvalue
+  reference is not asked; and `bindsubrange.cpp`, a structured binding over the tuple protocol, which is `auto &b =
+  get<0>($bind)` here, bound to what the call gives -- the desugaring's own declarations are not asked
+  (`cpp_generated_init/1`). A class's VALUE is not asked, as a call's is not, and a deduced reference at namespace scope
+  is not asked. `test/cpp/run/localrefkept.cpp`, what the rule keeps -- fifty references --, clang++'s lines; refused,
+  `test/cpp/localref_temp.cpp`, `localref_decltype.cpp`, `localref_unrelated.cpp`, `localref_drops.cpp`,
+  `localref_call.cpp`, `localref_rref.cpp`, `localref_class.cpp`, `localref_classtemp.cpp` and `globalref_temp.cpp`, the
+  C++ gate's pairs. Eleven copies of the rule broken on purpose are each caught. (1.6.132)
 - A MEMBER FUNCTION'S ARGUMENT THAT ITS PARAMETER DOES NOT TAKE BY ITS TYPE (1.6.64; [over.match.viable]/4,
   [dcl.init.general]/16.6; `cpp_found_type_misfit/6` under `cpp_member_ptr_check/5` where the call found its member,
   `cpp_member_type_misfit/5` where it found none, `cpp_arg_misfit_words/3`, and `cpp_member_misfit/5`'s qualified call):
@@ -10019,6 +10085,33 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   __emplace_back_assume_capacity(std::forward<_Args>(__args)...); }`, captured its `const char (&)[6]` argument as a
   reference to a `const char *`, which the address of an array does not bind (the lowering's reference member rules),
   and `sizeof` of a captured array was a pointer's. `lambdaarrref.cpp`. (0.36, 0.227)
+- A STATIC LOCAL THAT A LAMBDA'S BODY NAMES IS REACHED WITH NO CAPTURE (1.6.132; [expr.prim.lambda.capture]/7,
+  [basic.def.odr]/10: only a variable of automatic storage is captured; `cpp_static_shared/2` in `cpp_captures/5`,
+  `ccl_static_local/2`): `static int n; auto g = [] { return ++n; };` was `use of undeclared identifier 'n'` -- the
+  closure's call operator is a function of its own, and the static is its function's private global --, and under `[=]`
+  the static was COPIED into the closure, so a later read met the value that it had where the lambda was made, and a
+  class's copy constructor ran. The closure holds a reference to the static, whatever its captures say, and its body
+  reads through it: under `[]`, `[=]` and `[&]`, two statics in one lambda, a closure returned out of its function, a
+  member function's, a function template's static, one an instance, a static local reference and a block's static
+  anonymous union's member. A CONSTANT IS READ BY ITS VALUE, as before (0.258: a const integer, a constexpr floating
+  one, a constant aggregate whose members alone the body reads), and holds nothing, so its closure converts to a pointer
+  to a function. A static that a block's automatic object of its name hides is no static there: the innermost frame that
+  declares the name says. IN A CAPTURE LIST A STATIC LOCAL IS REFUSED IN CLANG++'S WORDS (the reader's
+  `ccl_lambda_capture_fault/3` over `ccl_note_static_locals/2`, which marks a C++ block's static object in its frame):
+  `[s]` and `[&s]` are `'s' cannot be captured because it does not have automatic storage duration`; the capture was
+  dropped, and the program built. `test/cpp/run/lambdastaticlocals.cpp`, clang++'s lines; refused,
+  `test/cpp/staticcap_val.cpp` and `staticcap_ref.cpp`. Eight copies of the rule broken on purpose are each caught.
+  (1.6.132)
+- AN ENCLOSING LOCAL THAT A LAMBDA NAMES IN UNEVALUATED OPERANDS ALONE IS NOT CAPTURED, AND HAS ITS TYPE THERE (1.6.132;
+  [basic.def.odr]/2, [expr.prim.lambda.capture]/7; `cpp_lambda_uneval_names/4`, `cpp_uneval_subst/4`, the reader's
+  `ccl_used_names/3`): `int x; auto f = [] { return sizeof(x); };` was `use of undeclared identifier 'x'`, and
+  `decltype(x) y;` there `not lowered yet: decltype_unknown` -- the call operator has none of its maker's locals. Each
+  such name is written out of the body: `decltype(x)` is the local's declared type, and in any other operand --
+  `sizeof`, `alignof`, `noexcept`, an expression over the name, a parenthesized name, whose decltype is a reference --
+  the name is an lvalue of its type that nothing evaluates, `*(T *)0`. A name that the body uses is not asked, a
+  constant read by its value among them, and a capture of the name is the closure's own: `[x = 2.5] { return sizeof(x);
+  }` asks the capture's type. `test/cpp/run/lambdaunevallocals.cpp`, clang++'s lines. Four copies of the rule broken on
+  purpose are each caught. (1.6.132)
 - A default capture takes each enclosing local the body names, less its parameters and own declarations, kept where
   `cpp_local/1` (`cpp_lambda_free/3`): by value for `[=]`, by reference for `[&]`. (0.36)
 - An init-capture is a member named by the capture ([expr.prim.lambda.capture]/6; `cpp_init_capture/4`): `[n = e]`
@@ -11784,6 +11877,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   told its size (`cpp_delete_array/3`, 0.202). `new T[n]()` and `new T[n]{}` of a trivial type are the block's zero
   bytes, calloc's before 0.202; `new int[n]{a, b}` stores the items over the zeroes (`cpp_new_scalars`).
   `arraycookie.cpp`, `newarray.cpp`. (0.86, 0.108, 0.202)
+- A BRACED NEW OF A PLAIN RECORD OR OF AN ARRAY STORES ITS ITEMS A LEAF AT A TIME (1.6.132; [expr.new]/9 and /24,
+  [dcl.init.aggr]; `cpp_new_fill_all/5`, `cpp_new_fill/5` and `cpp_new_fill_elems/7` under `cpp_new_scalars/6`,
+  `cpp_aggregate_args/2`'s clause of one braced list, the reader's `ccl_new_dims//2`): `new V{ { 6, 7 } }` over a union
+  whose first member is a struct, and over a struct whose first member is an array or a struct, is the aggregate's own
+  list -- one braced list was taken as a value of the first member's type, a copy, `not lowered yet: expr(init(...))`
+  --; `new P[2]{ { 16, 17 }, { 18, 19 } }`, an array of structs or of unions whose elements have their own lists, stores
+  each element's list as a compound literal of its type, the same refusal before; `new int[n][2]`, an array of arrays,
+  is read -- the second `[` ended the read of its item --, its element `int[2]`, with no items, with `()`, with a list
+  an element and with the braces elided, each leaf stored by itself, since no `=` assigns an array.
+  `test/cpp/run/newbraces.cpp`, clang++'s lines, clean under valgrind. Six copies of the rule broken on purpose are each
+  caught. (1.6.132)
 
 ### The Itanium mangler
 
@@ -14038,9 +14142,9 @@ in the first topic (The ccllib gate).
   another kind, wait for the owner's word (0.307's question of a `FILE` and an `SSL_SESSION`); make_unique takes a value
   of T or none, where C++ passes its arguments to a constructor; a unique_ptr is made of an own pointer, and the address
   of a local is none, `a unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `!p`, `p == NULL` and
-  `p == nullptr` are its `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` has no form;
-  `clone(p)` is refused by name, as C++ deletes the copy; there is no `get_deleter`; `hash(p)` and `out << p` came at
-  1.6.130. (0.309)
+  `p == nullptr` are its `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` and the order beside
+  a null pointer since 1.6.132; `clone(p)` is refused by name, as C++ deletes the copy; there is no `get_deleter`;
+  `hash(p)` and `out << p` came at 1.6.130. (0.309)
 - `test/ccllib/unique_ptr.c` -- the birth, make_unique of a value and of none, a unique_ptr made of an own pointer, `*p`
   and `p->m` as values and as places, `get`, `release`, `reset` of none and of an own pointer, `swap`, each relation, a
   move by an assignment, into a function and out of one, and a unique_ptr of an int, of a struct, of a pair and of an
@@ -14087,13 +14191,13 @@ in the first topic (The ccllib gate).
   module's header `memory.pl.h` includes `<stdlib.h>`. (1.1.3)
 - WHAT DIFFERS FROM C++: an assignment or a call MOVES a shared_ptr, as every object of an instance's type is moved, and
   `clone(p)` is the copy, where C++ copies; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its `_bool` and its
-  relations with a null pointer since 1.6.130, and `p == 0` has no form; the object is a value with no pointer in it
-  (decision 2), no array and no void -- `a shared_ptr's object is a value with no pointer in it, and ptr_char holds
-  one`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's object is no void` --; one type, `a
-  shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a value of T or none, where C++ passes
-  its arguments to a constructor; there is no deleter, no aliasing constructor, no `weak_ptr<T>` and no
-  `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits because it shares the
-  block's counts and needs the pool and a `shared_ptr<T>` of the unit. (1.1.3)
+  relations with a null pointer since 1.6.130, and `p == 0` and the order beside a null pointer since 1.6.132; the
+  object is a value with no pointer in it (decision 2), no array and no void -- `a shared_ptr's object is a value with
+  no pointer in it, and ptr_char holds one`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's
+  object is no void` --; one type, `a shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a
+  value of T or none, where C++ passes its arguments to a constructor; there is no deleter, no aliasing constructor, no
+  `weak_ptr<T>` and no `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits
+  because it shares the block's counts and needs the pool and a `shared_ptr<T>` of the unit. (1.1.3)
 - `test/ccllib/shared_ptr.c` -- the birth, make_shared of a value and of none, make_shared_for_overwrite, `*p` and
   `p->m` as values and as places, `get`, `use_count`, `unique`, `clone` as a second owner, `reset` of none and of a
   value, `swap`, each relation, a move by an assignment, into a function and out of one, and a shared_ptr of an int, of
@@ -14228,6 +14332,21 @@ in the first topic (The ccllib gate).
   `unique_ptr_eq_number.c` --, and `bitset_to_string_no_string.c`, which was `bitset_no_to_string.c`. Forty-four copies
   of the modules broken on purpose are each caught; one, a test of the stream's state at the head of `>>`, changed
   nothing that a program sees -- the read fails at the end by itself --, and the test went out. (1.6.130)
+- **... A BITSET FROM A STREAM, A NUMBER BESIDE A BITSET, THE POINTERS' ORDER BESIDE A NULL POINTER** (1.6.132; what the
+  bitset's and the unique_ptr's records left): `in >> b` READS A BITSET ([bitset.operators]/5;
+  `ccllib_stream_inst_fn/3`'s clause of `read_<bitset>`): after the white space, the characters `0` and `1`, as many as
+  the set has bits at most; the character that ends them stays in the stream. The set is the one that its constructor
+  makes of that text, the last character the bit 0, and with no character read the stream fails, as libc++'s does. A
+  NUMBER IS THE RIGHT OPERAND OF A BITSET'S `==`, `!=`, `&=`, `|=` AND `^=` (`ccllib_bitset_num_fn/2`,
+  `ccllib_bitset_num_word/2`: `_eq_<word>`, `_and_assign_<word>`, `_or_assign_<word>` and `_xor_assign_<word>` over the
+  twelve integer words), the bitset made of the number as C++'s converting constructor makes it: `b == 5`, `5 == b`, `b
+  &= 6`. A binary operator's number, `b & 5`, is refused still: `test/ccllib/safe/bitset_number.c`. A UNIQUE_PTR'S AND A
+  SHARED_PTR'S ORDER BESIDE A NULL POINTER (`_lt_ptr_void`, `_gt_ptr_void`, `_lt_nullptr_t`, `_gt_nullptr_t`; `<=` and
+  `>=` their negations, the null pointer on either side): `p < NULL`, `p > nullptr`, `NULL <= p`, as C++'s relations of
+  a pointer with `nullptr_t`; and `p == 0`, by the reader's rule of a literal zero (the operators' part 4).
+  `test/ccllib/textstreams.c`, `bitset.c` and `values.c` with their twins, each in its three runs;
+  `test/cpp/run/ccllibnullptr.cpp`, the `nullptr` forms, std's lines. Thirteen copies of the modules broken on purpose
+  are each caught. (1.6.132)
 
 ## The safe part
 
@@ -21297,8 +21416,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   call's result.
 
 
-- GCC'S ATTRIBUTES, WHAT 1.6.8, 1.6.103, 1.6.104 AND 1.6.131 LEAVE (the C reader's topic): an alias of a function
-  template's instance, `alias("_Z5twiceIiET_S0_")`, goes on as written, and the lowering refuses it.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY AND A MACRO FILE'S C HEADER are not
@@ -21612,15 +21729,23 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.131 LEAVES (the Classes topic; [class.union.anon]/1):
-  one with a bit-field is read as its type's declaration still, and a use of its member's name is `use of undeclared
-  identifier`; a lambda that captures a member of one builds, where clang++ refuses it, `unnamed variable cannot be
-  implicitly captured in a lambda expression`.
-- A CLASS DEFINED IN A MEMBER'S DECLARATION, WHAT 1.6.131 LEAVES (the Classes topic): a named class defined in a member
-  of a union of data members alone is no member type of the union -- `union V { struct In { int a, b; } in; long l; };
-  V::In x;` is `not lowered yet: no_member_type('V','In')`, where clang++ builds it: the union stays C's, and its inner
-  struct is the file's. A braced `new` of a plain union with inner braces, `new V{ { 1, 2 } }`, is `not lowered yet:
-  expr(init(...))`, an older fault that the probes of 1.6.131 met.
+- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.131 AND 1.6.132 LEAVE (the Classes topic;
+  [class.union.anon]/1): one with a bit-field is read as its type's declaration still, and a use of its member's name is
+  `use of undeclared identifier`; a lambda's refusal of a member of a block's one (1.6.132) is at the first line of the
+  statement that names it, where clang++'s is at the name's line -- they differ where a statement is written over
+  several lines.
+- C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
+  static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
+  pointer to a function (`no viable conversion from '(lambda at ...)' to 'int (*)()'`), where clang++ converts it -- its
+  body names the static's global --, and the closure's size is a pointer's a static, where clang++'s is empty.
+- C++: A REFERENCE'S INITIALIZER, WHAT 1.6.132 LEAVES (the overloads' topic; [dcl.init.ref]/5): a class's value is not
+  asked -- a class's prvalue for a non-const lvalue reference to its class, `S &r = S();`, builds, the reference bound
+  to the temporary, where clang++ says `non-const lvalue reference to type 'S' cannot bind to a temporary of type 'S'`,
+  and `S &&r = s;` builds too: whether an operator's or a conversion function's call gives an lvalue is not judged
+  there. A member's reference that its constructor's initializer binds to a temporary, `A() : r(4) {}` over `int &r`, is
+  refused in the words of a const reference's (`reference member 'r' binds to a temporary object whose lifetime would be
+  shorter ...`), where clang++'s are the non-const reference's. `S &&r = std::move(s);` over a class with a constructor
+  is refused by the safe part, `move of a non-owner: 's'`, an older fault that the probes of 1.6.132 met.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where
@@ -21781,18 +21906,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   old way (0.268): raw, its macros unexpanded, or flattened, a library header to the desugaring. The safety rules'
   limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266; `CCLLIB.md`'s phase 0.9): `*it` over an instance is a call for a
-  pointer's type macro alone (0.309; the truth value, `!` and the steps are calls since 1.6.130); a compound assignment
-  of an element that `[]` gives as a value is refused (`b[i] |= 1`), and so is its address (`&b[i]`, since 0.286); an
-  operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is
-  `<name>_rmul_int`), a relation the mirrored one, and no other free operator is found; the word of an operand is its
-  type's own -- with the instance's name through a typedef, and the pointer to const's after a pointer to an object that
-  is not const (0.288) --, so an `int` operand asks `_add_int` and a `long` one `_add_long`, with no conversion between
-  them; a result tied to a struct with own fields is a borrow of one of them, so a hand free of another does not end it,
-  as none did before 0.266. In C++ (0.270) the type macro's function goes first where it is defined: a program that
-  defines its own `operator==` over an instance whose macro defines `_eq` calls the macro's. WHERE A TYPE MACRO DEFINES
-  NO `_le` AND `_ge`, `<=` AND `>=` ARE THE NEGATIONS OF `>` AND `<` -- `a <= b` is `!lt(b, a)`, `a >= b` `!lt(a, b)`,
-  and their typed forms `!_gt_W` and `!_lt_W` (0.266, 0.291) --, which hold for a total order alone: over a NaN a
-  program's own macro gets C++17's `<=` and `>=`, not C++20's.
+  pointer's type macro alone (0.309; the truth value, `!` and the steps are calls since 1.6.130); the address of an
+  element that `[]` gives as a value is refused (`&b[i]`, since 0.286), and a compound assignment of one, its
+  `_set_item` since 1.6.132, has no value of its own; an operator whose instance is on the right alone is the type
+  macro's `_r<word>_<left's word>` (0.291: `2 * a` is `<name>_rmul_int`), a relation the mirrored one, and no other free
+  operator is found; the word of an operand is its type's own -- with the instance's name through a typedef, and the
+  pointer to const's after a pointer to an object that is not const (0.288) --, so an `int` operand asks `_add_int` and
+  a `long` one `_add_long`, with no conversion between them; a result tied to a struct with own fields is a borrow of
+  one of them, so a hand free of another does not end it, as none did before 0.266. In C++ (0.270) the type macro's
+  function goes first where it is defined: a program that defines its own `operator==` over an instance whose macro
+  defines `_eq` calls the macro's. WHERE A TYPE MACRO DEFINES NO `_le` AND `_ge`, `<=` AND `>=` ARE THE NEGATIONS OF `>`
+  AND `<` -- `a <= b` is `!lt(b, a)`, `a >= b` `!lt(a, b)`, and their typed forms `!_gt_W` and `!_lt_W` (0.266, 0.291)
+  --, which hold for a total order alone: over a NaN a program's own macro gets C++17's `<=` and `>=`, not C++20's.
 - AN INSTANCE'S BIRTH, ITS LIMITS (0.285, 0.297): an object that `malloc` gave is not given zero, where C++'s `new`
   makes each element and each member empty, and an array of an instance's objects that have a drop is refused by name,
   its elements dropped by nothing (0.262); a value of another type makes an instance in a block's declaration, a `for`'s
@@ -21803,11 +21928,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   o.items; }` -- the class is not complete where its body is read, so `o.items` has no type yet, and the operator is
   refused (`the operator == of vector_int takes an object of vector_int, which its operand is not`); the instance's own
   function by its name, `vector_int_eq(&items, &o.items)`, and a function outside the class are the ways.
-- A BITSET, ITS LIMITS (0.286, narrowed at 1.6.130, which gives `to_string`, the hash and `out << b`): there is no `in
-  >> b`; the text that makes one takes no place, no count and no other characters than 0 and 1, which C++'s constructor
-  takes; a number is no operand of its operators (`b == 5`, `b &= 5`), which C++ takes through its constructor; `set`,
-  `reset` and `flip` give nothing back; `~b[i]` is C's `~` of the int 0 or 1, where C++'s is the other bit; a list
-  literal makes none, since a literal's slots have the type of the instance's first argument, which is the count here.
+- A BITSET, ITS LIMITS (0.286, narrowed at 1.6.130, which gives `to_string`, the hash and `out << b`, and at 1.6.132,
+  which gives `in >> b` and a number as the right operand of `==`, `!=`, `&=`, `|=` and `^=`): the text that makes one
+  takes no place, no count and no other characters than 0 and 1, which C++'s constructor takes; a number is no operand
+  of its binary operators (`b & 5`), which C++ takes through its constructor; `set`, `reset` and `flip` give nothing
+  back; `~b[i]` is C's `~` of the int 0 or 1, where C++'s is the other bit; a list literal makes none, since a literal's
+  slots have the type of the instance's first argument, which is the count here.
 - A STRING, ITS LIMITS (0.291): its element is `char` alone -- `wchar_t`, `char8_t`, `char16_t` and `char32_t` wait --;
   `a + b + c` and `stoi(to_string(42))` are refused, since a string that an operator or a call makes has no name and a
   function of the instance takes its object's address; a text is no value of a string parameter, where C++ converts it
@@ -21825,9 +21951,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `in_place_type`; a variant made of a value that converts to one alternative; `variant_alternative`; `<=>`; the hash of
   a variant whose alternative is a struct.
 - A UNIQUE_PTR, ITS LIMITS (0.309, narrowed at 1.6.130, which gives `if (p)`, `!p`, `p == NULL`, `p == nullptr`, the
-  hash and `out << p`): `unique_ptr<T[]>`, whose type of no bound has no word; a deleter, and the release of an object
-  of another kind (the owner's question of 0.307); a unique_ptr of an object with a pointer in it (decision 2); `p == 0`
-  and the ordered relations with a null pointer; `get_deleter`.
+  hash and `out << p`, and at 1.6.132, which gives `p == 0` and the order beside a null pointer): `unique_ptr<T[]>`,
+  whose type of no bound has no word; a deleter, and the release of an object of another kind (the owner's question of
+  0.307); a unique_ptr of an object with a pointer in it (decision 2); `get_deleter`.
 - A PAIR'S, A TUPLE'S, AN OPTIONAL'S AND A VARIANT'S RELATIONS OVER A PLAIN STRUCT ARE REFUSED IN THE MODULE'S TEXT
   (found at 0.308): `a == b` over two `variant<point, int>` meets the struct's `==` in the module's function,
   `variant_point_int_eq` in C, where C++ refuses it too, in its own words, since the struct has no `operator==`.

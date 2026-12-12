@@ -61,6 +61,11 @@ int main(void) {
     printf("%d %d %d %d %d\n", p == NULL, q == NULL, NULL != p, sp == NULL, sq == NULL);
 #endif
     printf("%d %d %d %d\n", sp ? 1 : 0, sq ? 1 : 0, sp == NULL, sq == NULL);
+    /* a literal zero is a null pointer constant, and the order beside a null pointer (1.6.132) */
+    printf("%d %d %d %d %d %d\n", p == 0, q == 0, p != 0, 0 == q, sp == 0, 0 != sq);
+    printf("%d %d %d %d %d %d %d %d\n", p < NULL, p > NULL, p <= NULL, p >= NULL, q < NULL, q > NULL, q <= NULL, q >= NULL);
+    printf("%d %d %d %d %d %d %d %d\n", NULL < p, NULL > p, NULL <= q, NULL >= q, sp < NULL, sp > NULL, sq <= NULL, sq > NULL);
+    printf("%d %d %d %d\n", sq < NULL, sq >= NULL, sp <= NULL, sp >= NULL);
     reset(p);
     printf("%d %d\n", p ? 1 : 0, p == NULL);
     optional<double> on;

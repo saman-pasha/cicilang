@@ -1175,6 +1175,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_refuse(L, no_constructor(C, NA)) )
     ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_conv_to(I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+        cpp_ref_init_check(T, I0),
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         ( cpp_class_of_type(T, C0), cpp_dtor(C0, _), cpp_lvalue(I1) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; true ),   % two owners of one buffer
         (   Sto \== static, Sto \== extern, cpp_ext_temp(T, I1, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
@@ -1251,6 +1252,36 @@ cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).
 cpp_init_args(ctor(As), As) :- !.
 cpp_init_args(init(Items), As) :- !, findall(V, member(item(_, V), Items), As).
 cpp_init_args(E, [E]) :- E \== none.
+%% A REFERENCE'S INITIALIZER IS JUDGED AS A CALL'S ARGUMENT IS (1.6.132; [dcl.init.ref]/5; the rules of 1.6.49 and 1.6.51,
+%% cpp_lref_misfit/5), a local's and a namespace's: `int &y = 4;' and `decltype((x)) y = 4;' built, the reference bound to a
+%% temporary, and `double &d = i;' over an int bound the int's bytes as a double -- clang++'s `non-const lvalue reference to type
+%% 'int' cannot bind to a temporary of type 'int'' and `... cannot bind to a value of unrelated type 'int''; `int &r = ci;' over
+%% a const int is `binding reference of type 'int' to value of type 'const int' drops 'const' qualifier', where it was `not
+%% lowered yet: binds_const(r)'. AN RVALUE REFERENCE BINDS NO LVALUE OF ITS OWN TYPE ([dcl.init.ref]/5.4.4): `int &&e = x;' is
+%% `rvalue reference to type 'int' cannot bind to lvalue of type 'int''; it built. A function's lvalue binds, and an lvalue of
+%% another type makes a temporary. The program's code alone; a class's value is not asked, as a call's is not -- a scalar for a
+%% class's reference is, `S &r = x;' over an int, clang++'s `... cannot bind to a value of unrelated type 'int''
+cpp_ref_init_check(T, I) :-
+    (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
+    ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
+        (   catch(cpp_ref_init_words(T, I, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_refuse_prog(W)
+        ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ) )
+    ;   true ).
+%% AN LVALUE REFERENCE THAT IS NOT CONST IS ASKED, AND AN RVALUE ONE: a const lvalue reference binds a temporary, a const one
+%% through a typedef of an array too (`const A2 &q = A2{7, 8};' -- the net's arrayprvalues.cpp, whose const the resolved
+%% array's element does not show). The typing of the initializer leaves the declaration's list of temporaries as it was: a
+%% class's value is typed with temporaries of its own, which the declaration then destroyed (the net's lifeext.cpp, a second
+%% `drop' of nothing). THE DESUGARING'S OWN DECLARATIONS ARE NOT ASKED: a structured binding over the tuple protocol is `auto
+%% &b = get<0>($bind)' here, bound to what the call gives (the net's bindsubrange.cpp, whose get gives a value)
+cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, _) -> true ; RT = ref(_, X0), \+ cpp_type_const(X0) ), !.
+cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
+cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).
+cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS).
+cpp_rref_lvalue(T, I, RS, AS) :- ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), \+ cpp_record_type(X), X \= fn(_, _, _),
+    cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), cpp_lref_related(X, U),
+    ir_type_aka(X, RS), ir_type_aka(U, AS).
+%% ... at namespace scope, where a deduced reference's type is not deduced yet, and is not asked
+cpp_global_ref_check(Vs) :- forall(( member(var(N, T, I), Vs), atom(N), nonvar(T), \+ cpp_auto_result(T) ), cpp_ref_init_check(T, I)).
 %% A NON-CONST LVALUE REFERENCE BINDS NO CONST LVALUE ([dcl.init.ref]/5; 0.127): `const int c = 1; int &r = c;' compiled and wrote into the
 %% const, and so did `int &r = x;' over a by-value capture inside a lambda that is not mutable
 cpp_binds_const_lvalue(ref(Q, RT), E) :- \+ memberchk(const, Q), \+ cpp_type_const(RT), \+ ( catch(ccl_resolve_type(RT, R), _, fail), cpp_type_const(R) ),

@@ -74,7 +74,8 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ( cpp_lambda_scope(Ctx, Enc) -> asserta('$cpp_encl'(Name, Enc)) ; true ),   % A CLOSURE IS ENCLOSED BY THE CLASS IT IS MADE IN, as a nested class is: its types, statics and enumerators are in scope in the body, this captured or not -- a default argument filled inside a string's lambda, `__reset_internal_buffer(__rep __new_rep = __short())', named the nested __short and found nothing
     cpp_lambda_nx(Caps, OpQs, OpQsN, FMark),   % ITS NOEXCEPT (0.205, below)
     cpp_lib_lambda_req(Caps, TPs, OpQsN, OpQs0), ( var(Trail) -> OpQs1 = OpQs0 ; append(OpQs0, Trail, OpQs1) ),
-    append(Self, Ps, MPs), Op0 = method(0, OpQs1, Ret, operator('()'), MPs, LV, Body),
+    cpp_lambda_uneval_names(Ps, Body, Captures, BodyU),
+    append(Self, Ps, MPs), Op0 = method(0, OpQs1, Ret, operator('()'), MPs, LV, BodyU),
     ( TPs == [] -> Op = Op0 ; Op = template(0, TPs, Op0) ),
     %% A CAPTURELESS LAMBDA CONVERTS TO A POINTER TO FUNCTION ([expr.prim.lambda.closure]/8; 0.112): its closure has a
     %% conversion operator to `R (*)(Ps)' answering the address of a STATIC INVOKER, `lambda.K.fn', which calls the
@@ -261,11 +262,45 @@ cpp_captures(Ctx, Caps, Ps, Body, Captures) :-
     findall(N-How, ( member(cap(K, N), Caps), ( K == val ; K == ref ), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(K, CT, How) ), Explicit0),
     findall(N-How, ( member(cap(K, N, E), Caps), cpp_init_capture(Ctx, K, E, How) ), Inits),
     append(Explicit0, Inits, Explicit),
+    cpp_lambda_free(Ps, Body, Names),
+    findall(N-ref(CT1), ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_static_shared(N, Body), ccl_type_of(id(N), CT), CT \== unknown, ccl_unref(CT, CT1) ), Statics),
     (   memberchk(cap(default, D), Caps)
-    ->  cpp_lambda_free(Ps, Body, Names), ( D == '=' -> DK = val ; DK = ref ),
-        findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
+    ->  ( D == '=' -> DK = val ; DK = ref ),
+        findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), \+ memberchk(N-_, Statics), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
     ;   Implicit = [] ),
-    append(Explicit, Implicit, Captures).
+    append([Explicit, Statics, Implicit], Captures).
+%% A STATIC LOCAL THAT A LAMBDA'S BODY NAMES IS REACHED WITH NO CAPTURE (1.6.132; [expr.prim.lambda.capture]/7, [basic.def.odr]/10: only
+%% a variable of automatic storage is captured): `static int n; auto g = [] { return ++n; };' was `use of undeclared identifier
+%% 'n'' -- the closure's call operator is a function of its own, and the static is its function's private global --, and under
+%% `[=]' the static was COPIED into the closure, so a later read met the value that it had where the lambda was made. The
+%% closure holds a reference to the static, whatever its captures say; its member reads through it. A CONSTANT IS READ BY ITS
+%% VALUE, as before (0.258: a const integer's `'$cv'(N)', a constexpr floating one's `'$cvf'(N)', an aggregate's members
+%% `'$lagg'(N)' where the body reads its members alone), and holds nothing: its closure converts to a pointer to a function
+cpp_static_shared(N, Body) :- ccl_static_local(N, F), \+ memberchk('$cv'(N)-_, F), \+ memberchk('$cvf'(N)-_, F),
+    \+ ( memberchk('$lagg'(N)-_, F), cpp_member_reads_only(Body, N) ).
+cpp_member_reads_only(T, _) :- \+ compound(T), !.
+cpp_member_reads_only(member(id(N0), _), N) :- N0 == N, !.
+cpp_member_reads_only(id(N0), N) :- !, N0 \== N.
+cpp_member_reads_only(T, N) :- T =.. [_|As], forall(member(A, As), cpp_member_reads_only(A, N)).
+%% AN ENCLOSING LOCAL THAT A LAMBDA NAMES IN UNEVALUATED OPERANDS ALONE IS NOT CAPTURED, AND HAS ITS TYPE THERE (1.6.132;
+%% [basic.def.odr]/2, [expr.prim.lambda.capture]/7: `sizeof(x)', `decltype(x)', `alignof' and `noexcept(x)' use nothing): `int x;
+%% auto f = [] { return sizeof(x); };' was `use of undeclared identifier 'x'', and `decltype(x) y;' there `not lowered yet:
+%% decltype_unknown' -- the closure's call operator is a function of its own, with none of its maker's locals. Each such name
+%% is written out of the body: `decltype(x)' is its declared type, and in any other operand the name is an lvalue of its type
+%% that nothing evaluates, `*(T *)0' (ccl_used_names/3 gives the names that the body uses). A capture of the name is the
+%% closure's own: `[x = 2.5] { return sizeof(x); }' asks the capture's type
+cpp_lambda_uneval_names(Ps, Body, Captures, Body1) :-
+    cpp_lambda_free(Ps, Body, Names), ccl_used_names(Body, [], Used),
+    findall(N-CT, ( member(N, Names), \+ memberchk(N, Used), \+ memberchk(N-_, Captures), cpp_local(N), ccl_type_of(id(N), CT), CT \== unknown ), NTs),
+    cpp_uneval_subst_all(NTs, Body, Body1).
+cpp_uneval_subst_all([], B, B).
+cpp_uneval_subst_all([N-CT|NTs], B0, B) :- cpp_uneval_subst(B0, N, CT, B1), cpp_uneval_subst_all(NTs, B1, B).
+cpp_uneval_subst(T, _, _, T) :- \+ compound(T), !.
+cpp_uneval_subst(base(Q, [decltype(id(N0))]), N, CT, T) :- N0 == N, !, cpp_merge_quals(Q, CT, T).
+cpp_uneval_subst(id(N0), N, CT, deref(cast(ptr([], CT1), int(0)))) :- N0 == N, !, ccl_unref(CT, CT1).
+cpp_uneval_subst(T, N, CT, T1) :- T =.. [F|As], cpp_uneval_subst_l(As, N, CT, Bs), T1 =.. [F|Bs].
+cpp_uneval_subst_l([], _, _, []).
+cpp_uneval_subst_l([A|As], N, CT, [B|Bs]) :- cpp_uneval_subst(A, N, CT, B), cpp_uneval_subst_l(As, N, CT, Bs).
 cpp_capture_how(val, CT, val(CT1)) :- cpp_decayed(CT, CT1).
 cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% A NAME A LAMBDA CAN CAPTURE is a local of the function it is made in or -- inside a closure's operator() -- a capture of that

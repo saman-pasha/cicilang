@@ -217,7 +217,9 @@ cpp_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, N, Args), !,           
     cpp_merge_quals(Q, T0, T).
 cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- cpp_scope_class(Path, C), !,           % C::value_type, X<T>::type: the class's typedef (none: no type -- what SFINAE reads)
     ( atom(N), atom(C) -> ( cpp_class_ctx(Cx) -> true ; cpp_body_ctx(Cx) ), cpp_check_access(Cx, C, N) ; true ),   % A NESTED TYPE'S NAME has its access (0.127): `Outer::Secret' outside Outer, its members and its friends is refused
-    ( cpp_class_typedef(C, N, T0, Def) -> cpp_ctype_resolve(Def, T0, T1), cpp_merge_quals(Q, T1, T), cpp_touch_nested(T1) ; cpp_refuse(0, no_member_type(C, N)) ).
+    (   cpp_class_typedef(C, N, T0, Def) -> cpp_ctype_resolve(Def, T0, T1), cpp_merge_quals(Q, T1, T), cpp_touch_nested(T1)
+    ;   cpp_plain_member_type(C, N, T1) -> cpp_merge_quals(Q, T1, T)
+    ;   cpp_refuse(0, no_member_type(C, N)) ).
 cpp_type(base(Q, [decltype(call(id('__builtin_source_location'), []))]), T) :- !, cpp_srcloc_ptr_type(T0), cpp_merge_quals(Q, T0, T).   % its type alone, no place made (0.166): libc++'s `using __bsl_ty = decltype(__builtin_source_location());'
 cpp_type(base(Q, [decltype(paren(E))]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_unevaluated(cpp_expr(Cx, E, E1)),   % `decltype((x))' (0.197): by the operand's value category, an lvalue `T &' (cpp_decltype_paren/2)
     ( cpp_decltype_paren_src(E, E1, T0) -> cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).
@@ -425,6 +427,14 @@ cpp_array_bound(int(K), int(K)) :- !.
 cpp_array_bound(E0, N) :- ( cpp_class_ctx(C) -> true ; C = none ),
     ( catch(cpp_expr(C, E0, E1), error(not_lowered(_), _), fail) -> true ; E1 = E0 ),
     ( cpp_const_value(E1, V), integer(V) -> N = int(V) ; N = E1 ).   % through the constexpr evaluator too (0.99): `int arr[sq(3)]' with sq the program's own constexpr function was a VLA
+%% A PLAIN UNION'S MEMBER TYPE (1.6.132; [class.nest]/1): a union of data members alone stays C's union (1.6.131), and a named
+%% class that its member's declaration defines is the file's tag of that name, as C has it; `V::In' names that tag -- `union V {
+%% struct In { int a, b; } in; long l; }; V::In x;' was `not lowered yet: no_member_type('V','In')'
+cpp_plain_member_type(C, N, base([], [S])) :- atom(C), atom(N), \+ cpp_class_known(C), catch(ccl_tag(C, Ms), _, fail), is_list(Ms),
+    member(member(MT, _, _), Ms), cpp_plain_member_defines(MT, N, S), !.
+cpp_plain_member_defines(base(_, [D]), N, S) :- compound(D), ( D = struct(N, B), S = struct(N, none) ; D = union(N, B), S = union(N, none) ), B \== none, !.
+cpp_plain_member_defines(arr(_, T), N, S) :- !, cpp_plain_member_defines(T, N, S).
+cpp_plain_member_defines(ptr(_, T), N, S) :- cpp_plain_member_defines(T, N, S).
 %% the chain of bare names an alias may be, ending in an alias of a template-id (above, 0.134)
 cpp_alias_chain(X, D) :- D > 0, ccl_typedef_of(X, base(_, [typedef(Y)])), ( cpp_template_id(Y, _, _) -> true ; atom(Y), Y \== X, D1 is D - 1, cpp_alias_chain(Y, D1) ), !.
 %% the tag is asked with its members UNBOUND: a bound pattern reaches memberchk on a miss, which then finds an OLDER, unsettled note of the same tag

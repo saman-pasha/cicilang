@@ -18,11 +18,12 @@
 %%   bitset<12> c = "1010" reads its text as C++'s constructor does -- the LAST character is the bit 0, the first 12
 %%     characters are taken -- and stops the program at a character that is no 0 and no 1, where C++ throws;
 %%   to_ulong(b) and to_ullong(b) stop the program where a bit past the result's width is set, where C++'s throw;
-%%   to_string(b), hash(b) and `out << b' are there since 1.6.130; a list literal makes no bitset;
+%%   to_string(b), hash(b) and `out << b' are there since 1.6.130, `in >> b' since 1.6.132; a list literal makes no bitset;
 %%   the operators take their operands by value: `a & b | c' chains, and an operand of 1000 bits is 125 bytes copied.
-%%     `a &= b' changes a in its place. Both operands are sets of one count: a number is no operand -- `b == 5' and
-%%     `b &= 5', which C++ takes through its constructor, are refused by name (`no conversion from 'int' to
-%%     'bitset_12''), and so is a set of another count; `bitset<12> five = 5;' makes the set first.
+%%     `a &= b' changes a in its place. Both operands are sets of one count; a number is the right operand of `==',
+%%     `!=', `&=', `|=' and `^=' since 1.6.132, the set that it makes, as C++'s member operators take it through the
+%%     constructor -- `b & 5', `b | 5' and `b ^ 5', which C++ refuses too, are refused by name (`no conversion from
+%%     'int' to 'bitset_12''), and so is a set of another count; `bitset<12> five = 5;' makes the set first.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_bitset([int(K)], base([], [typedef(N)]), Items) :- integer(K), !,
     ( K >= 1 -> true ; ccl_macro_error('a bitset has one bit at least') ),
@@ -39,8 +40,20 @@ fn_bitset(to_string, [int(K)], Items) :- integer(K), !,
     for (size_t i = @k; i > 0; i--) basic_string_char_push_back(&r, (v->w[(i - 1) / 64] >> ((i - 1) % 64) & 1) ? '1' : '0');
     return r;
 }", Hs, Items).
+%% A NUMBER AS THE RIGHT OPERAND OF `==', `!=', `&=', `|=' AND `^=' (1.6.132): the set that the number makes, as C++'s member
+%% operators take it through the constructor that is not explicit; the function is named with the number's type's word, `b == 5'
+%% asks `_eq_int'. `b & 5', whose operator is no member in C++, stays refused, as C++ refuses it
+fn_bitset(Name, [int(K)], Items) :- integer(K), ccllib_bitset_num_fn(Name, Text), !, ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
 fn_bitset(Name, [int(K)], Items) :-
     integer(K), ccllib_bitset_fn(Name, Text), ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
+ccllib_bitset_num_fn(Name, Text) :- atom(Name), member(Op-Form, [eq-rel, and_assign-asg, or_assign-asg, xor_assign-asg]),
+    atom_concat(Op, '_', P), atom_concat(P, W, Name), ccllib_bitset_num_word(W, CT), !,
+    (   Form == rel -> atomic_list_concat(['int @{N}_', Name, '(@N a, ', CT, ' x) { return @{N}_eq(a, @{N}_of((unsigned long long)x)); }'], Text)
+    ;   atomic_list_concat(['void @{N}_', Name, '(@N *a, ', CT, ' x) { @{N}_', Op, '(a, @{N}_of((unsigned long long)x)); }'], Text) ).
+ccllib_bitset_num_word(int, int).              ccllib_bitset_num_word(uint, unsigned).            ccllib_bitset_num_word(long, long).
+ccllib_bitset_num_word(ulong, 'unsigned long').  ccllib_bitset_num_word(llong, 'long long').      ccllib_bitset_num_word(ullong, 'unsigned long long').
+ccllib_bitset_num_word(short, short).          ccllib_bitset_num_word(ushort, 'unsigned short').  ccllib_bitset_num_word(char, char).
+ccllib_bitset_num_word(schar, 'signed char').  ccllib_bitset_num_word(uchar, 'unsigned char').    ccllib_bitset_num_word(bool, '_Bool').
 %% the holes of a text: @N the instance's name, @k the count of its bits, @w the count of its words
 ccllib_bitset_holes(K, N, ['N' = name(N), k = name(KA), w = name(WA)]) :-
     ccl_instance_name(bitset, [K], N), W is (K + 63) // 64, atom_number(KA, K), atom_number(WA, W).

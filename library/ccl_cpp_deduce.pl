@@ -347,8 +347,11 @@ cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     ;   cpp_making(Name) -> true
     ;   nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),
         (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
-        ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B)
+        ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
+%% ... and the program's own template's instance is kept with what its Itanium name is made of (1.6.132), for GCC's alias of it
+%% (cpp_own_itanium_fn/2): its template, the parameters' bindings, its result and its parameters as the template writes them
+cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) :- ( atom(F), \+ catch(cpp_hdr_ns(F, [_|_]), _, fail), \+ catch('$cpp_lib'(F), _, fail) -> assertz('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V)) ; true ).
 %% AN INSTANCE'S `decltype(auto)' RESULT IS ITS FIRST RETURN'S decltype ([dcl.type.auto.deduct]/5; 1.6.21), as a plain
 %% function's is (cpp_fn_auto_ret/4): it was deduced as `auto', decayed, and `template <class A> decltype(auto) f(A &&a) {
 %% return std::forward<A>(a); }' returned a copy where clang++ returns the reference -- `f(a).val += 1' changed the copy

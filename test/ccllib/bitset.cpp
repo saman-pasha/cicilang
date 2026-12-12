@@ -127,7 +127,24 @@ static int many(long n) {
     printf("%lu %zu %zu %zu\n", h, a.count(), b.count(), c.count());
     return 0;
 }
+static void numbers() {
+    std::bitset<12> b = 0x0f5;
+    std::bitset<70> w = 7;
+    unsigned long big = 0xffffUL;
+    long neg = -1;
+    printf("%d %d %d %d\n", b == 0x0f5, b == 5, b != 5, 0x0f5 == b);
+    b &= 0x0f0;
+    printf("%d %llu\n", b == 0xf0, b.to_ullong());
+    b |= 5u;
+    b ^= big;
+    printf("%llu %d\n", b.to_ullong(), b == 0xf0a);
+    w |= neg;
+    printf("%zu %d\n", w.count(), w == neg);
+    w &= 3;
+    printf("%zu %d %d\n", w.count(), w == 3L, w != 3LL);
+}
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1]));
+    numbers();
     return surface();
 }

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.131 the versions are: the module 1.6.131 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 270 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 293 (`ccl_lowering_version/1`,
+At 1.6.132 the versions are: the module 1.6.132 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 271 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 294 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -764,7 +764,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             predicate in the compile gate's one process (1.6.130); staticaddrs.c, a static local's
                             address in another static local's initializer, built as C and as C++, and gotopast.c,
                             declarations that a goto jumps past, what the code after the label gives them followed
-                            (1.6.131)
+                            (1.6.131); elemassign.c over topers2.pl, a compound assignment of an element that [] gives
+                            as a value, built as C and as C++ (1.6.132)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1049,7 +1050,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             memory, and anonunion_type.cpp and anonunion_enum.cpp, a type declared in an anonymous union
                             (1.6.129); step_pre_struct.cpp and step_post_struct.cpp, a step over a plain struct, refused
                             in clang++'s words (1.6.130); anonunion_static.cpp, an anonymous union at namespace scope
-                            that is not static, refused in clang++'s words (1.6.131)
+                            that is not static, refused in clang++'s words (1.6.131); anonunion_capture.cpp,
+                            anonunion_capturelist.cpp and anonunion_captureline.cpp, a lambda that names a member of a
+                            block's anonymous union, staticcap_val.cpp and staticcap_ref.cpp, a static local in a
+                            capture list, localref_temp.cpp, localref_decltype.cpp, localref_unrelated.cpp,
+                            localref_drops.cpp, localref_call.cpp, localref_rref.cpp, localref_class.cpp,
+                            localref_classtemp.cpp and globalref_temp.cpp, a reference's initializer that the reference
+                            does not bind, each refused in clang++'s words (1.6.132)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1248,7 +1255,13 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             unionmembers.cpp, the classes that a union's member declarations define, localnested.cpp,
                             local classes whose members define a class, in functions, member functions, templates and
                             lambdas, and aliasmembers.cpp, GCC's alias of member functions' and static data members'
-                            Itanium names (1.6.131)
+                            Itanium names (1.6.131); newbraces.cpp, braced new-expressions of plain records, of arrays
+                            of them and of arrays of arrays, plainmembers.cpp, a plain union's member types named with
+                            its scope, aliasinstances.cpp, GCC's alias of function templates' instances,
+                            lambdastaticlocals.cpp, static locals that a lambda's body names with no capture,
+                            lambdaunevallocals.cpp, enclosing locals that a lambda names in unevaluated operands alone,
+                            localrefkept.cpp, the references that the rule of a reference's initializer keeps, and
+                            ccllibnullptr.cpp over <memory.pl>, ccllib's pointers beside nullptr (1.6.132)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

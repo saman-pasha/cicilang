@@ -806,7 +806,7 @@ cpp_redef_deep_(T, T).
 %% headers' classes and variables, whose statics' initializations and destructors join the first unit's lists
 cpp_ginit_reset :- nb_setval('$cpp_ginit', []), nb_setval('$cpp_ginit_pre', []), nb_setval('$cpp_ginit_fns', []), nb_setval('$cpp_ginit_prio', []).
 cpp_units([], []).
-cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []),cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2), cpp_name_anon_items(Is2, Is), cpp_units(Us0, Us).
+cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is), cpp_units(Us0, Us).
 %% the instances made while the unit was walked join its items; walking them may make more
 cpp_flush_instances(Is0, Is) :-
     findall(I, '$cpp_out'(_, I), New0), cpp_drop_evonly(Is0, New0, New),
@@ -914,7 +914,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
@@ -982,10 +982,19 @@ cpp_fn_same_ellipsis(O1, O2) :- ( cpp_fn_variadic(O1) -> cpp_fn_variadic(O2) ; \
 %% lowering asks that it is defined
 cpp_alias_targets([], []).
 cpp_alias_targets([var(N, T0, I)|Vs0], [var(N, T, I)|Vs]) :-
-    (   ccl_gattr_of(T0, alias(Tg)), atom(Tg), sub_atom(Tg, 0, 2, _, '_Z'), cpp_own_itanium_target(T0, Tg, Name)
-    ->  cpp_gattr_swap(T0, gattr(alias(Tg)), gattr(alias(Name)), T)
+    (   ccl_gattr_of(T0, alias(Tg)), atom(Tg), sub_atom(Tg, 0, 2, _, '_Z')
+    ->  ( cpp_own_itanium_target(T0, Tg, Name) -> cpp_gattr_swap(T0, gattr(alias(Tg)), gattr(alias(Name)), T) ; T = T0, nb_setval('$cpp_alias_late', yes) )
     ;   T = T0 ),
     cpp_alias_targets(Vs0, Vs).
+%% AN ALIAS OF WHAT THE UNIT MAKES AFTER IT (1.6.132): `alias("_Z5twiceIiET_S0_")' above the first use of `twice<int>' named
+%% nothing where it was walked, went on as written, and the lowering said `alias must point to a defined variable or function',
+%% where clang++ builds it. The targets that no name answered are asked again when the unit's instances are made
+%% (cpp_units/2), over the unit's own declarations
+cpp_alias_late(Is0, Is) :- ( nb_current('$cpp_alias_late', yes) -> cpp_alias_late_(Is0, Is) ; Is = Is0 ).
+cpp_alias_late_([], []).
+cpp_alias_late_([declaration(L, Sto, B, Vs0)|Is0], [declaration(L, Sto, B, Vs)|Is]) :- !, cpp_alias_targets(Vs0, Vs), cpp_alias_late_(Is0, Is).
+cpp_alias_late_([extern_c(L, Xs0)|Is0], [extern_c(L, Xs)|Is]) :- is_list(Xs0), !, cpp_alias_late_(Xs0, Xs), cpp_alias_late_(Is0, Is).   % ... in a linkage specification's items
+cpp_alias_late_([I|Is0], [I|Is]) :- cpp_alias_late_(Is0, Is).
 cpp_own_itanium_target(fn(_, _, _), Tg, Name) :- !, cpp_own_itanium_fn(Tg, Name).
 cpp_own_itanium_target(_, Tg, Name) :- cpp_own_itanium_var(Tg, Name).
 cpp_own_itanium_fn(Tg, Name) :- '$cpp_fn'(F, _, Ps, yes, own(V)), atom(F), cpp_own_itanium(F, Ps, V, Tg), !, cpp_fn_name_va(F, Ps, V, yes, Name).
@@ -994,6 +1003,10 @@ cpp_own_itanium_fn(Tg, Name) :- '$cpp_fn'(F, _, Ps, yes, own(V)), atom(F), cpp_o
 %% chain the prefix (cpp_class_scope/3) --, by the name that the member is emitted by, a static one's its value with no `this'.
 %% One that is not static went on as written, and the lowering said `alias must point to a defined variable or function'; a
 %% static one was found in the unit's first class alone
+%% ... AND OF A FUNCTION TEMPLATE'S INSTANCE (1.6.132; one that the unit makes after the alias is asked late, cpp_alias_late/2): `alias("_Z5twiceIiET_S0_")' names
+%% `twice<int>', the template-id in the name, the result first and each parameter as the template writes it (Itanium 5.1.5.2;
+%% cpp_ita_own_fn_instance/7 over the notes of the instances, `'$cpp_fninst''); it went on as written, and the lowering refused it
+cpp_own_itanium_fn(Tg, Name) :- catch('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V), _, fail), catch(cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Tg), _, fail), !.
 cpp_own_itanium_fn(Tg, Name) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), member(method(_, Qs, _, M, Ps0, V0, _), Ms), atom(M),   % each class of the unit: cpp_class/2 commits to the first one, and 1.6.58's clause of a static member asked that one alone
     catch(cpp_class_scope(C, Path, Chain), _, fail), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail), catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), !,
     cpp_mangle_q(C, M, Qs, Ps0, MN), ( memberchk(static, Qs) -> cpp_static_thunk(C, M, MN, Name) ; Name = MN ).
@@ -1168,7 +1181,7 @@ cpp_item(I, [I]).
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
 %% answer; the desugaring's line was the last statement's that it walked. The program's alone: a library's refusal names the
 %% program's line ('$cpp_prog_line')
-cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_global_ref_check(Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_inline_storage(Sto, Vs3, Sto1).
 cpp_at_line(L, G) :- nb_current('$cpp_in_lib', no), integer(L), L > 0, !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),

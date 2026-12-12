@@ -900,14 +900,15 @@ handle made in one unit is used in another; each count and each slot changes und
 share the blocks, as C++'s control block is shared (through 1.6.4 the pool was the unit's own, a `static` array, and a
 handle handed to another unit's function stopped the program). What differs from C++: `clone(p)` is the copy, where `q =
 p` moves p (as every object of an instance's type is moved); `if (p)`, `p == nullptr` and `p == 0` had no form until
-1.6.130, which gives the first two, and `*p` of an empty one stops the program (abort), where C++ is undefined; there is
-no deleter, no aliasing constructor, no array and no void; and `weak_ptr<T>` and `enable_shared_from_this` wait -- a
-weak pointer shares the block's counts, and its own step gives it the pool and a `shared_ptr<T>` of the unit.
-`test/ccllib/shared_ptr.c`, its twin over `std::shared_ptr`, twelve programs of `test/ccllib/safe/`,
-`test/ccllib/alone/shared_ptr_rules.c` -- a model of three handles over a walk of chance of 4000 steps, 295,091 checks
--- and `stops.c`'s cases of an empty one; twelve copies of the module broken on purpose are each caught, one of them by
-the safe part in the module's own text. The pool of 4096 is the step's decision, for the owner to see: it bounds a
-program's live blocks, never the blocks that a run makes in all, and a creation past it stops the program.
+1.6.130, which gives the first two, and 1.6.132, which gives the third and the order beside a null pointer; `*p` of an
+empty one stops the program (abort), where C++ is undefined; there is no deleter, no aliasing constructor, no array and
+no void; and `weak_ptr<T>` and `enable_shared_from_this` wait -- a weak pointer shares the block's counts, and its own
+step gives it the pool and a `shared_ptr<T>` of the unit. `test/ccllib/shared_ptr.c`, its twin over `std::shared_ptr`,
+twelve programs of `test/ccllib/safe/`, `test/ccllib/alone/shared_ptr_rules.c` -- a model of three handles over a walk
+of chance of 4000 steps, 295,091 checks -- and `stops.c`'s cases of an empty one; twelve copies of the module broken on
+purpose are each caught, one of them by the safe part in the module's own text. The pool of 4096 is the step's decision,
+for the owner to see: it bounds a program's live blocks, never the blocks that a run makes in all, and a creation past
+it stops the program.
 
 The costs over libc++ 23, as above, the run `shared_ptr 100000000`:
 
@@ -1076,9 +1077,20 @@ the object, `variant_npos` a constant of the header; `equal_range(m, k)` over a 
 `first` and `second`; a hash table has none, since the entries of one key are not next to one another in its walk.
 `test/ccllib/textstreams.c` and `values.c` with their twins, eight more programs of `test/ccllib/safe/`,
 `test/c/run/operators3.c` and `test/cpp/run/ccllibmembers.cpp` hold them; 64 copies of the reader and of the modules
-broken on purpose are each caught. What is left: `in >> b` into a bitset, a string made of a text at a call, `a + b +
-c`, `<=>`, the hash of a struct -- a function of the program's --, and the member of ANOTHER object of the class in the
-class's own body.
+broken on purpose are each caught. What is left: a string made of a text at a call, `a + b + c`, `<=>`, the hash of a
+struct -- a function of the program's --, and the member of ANOTHER object of the class in the class's own body.
+
+AT 1.6.132: `in >> b` reads a bitset -- after the white space, the characters 0 and 1, as many as the set has bits at
+most, the last one the bit 0; with no character read the stream fails --; a number is the right operand of a bitset's
+`==`, `!=`, `&=`, `|=` and `^=`, the bitset made of the number as C++'s constructor makes it (a binary operator's
+number, `b & 5`, is refused still); a literal zero beside an instance asks the function of a pointer to void after its
+own type's, so `p == 0` over a unique_ptr and a shared_ptr is the null pointer's form; the two pointers order beside a
+null pointer, `p < NULL`, `p >= nullptr`, the null pointer on either side; and where a type macro's `[]` gives a value
+and the macro defines `_set_item`, a compound assignment of an element, `v[i] |= x`, is that call over the element's old
+value, an index with an effect read once -- a form of the language's own, which C++'s bitset has not.
+`test/ccllib/textstreams.c`, `bitset.c` and `values.c` with their twins, `test/c/run/elemassign.c` and
+`test/cpp/run/ccllibnullptr.cpp` hold them; 19 copies of the reader and of the modules broken on purpose are each
+caught.
 
 ### The parts of phase 1
 

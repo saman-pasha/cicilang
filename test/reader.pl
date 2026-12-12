@@ -640,11 +640,11 @@ k152 :- check('b[i] over an instance whose type macro defines _item and no _inde
       sub_t(call(id(bits_12_set_item), [O, int(11), call(id(bits_12_item), [O, int(2)])]), B),
       sub_t(call(id(printf), [_, _, call(id(bits_12_item), [O, int(0)]), _, _]), B), sub_t(call(id(peek_8_item), [addr(id(q)), int(2)]), B) )).
 
-k153 :- check('refused at its line by name: a compound assignment, a unary operator and & that the type macro does not define; a compound assignment of an element that [] gives as a value; an assignment of one where the macro defines no _set_item',
+k153 :- check('refused at its line by name: a compound assignment, a unary operator and & that the type macro does not define; a compound assignment of an element that [] gives as a value where the macro defines no _set_item; an assignment of one there',
     ( op_refused('op_assign.c', 5, 'the operator += of pt_double is not defined: its type macro defines no pt_double_add_assign'),
       op_refused('op_unary.c', 5, 'the operator - of pt_double is not defined: its type macro defines no pt_double_neg'),
       op_refused('op_bit.c', 5, 'the operator & of pt_double is not defined: its type macro defines no pt_double_and'),
-      op_refused('op_item.c', 6, 'the operator |= of an element of bits_12 is not defined: v[i] is a value there, and v[i] = x writes one'),
+      op_refused('op_item.c', 7, 'the operator |= of an element of peek_8 is not defined: v[i] is a value there, and v[i] = x writes one'),
       op_refused('op_item_set.c', 6, 'an element of peek_8 is not assigned: its type macro defines no peek_8_set_item') )).
 
 %% AN INSTANCE'S BIRTH (0.285): test/c/run/born.c over its tborn.pl, and the refusals born_no_of.c and born_assign.c
