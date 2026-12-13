@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.134 the versions are: the module 1.6.134 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 273 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 296 (`ccl_lowering_version/1`,
+At 1.6.135 the versions are: the module 1.6.135 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 274 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 297 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -1073,7 +1073,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             reference type, refmember_constwrite.cpp and refmember_constwritearrow.cpp, a write through
                             a plain struct's reference member to const, and anonbits_capture.cpp and
                             anonbits_capturelist.cpp, a lambda that names a bit-field of a block's anonymous union, each
-                            refused in clang++'s words (1.6.134)
+                            refused in clang++'s words (1.6.134); refvoid_auto.cpp, an auto reference to a void
+                            function's call, and refforward_lvalue.cpp, a member of std::forward of an lvalue for an
+                            rvalue reference, each refused in clang++'s words (1.6.135)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1290,7 +1292,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             structured bindings whose head is const and records with reference and array members,
                             refmemberconst.cpp, a plain struct's reference members through a const object,
                             rrefmoves.cpp, members of rvalue reference type moved, and anonbits.cpp and
-                            anonbitslambda.cpp, the bit-fields of anonymous unions, in lambdas too (1.6.134)
+                            anonbitslambda.cpp, the bit-fields of anonymous unions, in lambdas too (1.6.134);
+                            reffunctions.cpp, references to functions bound to their names, qualified too, and
+                            forwardmembers.cpp, the members of std::forward's xvalues for deduced reference results
+                            (1.6.135)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

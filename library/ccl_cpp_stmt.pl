@@ -1341,9 +1341,13 @@ cpp_ref_init_check(T, I) :-
 %% class's value is typed with temporaries of its own, which the declaration then destroyed (the net's lifeext.cpp, a second
 %% `drop' of nothing). THE DESUGARING'S OWN DECLARATIONS ARE NOT ASKED: a structured binding over the tuple protocol is `auto
 %% &b = get<0>($bind)' here, bound to what the call gives (the net's bindsubrange.cpp, whose get gives a value)
-cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, _) -> true ; RT = ref(_, X0), \+ cpp_type_const(X0) ), !.
+cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, X0) -> true ; RT = ref(_, X0), \+ cpp_type_const(X0) ), \+ cpp_ref_init_unasked(X0), !.
+%% ... NOT A REFERENCE TO VOID (1.6.135; [dcl.ref]/1: a reference to void is no type): `auto &r = f();' over a void f had the
+%% words of a temporary, where clang++ says `cannot form a reference to 'void''. A reference to a function is asked, and a
+%% function's name, qualified too, is no rvalue of the misfit's pair (cpp_rvalue_lref_pair/2)
+cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_, S), memberchk(void, S), !.
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
-cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).
+cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
 cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
@@ -1395,8 +1399,13 @@ cpp_prvalue_class(call(id(N), _), N, base([], [typedef(N)])) :- atom(N), ( cpp_c
 cpp_prvalue_class(call(id(F), As), C, T) :- atom(F), \+ cpp_class_known(F), \+ catch(ccl_typedef_of(F, _), _, fail), \+ cpp_local(F), findall(K, '$cpp_fn'(F, K, _, _, _), [_]),   % one function of the name, whose call is no lvalue: a call's inferred type shows no reference
     \+ cpp_lvalue(call(id(F), As)), ccl_type_of(call(id(F), As), T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), cpp_record_type(T), cpp_ref_class_name(T0, C).
 cpp_rref_lvalue(T, I, RS, AS) :- ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), \+ cpp_record_type(X), X \= fn(_, _, _),
-    cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), cpp_lref_related(X, U),
+    cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), \+ cpp_forward_xvalue(I), cpp_lref_related(X, U),
     ir_type_aka(X, RS), ir_type_aka(U, AS).
+%% ... AND `std::forward<T>(x)' WITH T NO LVALUE REFERENCE IS AN XVALUE, AND SO IS A MEMBER OF IT (1.6.135; [forward]/2,
+%% [expr.ref]/6.2): an instance's `return std::forward<A>(a).val;' for an `auto &&' or a `decltype(auto)' result was refused
+%% `rvalue reference to type 'double' cannot bind to lvalue of type 'double'', the source's form read as an lvalue's
+cpp_forward_xvalue(member(E, _)) :- !, cpp_forward_xvalue(E).
+cpp_forward_xvalue(call(F, [_])) :- ( F = scoped(_, tmpl(forward, [T])) ; F = tmpl(forward, [T]) ), !, \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail).
 %% ... at namespace scope, where a deduced reference's type is not deduced yet, and is not asked
 cpp_global_ref_check(Vs) :- forall(( member(var(N, T, I), Vs), atom(N), nonvar(T), \+ cpp_auto_result(T) ), cpp_ref_init_check(T, I)).
 %% A NON-CONST LVALUE REFERENCE BINDS NO CONST LVALUE ([dcl.init.ref]/5; 0.127): `const int c = 1; int &r = c;' compiled and wrote into the

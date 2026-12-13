@@ -1911,7 +1911,7 @@ cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) 
 %% pointer or an array type. They built, the reference bound to a temporary, and the array's met LLVM's parser, `invalid cast
 %% opcode for cast from 'i32' to '[3 x i32]''. An argument of a class is not asked: a class's prvalue may give an lvalue through
 %% its conversion function, `operator int &()'
-cpp_rvalue_lref_pair(PT0, A) :- ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), \+ cpp_binds_rvalue(T),
+cpp_rvalue_lref_pair(PT0, A) :- ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), \+ cpp_binds_rvalue(T), T \= fn(_, _, _),   % a function's name is an lvalue, qualified too (1.6.135; [dcl.init.ref]/5.1): `void (&e)(int) = std::exit;', `ns::S (&m)(int) = ns::make;' and `call(ns::make, 6)' for such a parameter were refused, a qualified name no lvalue of cpp_arg_lvalue/1
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), \+ cpp_record_type(AT1), \+ cpp_arg_lvalue(A), !.
 cpp_binds_rvalue(arr(_, E0)) :- !, ccl_resolve_type(E0, E), cpp_binds_rvalue(E).
 cpp_binds_rvalue(T) :- ( T = base(Q, _) ; T = ptr(Q, _) ), memberchk(const, Q), \+ memberchk(volatile, Q), !.

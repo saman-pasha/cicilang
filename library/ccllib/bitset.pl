@@ -25,6 +25,9 @@
 %%     constructor -- `b & 5', `b | 5' and `b ^ 5', which C++ refuses too, are refused by name (`no conversion from
 %%     'int' to 'bitset_12''), and so is a set of another count; `bitset<12> five = 5;' makes the set first.
 :- ensure_loaded(library(ccllib/ccllib)).
+%% A BIT HAS NO PLACE (1.6.135): the fact below names b[i] a bit's value, so the reader refuses `b[i] |= x' by name where a
+%% type macro's compound assignment of an element is the call of its _set_item (1.6.132, ccl_item_bit/1)
+item_bit_bitset.
 type_bitset([int(K)], base([], [typedef(N)]), Items) :- integer(K), !,
     ( K >= 1 -> true ; ccl_macro_error('a bitset has one bit at least') ),
     ccllib_bitset_holes(K, N, Hs), ccl_c_items("typedef struct @N { unsigned long long w[@w]; } @N;", Hs, Items).

@@ -4647,8 +4647,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   THAT `[]` GIVES AS A VALUE IS THE CALL OF `_set_item` (`ccl_iop_assign/4`): `v[i] |= x` is `<name>_set_item(&v, i,
   <name>_item(&v, i) | x)`, each of the ten operators; an index with an effect is read once, into a local of its type in
   a statement expression, and the form has no value of its own. Where the macro defines no `_set_item`, or the object
-  has an effect, it is refused by name, as before. The form is the language's own: C++'s `std::bitset` has no such
-  operator over its reference. `test/c/run/elemassign.c` over `topers2.pl`, built as C and as C++;
+  has an effect, or the macro's fact `item_bit_<macro>` names its element a bit (the bitset's, 1.6.135), it is refused
+  by name. `test/c/run/elemassign.c` over `topers2.pl`, built as C and as C++;
   `test/ccllib/values.c`, the zero and the order; reader `k153` over `test/c/op_item.c`, now a macro with no
   `_set_item`. Six copies of the rules broken on purpose are each caught. (1.6.132)
 - **AN OPERATOR WHOSE RIGHT OPERAND IS AN INSTANCE AND WHOSE LEFT ONE IS NOT** (0.291; what a string needs: `"abc" ==
@@ -9574,6 +9574,23 @@ is in `test/cpp/run/`.
   clang++'s lines; refused, `test/cpp/localref_temp.cpp`, `localref_decltype.cpp`, `localref_unrelated.cpp`,
   `localref_drops.cpp`, `localref_call.cpp`, `localref_rref.cpp`, `localref_class.cpp`, `localref_classtemp.cpp` and
   `globalref_temp.cpp`, the C++ gate's pairs. Eleven copies of the rule broken on purpose are each caught. (1.6.132)
+- ... AND WHAT THE RULE ASKS NOT, OR TAKES AS AN XVALUE (1.6.135; found by the C++ gate over 1.6.134, four run fixtures
+  and one refusal of a void value, each a fault of 1.6.132's and 1.6.133's rules): A FUNCTION'S NAME IS AN LVALUE,
+  QUALIFIED TOO ([dcl.init.ref]/5.1; `cpp_rvalue_lref_pair/2` asks no reference to a function): `void (&e)(int) =
+  std::exit;`, `ns::S (&m)(int) = ns::make;` and `call(ns::make, 6)` for an `ns::S (&)(int)` parameter were `non-const
+  lvalue reference to type 'void (int)' cannot bind to a temporary` and `no matching function`, a qualified name being
+  no lvalue of `cpp_arg_lvalue/1`. A REFERENCE TO VOID IS NOT ASKED ([dcl.ref]/1; `cpp_ref_init_unasked/1`): `auto &r =
+  f();` over a void f is clang++'s `cannot form a reference to 'void'`, where the words were a temporary's.
+  `std::forward<T>(x)` WITH T NO LVALUE REFERENCE, AND A MEMBER OF IT, IS AN XVALUE for an rvalue reference
+  ([forward]/2, [expr.ref]/6.2; `cpp_forward_xvalue/1` in `cpp_rref_lvalue/4`): an instance's `return
+  std::forward<A>(a).val;` for an `auto &&` and a `decltype(auto)` result was `rvalue reference to type 'double' cannot
+  bind to lvalue of type 'double'`, with no line; a `std::forward<alt &>(a).val` is an lvalue still. AN INITIALIZER'S
+  UNDEDUCED `auto` SAYS NOTHING (`cpp_auto_result/1` in `cpp_ref_init_words/3`'s first clause): `double &l = t5(a);`
+  over an `auto &&t5(A &&)` was `... unrelated type 'auto'`. `test/cpp/run/reffunctions.cpp` and `forwardmembers.cpp`,
+  clang++'s lines; refused, `test/cpp/refvoid_auto.cpp` and `refforward_lvalue.cpp`. Seven copies of the rules broken on
+  purpose are each caught; two texts whose copies changed nothing went out -- a reference to a function in
+  `cpp_ref_init_unasked/1`, which the pair's rule made redundant, and a parenthesized form of `cpp_forward_xvalue/1`,
+  which no return reaches. (1.6.135)
 - ... AND AT EVERY OTHER SITE THAT BINDS A REFERENCE (1.6.133; [dcl.init.ref]/5; `cpp_ref_init_check/2` at each): A
   RETURN'S VALUE for a reference result (`cpp_return_ref_check/2` in `cpp_stmt_/3`'s return): `int &f() { return 5; }`,
   `double &h() { return gi; }`, `int &k() { return ci; }` and `int &&m() { return gi; }` built -- clang++'s four
@@ -13827,6 +13844,13 @@ in the first topic (The ccllib gate).
   in C++. Nine programs of `test/ccllib/safe/`, as C and as C++: `bitset_literal.c`, `bitset_of_none.c`,
   `bitset_of_type.c`, `bitset_no_lt.c`, `bitset_bit_assign.c`, `bitset_bit_address.c`, `bitset_to_string_no_string.c`,
   `bitset_sizes.c`, `bitset_number.c`. (0.286)
+- ... AND A BIT'S COMPOUND ASSIGNMENT STAYS REFUSED (1.6.135; `ccl_item_bit/1`, the fact `item_bit_bitset` of
+  `bitset.pl`): 1.6.132 made `v[i] |= x` the call of a type macro's `_set_item` for every macro that defines one, and
+  the bitset's `b[i] |= 1` built, against this topic's rule and C++'s, whose `bitset::reference` has no `|=` (`no viable
+  overloaded '|='`); no ccllib gate ran over 1.6.132, and the chain over 1.6.134 met `safe/bitset_bit_assign.c` built as
+  C and as C++. A macro's fact names its element a bit, and the compound form is refused by name again; a macro with no
+  such fact keeps 1.6.132's form (`test/c/run/elemassign.c`). Two copies of the rule broken on purpose are each caught.
+  (1.6.135)
 - **EACH RULE OF THE MODULE HAS A BROKEN TEXT OF ITS OWN** (the rule of 0.283): nineteen copies of `bitset.pl`, each
   broken in one place, and each is reported. By `test/ccllib/alone/bitset_rules.c`, which names the rule (`NOT HELD for
   65 bits: == sees each bit`): `~`, a shift left, a set made of a number, a set of all and a flip of all that leave the
@@ -21924,6 +21948,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   pick(double)` is refused `no viable conversion from 'S' to 'T'`. A unit that defines the overloads later is right. The
   mend needs a function's name by its parameters wherever another unit may define it, as clang++'s Itanium name is: an
   owner's decision about the names of the program's own functions.
+- C++: AN RVALUE REFERENCE BOUND TO A MEMBER OF AN XVALUE IN A FUNCTION'S BODY (the safe part's topic; found at
+  1.6.135): `double &&z = std::move(a).val;` is the safe part's `plain pointer not consumed: 'z'`, the reference's
+  pointer taken for a pointer that the function must consume; clang++ builds it, and a return of the same value builds
+  here.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where

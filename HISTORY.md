@@ -451,6 +451,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.132 | the Not done list, VII: a braced new of plain records and arrays; a plain union's member type; GCC's alias of a function template's instance; ccllib's bitset from a stream and beside a number, its pointers beside a null pointer, a literal zero, an element's compound assignment; a lambda and a block's anonymous union, a static local, an unevaluated operand's local; a reference's initializer judged as a call's argument is; the chain over 1.6.130 and 1.6.131 | committed before its chain: reader (180), compile (689) and flow (61, 0 findings) gates GREEN over a snapshot; four C++ nets, the last of 120 fixtures all the same, the second and the third with three faults of the reference rule's first text, mended; 65 broken copies, all caught; the chain over 1.6.131 GREEN to its C++ gate (driver 607, cross 365, libcxx 24, cpp 2176, 0 failed), its ccllib gate still running; the driver, C++, cross, library and ccllib gates over this step are the next chain's (reader 271, lowering 294) |
 | 1.6.133 | the Not done list, VIII: a reference's binding at every site -- a return, a member's initializer and its default, an aggregate's item, a default argument, an init-capture, a static cast, a structured binding -- and over a class's value; an auto reference to a const place is a reference to const; a reference to an array and its range-for; an rvalue reference member bound; a default member initializer's own member; the chain's ccllib line over 1.6.131 | committed at its chain's fourth gate: toolchain (17), flow (61, 0 findings), reader (180) and compile (689) GREEN over a snapshot; a C++ net of 49 fixtures, its first run with one fault of the new range-for clause, mended, its second all the same; 45 refusals each clang++'s line; 50 broken copies, all caught; the chain over 1.6.131 GREEN in every gate (ccllib 655, 0 failed); the chain over 1.6.132 did not run, and this step's chain covers both; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 | 1.6.134 | the Not done list, IX: a call's class value for a reference by the function that the call chose, and a value of another class; a structured binding's const head; a record with a reference or an array member bound by the desugaring; a plain struct's reference member's own const; an implicit default constructor's default temporary at its object; a member of rvalue reference type deletes the copy; a bit-field of an anonymous union, in a lambda too; the chain over 1.6.133 | committed at its chain's fourth gate: toolchain (17), reader (180), compile (689) and flow (61, 0 findings) GREEN over a snapshot; 90 refusals of 1.6.133 and of this step each clang++'s line; 16 run fixtures the same; 53 broken copies, all caught; the chain over 1.6.133 GREEN in its first nine gates (driver 607, cross 366, library 24), stopped in its C++ gate for this step's chain; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
+| 1.6.135 | the chain over 1.6.133 and 1.6.134 and its seven faults: a reference to a function by a qualified name, a reference to void, std::forward's xvalue members, an undeduced auto, the bitset's compound assignment | the chain over 1.6.134: toolchain, flow, reader, compile, driver (607), objects, proof, cross (366) and library GREEN, the C++ gate RED with 5 faults and the ccllib gate with one program, each older; this step: toolchain, flow (61, 0 findings), reader (180), compile (689), driver (607), C++ (2308, 0 failed) and ccllib (655, 0 failed) GREEN; 9 broken copies, all caught; 92 refusals each clang++'s line; 21 run fixtures the same |
 
 ## M5 — the C++ mode
 
@@ -34921,3 +34922,65 @@ pair's and clang++ 23's, compared one by one over the final library. THE RUN FIX
 this step, each built and the same as clang++'s lines. THE BROKEN COPIES: 53, all caught, in a last run over the final
 library. Not run for this step where it was committed: the driver, objects, cross, library, C++ and ccllib gates and the
 proof.
+
+## 1.6.135 — the chain over 1.6.133 and 1.6.134 and its seven faults: a reference to a function by a qualified name, a reference to void, std::forward's xvalue members, an undeduced auto, the bitset's compound assignment
+
+**1.6.135: the C++ and ccllib gates of the chain over 1.6.134 met seven faults of 1.6.132's and 1.6.133's rules, which
+no gate had run over: this step mends each, and runs those gates again.**
+
+1. A FUNCTION'S NAME IS AN LVALUE, QUALIFIED TOO (`cpp_rvalue_lref_pair/2` asks no reference to a function). `void
+(&r)(int) = std::exit;` (`noreturncpp.cpp`) and `ns::S (&mr)(int) = ns::make;` (`parendecl.cpp`) were refused `non-const
+lvalue reference to type 'void (int)' cannot bind to a temporary`, by 1.6.132's rule of a reference's initializer over
+the misfit's pair, which took a qualified name for no lvalue; a call's argument for such a parameter, `call(ns::make,
+6)`, was `no matching function` the same way, since 1.6.49.
+
+2. A REFERENCE TO VOID IS NOT ASKED (`cpp_ref_init_unasked/1`). `auto &r = f();` over a void f, the void values' case
+35, had the words of a temporary since 1.6.133's note of an `auto &` name, where clang++ says `cannot form a reference
+to 'void'`.
+
+3. `std::forward<T>(x)` WITH T NO LVALUE REFERENCE, AND A MEMBER OF IT, IS AN XVALUE for an rvalue reference
+(`cpp_forward_xvalue/1` in `cpp_rref_lvalue/4`). An instance's `return std::forward<A>(a).val;` for an `auto &&` and a
+`decltype(auto)` result (`dautoinst.cpp`, `decltypemember.cpp`) was `rvalue reference to type 'double' cannot bind to
+lvalue of type 'double'`, with no line: 1.6.133's return check read the source's form as an lvalue.
+
+4. AN INITIALIZER'S UNDEDUCED `auto` SAYS NOTHING (a guard of `cpp_ref_init_words/3`'s first clause), found by the run
+fixture of item 3: `double &l = t5(a);` over an `auto &&t5(A &&)` was `... unrelated type 'auto'`.
+
+5. THE BITSET'S `b[i] |= x` IS REFUSED AGAIN (`ccl_item_bit/1`, the fact `item_bit_bitset` of `bitset.pl`; reader 274).
+1.6.132 made a compound assignment of an element the call of a type macro's `_set_item` for every macro, against the
+bitset's rule of 0.286 and C++'s, whose `bitset::reference` has no `|=`; a macro's fact names its element a bit now.
+
+6. FOUND AND LEFT, IN NOT DONE: `double &&z = std::move(a).val;` is the safe part's `plain pointer not consumed`, older
+than 1.6.133.
+
+THE BROKEN COPIES. Nine copies of the step's rules, each caught: one of a reference to void, one of a function's name,
+four of std::forward's xvalue, one of the undeduced auto and two of the bit's fact. Two texts whose copies changed
+nothing went out: a reference to a function in `cpp_ref_init_unasked/1`, which the pair's rule made redundant, and a
+parenthesized form of `cpp_forward_xvalue/1`, which no return reaches.
+
+THE FIXTURES. `test/cpp/run/reffunctions.cpp` and `forwardmembers.cpp`, clang++'s lines; refused,
+`test/cpp/refvoid_auto.cpp` and `refforward_lvalue.cpp`, each clang++'s line; the five failing forms of the chain build
+and run as they should, and `test/c/run/elemassign.c` keeps 1.6.132's form as C and as C++. The ninety-two refusal pairs
+of 1.6.133 to 1.6.135 are each clang++'s line over the step's library, and the twenty-one run fixtures of those steps
+are the same.
+
+THE VERSIONS. The module 1.6.135. The reader 274: the fact of a bit's element. The lowering 297. cocolog 3.82.1
+(b323c42).
+
+THE CHAIN OVER 1.6.134 (and with it 1.6.133's code and fixtures), over a snapshot of 1.6.134's committed tree: the
+toolchain GREEN, 17 ok (2 s); the reader gate GREEN, 180 ok (5 s); the compile gate GREEN, 689 ok and 0 failed (64 s);
+the flow gate GREEN, 61 ok, 0 findings (1217 s, beside the chain); the driver gate GREEN, 607 ok and 0 failed (1126 s);
+the objects gate GREEN, 29 ok (7 s); the proof GREEN; the cross gate GREEN, 366 ok and 0 failed (473 s); the library
+read GREEN, 24 ok (256 s); the C++ gate RED, 2299 ok and 5 failed (1840 s) -- `dautoinst.cpp`, `decltypemember.cpp`,
+`noreturncpp.cpp`, `parendecl.cpp` and the void values' refusals; the ccllib gate RED, 653 ok and 2 failed (1691 s) --
+`safe/bitset_bit_assign.c` as C and as C++. Each fault is older than 1.6.134: the four builds fail and the void value's
+words differ over 1.6.133's tree too, and the bitset's form is 1.6.132's; no chain had run its C++ or ccllib gate since
+1.6.131.
+
+THE GATES OF THIS STEP, over a snapshot of the tree as it is committed: the toolchain GREEN, 17 ok (1 s); the flow gate
+GREEN, 61 ok, 0 findings (571 s); the reader gate GREEN, 180 ok (5 s); the compile gate GREEN, 689 ok and 0 failed (56
+s); the driver gate GREEN, 607 ok and 0 failed (1008 s); the C++ gate GREEN, 2308 ok and 0 failed (1762 s); the ccllib
+gate GREEN, 38 programs in three runs, 199 refused, 21 alone, 655 ok and 0 failed (1638 s). Not run again for this step:
+the objects, cross and library gates and the proof, which the chain over 1.6.134 ran GREEN over a tree that differs from
+this one in the C++ desugaring's reference checks and in a reader's refusal of a type macro's element alone. With the
+chain over 1.6.134, every gate is GREEN over 1.6.133, 1.6.134 and this step.
