@@ -23,19 +23,84 @@
 %%     letter: neither says which comes first.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_queue([T], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(queue, [T], N), ccllib_plain_element('a queue''s element', T),
-    ccl_c_items("typedef struct @N { size_t len, cap, head; own @T *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccl_instance_name(queue, [T], N), ccllib_element('a queue''s element', T, N),
+    ccllib_edrop_stmt(T, 'v->data[(v->head + i) & (v->cap - 1)]', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @N { size_t len, cap, head; @B data; } @N; ', Drop], Text),
+    ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_queue(Name, [T], Items) :-
-    ccllib_queue_fn(Name, Text), ccl_instance_name(queue, [T], N),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_queue_own_fn(Name, Text) ) -> true
+    ;   ccllib_queue_fn(Name, Text) ),
+    ccl_instance_name(queue, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
 type_priority_queue(As, base([], [typedef(N)]), Items) :-
-    ccllib_pq_args(As, T, N, _), ccllib_plain_element('a priority_queue''s element', T),
-    ccl_c_items("typedef struct @N { size_t len, cap; own @T *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccllib_pq_args(As, T, N, Cmp), ccllib_element('a priority_queue''s element', T, N),
+    (   Cmp \== none, ccllib_owning(T, _)
+    ->  ccl_macro_error('a priority_queue of elements that own orders them by their `<'': a comparison''s name takes them by value')
+    ;   true ),
+    ccllib_edrop_stmt(T, 'v->data[i]', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @N { size_t len, cap; @B data; } @N; ', Drop], Text),
+    ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_priority_queue(Name, As, Items) :-
-    ccllib_pq_args(As, T, N, Cmp), ccllib_pq_fn(Name, Cmp, Text),
+    ccllib_pq_args(As, T, N, Cmp),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_pq_own_fn(Name, Cmp, Text) ) -> true
+    ;   ccllib_pq_fn(Name, Cmp, Text) ),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A QUEUE AND A PRIORITY_QUEUE OF OWNING ELEMENTS (1.6.141; CCLLIB.md's decision 2): front, back and top move the
+%% element out and leave an empty one in its place, a range and a copy are the elements' clones, and the queue's
+%% relations read the elements through pointers, where a plain element's texts copy them into locals
+ccllib_queue_own_fn(front, "@T @{N}_front(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->head]); }").
+ccllib_queue_own_fn(back, "@T @{N}_back(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[(v->head + v->len - 1) & (v->cap - 1)]); }").
+ccllib_queue_own_fn(push_range, "void @{N}_push_range(@N *v, const @T *a, size_t n) {
+    if (n > v->cap - v->len) @{N}__grow(v, n);
+    for (size_t i = 0; i < n; i++) v->data[(v->head + v->len + i) & (v->cap - 1)] = @{N}__eclone(&a[i]);
+    v->len += n;
+}").
+ccllib_queue_own_fn(clone, "@N @{N}_clone(const @N *v) {
+    @N w = {0};
+    if (v->len) @{N}__grow(&w, v->len);
+    for (size_t i = 0; i < v->len; i++) w.data[i] = @{N}__eclone(&v->data[(v->head + i) & (v->cap - 1)]);
+    w.len = v->len;
+    return w;
+}").
+ccllib_queue_own_fn(lt, "int @{N}_lt(const @N *a, const @N *b) {
+    size_t n = a->len < b->len ? a->len : b->len;
+    for (size_t i = 0; i < n; i++) {
+        const @T *x = &a->data[(a->head + i) & (a->cap - 1)];
+        const @T *y = &b->data[(b->head + i) & (b->cap - 1)];
+        if (*x < *y) return 1;
+        if (*y < *x) return 0;
+        if (!(*x == *y)) return 0;
+    }
+    return a->len < b->len;
+}").
+ccllib_queue_own_fn(le, "int @{N}_le(const @N *a, const @N *b) {
+    size_t n = a->len < b->len ? a->len : b->len;
+    for (size_t i = 0; i < n; i++) {
+        const @T *x = &a->data[(a->head + i) & (a->cap - 1)];
+        const @T *y = &b->data[(b->head + i) & (b->cap - 1)];
+        if (*x < *y) return 1;
+        if (*y < *x) return 0;
+        if (!(*x == *y)) return 0;
+    }
+    return a->len <= b->len;
+}").
+ccllib_queue_own_fn(Name, Text) :- \+ memberchk(Name, [front, back, push_range, clone, lt, le]), ccllib_queue_fn(Name, Text).
+ccllib_pq_own_fn(top, _, "@T @{N}_top(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[0]); }").
+ccllib_pq_own_fn(push_range, _, "void @{N}_push_range(@N *v, const @T *a, size_t n) {
+    for (size_t i = 0; i < n; i++) @{N}_push(v, @{N}__eclone(&a[i]));
+}").
+ccllib_pq_own_fn(clone, _, "@N @{N}_clone(const @N *v) {
+    @N w = {0};
+    if (v->len) @{N}__grow(&w, v->len);
+    for (size_t i = 0; i < v->len; i++) w.data[i] = @{N}__eclone(&v->data[i]);
+    w.len = v->len;
+    return w;
+}").
+ccllib_pq_own_fn(Name, Cmp, Text) :- \+ memberchk(Name, [top, push_range, clone]), ccllib_pq_fn(Name, Cmp, Text).
 %% a priority_queue's arguments: the element's type, and maybe the name of its comparison
 ccllib_pq_args([T], T, N, none) :- !, ccl_instance_name(priority_queue, [T], N).
 ccllib_pq_args([T, id(F)], T, N, F) :- atom(F), !,

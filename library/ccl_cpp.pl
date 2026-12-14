@@ -987,7 +987,7 @@ cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas
 cpp_note_itas([function(_, Sto, _, N, Ps, V, _)|Is], P) :- atom(N), !, cpp_note_ita(Sto, N, Ps, V, P), cpp_note_itas(Is, P).
 cpp_note_itas([declaration(_, Sto, _, Vs)|Is], P) :- !, forall(member(var(N, fn(_, Ps, V), _), Vs), ( atom(N) -> cpp_note_ita(Sto, N, Ps, V, P) ; true )), cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
-cpp_note_ita(Sto, N, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), is_list(Ps),
+cpp_note_ita(Sto, N, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
     catch(cpp_program_ita(P, N, Ps, V, Sym), _, fail), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ),
     \+ '$cpp_ita'(N, K, _), !, assertz('$cpp_ita'(N, K, Sym)).
 cpp_note_ita(_, _, _, _, _).

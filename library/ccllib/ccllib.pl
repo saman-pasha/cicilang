@@ -10,6 +10,61 @@ ccllib_plain_element(What, T) :-
         atomic_list_concat([What, ' is a value with no pointer in it, and ', W, ' holds one'], M), ccl_macro_error(M)
     ;   true ).
 
+%% AN ELEMENT THAT OWNS IS TRUSTED TO THE TYPE MACRO'S C TEXT (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's
+%% decision 2): an element whose type has a drop -- an instance's, a struct's of the program that holds instances --
+%% or an own pointer, its release free or the function that its own(fn) names, is taken, and the instance N is marked
+%% trusted(N) beside the unit's instances: the safe part does not walk the C text of its functions
+%% (ck_trusted_fn/1), whose stores of an element into the buffer are moves, whose reads of one by value move it out,
+%% and whose drop drops each element. The program's own code is checked as before. Any other element that holds a
+%% pointer -- a borrow, a view, a struct with a plain pointer -- is refused as before
+ccllib_element(What, T, N) :-
+    (   ccllib_owning(T, _) -> ccllib_trust(N)
+    ;   ccl_holds_pointer(T)
+    ->  ccl_arg_words([T], [W]),
+        atomic_list_concat([What, ' holds no pointer or owns what it points to, and ', W, ' holds a pointer that it does not own'], M),
+        ccl_macro_error(M)
+    ;   true ).
+ccllib_owning(T, drop(D)) :- catch(ccl_autodrop_type(T, D), _, fail), !.
+ccllib_owning(T, release(F)) :- catch(ccl_resolve_type(T, R), _, fail), R = ptr(_, base(Q, _)), is_list(Q), memberchk(own, Q), !,
+    ( memberchk(release(F0), Q) -> F = F0 ; F = free ).
+ccllib_trust(N) :- ccl_global('$ccl_instances', Is, []), ( memberchk(trusted(N), Is) -> true ; nb_setval('$ccl_instances', [trusted(N)|Is]) ).
+%% the type of an own buffer of T: `own T *', and over an own pointer the pointer to it owns, its own word on the outer
+%% pointer, as `own @T *' would put it on the element's base, which owns already
+ccllib_buffer_type(T, ptr([own], T)) :- ccllib_owning(T, release(_)), !.
+ccllib_buffer_type(T, B) :- ccl_c_type('own @T *', ['T' = type(T)], B).
+%% the type of a slot of an array in a node that holds an element: an own pointer's without its own word, as the C text
+%% owns what such a slot holds by hand -- an array of own pointers is an own array, whose every store the lowering
+%% drains (library(ccl_ir)'s own arrays), where the text moves its entries from slot to slot
+ccllib_slot_type(ptr(Q, base(BQ, S)), ptr(Q, base(BQ1, S))) :- is_list(BQ), memberchk(own, BQ), !, exclude(ccllib_own_word, BQ, BQ1).
+ccllib_slot_type(T, T).
+ccllib_own_word(own).
+ccllib_own_word(release(_)).
+%% A MAP'S OWNING VALUE (1.6.141): the helpers above over the value's type, each by the value's name -- __vdrop,
+%% __vxdrop, __vtake, __vclone -- and @V for its type, for library(ccllib/tree) and library(ccllib/table)
+ccllib_value_fn(Name, V, Line) :-
+    memberchk(Name-From, ['_vdrop'-'_edrop', '_vxdrop'-'_xdrop', '_vtake'-'_take', '_vclone'-'_eclone']),
+    V \== none, ccllib_owning(V, _), ccllib_owning_fn(From, V, T0),
+    ( is_list(T0) -> atom_codes(A0, T0) ; A0 = T0 ),
+    atom_concat('_', From, F2), atom_concat('_', Name, N2),
+    atomic_list_concat(Ps, F2, A0), atomic_list_concat(Ps, N2, A1),
+    atomic_list_concat(Qs, '@T', A1), atomic_list_concat(Qs, '@V', A2), atom_codes(A2, Line).
+%% the statement that drops the element at the place X, a C expression: its type's drop over its address, or the
+%% release over the pointer; none for a plain element
+ccllib_edrop_stmt(T, X, S) :- ( ccllib_owning(T, drop(D)) -> atomic_list_concat([D, '(&(', X, '));'], S)
+                              ; ccllib_owning(T, release(F)) -> atomic_list_concat([F, '(', X, ');'], S) ; S = '' ).
+%% the inner helpers of a container of owning elements, each by its name after the instance's: _edrop drops the element
+%% at e; _take moves it out of e and leaves e zero, an empty object or a null pointer, which a drop takes; _eclone copies
+%% it by its type's clone, and an own pointer has none: refused by name, as no copy of an owner is
+ccllib_owning_fn('_edrop', T, Text) :- ccllib_edrop_stmt(T, '*e', S), atomic_list_concat(['static void @{N}__edrop(@T *e) { ', S, ' }'], Text).
+%% _xdrop drops a parameter that the call keeps nowhere: an own pointer by its release, and an instance's object by
+%% nothing, as the parameter's autodrop drops it at the function's end
+ccllib_owning_fn('_xdrop', T, Text) :- ( ccllib_owning(T, release(_)) -> ccllib_edrop_stmt(T, '*e', S) ; S = '(void)e;' ), atomic_list_concat(['static void @{N}__xdrop(@T *e) { ', S, ' }'], Text).
+ccllib_owning_fn('_take', _, "static @T @{N}__take(@T *e) { @T r = *e; memset(e, 0, sizeof(@T)); return r; }").
+ccllib_owning_fn('_eclone', T, Text) :-
+    (   ccllib_owning(T, drop(_)), catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, EN)
+    ->  atomic_list_concat(['static @T @{N}__eclone(const @T *e) { return ', EN, '_clone(e); }'], Text)
+    ;   ccl_arg_words([T], [W]), atomic_list_concat(['an element of ', W, ' owns what it points to and has no copy: a function that copies an element is no function of this instance'], M), ccl_macro_error(M) ).
+
 %% AN OPERAND READ ONCE (1.6.2; the review of 1.1.3 to 1.6.0, its ninth item): C++ reads each argument of min, max,
 %% clamp, count, find, lower_bound, upper_bound and binary_search once, where a text that named an operand at each of
 %% its uses read `min(i++, 10)' two times and `count(v, f())' once an element. ccllib_once(+Kind, +Text, +Ops, +Holes,

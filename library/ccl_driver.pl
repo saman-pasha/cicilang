@@ -1769,6 +1769,7 @@ dr_kind(slot_not_moved, 'an own pointer of static storage given to an owner with
 dr_kind(slot_left_freed, 'an own pointer of static storage handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(elem_not_moved, 'an own array''s element given to an owner with no move, which its array holds still -- write move() around it, which empties its slot:') :- !.   % (0.307)
 dr_kind(borrow_consumed, 'a borrow consumed:') :- !.
+dr_kind(owner_copied, 'a value that owns what it points to, copied out of a place that a borrow reaches -- the place''s object frees it still:') :- !.   % 1.6.141, ck_borrowed_owner/2
 dr_kind(borrow_incomplete, 'a borrowed struct''s own field not whole at the return:') :- !.
 dr_kind(owner_stored, 'an owner''s pointer stored into a plain slot:') :- !.
 dr_kind(tie_unknown, 'the tie names nothing declared before it:') :- !.

@@ -21,12 +21,105 @@
 %%   insert and erase move the elements of the nearer end, as C++'s do.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_deque([T], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(deque, [T], N), ccllib_plain_element('a deque''s element', T),
-    ccl_c_items("typedef struct @N { size_t len, cap, head; own @T *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccl_instance_name(deque, [T], N), ccllib_element('a deque''s element', T, N),
+    ccllib_edrop_stmt(T, 'v->data[(v->head + i) & (v->cap - 1)]', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @N { size_t len, cap, head; @B data; } @N; ', Drop], Text),
+    ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_deque(Name, [T], Items) :-
-    ccllib_deque_fn(Name, Text), ccl_instance_name(deque, [T], N),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_deque_own_fn(Name, Text) ) -> true
+    ;   ccllib_deque_fn(Name, Text) ),
+    ccl_instance_name(deque, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A DEQUE OF OWNING ELEMENTS (1.6.141; CCLLIB.md's decision 2): the texts that differ from a plain element's, as a
+%% vector's do -- an element that leaves is dropped, at, front and back move it out, a copy is the element's clone,
+%% a value kept nowhere is dropped -- and the comparisons read the elements through pointers, where a plain element's
+%% texts copy them into locals, which an instance's autodrop would drop
+ccllib_deque_own_fn(at, "@T @{N}_at(@N *v, size_t i) { if (i >= v->len) abort(); return @{N}__take(&v->data[(v->head + i) & (v->cap - 1)]); }").
+ccllib_deque_own_fn(front, "@T @{N}_front(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->head]); }").
+ccllib_deque_own_fn(back, "@T @{N}_back(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[(v->head + v->len - 1) & (v->cap - 1)]); }").
+ccllib_deque_own_fn(clear, "void @{N}_clear(@N *v) { for (size_t i = 0; i < v->len; i++) @{N}__edrop(&v->data[(v->head + i) & (v->cap - 1)]); v->len = 0; v->head = 0; }").
+ccllib_deque_own_fn(insert4, "void @{N}_insert4(@N *v, size_t i, size_t n, @T x) {
+    if (n == 0) { if (i > v->len) abort(); @{N}__xdrop(&x); return; }
+    @{N}__open(v, i, n);
+    for (size_t k = 1; k < n; k++) v->data[(v->head + i + k) & (v->cap - 1)] = @{N}__eclone(&x);
+    v->data[(v->head + i) & (v->cap - 1)] = x;
+}").
+ccllib_deque_own_fn(insert, "void @{N}_insert(@N *v, size_t i, @T x) { @{N}__open(v, i, 1); v->data[(v->head + i) & (v->cap - 1)] = x; }").
+ccllib_deque_own_fn(emplace, "void @{N}_emplace(@N *v, size_t i, @T x) { @{N}_insert(v, i, x); }").
+ccllib_deque_own_fn(insert_range, "void @{N}_insert_range(@N *v, size_t i, const @T *a, size_t n) {
+    @{N}__open(v, i, n);
+    for (size_t k = 0; k < n; k++) v->data[(v->head + i + k) & (v->cap - 1)] = @{N}__eclone(&a[k]);
+}").
+ccllib_deque_own_fn(erase3, "void @{N}_erase3(@N *v, size_t i, size_t j) {
+    if (i > j || j > v->len) abort();
+    size_t m = v->cap - 1, n = j - i;
+    for (size_t k = i; k < j; k++) @{N}__edrop(&v->data[(v->head + k) & m]);
+    if (i < v->len - j) {
+        for (size_t k = i; k > 0; k--) v->data[(v->head + k - 1 + n) & m] = v->data[(v->head + k - 1) & m];
+        v->head = (v->head + n) & m;
+    } else
+        for (size_t k = j; k < v->len; k++) v->data[(v->head + k - n) & m] = v->data[(v->head + k) & m];
+    v->len -= n;
+}").
+ccllib_deque_own_fn(erase_value, "size_t @{N}_erase_value(@N *v, @T x) {
+    size_t k = 0, m = v->cap - 1;
+    for (size_t i = 0; i < v->len; i++) {
+        @T *e = &v->data[(v->head + i) & m];
+        if (!(*e == x)) { v->data[(v->head + k) & m] = *e; k++; } else @{N}__edrop(e);
+    }
+    size_t n = v->len - k;
+    v->len = k;
+    @{N}__xdrop(&x);
+    return n;
+}").
+ccllib_deque_own_fn(resize3, "void @{N}_resize3(@N *v, size_t n, @T x) {
+    if (n > v->cap) @{N}__grow(v, n - v->len);
+    for (size_t i = n; i < v->len; i++) @{N}__edrop(&v->data[(v->head + i) & (v->cap - 1)]);
+    for (size_t i = v->len; i < n; i++) v->data[(v->head + i) & (v->cap - 1)] = @{N}__eclone(&x);
+    v->len = n;
+    @{N}__xdrop(&x);
+}").
+ccllib_deque_own_fn(resize, "void @{N}_resize(@N *v, size_t n) {
+    if (n > v->cap) @{N}__grow(v, n - v->len);
+    for (size_t i = n; i < v->len; i++) @{N}__edrop(&v->data[(v->head + i) & (v->cap - 1)]);
+    for (size_t i = v->len; i < n; i++) memset(&v->data[(v->head + i) & (v->cap - 1)], 0, sizeof(@T));
+    v->len = n;
+}").
+ccllib_deque_own_fn(assign, "void @{N}_assign(@N *v, size_t n, @T x) { @{N}_clear(v); @{N}_resize3(v, n, x); }").
+ccllib_deque_own_fn(assign_range, "void @{N}_assign_range(@N *v, const @T *a, size_t n) { @{N}_clear(v); @{N}_insert_range(v, 0, a, n); }").
+ccllib_deque_own_fn(clone, "@N @{N}_clone(const @N *v) {
+    @N w = {0};
+    if (v->len) @{N}__grow(&w, v->len);
+    for (size_t i = 0; i < v->len; i++) w.data[i] = @{N}__eclone(&v->data[(v->head + i) & (v->cap - 1)]);
+    w.len = v->len;
+    return w;
+}").
+ccllib_deque_own_fn(lt, "int @{N}_lt(const @N *a, const @N *b) {
+    size_t n = a->len < b->len ? a->len : b->len;
+    for (size_t i = 0; i < n; i++) {
+        const @T *x = &a->data[(a->head + i) & (a->cap - 1)];
+        const @T *y = &b->data[(b->head + i) & (b->cap - 1)];
+        if (*x < *y) return 1;
+        if (*y < *x) return 0;
+        if (!(*x == *y)) return 0;
+    }
+    return a->len < b->len;
+}").
+ccllib_deque_own_fn(le, "int @{N}_le(const @N *a, const @N *b) {
+    size_t n = a->len < b->len ? a->len : b->len;
+    for (size_t i = 0; i < n; i++) {
+        const @T *x = &a->data[(a->head + i) & (a->cap - 1)];
+        const @T *y = &b->data[(b->head + i) & (b->cap - 1)];
+        if (*x < *y) return 1;
+        if (*y < *x) return 0;
+        if (!(*x == *y)) return 0;
+    }
+    return a->len <= b->len;
+}").
+ccllib_deque_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert4, insert, emplace, insert_range, erase3, erase_value, resize3, resize, assign, assign_range, clone, lt, le]),
+    ccllib_deque_fn(Name, Text).
 %% a function's C text by its name
 %% -- the capacity. __grow makes room for n more elements: the ring grows in its place (realloc), and the part of it
 %%    that went round the old end is put after it

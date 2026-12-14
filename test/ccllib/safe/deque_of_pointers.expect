@@ -1,1 +1,1 @@
-a deque's element is a value with no pointer in it, and ptr_const_char holds one
+a deque's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own

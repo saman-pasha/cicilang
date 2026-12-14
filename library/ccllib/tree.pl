@@ -27,28 +27,37 @@
 :- ensure_loaded(library(ccllib/ccllib)).
 ccllib_tree_type(O, Items) :-
     O = tree(_, _, _, N, K, V),
+    (   V \== none, ccllib_edrop_stmt(V, 'v->data[x].val[i]', D), D \== ''
+    ->  atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t x = 0; x < v->top; x++) if (v->data[x].leaf != 2) for (int i = 0; i < v->data[x].n; i++) ', D, ' free(v->data); }'], DA),
+        atom_codes(DA, DropLine)
+    ;   DropLine = "void @{N}_drop(@N *v) { free(v->data); }" ),
     ccllib_tree_lines(O, [
         "typedef struct @{N}_node {",
         "    unsigned short n, leaf;",
         "    unsigned kid[16];",
         "    @K key[15];",
         multi-"    size_t seq[15];",
-        map-"    @V val[15];",
+        map-"    @W val[15];",
         "} @{N}_node;",
         unique-"typedef struct @N { size_t len, cap, top, free, root, mods; own @{N}_node *data; } @N;",
         multi-"typedef struct @N { size_t len, cap, top, free, root, mods, seq; own @{N}_node *data; } @N;",
         "typedef struct @{N}_range { size_t first, second; } @{N}_range;",
-        "void @{N}_drop(@N *v) { free(v->data); }"], Text),
+        DropLine], Text),
     ccllib_tree_holes(N, K, V, Hs), ccl_c_items(Text, Hs, Items).
 ccllib_tree_fn(O, Name, Items) :-
     O = tree(_, _, _, N, K, V),
     ccllib_tree_text(Name, O, Lines), ccllib_tree_lines(O, Lines, Text),
     ccllib_tree_holes(N, K, V, Hs), ccl_c_items(Text, Hs, Items).
 ccllib_tree_holes(N, K, none, ['N' = name(N), 'K' = type(K)]) :- !.
-ccllib_tree_holes(N, K, V, ['N' = name(N), 'K' = type(K), 'V' = type(V)]).
+ccllib_tree_holes(N, K, V, ['N' = name(N), 'K' = type(K), 'V' = type(V), 'W' = type(W)]) :- ccllib_slot_type(V, W).
 %% the lines of an instance, joined: a line with a condition is kept where the condition holds (ccllib.pl, 0.283)
-ccllib_tree_lines(tree(Kind, Multi, _, _, _, _), Lines, Text) :- ccllib_text_lines([Kind, Multi], Lines, Text).
+ccllib_tree_lines(tree(Kind, Multi, _, _, _, V), Lines, Text) :-
+    ( V \== none, ccllib_owning(V, _) -> VO = vown ; VO = vplain ), ccllib_text_lines([Kind, Multi, VO], Lines, Text).
 %% ---- the texts, by the function's name -----------------------------------------------------------------------------
+%% -- A MAP OF OWNING VALUES (1.6.141; CCLLIB.md's decision 2): __vdrop drops the value at e, __vxdrop a value that a call
+%%    keeps nowhere (an own pointer by its release, an instance's object by nothing: its parameter's autodrop drops
+%%    it), __vtake moves it out and leaves e zero, __vclone copies it by its type's clone
+ccllib_tree_text(Name, tree(_, _, _, _, _, V), [Line]) :- ccllib_value_fn(Name, V, Line), !.
 %% -- the order of two keys: `<', or the function that the type names
 ccllib_tree_text('_lt', tree(_, _, none, _, _, _), ["static int @{N}__lt(@K a, @K b) { return a < b; }"]) :- !.
 ccllib_tree_text('_lt', tree(_, _, F, _, _, _), [Line]) :-
@@ -247,6 +256,7 @@ ccllib_tree_text('_del', _, [
     "        int n = v->data[x - 1].n, i = 0;",
     "        while (i < n && @{N}__eb(v, x, i, k, s)) i++;",
     "        if (i < n && !@{N}__be(v, x, i, k, s)) {",
+    vown-"            @{N}__vdrop(&v->data[x - 1].val[i]);",
     "            if (v->data[x - 1].leaf && (n > 7 || x == v->root)) {",
     "                for (int j = i; j + 1 < n; j++) @{N}__mv(v, x, j, x, j + 1);",
     "                v->data[x - 1].n--;",
@@ -432,13 +442,16 @@ ccllib_tree_text(key, _, [
     "    return v->data[(q >> 4) - 1].key[q & 15];",
     "}"]).
 ccllib_tree_text(value, tree(map, _, _, _, _, _), [
-    "@V @{N}_value(const @N *v, size_t p) {",
+    vplain-"@V @{N}_value(const @N *v, size_t p) {",
+    vown-"@V @{N}_value(@N *v, size_t p) {",
     "    size_t q = @{N}__pos(v, p);",
-    "    return v->data[(q >> 4) - 1].val[q & 15];",
+    vplain-"    return v->data[(q >> 4) - 1].val[q & 15];",
+    vown-"    return @{N}__vtake(&v->data[(q >> 4) - 1].val[q & 15]);",
     "}"]).
 ccllib_tree_text(set_value, tree(map, _, _, _, _, _), [
     "void @{N}_set_value(@N *v, size_t p, @V y) {",
     "    size_t q = @{N}__pos(v, p);",
+    vown-"    @{N}__vdrop(&v->data[(q >> 4) - 1].val[q & 15]);",
     "    v->data[(q >> 4) - 1].val[q & 15] = y;",
     "}"]).
 %% -- the lookups by a key
@@ -474,12 +487,16 @@ ccllib_tree_text(equal_range, _, [
     "    return r;",
     "}"]).
 ccllib_tree_text(at, tree(map, unique, _, _, _, _), [
-    "@V @{N}_at(const @N *v, @K k) {",
+    vplain-"@V @{N}_at(const @N *v, @K k) {",
+    vown-"@V @{N}_at(@N *v, @K k) {",
     "    size_t q = @{N}__lb(v, k);",
     "    if (!q || @{N}__lt(k, v->data[(q >> 4) - 1].key[q & 15])) abort();",
-    "    return v->data[(q >> 4) - 1].val[q & 15];",
+    vplain-"    return v->data[(q >> 4) - 1].val[q & 15];",
+    vown-"    return @{N}__vtake(&v->data[(q >> 4) - 1].val[q & 15]);",
     "}"]).
-ccllib_tree_text(get, tree(map, unique, _, _, _, _), ["@V @{N}_get(const @N *v, @K k) { return @{N}_at(v, k); }"]).
+ccllib_tree_text(get, tree(map, unique, _, _, _, _), [
+    vplain-"@V @{N}_get(const @N *v, @K k) { return @{N}_at(v, k); }",
+    vown-"@V @{N}_get(@N *v, @K k) { return @{N}_at(v, k); }"]).
 ccllib_tree_text(index, tree(map, unique, _, _, _, _), [
     "@V *@{N}_index(@N *v, @K k) tie v {",
     "    unsigned x;",
@@ -498,7 +515,8 @@ ccllib_tree_text(insert, tree(map, _, _, _, _, _), [
     "int @{N}_insert(@N *v, @K k, @V y) {",
     "    unsigned x;",
     "    int i;",
-    "    if (!@{N}__ins(v, k, &x, &i)) return 0;",
+    vplain-"    if (!@{N}__ins(v, k, &x, &i)) return 0;",
+    vown-"    if (!@{N}__ins(v, k, &x, &i)) { @{N}__vxdrop(&y); return 0; }",
     "    v->data[x - 1].val[i] = y;",
     "    return 1;",
     "}"]).
@@ -511,6 +529,7 @@ ccllib_tree_text(insert_or_assign, tree(map, unique, _, _, _, _), [
     "int @{N}_insert_or_assign(@N *v, @K k, @V y) {",
     "    unsigned x;",
     "    int i, r = @{N}__ins(v, k, &x, &i);",
+    vown-"    if (!r) @{N}__vdrop(&v->data[x - 1].val[i]);",
     "    v->data[x - 1].val[i] = y;",
     "    return r;",
     "}"]).
@@ -539,7 +558,12 @@ ccllib_tree_text(erase_at, _, [
     "    @{N}__del(v, k, s);",
     "    return @{N}__place(v, @{N}__after(v, k, s));",
     "}"]).
-ccllib_tree_text(clear, _, ["void @{N}_clear(@N *v) { v->len = 0; v->top = 0; v->free = 0; v->root = 0; v->mods++; }"]).
+ccllib_tree_text(clear, _, [
+    vown-"void @{N}_clear(@N *v) {",
+    vown-"    for (size_t x = 0; x < v->top; x++) if (v->data[x].leaf != 2) for (int i = 0; i < v->data[x].n; i++) @{N}__vdrop(&v->data[x].val[i]);",
+    vown-"    v->len = 0; v->top = 0; v->free = 0; v->root = 0; v->mods++;",
+    vown-"}",
+    vplain-"void @{N}_clear(@N *v) { v->len = 0; v->top = 0; v->free = 0; v->root = 0; v->mods++; }"]).
 ccllib_tree_text(swap, _, [
     "void @{N}_swap(@N *a, @N *b) {",
     "    size_t n = a->len, c = a->cap, t = a->top, f = a->free, r = a->root;",
@@ -560,9 +584,11 @@ ccllib_tree_text(merge, _, [
     "        int i, j;",
     "        if (@{N}__ins(v, w->data[(q >> 4) - 1].key[q & 15], &x, &i)) {",
     map-"            v->data[x - 1].val[i] = w->data[(q >> 4) - 1].val[q & 15];",
+    vown-"            memset(&w->data[(q >> 4) - 1].val[q & 15], 0, sizeof(@V));",
     "        } else {",
     "            @{N}__ins(&rest, w->data[(q >> 4) - 1].key[q & 15], &y, &j);",
     map-"            rest.data[y - 1].val[j] = w->data[(q >> 4) - 1].val[q & 15];",
+    vown-"            memset(&w->data[(q >> 4) - 1].val[q & 15], 0, sizeof(@V));",
     "        }",
     "    }",
     "    @{N}_swap(w, &rest);",
@@ -580,7 +606,8 @@ ccllib_tree_text(from, tree(map, _, _, _, _, _), [
     "    for (size_t j = 0; j < n; j++) {",
     "        unsigned x;",
     "        int i;",
-    "        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = b[j];",
+    vplain-"        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = b[j];",
+    vown-"        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = @{N}__vclone(&b[j]);",
     "    }",
     "    return v;",
     "}"]).
@@ -591,6 +618,7 @@ ccllib_tree_text(clone, _, [
     "        own @{N}_node *d = (@{N}_node *)malloc(v->top * sizeof(@{N}_node));",
     "        if (!d) abort();",
     "        memcpy(d, v->data, v->top * sizeof(@{N}_node));",
+    vown-"        for (size_t x = 0; x < v->top; x++) if (v->data[x].leaf != 2) for (int i = 0; i < v->data[x].n; i++) d[x].val[i] = @{N}__vclone(&v->data[x].val[i]);",
     "        w.data = d;",
     "    }",
     "    w.len = v->len; w.cap = v->top; w.top = v->top; w.free = v->free; w.root = v->root;",

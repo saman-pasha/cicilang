@@ -457,6 +457,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.138 | the decided steps: ccllib's short names push, pop and len; `own(fn)` names an owner's release; a macro's C text marks `read_first` | flow GREEN 0 findings, compile GREEN 698, ccllib GREEN (39, 196 refused, 21 alone); 33 broken copies caught; the chain over 1.6.137 GREEN to the library read, its C++ and ccllib lines owed |
 | 1.6.139 | the decided steps: a pointer whose roads hold new memory and a borrow has a state of its own, refused at a free and at its end | flow GREEN 0 findings, compile GREEN 719; 20 broken copies caught; the chain over 1.6.137 GREEN, every gate (C++ 2312, ccllib 38/198/21) |
 | 1.6.140 | the decided steps: the program's own C++ functions and methods take clang++'s Itanium names, and link both ways with clang++'s objects | flow GREEN 0 findings, compile GREEN 719; 13 broken copies caught; the ccllib programs as C++ by hand, 39 the same; the chain over 1.6.139: toolchain, flow, reader, compile GREEN |
+| 1.6.141 | the decided steps: containers of owners -- vector, deque, stack, queue, priority_queue and the four maps' values trusted for elements that own; an owner copied out of a borrow refused | flow GREEN 0 findings, compile GREEN 723, ccllib GREEN 40/200/21 over the step's copy; 50 broken copies caught; the chain over 1.6.139: driver RED 1 (mended), objects, proof, cross 369, libcxx 24 GREEN |
 
 ## M5 — the C++ mode
 
@@ -35281,3 +35282,69 @@ after it run; their lines are owed to the next commit.
 THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (845 s); the compile
 gate GREEN, 719 ok and 0 failed (64 s). The C++ gate did not run over this tree -- its link check and `itanames.cpp`
 were run by hand, and nothing else is claimed GREEN.
+
+## 1.6.141 — the decided steps: containers of owners, the C text trusted for its elements
+
+**1.6.141: a part of the last of the owner's decisions of 2026-12-14 is done -- a type macro's C text is trusted for
+its elements, and a vector, a deque, a stack, a queue and a priority queue of vectors, of strings or of own pointers,
+and a map, a multimap, an unordered map and an unordered multimap of such values are taken. A value that owns, copied
+out of a place that a borrow reaches, is refused: a hole of the safe part that the new containers widen.**
+
+1. THE TRUST (`ccllib_element/3`, `ccllib_owning/2`, `ccllib_trust/1`, `ck_trusted_fn/1`): an element whose type has
+   a drop, or an own pointer, is taken where `ccllib_plain_element/2` refused it, and the instance is marked
+   `trusted(N)` beside the unit's instances; the safe part does not walk its C text. An element that holds a pointer it
+   does not own is refused in new words; a key keeps the old ones.
+2. THE TEXTS: each module of the step has the texts of an owning element beside its plain ones
+   (`ccllib_vector_own_fn/2`, `ccllib_deque_own_fn/2`, `ccllib_stack_own_fn/2`, `ccllib_queue_own_fn/2`,
+   `ccllib_pq_own_fn/3`; the tree's and the hash table's lines with the word `vown`), over five helpers of each
+   instance in `ccllib.pl` -- `__edrop`, `__xdrop`, `__take`, `__eclone` and, for a map's value, `__vdrop`,
+   `__vxdrop`, `__vtake`, `__vclone`. An element that leaves is dropped, `at`, `front`, `back`, `top`, `value` and
+   `get` move it out and leave an empty one, a copy is the element's clone, and an own pointer has none. The drop drops
+   each element after a test of the buffer: C++'s return of a local nulls its own fields and then drops it, and the
+   first C++ run crashed in the drop of a vector of vectors that `clone` returned.
+3. WHAT THE PROBES FOUND: a static helper of the C text (`deque_int__open`, `priority_queue_int__up`) was no C text to
+   the lowering, so its stores over an element dropped the old value, freed a block that a local of the text held
+   (`ccl_ctext_fn/2` takes it now, `ccl_inst_fn_name/1`); an array of own pointers in a tree's node is an own array,
+   whose every store the lowering drains (`ccllib_slot_type/2` holds them as plain pointers); a buffer of own pointers
+   lost its own word on the element's base (`ccllib_buffer_type/2` puts it on the outer pointer), and a pointer read out
+   of an element was no borrow of the buffer; a deque's and a queue's relations copied elements into locals, which an
+   instance's autodrop dropped; a by-value parameter of an instance's type is dropped by its own autodrop, so a hand
+   drop of it freed twice (`__xdrop` drops an own pointer alone). 1.6.140 had given the C text's functions Itanium names
+   in C++; they keep C's now (`cpp_note_ita/5`).
+4. AN OWNER COPIED OUT OF A BORROW (`ck_borrowed_owner/2` in `ck_fill/7` and `ck_args_/5`, the kind `owner_copied`):
+   `vector<int> x = vv[0];` built and freed the block twice, as `struct S x = *p;` over `struct S *p = &a;` and
+   `struct S t = *a;` through a pointer parameter did before the step. A struct or an instance's object by value whose
+   type holds an owner, read out of a place that a tied call's result or a local pointer whose state is a borrow
+   reaches, is refused at a declaration, an assignment and a by-value argument. The first text spared a parameter, as a
+   swap through two pointers would copy so; an older rule refuses `*a = *b` already, and the parameter's state is a
+   borrow, so a parameter's clause was dead, and its broken copy showed it.
+
+THE FIXTURES. `test/ccllib/owners.c` and its twin `owners.cpp` over `std::`: the three runs print the same lines, and
+the C and C++ builds are clean under valgrind; its strings are longer than 15 characters, as a short string holds its
+text in place and a lost drop of one leaks nothing (six broken copies were not caught over the short ones).
+`test/c/run/ownerkept.c`, what the copy rule keeps and maps of own pointers, as C and as C++. Refused:
+`test/ccllib/safe/owner_copied.c`, `owner_copied_arg.c`, `owner_no_clone.c`, `owner_borrow_clear.c`,
+`pq_owner_cmp.c`, `set_of_strings.c`; `test/c/safe/owner_copy_ptr.c`, `owner_copy_arg.c`, `owner_copy_param.c`. Six
+refusals of a container of borrowed pointers take the new words; `of_vectors.c` and `string_in_vector.c`, now taken,
+are gone.
+
+THE DRIVER GATE'S MEND: `undecl18.c` called `size(v)`, a name that 1.6.138 took out of ccllib's C, and the chain over
+1.6.139 met it, `vector_int has no function size`; it calls `len(v)` now.
+
+THE BROKEN COPIES: 51 texts, each breaking one rule of the step -- the trust and its mark, each owning kind, each
+helper, the buffer's and the slot's type, the words, the texts of each module that drop, move out and copy, the
+tree's and the table's lines, the check's skip, each clause of the copy rule, the C text's static helper, the kind's
+words. The first run left seven uncaught: six over short strings, which hold no heap, caught over the long ones; and
+the clause of a pointer parameter, which the clause of a local's borrow covers, and it is gone. Fifty, all caught.
+
+THE VERSIONS. The module 1.6.141. The reader 276. The lowering 302. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.139 (`snap.139`), its next gates: the driver gate RED, 606 ok and 1 failed (1224 s) -- `undecl18.c`,
+mended above; the objects gate GREEN, 29 ok; the proof GREEN; the cross gate GREEN, 369 ok (410 s); the library read
+GREEN, 24 ok (342 s). The C++ gate and the ccllib gate run; their lines are owed to the next commit.
+
+THE GATES OF THIS STEP: over the tree before its commit, the flow gate GREEN, 0 findings (1402 s), and the compile
+gate GREEN, 723 ok and 0 failed (59 s); over the copy of the tree that the step was made in, the same library, the
+ccllib gate GREEN, 40 programs in three runs, 200 refused, 21 alone (1971 s). The C++ gate did not run over this tree:
+`ownerkept.c` and `owners.c` build and run the same as C++, and the 39 ccllib programs of 1.6.140's net, and nothing
+else is claimed GREEN.

@@ -153,7 +153,7 @@ ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).
 ck_items([]).
 ck_items([function(L, Sto, Ret, Name, Params, _, Body)|Is]) :- !,
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ck_ctext', yes) ; nb_setval('$ck_ctext', no) ),   % a function of a type macro's C text (1.6.137, ck_place_over/2)
-    ( ck_library_fn(Name) -> true ; \+ \+ ck_function(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
+    ( ck_library_fn(Name) -> true ; ck_trusted_fn(Name) -> true ; \+ \+ ck_function(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
     ck_items(Is).
 ck_items([declaration(L, _, _, Vs)|Is]) :- is_list(Vs), member(var(_, T, _), Vs), ck_release_type0(T, _), !,   % a global owner's release names a function of the unit (1.6.138, ck_release_known/3)
     nb_setval('$ck_fn', file), nb_setval('$ck_line', L), forall(member(var(N, T1, _), Vs), ck_release_known(T1, N, var(N, none))), ck_items(Is).
@@ -240,6 +240,11 @@ ck_program_globals(Units) :- findall(N, ( ck_unit_item(Units, declaration(_, Sto
 %% a library's function, its code not the program's: C++'s (cpp_library_function/1), and in C one that a library's header
 %% defines and the unit uses, lowered with it (ir_header_defs/2, '$ir_hlib'/1; 0.212)
 ck_library_fn(Name) :- ( ccl_lang(cpp) -> cpp_library_function(Name) ; catch('$ir_hlib'(Name), _, fail) ).
+%% A FUNCTION OF AN INSTANCE WHOSE ELEMENTS OWN (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's decision 2): the
+%% type macro's C text is trusted for its elements, and the check does not walk it -- its store of an element into the
+%% buffer is a move, its read of one by value a move out, its drop drops each element (ccllib_element/3 marks the
+%% instance trusted(N)). The program's calls of it are checked by its signature, as every call is
+ck_trusted_fn(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(trusted(N), Is), atom_concat(N, '_', P), sub_atom(Name, 0, _, _, P), !.
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
@@ -2912,7 +2917,27 @@ ck_fill(Key, T, R, Form, Over, St0, St) :-
     ;   R = compound_lit(_, init(Items)) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_null(St0a, Key, St)
     ;   ck_path(R, P), ck_under_states(St0, P, Src), Src \== [] -> ck_dropped_copy(St0, [P], Form), ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_move_fields(St1d, Src, P, Key, Form, St)
     ;   ck_slot_holder(R, SK) -> ck_fail(slot_not_moved, SK, Form)   % a record of static storage copied whole: its own fields would be two owners' (1.6.128, ck_slot_holder/2)
+    ;   ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Key, Form)   % a value that owns, read out of a place that a borrow reaches (1.6.141, ck_borrowed_owner/2)
     ;   ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_own_under(St1d, Key, Ks), ck_set_live(St1d, Ks, Form, St) ).
+%% A VALUE THAT OWNS, READ OUT OF A PLACE THAT A BORROW REACHES, IS NO OWNER OF ITS OWN (1.6.141; found with the owner's
+%% decision 2 of 2026-12-14, whose containers of owners hand out such places): `vector<int> x = vv[0];' over a vector of
+%% vectors, `struct S x = *p;' over `struct S *p = &a;' -- the copy's own fields were taken as new owners, live, and the
+%% object that the place is in freed them a second time. The place is an element or a field that a tied call's result
+%% reaches, `*index(&vv, 0)', or one through a local pointer that the state holds as a borrow -- a pointer parameter
+%% among them, the caller's object. move() of such a place is refused too: it empties no owner that the check follows
+ck_borrowed_owner(move(E), St) :- !, ck_borrowed_owner(E, St).
+ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_is_pointer_type(T), ck_owner_in_type(T), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
+%% the argument's name in the words: its path, else its place by the callee's name and its number
+ck_arg_words(A, _, _, N) :- ck_path(A, N), !.
+ck_arg_words(_, Callee, I, N) :- ( Callee = id(F) -> true ; F = 'the call' ), format(atom(N), 'argument ~w of ~w', [I, F]).
+ck_borrowed_place(deref(X), X).
+ck_borrowed_place(index(X, _), X) :- catch(ccl_type_of(X, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
+ck_borrowed_place(arrow(X, _), X).
+ck_borrowed_place(member(E, _), X) :- ck_borrowed_place(E, X).
+ck_borrowed_ptr(call(F, Args), St) :- !, ck_call_tie(call(F, Args), St, _).
+ck_borrowed_ptr(bin(Op, A, _), St) :- memberchk(Op, ['+', '-']), !, ck_borrowed_ptr(A, St).
+ck_borrowed_ptr(cast(_, A), St) :- !, ck_borrowed_ptr(A, St).
+ck_borrowed_ptr(id(N), St) :- atom(N), ck_is_local(N), ck_state(St, N, borrow(P)), P \= static(_), !.
 %% A PLACE OF AN INSTANCE'S TYPE THAT THE PROGRAM'S CODE ASSIGNS (1.6.137; library(ccl_ir)'s ir_place_drop/2): through a
 %% pointer, a member or an element, its type with a drop, outside a type macro's C text and outside an initialization
 %% that the desugaring writes as a store: the old value is dropped first, as it is over an object that its scope drops
@@ -3955,6 +3980,7 @@ ck_args_([addr(E)|As], Callee, I, St0, St) :- ck_releases(Callee, I), !, Form = 
     I1 is I + 1, ck_args_(As, Callee, I1, St2, St).
 ck_args_([A|As], Callee, I, St0, St) :-
     ( ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK) -> ck_fail(own_array_by_value, AK, call(Callee, [A|As])) ; true ),
+    ( ck_param_by_value(Callee, I), ck_borrowed_owner(A, St0) -> ck_arg_words(A, Callee, I, AN0), ck_fail(owner_copied, AN0, call(Callee, [A|As])) ; true ),   % a value that owns, handed by value out of a borrowed place (1.6.141)
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
     (   ck_consumes_arg(Callee, I, A)
     ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)

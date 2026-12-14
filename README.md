@@ -653,8 +653,12 @@ What every module does:
   drops it where its scope ends, as C++ runs its destructor. It moves where
   C++ writes `std::move`: by an assignment, into a call and out of one.
   `clone(v)` copies it.
-* An element is a value with no pointer in it. A container of owners waits
-  for a rule (`CCLLIB.md`'s decision 2).
+* An element holds no pointer, or owns what it points to: a vector, a
+  deque, a stack, a queue and a priority queue of vectors, of strings or of
+  own pointers, and a map whose values are such, are taken since 1.6.141
+  (`CCLLIB.md`'s decision 2). The container's C text moves an element in and
+  out, drops it where it leaves, and copies it by its clone; `at` and `front`
+  move it out. A key, and the other containers' elements, hold no pointer.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator
@@ -696,9 +700,10 @@ The modules, each with its example in `test/ccllib/`:
 C: `vector<int> v;`, `push(v, 7)`, `v[0] = 9`, `insert(v, 1, 11)`,
 `erase(v, 0)`, `resize(v, 5)`, `clone(v)`, `v == w`, and the rest of the
 C++ names. `begin(v)`, `data(v)` and `&v[i]` are borrows of the buffer: used
-after a `push` they are refused at compile time. A vector of vectors
-waits for a rule on containers of owners. `test/ccllib/vector.c` is the
-example.
+after a `push` they are refused at compile time. A vector of vectors, of
+strings or of own pointers is taken (1.6.141): `at(vv, 0)` moves the element
+out, and a copy of `vv[0]` by value is refused. `test/ccllib/vector.c` and
+`owners.c` are the examples.
 
 `#include <array.pl>` gives `std::array` (0.275): `array<int, 4> a = [5, 3,
 9];` is a struct of four ints, a value with no heap and no drop, which

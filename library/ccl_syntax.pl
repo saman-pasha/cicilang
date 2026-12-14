@@ -1718,7 +1718,11 @@ ccl_ctext_note_fns(Is) :- findall(F, ( member(function(_, _, _, F, _, _, _), Is)
 %% that the read noted above. Its assignment over an instance's object is C's store, where the program's own code drops
 %% the old value first (library(ccl_ir)'s ir_place_drop/2, library(ccl_check)'s ck_place_over/2)
 ccl_ctext_fn(Name, Sto) :- ccl_lang(cpp), !, atom(Name), nb_current('$ccl_ctext_fns', Fs), memberchk(Name, Fs).
-ccl_ctext_fn(_, Sto) :- ( Sto = nxif(_, S) -> true ; S = Sto ), S == linkonce.
+ccl_ctext_fn(Name, Sto) :- ( Sto = nxif(_, S) -> true ; S = Sto ), ( S == linkonce -> true ; S == static, ccl_inst_fn_name(Name) ).
+%% ... AND A STATIC ONE OF THE TEXT (1.6.141), an inner helper of an instance, `deque_int__open', `priority_queue_int__up',
+%% named after an instance of the unit: its assignments over an element are the text's, which move the elements in the
+%% buffer; a drop of the old value there freed an element that a local of the text held, over owning elements
+ccl_inst_fn_name(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(inst(_, _, T, _), Is), ccl_inst_type_name(T, TN), atom_concat(TN, '__', P), sub_atom(Name, 0, _, _, P), !.
 %% the macros that the text called, noted with their arguments (ccl_note_expansion/3, the newest first): the stand-ins
 %% in them replaced, so that a later diagnostic names what the program wrote
 ccl_ctext_expansions(N0, Stands) :-

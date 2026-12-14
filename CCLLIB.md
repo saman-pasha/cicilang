@@ -46,7 +46,10 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
 
 - Containers of owners (open decision 2): a type macro's C text is trusted for its elements -- a store of an element
   into the instance's own buffer is a move, a read of one by value a move out, and the type's drop drops each element;
-  the program's own code is checked as before.
+  the program's own code is checked as before. Done in 1.6.141 for vector, deque, stack, queue, priority_queue and the
+  values of map, multimap, unordered_map and unordered_multimap (`RULES.md`, the ccllib topic's container of owners);
+  list, forward_list, array, span, optional, pair, tuple, variant, the smart pointers, any and every key are still to
+  come.
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.
@@ -490,8 +493,9 @@ against 141 MB); cicilang++'s build of this program, which calls every function 
 clang++'s build of the twin and more memory (162 MB against 141 MB): the nearest costs, and phase 1's first target.
 
 DECISION 2 STANDS BEFORE THE CONTAINERS OF OWNERS: `vector<string>`, `vector<vector<int>>`, `map<int, string>` and
-every container of pointers need the owner's rule on containers of owners. `vector.pl` refuses such an element by name
-until then; with functions made at their first call, nothing else would refuse it. The other modules of 1a go on over
+every container of pointers need the owner's rule on containers of owners. `vector.pl` refused such an element by name
+until 1.6.141, which took the owner's rule of 2026-12-14 (the C text trusted for its elements); a container of borrowed
+pointers is refused still. The other modules of 1a go on over
 elements with no pointer in them, each one a step.
 
 ### 1a, `array.pl` (0.275)

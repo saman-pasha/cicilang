@@ -27,12 +27,81 @@
 %% The buffer grows by twice (realloc), so n pushes cost O(n).
 :- ensure_loaded(library(ccllib/ccllib)).
 type_vector([T], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(vector, [T], N), ccllib_plain_element('a vector''s element', T),
-    ccl_c_items("typedef struct @N { size_t len, cap; own @T *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccl_instance_name(vector, [T], N), ccllib_element('a vector''s element', T, N),
+    ccllib_edrop_stmt(T, 'v->data[i]', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @N { size_t len, cap; @B data; } @N; ', Drop], Text),
+    ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_vector(Name, [T], Items) :-
-    ccllib_vector_fn(Name, Text), ccl_instance_name(vector, [T], N),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_vector_own_fn(Name, Text) ) -> true
+    ;   ccllib_vector_fn(Name, Text) ),
+    ccl_instance_name(vector, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A VECTOR OF OWNING ELEMENTS (1.6.141; CCLLIB.md's decision 2): the texts that differ from a plain element's. An element
+%% that leaves the vector is dropped -- clear, erase, a resize that shrinks, assign --; at, front and back move it out
+%% and leave an empty one in its place, as pop moves the last out; an element that the vector copies -- n of them at
+%% insert, a range, resize's and assign's value, clone -- is a copy by its type's clone, and an own pointer has none;
+%% a value that a call takes and keeps nowhere is dropped. A text not named here is the plain element's
+ccllib_vector_own_fn(at, "@T @{N}_at(@N *v, size_t i) { if (i >= v->len) abort(); return @{N}__take(&v->data[i]); }").
+ccllib_vector_own_fn(front, "@T @{N}_front(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[0]); }").
+ccllib_vector_own_fn(back, "@T @{N}_back(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->len - 1]); }").
+ccllib_vector_own_fn(clear, "void @{N}_clear(@N *v) { for (size_t i = 0; i < v->len; i++) @{N}__edrop(&v->data[i]); v->len = 0; }").
+ccllib_vector_own_fn(insert, "void @{N}_insert(@N *v, size_t i, @T x) {
+    if (i > v->len) abort();
+    if (v->len == v->cap) @{N}__grow(v, 1);
+    memmove(v->data + i + 1, v->data + i, (v->len - i) * sizeof(@T));
+    v->data[i] = x;
+    v->len++;
+}").
+ccllib_vector_own_fn(emplace, "void @{N}_emplace(@N *v, size_t i, @T x) { @{N}_insert(v, i, x); }").
+ccllib_vector_own_fn(insert4, "void @{N}_insert4(@N *v, size_t i, size_t n, @T x) {
+    if (i > v->len) abort();
+    if (n == 0) { @{N}__xdrop(&x); return; }
+    if (n > v->cap - v->len) @{N}__grow(v, n);
+    memmove(v->data + i + n, v->data + i, (v->len - i) * sizeof(@T));
+    for (size_t k = 1; k < n; k++) v->data[i + k] = @{N}__eclone(&x);
+    v->data[i] = x;
+    v->len += n;
+}").
+ccllib_vector_own_fn(insert_range, "void @{N}_insert_range(@N *v, size_t i, const @T *a, size_t n) {
+    if (i > v->len) abort();
+    if (n > v->cap - v->len) @{N}__grow(v, n);
+    memmove(v->data + i + n, v->data + i, (v->len - i) * sizeof(@T));
+    for (size_t k = 0; k < n; k++) v->data[i + k] = @{N}__eclone(&a[k]);
+    v->len += n;
+}").
+ccllib_vector_own_fn(erase3, "void @{N}_erase3(@N *v, size_t i, size_t j) {
+    if (i > j || j > v->len) abort();
+    for (size_t k = i; k < j; k++) @{N}__edrop(&v->data[k]);
+    memmove(v->data + i, v->data + j, (v->len - j) * sizeof(@T));
+    v->len -= j - i;
+}").
+ccllib_vector_own_fn(erase_value, "size_t @{N}_erase_value(@N *v, @T x) {
+    size_t k = 0;
+    for (size_t i = 0; i < v->len; i++) if (!(v->data[i] == x)) v->data[k++] = v->data[i]; else @{N}__edrop(&v->data[i]);
+    size_t n = v->len - k;
+    v->len = k;
+    @{N}__xdrop(&x);
+    return n;
+}").
+ccllib_vector_own_fn(resize3, "void @{N}_resize3(@N *v, size_t n, @T x) {
+    if (n > v->cap) @{N}__grow(v, n - v->len);
+    for (size_t i = n; i < v->len; i++) @{N}__edrop(&v->data[i]);
+    for (size_t i = v->len; i < n; i++) v->data[i] = @{N}__eclone(&x);
+    v->len = n;
+    @{N}__xdrop(&x);
+}").
+ccllib_vector_own_fn(resize, "void @{N}_resize(@N *v, size_t n) {
+    if (n > v->cap) @{N}__grow(v, n - v->len);
+    for (size_t i = n; i < v->len; i++) @{N}__edrop(&v->data[i]);
+    if (n > v->len) memset(v->data + v->len, 0, (n - v->len) * sizeof(@T));
+    v->len = n;
+}").
+ccllib_vector_own_fn(assign, "void @{N}_assign(@N *v, size_t n, @T x) { @{N}_clear(v); @{N}_resize3(v, n, x); }").
+ccllib_vector_own_fn(assign_range, "void @{N}_assign_range(@N *v, const @T *a, size_t n) { @{N}_clear(v); @{N}_insert_range(v, 0, a, n); }").
+ccllib_vector_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert, emplace, insert4, insert_range, erase3, erase_value, resize3, resize, assign, assign_range]),
+    ccllib_vector_fn(Name, Text).
 %% a function's C text by its name; a text calls another function by its full name, `@{N}_reserve(v, n)'. A name that
 %% begins with `_' is an inner helper's, which no call by name reaches (`@{N}__grow')
 %% -- the capacity. __grow makes room for n more elements, by twice the capacity at least

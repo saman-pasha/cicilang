@@ -16,12 +16,26 @@
 %%   a literal's last element is the top: `stack<int> s = [1, 2, 3];' has 3 on top, as C++23's range constructor.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_stack([T], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(stack, [T], N), ccllib_plain_element('a stack''s element', T),
-    ccl_c_items("typedef struct @N { size_t len, cap; own @T *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccl_instance_name(stack, [T], N), ccllib_element('a stack''s element', T, N),
+    ccllib_edrop_stmt(T, 'v->data[i]', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @N { size_t len, cap; @B data; } @N; ', Drop], Text),
+    ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_stack(Name, [T], Items) :-
-    ccllib_stack_fn(Name, Text), ccl_instance_name(stack, [T], N),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_stack_own_fn(Name, Text) ) -> true
+    ;   ccllib_stack_fn(Name, Text) ),
+    ccl_instance_name(stack, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A STACK OF OWNING ELEMENTS (1.6.141; CCLLIB.md's decision 2): top moves the top element out and leaves an empty one
+%% in its place, as a vector's back does; a range and a copy are the elements' clones
+ccllib_stack_own_fn(top, "@T @{N}_top(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->len - 1]); }").
+ccllib_stack_own_fn(push_range, "void @{N}_push_range(@N *v, const @T *a, size_t n) {
+    if (n > v->cap - v->len) @{N}__grow(v, n);
+    for (size_t i = 0; i < n; i++) v->data[v->len + i] = @{N}__eclone(&a[i]);
+    v->len += n;
+}").
+ccllib_stack_own_fn(Name, Text) :- \+ memberchk(Name, [top, push_range]), ccllib_stack_fn(Name, Text).
 %% a function's C text by its name. __grow makes room for n more elements, by twice the capacity at least
 ccllib_stack_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_stack_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
