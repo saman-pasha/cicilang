@@ -1752,6 +1752,8 @@ dr_hex_digits(C, Ds) :- Q is C // 16, R is C mod 16, dr_hex_digits(Q, Ds0), dr_h
 dr_hex_digit(V, D) :- ( V < 10 -> D is 0'0 + V ; D is 0'A + V - 10 ).
 dr_pad4(Ds0, Ds) :- length(Ds0, N), ( N < 4 -> dr_pad4([0'0|Ds0], Ds) ; Ds = Ds0 ).
 dr_kind(use_after_move, 'use after move of') :- !.
+dr_kind(mixed_end, 'pointer that holds new memory on one road and a borrow on another, at its end:') :- !.   % the decided state of 1.6.139: the new memory may be there
+dr_kind(mixed_freed, 'pointer that holds new memory on one road and a borrow on another, freed:') :- !.   % ... and the borrow may be there
 dr_kind(release_other(R, F), Text) :- !, atomic_list_concat(['owner released by ', R, ' given to ', F, ':'], Text).   % an owner whose `own(fn)' names another release (1.6.138, ck_release_fits/3)
 dr_kind(release_unknown(R), Text) :- !, atomic_list_concat(['owner whose release ', R, ' is no function of a pointer:'], Text).   % ... and one that names no function of the unit (ck_release_known/3)
 dr_kind(use_after_free, 'use after free of') :- !.   % a plain pointer's memory freed, then read, freed again or written through (1.6.32)

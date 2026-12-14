@@ -2211,7 +2211,7 @@ ck_view_ptr(V) :- catch(ccl_type_of(id(V), T), _, fail), catch(ccl_resolve_type(
 ck_callee_sig(id(F), Sig) :- ccl_declared(F, T), !, ck_fn_sig(T, Sig).
 ck_callee_sig(F, Sig) :- ccl_type_of(F, T), T \== unknown, ck_fn_sig(T, Sig).
 ck_fn_sig(T, Sig) :- ccl_resolve_type(T, T1), ( T1 = fn(_, _, _) -> Sig = T1 ; T1 = ptr(_, FT), ccl_resolve_type(FT, Sig), Sig = fn(_, _, _) ).
-ck_borrow_source(K, S, P) :- ( ck_owner_state(S) -> P = K ; memberchk(S, [anchor, loose, array]) -> P = K ; S = borrow(P) -> true ; S = dangling(P) ).
+ck_borrow_source(K, S, P) :- ( ck_owner_state(S) -> P = K ; memberchk(S, [anchor, loose, array]) -> P = K ; S = borrow(P) -> true ; S = mixed(P) -> true ; S = dangling(P) ).   % a mixed pointer's value borrows what its borrow does (1.6.139)
 %% a return: a tied owner only within the result's tie; a borrow of a parameter
 %% or a global may leave, and with a result tie only what lies within it
 ck_no_escape(cond(_, A, B), St) :- !, ck_no_escape(A, St), ck_no_escape(B, St).           % c ? a : b returns either
@@ -2273,8 +2273,10 @@ ck_merge_state(S, shadow, S) :- !.
 ck_merge_state(dangling(P), _, dangling(P)) :- !.
 ck_merge_state(_, dangling(P), dangling(P)) :- !.
 ck_merge_state(borrow(P), borrow(Q), borrow(R)) :- !, ck_first_to_dangle(P, Q, R).   % of two borrows, the one that can dangle first (0.216, 0.217)
-ck_merge_state(loose, borrow(P), borrow(P)) :- !.                   % fresh memory on one path, a borrow on the other: the borrow is what can dangle
-ck_merge_state(borrow(P), loose, borrow(P)) :- !.
+ck_merge_state(loose, borrow(P), mixed(P)) :- !.                    % NEW MEMORY ON ONE PATH, A BORROW ON THE OTHER HAS A STATE OF ITS OWN (1.6.139; the owner's
+ck_merge_state(borrow(P), loose, mixed(P)) :- !.                    % decision of 2026-12-14): a free is refused, as the borrow may be there, and the end, as the memory may
+ck_merge_state(mixed(P), S, K) :- ck_mixed_merge(S, P, K), !.       % ... and with the other states (ck_mixed_merge/3)
+ck_merge_state(S, mixed(P), K) :- ck_mixed_merge(S, P, K), !.
 ck_merge_state(anchor, borrow(P), borrow(P)) :- !.                  % a library object anchored on one path, holding a borrow on the other (0.216)
 ck_merge_state(borrow(P), anchor, borrow(P)) :- !.
 ck_merge_state(null, loose, loose) :- !.               % new memory on one path, a null found by its test on the other (0.290): still to be given back
@@ -2300,6 +2302,18 @@ ck_merge_state(moved, unset, moved) :- !.
 ck_merge_state(unset, null, unset) :- !.
 ck_merge_state(null, unset, unset) :- !.
 ck_merge_state(_, _, partial).
+ck_mixed_merge(S, P, mixed(P)) :- memberchk(S, [loose, null, anchor]), !.
+ck_mixed_merge(borrow(Q), P, mixed(R)) :- !, ck_first_to_dangle(P, Q, R).
+ck_mixed_merge(mixed(Q), P, mixed(R)) :- !, ck_first_to_dangle(P, Q, R).
+ck_mixed_merge(S, _, maybe_freed) :- memberchk(S, [freed, maybe_freed, realloced]), !.   % freed on one path: a read there a use after free, the end a leak on the other
+%% A CONDITIONAL WHOSE ONE ARM IS NEW MEMORY AND WHOSE OTHER A BORROW OR STATIC STORAGE (1.6.139): `c ? "a" : malloc(4)',
+%% `c ? argv[0] : malloc(8)', each the state of a pointer whose roads hold the two
+ck_mixed_value(E, St, P) :- ck_strip_casts(E, cond(_, A, B)), ( ck_mixed_new(A), ck_mixed_borrow(B, St, P) -> true ; ck_mixed_borrow(A, St, P), ck_mixed_new(B) ), !.
+ck_mixed_new(E) :- ck_strip_casts(E, E1), ck_new_memory_call(E1), !.
+ck_mixed_new(E) :- ck_strip_casts(E, cond(_, A, B)), ( ck_mixed_new(A) ; ck_mixed_new(B) ), !.
+ck_mixed_borrow(E, _, static(N)) :- \+ ck_loaded_pointer(E), ck_static_value(E), !, ck_static_name(E, N).   % a pointer read out of a global's plain slot is no static storage (0.290): `c ? tab[0] : malloc(4)' stays new memory
+ck_mixed_borrow(E, St, P) :- \+ ck_mixed_new(E), ck_borrows_from(E, St, P).
+ck_loaded_pointer(E) :- ck_loaded_value(E), catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
 
 %% ---- statements: ck_stmt(+S, +St0, -St), St dead when the path ends here --------------
 ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dead, StT), ( E == none -> StE = dead ; ck_stmt(E, dead, StE) ), ck_merge(StT, StE, St).   % a dead if's branch that holds a label (1.6.80), its condition never evaluated
@@ -2720,6 +2734,7 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
         ;   Init = init(Items) -> ck_init_slots(Items, T, N, St5, St6)
         ;   ck_expr(Init, St5, St5a),
             (   ck_view_type(T), ck_view_copy_source(Init, St5a, P) -> ck_bind_var(N, P, var(N, Init), St5a, St6)   % A VIEW COPIED borrows what its view sees (0.295)
+            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_mixed_value(Init, St5a, P) -> ck_declare(St5a, N, mixed(P), St6)   % A CONDITIONAL OF NEW MEMORY AND A BORROW (1.6.139, ck_mixed_value/3)
             ;   ck_borrowing_type(T), ck_borrows_from(Init, St5a, P0) -> ck_complit_key(St5a, P0, St5b, P), ck_bind_var(N, P, var(N, Init), St5b, St6)   % a closure of a reference capture is a borrow of the captured local (0.100)
             ;   ck_is_pointer_type(T), ck_plain_value(St5a, Init, _) -> ck_declare(St5a, N, null, St6)   % A POINTER only (0.100): `int x = n' had made x an owner in the null state, and a closure capturing x by value borrowed it                 % a COPY OF A NULL, OR OF A LOCAL WITH NO OWNERSHIP STATE, IS NULL TO THE CHECK (0.99): `int *q = p' with p null was a fresh value, and q `not consumed'; and its sum with an integer, and of an anchored pointer (0.299, ck_plain_value/3)
             ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_static_value(Init) -> ck_static_name(Init, SN), ck_bind_var(N, static(SN), var(N, Init), St5a, St6)   % STATIC STORAGE, a borrow that nothing ends (0.294)
@@ -3299,6 +3314,7 @@ ck_leaks_frames([fr(Os, _)|Frs], Form) :- ck_leaks(Os, Form), ck_leaks_frames(Fr
 ck_leaks([], _).
 ck_leaks([N-S|Os], Form) :-
     (   ( S == loose ; S == maybe_freed ) -> ck_fail(unconsumed, N, Form)
+    ;   S = mixed(_) -> ck_fail(mixed_end, N, Form)   % new memory on one road (1.6.139)
     ;   ( memberchk(S, [moved, unset, null, none, freed, realloced, anchor, array, shadow]) ; S = borrow(_) ; S = dangling(_) ; ck_is_borrowed_field(N) ) -> true
     ;   ck_fail(owner_leaked, N, Form) ),
     ck_leaks(Os, Form).
@@ -3368,9 +3384,10 @@ ck_dangle_frames([], _, []).
 ck_dangle_frames([fr(Os, D)|T], P, [fr(Os1, D)|T1]) :- ck_dangle_owners(Os, P, Os1), ck_dangle_frames(T, P, T1).
 ck_dangle_owners([], _, []).
 ck_dangle_owners([N-borrow(P)|T], P, [N-dangling(P)|T1]) :- !, ck_dangle_owners(T, P, T1).
+ck_dangle_owners([N-mixed(P)|_], P, _) :- !, ck_fail(mixed_end, N, id(N)).   % a mixed pointer whose borrow ends: its new memory is lost on the other road (1.6.139)
 ck_dangle_owners([X|T], P, [X|T1]) :- ck_dangle_owners(T, P, T1).
 %% a read of an owner, a field, a borrow, an anchor
-ck_read(K, S) :- ( memberchk(S, [live, null, none, anchor, loose, array]) -> true ; S = borrow(_) -> true ; S = dangling(P) -> ck_fail_dangling(K, P) ; S == unset -> ck_fail(owner_unset, K, id(K)) ; ( S == freed ; S == maybe_freed ; S == realloced ) -> ck_fail(use_after_free, K, id(K)) ; ck_fail(use_after_move, K, id(K)) ).
+ck_read(K, S) :- ( memberchk(S, [live, null, none, anchor, loose, array]) -> true ; S = borrow(_) -> true ; S = mixed(_) -> true ; S = dangling(P) -> ck_fail_dangling(K, P) ; S == unset -> ck_fail(owner_unset, K, id(K)) ; ( S == freed ; S == maybe_freed ; S == realloced ) -> ck_fail(use_after_free, K, id(K)) ; ck_fail(use_after_move, K, id(K)) ).
 
 %% the walk's clauses are ordered by what a node is most often (counted on
 %% the B-tree: a third are names, then members, operators, literals), and a
@@ -3469,8 +3486,9 @@ ck_expr(assign('=', id(N), R), St0, St) :- ( ck_state(St0, N, _) ; ck_is_local(N
     (   ck_is_param(N), ck_state(St1, N, borrow(N)) -> ck_rebind(St1, N, none, St2)   % a parameter re-assigned is a plain local from here
     ;   St2 = St1 ),
     ( ck_local_type(N, T) -> true ; T = unknown ),
-    ( ck_state(St2, N, S0), ( S0 == loose ; S0 == maybe_freed ) -> ck_fail(unconsumed, N, assign('=', id(N), R)) ; true ),      % overwritten, its memory still nobody's -- on one path where it is maybe freed (1.6.34)
-    (   T \== unknown, ck_borrowing_type(T), ck_borrows_from(R, St1, P0) -> ck_complit_key(St2, P0, St2c, P), ck_rebind(St2c, N, borrow(P), St)   % read before the parameter was unbound; a library object a trivial assignment copies (`sv = s', 0.216) as a pointer
+    ( ck_state(St2, N, S0), ( S0 == loose ; S0 == maybe_freed ) -> ck_fail(unconsumed, N, assign('=', id(N), R)) ; ck_state(St2, N, mixed(_)) -> ck_fail(mixed_end, N, assign('=', id(N), R)) ; true ),      % overwritten, its memory still nobody's -- on one path where it is maybe freed (1.6.34)
+    (   T \== unknown, ck_is_pointer_type(T), ck_mixed_value(R, St1, P) -> ck_rebind(St2, N, mixed(P), St)   % a conditional of new memory and a borrow (1.6.139)
+    ;   T \== unknown, ck_borrowing_type(T), ck_borrows_from(R, St1, P0) -> ck_complit_key(St2, P0, St2c, P), ck_rebind(St2c, N, borrow(P), St)   % read before the parameter was unbound; a library object a trivial assignment copies (`sv = s', 0.216) as a pointer
     ;   T \== unknown, ck_is_pointer_type(T), ck_static_value(R) -> ck_static_name(R, SN), ck_rebind(St2, N, borrow(static(SN)), St)   % static storage (0.294)
     ;   T \== unknown, ck_is_pointer_type(T), ck_plain_value(St1, R, _) -> ( ck_state(St2, N, anchor) -> St = St2 ; ck_rebind(St2, N, null, St) )   % a pointer that holds no memory the check follows (0.299, ck_plain_value/3); an anchored local stays one
     ;   T \== unknown, ck_is_pointer_type(T), ck_fresh_value(R) -> ck_rebind(St2, N, loose, St), ck_note_realloc(N, R)
@@ -3920,9 +3938,10 @@ ck_callee_params(params(Ps), Ps).
 ck_param_tied(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)), ccl_tie_of(PT, _).
 ck_args_([], _, _, St, St).
 ck_args_([addr(E)|As], Callee, I, St0, St) :- ck_out_allocates(Callee, I, Keeps), !, Form = call(Callee, [addr(E)|As]),   % an allocating function's out-parameter (1.6.128)
-    (   Keeps == keeps -> ( E = id(N0), atom(N0), ck_state(St0, N0, S0), memberchk(S0, [freed, maybe_freed, realloced]) -> ck_fail(use_after_free, N0, id(N0)) ; true )   % getline: the block that the pointer holds is the function's to read and to grow
+    (   Keeps == keeps -> ( E = id(N0), atom(N0), ck_state(St0, N0, S0), memberchk(S0, [freed, maybe_freed, realloced]) -> ck_fail(use_after_free, N0, id(N0)) ; E = id(N0), atom(N0), ck_state(St0, N0, mixed(_)) -> ck_fail(mixed_freed, N0, Form) ; true )   % getline: the block that the pointer holds is the function's to read and to grow -- a borrow's too, where one may be there (1.6.139)
     ;   ck_owner_path(St0, E, K), ck_state(St0, K, S), memberchk(S, [live, partial]) -> ck_fail(owner_overwritten, K, Form)
     ;   E = id(N), atom(N), ck_state(St0, N, S), memberchk(S, [loose, maybe_freed]) -> ck_fail(unconsumed, N, Form)   % its block thrown away
+    ;   E = id(N), atom(N), ck_state(St0, N, mixed(_)) -> ck_fail(mixed_end, N, Form)
     ;   true ),
     ck_out_kind(Callee, I, Kd), ck_release_after(Kd, E, St0, St2),
     I1 is I + 1, ck_args_(As, Callee, I1, St2, St).
@@ -3944,6 +3963,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
         (   ck_owner_path(St0, A1, K)
         ->  ( How == move, ck_tied_to(K, _), \+ ck_param_tied(Callee, I) -> ck_fail(tie_escapes, K, Form) ; true ),
             ck_base_use(A1, St0, St1a), ck_consume(K, How, Form, St1a, St1, _)
+        ;   ck_strip_casts(A1, id(AN)), atom(AN), ck_state(St0, AN, mixed(_)) -> ck_fail(mixed_freed, AN, Form)   % a borrow may be there (1.6.139)
         ;   ck_own_elem(A1, K) -> ck_expr(A1, St0, St1a), ck_dangle(St1a, K, St1)          % an element freed, or taken: the slot nulled by the lowering
         ;   A = move(_) -> ck_expr(A, St0, St1)
         ;   ck_path(A, K), ck_by_value(A), ck_own_under(St0, K, Fs), Fs \== [] -> ck_expr(A, St0, St1a), ck_move_out(St1a, Fs, Form, St1)

@@ -455,6 +455,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.136 | the owner's decisions of 2026-12-14: eleven questions of the C++ names, ccllib and the safe part, answered and recorded | no code changed; no gate ran |
 | 1.6.137 | the decided steps' autodrop group: a struct's drop of its members, a block's array's, the old value at an assignment through a pointer, a member, an element or a global, the globals after main, a C++ class's members, a hand drop of a part refused | flow GREEN 0 findings, compile GREEN 693; 34 broken copies caught; the chain over snap.137 owed |
 | 1.6.138 | the decided steps: ccllib's short names push, pop and len; `own(fn)` names an owner's release; a macro's C text marks `read_first` | flow GREEN 0 findings, compile GREEN 698, ccllib GREEN (39, 196 refused, 21 alone); 33 broken copies caught; the chain over 1.6.137 GREEN to the library read, its C++ and ccllib lines owed |
+| 1.6.139 | the decided steps: a pointer whose roads hold new memory and a borrow has a state of its own, refused at a free and at its end | flow GREEN 0 findings, compile GREEN 719; 20 broken copies caught; the chain over 1.6.137 GREEN, every gate (C++ 2312, ccllib 38/198/21) |
 
 ## M5 — the C++ mode
 
@@ -35181,3 +35182,49 @@ THE CHAIN OVER 1.6.137 (`snap.137`): the toolchain GREEN, 17 ok; the flow gate G
 
 THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (1092 s); the compile gate GREEN, 698 ok and 0 failed (58 s); the ccllib gate GREEN, 39 programs in three runs, 196 refused, 21 alone (1746 s). Its first run over the tree before the last edits was RED by `view_into_append.c` alone, as C and as C++. Every program of `test/ccllib` prints its expect as C
 and as C++ (39 and 39), and the 21 programs of `test/ccllib/alone` both ways.
+
+## 1.6.139 — the decided steps: a pointer whose roads hold new memory and a borrow has a state of its own
+
+**1.6.139: one more of the owner's decisions of 2026-12-14 is done -- a pointer whose roads hold new memory and a
+borrow or static storage has a state of its own, `mixed(P)`, refused at a free, as the borrow may be there, and at its
+end, as the new memory may be there; the program keeps the two values in two pointers.**
+
+1. THE JOIN (`ck_merge_state/3`, `ck_mixed_merge/3`): new memory on one road and a borrow on the other was the borrow
+   until 1.6.138, so the memory on the other road leaked with no word -- `char *p = malloc(4); if (c) { free(p); p =
+   argv[0]; }`, `if (p == NULL) p = argv[0];` over new memory, a borrow in an if's branch and new memory in its else.
+   It is `mixed(P)` now, and the state joins with new memory, a null and an anchor as itself, with a borrow or another
+   mixed state as the one that can dangle first, and with a freed road as `maybe_freed`.
+2. THE CONDITIONAL (`ck_mixed_value/3`): a conditional whose one arm is new memory and whose other a borrow or static
+   storage gives the state, by a declaration and by an assignment. `c ? "a" : malloc(4)` was new memory until 1.6.138
+   -- a probe of this step found that the record of 0.294 had gone stale: the conditional was no borrow, its free was
+   taken, and on the other road it freed the literal --, and `c ? argv[0] : malloc(8)` was the borrow. A pointer read
+   out of a global's plain slot is no static storage there (`ck_loaded_pointer/1`): `c ? tab[0] : malloc(4)` stays new
+   memory, as `loaded_or_new.c` asks; the first text took it as static storage, and the compile gate met it.
+3. THE REFUSALS: a free, `pointer that holds new memory on one road and a borrow on another, freed: 'p'`
+   (`mixed_freed`), and `getline` through the pointer's address, which may grow the block (the first probe of it was
+   taken, so the step added it); the scope's end, a return, an overwrite, a block that `asprintf` throws away through
+   the address, and the end of the borrow's object, `... at its end: 'p'` (`mixed_end`). A read takes the state as the
+   borrow (`ck_read/2`, `ck_borrow_source/3`), so a copy of it is a borrow, whose free is `a borrow consumed`. A null
+   test leaves the state as it is.
+
+THE FIXTURES. `test/c/run/mixedkept.c`, the forms that stay taken -- a conditional of a literal or an argument and a
+pointer that holds new memory, freed by its own name; new memory on each road of an if and of a conditional; a borrow on
+each road; freed on each road, then a borrow --, as C and as C++ (`test/cpp.sh`'s list). Refused: twenty programs of
+`test/c/safe/mixed_*.c`, one for each road above and for each order of the join.
+
+THE BROKEN COPIES: twenty texts, each breaking one rule of the step -- each clause of the join, the join's states, the
+read, the borrow's source, the end, the end of the borrow, the overwrite, the assignment and the declaration of the
+conditional, the block thrown away, the free, `getline`, each arm's test and the slot's exclusion, a freed road --,
+each caught by a fixture of the step. The first run left eight uncaught: one guarded a road that the overwrite rule
+closes first, and it is gone from the code; the others asked for the fixtures of a join in each order, a branch's
+conditional, a copy, `getline`, `asprintf` and the line where a borrow ends. Over the tree of the commit, a run of the twenty: twenty caught.
+
+THE VERSIONS. The module 1.6.139. The reader 276. The lowering 300. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.137 (`snap.137`), its last two gates: the C++ gate GREEN, 2312 ok and 0 failed (2346 s); the ccllib
+gate GREEN, 38 programs in three runs, 198 refused, 21 alone (1739 s). With the lines of 1.6.138's entry, every gate of
+the chain over 1.6.137 is GREEN.
+
+THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (600 s); the compile
+gate GREEN, 719 ok and 0 failed (60 s). The C++ gate and the ccllib gate did not run over
+this tree; `mixedkept.c` builds and runs clean as C++ under valgrind, and nothing else is claimed GREEN.

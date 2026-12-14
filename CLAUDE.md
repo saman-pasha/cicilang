@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.138 the versions are: the module 1.6.138 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 299 (`ccl_lowering_version/1`,
+At 1.6.139 the versions are: the module 1.6.139 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 300 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -138,7 +138,8 @@ In `RULES.md`:
   the program that holds instances drops each member that has a drop, as a destructor does; an assignment of the
   program's code over an instance through a pointer, a member or an element drops the old value first; a global of an
   instance type is made before `main` and dropped after it. DONE IN 1.6.138: ccllib's C keeps `push`, `pop` and `len`
-  alone; `own(fn)` names an owner's release; a macro file's C text marks a parameter `read_first`.
+  alone; `own(fn)` names an owner's release; a macro file's C text marks a parameter `read_first`. DONE IN 1.6.139: a
+  pointer whose roads hold new memory and a borrow or static storage has a state of its own.
 
 ### How the code is written
 
@@ -781,7 +782,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             structdrops.c over autodrop.pl and <vector.pl>, a struct's drop of its members, a block's
                             array's, the old value at an assignment through a pointer, a member and an element, and the
                             globals' after main, built as C and as C++ (1.6.137); ownrelease.c, owners whose own(fn)
-                            names their release, each road's releases counted, built as C and as C++ (1.6.138)
+                            names their release, each road's releases counted, built as C and as C++ (1.6.138);
+                            mixedkept.c, two values kept in two pointers, the forms that the state of 1.6.139 keeps,
+                            built as C and as C++ (1.6.139)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -879,7 +882,9 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             ../run/autodrop.pl, a part of an object whose drop drops it, dropped by hand (1.6.137);
                             release_other.c, release_other_local.c, release_unknown.c and release_noptr.c, an owner whose
                             own(fn) names its release given to free, and a release that is no function of a pointer
-                            (1.6.138)
+                            (1.6.138); mixed_*.c, a pointer whose roads hold new memory and a borrow, refused at its
+                            free, at getline, at its end, at an overwrite, at asprintf, at its borrow's end, and a
+                            road freed beside it (1.6.139)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,

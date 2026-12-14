@@ -350,6 +350,7 @@ Refused, each naming the statement's line:
 | `goto_with_owners` | a `goto` over the declaration of a plain pointer holding fresh memory, or of an own array |
 | `goto_over_defer` | a `goto` over a `defer` (or, in C++, a local with a destructor) to a label in its scope |
 | `release_other`, `release_unknown` | an owner whose `own(fn)` names another release given to `free` or a closer; a release that is no function of a pointer (1.6.138) |
+| `mixed_freed`, `mixed_end` | a pointer whose roads hold new memory and a borrow or static storage -- `c ? "a" : malloc(4)`, a borrow given on one branch -- freed, or at its end (1.6.139) |
 
 `clone(p)` hands a function a fresh copy of what an own pointer points to,
 so `p` is not consumed. `test/c/run/owners.c`, `own_fields.c`,

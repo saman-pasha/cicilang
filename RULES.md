@@ -15580,6 +15580,26 @@ in the first topic (The ccllib gate).
   on one path only, the leak's words as before, `freed_one_path_twice.c`, then a second free, and `realloc_old_freed.c`,
   `realloc_old_leaks.c`, `realloc_old_read.c`, `realloc_untested.c`, `realloc_one_path.c` and `realloc_or_free.c`, the
   joins; `test/cpp/deleted_twice.cpp` and `deleted_read.cpp`. (M3, 1.6.32, 1.6.34)
+- **A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN, `mixed(P)`** (1.6.139;
+  the owner's decision of 2026-12-14; `ck_merge_state/3`, `ck_mixed_merge/3`, `ck_mixed_value/3`): a join of new memory
+  and a borrow -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }`, `if (p == NULL) p = argv[0];` over new
+  memory, a borrow in an if's branch and new memory in its else -- and a conditional whose one arm is new memory and
+  whose other a borrow or static storage -- `char *p = c ? "a" : malloc(4);`, `c ? argv[0] : malloc(8)`, by a
+  declaration or an assignment -- give the pointer the state, which a read takes as the borrow (`ck_read/2`,
+  `ck_borrow_source/3`). A free is refused, `pointer that holds new memory on one road and a borrow on another, freed:
+  'p'` (`mixed_freed`), as the borrow may be there, and so is `getline` through its address, which may grow the block;
+  the scope's end, a return, an overwrite, a block that `asprintf` throws away and the end of the borrow's object are
+  refused, `... at its end: 'p'` (`mixed_end`), as the new memory may be there. A copy of it is a borrow, whose free is
+  `a borrow consumed`. A null test leaves the state as it is. The program keeps the two values in two pointers. A join
+  of the state with a freed road is `maybe_freed`. A pointer read out of a global's plain slot is no static storage
+  there (0.290, `ck_loaded_pointer/1`): `c ? tab[0] : malloc(4)` stays new memory, `plain pointer not consumed`
+  (`loaded_or_new.c`). Until 1.6.138 the join was the borrow, so the other road's memory leaked with no word, and the
+  conditional of static storage and new memory was new memory, so its free was taken and freed the literal on the other
+  road. `test/c/run/mixedkept.c`, the forms that stay taken, as C and as C++; `test/c/safe/mixed_cond_end.c`,
+  `mixed_cond_free.c`, `mixed_arg_end.c`, `mixed_assign_end.c`, `mixed_join_end.c`, `mixed_join_free.c`,
+  `mixed_null_end.c`, `mixed_else_end.c`, `mixed_else_join.c`, `mixed_branch_end.c`, `mixed_branch_first.c`,
+  `mixed_branch_loose.c`, `mixed_null_test.c`, `mixed_overwrite.c`, `mixed_borrow_ends.c`, `mixed_return.c`,
+  `mixed_copy_free.c`, `mixed_getline.c`, `mixed_outwriter.c` and `mixed_maybe_freed.c`. (1.6.139)
 - `untied` ("no owner behind") is a slot the check cannot follow, given a fresh value or a loose pointer: a struct by
   value (`ck_no_owner_behind/4`), or a field, an element, `*p`, a global or an initializer item (`ck_into_plain/6`,
   named by `ck_slot_label/4`). `test/c/safe/untied.c`. A VALUE READ OUT OF A PLAIN SLOT HAS ITS OWNER BEHIND IT, OR IS
@@ -21662,7 +21682,8 @@ them, each now a rule of the reader's topic of autodrop: a struct's drop of its 
 an assignment through a pointer, a member or an element, and a global's drop after `main`; 1.6.138 did three more:
 ccllib's C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an
 owner's declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own
-forms).
+forms); 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe
+part's topic of loose pointers).
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that a
   unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function of
@@ -21672,10 +21693,6 @@ forms).
   owners): in the C text of an instance, a store of an element into the instance's own buffer is a move of it, a read of
   one by value a move out, and the type's drop drops each element that the buffer holds; the program's own code is
   checked as before. `vector<own char *>`, `vector<vector<int>>` and `map<int, string>` are taken.
-- A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN (the records of a join of
-  new memory and a borrow and of a conditional of static storage and new memory): `char *p = c ? "a" : malloc(4);` and
-  `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` are refused at a free, as a borrow may be there, and at the
-  scope's end, as new memory may be there; the program keeps the two values in two pointers.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
@@ -22077,12 +22094,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   it moves, `{ .two = 1, true }`, is found at the item's member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
-- A JOIN OF NEW MEMORY AND A BORROW IS THE BORROW (M3, 0.216; found at 1.6.18; the safe part's topic): the other path's
-  new memory is never asked for -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` and `char *p = c ? argv[0] :
-  malloc(8);`, each with no free after, are taken; and `if (p == NULL) p = argv[0];` over new memory, refused until
-  1.6.18 in another's words (`a borrow stored where it cannot be followed`, the null path's p an owner), is taken since.
-  A state of its own for the pair -- refused at a free, as a borrow, and at the scope's end, as new memory -- would
-  close it.
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`
   is an LLVM binary): a program copied to another machine is debugged there without its DWARF, and the cache keeps an
   object until it is cleared. The rule is proven on this box as far as the object (a Mach-O one, under `--target`), and
@@ -22131,11 +22142,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   member does in C++ (a member with a destructor is C++'s remedy, and a defer would free the field on the normal path
   too); a plain pointer that holds an allocation (`loose`) is no owner and is not asked; a destructor declared
   `noexcept(false)` is taken as one that does not throw where a `delete` calls it.
-- A CONDITIONAL OF STATIC STORAGE AND NEW MEMORY IS A BORROW TO THE CHECK (0.294): `char *p = c ? "a" : malloc(4);` --
-  its free is refused, `borrow_consumed`, as a free of static storage on one road must be, and the new memory's leak on
-  the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so
-  is a decision of the language: refused as neither, the owner's. (A POINTER READ OUT OF A PLAIN SLOT of the program's
-  global object, freed, is refused since 1.6.31; one through a pointer is not followed.)
+- A POINTER READ OUT OF A PLAIN SLOT through a pointer is not followed; one of the program's global object, freed, is
+  refused since 1.6.31 (the record of 0.294, whose conditional of static storage and new memory has a state of its own
+  since 1.6.139).
 - THE C LIBRARY'S RESULTS, WHAT 1.6.83, 1.6.97 AND 1.6.128 LEAVE (the safe part's topic): `dirname` and POSIX's
   `basename` answer the library's "." for a path with no slash, and GNU's `strerror_r` the library's text, each taken as
   a borrow of the argument, so its return out of the argument's function is refused where it may not dangle; `scandir`'s
