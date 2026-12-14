@@ -49,12 +49,13 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
   the program's own code is checked as before.
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
-  in the reverse order, as C++'s globals are.
+  in the reverse order, as C++'s globals are. Done in 1.6.137.
 - The short names (open decision 5): `push`, `pop` and `len` stay; `push_back`, `pop_back` and `size` go from ccllib's
   C.
 - A struct of the program's own that holds instances (open decision 6): it drops each member that has a drop, as a C++
   destructor does -- at its scope's end, a member of a member and an array's elements too, and at an assignment over the
-  struct.
+  struct. Done in 1.6.137, with the drop of the old value at the program's assignment through a pointer, a member or an
+  element, a block's array of such objects, and a C++ class's member, which its destructor destroys.
 - An element's release: `own(fn)` at an owner's declaration names it, `static own(fclose) FILE *files[2];`, and a
   unique_ptr's deleter waits for it.
 
@@ -204,11 +205,12 @@ order. Today a macro's list result is spliced where the macro stands.
   first, a moved object's drop printing nothing), and `tvector.c` frees nothing. Refused in `test/c/safe/`: a use after
   a move (`drop_moved.c`), a drop by hand (`drop_by_hand.c`), an owner taken out (`drop_field.c`), a copy that the
   reader does not move (`drop_copied.c`), a temporary thrown away (`drop_temporary.c`), a new value over a full object
-  (`drop_overwritten.c`), a case label past a declaration (`drop_switch.c`), a member of a plain struct not dropped
-  (`drop_member.c`) and a drop that frees nothing (`drop_leaks.c`).
-- WHAT 0.262 LEAVES (Not done): a temporary is not dropped (refused); a member of such a type in a plain struct is not
-  dropped with it; an array of such objects is refused; an assignment does not drop the old value first (refused while
-  the object may hold memory), where C++'s assignment does; a global is not dropped (open decision 4). A parameter by
+  (`drop_overwritten.c`, taken since 1.6.137), a case label past a declaration (`drop_switch.c`), a member of a plain
+  struct not dropped (`drop_member.c`, dropped by its struct's drop since 1.6.137) and a drop that frees nothing
+  (`drop_leaks.c`).
+- WHAT 0.262 LEFT (Not done): a temporary is not dropped (refused). A member of such a type in a plain struct, a
+  block's array of such objects, the old value at an assignment through a pointer, a member or an element, and a global
+  are dropped since 1.6.137 (`RULES.md`'s autodrop topic); a static array of such objects is refused. A parameter by
   value is dropped by the callee, where C++ destroys it in the caller at the end of the full expression -- a difference
   of the order of the output that phase 0.10 meets.
 - AT 0.287, before the string: AN ASSIGNMENT OVER AN OBJECT THAT ITS SCOPE DROPS, NAMED BY ITS NAME, DROPS THE OLD VALUE

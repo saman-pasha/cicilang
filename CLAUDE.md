@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.136 the versions are: the module 1.6.136 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 274 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 297 (`ccl_lowering_version/1`,
+At 1.6.137 the versions are: the module 1.6.137 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 275 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 298 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -127,17 +127,17 @@ In `RULES.md`:
   an earlier integer member: `own node *C[nc]`. (M3)
 - The LLVM type travels with the value (owner's request). `ir_expr/4` answers the value, its C type and its LLVM type,
   and the consumers read the LLVM type instead of deriving it again. (2026-09-06)
-- THE OWNER'S DECISIONS OF 2026-12-14 (1.6.136), each a step to come (`RULES.md`'s Not done, its head): the program's
-  own C++ functions take clang++'s Itanium names, `main` and `extern "C"` keeping their own; a type macro's C text is
-  trusted for its elements -- a store into the instance's buffer a move, a read by value a move out, its drop dropping
-  each element; a struct of the program that holds instances drops each member that has a drop, as a destructor does; an
-  assignment of the program's code over an instance through a pointer, a member or an element drops the old value first;
-  a pointer whose roads hold new memory and a borrow or static storage has a state of its own, refused at a free and at
-  its scope's end; `own(fn)` at an owner's declaration names its release, `static own(fclose) FILE *files[2];`; a macro
-  file's C text may mark a parameter that its function reads before it replaces a field; a global of an instance type is
-  made before `main` and dropped after it; ccllib's C keeps `push`, `pop` and `len`, and `push_back`, `pop_back` and
-  `size` go; `v.push_back(3)` stays no call in C; an own pointer of static storage stays an own array of one element
-  (1.6.126).
+- THE OWNER'S DECISIONS OF 2026-12-14 (1.6.136), each a step to come until it is done (`RULES.md`'s Not done, its head):
+  the program's own C++ functions take clang++'s Itanium names, `main` and `extern "C"` keeping their own; a type
+  macro's C text is trusted for its elements -- a store into the instance's buffer a move, a read by value a move out,
+  its drop dropping each element; a pointer whose roads hold new memory and a borrow or static storage has a state of
+  its own, refused at a free and at its scope's end; `own(fn)` at an owner's declaration names its release, `static
+  own(fclose) FILE *files[2];`; a macro file's C text may mark a parameter that its function reads before it replaces a
+  field; ccllib's C keeps `push`, `pop` and `len`, and `push_back`, `pop_back` and `size` go; `v.push_back(3)` stays no
+  call in C; an own pointer of static storage stays an own array of one element (1.6.126). DONE IN 1.6.137: a struct of
+  the program that holds instances drops each member that has a drop, as a destructor does; an assignment of the
+  program's code over an instance through a pointer, a member or an element drops the old value first; a global of an
+  instance type is made before `main` and dropped after it.
 
 ### How the code is written
 
@@ -776,7 +776,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             address in another static local's initializer, built as C and as C++, and gotopast.c,
                             declarations that a goto jumps past, what the code after the label gives them followed
                             (1.6.131); elemassign.c over topers2.pl, a compound assignment of an element that [] gives
-                            as a value, built as C and as C++ (1.6.132)
+                            as a value, built as C and as C++ (1.6.132);
+                            structdrops.c over autodrop.pl and <vector.pl>, a struct's drop of its members, a block's
+                            array's, the old value at an assignment through a pointer, a member and an element, and the
+                            globals' after main, built as C and as C++ (1.6.137)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -869,7 +872,9 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             setjmp's value refuses still (1.6.129); goto_past_*.c, a declaration that a goto jumps past
                             -- a plain pointer's and an owner's new memory never freed, an owner freed with no value, a
                             for's owner given memory in each pass, a record's own field, an own array, a tied pointer,
-                            and a declaration that another path ran (1.6.131)
+                            and a declaration that another path ran (1.6.131);
+                            member_by_hand.c, elem_by_hand.c, ptr_by_hand.c, global_by_hand.c and gmember_by_hand.c over
+                            ../run/autodrop.pl, a part of an object whose drop drops it, dropped by hand (1.6.137)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1086,7 +1091,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             anonbits_capturelist.cpp, a lambda that names a bit-field of a block's anonymous union, each
                             refused in clang++'s words (1.6.134); refvoid_auto.cpp, an auto reference to a void
                             function's call, and refforward_lvalue.cpp, a member of std::forward of an lvalue for an
-                            rvalue reference, each refused in clang++'s words (1.6.135)
+                            rvalue reference, each refused in clang++'s words (1.6.135);
+                            dropclass_local.cpp and dropclass_dtor.cpp, a member that its class's destructor destroys,
+                            dropped by hand by a local's code and by the destructor's body (1.6.137)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1306,7 +1313,10 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             anonbitslambda.cpp, the bit-fields of anonymous unions, in lambdas too (1.6.134);
                             reffunctions.cpp, references to functions bound to their names, qualified too, and
                             forwardmembers.cpp, the members of std::forward's xvalues for deduced reference results
-                            (1.6.135)
+                            (1.6.135);
+                            classdrops.cpp over ../../c/run/autodrop.pl, a class's members that hold an instance's
+                            object destroyed by its destructor, a constructor's initializer, the old value at a member's
+                            assignment, and the globals after main (1.6.137)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
@@ -1341,8 +1351,8 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c and
                             string_self_c_str.c, a borrow handed to a call that may replace its owner (0.293);
                             view_*.c and span_*.c, what the safe part refuses of a view and of a span (0.295);
-                            held_leak.c, a struct that holds a vector, never dropped, and memset_live.c, a memset over
-                            a vector that holds memory (0.297); optional_*.c and emplace_leaves.c, what an optional
+                            memset_live.c, a memset over a vector that holds memory (0.297; held_leak.c, a struct that
+                            holds a vector never dropped, is taken since 1.6.137 and gone); optional_*.c and emplace_leaves.c, what an optional
                             may not hold or give (0.300); pair_*.c, what a pair may not hold, be made of or be
                             compared with (0.301); borrow_into_call_ptr.c, borrow_into_call_param.c,
                             borrow_into_call_holder.c, borrow_into_call_copy.c and push_through_ptr.c, a borrow

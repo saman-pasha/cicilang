@@ -722,6 +722,8 @@ cpp_implicit_dtor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, _, _)), B \== no
 cpp_implicit_dtor_needed(C) :- '$cpp_vb_holder'(C, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ), !.   % a diamond's holder destroys its paths and the shared base itself
 cpp_implicit_dtor_needed(C) :- cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ),
     member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_dtor(MC, _), !.
+cpp_implicit_dtor_needed(C) :- \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ),
+    member(member(MT, _, _), Data), cpp_elem_drop(MT), !.   % ... and over a member that holds an instance's object, dropped (1.6.137, cpp_member_dtor/4)
 cpp_implicit_dtor_needed(C) :- '$cpp_base_slot'(C, E, _), \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ cpp_dtor_def(C), !.   % ... and over a LATER base with a destructor (0.177; [class.dtor]/8): the implicit destructor destroys it where it lies -- `struct T : P, Q {}' over `~Q()' had none, a local T never ran ~Q, a delete through a T * freed the bytes alone, and std::tuple<int, std::string> never destroyed its string (a leaf per element)
 cpp_implicit_dtor(L, C, Fs) :- cpp_implicit_dtor_(L, C, F), cpp_nv_twin(C, F, cpp_implicit_dtor_(L, C, F2), F2, Fs, []).
 cpp_implicit_dtor_(L, C, function(L, none, base([], [void]), Name, Params, false, Body1)) :-

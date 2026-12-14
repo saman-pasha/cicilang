@@ -2,7 +2,8 @@
 // reader types a class's data member in a member's body, as it does for the format macros (1.6.73), so `len(items)',
 // `push_back(this->items, x)', `items[i]', `if (p)', `!p' and `*p' there are the instance's calls. They were read as
 // they were written, and the safe part refused what it was handed (`a borrowed struct's own field not whole at the
-// return'). A local of the member's name is the local
+// return'). A local of the member's name is the local. Since 1.6.137 each class's destructor drops its members, and no
+// destructor of the program's drops them by hand
 #include <cstdio>
 #include <vector.pl>
 #include <memory.pl>
@@ -19,7 +20,6 @@ struct Bag {
     int sum() { int s = 0; for (size_t i = 0; i < len(items); i++) s += items[i]; return s; }
     void set_first(int x) { items[0] = x; }
     int local_wins() { int items = 7; return items + base; }
-    ~Bag() { vector_int_drop(&items); }
 };
 struct Holder {
     unique_ptr<int> p;
@@ -28,7 +28,6 @@ struct Holder {
     bool has() { return p ? true : false; }
     bool none() { return !p; }
     int value_or(int d) { if (p) return *p; return d; }
-    ~Holder() { unique_ptr_int_drop(&p); }
 };
 struct Label {
     string name;
@@ -36,7 +35,6 @@ struct Label {
     Label() { suffix = "-end"; }
     void finish() { append(name, suffix); name += suffix; }
     int length() { return (int)size(name); }
-    ~Label() { basic_string_char_drop(&name); }
 };
 int main() {
     Bag b;

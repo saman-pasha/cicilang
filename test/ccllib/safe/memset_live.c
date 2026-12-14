@@ -9,6 +9,5 @@ int main(void) {
     push_back(h.items, 1);
     memset(&h, 0, sizeof h);
     printf("%zu\n", len(h.items));
-    vector_int_drop(&h.items);
     return 0;
 }

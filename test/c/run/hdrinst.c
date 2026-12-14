@@ -16,15 +16,12 @@
 int total(ivec *v) { int s = 0; for (size_t i = 0; i < len(*v); i++) s += at(*v, i); return s; }
 int main(void) {
     shelf sh = {0};
-    defer(sh) { vector_int_drop(&sh.b.items); }
     push_back(sh.b.items, 5); push_back(sh.b.items, 6); sh.n = 1;
     st s = {0};
-    defer(s) { vector_int_drop(&s.v); }
     push_back(s.v, 4); s.n = 2;
     ivec v = {0};
     push_back(v, 3); push_back(v, 4);
     pts p = {0};
-    defer(p) { vector_double_drop(&p.xs); }
     push_back(p.xs, 2.5); push_back(p.xs, 1.0);
     printf("%d %d %d %d %d %.1f\n", (int)len(sh.b.items) * 10 + at(sh.b.items, 1) + sh.n, count(&s), twice(21), total(&v), (int)len(p.xs), FIRST(&p));
     return 0;

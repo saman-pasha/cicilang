@@ -11,7 +11,6 @@ static void grow(arena *t, uint32_t *out) {
 }
 int main(void) {
     arena t = {0};
-    defer(t) { vector_jn_drop(&t.nodes); }
     jn n0 = { 0, 0 };
     push_back(t.nodes, n0);
     grow(&t, &t.nodes[0].a);

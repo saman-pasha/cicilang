@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
+ccl_reader_version(275).   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
+%% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
 %% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
 %% ccl_reader_version(271).   % 271 (1.6.132): `new T[n][c]' is read, its element an array (ccl_new_dims//2); a literal zero beside an instance asks the function of a void pointer (ccl_arg_type_words/2), and a typed form of an operator goes before the plain one (ccl_iop_binary/4); a compound assignment of an element that `[]' gives as a value is the call of `_set_item' (ccl_iop_assign/4); a block's anonymous union's members are marked, a C++ block's static object is marked in its frame (ccl_note_static_locals/2), and a lambda that names either in its capture list, or the union's member in its body where it is used, is refused in clang++'s words at the line of the use (ccl_lambda_capture_fault/3, ccl_used_names/3, ccl_name_line/3), where a kept read of an accepted program would serve the old one; 270 (1.6.131): C++'s anonymous union at namespace and at block scope is an object of the unit's and a reference a member (ccl_anon_union/5), where a kept read holds the type's declaration alone; 269 (1.6.130): the truth value of an instance, its type macro's `_bool', where a condition stands, `!a' its `_not' or the negation of `_bool', and the steps, `_inc', `_dec', `_post_inc' and `_post_dec' (ccl_iop_truth/2, ccl_iop_not/2, ccl_iop_step/5); a class's data member typed in a member function's body for the instance's calls and operators (ccl_iop_type_of/2); the word of nullptr's type (ccl_basic_word/2), so that a kept read's operators are not this read's; 268 (1.6.129): a member function's tie after its qualifiers, `int *begin() tie this' and a parameter's (ccl_tie//2 in the member's clause, `this' a keyword in C++), a type declared in an anonymous union refused among a member's faults (ccl_anon_union_type/2), and GCC's noreturn on a pointer to a function kept in its pointee's type (ccl_init_take/2); 267 (1.6.126): an #include inside an item that has begun is its file's text in place (pp_top_inner/0, pp_depth_tag/3), and the predefined macros are clang 23's -- the minima of wchar_t, wint_t and sig_atomic_t on Linux, __clang_patchlevel__, the two version strings (pp_version_text/2), aarch64's three more of the ACLE -- so a read kept under the old ones is not this read's; 266 (1.6.125): C's deprecated on a tag and an enumerator, the base's qualifiers gattr(tagdep(Tag, Line, Words)) and gattr(edep(Name, Line, Words)) and their entries of the enumerators' table (ccl_tagdeps_close/3, ccl_collect_deps/3), and on a member, its type's gattr(deprecated(Line, Words)) (ccl_member_dep/2); a declaration's notes set aside over a record's body (ccl_gattrs_saved/1); [[gnu::warn_unused_result]], gattr(fattr(wur(Scope))), [[gnu::pure]], [[gnu::const]] and [[gnu::gnu_inline]] (ccl_skip_attr//0), deprecated's second argument; gnu_inline on a function that is not inline, gattr(ignored(gnu_inline, Line)) (ccl_ginl_mark/3); 265 (1.6.124): C's warn_unused_result, [[nodiscard]] and deprecated kept as the declarator's notes, gattr(fattr(wur)), gattr(fattr(nodiscard(Words))) and gattr(deprecated(Line, Words)) (ccl_layout_scan/1, ccl_skip_attr//0), an enumerator's attributes no note of the declaration after it (ccl_enumerator//1); 264 (1.6.123): C's declaration of no member among a struct's members, the mark tagdef(Line, Base) where C++'s nested(Base) stood (ccl_member_decl//2), its tags noted by both noters (ccl_note_members/1, ccl_collect_members/5); 263 (1.6.115): C's GNU range whose value has side effects stays one item (ccl_range_effects/1), the lowering's to refuse, which a kept read would serve expanded; 262 (1.6.113): GCC's const and pure attributes, the qualifier gattr(fattr(K)) of a function's result, which a kept read holds (ccl_fattr_word/2); 261 (1.6.112): _Generic's association whose type is compatible with an earlier one's, and one of a qualified type, which a kept read's pick holds (ccl_generic_dup/3); 260 (1.6.111): C's _Generic over an enum chooses by its integer type, which a kept read's pick holds (ccl_generic_under/3), C++'s unnamed enum that a typedef names types its enumerators and C's names them for the warnings (ccl_typedef_enum/2), and a C++ member function keeps its GCC attributes and its format's name (ccl_gattr_take_own/2, ccl_fmt_named/4); 259 (1.6.110): in C an enum one of whose values an int holds not types every enumerator by the enum, which a kept read's folds hold (ccl_enumerator_type/3); 258 (1.6.109): a C enum whose values an int or an unsigned int holds not is a long or an unsigned long, and each enumerator names its enum in the table (ccl_enum_best/2, ccl_enum_typed/2), which a constant that a read folds asks; 257 (1.6.106): an enum's members by its tag and its type by its values (ccl_enum_spec_members/2, ccl_enum_underlying/2), which a constant that a read folds asks
@@ -1713,6 +1714,11 @@ ccl_ctext_nx_items([I|Is], [I|Js]) :- ccl_ctext_nx_items(Is, Js).
 %% ... AND THEIR NAMES ARE NOTED (1.6.64): the text is C, whose void pointer converts to another and whose pointer may drop a
 %% qualifier, so C++'s own rule of the two passes over its functions (cpp_strict_misfit/3, cpp_ctext_fn_now/0)
 ccl_ctext_note_fns(Is) :- findall(F, ( member(function(_, _, _, F, _, _, _), Is), atom(F) ), Fs), ( nb_current('$ccl_ctext_fns', Fs0) -> true ; Fs0 = [] ), append(Fs, Fs0, Fs1), nb_setval('$ccl_ctext_fns', Fs1).
+%% A FUNCTION OF A TYPE MACRO'S C TEXT (1.6.137): in C an instance's, which is linkonce (ccl_inst_linkonce/2); in C++ one
+%% that the read noted above. Its assignment over an instance's object is C's store, where the program's own code drops
+%% the old value first (library(ccl_ir)'s ir_place_drop/2, library(ccl_check)'s ck_place_over/2)
+ccl_ctext_fn(Name, Sto) :- ccl_lang(cpp), !, atom(Name), nb_current('$ccl_ctext_fns', Fs), memberchk(Name, Fs).
+ccl_ctext_fn(_, Sto) :- ( Sto = nxif(_, S) -> true ; S = Sto ), S == linkonce.
 %% the macros that the text called, noted with their arguments (ccl_note_expansion/3, the newest first): the stand-ins
 %% in them replaced, so that a later diagnostic names what the program wrote
 ccl_ctext_expansions(N0, Stands) :-
@@ -1964,7 +1970,7 @@ ccl_externals(Env, Items, S0, S) :-
 %% global's initializer over two lines noted its call at the call's line, which no walk named, and called the later overload
 ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L) ; true ).
 ccl_hoist_open(H0) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), nb_setval('$ccl_hoist', []).
-ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist', H0), ( H == [] -> I = I0 ; reverse(H, Hs), append(Hs, [I0], Is), I = '$splice'(Is) ).
+ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist', H0), ( H == [] -> I = I0 ; reverse(H, Hs), ( I0 = '$splice'(Is0) -> append(Hs, Is0, Is) ; append(Hs, [I0], Is) ), I = '$splice'(Is) ).
 %% a macro's items for file scope, before the item that the reader reads now (the newest last)
 ccl_hoist(Items) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), reverse(Items, R), append(R, H0, H), nb_setval('$ccl_hoist', H).
 %% one #include read: its node, and what it brings into scope
@@ -2447,7 +2453,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     ccl_init_declarators(Env0, Base, Ds0), ccl_attrs, ccl_p(';'), !, { ccl_fix_bounds(Ds0, Ds) },
     { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
-    ; Env = Env0, Item = declaration(L, Sto, Base, Ds), ccl_note_plain_decls(Base, Ds) }, { ccl_note_item(Item) }.
+    ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
 %% float f; };' declares an unnamed object of the union's type, and its members' names are names of the scope, each the member
@@ -2911,9 +2917,72 @@ ccl_inst_dying(T, T).
 %% some instance of the unit has a drop: else no declaration of the unit is asked for one
 ccl_inst_any_drop :- nb_current('$ccl_instances', Is), member(inst(_, _, _, D), Is), D \== none, !.
 %% the drop of a type: an instance's whose struct the type is, through any typedef
-ccl_autodrop_type(T, D) :- ccl_inst_any_drop, nb_getval('$ccl_instances', Is),
+ccl_autodrop_type(T, D) :- ccl_inst_drop_of(T, D), !.
+%% A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (1.6.137; the owner's decision of
+%% 2026-12-14, CCLLIB.md's decision 6), as a C++ destructor destroys its members: a struct of C -- or C++'s data-only
+%% one, which is C's (ccl_make_class/5) -- with a member whose type has a drop, an instance's, another such struct's or
+%% an array of either, has a drop of its own, made at the unit's first need of it (ccl_sdrop/4): `struct.<tag>.drop',
+%% or `typedef.<name>.drop' for a struct of no tag that a typedef names, names that no program writes. Its body drops
+%% the members in the reverse of their order, an array's elements from the last; it stands at file scope before the
+%% item read now (ccl_hoist/1), static, and its parameter's pointee is marked dying as an instance's drop's is. The
+%% unit's record of it is sdrop(Key, D) beside its instances, D `none' for a struct that needs none, so that a read
+%% that gives the instances back gives it back with them. Its objects are then the autodrop's: dropped where their
+%% scope ends, born zero, moved whole. A struct of no tag and no typedef has none
+ccl_autodrop_type(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop_key(T, Key, PT, R), ccl_sdrop(Key, PT, R, D), D \== none, !.
+ccl_inst_drop_of(T, D) :- ccl_inst_any_drop, nb_getval('$ccl_instances', Is),
     catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag),
     member(inst(_, _, IT, D), Is), D \== none, catch(ccl_resolve_type(IT, IR), _, fail), IR = base(_, [struct(Tag2, _)]), Tag2 == Tag, !.
+%% ... AND THE DESUGARING ASKS FOR A DROP THAT THE READ MADE (ccl_drop_known/2): a class of C++ whose data member holds
+%% one drops it in its destructor (cpp_member_dtor/4); the read made the member's struct's drop where it read the member
+%% (ccl_member_drops/1), and nothing is made after the read
+ccl_drop_known(T, D) :- ccl_inst_drop_of(T, D), !.
+ccl_drop_known(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop_key(T, Key, _, _), nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D), Is), D \== none, !.
+ccl_member_drops(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(member(member(T, _, _), Ms), ignore(ccl_drop_elems(T, id('__ccl_m'), 0, 1, _))) ; true ).
+%% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it
+ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms),
+    (   Tag \== anon -> Key = struct(Tag), PT = ptr([], base([dying], [struct(Tag, none)]))
+    ;   ccl_sdrop_typedef(T, N), Key = typedef(N), PT = ptr([], base([dying], [typedef(N)])) ).
+ccl_sdrop_typedef(base(_, [typedef(N)]), M) :- atom(N), catch(ccl_typedef_of(N, T1), _, fail), ( T1 = base(_, [struct(anon, _)]) -> M = N ; ccl_sdrop_typedef(T1, M) ).
+%% the struct's drop: the unit's, or made now
+ccl_sdrop(Key, _, _, D) :- nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D0), Is), !, D = D0.
+ccl_sdrop(Key, PT, base(_, [struct(_, Ms)]), D) :-
+    ccl_here(_, L), ccl_sdrop_stmts(Ms, top('__ccl_p'), L, Ss),
+    (   Ss == [] -> D = none
+    ;   ( Key = struct(Tag) -> atomic_list_concat(['struct.', Tag, '.drop'], D) ; Key = typedef(N), atomic_list_concat(['typedef.', N, '.drop'], D) ),
+        ( ccl_lang(cpp) -> Sto = nxif(bool(true), static) ; Sto = static ),
+        ccl_gdeclare([D-fn(base([], [void]), [param(PT, '__ccl_p')], false)]),
+        ccl_hoist([function(L, Sto, base([], [void]), D, [param(PT, '__ccl_p')], false, block(Ss))]) ),
+    nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [sdrop(Key, D)|Is]).
+%% the drops of the members Ms of the object at P, the last member first
+ccl_sdrop_stmts([], _, _, []).
+ccl_sdrop_stmts([M|Ms], P, L, Ss) :- ccl_sdrop_stmts(Ms, P, L, Ss0), ( ccl_sdrop_member(M, P, L, S1) -> append(Ss0, S1, Ss) ; Ss = Ss0 ).
+ccl_sdrop_member(member(MT, MN, _), P, L, Ss) :- atom(MN), sub_atom(MN, 0, _, _, '$anon'), !,   % an anonymous struct's members are the struct's own
+    catch(ccl_resolve_type(MT, base(_, [struct(_, Ms)])), _, fail), is_list(Ms), ccl_sdrop_stmts(Ms, P, L, Ss), Ss \== [].
+ccl_sdrop_member(member(MT, MN, none), P, L, Ss) :- atom(MN), ( P = top(V) -> X = arrow(id(V), MN) ; X = member(P, MN) ), ccl_drop_elems(MT, X, L, 1, Ss).
+%% the drop of the object X of the type T: its drop's call, or an array's elements', the last first
+ccl_drop_elems(T, X, L, _, [expr(L, call(id(D), [addr(X)]))]) :- ccl_autodrop_type(T, D), !.
+ccl_drop_elems(T, X, L, K, [for(L, decl(base([], [long]), [var(I, base([], [long]), int(N))]), bin(>, postdec(id(I)), int(0)), none, block(Ss))]) :-
+    catch(ccl_resolve_type(T, arr(B, ET)), _, fail), catch(ccl_const_eval(B, N), _, fail), integer(N), N > 0,
+    atom_concat('__ccl_i', K, I), K1 is K + 1, ccl_drop_elems(ET, index(X, id(I)), L, K1, Ss).
+%% A GLOBAL OF AN INSTANCE'S TYPE IS MADE BEFORE `main' AND DROPPED AFTER IT (1.6.137; the owner's decision of
+%% 2026-12-14, CCLLIB.md's decision 4), as C++'s globals are: a file-scope object of a type with a drop, or an array of
+%% such, is zero, the empty object, at the program's start, and the lowering drops each one of the unit after `main', the
+%% last defined first (library(ccl_ir)'s ir_gdrops_note/2); the drop of a struct that holds instances is made here,
+%% where the object is declared. A LITERAL AT FILE SCOPE IS TAKEN: in C, `vector<int> g = [1, 2];' is the object zero and
+%% a function of GCC's constructor attribute, `__ccl_ginit_g', that assigns it the literal's value before `main' (its
+%% store marked an initialization, `'$init'(id(g))'); in C++ the literal is the global's initializer, which the
+%% desugaring runs before `main' (`$cpp_ginit')
+ccl_global_inits(declaration(L, Sto, Base, Ds0), I) :- memberchk(Sto, [none, static]), ccl_inst_any, !,
+    forall(member(var(_, T, _), Ds0), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))),
+    (   ccl_lang(cpp) -> ccl_lit_vars(Ds0, Ds), I = declaration(L, Sto, Base, Ds)
+    ;   ccl_global_lits(Ds0, L, Ds, Fs), ( Fs == [] -> I = declaration(L, Sto, Base, Ds) ; I = '$splice'([declaration(L, Sto, Base, Ds)|Fs]) ) ).
+ccl_global_inits(I, I).
+ccl_global_lits([], _, [], []).
+ccl_global_lits([var(N, T, I0)|Vs], L, [var(N, T, none)|Ws], [F|Fs]) :- atom(N), I0 = list_lit(_, _, _), !,
+    ccl_lit_resolve(I0, T, E), atom_concat('__ccl_ginit_', N, FN),
+    F = function(L, static, base([gnu_init(ctor, 65535)], [void]), FN, [], false, block([expr(L, assign('=', '$init'(id(N)), E))])),
+    ccl_global_lits(Vs, L, Ws, Fs).
+ccl_global_lits([X|Vs], L, [X|Ws], Fs) :- ccl_global_lits(Vs, L, Ws, Fs).
 %% AUTODROP (0.262; CCLLIB.md's phase 0.5, the owner's decision of 2026-11-08): an object of an instance's type that has
 %% a drop is dropped where its scope ends, on every way out of it, the last declared first, as C++ runs a destructor. A
 %% block's automatic object gets a defer after its declaration, `defer(L, ['$autodrop'(V)], block([expr(L, call(id(D),
@@ -2991,6 +3060,10 @@ ccl_autodrop_vars([], _, [], []).
 ccl_autodrop_vars([var(V, T, Init)|Vs], L, [var(V, T, Init1)|Ws], [F|Fs]) :- atom(V), ccl_autodrop_type(T, D), !,
     ( Init == none -> Init1 = init([item([], int(0))]) ; Init1 = Init ),
     F = defer(L, ['$autodrop'(V)], block([expr(L, call(id(D), [addr(id(V))]))])), ccl_autodrop_vars(Vs, L, Ws, Fs).
+ccl_autodrop_vars([var(V, T, Init)|Vs], L, [var(V, T, Init1)|Ws], [F|Fs]) :-   % AN ARRAY OF SUCH OBJECTS (1.6.137): each element dropped, the last first; no move takes the array whole
+    atom(V), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ccl_drop_elems(T, id(V), L, 1, Ss), !,
+    ( Init == none -> Init1 = init([item([], int(0))]) ; Init1 = Init ),
+    F = defer(L, ['$autodrops'(V)], block(Ss)), ccl_autodrop_vars(Vs, L, Ws, Fs).
 ccl_autodrop_vars([X|Vs], L, [X|Ws], Fs) :- ccl_autodrop_vars(Vs, L, Ws, Fs).
 %% a function's PARAMETER BY VALUE of such a type is the callee's: a defer of its drop at the body's head. Then each
 %% autodropped object named whole where its value is taken is MOVED, `move(v)' (ccl_amv_stmt/3), which the lowering takes
@@ -4018,7 +4091,7 @@ ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
 ccl_members(Env, Ms) --> { ( nb_current('$ccl_fam', O) -> true ; O = none ), b_setval('$ccl_fam', none) }, ccl_members_(Env, [], Ms), { b_setval('$ccl_fam', O) }.   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4); the record's flexible array member that waits for a member after it (1.6.90, ccl_member_faults/2), a nested record's apart
 ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
 ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
-ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
+ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_drops(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
 ccl_members_(_, _, []) --> [].
 %% A DATA MEMBER DECLARED TWICE (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5): `struct S { int a; int a; };' was taken, one
 %% member hiding the other; clang's `duplicate member 'a'' at the second's name's line (1.6.88: it was the declaration's

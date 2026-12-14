@@ -1,0 +1,20 @@
+drop a.a
+named 3 5
+drop a.b
+drop a.a2
+bag 3
+~Bag 1
+drop bag.arr1
+drop bag.arr0
+drop bag.in
+arr 1 2
+drop h2.in2
+drop arr.ts1
+drop arr.ts0
+drop p.a
+drop p.b
+drop p.a2
+main ends
+drop gt
+drop gin
+exit 0

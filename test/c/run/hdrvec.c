@@ -9,7 +9,6 @@
 #include "hdrvec3.h"
 int main(void) {
     poly p = {0};
-    defer(p) { vector_pt_drop(&p.pts); }
     int e = no_pts(&p);
     add_pt(&p, 3, 4);
     add_pt(&p, 5, 6);

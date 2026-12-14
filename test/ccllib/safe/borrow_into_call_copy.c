@@ -15,7 +15,6 @@ static int grow2(holder *h, const item *p) {
 static int use(holder *h) { holder *hp = h; return grow2(hp, data(hp->v)); }
 int main(void) {
     holder h = {0};
-    defer(h) { vector_item_drop(&h.v); }
     item f = { 7, 7 };
     push_back(h.v, f);
     printf("%d\n", use(&h));

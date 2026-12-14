@@ -35,8 +35,6 @@ int main(void) {
     r = grow(*ppw, &g);
     printf("%d %d\n", r, data(**ppw)->a);
     holder h = {0}, j = {0};
-    defer(h) { vector_item_drop(&h.v); }
-    defer(j) { vector_item_drop(&j.v); }
     push_back(h.v, f);
     push_back(j.v, f);
     holder *hp = &h;

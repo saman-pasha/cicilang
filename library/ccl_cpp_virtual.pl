@@ -585,6 +585,12 @@ cpp_vb_dtor_name(V, Name0, Name) :- ( cpp_vb_nv(V) -> ( sub_atom(Name0, 0, _, _,
 %% under a D called D::f. A diamond path's base variant (`.nv') stores those of the VTT it is handed (0.172).
 %% a member's destruction: a class through its destructor, an array of objects element by element in reverse
 cpp_member_dtor(MT, Place, L, [expr(L, call(id(DName), [addr(Place)]))]) :- cpp_class_of_type(MT, MC), cpp_dtor(MC, DName), !.
-cpp_member_dtor(MT, Place, L, Ss) :- ccl_resolve_type(MT, arr(B, ET)), cpp_elem_class(ET, EC), cpp_dtor(EC, _), !,
+cpp_member_dtor(MT, Place, L, [expr(L, call(id(D), [addr(Place)]))]) :- ccl_drop_known(MT, D), !.   % an instance's object, or a struct's that holds one, by its drop (1.6.137)
+cpp_member_dtor(MT, Place, L, Ss) :- ccl_resolve_type(MT, arr(B, ET)), ( cpp_elem_class(ET, EC), cpp_dtor(EC, _) -> true ; cpp_elem_drop(ET) ), !,
     cpp_array_bound_n(arr(B, ET), N), N1 is N - 1, findall(S, ( between(0, N1, I0), I is N1 - I0, cpp_member_dtor(ET, index(Place, int(I)), L, Es), member(S, Es) ), Ss).
 cpp_member_dtor(_, _, _, []).
+%% A CLASS'S DATA MEMBER THAT HOLDS AN INSTANCE'S OBJECT IS DROPPED BY THE CLASS'S DESTRUCTOR (1.6.137; the owner's
+%% decision of 2026-12-14): an object of an instance's type with a drop, a struct of C that holds one (its drop made by
+%% the read, library(ccl_syntax)'s ccl_drop_known/2), or an array of either, as a member of a class type is destroyed
+cpp_elem_drop(T) :- ccl_drop_known(T, _), !.
+cpp_elem_drop(T) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), cpp_elem_drop(ET).

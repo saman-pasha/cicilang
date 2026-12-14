@@ -1,1 +1,1 @@
-use after move of 'h.items.data'
+an object that its scope drops, dropped by hand: 'h.items'

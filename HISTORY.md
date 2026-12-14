@@ -453,6 +453,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.134 | the Not done list, IX: a call's class value for a reference by the function that the call chose, and a value of another class; a structured binding's const head; a record with a reference or an array member bound by the desugaring; a plain struct's reference member's own const; an implicit default constructor's default temporary at its object; a member of rvalue reference type deletes the copy; a bit-field of an anonymous union, in a lambda too; the chain over 1.6.133 | committed at its chain's fourth gate: toolchain (17), reader (180), compile (689) and flow (61, 0 findings) GREEN over a snapshot; 90 refusals of 1.6.133 and of this step each clang++'s line; 16 run fixtures the same; 53 broken copies, all caught; the chain over 1.6.133 GREEN in its first nine gates (driver 607, cross 366, library 24), stopped in its C++ gate for this step's chain; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 | 1.6.135 | the chain over 1.6.133 and 1.6.134 and its seven faults: a reference to a function by a qualified name, a reference to void, std::forward's xvalue members, an undeduced auto, the bitset's compound assignment | the chain over 1.6.134: toolchain, flow, reader, compile, driver (607), objects, proof, cross (366) and library GREEN, the C++ gate RED with 5 faults and the ccllib gate with one program, each older; this step: toolchain, flow (61, 0 findings), reader (180), compile (689), driver (607), C++ (2308, 0 failed) and ccllib (655, 0 failed) GREEN; 9 broken copies, all caught; 92 refusals each clang++'s line; 21 run fixtures the same |
 | 1.6.136 | the owner's decisions of 2026-12-14: eleven questions of the C++ names, ccllib and the safe part, answered and recorded | no code changed; no gate ran |
+| 1.6.137 | the decided steps' autodrop group: a struct's drop of its members, a block's array's, the old value at an assignment through a pointer, a member, an element or a global, the globals after main, a C++ class's members, a hand drop of a part refused | flow GREEN 0 findings, compile GREEN 693; 34 broken copies caught; the chain over snap.137 owed |
 
 ## M5 — the C++ mode
 
@@ -35028,3 +35029,84 @@ own array of one element whose store frees its old value (1.6.126).
 WHERE THEY STAND: `RULES.md`'s Not done, its head (a bullet each, and the record each closes beside it in its topic
 until its step is done); `CCLLIB.md`'s decisions; this file's owner's rules (`CLAUDE.md`). The module 1.6.136; the
 reader 274 and the lowering 297, unchanged.
+
+## 1.6.137 — the decided steps' autodrop group: a struct's drop of its members, the old value at an assignment through a place, the globals after main
+
+**1.6.137: three of the owner's decisions of 2026-12-14 are done -- a struct of the program that holds instances drops
+each member that has a drop, an assignment of the program's code through a pointer, a member or an element drops the old
+value first, and a global of an instance's type is dropped after `main` --, in C and in C++, with a block's array of
+such objects, a C++ class's member, and a hand drop of a part of such an object refused.**
+
+1. A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (`CCLLIB.md`'s decision 6). The read
+   makes the struct's drop at its first need -- a local, a parameter by value, a member of another struct, a global --
+   and hoists it to file scope (`ccl_sdrop/4` from a second clause of `ccl_autodrop_type/2`): `struct.<tag>.drop`, or
+   `typedef.<name>.drop` for a struct of no tag, names that no program writes; it drops the members the last first and
+   an array member's elements from the last (`ccl_sdrop_stmts/4`, `ccl_drop_elems/5`), and its record is `sdrop(Key, D)`
+   beside the unit's instances. Every rule of autodrop then holds for the struct: dropped where its scope ends, born
+   zero, moved whole, a parameter by value the callee's. The safe part finds the drop by its name (`ck_type_drop/2`).
+2. A BLOCK'S ARRAY OF OBJECTS THAT HAVE A DROP, refused by name since 0.262, is dropped element by element, the last
+   first (`ccl_autodrop_vars/4`, the defer's mark `'$autodrops'(V)`); one of static storage stays refused
+   (`ck_no_dropped_array/2`). `born_held.c`'s array of holders needed it, since a holder has a drop now.
+3. AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE'S OBJECT THROUGH A POINTER, A MEMBER, AN ELEMENT OR A GLOBAL'S
+   NAME DROPS THE OLD VALUE FIRST: the lowering makes the value, drops over the place's address and stores, the place
+   evaluated once (`ir_place_drop/2`); a type macro's C text keeps C's store (`ccl_ctext_fn/2`). The C++ desugaring's
+   own stores that initialize a member -- a constructor's initializer, a default member initializer -- are marked
+   `'$init'(Place)` (`cpp_init_place/3`) and stay stores; without the mark the first probe of a constructor's
+   initializer was `owner used before it was given anything: 'this->items.data'`. The check drops the old value where it
+   follows the place's owners (`ck_place_over/2`), and where it follows none -- `*p = t`, an array's element, a global --
+   it takes a value moved whole, a call's value or a compound literal as handed to the place's owner. `*p = t` over a
+   vector was `no owner behind: '*p'` before this step, in the tree before it too.
+4. A GLOBAL OF AN INSTANCE'S TYPE IS DROPPED AFTER `main` (`CCLLIB.md`'s decision 4): the lowering notes each such
+   object that the unit defines, by its symbol, and one internal function `__ccl_gdrops`, a destructor at 65535, drops
+   them the last defined first, an array's elements by a loop from the last (`ir_gdrops_note/2`, `ir_gdrops_emit/0`); a
+   type macro's own objects, linkonce, are not. A literal at file scope is taken: in C a constructor of its own,
+   `__ccl_ginit_<name>`, assigns the literal's value before `main` (`ccl_global_inits/2`), where the unit was `not lowered
+   yet: global_init(list_lit(...))`; in C++ the literal is the global's initializer. The first probe of it lost the
+   global's declaration: an item that the read made a `'$splice'` noted none of its declarations, and the hoist wrapped a
+   splice in a splice -- both mended (`ccl_hoist_close/3`).
+5. A C++ CLASS'S DATA MEMBER THAT HOLDS AN INSTANCE'S OBJECT is destroyed by the class's destructor after its body, the
+   last member first, an array member's elements too (`cpp_member_dtor/4`, `cpp_elem_drop/1`), and makes the implicit
+   destructor needed; the read makes a member's struct's drop where it reads the member (`ccl_member_drops/1`), and the
+   desugaring asks for it alone (`ccl_drop_known/2`). A copy of such a class is refused by name,
+   `copy_of_a_class_with_destructor`.
+6. A HAND DROP OF A PART OF AN OBJECT WHOSE DROP DROPS IT is refused, `dropped_by_hand` (`ck_hand_root/3`,
+   `ck_whole_dropped/2`): a member at any depth, an element of a block's array, either through a local pointer that
+   borrows the object, a member of a C++ class's local, a global and its member. Through a borrowing pointer such a drop
+   was taken before this step and freed twice: `vector<int> v; vector<int> *q = &v; vector_int_drop(q);` A destructor's
+   body that drops its own member meets the destructor's drop of it, `use after move`.
+
+THE FIXTURES. `test/c/run/structdrops.c` over `autodrop.pl`, whose drop prints its tag: each drop and its order --
+members the last first, an array's elements from the last, the old value at each assignment through a member, a
+pointer, an element and a global's name, the globals after `main` the last defined first, a literal at file scope --, as
+C and as C++, and valgrind finds no error and no leak; `test/cpp/run/classdrops.cpp`, the same of classes, a
+constructor's initializer, a destructor of the program's, an object made by `new`. Refused: `test/c/safe/member_by_hand.c`,
+`elem_by_hand.c`, `ptr_by_hand.c`, `global_by_hand.c`, `gmember_by_hand.c`, and in C++ `test/cpp/dropclass_local.cpp` and
+`dropclass_dtor.cpp`. Changed: thirteen fixtures dropped a struct's member by hand and drop nothing by hand now
+(`hdrinst.c`, `hdrvec.c`, `born_held.c`, `borrow_through_ok.c`, `shadowed.c`, the ccllib refusals
+`borrow_into_call_vector.c`, `borrow_into_call_copy.c`, `borrow_into_call_holder.c`, `memset_live.c`, and
+`ccllibclass.cpp`, `ccllibmembers.cpp`); `drop_in_loop.c`'s hand drop is refused where it stands; and three refusals
+are taken now and gone -- `test/c/safe/drop_overwritten.c` and `drop_member.c`, and `test/ccllib/safe/held_leak.c`,
+whose forms run in `structdrops.c`.
+
+FOUND AND RECORDED (Not done): a braced list whose item is a call's value of an instance's type, `pair2 p = { make(1),
+2 };`, is refused `no owner behind`, where an assignment of each member is taken; a struct of no tag and no typedef has
+no drop, nor has a union's member; a static local of an instance's type is not dropped.
+
+THE BROKEN COPIES: thirty-four texts, each breaking one rule of the step -- the struct's drop, its members' order, an
+array member, a struct of no tag, a block's array, each road of the hand drop's root, the drop of the old value and its
+global, the desugaring's mark of an initialization, a class's member and its implicit destructor, an array member of a
+class, a member's struct's drop made at its read, the globals' drop, its order, an array's element size, the literal at
+file scope, the store through an unfollowed place, the check's old value and its mark, a static array, the hoist's
+splice and its notes, the drop's name in the check, the array's mark -- each caught by a fixture of the step: 33 by the
+tool, and the C++ class local's road by the refusal built in its own folder, where the tool's copy elsewhere does not
+find `autodrop.pl`. The first run left three uncaught, and `classdrops.cpp` took a class whose one such member is an
+array and one whose member is a struct of C, used nowhere else.
+
+THE VERSIONS. The module 1.6.137. The reader 275: the struct's drop that the read makes, the array's mark, the global's
+constructor. The lowering 298. cocolog 3.82.1 (b323c42).
+
+THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (603 s, over the tree while
+its last edits went in); the compile gate GREEN, 693 ok and 0 failed (59 s). The changed fixtures of the ccllib gate and
+the C++ gate, each run alone, as C and as C++, are the same as their `.expect` or refused by their words. THE CHAIN over
+a snapshot of this tree (`snap.137`) runs as this step is committed; its numbers are owed to the next commit, and
+nothing else is claimed GREEN.

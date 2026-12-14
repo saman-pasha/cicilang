@@ -70,6 +70,5 @@ int main(void) {
     { vector<int> v = [4]; push_back(v, 5); printf("%zu ", len(v)); }
     push_back(g, 5);
     printf("%zu %d %zu\n", len(v), global(), len(g));
-    vector_int_drop(&g);
     return 0;
 }

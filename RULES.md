@@ -4458,11 +4458,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   C++'s default constructor makes an empty vector, so `vector<int> v;` is one; since 0.285 an object of an instance's
   type that has no drop is given zero too (the rule of an instance's birth, in the macro files' topic). A parameter by
   value of such a type is the callee's, a defer of its drop at the body's head (`ccl_autodrop_fn/4`); a `for`'s
-  declaration of one is a block's around the loop, dropped where the loop ends. A static, an extern, a thread-local and
-  a global object are not dropped. In C++ too (0.267): the defer runs where an exception unwinds past the scope as well,
-  so the drop runs where a destructor would (the safe part's topic of autodrop). Reader `k113`, `k114`, `k116`;
-  `test/c/run/autodrop.c`, which clang's build of its hand expansion matches line for line, and which the C++ gate
-  builds as C++. (0.262, 0.267)
+  declaration of one is a block's around the loop, dropped where the loop ends. A static, an extern and a thread-local
+  object are not dropped; a global is dropped after `main` (1.6.137, below). In C++ too (0.267): the defer runs where an
+  exception unwinds past the scope as well, so the drop runs where a destructor would (the safe part's topic of
+  autodrop). Reader `k113`, `k114`, `k116`; `test/c/run/autodrop.c`, which clang's build of its hand expansion matches
+  line for line, and which the C++ gate builds as C++. (0.262, 0.267)
 - **AN OBJECT NAMED WHOLE BY VALUE MOVES** (0.262): after a function's body is read, a walk wraps each autodropped
   object named whole where its value is taken -- an initializer, the right side of `=`, a call's argument, a return's
   value, a braced list's item, a conditional's branch or a comma's right side there -- in `move(...)`
@@ -4470,6 +4470,55 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `sizeof`, `typeof` and `alignof` are not entered, a member read off the object is no move, and a later declaration of
   the name hides the object from the walk. An assignment over such an object drops its old value first, and its value is
   not taken again (0.287; the safe part's topic of autodrop). Reader `k115`, `k117`. (0.262, 0.287)
+- **A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP** (1.6.137; the owner's decision of
+  2026-12-14, `CCLLIB.md`'s decision 6), as a C++ destructor destroys its members: a struct of C -- and C++'s data-only
+  struct, which is C's (`ccl_make_class/5`) -- with a member whose type has a drop, an instance's, another such struct's
+  or an array of either, has a drop of its own, made at the unit's first need of it (`ccl_sdrop/4`, from
+  `ccl_autodrop_type/2`): `struct.<tag>.drop`, or `typedef.<name>.drop` for a struct of no tag that a typedef names,
+  names that no program writes. Its body drops the members in the reverse of their order, an array member's elements
+  from the last (`ccl_sdrop_stmts/4`, `ccl_drop_elems/5`); it stands at file scope before the item read now
+  (`ccl_hoist/1`), static, noexcept in C++, its parameter's pointee marked `dying`, and the unit's record of it is
+  `sdrop(Key, D)` beside its instances, `none` for a struct that needs none, so that a read that gives the instances
+  back gives it back with them. Its objects are then the autodrop's: dropped where their scope ends, born zero, moved
+  whole, a parameter by value the callee's. A struct of no tag and no typedef has none. The safe part finds the drop by
+  its name (`ck_type_drop/2`). `test/c/run/structdrops.c` over `autodrop.pl`, whose drop prints its object's tag, as C
+  and, by the C++ gate, as C++; `test/ccllib/alone/born_held.c` and the fixtures that dropped a member by hand drop
+  nothing by hand. (1.6.137)
+- **A BLOCK'S ARRAY OF OBJECTS THAT HAVE A DROP IS DROPPED ELEMENT BY ELEMENT** (1.6.137): its defer, marked
+  `'$autodrops'(V)`, drops each element the last first, an array of arrays by nested loops (`ccl_autodrop_vars/4`), born
+  zero as its elements are; no move takes the array whole. It was refused by name, `array_of_objects_with_a_drop`, which
+  stays for an array of static storage (`ck_no_dropped_array/2`). (1.6.137)
+- **AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE'S OBJECT THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE
+  OLD VALUE FIRST** (1.6.137; the owner's decision of 2026-12-14): `*p = t`, `s.v = t`, `a[i] = t` and an assignment
+  over a global by its name, where the place's type has a drop, make the right side's value, run the drop over the
+  place's address and store (`ir_place_drop/2`), the place evaluated once, as C++'s assignment of a class with a
+  destructor replaces the old value. A function of a type macro's C text keeps C's store (`ccl_ctext_fn/2`: an
+  instance's linkonce function in C, a function that the read noted in C++): its own functions write their object's
+  bytes so. An initialization that the C++ desugaring writes as a store, a member's from a constructor's initializer or
+  its default member initializer, is marked `'$init'(Place)` (`cpp_init_place/3`) and stays a store. The safe part takes
+  the old value as dropped where it follows the place's owners (`ck_place_over/2`), and where it follows none -- a
+  pointer's pointee, an array's element, a global -- it takes a value moved whole, a call's value or a compound literal
+  as handed to the place's owner, as an argument by value is handed to its callee; a copy of a place's value keeps the
+  older rules. `test/c/run/structdrops.c`, `test/cpp/run/classdrops.cpp`. (1.6.137)
+- **A GLOBAL OF AN INSTANCE'S TYPE IS MADE BEFORE `main` AND DROPPED AFTER IT** (1.6.137; the owner's decision of
+  2026-12-14, `CCLLIB.md`'s decision 4), as C++'s globals are: a file-scope object that the unit defines, not extern, of
+  a type with a drop or an array of such, is zero, the empty object, at the program's start, and is dropped after `main`
+  returns or `exit` is called, the last defined first, an array's elements from the last, by the unit's one internal
+  function `__ccl_gdrops`, a destructor of the unit at 65535 (`ir_gdrops_note/2`, `ir_gdrops_emit/0`); a type macro's
+  own objects, linkonce, are not. The drop of a struct that holds instances is made where the global is declared
+  (`ccl_global_inits/2`). A LITERAL AT FILE SCOPE IS TAKEN: in C, `vector<int> g = [1, 2];` is the object zero and a
+  function of GCC's constructor attribute, `__ccl_ginit_g`, that assigns it the literal's value before `main`; in C++
+  the literal is the global's initializer, which the desugaring runs before `main`. `test/c/run/structdrops.c`,
+  `test/cpp/run/classdrops.cpp`. (1.6.137)
+- **A CLASS'S DATA MEMBER THAT HOLDS AN INSTANCE'S OBJECT IS DESTROYED BY THE CLASS'S DESTRUCTOR** (1.6.137; the owner's
+  decision of 2026-12-14): an object of an instance's type with a drop, a struct of C that holds one, or an array of
+  either, is destroyed as a member of a class type is, after the destructor's body, the last member first
+  (`cpp_member_dtor/4`, `cpp_elem_drop/1`), and such a member makes the class's implicit destructor needed
+  (`cpp_implicit_dtor_needed/1`). The read makes the drop of a member's struct where it reads the member
+  (`ccl_member_drops/1`), and the desugaring asks for it alone (`ccl_drop_known/2`). A copy of such a class, whose
+  implicit copy would copy the instance's owner, is refused by name, `copy_of_a_class_with_destructor`.
+  `test/cpp/run/classdrops.cpp` over `autodrop.pl`; `ccllibclass.cpp` and `ccllibmembers.cpp` drop nothing by hand.
+  (1.6.137)
 - **A LIST OR MAP LITERAL** (0.263; `CCLLIB.md`'s phase 0.6, the owner's decision: "a literal gives its types before a
   `;`", and "Use : in map literal type section"): in C, `[int; 5, 3, 9]`, `[int:double; 5: 1.25, 3: 2.5]`, and with no
   types `[1, 2.5]` and `[5: 1.25]`, a trailing comma taken; `[` begins a primary, read as `list_lit(L, Types, Items)`
@@ -4766,11 +4815,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a `for`'s declaration (a `free` aborted), and in C++ a data-only struct named with no typedef and a class with a
   member function and no constructor of its own; a class whose constructor names no initializer of the member, and one
   whose implicit constructor makes it (a class with virtual functions), were refused, `a borrowed struct's own field not
-  whole at the return`. A designated initializer and a static object were whole before, as C has them. An array of an
-  instance's objects that have a drop stays refused by name (`array_of_objects_with_a_drop`, 0.262).
-  `test/ccllib/alone/born_held.c` (seven forms, each over storage written with garbage first), as C and as C++;
-  `test/cpp/run/ccllibclass.cpp` (seven classes); `test/ccllib/safe/held_leak.c`, a struct born zero, filled and never
-  dropped: `owner leaked: 'h.items.data'`. Reader 192. (0.297)
+  whole at the return`. A designated initializer and a static object were whole before, as C has them. A block's array
+  of an instance's objects that have a drop is dropped element by element since 1.6.137; one of static storage stays
+  refused by name (`array_of_objects_with_a_drop`, 0.262). `test/ccllib/alone/born_held.c` (seven forms, each over
+  storage written with garbage first), as C and as C++; `test/cpp/run/ccllibclass.cpp` (seven classes);
+  `test/ccllib/safe/held_leak.c`, a struct born zero, filled and never dropped, was `owner leaked: 'h.items.data'` until
+  1.6.137, whose struct's drop drops it (`test/c/run/structdrops.c`). Reader 192. (0.297)
 - **AN ARRAY OF A KNOWN COUNT IS ASKED BY ITS OWN WORD FIRST** (0.295; `ccl_of_array/4`, in `ccl_of_value/3`): where an
   instance is made of a value whose type is an array of a known count, the reader asks first the function named with the
   array's own word -- `span_int_of_arr_6_int` over `int a[6]` --, and the array goes as its pointer, so the type macro
@@ -15788,14 +15838,15 @@ in the first topic (The ccllib gate).
   defers; a marked defer that the lowering cannot note -- another shape of its body, an object that no frame holds -- is
   refused by name, `not lowered yet: autodrop_of(v)`, where a store alone would lose what the check took as dropped. A
   PROGRAM THAT WAS TAKEN RUNS AS IT DID: the check took such an assignment only where the object held nothing, and there
-  the drop frees nothing. WHAT STAYS C'S STORE: an assignment through a pointer, to a member of a plain struct and to an
-  element -- a type's own functions write their object's bytes so (a swap by three stores, the store of a slot that
-  holds no object yet), and a drop there would free what another object holds; a member that may hold memory is
-  `owner_overwritten` (`drop_overwritten.c`). `test/c/run/dropassign.c` over `autodrop.pl`, whose drop prints the name
-  that it frees -- a call's value, a value that reads the old one, another object, the object itself, an object born
-  empty, a loop, a parameter by value, an object that hides another, a branch -- prints what clang's build of its hand
-  expansion prints, as C and, by the C++ gate, as C++, and frees every block; `test/ccllib/vector.c` and its twin assign
-  a literal, a copy, another vector and the vector itself. Lowering 159. (0.287)
+  the drop frees nothing. WHAT STAYS C'S STORE: an assignment of a type macro's C text -- a type's own functions write
+  their object's bytes so (a swap by three stores, the store of a slot that holds no object yet); the program's own
+  assignment through a pointer, to a member and to an element drops the old value first since 1.6.137 (above), and
+  `drop_overwritten.c`, a member that held memory, `owner_overwritten` until then, runs in `test/c/run/structdrops.c`.
+  `test/c/run/dropassign.c` over `autodrop.pl`, whose drop prints the name that it frees -- a call's value, a value that
+  reads the old one, another object, the object itself, an object born empty, a loop, a parameter by value, an object
+  that hides another, a branch -- prints what clang's build of its hand expansion prints, as C and, by the C++ gate, as
+  C++, and frees every block; `test/ccllib/vector.c` and its twin assign a literal, a copy, another vector and the
+  vector itself. Lowering 159. (0.287)
 - **THE VALUE OF AN ASSIGNMENT OVER AN OBJECT THAT ITS SCOPE DROPS IS NOT TAKEN** (0.287; a hole of the safe part until
   then): `b = a = make(3)`, `eat(a = make(3))` over a parameter by value and `return a = make(3)` copy a whole -- the
   reader moves an object named whole by value, and an assignment is no name --, so two objects held one buffer and each
@@ -15810,24 +15861,31 @@ in the first topic (The ccllib gate).
   `test/c/safe/drop_leaks.c`); `if (v->data) free(v->data);` passes, as the null test makes it. In C++ the rule holds
   for a dying parameter that is no destructor's `this` (0.267): an instance's drop; a destructor keeps C++'s own rules.
   (0.262, 0.267)
-- REFUSED, each a fixture of `test/c/safe/` over `test/c/run/tvector.pl` (0.262):
-  `dropped_by_hand`, an object that its scope drops, dropped by hand -- it would be dropped twice
-  (`ck_hand_drop/5`; `drop_by_hand.c`); `dropped_copied`, one copied whole where the reader did not move it, a
-  statement expression's value (`ck_dropped_copy/3`, in `ck_move_out/4` and `ck_fill/6`; `drop_copied.c`);
-  `dropped_field`, an owner inside one taken out -- freed, moved, handed to an own parameter, returned
-  (`ck_dropped_field/3`; `drop_field.c`); `dropped_temporary`, a call's value whose type has a drop thrown away by an
-  expression statement or a cast to void, or a member read off it, since nothing drops a temporary yet
-  (`ck_dropped_value/1`; `drop_temporary.c`); and an array of objects that have a drop, `not lowered yet:
-  array_of_objects_with_a_drop` (`ck_no_dropped_array/1`). (0.262)
+- REFUSED, each a fixture of `test/c/safe/` over `test/c/run/tvector.pl` (0.262): `dropped_by_hand`, an object that its
+  scope drops, dropped by hand -- it would be dropped twice (`ck_hand_drop/5`; `drop_by_hand.c`), and since 1.6.137 a
+  part of an object whose drop drops it -- a member at any depth of a struct that its scope drops, an element of a
+  block's array, either through a local pointer that borrows the object, a member of a local of a C++ class with a
+  destructor, a global that the unit's end drops and its member (`ck_hand_root/3`, `ck_whole_dropped/2`;
+  `member_by_hand.c`, `elem_by_hand.c`, `ptr_by_hand.c`, `global_by_hand.c`, `gmember_by_hand.c` over `autodrop.pl`, and
+  in C++ `test/cpp/dropclass_local.cpp`), where the hand drop through a borrowing pointer was taken before and freed
+  twice; a destructor's body that drops its own member is `use after move` at the destructor's own drop of it
+  (`test/cpp/dropclass_dtor.cpp`); `dropped_copied`, one copied whole where the reader did not move it, a statement
+  expression's value (`ck_dropped_copy/3`, in `ck_move_out/4` and `ck_fill/6`; `drop_copied.c`); `dropped_field`, an
+  owner inside one taken out -- freed, moved, handed to an own parameter, returned (`ck_dropped_field/3`;
+  `drop_field.c`); `dropped_temporary`, a call's value whose type has a drop thrown away by an expression statement or a
+  cast to void, or a member read off it, since nothing drops a temporary yet (`ck_dropped_value/1`; `drop_temporary.c`);
+  and an array of static storage of objects that have a drop, `not lowered yet: array_of_objects_with_a_drop`
+  (`ck_no_dropped_array/2`). (0.262, 1.6.137)
 - AN OBJECT OF A TYPE THAT HAS A DROP HANDED BY ITS ADDRESS (0.262; `ck_dropped_arg/6`): a moved one is refused,
   `use_after_move` -- the move left it empty, and the safe part takes it as gone until it is given a value again
   (`drop_moved.c`); a parameter whose pointee is not const may fill an own field that it found null, so a null one is
   live after the call -- its scope's drop frees it, and since 0.287 an assignment over it drops it first; a member of a
-  plain struct so filled, which no scope drops, is `owner_overwritten` where it is assigned (`drop_overwritten.c`) and
-  leaks where it is not dropped by hand, `owner_leaked` (`drop_member.c`). A drop by hand of a moved object is
-  `use_after_move` (`ck_hand_drop/5`). In C++ a destructor's `this` is no drop by hand (`ck_dtor_this/2`, 0.267): the
-  desugaring calls the destructor where an object's life ends, a moved object's too, which the move left empty --
-  `v.push(Name("gamma"))` destroys the moved temporary (`test/cpp/run/bag.cpp`, `member.cpp`). (0.262, 0.267, 0.287)
+  plain struct so filled was `owner_overwritten` where it was assigned (`drop_overwritten.c`) and leaked where it was
+  not dropped by hand, `owner_leaked` (`drop_member.c`), until 1.6.137, whose struct's drop drops it and whose
+  assignment drops its old value first. A drop by hand of a moved object is `use_after_move` (`ck_hand_drop/5`). In C++
+  a destructor's `this` is no drop by hand (`ck_dtor_this/2`, 0.267): the desugaring calls the destructor where an
+  object's life ends, a moved object's too, which the move left empty -- `v.push(Name("gamma"))` destroys the moved
+  temporary (`test/cpp/run/bag.cpp`, `member.cpp`). (0.262, 0.267, 0.287)
 - ... AND A PLAIN STRUCT WHOSE OWN FIELD WENT (1.6.128; the record of 0.262; a clause of `ck_dropped_arg/6`): `person d
   = c; show(&c);` was built, and `show` read `c.name`, which d holds; `free(c.name); show(&c);` handed the callee a
   freed block. The callee may read the field whatever its parameter's constness, so the struct's address is refused
@@ -15848,12 +15906,12 @@ in the first topic (The ccllib gate).
   0.262. `drop_switch.c`. (0.262)
 - **AUTODROP IN C++** (0.267; `CCLLIB.md`'s phase 0.10): the reader's autodrop and its moves, and the rules of this
   topic, hold in cicilang++ as in C -- an instance's object dropped at each exit of its scope, a drop by hand, a
-  temporary that has a drop and an array of such objects refused, a moved one handed by its address `use_after_move`;
-  a C++ destructor's call is no drop by hand (`ck_dtor_this/2`) -- and the drop also runs where an exception unwinds
-  past the scope, since a landing pad runs the defers of the
-  scopes that it leaves: where a destructor would run. The C++ gate builds `test/c/run/autodrop.c` with cicilang++ and
-  compares it with `autodrop.expect`; probes over a vector declared empty, one returned and copied, one handed by
-  value, and one that an exception unwinds past, each free all that they allocate under valgrind. (0.267)
+  temporary that has a drop and a static array of such objects refused, a moved one handed by its address
+  `use_after_move`; a C++ destructor's call is no drop by hand (`ck_dtor_this/2`) -- and the drop also runs where an
+  exception unwinds past the scope, since a landing pad runs the defers of the scopes that it leaves: where a destructor
+  would run. The C++ gate builds `test/c/run/autodrop.c` with cicilang++ and compares it with `autodrop.expect`; probes
+  over a vector declared empty, one returned and copied, one handed by value, and one that an exception unwinds past,
+  each free all that they allocate under valgrind. (0.267)
 
 ### What the C++ forms mean to the check
 
@@ -21570,7 +21628,9 @@ in the first topic (The ccllib gate).
 ### The owner's decisions of 2026-12-14, each a step to come
 
 The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision below is a rule of the language or of ccllib
-that is not done yet; the record that it closes stands in its topic below until its step is done.
+that is not done yet; the record that it closes stands in its topic below until its step is done. 1.6.137 did three of
+them, each now a rule of the reader's topic of autodrop: a struct's drop of its members, the drop of the old value at
+an assignment through a pointer, a member or an element, and a global's drop after `main`.
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that a
   unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function of
@@ -21580,12 +21640,6 @@ that is not done yet; the record that it closes stands in its topic below until 
   owners): in the C text of an instance, a store of an element into the instance's own buffer is a move of it, a read of
   one by value a move out, and the type's drop drops each element that the buffer holds; the program's own code is
   checked as before. `vector<own char *>`, `vector<vector<int>>` and `map<int, string>` are taken.
-- A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (`CCLLIB.md`'s decision 6; the record
-  of a struct that holds ccllib instances), as a C++ destructor does: at its scope's end on every way out, a member of a
-  member and an array's elements too, and at an assignment over the struct.
-- AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE OLD VALUE
-  FIRST (the record of autodrop's limits): `*p = t;`, `s.v = t;` and `a[i] = t;` are C++'s assignment there; in a type
-  macro's C text the form stays C's store.
 - A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN (the records of a join of
   new memory and a borrow and of a conditional of static storage and new memory): `char *p = c ? "a" : malloc(4);` and
   `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` are refused at a free, as a borrow may be there, and at the
@@ -21596,8 +21650,6 @@ that is not done yet; the record that it closes stands in its topic below until 
 - A MACRO FILE'S C TEXT MAY MARK A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (new syntax for library
   text alone; the record of a module's function that takes a source in its own object): with the mark, `append(s,
   c_str(s) + 2)` over `<string.pl>` is taken; the program's own code has no such mark.
-- A GLOBAL OF AN INSTANCE TYPE IS MADE BEFORE `main` AND DROPPED AFTER IT, in the reverse order, as C++'s globals are
-  (`CCLLIB.md`'s decision 4; the record of autodrop's limits), and a literal at file scope is taken.
 - CCLLIB'S C KEEPS THE SHORT NAMES ALONE (`CCLLIB.md`'s decision 5): `push`, `pop` and `len` stay, and `push_back`,
   `pop_back` and `size` go from ccllib's C; the programs and the fixtures that call them move to the short names, and
   each program's twin over `std::` keeps C++'s.
@@ -22062,12 +22114,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   member does in C++ (a member with a destructor is C++'s remedy, and a defer would free the field on the normal path
   too); a plain pointer that holds an allocation (`loose`) is no owner and is not asked; a destructor declared
   `noexcept(false)` is taken as one that does not throw where a `delete` calls it.
-- A STRUCT THAT HOLDS CCLLIB INSTANCES IS NOT DROPPED (the Ambitious session's finding 9, 0.290; `CCLLIB.md`'s open
-  decision 6, the kin of decision 2): `typedef struct bag { vector<int> ids; int n; } bag;` with `bag b = {0};
-  push_back(b.ids, 1);` is `owner leaked: 'b.ids.data'` at the function's end, where C++ makes a destructor that drops
-  each member; the program drops each member by name under a `defer`. A drop of each member that has one -- of a local,
-  of a member of a member, of an array's elements, at an assignment over the struct -- is a rule of the language, the
-  owner's.
 - AN OWN ARRAY'S STORE AND ITS DRAIN RELEASE AN ELEMENT WITH `free()`, WHATEVER ITS TYPE (the Ambitious session's
   finding 38, its second part; probed at 0.307): a library object with a release of its own -- an OpenSSL `SSL_SESSION`,
   a `FILE` -- is freed with `free()` where a store replaces it and where a local array's scope ends. Over `static own
@@ -22118,17 +22164,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   where the type is written (0.274). The rule is the owner's: what a container's own text may do with its elements, and
   how its drop drops them.
 - AUTODROP'S LIMITS (0.262; `CCLLIB.md`'s phase 0.5): a temporary of a type that has a drop is not dropped -- `make(4);`
-  and `make(4).len` are refused, `dropped_temporary`, where C++ destroys one at the end of its full expression; a member
-  of such a type in a plain struct is not dropped with the struct (its buffer leaks unless it is dropped by hand,
-  `owner_leaked`); an array of such objects is refused; an assignment over such an object drops its old value first
-  where the object is named by its name (0.287), and THROUGH A POINTER, TO A MEMBER OF A PLAIN STRUCT AND TO AN ELEMENT
-  IT IS C'S STORE: a member that may hold memory is `owner_overwritten`, and through a pointer parameter the old value
-  is lost with no message (`*p = t` over a live vector builds, and valgrind counts 16 bytes lost; found at 0.287, in the
-  tree before it too) -- a program's own code wants C++'s assignment there and a type macro's text wants the store, and
-  nothing tells the two apart yet (a question for the owner); the value of an assignment over such an object is refused
-  (`b = a = make()`), where C++ copies; a global of such a type is not dropped (open decision 4). A parameter by value
-  is dropped by the callee, where C++ (Itanium ABI 3.1.2.3) destroys it in the caller at the end of the full expression:
-  a printed drop comes before the caller's next output, which ccllib in cicilang++ (phase 0.10) meets.
+  and `make(4).len` are refused, `dropped_temporary`, where C++ destroys one at the end of its full expression; an array
+  of such objects of static storage is refused, and a static local is not dropped; the value of an assignment over such
+  an object is refused (`b = a = make()`), where C++ copies. A struct of no tag and no typedef has no drop (`struct {
+  vector<int> v; } x;`, its member leaks, `owner_leaked`), nor has a union's member. A braced list whose item is a
+  call's value of an instance's type, `pair2 p = { make(1), 2 };`, is refused, `no owner behind`, where an assignment of
+  each member is taken (found at 1.6.137). A copy of a C++ class that holds an instance is refused,
+  `copy_of_a_class_with_destructor`, where C++ copies each member by its copy constructor and an instance has none
+  (1.6.137). A parameter by value is dropped by the callee, where C++ (Itanium ABI 3.1.2.3) destroys it in the caller at
+  the end of the full expression: a printed drop comes before the caller's next output, which ccllib in cicilang++
+  (phase 0.10) meets.
 - LITERALS' LIMITS (0.263; `CCLLIB.md`'s phase 0.6): a literal has its type only where a declaration, `=`, a call's
   parameter or a return gives it, and at `:=`; a conditional's branch, a comma's operand and a macro's argument that it
   reads first hold it untaken (a macro sees `list_lit/3`), and a literal at file scope is a call that no constant

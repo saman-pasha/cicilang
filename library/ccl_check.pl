@@ -151,7 +151,8 @@ ck_units([]).
 ck_units([unit(Is)|Us]) :- ck_items(Is), ck_units(Us).
 ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).
 ck_items([]).
-ck_items([function(L, _, Ret, Name, Params, _, Body)|Is]) :- !,
+ck_items([function(L, Sto, Ret, Name, Params, _, Body)|Is]) :- !,
+    ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ck_ctext', yes) ; nb_setval('$ck_ctext', no) ),   % a function of a type macro's C text (1.6.137, ck_place_over/2)
     ( ck_library_fn(Name) -> true ; \+ \+ ck_function(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
     ck_items(Is).
 ck_items([I|Is]) :- ck_item_container(I, Js), !, ck_items(Js), ck_items(Is).
@@ -777,18 +778,23 @@ ck_static_replaced(_, St, St).
 ck_type_rules(N, T, Form) :-
     ck_bounds_ok(T, N, Form),
     ccl_resolve_type(T, T1),
-    ck_no_dropped_array(T1),
+    ck_no_dropped_array(N, T1),
     (   T1 = ptr(_, PT) -> ck_array_struct_ok(PT, N, Form)
     ;   T1 = base(_, [struct(_, _)]) -> ( ck_has_own_array(T1) -> ck_fail(own_array_by_value, N, Form) ; true )
     ;   true ).
-%% AN ARRAY OF OBJECTS THAT HAVE A DROP (0.262) is not done: nothing drops its elements, so it is refused by name
-ck_no_dropped_array(arr(_, ET)) :- ck_dropped_elem(ET), !,
+%% AN ARRAY OF OBJECTS THAT HAVE A DROP (0.262): a block's automatic one is dropped element by element, the last first,
+%% where its scope ends (1.6.137; library(ccl_syntax)'s ccl_autodrop_vars/4), and a struct's array member by the struct's
+%% drop; one of static storage is not done, as nothing drops its elements, and is refused by name
+ck_no_dropped_array(N, arr(_, ET)) :- ck_is_static(N), ck_dropped_elem(ET), !,
     nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(array_of_objects_with_a_drop), where(Fn, line(L)))).
-ck_no_dropped_array(_).
+ck_no_dropped_array(_, _).
 ck_dropped_elem(T) :- ck_type_drop(T, _), !.
 ck_dropped_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), R = arr(_, ET), ck_dropped_elem(ET).
-%% the drop of a type, as the program's symbol table has it: <tag>_drop, its one parameter a dying pointer (0.262)
-ck_type_drop(T, D) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag), atom_concat(Tag, '_drop', D),
+%% the drop of a type, as the program's symbol table has it: <tag>_drop, its one parameter a dying pointer (0.262); a
+%% struct's that holds instances, `struct.<tag>.drop' or `typedef.<name>.drop' (1.6.137, ccl_sdrop/4)
+ck_type_drop(T, D) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag),
+    (   Tag \== anon -> ( atom_concat(Tag, '_drop', D) ; atomic_list_concat(['struct.', Tag, '.drop'], D) )
+    ;   ccl_sdrop_typedef(T, N), atomic_list_concat(['typedef.', N, '.drop'], D) ),
     catch(ccl_declared(D, FT), _, fail), FT = fn(_, [param(PT, _)], _), ck_this_marker(PT, dying), !.
 ck_bounds_ok(T, N, Form) :- ccl_resolve_type(T, T1), ck_bounds_ok_(T1, N, Form).
 ck_bounds_ok_(arr(NE, ET), N, Form) :- !, ( ck_own_type(ET), \+ ck_const(NE, _) -> ck_fail(own_unbounded, N, Form) ; true ), ck_bounds_ok(ET, N, Form).
@@ -2336,6 +2342,7 @@ ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_
 ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
 ck_stmt(expr(L, E), St0, St) :- !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, St).
 ck_stmt(defer(L, ['$autodrop'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an object's drop (0.262): its mark is the defer
+ck_stmt(defer(L, ['$autodrops'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an array's elements' drops (1.6.137)
 ck_stmt('$autodrop'(_, V), St0, St) :- !, ck_autodrop(V, St0, St).
 ck_stmt(defer(L, Tag, Body), St0, St) :- !, ck_line(L), ( ck_jumpless_defer(Tag) -> B = '$jumpless'(Body) ; B = Body ), ck_defer(St0, B, St).   % a cleanup's and a C++ destructor's marked (1.6.25)
 ck_stmt('$jumpless'(B), St0, St) :- !, ck_stmt(B, St0, St).
@@ -2889,6 +2896,16 @@ ck_fill(Key, T, R, Form, Over, St0, St) :-
     ;   ck_path(R, P), ck_under_states(St0, P, Src), Src \== [] -> ck_dropped_copy(St0, [P], Form), ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_move_fields(St1d, Src, P, Key, Form, St)
     ;   ck_slot_holder(R, SK) -> ck_fail(slot_not_moved, SK, Form)   % a record of static storage copied whole: its own fields would be two owners' (1.6.128, ck_slot_holder/2)
     ;   ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_own_under(St1d, Key, Ks), ck_set_live(St1d, Ks, Form, St) ).
+%% A PLACE OF AN INSTANCE'S TYPE THAT THE PROGRAM'S CODE ASSIGNS (1.6.137; library(ccl_ir)'s ir_place_drop/2): through a
+%% pointer, a member or an element, its type with a drop, outside a type macro's C text and outside an initialization
+%% that the desugaring writes as a store: the old value is dropped first, as it is over an object that its scope drops
+ck_place_over(L, T) :- ck_drop_place(L, T), \+ ( catch(b_getval('$ck_init_place', P), _, fail), P == L ), !.
+ck_drop_place(L, T) :- ( L = id(N) -> ck_global_name(N) ; true ), T \== unknown, nb_current('$ck_ctext', no), ck_type_drop(T, _), !.
+%% a global's name, no local's or parameter's (1.6.137): the unit's end drops it, library(ccl_ir)'s ir_gdrops_note/2
+ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ( ccl_locals(Ls), member(F, Ls), memberchk(N-_, F) ), catch(ccl_declared(N, T), _, fail), T \= fn(_, _, _), !.
+ck_handed_value(move(_)).
+ck_handed_value(call(_, _)).
+ck_handed_value(compound_lit(_, _)).
 ck_fill_drop(new, _, St, St) :- !.
 ck_fill_drop(over, Key, St0, St) :- ck_autodrop(Key, St0, St).
 ck_set_live(St, [], _, St).
@@ -3428,9 +3445,18 @@ ck_expr(assign(Op, id(N), R), St0, St) :- ck_is_ref(N), !, ck_expr(assign(Op, de
 ck_expr(assign('=', L, R), St0, St) :- ck_owner_path(St0, L, K), !,
     ck_const_owner_slot(L),
     ck_into_own(K, R, assign('=', L, R), St0, St1, _), ck_base_use(L, St1, St).
+ck_expr(assign(Op, '$init'(L), R), St0, St) :- !, b_setval('$ck_init_place', L), ck_expr(assign(Op, L, R), St0, St), b_setval('$ck_init_place', none).   % an initialization that the desugaring writes as a store (1.6.137)
+%% AN INSTANCE'S OBJECT STORED THROUGH A PLACE WHOSE OWNERS THE CHECK DOES NOT FOLLOW (1.6.137): `*p = t', `a[i] = t'
+%% over a pointer or an array of objects -- the place's old value is dropped (library(ccl_ir)'s ir_place_drop/2) and the
+%% value's owners go to the place's owner, as an argument by value goes to its callee: an object moved whole (the
+%% reader's walk moves an object that its scope drops, `move(t)'), a call's value, a compound literal. Any other value,
+%% a copy of a place's, keeps the rules below
+ck_expr(assign('=', L, R), St0, St) :- ( L = id(N0) -> ck_global_name(N0) ; L \= '$init'(_) ), \+ ( ck_path(L, K0), ck_own_under(St0, K0, [_|_]) ),
+    catch(ccl_type_of(L, T0), _, fail), ck_drop_place(L, T0), ck_handed_value(R), !,
+    ck_expr(R, St0, St1), ck_lval_use(L, St1, St).
 ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_by_value(L), ck_own_under(St0, K, [_|_]), !,
     ( ccl_type_of(L, T) -> true ; T = unknown ),
-    ( L = id(V), ck_autodropped(St0, V) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287)
+    ( L = id(V), ck_autodropped(St0, V) -> Over = over ; ck_place_over(L, T) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287); a place of the program's code (1.6.137)
     ck_fill(K, T, R, assign('=', L, R), Over, St0, St1), ck_base_use(L, St1, St).
 ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_tied_to(K, Root), !,
     ck_into_tied(K, Root, R, assign('=', L, R), St0, St1), ck_base_use(L, St1, St).
@@ -4044,11 +4070,32 @@ ck_dropped_arg(_, _, _, _, St, St).
 %% C++ destructor's `this' is no drop by hand (ck_dtor_this/2): the desugaring calls the destructor where the object's
 %% life ends, a moved object's too, which the move left empty -- `v.push(Name("gamma"))' destroys the moved temporary,
 %% and bag.cpp and member.cpp were refused `use after move' in 0.267's first form
-ck_hand_drop(A, Callee, I, Form, St) :- ck_dying_param(Callee, I), \+ ck_dtor_this(Callee, I), ck_arg_base(A, K), !,
-    (   ck_autodropped(St, K) -> ck_fail(dropped_by_hand, K, Form)
-    ;   ck_own_under(St, K, Fs), member(F, Fs), ck_state(St, F, S), memberchk(S, [moved, partial]) -> ck_fail(use_after_move, F, Form)
+ck_hand_drop(A, Callee, I, Form, St) :- ck_dying_param(Callee, I), \+ ck_dtor_this(Callee, I), ( ck_arg_base(A, K0) -> K = K0 ; K = none ),
+    ( K \== none -> true ; ck_hand_root(A, St, _) ), !,
+    (   K \== none, ck_autodropped(St, K) -> ck_fail(dropped_by_hand, K, Form)
+    ;   ck_hand_root(A, St, R), ck_whole_dropped(St, R) -> ( K \== none -> W = K ; W = R ), ck_fail(dropped_by_hand, W, Form)   % a part of an object whose drop drops it (1.6.137)
+    ;   K \== none, ck_own_under(St, K, Fs), member(F, Fs), ck_state(St, F, S), memberchk(S, [moved, partial]) -> ck_fail(use_after_move, F, Form)
     ;   true ).
 ck_hand_drop(_, _, _, _, _).
+%% A PART OF AN OBJECT WHOSE DROP DROPS IT (1.6.137): the argument's place -- its member at any depth, an array's
+%% element, what a local pointer that borrows it points to -- has the object R at its root, and R is dropped where its
+%% scope ends (its struct's drop drops each member that has a drop, library(ccl_syntax)'s ccl_sdrop/4; an array's
+%% elements each), a local of a C++ class with a destructor, which destroys such a member (cpp_member_dtor/4), or a global
+%% that the unit's end drops (library(ccl_ir)'s ir_gdrops_note/2). A pointer member's pointee is no part of its object.
+%% In a destructor's body, a drop of a member of `this' meets the destructor's own drop of it after the body, a use
+%% after the move
+ck_hand_root(addr(E), St, R) :- !, ck_place_root(E, St, R).
+ck_hand_root(id(Q), St, R) :- ck_borrowed_root(Q, St, R).
+ck_place_root(id(N), _, N) :- atom(N), !.
+ck_place_root(member(E, _), St, R) :- !, ck_place_root(E, St, R).
+ck_place_root(index(E, _), St, R) :- catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, arr(_, _)), _, fail), !, ck_place_root(E, St, R).
+ck_place_root(index(id(Q), _), St, R) :- !, ck_borrowed_root(Q, St, R).
+ck_place_root(arrow(id(Q), _), St, R) :- !, ck_borrowed_root(Q, St, R).
+ck_place_root(deref(id(Q)), St, R) :- ck_borrowed_root(Q, St, R).
+ck_borrowed_root(Q, St, R) :- atom(Q), ck_state(St, Q, borrow(P)), atom(P), ck_key_root(P, R), \+ sub_atom(P, _, _, _, '->').
+ck_whole_dropped(St, R) :- ck_autodropped(St, R), !.
+ck_whole_dropped(_, R) :- ccl_lang(cpp), ck_local_type(R, T), \+ ck_is_param(R), catch(cpp_class_of_type(T, C), _, fail), cpp_dtor(C, _), !.
+ck_whole_dropped(_, R) :- nb_current('$ck_ctext', no), ck_global_name(R), catch(ccl_declared(R, GT), _, fail), ck_dropped_elem(GT), !.
 %% a C++ destructor's dying parameter, its `this' (cpp_this_type/4 with the mark dying), where an instance's drop names its own
 ck_dtor_this(Callee, I) :- ccl_lang(cpp), ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(_, this)), !.
 ck_param_const_pointee(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)),
