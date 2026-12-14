@@ -15733,22 +15733,22 @@ in the first topic (The ccllib gate).
 - `test/c/run/btree.c` (`own node *C[4]`) and `btree_del.c` (`own node *C[nc]`, with deletion) are the ownership test
   case, and `leaks` finds nothing in them. `slots.c` gates a local own array, `flex.c` a flexible member. The `own_*`,
   `flex_unbounded` and `array_unset` programs in `test/c/safe/` are refused. (M3)
-- **AN OWN POINTER OF STATIC STORAGE IS AN OWN ARRAY OF ONE ELEMENT** (1.6.126; the rule of the language that the record
-  of 0.290 and 0.307 asked for: a store over it frees its old value, as an own array's store does;
-  `ck_static_slot_keys/3`, `ck_member_slot_keys/3`, `'$ck_static_slots'`, `'$ck_local_slots'`, `ck_note_local_slot/1`,
-  `ck_static_slot/1`, `ck_body_static_slot/2`, `ck_own_elem/2`'s clause, `ck_slot_kind/3`; the lowering's
-  `ir_own_elem/1` clause, `ir_static_place/1`, `ir_elem_assign`): a global's own pointer, an own pointer member of a
-  global held by value at any depth, and a static local's are keys in state `array` of each function's first frame, as
-  the own arrays of static storage are (0.307), and the place itself is the element. So its value is a borrow of it,
-  which a store into it, its free, its move and a call that may store into it end; a store takes an owner, a null or new
-  memory, and the lowering frees what the slot held; `free(g)`, `move(g)` and an own parameter take the pointer out, and
-  the lowering nulls the slot; a borrow of it leaves a function only by its result's tie. The refusals name what the
-  program wrote: `slot_not_moved`, an own pointer of static storage given to an owner with no move; `slot_untied`, a
-  borrow of one returned with no tie on the result; `slot_left_freed`, one handed to a function that leaves it freed.
-  Until 1.6.126 the check followed none of it: `char *q = gbuf; use(q);` was `plain pointer not consumed: 'q'`,
-  `take(q)` over an own parameter left the global with the pointer that `take` freed, `g = make(1); g = make(2);` lost
-  the first block (valgrind), `move(g)` was `move of a non-owner`, and a static local's `free(last)` was `owner used
-  before it was given anything`. `test/c/run/staticowners.c`, as C++ too, clean under valgrind; refused,
+- **AN OWN POINTER OF STATIC STORAGE IS AN OWN ARRAY OF ONE ELEMENT** (1.6.126, which the owner confirmed on 2026-12-14;
+  the rule of the language that the record of 0.290 and 0.307 asked for: a store over it frees its old value, as an own
+  array's store does; `ck_static_slot_keys/3`, `ck_member_slot_keys/3`, `'$ck_static_slots'`, `'$ck_local_slots'`,
+  `ck_note_local_slot/1`, `ck_static_slot/1`, `ck_body_static_slot/2`, `ck_own_elem/2`'s clause, `ck_slot_kind/3`; the
+  lowering's `ir_own_elem/1` clause, `ir_static_place/1`, `ir_elem_assign`): a global's own pointer, an own pointer
+  member of a global held by value at any depth, and a static local's are keys in state `array` of each function's first
+  frame, as the own arrays of static storage are (0.307), and the place itself is the element. So its value is a borrow
+  of it, which a store into it, its free, its move and a call that may store into it end; a store takes an owner, a null
+  or new memory, and the lowering frees what the slot held; `free(g)`, `move(g)` and an own parameter take the pointer
+  out, and the lowering nulls the slot; a borrow of it leaves a function only by its result's tie. The refusals name
+  what the program wrote: `slot_not_moved`, an own pointer of static storage given to an owner with no move;
+  `slot_untied`, a borrow of one returned with no tie on the result; `slot_left_freed`, one handed to a function that
+  leaves it freed. Until 1.6.126 the check followed none of it: `char *q = gbuf; use(q);` was `plain pointer not
+  consumed: 'q'`, `take(q)` over an own parameter left the global with the pointer that `take` freed, `g = make(1); g =
+  make(2);` lost the first block (valgrind), `move(g)` was `move of a non-owner`, and a static local's `free(last)` was
+  `owner used before it was given anything`. `test/c/run/staticowners.c`, as C++ too, clean under valgrind; refused,
   `test/c/safe/static_owner_take.c`, `static_owner_free.c`, `static_local_owner_free.c`, `static_owner_untied.c`,
   `static_owner_after_store.c`, `static_owner_after_call.c`, `static_owner_after_deep.c`, `static_owner_after_free.c`,
   `static_owner_no_move.c`, `static_owner_release_frees.c`; `loaded_own_alias.c` is `a borrow stored` now, the global's
@@ -21567,6 +21567,45 @@ in the first topic (The ccllib gate).
 
 ## Not done
 
+### The owner's decisions of 2026-12-14, each a step to come
+
+The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision below is a rule of the language or of ccllib
+that is not done yet; the record that it closes stands in its topic below until its step is done.
+
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that a
+  unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function of
+  the program is emitted and called by its Itanium name, so a call of an overload that the unit declares alone names it
+  as clang++ does, and the program's units link with clang++'s objects.
+- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS (`CCLLIB.md`'s decision 2; the record of ccllib's containers of
+  owners): in the C text of an instance, a store of an element into the instance's own buffer is a move of it, a read of
+  one by value a move out, and the type's drop drops each element that the buffer holds; the program's own code is
+  checked as before. `vector<own char *>`, `vector<vector<int>>` and `map<int, string>` are taken.
+- A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (`CCLLIB.md`'s decision 6; the record
+  of a struct that holds ccllib instances), as a C++ destructor does: at its scope's end on every way out, a member of a
+  member and an array's elements too, and at an assignment over the struct.
+- AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE OLD VALUE
+  FIRST (the record of autodrop's limits): `*p = t;`, `s.v = t;` and `a[i] = t;` are C++'s assignment there; in a type
+  macro's C text the form stays C's store.
+- A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN (the records of a join of
+  new memory and a borrow and of a conditional of static storage and new memory): `char *p = c ? "a" : malloc(4);` and
+  `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` are refused at a free, as a borrow may be there, and at the
+  scope's end, as new memory may be there; the program keeps the two values in two pointers.
+- `own(fn)` AT AN OWNER'S DECLARATION NAMES ITS RELEASE (new syntax; the records of an own array's release with `free()`
+  and of a unique_ptr's deleter): `static own(fclose) FILE *files[2];` -- a store over an element, the drain and a drop
+  call `fclose` where they called `free`.
+- A MACRO FILE'S C TEXT MAY MARK A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (new syntax for library
+  text alone; the record of a module's function that takes a source in its own object): with the mark, `append(s,
+  c_str(s) + 2)` over `<string.pl>` is taken; the program's own code has no such mark.
+- A GLOBAL OF AN INSTANCE TYPE IS MADE BEFORE `main` AND DROPPED AFTER IT, in the reverse order, as C++'s globals are
+  (`CCLLIB.md`'s decision 4; the record of autodrop's limits), and a literal at file scope is taken.
+- CCLLIB'S C KEEPS THE SHORT NAMES ALONE (`CCLLIB.md`'s decision 5): `push`, `pop` and `len` stay, and `push_back`,
+  `pop_back` and `size` go from ccllib's C; the programs and the fixtures that call them move to the short names, and
+  each program's twin over `std::` keeps C++'s.
+
+Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
+call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
+own array of one element whose store frees its old value (1.6.126).
+
 ### The audit of C17 to C23 and C++17 to C++26, in the order it is done
 
 The owner asked at 0.193 for every form and every library facility of the C and C++ levels the compiler takes, up to
@@ -22190,8 +22229,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   instance is not found yet. (0.295)
 - THE CALL BY NAME, ITS LIMITS (0.274): the program's own function is told by its FIRST parameter alone, so its
   `insert(vector<int> *, point)` takes every `insert(v, ...)` over a vector<int>, the instance's forms among them; and a
-  function of the program's that is declared after the call is not seen. `v.push_back(3)`, C++'s member call, is no call
-  of the instance's function (`CCLLIB.md`'s open decision 3). In C++ a name that the instance has not is the
+  function of the program's that is declared after the call is not seen. In C++ a name that the instance has not is the
   desugaring's to refuse, `not lowered yet: undeclared(push_front)`, where C names the instance. THE TYPED NAMES HAVE
   LIMITS OF THEIR OWN: an argument is not converted -- no string is made of a literal for a parameter that takes a
   string, as C++ makes one by a constructor that is not explicit --, so a call whose argument has no form is refused,

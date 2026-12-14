@@ -12,7 +12,7 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.135 the versions are: the module 1.6.135 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+At 1.6.136 the versions are: the module 1.6.136 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
 the reader 274 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 297 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
@@ -127,6 +127,17 @@ In `RULES.md`:
   an earlier integer member: `own node *C[nc]`. (M3)
 - The LLVM type travels with the value (owner's request). `ir_expr/4` answers the value, its C type and its LLVM type,
   and the consumers read the LLVM type instead of deriving it again. (2026-09-06)
+- THE OWNER'S DECISIONS OF 2026-12-14 (1.6.136), each a step to come (`RULES.md`'s Not done, its head): the program's
+  own C++ functions take clang++'s Itanium names, `main` and `extern "C"` keeping their own; a type macro's C text is
+  trusted for its elements -- a store into the instance's buffer a move, a read by value a move out, its drop dropping
+  each element; a struct of the program that holds instances drops each member that has a drop, as a destructor does; an
+  assignment of the program's code over an instance through a pointer, a member or an element drops the old value first;
+  a pointer whose roads hold new memory and a borrow or static storage has a state of its own, refused at a free and at
+  its scope's end; `own(fn)` at an owner's declaration names its release, `static own(fclose) FILE *files[2];`; a macro
+  file's C text may mark a parameter that its function reads before it replaces a field; a global of an instance type is
+  made before `main` and dropped after it; ccllib's C keeps `push`, `pop` and `len`, and `push_back`, `pop_back` and
+  `size` go; `v.push_back(3)` stays no call in C; an own pointer of static storage stays an own array of one element
+  (1.6.126).
 
 ### How the code is written
 

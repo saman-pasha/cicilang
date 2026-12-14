@@ -452,6 +452,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.133 | the Not done list, VIII: a reference's binding at every site -- a return, a member's initializer and its default, an aggregate's item, a default argument, an init-capture, a static cast, a structured binding -- and over a class's value; an auto reference to a const place is a reference to const; a reference to an array and its range-for; an rvalue reference member bound; a default member initializer's own member; the chain's ccllib line over 1.6.131 | committed at its chain's fourth gate: toolchain (17), flow (61, 0 findings), reader (180) and compile (689) GREEN over a snapshot; a C++ net of 49 fixtures, its first run with one fault of the new range-for clause, mended, its second all the same; 45 refusals each clang++'s line; 50 broken copies, all caught; the chain over 1.6.131 GREEN in every gate (ccllib 655, 0 failed); the chain over 1.6.132 did not run, and this step's chain covers both; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 | 1.6.134 | the Not done list, IX: a call's class value for a reference by the function that the call chose, and a value of another class; a structured binding's const head; a record with a reference or an array member bound by the desugaring; a plain struct's reference member's own const; an implicit default constructor's default temporary at its object; a member of rvalue reference type deletes the copy; a bit-field of an anonymous union, in a lambda too; the chain over 1.6.133 | committed at its chain's fourth gate: toolchain (17), reader (180), compile (689) and flow (61, 0 findings) GREEN over a snapshot; 90 refusals of 1.6.133 and of this step each clang++'s line; 16 run fixtures the same; 53 broken copies, all caught; the chain over 1.6.133 GREEN in its first nine gates (driver 607, cross 366, library 24), stopped in its C++ gate for this step's chain; its driver, objects, cross, library, C++ and ccllib lines owed to the next commit |
 | 1.6.135 | the chain over 1.6.133 and 1.6.134 and its seven faults: a reference to a function by a qualified name, a reference to void, std::forward's xvalue members, an undeduced auto, the bitset's compound assignment | the chain over 1.6.134: toolchain, flow, reader, compile, driver (607), objects, proof, cross (366) and library GREEN, the C++ gate RED with 5 faults and the ccllib gate with one program, each older; this step: toolchain, flow (61, 0 findings), reader (180), compile (689), driver (607), C++ (2308, 0 failed) and ccllib (655, 0 failed) GREEN; 9 broken copies, all caught; 92 refusals each clang++'s line; 21 run fixtures the same |
+| 1.6.136 | the owner's decisions of 2026-12-14: eleven questions of the C++ names, ccllib and the safe part, answered and recorded | no code changed; no gate ran |
 
 ## M5 — the C++ mode
 
@@ -34984,3 +34985,46 @@ gate GREEN, 38 programs in three runs, 199 refused, 21 alone, 655 ok and 0 faile
 the objects, cross and library gates and the proof, which the chain over 1.6.134 ran GREEN over a tree that differs from
 this one in the C++ desugaring's reference checks and in a reader's refusal of a type macro's element alone. With the
 chain over 1.6.134, every gate is GREEN over 1.6.133, 1.6.134 and this step.
+
+## 1.6.136 — the owner's decisions of 2026-12-14
+
+**1.6.136: the owner answered the eleven questions that the record of Not done held for the owner's word. This step
+records each answer; it changes no code, and no gate ran.**
+
+1. THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that
+   a unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function
+   of the program is emitted and called by its Itanium name, so a call of an overload that the unit declares alone names
+   it as clang++ does, and the program's units link with clang++'s objects.
+2. A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS (`CCLLIB.md`'s decision 2; the record of ccllib's containers of
+   owners): in the C text of an instance, a store of an element into the instance's own buffer is a move of it, a read
+   of one by value a move out, and the type's drop drops each element that the buffer holds; the program's own code is
+   checked as before. `vector<own char *>`, `vector<vector<int>>` and `map<int, string>` are taken.
+3. A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (`CCLLIB.md`'s decision 6; the record
+   of a struct that holds ccllib instances), as a C++ destructor does: at its scope's end on every way out, a member of
+   a member and an array's elements too, and at an assignment over the struct.
+4. AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE OLD VALUE
+   FIRST (the record of autodrop's limits): `*p = t;`, `s.v = t;` and `a[i] = t;` are C++'s assignment there; in a type
+   macro's C text the form stays C's store.
+5. A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN (the records of a join of
+   new memory and a borrow and of a conditional of static storage and new memory): `char *p = c ? "a" : malloc(4);` and
+   `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` are refused at a free, as a borrow may be there, and at the
+   scope's end, as new memory may be there; the program keeps the two values in two pointers.
+6. `own(fn)` AT AN OWNER'S DECLARATION NAMES ITS RELEASE (new syntax; the records of an own array's release with
+   `free()` and of a unique_ptr's deleter): `static own(fclose) FILE *files[2];` -- a store over an element, the drain
+   and a drop call `fclose` where they called `free`.
+7. A MACRO FILE'S C TEXT MAY MARK A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (new syntax for library
+   text alone; the record of a module's function that takes a source in its own object): with the mark, `append(s,
+   c_str(s) + 2)` over `<string.pl>` is taken; the program's own code has no such mark.
+8. A GLOBAL OF AN INSTANCE TYPE IS MADE BEFORE `main` AND DROPPED AFTER IT, in the reverse order, as C++'s globals are
+   (`CCLLIB.md`'s decision 4; the record of autodrop's limits), and a literal at file scope is taken.
+9. CCLLIB'S C KEEPS THE SHORT NAMES ALONE (`CCLLIB.md`'s decision 5): `push`, `pop` and `len` stay, and `push_back`,
+   `pop_back` and `size` go from ccllib's C; the programs and the fixtures that call them move to the short names, and
+   each program's twin over `std::` keeps C++'s.
+
+Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
+call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
+own array of one element whose store frees its old value (1.6.126).
+
+WHERE THEY STAND: `RULES.md`'s Not done, its head (a bullet each, and the record each closes beside it in its topic
+until its step is done); `CCLLIB.md`'s decisions; this file's owner's rules (`CLAUDE.md`). The module 1.6.136; the
+reader 274 and the lowering 297, unchanged.

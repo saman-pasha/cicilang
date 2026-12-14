@@ -42,27 +42,26 @@ reads only plain C. "Cheaper" is measured, never claimed: each phase 1 program i
 - Every comparison has THREE RUNS (2026-11-08): the ccllib program built by cicilang as C and by cicilang++ as C++, and
   its twin over libc++ 22 built by clang++ (Tests and measures; ccllib in cicilang++ is phase 0.10).
 
+The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, holds each as a step to come):
+
+- Containers of owners (open decision 2): a type macro's C text is trusted for its elements -- a store of an element
+  into the instance's own buffer is a move, a read of one by value a move out, and the type's drop drops each element;
+  the program's own code is checked as before.
+- Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
+- A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
+  in the reverse order, as C++'s globals are.
+- The short names (open decision 5): `push`, `pop` and `len` stay; `push_back`, `pop_back` and `size` go from ccllib's
+  C.
+- A struct of the program's own that holds instances (open decision 6): it drops each member that has a drop, as a C++
+  destructor does -- at its scope's end, a member of a member and an array's elements too, and at an assignment over the
+  struct.
+- An element's release: `own(fn)` at an owner's declaration names it, `static own(fclose) FILE *files[2];`, and a
+  unique_ptr's deleter waits for it.
+
 Open decisions:
 
 1. The place. ccllib in cicilang as `library/ccllib/` needs an exception to the owner's rule "Nothing of the standard
    library is the compiler's own", as `library/include/` has. This plan assumes it.
-2. Containers of owners (`vector<own char *>`, `map<int, string>`): a new owner's rule for an own buffer whose bound
-   changes, or the struct's last member `own T *a[n]` that exists. EVERY CONTAINER WHOSE ELEMENT HOLDS A POINTER
-   WAITS FOR IT (0.274): `vector.pl` takes an element with no pointer in it and refuses the others by name, and the
-   other modules of phase 1a go on over such elements. A proposal: inside the C text of a type macro's instance, a
-   store of an element into the instance's own buffer is a move of it, a read of one by value a move out, and the
-   type's drop drops each element that the buffer holds -- the text of a container is trusted for its elements, as
-   libc++'s bodies are, and a program's own code is checked as before.
-3. Member calls (`v.push_back(3)`) beside the generic calls (`push_back(v, 3)`).
-5. The short names: `push`, `pop` and `len` stand beside C++'s `push_back`, `pop_back` and `size` since 0.274, as
-   this plan's examples have them; one of the two sets may go.
-4. A literal at file scope, and a global of an instance type: refused, or made before `main` and dropped after it, as
-   C++ globals are.
-6. A struct of the program's own that holds instances (0.290; found by a program of 25,000 lines over ccllib): `typedef
-   struct bag { vector<int> ids; int n; } bag;` is not dropped where its scope ends -- `bag b = {0}; push_back(b.ids,
-   1);` is `owner leaked: 'b.ids.data'` --, and that program drops each member by name under a `defer`. C++ makes a
-   destructor that drops each member. The kin of decision 2: a drop of each member that has one, of a local, of a
-   member of a member and of an array's elements, and at an assignment over the struct.
 7. The name `any` (0.309): C++'s `std::any` is a type of no arguments, and a typedef named `any` makes bitset's call by
    name `any(b);` a declaration of b, by C's grammar, in a unit that includes both modules. The type by another name, or
    bitset's `any` by another name: the owner's word.
