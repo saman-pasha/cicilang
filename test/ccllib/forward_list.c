@@ -71,15 +71,15 @@ static int walk(long n) {
         else if (op == 14 && r % 64 == 1) sort(l);
         else if (op == 14 && r % 64 == 2) { c = before_begin(l); h += unique(l); }
         else if (op == 14 && r % 64 == 3) { c = before_begin(l); h += remove(l, (int)(r % 512)); }
-        else if (op == 14 && r % 64 == 4) { c = before_begin(l); resize(l, size(l) / 2); }
-        else if (op == 14 && r % 64 == 5) resize(l, size(l) + r % 7, -1);
+        else if (op == 14 && r % 64 == 4) { c = before_begin(l); resize(l, len(l) / 2); }
+        else if (op == 14 && r % 64 == 5) resize(l, len(l) + r % 7, -1);
         else if (op == 15 && r % 256 == 0) { insert_range_after(l, c, three, 3); prepend_range(l, three, 2); }
         else if (op == 15 && r % 256 == 1) { assign_range(o, three, 3); splice_after(l, c, o); }
         else if (op == 15 && r % 256 == 2) { assign(o, 2, 7); sort(l); merge(l, o); }
-        h = h * 131 + size(l) + (c != before_begin(l) ? (unsigned long)at(l, c) : 7u);
+        h = h * 131 + len(l) + (c != before_begin(l) ? (unsigned long)at(l, c) : 7u);
     }
     for (size_t p = begin(l); p != end(l); p = next(l, p)) h = h * 31 + (unsigned long)l[p];
-    printf("%lu %zu\n", h, size(l));
+    printf("%lu %zu\n", h, len(l));
     return 0;
 }
 int main(int argc, char **argv) {
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     printf("%d %d\n", empty(l), max_size(l) > 1000000);
     push_front(l, 5); push_front(l, 3); emplace_front(l, 4);
     show("push", &l);
-    printf("%d %zu %zu\n", front(l), size(l), len(l));
+    printf("%d %zu %zu\n", front(l), len(l), len(l));
     size_t p = next(l, begin(l));
     l[p] = 42;
     printf("%d %d\n", at(l, p), at(l, next(l, before_begin(l))));

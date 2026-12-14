@@ -4,7 +4,7 @@
 #include <list.pl>
 int main(void) {
     list<int> l;
-    push_back(l, 1);
+    push(l, 1);
     size_t p = begin(l);
     int *e = &l[p];
     insert(l, p, 2);

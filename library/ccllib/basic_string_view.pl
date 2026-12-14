@@ -5,7 +5,7 @@
 %%   string_view v = "hello world";   of a text of C; `string_view w = s;' of a string; `string_view e;' sees nothing
 %%   string_view b = {buf, n};        of a text and its count, by C's own braces of a struct
 %%   w := substr(v, 6, 5);  remove_prefix(v, 6);  n = find(v, "or");  if (starts_with(v, "wor") && v == w) ...;
-%%   printf("%.*s\n", (int) size(v), data(v));
+%%   printf("%.*s\n", (int) len(v), data(v));
 %%
 %% A VIEW IS A BORROW (the safe part's topic of views, ck_view_type/1): the fact `view_basic_string_view' below names
 %% this type macro a view's, so the safe part takes a string_view for a borrow of the characters that it sees -- a text of C, a char
@@ -40,7 +40,6 @@ ccllib_view_fn(of_basic_string_char, "@N @{N}_of_basic_string_char(const basic_s
     return (@N){ s->data ? s->data : s->u.small, s->len };
 }").
 %% -- the size and the characters
-ccllib_view_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 %% the hash (1.6.130): FNV-1a over the characters, the number that a string of them has
 ccllib_view_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
     unsigned long long h = 14695981039346656037ULL;

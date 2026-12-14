@@ -3,7 +3,7 @@
 #include <vector.pl>
 int main(void) {
     vector<int> v;
-    push_back(v, 1);
+    push(v, 1);
     if (v) return 1;
     return 0;
 }

@@ -2,6 +2,6 @@
 #include <deque.pl>
 int main(void) {
     deque<const char *> names;
-    push_back(names, "me");
+    push(names, "me");
     return 0;
 }

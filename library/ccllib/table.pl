@@ -224,7 +224,6 @@ ccllib_table_text('_after', _, [
 %%    that stays at one size of the table and ends at another would stop a program late, at the size that no test had.
 %%    load_factor makes its doubles of SIGNED numbers: of a size_t the compiler makes, for a CPU that has it, an
 %%    instruction of AVX-512, which valgrind 3.22 does not know (0.283)
-ccllib_table_text(size, _, ["size_t @{N}_size(const @N *v) { return v->len; }"]).
 ccllib_table_text(len, _, ["size_t @{N}_len(const @N *v) { return v->len; }"]).
 ccllib_table_text(empty, _, ["int @{N}_empty(const @N *v) { return v->len == 0; }"]).
 ccllib_table_text(max_size, _, ["size_t @{N}_max_size(const @N *v) { return (size_t)0x40000000u / 4 * 3; }"]).

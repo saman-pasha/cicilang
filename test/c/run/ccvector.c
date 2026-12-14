@@ -7,9 +7,9 @@
 #include <vector.pl>
 int main(void) {
     vector<int> v;
-    for (int i = 1; i <= 5; i++) push_back(v, i * i);
+    for (int i = 1; i <= 5; i++) push(v, i * i);
     int s = 0;
-    for (size_t i = 0; i < size(v); i++) s += v[i];
-    printf("%zu %d %d %d\n", size(v), front(v), back(v), s);
+    for (size_t i = 0; i < len(v); i++) s += v[i];
+    printf("%zu %d %d %d\n", len(v), front(v), back(v), s);
     return 0;
 }

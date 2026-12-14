@@ -22,7 +22,6 @@ fn_array(Name, [T, int(K)], Items) :-
     ( ccllib_array_get(Name, K, Text) -> true ; ccllib_array_fn(Name, Text) ), ccl_instance_name(array, [T, K], N), atom_number(KA, K),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), k = name(KA)], Items).
 %% a function's C text by its name; @k is the count
-ccllib_array_fn(size, "size_t @{N}_size(const @N *v) { return sizeof(v->a) / sizeof(v->a[0]); }").
 ccllib_array_fn(len, "size_t @{N}_len(const @N *v) { return sizeof(v->a) / sizeof(v->a[0]); }").
 ccllib_array_fn(max_size, "size_t @{N}_max_size(const @N *v) { return sizeof(v->a) / sizeof(v->a[0]); }").
 ccllib_array_fn(empty, "int @{N}_empty(const @N *v) { return sizeof(v->a) == 0; }").

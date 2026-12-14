@@ -7,5 +7,5 @@ static string_view name(void) {
 }
 int main(void) {
     string_view n = name();
-    return (int)size(n);
+    return (int)len(n);
 }

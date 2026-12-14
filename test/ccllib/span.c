@@ -14,31 +14,31 @@ static long total(span<const int> s) {
     return t;
 }
 static void twice(span<int> s) {
-    for (size_t i = 0; i < size(s); i++) s[i] *= 2;
+    for (size_t i = 0; i < len(s); i++) s[i] *= 2;
 }
 static void show(const char *what, span<const int> s) {
     printf("%s=[", what);
-    for (size_t i = 0; i < size(s); i++) printf(i ? " %d" : "%d", s[i]);
-    printf("] %zu\n", size(s));
+    for (size_t i = 0; i < len(s); i++) printf(i ? " %d" : "%d", s[i]);
+    printf("] %zu\n", len(s));
 }
 /* a span of the caller's array, returned: tied to it */
-static span<int> middle(span<int> s) tie s { return subspan(s, 1, size(s) - 2); }
+static span<int> middle(span<int> s) tie s { return subspan(s, 1, len(s) - 2); }
 static int many(long n) {
     vector<int> v;
     unsigned x = 12345;
     if (n < 1) n = 1;
     for (long i = 0; i < n; i++) {
         x = x * 1103515245u + 12345u;
-        push_back(v, (int)((x >> 8) % 1000));
+        push(v, (int)((x >> 8) % 1000));
     }
     span<int> w = v;
-    twice(first(w, size(w) / 4));
+    twice(first(w, len(w) / 4));
     span<const int> s = v;
     long whole = total(s);
-    long halves = total(first(s, size(s) / 2)) + total(last(s, size(s) - size(s) / 2));
+    long halves = total(first(s, len(s) / 2)) + total(last(s, len(s) - len(s) / 2));
     long windows = 0;
-    for (size_t at = 0; at + 64 <= size(s); at += 64) windows += total(subspan(s, at, 64));
-    printf("%ld %ld %ld %ld\n", whole, halves, windows, total(subspan(s, size(s) / 3)));
+    for (size_t at = 0; at + 64 <= len(s); at += 64) windows += total(subspan(s, at, 64));
+    printf("%ld %ld %ld %ld\n", whole, halves, windows, total(subspan(s, len(s) / 3)));
     return 0;
 }
 int main(int argc, char **argv) {
@@ -55,7 +55,7 @@ int main(int argc, char **argv) {
     span<const int> cv = v;
     span<const int> cr = r;
     span<int> e;
-    printf("%zu %zu %zu %zu %zu %d %d\n", size(s), size_bytes(t), size(sv), size(sr), size(e), empty(e), empty(s));
+    printf("%zu %zu %zu %zu %zu %d %d\n", len(s), size_bytes(t), len(sv), len(sr), len(e), empty(e), empty(s));
     printf("%d %d %d %d %d %d\n", s[0], at(s, 2), front(t), back(t), *data(sr), at(cv, 3));
     /* the elements written through a span, and read through another */
     s[0] = 100;

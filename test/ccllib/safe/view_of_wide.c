@@ -2,5 +2,5 @@
 #include <string_view.pl>
 int main(void) {
     basic_string_view<int> w;
-    return (int)size(w);
+    return (int)len(w);
 }

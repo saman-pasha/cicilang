@@ -4,5 +4,5 @@ int main(void) {
     char buf[8] = "abc";
     string_view v = buf;
     v[0] = 'x';
-    return (int)size(v);
+    return (int)len(v);
 }

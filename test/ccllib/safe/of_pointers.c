@@ -3,6 +3,6 @@
 #include <vector.pl>
 int main(void) {
     vector<const char *> names;
-    printf("%zu\n", size(names));
+    printf("%zu\n", len(names));
     return 0;
 }

@@ -4,5 +4,5 @@
 int main(void) {
     deque<int> d = [1, 2, 3];
     span<int> s = d;
-    return (int)size(s);
+    return (int)len(s);
 }

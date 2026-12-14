@@ -20,7 +20,7 @@ static void show(const char *what, const unordered_map<int, long> *m) {
     printf("%s:", what);
     for (int k = -5; k <= 1000; k++) if (contains(m, k)) printf(" %d=%ld", k, at(m, k));
     for (size_t p = begin(m); p != end(m); p = next(m, p)) walked++;
-    printf(" | %zu %zu\n", size(m), walked);
+    printf(" | %zu %zu\n", len(m), walked);
 }
 /* a key's values in their order: the table says nothing of the order in which it gives them */
 static void show_multi(const char *what, const unordered_multimap<int, long> *m) {
@@ -41,7 +41,7 @@ static void show_multi(const char *what, const unordered_multimap<int, long> *m)
         for (size_t i = 0; i < n; i++) printf(" %d=%ld", k, vals[i]);
     }
     for (size_t p = begin(m); p != end(m); p = next(m, p)) walked++;
-    printf(" | %zu %zu\n", size(m), walked);
+    printf(" | %zu %zu\n", len(m), walked);
 }
 static long total(unordered_map<int, long> m) {
     long t = 0;
@@ -57,7 +57,7 @@ static int many(long n) {
     for (long i = 0; i < n; i++) { int k = (int)(rnd() % (unsigned)n); if (contains(m, k)) hits += at(m, k); }
     for (long i = 0; i < n / 2; i++) hits += (long)erase(m, (int)(rnd() % (unsigned)n));
     for (size_t p = begin(m); p != end(m); p = next(m, p)) sum += key(m, p) % 5 + value(m, p);
-    printf("%zu %ld %ld\n", size(m), hits, sum);
+    printf("%zu %ld %ld\n", len(m), hits, sum);
     return 0;
 }
 /* a walk of chance over a map's operations, n steps: what each leaves is put into one number, and nothing of it
@@ -93,15 +93,15 @@ static unsigned long walk_map(long n, int range) {
         }
         else if (op == 13 && i % 64 == 0) {
             /* a walk that erases each entry whose key is under k meets every entry once */
-            size_t met = 0, before = size(m);
+            size_t met = 0, before = len(m);
             for (size_t p = begin(m); p != end(m); ) {
                 met++;
                 if (key(m, p) < k) p = erase_at(m, p); else p = next(m, p);
             }
-            h = h * 7 + (unsigned long)(met == before) + size(m);
+            h = h * 7 + (unsigned long)(met == before) + len(m);
         }
-        else if (i % 4096 == 0) { c := clone(m); h = h * 3 + (unsigned long)(c == m) + size(c); }
-        h += size(m);
+        else if (i % 4096 == 0) { c := clone(m); h = h * 3 + (unsigned long)(c == m) + len(c); }
+        h += len(m);
         if (!empty(m)) {
             /* at each step, in whatever state the table stands: a write to a key that is there, an insert that finds
                its key and an erase that finds none change no entry, and a place stays over them */
@@ -148,15 +148,15 @@ static unsigned long walk_multimap(long n, int range) {
             h = h * 5 + vs + (unsigned long)(find(m, k, count(m, k)) == end(m));
         }
         else if (op == 13 && i % 64 == 0) {
-            size_t met = 0, before = size(m);
+            size_t met = 0, before = len(m);
             for (size_t p = begin(m); p != end(m); ) {
                 met++;
                 if (key(m, p) < k) p = erase_at(m, p); else p = next(m, p);
             }
-            h = h * 7 + (unsigned long)(met == before) + size(m);
+            h = h * 7 + (unsigned long)(met == before) + len(m);
         }
-        else if (i % 4096 == 0) { c := clone(m); h = h * 3 + (unsigned long)(c == m) + size(c); }
-        h += size(m);
+        else if (i % 4096 == 0) { c := clone(m); h = h * 3 + (unsigned long)(c == m) + len(c); }
+        h += len(m);
         if (!empty(m)) {
             /* at each step: an erase that finds none and a write at a place change no entry, and a place stays */
             size_t p = begin(m);
@@ -185,13 +185,13 @@ int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1])) + walk(atol(argv[1]));
     unordered_map<int, long> m;
     size_t met = 0;
-    printf("%d %zu %d\n", empty(m), size(m), max_size(m) > 1000000);
+    printf("%d %zu %d\n", empty(m), len(m), max_size(m) > 1000000);
     for (int i = 0; i < 40; i++) printf("%d", insert(m, i * 7 % 23, (long)i * 10));
     printf(" %d", emplace(m, 100, 1));
     printf(" %d", try_emplace(m, 100, 2));
     printf(" %d\n", try_emplace(m, 101, 3));
     show("insert", &m);
-    printf("%zu %zu %d %d %zu %zu\n", size(m), len(m), contains(m, 5), contains(m, 99), count(m, 7), count(m, 99));
+    printf("%zu %zu %d %d %zu %zu\n", len(m), len(m), contains(m, 5), contains(m, 99), count(m, 7), count(m, 99));
     printf("%ld %ld %ld\n", at(m, 7), get(m, 14), m[21]);
     m[21] = 5;
     m[300] += 7;
@@ -222,27 +222,27 @@ int main(int argc, char **argv) {
     swap(m, c);
     printf("%ld %d\n", at(m, 0), contains(c, 0));
     clear(c);
-    printf("%d %zu\n", empty(c), size(c));
+    printf("%d %zu\n", empty(c), len(c));
     unordered_map<int, long> r;
     reserve(r, 1000);
     size_t slots = bucket_count(r);
     for (int i = 0; i < 1000; i++) r[i * 3] = i;
     printf("%d %d %d\n", bucket_count(r) == slots, load_factor(r) <= max_load_factor(r), load_factor(r) > 0);
     rehash(r, 4096);
-    printf("%d %zu %ld %d\n", bucket_count(r) >= 4096, size(r), at(r, 2997), contains(r, 2998));
+    printf("%d %zu %ld %d\n", bucket_count(r) >= 4096, len(r), at(r, 2997), contains(r, 2998));
     unordered_map<point, int, point_hash, point_eq> pm;
     pm[(point){3, 30}] = 1;
     pm[(point){1, 10}] = 2;
     pm[(point){3, 30}] += 10;
-    printf("%d %d %d %zu\n", at(pm, (point){3, 30}), at(pm, (point){1, 10}), contains(pm, (point){1, 11}), size(pm));
+    printf("%d %d %d %zu\n", at(pm, (point){3, 30}), at(pm, (point){1, 10}), contains(pm, (point){1, 11}), len(pm));
     unordered_map<int, point> ps;
     ps[3] = (point){3, 30};
     ps[1] = (point){1, 10};
     ps[3].y = 31;
-    printf("%d %d %zu\n", at(ps, 3).y, at(ps, 1).x, size(ps));
+    printf("%d %d %zu\n", at(ps, 3).y, at(ps, 1).x, len(ps));
     unordered_map<double, int> f = [2.5: 1, 0.0: 2];
     f[-0.0] += 5;
-    printf("%d %d %zu\n", at(f, 0.0), at(f, 2.5), size(f));
+    printf("%d %d %zu\n", at(f, 0.0), at(f, 2.5), len(f));
     unordered_multimap<int, long> mm;
     for (int i = 0; i < 12; i++) insert(mm, i * 5 % 4, (long)i);
     emplace(mm, 2, 100);
@@ -256,14 +256,14 @@ int main(int argc, char **argv) {
     }
     size_t held = count(mm, 2);
     gone = erase(mm, 3);
-    printf("%zu %zu %zu\n", held, gone, size(mm));
+    printf("%zu %zu %zu\n", held, gone, len(mm));
     unordered_multimap<int, long> mt;
     insert(mt, 2, 500);
     insert(mt, 0, 600);
     merge(mm, mt);
     show_multi("multimap merge", &mm);
     mc := clone(mm);
-    printf("%zu %d", size(mt), mm == mc);
+    printf("%zu %d", len(mt), mm == mc);
     /* the key's values in another order of inserts are the same entries */
     erase(mc, 2);
     insert(mc, 2, 500);

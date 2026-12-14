@@ -26,7 +26,7 @@ static int surface(void) {
     show12("of a number", &b);
     show12("of a text", &c);
     show12("cut", &d);
-    printf("%zu %d %d %d %d\n", size(a), b[4], b[3], test(b, 7), test(b, 8));
+    printf("%zu %d %d %d %d\n", len(a), b[4], b[3], test(b, 7), test(b, 8));
     set(a, 3);
     a[5] = 1;
     a[11] = b[4];
@@ -113,7 +113,7 @@ static int surface(void) {
     big ^= other << 64 | other;
     show200("mixed", &big);
     flip(big);
-    printf("%zu %zu %d %d\n", count(big), size(big), all(big), big[199]);
+    printf("%zu %zu %d %d\n", count(big), len(big), all(big), big[199]);
     return 0;
 }
 static int many(long n) {

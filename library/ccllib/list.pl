@@ -2,7 +2,7 @@
 %%
 %%   #include <list.pl>
 %%   list<int> l;                   an empty list; dropped where its scope ends (autodrop)
-%%   push_back(l, 7);  p := insert(l, begin(l), 3);  l[p] = 9;  erase(l, p);
+%%   push(l, 7);  p := insert(l, begin(l), 3);  l[p] = 9;  erase(l, p);
 %%   for (size_t p = begin(l); p != end(l); p = next(l, p)) printf("%d ", at(l, p));
 %%
 %% type_list/3 gives the instance's type, `list_int', and its node's, `list_int_node'. The nodes stand in ONE own
@@ -16,8 +16,8 @@
 %%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
 %%   `w = l' and `f(l)' move, as every object of an instance's type does; clone(l) copies, and gives new places;
 %%   at(l, p), l[p], next, prev, erase and insert stop the program (abort) at a place that is no element's, and front,
-%%     back, pop_back and pop_front on an empty list; a failed allocation stops it too;
-%%   pop_back and pop_front give the element that they take away; insert gives the new element's place, erase the place
+%%     back, pop and pop_front on an empty list; a failed allocation stops it too;
+%%   pop and pop_front give the element that they take away; insert gives the new element's place, erase the place
 %%     after the erased one; remove, remove_if, unique and erase_value give the count that they took away;
 %%   &l[p] is a borrow of the arena, tied to the list, which each function that takes the list not as const ends; a
 %%     place is a number and stays;
@@ -37,7 +37,6 @@ fn_list(Name, [T], Items) :-
 %% a function's C text by its name. The node of the place p is v->data[p - 1]; `top' counts the nodes that the arena
 %% ever gave, `free' is the first of the erased ones, which their `next' chains and whose `prev' is (size_t)-1
 %% -- the capacity
-ccllib_list_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_list_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_list_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_list_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(@{N}_node); }").
@@ -88,7 +87,6 @@ ccllib_list_fn(insert_range, "size_t @{N}_insert_range(@N *v, size_t p, const @T
 }").
 ccllib_list_fn(append_range, "void @{N}_append_range(@N *v, const @T *a, size_t n) { @{N}_insert_range(v, 0, a, n); }").
 ccllib_list_fn(prepend_range, "void @{N}_prepend_range(@N *v, const @T *a, size_t n) { @{N}_insert_range(v, v->head, a, n); }").
-ccllib_list_fn(push_back, "void @{N}_push_back(@N *v, @T x) { @{N}_insert(v, 0, x); }").
 ccllib_list_fn(push, "void @{N}_push(@N *v, @T x) { @{N}_insert(v, 0, x); }").
 ccllib_list_fn(emplace_back, "void @{N}_emplace_back(@N *v, @T x) { @{N}_insert(v, 0, x); }").
 ccllib_list_fn(push_front, "void @{N}_push_front(@N *v, @T x) { @{N}_insert(v, v->head, x); }").
@@ -105,13 +103,12 @@ ccllib_list_fn(erase, "size_t @{N}_erase(@N *v, size_t p) {
     return n;
 }").
 ccllib_list_fn(erase3, "size_t @{N}_erase3(@N *v, size_t p, size_t q) { while (p != q) p = @{N}_erase(v, p); return q; }").
-ccllib_list_fn(pop_back, "@T @{N}_pop_back(@N *v) {
+ccllib_list_fn(pop, "@T @{N}_pop(@N *v) {
     if (v->len == 0) abort();
     @T x = v->data[v->tail - 1].x;
     @{N}_erase(v, v->tail);
     return x;
 }").
-ccllib_list_fn(pop, "@T @{N}_pop(@N *v) { return @{N}_pop_back(v); }").
 ccllib_list_fn(pop_front, "@T @{N}_pop_front(@N *v) {
     if (v->len == 0) abort();
     @T x = v->data[v->head - 1].x;

@@ -10,7 +10,7 @@ typedef struct point { int x, y; } point;
 static void show(const char *what, const list<int> *l) {
     printf("%s:", what);
     for (size_t p = begin(l); p != end(l); p = next(l, p)) printf(" %d", at(l, p));
-    printf(" | %zu\n", size(l));
+    printf(" | %zu\n", len(l));
 }
 static int odd(int x) { return x & 1; }
 static int greater(int a, int b) { return a > b; }
@@ -28,7 +28,7 @@ static int many(long n) {
     for (long i = 0; i < n; i++) {
         x = x * 1103515245u + 12345u;
         if (i % 8 == 5) push_front(l, (int)((x >> 8) % 100000));
-        else push_back(l, (int)((x >> 8) % 100000));
+        else push(l, (int)((x >> 8) % 100000));
     }
     size_t gone = remove(l, 7);
     size_t p = begin(l);
@@ -37,7 +37,7 @@ static int many(long n) {
     size_t doubles = unique(l);
     reverse(l);
     for (size_t q = begin(l); q != end(l); q = next(l, q)) s += at(l, q) % 7;
-    printf("%zu %zu %zu %ld %d %d\n", size(l), gone, doubles, s, front(l), back(l));
+    printf("%zu %zu %zu %ld %d %d\n", len(l), gone, doubles, s, front(l), back(l));
     return 0;
 }
 /* a walk of chance over every operation at a place, 300,000 steps at most, with a place c that the walk keeps: what
@@ -54,10 +54,10 @@ static int walk(long n) {
     for (long i = 0; i < n; i++) {
         x = x * 1103515245u + 12345u;
         unsigned op = (x >> 16) % 16, r = (x >> 8) & 0xffff;
-        size_t z = size(l);
-        if (op < 3) push_back(l, (int)(r % 512));
+        size_t z = len(l);
+        if (op < 3) push(l, (int)(r % 512));
         else if (op < 5) push_front(l, (int)(r % 512));
-        else if (op == 5 && z) { if (c == prev(l, end(l))) c = end(l); h += (unsigned long)pop_back(l); }
+        else if (op == 5 && z) { if (c == prev(l, end(l))) c = end(l); h += (unsigned long)pop(l); }
         else if (op == 6 && z) { if (c == begin(l)) c = end(l); h += (unsigned long)pop_front(l); }
         else if (op == 7) insert(l, c, (int)(i % 512));
         else if (op == 8) insert(l, c, r % 4, (int)(i % 512));
@@ -79,19 +79,19 @@ static int walk(long n) {
         }
         else if (op == 15 && r % 256 == 1) { assign_range(o, three, 3); splice(l, c, o); }
         else if (op == 15 && r % 256 == 2) { assign(o, 2, 7); sort(l); merge(l, o); }
-        h = h * 131 + size(l) + (c != end(l) ? (unsigned long)at(l, c) : 7u);
+        h = h * 131 + len(l) + (c != end(l) ? (unsigned long)at(l, c) : 7u);
     }
     for (size_t p = begin(l); p != end(l); p = next(l, p)) h = h * 31 + (unsigned long)l[p];
-    printf("%lu %zu\n", h, size(l));
+    printf("%lu %zu\n", h, len(l));
     return 0;
 }
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1])) + walk(atol(argv[1]));
     list<int> l;
-    printf("%d %zu %d\n", empty(l), size(l), max_size(l) > 1000000);
-    push_back(l, 5); push_front(l, 3); push(l, 9); emplace_back(l, 1); emplace_front(l, 4);
+    printf("%d %zu %d\n", empty(l), len(l), max_size(l) > 1000000);
+    push(l, 5); push_front(l, 3); push(l, 9); emplace_back(l, 1); emplace_front(l, 4);
     show("push", &l);
-    printf("%d %d %zu %zu\n", front(l), back(l), size(l), len(l));
+    printf("%d %d %zu %zu\n", front(l), back(l), len(l), len(l));
     size_t p = next(l, begin(l));
     l[p] = 42;
     printf("%d %d %d\n", at(l, p), at(l, prev(l, p)), at(l, prev(l, end(l))));
@@ -112,15 +112,15 @@ int main(int argc, char **argv) {
     printf("%d\n", at(l, r));
     erase(l, next(l, begin(l)), q);
     show("erase", &l);
-    int last = pop_back(l);
+    int last = pop(l);
     int before = pop(l);
     int first = pop_front(l);
     printf("%d %d %d\n", last, before, first);
-    push_back(l, 9); push_front(l, 9);
+    push(l, 9); push_front(l, 9);
     size_t gone = remove(l, 9);
     show("remove", &l);
     printf("%zu %zu\n", gone, erase_value(l, 12));
-    for (int i = 0; i < 12; i++) push_back(l, i * 7 % 5 + i % 2 * 10);
+    for (int i = 0; i < 12; i++) push(l, i * 7 % 5 + i % 2 * 10);
     show("more", &l);
     printf("%zu\n", remove_if(l, odd));
     show("remove_if", &l);
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
     merge(g, h, greater);
     show("merge by", &g);
     c := clone(w);
-    push_back(c, 4);
+    push(c, 4);
     printf("%d %d %d %d %d %d\n", w == c, w != c, w < c, w > c, w <= c, w >= c);
     swap(w, c);
     show("swap", &w);
@@ -168,17 +168,17 @@ int main(int argc, char **argv) {
     show("assign", &w);
     show("assign", &c);
     clear(w);
-    printf("%d %zu\n", empty(w), size(w));
+    printf("%d %zu\n", empty(w), len(w));
     list<double> f = [2.5, -1, 0.25];
     push_front(f, 4);
     double fs = 0;
     for (size_t i = begin(f); i != end(f); i = next(f, i)) fs += f[i];
-    printf("%g %g %g %zu\n", fs, front(f), back(f), size(f));
+    printf("%g %g %g %zu\n", fs, front(f), back(f), len(f));
     list<point> ps;
-    push_back(ps, (point){1, 2});
+    push(ps, (point){1, 2});
     push_front(ps, (point){3, 4});
     ps[begin(ps)].y = 20;
-    printf("%d %d %d %zu\n", front(ps).x, front(ps).y, back(ps).y, size(ps));
+    printf("%d %d %d %zu\n", front(ps).x, front(ps).y, back(ps).y, len(ps));
     printf("%ld\n", total(l));
     return 0;
 }

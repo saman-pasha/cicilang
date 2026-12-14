@@ -2,5 +2,5 @@
 #include <array.pl>
 int main(void) {
     array<const char *, 2> names;
-    return (int)size(names);
+    return (int)len(names);
 }

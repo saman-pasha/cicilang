@@ -3,7 +3,7 @@
 #include <deque.pl>
 int main(void) {
     deque<int> d;
-    push_back(d, 1);
+    push(d, 1);
     printf("%d\n", *begin(d));
     return 0;
 }

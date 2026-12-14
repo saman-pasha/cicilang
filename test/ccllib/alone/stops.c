@@ -54,10 +54,10 @@ static int stopped(void (*f)(void)) {
 static void vector_at(void) { vector<int> v = [1, 2, 3]; printf("%d", at(v, 3)); }
 static void vector_index(void) { vector<int> v = [1, 2, 3]; v[3] = 1; }
 static void vector_front(void) { vector<int> v; printf("%d", front(v)); }
-static void vector_pop(void) { vector<int> v; pop_back(v); }
+static void vector_pop(void) { vector<int> v; pop(v); }
 static void vector_insert(void) { vector<int> v = [1]; insert(v, 2, 5); }
 static void vector_erase(void) { vector<int> v = [1]; erase(v, 1); }
-static void vector_ok(void) { vector<int> v = [1, 2, 3]; v[2] = at(v, 0) + back(v); pop_back(v); }
+static void vector_ok(void) { vector<int> v = [1, 2, 3]; v[2] = at(v, 0) + back(v); pop(v); }
 static void array_at(void) { array<int, 4> a = [1]; printf("%d", at(a, 4)); }
 static void array_index(void) { array<int, 4> a = [1]; a[4] = 1; }
 static void array_literal(void) { int n = 5; array<int, 2> a = [1, 2, n]; printf("%d", a[0]); }
@@ -170,7 +170,7 @@ static void uset_kept(void) {
         erase(s, 2 * i + 1);
         if (key(s, p) != 2 * (i / 2)) abort();
     }
-    if (size(s) != 4000 || !contains(s, 2470)) abort();
+    if (len(s) != 4000 || !contains(s, 2470)) abort();
 }
 static void umap_at(void) { unordered_map<int, int> m = [1: 10]; printf("%d", at(m, 2)); }
 static void umap_stale(void) {
@@ -192,7 +192,7 @@ static void umap_kept(void) {
         set_value(m, p, i / 2);
         if (key(m, p) != 2 * (i / 2) || value(m, p) != i / 2) abort();
     }
-    if (size(m) != 4000 || at(m, 2470) != 1235) abort();
+    if (len(m) != 4000 || at(m, 2470) != 1235) abort();
 }
 static void umultimap_stale(void) {
     unordered_multimap<int, int> m = [1: 10];
@@ -230,12 +230,12 @@ static void string_at(void) { string s = "abc"; printf("%c", at(s, 3)); }
 static void string_index(void) { string s = "abc"; printf("%c", s[4]); }
 static void string_front(void) { string s; printf("%c", front(s)); }
 static void string_back(void) { string s; printf("%c", back(s)); }
-static void string_pop(void) { string s; pop_back(s); }
+static void string_pop(void) { string s; pop(s); }
 static void string_insert(void) { string s = "abc"; insert(s, 4, "x"); }
 static void string_erase(void) { string s = "abc"; erase(s, 4); }
 static void string_replace(void) { string s = "abc"; replace(s, 4, 1, "x"); }
 static void string_substr(void) { string s = "abc"; string t = substr(s, 4); printf("%s", c_str(t)); }
-static void string_substr_none(void) { string s = "abc"; string t = substr(s, 4, 0); printf("%zu", size(t)); }
+static void string_substr_none(void) { string s = "abc"; string t = substr(s, 4, 0); printf("%zu", len(t)); }
 static void string_copy(void) { string s = "abc"; char b[4]; printf("%zu", copy(s, b, 1, 4)); }
 static void string_compare(void) { string s = "abc"; printf("%d", compare(s, 4, 1, "x")); }
 static void string_part(void) { string s = "abc", t = "de"; append(s, t, 3); }
@@ -255,7 +255,7 @@ static void string_ok(void) {
     replace(s, 4, 0, "y");
     append(s, t, 2);
     string u = substr(s, 5);
-    printf("%d %c %zu %zu %d [%s] [%s]", s[5], at(s, 4), copy(s, b, 2, 5), size(u), compare(s, 5, 1, ""), c_str(s),
+    printf("%d %c %zu %zu %d [%s] [%s]", s[5], at(s, 4), copy(s, b, 2, 5), len(u), compare(s, 5, 1, ""), c_str(s),
            c_str(u));
 }
 static void view_at(void) { string_view v = "abc"; printf("%c", at(v, 3)); }
@@ -264,7 +264,7 @@ static void view_front(void) { string_view v; printf("%c", front(v)); }
 static void view_back(void) { string_view v; printf("%c", back(v)); }
 static void view_prefix(void) { string_view v = "abc"; remove_prefix(v, 4); }
 static void view_suffix(void) { string_view v = "abc"; remove_suffix(v, 4); }
-static void view_substr(void) { string_view v = "abc"; string_view w = substr(v, 4); printf("%zu", size(w)); }
+static void view_substr(void) { string_view v = "abc"; string_view w = substr(v, 4); printf("%zu", len(w)); }
 static void view_copy(void) { string_view v = "abc"; char b[4]; printf("%zu", copy(v, b, 1, 4)); }
 static void view_compare(void) { string_view v = "abc"; printf("%d", compare(v, 4, 1, "x")); }
 static void view_compare_other(void) { string_view v = "abc", w = "de"; printf("%d", compare(v, 0, 1, w, 3, 1)); }
@@ -272,7 +272,7 @@ static void view_ok(void) {
     string_view v = "abc";
     string_view w = substr(v, 3);
     char b[4];
-    printf("%zu %zu %d %zu", size(w), copy(v, b, 1, 3), compare(v, 3, 1, ""), find(v, "", 3));
+    printf("%zu %zu %d %zu", len(w), copy(v, b, 1, 3), compare(v, 3, 1, ""), find(v, "", 3));
     remove_suffix(v, 0);
     remove_prefix(v, 3);
 }
@@ -280,10 +280,10 @@ static void span_at(void) { int a[3] = {1, 2, 3}; span<int> s = a; printf("%d", 
 static void span_index(void) { int a[3] = {1, 2, 3}; span<int> s = a; s[3] = 1; }
 static void span_front(void) { span<int> s; printf("%d", front(s)); }
 static void span_back(void) { span<int> s; printf("%d", back(s)); }
-static void span_first(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> f = first(s, 4); printf("%zu", size(f)); }
-static void span_last(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> l = last(s, 4); printf("%zu", size(l)); }
-static void span_subspan(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> m = subspan(s, 4); printf("%zu", size(m)); }
-static void span_count(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> m = subspan(s, 1, 3); printf("%zu", size(m)); }
+static void span_first(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> f = first(s, 4); printf("%zu", len(f)); }
+static void span_last(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> l = last(s, 4); printf("%zu", len(l)); }
+static void span_subspan(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> m = subspan(s, 4); printf("%zu", len(m)); }
+static void span_count(void) { int a[3] = {1, 2, 3}; span<int> s = a; span<int> m = subspan(s, 1, 3); printf("%zu", len(m)); }
 static void span_ok(void) {
     int a[3] = {1, 2, 3};
     span<int> s = a;
@@ -292,7 +292,7 @@ static void span_ok(void) {
     span<int> l = last(s, 0);
     span<int> m = subspan(s, 1, 2);
     span<int> d = subspan(s, 3, dynamic_extent);
-    printf("%zu %zu %zu %zu %zu", size(e), size(f), size(l), size(m), size(d));
+    printf("%zu %zu %zu %zu %zu", len(e), len(f), len(l), len(m), len(d));
 }
 static void optional_value(void) { optional<int> o; printf("%d", value(o)); }
 static void variant_get_index(void) { variant<int, double> v; printf("%g", get<1>(v)); }

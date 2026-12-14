@@ -5,9 +5,9 @@
 #include <vector.pl>
 int a_sum(void) {
     vector<int> v;
-    push_back(v, 3);
-    push_back(v, 4);
+    push(v, 3);
+    push(v, 4);
     int s = 0;
-    for (size_t i = 0; i < size(v); i++) s += v[i];
+    for (size_t i = 0; i < len(v); i++) s += v[i];
     return s;
 }

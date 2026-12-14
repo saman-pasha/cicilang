@@ -3,5 +3,5 @@
 int main(void) {
     const int a[3] = {1, 2, 3};
     span<int> s = a;
-    return (int)size(s);
+    return (int)len(s);
 }

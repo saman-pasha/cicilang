@@ -2,5 +2,5 @@
 #include <string.pl>
 int main(void) {
     string s = to_string("abc");
-    return (int)size(s);
+    return (int)len(s);
 }

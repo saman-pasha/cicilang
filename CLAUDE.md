@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.137 the versions are: the module 1.6.137 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 275 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 298 (`ccl_lowering_version/1`,
+At 1.6.138 the versions are: the module 1.6.138 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 299 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -137,7 +137,8 @@ In `RULES.md`:
   call in C; an own pointer of static storage stays an own array of one element (1.6.126). DONE IN 1.6.137: a struct of
   the program that holds instances drops each member that has a drop, as a destructor does; an assignment of the
   program's code over an instance through a pointer, a member or an element drops the old value first; a global of an
-  instance type is made before `main` and dropped after it.
+  instance type is made before `main` and dropped after it. DONE IN 1.6.138: ccllib's C keeps `push`, `pop` and `len`
+  alone; `own(fn)` names an owner's release; a macro file's C text marks a parameter `read_first`.
 
 ### How the code is written
 
@@ -779,7 +780,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             as a value, built as C and as C++ (1.6.132);
                             structdrops.c over autodrop.pl and <vector.pl>, a struct's drop of its members, a block's
                             array's, the old value at an assignment through a pointer, a member and an element, and the
-                            globals' after main, built as C and as C++ (1.6.137)
+                            globals' after main, built as C and as C++ (1.6.137); ownrelease.c, owners whose own(fn)
+                            names their release, each road's releases counted, built as C and as C++ (1.6.138)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -874,7 +876,10 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             for's owner given memory in each pass, a record's own field, an own array, a tied pointer,
                             and a declaration that another path ran (1.6.131);
                             member_by_hand.c, elem_by_hand.c, ptr_by_hand.c, global_by_hand.c and gmember_by_hand.c over
-                            ../run/autodrop.pl, a part of an object whose drop drops it, dropped by hand (1.6.137)
+                            ../run/autodrop.pl, a part of an object whose drop drops it, dropped by hand (1.6.137);
+                            release_other.c, release_other_local.c, release_unknown.c and release_noptr.c, an owner whose
+                            own(fn) names its release given to free, and a release that is no function of a pointer
+                            (1.6.138)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1346,10 +1351,12 @@ test/ccllib/                the three runs' programs: NAME.c, a ccllib program; 
                             sharedthreads.c, shared_ptr and weak_ptr over four threads, and mutex.c's threads (1.6.5);
                             textstreams.c, the streams over a string, a view, a bitset and the pointers, getline and the
                             reads into a string, and values.c, the hashes, the truth values, the null pointer's
-                            relations, variant_size, equal_range and the compare with a view (1.6.130)
+                            relations, variant_size, equal_range and the compare with a view (1.6.130); readfirst.c, a
+                            string changed by a source in the string itself, c_str(s) and a view of s (1.6.138)
 test/ccllib/safe/           ccllib programs that the safe part refuses, as C and as C++: NAME.c, NAME.expect, and
-                            NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c and
-                            string_self_c_str.c, a borrow handed to a call that may replace its owner (0.293);
+                            NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c, a borrow
+                            handed to a call that may replace its owner (0.293; string_self_c_str.c beside it until
+                            1.6.138, when read_first took it);
                             view_*.c and span_*.c, what the safe part refuses of a view and of a span (0.295);
                             memset_live.c, a memset over a vector that holds memory (0.297; held_leak.c, a struct that
                             holds a vector never dropped, is taken since 1.6.137 and gone); optional_*.c and emplace_leaves.c, what an optional

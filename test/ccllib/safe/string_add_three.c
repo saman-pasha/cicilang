@@ -4,5 +4,5 @@
 int main(void) {
     string a = "a", b = "b", c = "c";
     string d = a + b + c;
-    return (int)size(d);
+    return (int)len(d);
 }

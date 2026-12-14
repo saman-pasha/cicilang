@@ -2,5 +2,5 @@
 #include <span.pl>
 int main(int argc, char **argv) {
     span<char *> s = {argv, (size_t)argc};
-    return (int)size(s);
+    return (int)len(s);
 }

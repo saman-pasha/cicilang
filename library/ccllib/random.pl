@@ -81,5 +81,5 @@ ccl_macro_bernoulli(R, P, E) :- ccllib_random_engine(R, N),
 %% shuffle(v, rng): libc++'s std::shuffle -- from the first element, each swapped with an element at it or after it, by
 %% uniform_int_distribution<ptrdiff_t> of [0, d]
 ccl_macro_shuffle(V, R, S) :- ccllib_alg_mut(V, _, N, T, 'shuffle'), ccllib_random_engine(R, EN),
-    ccl_c_stmts("{ size_t __ccl_n = @{N}_size(&@V); if (__ccl_n > 1) { for (size_t __ccl_f = 0, __ccl_d = __ccl_n - 1; __ccl_d > 0; __ccl_f++, __ccl_d--) { size_t __ccl_i = (size_t)@{EN}__uniform(&@R, 0, (uint64_t)__ccl_d + 1u, 64); if (__ccl_i != 0) { @T __ccl_x = @{N}_at(&@V, __ccl_f); *@{N}_index(&@V, __ccl_f) = @{N}_at(&@V, __ccl_f + __ccl_i); *@{N}_index(&@V, __ccl_f + __ccl_i) = __ccl_x; } } } }",
+    ccl_c_stmts("{ size_t __ccl_n = @{N}_len(&@V); if (__ccl_n > 1) { for (size_t __ccl_f = 0, __ccl_d = __ccl_n - 1; __ccl_d > 0; __ccl_f++, __ccl_d--) { size_t __ccl_i = (size_t)@{EN}__uniform(&@R, 0, (uint64_t)__ccl_d + 1u, 64); if (__ccl_i != 0) { @T __ccl_x = @{N}_at(&@V, __ccl_f); *@{N}_index(&@V, __ccl_f) = @{N}_at(&@V, __ccl_f + __ccl_i); *@{N}_index(&@V, __ccl_f + __ccl_i) = __ccl_x; } } } }",
                 ['V' = expr(V), 'R' = expr(R), 'N' = name(N), 'T' = type(T), 'EN' = name(EN)], S).

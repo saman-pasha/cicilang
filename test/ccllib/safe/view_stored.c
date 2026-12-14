@@ -8,5 +8,5 @@ static void put(string_view *to, const char *text) {
 int main(void) {
     string_view v = "abc";
     put(&v, "defg");
-    return (int)size(v);
+    return (int)len(v);
 }

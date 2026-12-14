@@ -15,7 +15,7 @@
 %%   `w = l' and `f(l)' move, as every object of an instance's type does; clone(l) copies, and gives new places;
 %%   at(l, p), l[p], next, insert_after and erase_after stop the program (abort) at a place that is no element's, and
 %%     front and pop_front on an empty list; a failed allocation stops it too;
-%%   size(l) and len(l) are there, which C++'s forward_list has not: the arena counts its elements;
+%%   len(l) is there, which C++'s forward_list has not: the arena counts its elements;
 %%   pop_front gives the element that it takes away; insert_after gives the new element's place -- the last one's of
 %%     several --, erase_after the place after the erased one; remove, remove_if, unique and erase_value give the count
 %%     that they took away;
@@ -38,7 +38,6 @@ fn_forward_list(Name, [T], Items) :-
 %% ever gave, `free' is the first of the erased ones; an erased node's `next' is the complement of the next erased
 %% one's number, which is past every number of a node, so __live knows it
 %% -- the capacity
-ccllib_forward_list_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_forward_list_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_forward_list_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_forward_list_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 4 / sizeof(@{N}_node); }").

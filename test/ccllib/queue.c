@@ -33,16 +33,16 @@ static int many(long n) {
         if (i % 3 == 0) { u += pop(h); w += pop(m); }
     }
     for (long i = 0; !empty(h); i++) { u += pop(h) % 7 * (i % 5); w += pop(m) % 7 * (i % 5); }
-    printf("%zu %ld %ld %ld %ld\n", size(q), t, u, w, total(q));
+    printf("%zu %ld %ld %ld %ld\n", len(q), t, u, w, total(q));
     return 0;
 }
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1]));
     queue<int> q;
-    printf("%d %zu\n", empty(q), size(q));
+    printf("%d %zu\n", empty(q), len(q));
     for (int i = 0; i < 20; i++) { push(q, i * 3); if (i % 3 == 2) printf("%d ", pop(q)); }
     emplace(q, 7);
-    printf("| %zu %zu %d %d %d\n", size(q), len(q), front(q), back(q), empty(q));
+    printf("| %zu %zu %d %d %d\n", len(q), len(q), front(q), back(q), empty(q));
     queue<int> r = [1, 2, 3];
     c := clone(r);
     push(c, 4);
@@ -50,25 +50,25 @@ int main(int argc, char **argv) {
     swap(r, c);
     int more[2] = {8, 9};
     push_range(r, more, 2);
-    printf("%d %d %zu %d %zu\n", front(r), back(r), size(r), back(c), size(c));
+    printf("%d %d %zu %d %zu\n", front(r), back(r), len(r), back(c), len(c));
     while (!empty(r)) printf("%d ", pop(r));
-    printf("| %zu\n", size(r));
+    printf("| %zu\n", len(r));
     priority_queue<int> h;
-    printf("%d %zu\n", empty(h), size(h));
+    printf("%d %zu\n", empty(h), len(h));
     unsigned x = 7;
     for (int i = 0; i < 12; i++) { x = x * 1103515245u + 12345u; push(h, (int)((x >> 8) % 100)); }
     emplace(h, 50);
     push_range(h, more, 2);
     g := clone(h);
-    printf("%zu %zu %d:", size(h), len(h), top(h));
+    printf("%zu %zu %d:", len(h), len(h), top(h));
     while (!empty(h)) printf(" %d", pop(h));
-    printf(" | %zu %d\n", size(g), top(g));
+    printf(" | %zu %d\n", len(g), top(g));
     priority_queue<int, later> m = [5, 3, 9, 1];
     push(m, 4);
     priority_queue<int, later> k;
     push(k, 100);
     swap(m, k);
-    printf("%zu %d %zu %d:", size(m), top(m), size(k), top(k));
+    printf("%zu %d %zu %d:", len(m), top(m), len(k), top(k));
     while (!empty(k)) printf(" %d", pop(k));
     printf("\n");
     priority_queue<job, lower_rank> jobs;
@@ -76,10 +76,10 @@ int main(int argc, char **argv) {
     push(jobs, (job){7, 11});
     push(jobs, (job){5, 12});
     job first = pop(jobs);
-    printf("%d %d %d %zu\n", first.rank, first.id, top(jobs).id, size(jobs));
+    printf("%d %d %d %zu\n", first.rank, first.id, top(jobs).id, len(jobs));
     queue<double> f = [2.5, -1];
     push(f, 4);
-    printf("%g %g %zu\n", front(f), back(f), size(f));
+    printf("%g %g %zu\n", front(f), back(f), len(f));
     printf("%ld\n", total(q));
     return 0;
 }

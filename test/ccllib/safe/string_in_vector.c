@@ -3,5 +3,5 @@
 #include <vector.pl>
 int main(void) {
     vector<string> names;
-    return (int)size(names);
+    return (int)len(names);
 }

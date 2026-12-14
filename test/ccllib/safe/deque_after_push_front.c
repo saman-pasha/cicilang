@@ -4,7 +4,7 @@
 #include <deque.pl>
 int main(void) {
     deque<int> d;
-    push_back(d, 1);
+    push(d, 1);
     int *p = &d[0];
     push_front(d, 2);
     printf("%d\n", *p);

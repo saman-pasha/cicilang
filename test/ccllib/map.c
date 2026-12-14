@@ -14,12 +14,12 @@ static unsigned rnd(void) { seed = seed * 1103515245u + 12345u; return seed >> 8
 static void show(const char *what, const map<int, long> *m) {
     printf("%s:", what);
     for (size_t p = begin(m); p != end(m); p = next(m, p)) printf(" %d=%ld", key(m, p), value(m, p));
-    printf(" | %zu\n", size(m));
+    printf(" | %zu\n", len(m));
 }
 static void show_multi(const char *what, const multimap<int, long> *m) {
     printf("%s:", what);
     for (size_t p = begin(m); p != end(m); p = next(m, p)) printf(" %d=%ld", key(m, p), value(m, p));
-    printf(" | %zu\n", size(m));
+    printf(" | %zu\n", len(m));
 }
 static long total(map<int, long> m) {
     long t = 0;
@@ -35,7 +35,7 @@ static int many(long n) {
     for (long i = 0; i < n; i++) { int k = (int)(rnd() % (unsigned)n); if (contains(m, k)) hits += at(m, k); }
     for (long i = 0; i < n / 2; i++) hits += (long)erase(m, (int)(rnd() % (unsigned)n));
     for (size_t p = begin(m); p != end(m); p = next(m, p)) sum += key(m, p) % 5 + value(m, p);
-    printf("%zu %ld %ld\n", size(m), hits, sum);
+    printf("%zu %ld %ld\n", len(m), hits, sum);
     return 0;
 }
 /* a walk of chance over a map's operations, n steps: what each leaves is put into one number */
@@ -81,9 +81,9 @@ static unsigned long walk_map(long n, int range) {
         }
         else if (i % 4096 == 0) {
             c := clone(m);
-            h = h * 3 + (unsigned long)(c == m) + (unsigned long)(c < m) + size(c);
+            h = h * 3 + (unsigned long)(c == m) + (unsigned long)(c < m) + len(c);
         }
-        h += size(m);
+        h += len(m);
     }
     for (size_t p = begin(m); p != end(m); p = next(m, p))
         h = h * 31 + (unsigned long)key(m, p) * 3 + (unsigned long)value(m, p);
@@ -125,7 +125,7 @@ static unsigned long walk_multimap(long n, int range) {
                 h = h * 3 + (unsigned long)value(m, p);
             }
         }
-        h += size(m);
+        h += len(m);
     }
     for (size_t p = begin(m); p != end(m); p = next(m, p))
         h = h * 31 + (unsigned long)key(m, p) * 3 + (unsigned long)value(m, p);
@@ -141,11 +141,11 @@ static int walk(long n) {
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1])) + walk(atol(argv[1]));
     map<int, long> m;
-    printf("%d %zu %d\n", empty(m), size(m), max_size(m) > 1000000);
+    printf("%d %zu %d\n", empty(m), len(m), max_size(m) > 1000000);
     for (int i = 0; i < 40; i++) printf("%d", insert(m, i * 7 % 23, (long)i * 10));
     printf(" %d %d %d\n", emplace(m, 100, 1), try_emplace(m, 100, 2), try_emplace(m, 101, 3));
     show("insert", &m);
-    printf("%zu %zu %d %d %zu %zu\n", size(m), len(m), contains(m, 5), contains(m, 99), count(m, 7), count(m, 99));
+    printf("%zu %zu %d %d %zu %zu\n", len(m), len(m), contains(m, 5), contains(m, 99), count(m, 7), count(m, 99));
     printf("%ld %ld %ld\n", at(m, 7), get(m, 14), m[21]);
     m[21] = 5;
     m[300] += 7;
@@ -171,18 +171,18 @@ int main(int argc, char **argv) {
     swap(m, c);
     printf("%ld %ld\n", at(m, 0), at(c, 0));
     clear(c);
-    printf("%d %zu\n", empty(c), size(c));
+    printf("%d %zu\n", empty(c), len(c));
     map<int, double, later> d = [5: 0.5, 3: 0.25, 9: 1.5];
     d[4] = 2;
     for (size_t q = begin(d); q != end(d); q = next(d, q)) printf("%d=%g ", key(d, q), value(d, q));
-    printf("| %zu %d\n", size(d), key(d, lower_bound(d, 6)));
+    printf("| %zu %d\n", len(d), key(d, lower_bound(d, 6)));
     map<int, point> ps;
     ps[3] = (point){3, 30};
     ps[1] = (point){1, 10};
     ps[3].y = 31;
-    printf("%d %d %d %zu\n", at(ps, 3).y, at(ps, 1).x, value(ps, begin(ps)).y, size(ps));
+    printf("%d %d %d %zu\n", at(ps, 3).y, at(ps, 1).x, value(ps, begin(ps)).y, len(ps));
     e := [int:double; 1: 2.5, 2: 0.5];
-    printf("%g %g %zu\n", at(e, 1), e[2], size(e));
+    printf("%g %g %zu\n", at(e, 1), e[2], len(e));
     multimap<int, long> mm;
     for (int i = 0; i < 12; i++) insert(mm, i * 5 % 4, (long)i);
     emplace(mm, 2, 100);
@@ -190,14 +190,14 @@ int main(int argc, char **argv) {
     printf("%zu %zu %d %ld %d\n", count(mm, 2), count(mm, 9), contains(mm, 3), value(mm, find(mm, 1)),
            key(mm, upper_bound(mm, 1)));
     p = erase_at(mm, next(mm, lower_bound(mm, 2)));
-    printf("%d %ld %zu %zu %zu\n", key(mm, p), value(mm, p), count(mm, 2), erase(mm, 3), size(mm));
+    printf("%d %ld %zu %zu %zu\n", key(mm, p), value(mm, p), count(mm, 2), erase(mm, 3), len(mm));
     multimap<int, long> mt;
     insert(mt, 2, 500);
     insert(mt, 0, 600);
     merge(mm, mt);
     mc := clone(mm);
     show_multi("multimap merge", &mm);
-    printf("%zu %d %d\n", size(mt), mm == mc, mm < mc);
+    printf("%zu %d %d\n", len(mt), mm == mc, mm < mc);
     printf("%ld\n", total(m));
     return 0;
 }

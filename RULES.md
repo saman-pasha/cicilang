@@ -4106,6 +4106,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/c/run/ownwords.c`, the word where it is the owner's -- a specifier, a qualifier, a parameter with no name before
   another, an own member, an own array behind an own pointer --, prints what clang's build prints with `own` defined
   empty, as C and, in the C++ gate, as C++; reader 197. (0.306)
+- **`own(fn)` AT AN OWNER'S DECLARATION NAMES ITS RELEASE** (owner's rule, the decision of 2026-12-14; 1.6.138;
+  `ccl_specs/10`, `ck_release_type/2`, `ck_consumes_arg/3`, `ir_release_calls/3`): `static own(fclose) FILE *files[2];`,
+  `own(counted) FILE *local[3] = {0};`, a struct's `own(fclose) FILE *f[3];` and an own local `own(fclose) FILE *one`.
+  The word reads at the head of the specifiers, a type's word after its `)`, so `int own(int x)` -- its type before --
+  is still the refusal of the word `own` as a name; the type holds `release(fn)` beside `own` on the pointee, and the
+  lowering takes neither for a C qualifier (`ir_own_qual/1`). A store over an element of such an array or over an own
+  pointer of static storage, the drain of a block's own array at its scope's end and of a struct's own array where the
+  struct is freed call fn where they called the C library's `free`, and an element handed to fn is moved out, its slot
+  nulled. A call of fn consumes the owner (`ck_consumes_arg/3`): a release of the C library that no rule of the closers
+  names, `fts_close`, frees it as `free` does, so a tied owner may go so; the program's own release takes an own
+  parameter and the owner as a move, a struct's own fields with it (`box_close`); `free`, a closer of the C library or a
+  deallocation of such an owner is refused, `owner released by fclose given to free: 'files'` (`release_other`); a fn
+  that is no function of the unit whose first parameter is a pointer is refused at the declaration, in a block or at
+  file scope, `owner whose release nothere is no function of a pointer: 'files'` (`release_unknown`). The program's own
+  release takes an own parameter: a plain one is a borrow, and the `fclose` in it `a borrow consumed`. An own array of
+  static storage is drained by nothing still, and lives to the end of the run. `test/c/run/ownrelease.c`, built as C and
+  as C++, counts each road's releases, with `&many[1]` for a `FILE **` parameter, which says no nested pointer's warning
+  (`ir_own_qual/1`); `test/c/safe/release_other.c`, `release_other_local.c`, `release_unknown.c` and `release_noptr.c`.
+  (1.6.138)
+- **A MACRO FILE'S C TEXT MAY MARK A PARAMETER `read_first`** (owner's rule, the decision of 2026-12-14; 1.6.138;
+  `ccl_specs/10`, `ccl_spec_word/1`, `ck_read_first_param/2`): the function reads the parameter before it replaces a
+  field of its object, so a borrow of that field handed there dangles nowhere, and the safe part takes it (the rule of a
+  borrow handed to a call that may replace its owner). The word is read in a macro's C text alone (`'$ccl_in_ctext'`);
+  in the program's own text it is no word, as an unknown type's name is (today the syntax stop of a parameter's unknown
+  type), so the program's own code has no such mark. `basic_string.pl` marks its sources that are a text of C or a view,
+  whole or a part, as its `__replace` copies a source that lies in the string first. (1.6.138)
 - **`x tie y` is the tie** (owner's rule, and the spelling): x lives within y. `tie` is CONTEXTUAL, read only where a
   tie can stand and only before a name (`ccl_id(tie), ccl_id(Y)`), so `std::tie` and a C variable `tie` are untouched.
   `ccl_tie//2` reads it after a declarator (init-declarator, member, parameter, function definition before `{`),
@@ -4360,9 +4386,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   Reader `k144`; `test/c/run/lazy.c` over `lazy.pl`, whose `stack_int_never` no unit holds, built as C and, by the C++
   gate, as C++; ccllib's `vector.pl`. (0.274)
 - **A CALL OF AN INSTANCE'S FUNCTION BY ITS OWN NAME** (0.274; `CCLLIB.md`: a generic call finds its instance by the
-  type of its argument): `push_back(v, 1)`, where `v` is an object of an instance's type or a pointer to one and no
-  macro is named `push_back`, is `vector_int_push_back(&v, 1)` where the instance has that function, declared or made
-  now (`ccl_inst_call/4`, a clause of `ccl_call_or_macro/3` after the macros'). A name with several forms is told by the
+  type of its argument): `push(v, 1)`, where `v` is an object of an instance's type or a pointer to one and no macro is
+  named `push`, is `vector_int_push(&v, 1)` where the instance has that function, declared or made now
+  (`ccl_inst_call/4`, a clause of `ccl_call_or_macro/3` after the macros'). A name with several forms is told by the
   count of its arguments: `resize(v, n, x)` asks `<instance>_resize3` first, then `<instance>_resize`
   (`ccl_inst_call_fn/5`); since 0.288 the type of an argument tells them too, by names that go before these (the next
   rule). An argument that is an instance's object goes by its address where the parameter is a pointer to that instance
@@ -4410,10 +4436,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   prints, as C and, by the C++ gate, as C++. Reader 186, 198. (0.288, 0.308)
 - **A CALL BY NAME THAT FITS NO FORM OF ITS NAME IS REFUSED BY NAME** (0.288; three holes as old as the call by name,
   each found by a probe), in C and in C++. ITS COUNT OF ARGUMENTS (C17 6.5.2.2/2): `insert(v, 7)` over a vector, the
-  place left out, and `push_back(v, 7, 8)` were built, the call made with the arguments that it had, and the function
-  read what a register held for the others. A call with another count than its function takes is `insert of vector_int
-  takes 3 argument(s), and the call has 2` (`ccl_inst_call_miscount/4`, where `ccl_inst_call_fn/5` finds the plain name;
-  a name with a word of another count is no form of the call, the rule above). AN ARGUMENT WHERE THE FUNCTION TAKES A
+  place left out, and `push(v, 7, 8)` were built, the call made with the arguments that it had, and the function read
+  what a register held for the others. A call with another count than its function takes is `insert of vector_int takes
+  3 argument(s), and the call has 2` (`ccl_inst_call_miscount/4`, where `ccl_inst_call_fn/5` finds the plain name; a
+  name with a word of another count is no form of the call, the rule above). AN ARGUMENT WHERE THE FUNCTION TAKES A
   POINTER TO THE INSTANCE (`ccl_inst_call_arg/5`): the instance's object goes by its address, and any other argument
   went as it was written -- `swap(v, 5)` built, a pointer made of the number (`inttoptr`), and `splice(l, 0, "abc")`
   built, the text read as a list; each ended in a segmentation fault. An argument whose type the reader knows and that
@@ -4426,7 +4452,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   POINTER TO THE INSTANCE -- a number, a pointer to an element -- an argument of another type is a plain call's (Not
   done). Reader `k161` over `test/c/name_arg_ok.c` and the refusals `name_arg_num.c`, `name_arg_text.c`,
   `name_arg_ptr.c`, `name_arg_other.c` and `name_arg_count.c`; `test/ccllib/safe/swap_number.c`, `swap_other.c`,
-  `splice_text.c`, `insert_count.c` and `push_back_count.c`, as C and as C++. (0.288)
+  `splice_text.c`, `insert_count.c` and `push_count.c`, as C and as C++. (0.288)
 - **A MACRO FILE'S C HEADER** (0.274): `NAME.pl.h` beside `NAME.pl` is included with it, before it, where the directive
   stands (`ccl_external//3` gives the two includes as one splice, `ccl_include_item/5`): the declarations that the macro
   file's C text calls, so that a program includes the macro file alone -- `<vector.pl>` brings `<stdlib.h>`'s `realloc`,
@@ -4677,7 +4703,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   defined: its type macro defines no plain_inc`), and in C++ the operator is then C++'s own. `p == nullptr` ASKS
   `<name>_eq_nullptr_t`: the type of `nullptr` has a word (`ccl_basic_word/2`), as `(void *)0`'s is `ptr_void`, so C's
   `p == NULL` asks `<name>_eq_ptr_void`. A CLASS'S DATA MEMBER IS TYPED IN A MEMBER FUNCTION'S BODY
-  (`ccl_iop_type_of/2`, over the frame that the format macros read, 1.6.73): `len(items)`, `push_back(this->items, x)`,
+  (`ccl_iop_type_of/2`, over the frame that the format macros read, 1.6.73): `len(items)`, `push(this->items, x)`,
   `items[i]`, `if (p)` and `*p` over a member that is an instance's object are the instance's calls there. They were
   read as they were written -- the reader declares neither `this` nor the class's members in the body --, and the safe
   part refused what it was handed (`a borrowed struct's own field not whole at the return`). A local of the member's
@@ -13500,12 +13526,15 @@ in the first topic (The ccllib gate).
   makes a text of a list of lines: a line with a condition -- `multi-"..."`, `map-"..."`, `multi+map-"..."` -- is kept
   where the list `Holds` has each word of it (`ccllib_text_holds/2`), so the four containers of the tree are one list of
   lines, and the four of the hash table another. (0.275, 0.283)
-- THE NAMES ARE C++'S (`push_back`, `size`, `empty`, `insert`, `erase`): a call finds its function by the type of its
-  first argument, so no macro is named as a function is. Where C++ tells two forms by their arguments' types, the
-  count tells them (`resize(v, n)` and `resize(v, n, x)`; `insert(v, i, x)` and `insert(v, i, n, x)`; `erase(v, i)` and
-  `erase(v, i, j)`) or C++23's own name does (`insert_range`, `append_range`, `assign_range`), and a place is an index
-  where C++ takes an iterator. `push`, `pop` and `len`, the short names of the plan's examples, stand beside them.
-  (0.274)
+- - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
+  and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
+  1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
+  C++ tells two forms by their arguments' types, the count tells them (`resize(v, n)` and `resize(v, n, x)`; `insert(v,
+  i, x)` and `insert(v, i, n, x)`; `erase(v, i)` and `erase(v, i, j)`) or C++23's own name does (`insert_range`,
+  `append_range`, `assign_range`), and a place is an index where C++ takes an iterator. Until 1.6.138 `push`, `pop` and
+  `size` stood beside the short names; since then no module defines them, a call of one is `has no function push_back:
+  its type macro defines no vector_int_push_back`, and each program's twin over `std::` keeps C++'s names. (0.274,
+  1.6.138)
 - THE RELATIONS OF EVERY MODULE THAT HAS `<` ARE C++20'S (0.304; [container.reqmts]/43, [expr.spaceship],
   [pairs.spec]/1, [optional.relops]): a vector's, an array's, a deque's, a list's, a forward list's, a stack's, a
   queue's, a set's and a map's `<`, `>`, `<=` and `>=` go by the synthesized three-way order of their elements -- the
@@ -13533,30 +13562,27 @@ in the first topic (The ccllib gate).
 
 - `vector<T>` is `vector_T`, a struct of a length, a capacity and an own buffer; `vector<int> v;` is an empty one,
   dropped where its scope ends; `[int; 5, 3, 9]` makes one (`_from`). The whole surface of `std::vector`, 40 functions
-  and the drop: `size`, `len`, `empty`, `capacity`, `max_size`, `reserve`, `shrink_to_fit`; `at`, `v[i]` (`_index`),
-  `front`, `back`, `data`, `begin`, `end`; `push_back`, `push`, `emplace_back`, `pop_back`, `pop`, `clear`, `insert`
-  (two forms), `emplace`, `insert_range`, `append_range`, `erase` (two forms), `erase_value` (C++20's `std::erase`),
-  `resize` (two forms), `assign`, `assign_range`, `swap`; `clone`; `==`, `<`, `<=` and `>=` and what follows from them
-  (`_eq`, `_lt`, `_le`, `_ge`; the last two since 0.304); and `__grow`, an inner helper that no call by name reaches: it
-  makes room for n more elements, twice the capacity at least, and stops the program where the count wraps. (0.274,
-  0.304)
+  and the drop: `len`, `empty`, `capacity`, `max_size`, `reserve`, `shrink_to_fit`; `at`, `v[i]` (`_index`), `front`,
+  `back`, `data`, `begin`, `end`; `push`, `emplace_back`, `pop`, `clear`, `insert` (two forms), `emplace`,
+  `insert_range`, `append_range`, `erase` (two forms), `erase_value` (C++20's `std::erase`), `resize` (two forms),
+  `assign`, `assign_range`, `swap`; `clone`; `==`, `<`, `<=` and `>=` and what follows from them (`_eq`, `_lt`, `_le`,
+  `_ge`; the last two since 0.304); and `__grow`, an inner helper that no call by name reaches: it makes room for n more
+  elements, twice the capacity at least, and stops the program where the count wraps. (0.274, 0.304)
 - WHAT DIFFERS FROM C++: `w = v` and `f(v)` move, as every object of an instance's type does, and `clone(v)` copies.
-  `at(v, i)`, `v[i]`, `front`, `back` and `pop_back` stop the program (`abort`) at an index past the end or on an empty
-  vector, where C++'s `at` throws and the others are undefined; a failed allocation stops it too. `pop_back` gives the
+  `at(v, i)`, `v[i]`, `front`, `back` and `pop` stop the program (`abort`) at an index past the end or on an empty
+  vector, where C++'s `at` throws and the others are undefined; a failed allocation stops it too. `pop` gives the
   element that it takes away. `vector<bool>` is a vector of `bool`, a byte an element. (0.274)
-- AN ELEMENT IS A VALUE WITH NO POINTER IN IT: a scalar, an enum, a plain struct of those. A vector of vectors, of
-  owned pointers or of borrowed ones is refused where its type is written, `a vector's element is a value with no
-  pointer in it, and vector_int holds one` (`ccllib_plain_element/2` over `ccl_holds_pointer/1`): the owner's rule on
-  containers of owners is open
-  (`CCLLIB.md`'s decision 2). The refusal is the module's own: with functions made at their first call the safe part
-  sees `push_back` alone, takes the move of the element into the buffer, and the drop, which frees the buffer, would
-  leak what the elements own. (0.274)
+- AN ELEMENT IS A VALUE WITH NO POINTER IN IT: a scalar, an enum, a plain struct of those. A vector of vectors, of owned
+  pointers or of borrowed ones is refused where its type is written, `a vector's element is a value with no pointer in
+  it, and vector_int holds one` (`ccllib_plain_element/2` over `ccl_holds_pointer/1`): the owner's rule on containers of
+  owners is open (`CCLLIB.md`'s decision 2). The refusal is the module's own: with functions made at their first call
+  the safe part sees `push` alone, takes the move of the element into the buffer, and the drop, which frees the buffer,
+  would leak what the elements own. (0.274)
 - THE BORROWS: `begin(v)`, `end(v)`, `data(v)` and `&v[i]` are tied to the vector (`tie v`) and take it as const, so
-  they are borrows of its buffer that one another keep; each function that takes the vector not as const --
-  `push_back`, `insert`, `erase`, `resize`, `reserve`, `shrink_to_fit`, `assign`, `clear`, `pop_back`, `swap` -- may
-  replace the buffer and ends them (the safe part's rule of 0.265): iterator invalidation is found at compile time, in
-  C and in C++. `test/ccllib/safe/begin_after_push.c`, `index_after_resize.c`, `data_after_clear.c`,
-  `use_after_move.c`. (0.274)
+  they are borrows of its buffer that one another keep; each function that takes the vector not as const -- `push`,
+  `insert`, `erase`, `resize`, `reserve`, `shrink_to_fit`, `assign`, `clear`, `pop`, `swap` -- may replace the buffer
+  and ends them (the safe part's rule of 0.265): iterator invalidation is found at compile time, in C and in C++.
+  `test/ccllib/safe/begin_after_push.c`, `index_after_resize.c`, `data_after_clear.c`, `use_after_move.c`. (0.274)
 - `test/ccllib/vector.c` calls each function once at least, over `int`, `double`, a plain struct and `bool`, and its
   twin `vector.cpp` over `std::vector` prints the same lines. Its unit holds 67 functions for four instances, where the
   twin's holds 519; two units that call different functions of `vector<int>` link, one kept of what both made
@@ -13590,17 +13616,16 @@ in the first topic (The ccllib gate).
   capacity is a power of two and the element at the place i is `data[(head + i) & (cap - 1)]`, so each end takes and
   gives an element in constant time, no element moves for it, and `d[i]` is one mask away. The ring grows in its place
   by twice (`realloc`), and the part of it that went round the old end is put after it (`__grow`). The surface of
-  `std::deque`, 38 functions and the drop: `size`, `len`, `empty`, `max_size`, `shrink_to_fit`; `at`, `d[i]` (`_index`),
-  `front`, `back`; `push_back`, `push`, `emplace_back`, `push_front`, `emplace_front`, `pop_back`, `pop`, `pop_front`,
-  `clear`; `insert` (two forms), `emplace`, `insert_range`, `append_range`, `prepend_range`, `erase` (two forms),
-  `erase_value`, `resize` (two forms), `assign`, `assign_range`, `swap`; `clone`; `==`, `<`, `<=` and `>=` and what
-  follows from them. `insert` and `erase` at a place move the elements of the nearer end (`__open`), as C++'s do.
-  (0.276, 0.304)
-- WHAT DIFFERS FROM C++, beside what differs for the vector (the move, `clone`, the stop past the end, `pop_back` and
+  `std::deque`, 38 functions and the drop: `len`, `empty`, `max_size`, `shrink_to_fit`; `at`, `d[i]` (`_index`),
+  `front`, `back`; `push`, `emplace_back`, `push_front`, `emplace_front`, `pop`, `pop_front`, `clear`; `insert` (two
+  forms), `emplace`, `insert_range`, `append_range`, `prepend_range`, `erase` (two forms), `erase_value`, `resize` (two
+  forms), `assign`, `assign_range`, `swap`; `clone`; `==`, `<`, `<=` and `>=` and what follows from them. `insert` and
+  `erase` at a place move the elements of the nearer end (`__open`), as C++'s do. (0.276, 0.304)
+- WHAT DIFFERS FROM C++, beside what differs for the vector (the move, `clone`, the stop past the end, `pop` and
   `pop_front` that give the element): THERE IS NO `begin`, `end` OR `data` -- a ring is not one run of memory, a loop
   goes by the index, and `begin(d)` is refused by name, `deque_int has no function begin`
   (`test/ccllib/safe/deque_no_begin.c`). `&d[i]` is a borrow tied to the deque, which each function that takes the deque
-  not as const ends, A PUSH AT AN END AMONG THEM: C++ keeps a reference to an element over `push_back` and `push_front`,
+  not as const ends, A PUSH AT AN END AMONG THEM: C++ keeps a reference to an element over `push` and `push_front`,
   since its deque is a table of blocks and no element moves, and a ring moves its elements when it grows
   (`deque_after_push_front.c`). There is no `capacity` and no `reserve`, as `std::deque` has none. (0.276)
 - `test/ccllib/deque.c` over `int`, `double` and a plain struct, and its twin `deque.cpp` over `std::deque`. ITS COUNT
@@ -13621,14 +13646,14 @@ in the first topic (The ccllib gate).
   element's while the element is in the list -- over every insert, every erase of another element, a `sort`, a `reverse`
   and the arena's growth --, as a C++ iterator of a list does; the number of an erased node is given to a later one.
   (0.277)
-- The surface of `std::list`, 53 functions and the drop: `size`, `len`, `empty`, `max_size`; `begin`, `end`, `next`,
-  `prev`, `at`, `l[p]` (`_index`), `front`, `back`; `insert` (two forms; it gives the new element's place), `emplace`,
-  `insert_range`, `append_range`, `prepend_range`, `push_back`, `push`, `emplace_back`, `push_front`, `emplace_front`,
-  `erase` (two forms; it gives the place after), `pop_back`, `pop`, `pop_front`, `clear`, `resize` (two forms),
-  `assign`, `assign_range`, `swap`; `remove`, `erase_value`, `remove_if`, `unique` (two forms), `reverse`, `sort` (two
-  forms), `merge` (two forms), `splice` (three forms); `clone`; `==`, `<`, `<=` and `>=` and what follows from them.
-  `sort` is a merge sort by the nodes' links, its text `ccllib_msort_text/5` in `ccllib.pl`: no element moves, each
-  keeps its place, and equal elements keep their order. (0.277, 0.304)
+- The surface of `std::list`, 53 functions and the drop: `len`, `empty`, `max_size`; `begin`, `end`, `next`, `prev`,
+  `at`, `l[p]` (`_index`), `front`, `back`; `insert` (two forms; it gives the new element's place), `emplace`,
+  `insert_range`, `append_range`, `prepend_range`, `push`, `emplace_back`, `push_front`, `emplace_front`, `erase` (two
+  forms; it gives the place after), `pop`, `pop_front`, `clear`, `resize` (two forms), `assign`, `assign_range`, `swap`;
+  `remove`, `erase_value`, `remove_if`, `unique` (two forms), `reverse`, `sort` (two forms), `merge` (two forms),
+  `splice` (three forms); `clone`; `==`, `<`, `<=` and `>=` and what follows from them. `sort` is a merge sort by the
+  nodes' links, its text `ccllib_msort_text/5` in `ccllib.pl`: no element moves, each keeps its place, and equal
+  elements keep their order. (0.277, 0.304)
 - WHAT DIFFERS FROM C++, beside what differs for the vector: a place that is no element's stops the program (`__live`,
   in `at`, `l[p]`, `next`, `prev`, `insert` and `erase`), where C++ is undefined. `&l[p]` is a borrow of the arena, tied
   to the list, which each function that takes the list not as const ends, and the place p is a number and stays
@@ -13656,12 +13681,12 @@ in the first topic (The ccllib gate).
   (two forms), `assign`, `assign_range`, `swap`; `remove`, `erase_value`, `remove_if`, `unique` (two forms), `reverse`,
   `sort` (two forms: the list's merge sort by the links, one text for both modules), `merge` (two forms), `splice_after`
   (three forms); `clone`; `==`, `<`, `<=` and `>=` and what follows from them. (0.278, 0.304)
-- WHAT DIFFERS FROM C++, beside what differs for the list: `size(l)` and `len(l)` are there, which `std::forward_list`
-  has not -- the arena counts its elements. An erased node's link is the complement of the next erased node's number,
-  past every node's number, so a place that is no element's is known with no word more in a node, and it stops the
-  program (`__live`). There is no `push_back`, no `back` and no `prev`, as in C++: `forward_list_int has no function
-  push_back` (`test/ccllib/safe/forward_list_no_back.c`). `merge(l, l)` does nothing, and a `splice_after` of the whole
-  list into itself stops the program. (0.278)
+- WHAT DIFFERS FROM C++, beside what differs for the list: `len(l)` is there, which `std::forward_list` has not -- the
+  arena counts its elements. An erased node's link is the complement of the next erased node's number, past every node's
+  number, so a place that is no element's is known with no word more in a node, and it stops the program (`__live`).
+  There is no `push`, no `back` and no `prev`, as in C++, which has no `push`: `forward_list_int has no function push`
+  (`test/ccllib/safe/forward_list_no_back.c`). `merge(l, l)` does nothing, and a `splice_after` of the whole list into
+  itself stops the program. (0.278)
 - `test/ccllib/forward_list.c` over `int`, `double` and a plain struct, and its twin `forward_list.cpp` over
   `std::forward_list`; its count run ends with a walk of chance that keeps a place, and the twin counts its elements by
   hand there. Over libc++ 22 the unit holds 79 functions in 38 KB where the twin's holds 313 in 202 KB, and the count
@@ -13934,18 +13959,17 @@ in the first topic (The ccllib gate).
 - THE SURFACE OF `std::string`: 182 functions, which a call, an operator or `to_string` asks, and 11 inner ones, each
   made at its first use, the forms of a name told apart by the count of their arguments and by the type of one (0.288):
   `size`, `length`, `len`, `empty`, `capacity`, `max_size`, `reserve`, `shrink_to_fit`, `clear`, `resize`; `at`, `s[i]`,
-  `front`, `back`, `c_str`, `data`, `begin`, `end`; `push_back`, `pop_back` (which gives the character), `push`, `pop`,
-  `erase` in three forms, and C++20's `std::erase(s, c)` as `erase_value`; `append`, `assign`, `insert` and `replace`,
-  each of a string, a part of a string from a place, a part of a place and a count, a text of C, a text and its count,
-  and a count of a character (the tables `ccllib_string_change/5` and `ccllib_string_source/6`); `swap`, `copy`,
-  `substr`; the six searches -- `find`, `rfind`, `find_first_of`, `find_first_not_of`, `find_last_of`,
-  `find_last_not_of` -- of a string, a text, a text and its count, or a character, from a place or from where C++'s
-  begins (`ccllib_string_search/4`, `ccllib_string_text/4`); C++20's `starts_with` and `ends_with` and C++23's
-  `contains`; `compare` in seven forms; `==`, `!=`, `<`, `>`, `<=` and `>=` with a string or a text on either side (the
-  reader's mirrored operators, 0.291); `+` of a string, a text or a character on either side, and `+=` of each; `stoi`,
-  `stol`, `stoll`, `stoul`, `stoull`, `stof`, `stod` and `stold`, with their place and, for an integer, their base
-  (`ccllib_string_number/4`); `to_string` of each integer and floating type, `<string.pl>`'s macro, by the argument's
-  type. (0.291)
+  `front`, `back`, `c_str`, `data`, `begin`, `end`; `push`, `pop` (which gives the character), `erase` in three forms,
+  and C++20's `std::erase(s, c)` as `erase_value`; `append`, `assign`, `insert` and `replace`, each of a string, a part
+  of a string from a place, a part of a place and a count, a text of C, a text and its count, and a count of a character
+  (the tables `ccllib_string_change/5` and `ccllib_string_source/6`); `swap`, `copy`, `substr`; the six searches --
+  `find`, `rfind`, `find_first_of`, `find_first_not_of`, `find_last_of`, `find_last_not_of` -- of a string, a text, a
+  text and its count, or a character, from a place or from where C++'s begins (`ccllib_string_search/4`,
+  `ccllib_string_text/4`); C++20's `starts_with` and `ends_with` and C++23's `contains`; `compare` in seven forms; `==`,
+  `!=`, `<`, `>`, `<=` and `>=` with a string or a text on either side (the reader's mirrored operators, 0.291); `+` of
+  a string, a text or a character on either side, and `+=` of each; `stoi`, `stol`, `stoll`, `stoul`, `stoull`, `stof`,
+  `stod` and `stold`, with their place and, for an integer, their base (`ccllib_string_number/4`); `to_string` of each
+  integer and floating type, `<string.pl>`'s macro, by the argument's type. (0.291)
 - **EVERY CHANGE OF THE CHARACTERS IS ONE OF TWO INNER FUNCTIONS**: `__replace` puts n2 characters of a source in the
   place of the n1 at a place, and `__fill` n2 copies of a character. A SOURCE THAT IS IN THE STRING ITSELF -- `append(s,
   s)`, `insert(s, 0, s, 2, 3)` -- IS COPIED FIRST: the room for the new characters may move the block, and the tail's
@@ -13953,28 +13977,28 @@ in the first topic (The ccllib gate).
   -- is refused since 0.293 (a borrow handed to a call that may replace its owner, the safe part's topic), which does
   not see that the change copies it first: the part goes by the string and its place, `append(s, s, 2)`. A NUL STANDS
   AFTER THE LAST CHARACTER after every function, so `c_str` gives the block or the object as it is. A GROWTH IS TO TWICE
-  THE CAPACITY AT LEAST (`__room`), so n push_backs cost O(n), and `shrink_to_fit` gives a short string its object
-  again. `__cmp` compares the characters as unsigned and then the counts, as `char_traits<char>` does. (0.291, 0.293)
+  THE CAPACITY AT LEAST (`__room`), so n pushes cost O(n), and `shrink_to_fit` gives a short string its object again.
+  `__cmp` compares the characters as unsigned and then the counts, as `char_traits<char>` does. (0.291, 0.293)
 - WHAT DIFFERS FROM C++: A PLACE PAST THE LAST CHARACTER STOPS THE PROGRAM (`abort`) -- `at`, `s[i]` past the NUL
-  (`s[size(s)]` is the NUL, as C++'s is), `front`, `back` and `pop_back` of an empty string, a change, `substr`, `copy`
-  and `compare` from a place past the end, and a part of another string from a place past its end --, and so do
-  `reserve` and a change past `max_size`, and a number of a text where there is none or where it is past its type's
-  range: C++ throws at each, and its `pop_back` of an empty string is undefined. `pop_back` gives the character, where
-  C++'s gives nothing. A place is an index, as C++'s index forms have it, and `begin` and `end` give pointers.
-  `c_str(s)`, `data(s)`, `&s[i]` and `begin(s)` are borrows of the string, which a change of it ends (the safety rule of
-  0.265, `use of a borrow after a call that may replace its owner`). `a + b + c` is refused, `the operator + of
-  basic_string_char takes the address of its operand, which is no lvalue: name it first`: the string that `a + b` makes
-  has no name, and the operator takes the addresses of its operands -- `t := a + b; d := t + c;` is the form --, and so
-  is a call of the instance's function over a string that a call makes, `stoi(to_string(42))` (`stoi of
-  basic_string_char takes the address of its argument, which is no lvalue: name it first`). A string is no text of C:
-  `puts(s)` is `no conversion from 'basic_string_char' to 'const char *'`, and `c_str(s)` gives the text; a text is no
-  value of a string parameter, `no conversion from 'char *' to 'string'` (C has no conversion of a value to a record; a
-  string moved into the parameter is one). A number makes no string, `to_string(42)` does, and `to_string("abc")` is
-  refused (`to_string takes a number`). A vector of strings waits for the containers of owners (decision 2): `a vector's
-  element is a value with no pointer in it, and string holds one`. Thirteen programs of `test/ccllib/safe/`, as C and as
-  C++: `string_c_str_after_append.c`, `string_index_after_push.c`, `string_use_after_move.c`, `string_in_vector.c`,
-  `string_of_number.c`, `string_of_wide.c`, `string_find_double.c`, `string_append_int.c`, `string_eq_char.c`,
-  `string_to_string_text.c`, `string_no_text.c`, `string_text_by_value.c` and `string_add_three.c`. (0.291)
+  (`s[len(s)]` is the NUL, as C++'s is), `front`, `back` and `pop` of an empty string, a change, `substr`, `copy` and
+  `compare` from a place past the end, and a part of another string from a place past its end --, and so do `reserve`
+  and a change past `max_size`, and a number of a text where there is none or where it is past its type's range: C++
+  throws at each, and its `pop` of an empty string is undefined. `pop` gives the character, where C++'s gives nothing. A
+  place is an index, as C++'s index forms have it, and `begin` and `end` give pointers. `c_str(s)`, `data(s)`, `&s[i]`
+  and `begin(s)` are borrows of the string, which a change of it ends (the safety rule of 0.265, `use of a borrow after
+  a call that may replace its owner`). `a + b + c` is refused, `the operator + of basic_string_char takes the address of
+  its operand, which is no lvalue: name it first`: the string that `a + b` makes has no name, and the operator takes the
+  addresses of its operands -- `t := a + b; d := t + c;` is the form --, and so is a call of the instance's function
+  over a string that a call makes, `stoi(to_string(42))` (`stoi of basic_string_char takes the address of its argument,
+  which is no lvalue: name it first`). A string is no text of C: `puts(s)` is `no conversion from 'basic_string_char' to
+  'const char *'`, and `c_str(s)` gives the text; a text is no value of a string parameter, `no conversion from 'char *'
+  to 'string'` (C has no conversion of a value to a record; a string moved into the parameter is one). A number makes no
+  string, `to_string(42)` does, and `to_string("abc")` is refused (`to_string takes a number`). A vector of strings
+  waits for the containers of owners (decision 2): `a vector's element is a value with no pointer in it, and string
+  holds one`. Thirteen programs of `test/ccllib/safe/`, as C and as C++: `string_c_str_after_append.c`,
+  `string_index_after_push.c`, `string_use_after_move.c`, `string_in_vector.c`, `string_of_number.c`,
+  `string_of_wide.c`, `string_find_double.c`, `string_append_int.c`, `string_eq_char.c`, `string_to_string_text.c`,
+  `string_no_text.c`, `string_text_by_value.c` and `string_add_three.c`. (0.291)
 - **A STRING MEETS A VIEW** (0.295; C++17's forms over a string_view): `string s = v;` makes a string of a view's
   characters (`_of_basic_string_view_char`, where C++ writes `std::string s(v)`), and `s = v` assigns them; `append`,
   `assign`, `insert` and `replace` take a view whole, from a place, or a part of it (three rows of
@@ -13991,24 +14015,24 @@ in the first topic (The ccllib gate).
   but two, which lack a place's check and the count's bound together --, and each is reported. By
   `test/ccllib/alone/string_rules.c`, which names the rule: `__room` that grows to the need alone; `__set_cap` that
   copies a short string without its NUL; `__p` that gives the object's bytes whatever the block; `__replace` that copies
-  no source in the string itself; `__splice`, `__fill`, `clear`, `resize`, `pop_back`, `erase_value` and `push_back`
-  that write no NUL; a short string's capacity of sixteen, and `__room` that takes sixteen characters in the object;
-  `reserve` that gives a short string no block; `shrink_to_fit` that keeps a block for a short string, or leaves a long
-  one's capacity; a change that takes more characters than there are; `__cmp` by signed characters, or with no look at
-  the counts; `==` with no look at the counts; `substr`, `copy` and `compare` that take more characters than the part
-  has; `find` that misses a find at the end, or gives the place of an empty text past the end; `rfind` and
-  `find_last_of` with no look at the place, and `find_first_of` from the start; `swap` of the blocks alone;
-  `erase_value` that gives the count it keeps; `ends_with` that looks at the start; `+=` of a string that assigns it. By
-  a case of `stops.c` that is not stopped: `s[i]`, `at`, `front`, `back` and `pop_back` with no bound; a change,
-  `substr`, `copy` and `compare` from a place past the end; a part of another string from a place past its end;
-  `__splice`, `__fill` and `__set_cap` with no bound of `max_size`; `stoi` past an int, `stoul` past its range, and
-  `stoi` and `stod` of no number. By `string.c` against its twin: `s[i]` that refuses the place of the NUL, the place
-  after a number that is not written, and the reader's `<` mirrored to the instance's `<`, its `!=` to `==`, its `>`
-  with no typed `_gt_`, and the lowering that takes no definition from the header that holds it (`undeclared(errno)`).
-  TWO CHECKS OF A PLACE ARE REPEATED BY THE COUNT'S BOUND: `substr(s, pos)` past the end, and `append(s, t, at)` with at
-  past t's end, give a count that wraps to past `max_size`, which `__splice` stops, so the copy that lacks the place's
-  check stopped all the same, and only a copy that lacks the bound too was reported; `substr(s, 4, 0)` and `append(s, t,
-  npos)`, whose counts do not wrap, are the two cases of `stops.c` that report each check alone. (0.291)
+  no source in the string itself; `__splice`, `__fill`, `clear`, `resize`, `pop`, `erase_value` and `push` that write no
+  NUL; a short string's capacity of sixteen, and `__room` that takes sixteen characters in the object; `reserve` that
+  gives a short string no block; `shrink_to_fit` that keeps a block for a short string, or leaves a long one's capacity;
+  a change that takes more characters than there are; `__cmp` by signed characters, or with no look at the counts; `==`
+  with no look at the counts; `substr`, `copy` and `compare` that take more characters than the part has; `find` that
+  misses a find at the end, or gives the place of an empty text past the end; `rfind` and `find_last_of` with no look at
+  the place, and `find_first_of` from the start; `swap` of the blocks alone; `erase_value` that gives the count it
+  keeps; `ends_with` that looks at the start; `+=` of a string that assigns it. By a case of `stops.c` that is not
+  stopped: `s[i]`, `at`, `front`, `back` and `pop` with no bound; a change, `substr`, `copy` and `compare` from a place
+  past the end; a part of another string from a place past its end; `__splice`, `__fill` and `__set_cap` with no bound
+  of `max_size`; `stoi` past an int, `stoul` past its range, and `stoi` and `stod` of no number. By `string.c` against
+  its twin: `s[i]` that refuses the place of the NUL, the place after a number that is not written, and the reader's `<`
+  mirrored to the instance's `<`, its `!=` to `==`, its `>` with no typed `_gt_`, and the lowering that takes no
+  definition from the header that holds it (`undeclared(errno)`). TWO CHECKS OF A PLACE ARE REPEATED BY THE COUNT'S
+  BOUND: `substr(s, pos)` past the end, and `append(s, t, at)` with at past t's end, give a count that wraps to past
+  `max_size`, which `__splice` stops, so the copy that lacks the place's check stopped all the same, and only a copy
+  that lacks the bound too was reported; `substr(s, 4, 0)` and `append(s, t, npos)`, whose counts do not wrap, are the
+  two cases of `stops.c` that report each check alone. (0.291)
 - `test/ccllib/string.c`, the whole surface, and its twin `string.cpp` over `std::string`; the count run builds a text
   of ten million characters, puts "xyz" in the place of each "ab" by a search and appends, and reads numbers back from
   their texts. Over libc++ 22 the unit holds 150 functions for its one instance in 63 KB where the twin's holds 210 in
@@ -14344,13 +14368,14 @@ in the first topic (The ccllib gate).
 - WHAT DIFFERS FROM C++: the object is a value with no pointer in it (decision 2), no array and no void -- `a
   unique_ptr's object is a value with no pointer in it, and ptr_char holds one`, `a unique_ptr's object is no array:
   unique_ptr<T[]> waits` (a type of no bound has no word, `ccl_type_word/2`), `a unique_ptr's object is no void` --; one
-  type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter, and the release of an object of
-  another kind, wait for the owner's word (0.307's question of a `FILE` and an `SSL_SESSION`); make_unique takes a value
-  of T or none, where C++ passes its arguments to a constructor; a unique_ptr is made of an own pointer, and the address
-  of a local is none, `a unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `!p`, `p == NULL` and
-  `p == nullptr` are its `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` and the order beside
-  a null pointer since 1.6.132; `clone(p)` is refused by name, as C++ deletes the copy; there is no `get_deleter`;
-  `hash(p)` and `out << p` came at 1.6.130. (0.309)
+  type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter waits -- a C owner names the release
+  of an object of another kind by `own(fn)` at its declaration since 1.6.138 (0.307's question of a `FILE` and an
+  `SSL_SESSION`), and a unique_ptr takes no such word; make_unique takes a value of T or none, where C++ passes its
+  arguments to a constructor; a unique_ptr is made of an own pointer, and the address of a local is none, `a
+  unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its
+  `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` and the order beside a null pointer since
+  1.6.132; `clone(p)` is refused by name, as C++ deletes the copy; there is no `get_deleter`; `hash(p)` and `out << p`
+  came at 1.6.130. (0.309)
 - `test/ccllib/unique_ptr.c` -- the birth, make_unique of a value and of none, a unique_ptr made of an own pointer, `*p`
   and `p->m` as values and as places, `get`, `release`, `reset` of none and of an own pointer, `swap`, each relation, a
   move by an assignment, into a function and out of one, and a unique_ptr of an int, of a struct, of a pair and of an
@@ -15258,15 +15283,17 @@ in the first topic (The ccllib gate).
   replace its owner: 'v.data' in call(grow)`. `grow(&v, &v.data[0])` over `void grow(buf *b, int *out)` reallocated
   `b->data` and wrote through `out` into the freed block, `int *p = &v.data[1]; grow(&v, p)` read it, `grow(&t,
   &t.nodes[0].a)` grew `t.nodes`, a `vector<jn>`, in the callee, and C++'s `v.grow(&v.data[0])` alike; each was
-  accepted. An element handed by its value borrows nothing and stays (`push_back(v, v[0])` over C's `vector<int>`), and
-  a library class has no own field to the check (C++'s `v.push_back(v[0])` over `std::vector`). A module's function that
-  copies a source in its own object first is refused all the same where the source is a pointer into the object:
-  `append(s, c_str(s) + 2)` over `<string.pl>` -- the part goes by the string and its place, `append(s, s, 2)`; a mark
-  for such a parameter would be new syntax, the owner's decision. `test/c/safe/borrow_into_call.c` and
-  `borrow_into_call_local.c`, in C and as C++, `test/cpp/callborrow.cpp`, `test/ccllib/safe/borrow_into_call_vector.c`
-  and `string_self_c_str.c`. THROUGH A POINTER TO THE OWNER, A PARAMETER, A COPY OF ONE AND A C++ LOCAL REFERENCE TOO
-  (0.303, the bullet below): `grow(pv, data(*pv))` over `pv = &v`, the finding's form through a pointer, built and read
-  the freed buffer. (0.293, 0.303)
+  accepted. An element handed by its value borrows nothing and stays (`push(v, v[0])` over C's `vector<int>`), and a
+  library class has no own field to the check (C++'s `v.push_back(v[0])` over `std::vector`). A PARAMETER THAT A MACRO
+  FILE'S C TEXT MARKS `read_first` TAKES SUCH A BORROW (1.6.138, the owner's decision; `ck_read_first_param/2` in
+  `ck_args_alias_/4`): the callee reads it before it replaces the field, so `append(s, c_str(s) + 2)`, `insert(s, 0,
+  c_str(s) + 3)`, `replace(s, 0, 2, c_str(s) + 4, 2)`, `assign(s, c_str(s) + 1)` and `append(s, v)` over a view of s,
+  over `<string.pl>`, are taken and print what `std::string` prints (`test/ccllib/readfirst.c`, its twin and its three
+  runs); a borrow handed to a parameter with no mark is refused as before. `test/c/safe/borrow_into_call.c` and
+  `borrow_into_call_local.c`, in C and as C++, `test/cpp/callborrow.cpp` and
+  `test/ccllib/safe/borrow_into_call_vector.c`. THROUGH A POINTER TO THE OWNER, A PARAMETER, A COPY OF ONE AND A C++
+  LOCAL REFERENCE TOO (0.303, the bullet below): `grow(pv, data(*pv))` over `pv = &v`, the finding's form through a
+  pointer, built and read the freed buffer. (0.293, 0.303, 1.6.138)
 - **A PLACE THROUGH A LOCAL POINTER OR A LOCAL REFERENCE IS THE PLACE IT NAMES** (0.303; the forms beside the Ambitious
   session's finding 36; `ck_resolved_key/3` over `ck_resolve/3`, 0.217's door): the check's state holds an object's own
   fields under the object's key, `v.data`, and a local pointer's own key holds none, so a place written through a local
@@ -15280,8 +15307,8 @@ in the first topic (The ccllib gate).
   the tied result's below, hold through each such place, in their own words: `grow(pv, data(*pv))`, `grow(pv,
   &(*pv)[0])`, a parameter's `grow(pv, data(*pv))`, `grow2(hp, data(hp->v))`, `growb(bp, &bp->data[0])` and `growb(bp,
   (*bp).data)` over a plain struct, and C++'s `pv->grow(&pv->data[0])` and `r.grow(&r.data[0])` are `borrow_into_call`,
-  where each built and its buffer was read after the call freed it; `const item *p = data(*pv); push_back(*pv, x); p->a`
-  and C++'s `int *p = &r.data[1]; r.grow(&x); *p` are `borrow_after_call`. `pv[0]` IS `*pv`, AND A POINTER TO A LOCAL
+  where each built and its buffer was read after the call freed it; `const item *p = data(*pv); push(*pv, x); p->a` and
+  C++'s `int *p = &r.data[1]; r.grow(&x); *p` are `borrow_after_call`. `pv[0]` IS `*pv`, AND A POINTER TO A LOCAL
   POINTER IS FOLLOWED TO THE LOCAL THAT THE SECOND BORROWS (1.6.128; `ck_resolve/3`'s clauses of an index of zero,
   `ck_two_levels/3`, two clauses of `ck_replaced_base/3`): `grow(&pv[0], &pv[0][0])` and, over `vector<item> **ppv =
   &pv`, `grow(*ppv, data(**ppv))` built, and the callee read the buffer that it freed; `&pv[0]` hands what pv hands,
@@ -15477,14 +15504,15 @@ in the first topic (The ccllib gate).
   (`a borrow leaves the function`), a view of another source put in the caller's view through its pointer (`a borrow
   stored where it cannot be followed`), and a view of a string handed beside the string to a change of it (`a borrow
   handed to a call that may replace its owner`: 0.293's rule takes a view's source where the view goes by its value or
-  by its address, `ck_alias_source/3`) are each refused. A function of the instance that gives the view a part of its
-  own source through its pointer -- `remove_prefix`, `*v = (@N){ v->data + n, v->len - n }` -- is taken
+  by its address, `ck_alias_source/3`) are each refused -- but where the change's parameter is marked `read_first`, as
+  `append(s, v)`'s is since 1.6.138 (`test/ccllib/readfirst.c`). A function of the instance that gives the view a part
+  of its own source through its pointer -- `remove_prefix`, `*v = (@N){ v->data + n, v->len - n }` -- is taken
   (`ck_view_self/3`). Why: a view holds a pointer into another object's storage, and to the check a struct made with a
   borrowed pointer was a store of a borrow into a plain slot -- the module's own `return (@N){ s, strlen(s) };` was
   `borrow_stored` --, and a result tied to a view's address borrowed the local view, not what it sees.
   `test/ccllib/safe/view_after_end.c`, `view_after_push.c`, `view_of_local.c`, `view_param_untied.c`,
-  `view_through_tie.c`, `view_stored.c`, `view_into_append.c`, `span_after_push.c` and `span_of_local.c`, as C and as
-  C++. (0.295)
+  `view_through_tie.c`, `view_stored.c`, `span_after_push.c` and `span_of_local.c`, as C and as C++;
+  `view_into_append.c` beside them until 1.6.138. (0.295, 1.6.138)
 
 ### Loose pointers: every pointer has an ownership path
 
@@ -15721,7 +15749,8 @@ in the first topic (The ccllib gate).
   never drained, and lives to the end of the run. THE FREE IS THE C LIBRARY'S (0.307; `ir_free_known/0`): the lowering
   declares `free` where the program declares none, so an own array of strings in a file of `<stdio.h>` and `<string.h>`
   alone builds, where it was `not lowered yet: undeclared(free)`, with no line (`test/c/run/staticfree.c`, as C and as
-  C++). (M3, 0.307)
+  C++). AN OWNER WHOSE `own(fn)` NAMES ITS RELEASE is released by fn at the store, the drain and the move into a call of
+  fn (1.6.138; the language's own forms, `ir_release_calls/3`). (M3, 0.307, 1.6.138)
 - **AN OWN ARRAY OF STATIC STORAGE IS AN OWN ARRAY** (0.307; the Ambitious session's finding 38; `ck_static_arrays/0`,
   `ck_static_array_frame/2`, `ck_own_result_elem/1`, `ck_static_borrow_result/2`, `ck_static_writes/1`,
   `ck_static_replaced/3`): an own array at file scope, of internal or of external linkage, an own array member of a
@@ -21630,7 +21659,10 @@ in the first topic (The ccllib gate).
 The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision below is a rule of the language or of ccllib
 that is not done yet; the record that it closes stands in its topic below until its step is done. 1.6.137 did three of
 them, each now a rule of the reader's topic of autodrop: a struct's drop of its members, the drop of the old value at
-an assignment through a pointer, a member or an element, and a global's drop after `main`.
+an assignment through a pointer, a member or an element, and a global's drop after `main`; 1.6.138 did three more:
+ccllib's C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an
+owner's declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own
+forms).
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that a
   unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function of
@@ -21644,15 +21676,6 @@ an assignment through a pointer, a member or an element, and a global's drop aft
   new memory and a borrow and of a conditional of static storage and new memory): `char *p = c ? "a" : malloc(4);` and
   `char *p = malloc(4); if (c) { free(p); p = argv[0]; }` are refused at a free, as a borrow may be there, and at the
   scope's end, as new memory may be there; the program keeps the two values in two pointers.
-- `own(fn)` AT AN OWNER'S DECLARATION NAMES ITS RELEASE (new syntax; the records of an own array's release with `free()`
-  and of a unique_ptr's deleter): `static own(fclose) FILE *files[2];` -- a store over an element, the drain and a drop
-  call `fclose` where they called `free`.
-- A MACRO FILE'S C TEXT MAY MARK A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (new syntax for library
-  text alone; the record of a module's function that takes a source in its own object): with the mark, `append(s,
-  c_str(s) + 2)` over `<string.pl>` is taken; the program's own code has no such mark.
-- CCLLIB'S C KEEPS THE SHORT NAMES ALONE (`CCLLIB.md`'s decision 5): `push`, `pop` and `len` stay, and `push_back`,
-  `pop_back` and `size` go from ccllib's C; the programs and the fixtures that call them move to the short names, and
-  each program's twin over `std::` keeps C++'s.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
@@ -22100,12 +22123,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   map's one `$held` key kept the borrow of an element the program had erased, so a read after the local's end was
   refused (`borrow_after_move`) where nothing dangled. Following an own pointer's pointee asks every move, return and
   store of the owner to carry what it holds.
-- A MODULE'S FUNCTION THAT TAKES A SOURCE IN ITS OWN OBJECT (0.293; the owner's decision): a borrow of an own field
-  handed beside its struct to a call that may replace it is refused, whatever the callee does with it (the safe part's
-  topic of borrows), so `append(s, c_str(s) + 2)` over `<string.pl>`, whose change copies a source in the string first,
-  is refused where it runs safely; the program writes `append(s, s, 2)`. A mark in a macro file's C text that names such
-  a parameter -- the callee reads it before it replaces the field -- would let the check take the call, and new syntax
-  is the owner's rule.
 - A `std::pmr::polymorphic_allocator`'s block and a `memory_resource`'s are borrows of the object that hands them out,
   as any library member's plain pointer result is (`ck_borrows_from`, 0.91, 0.117): only `std::allocator`'s and
   `allocator_traits`' blocks are the program's own since 0.238 (the safe part's topic).
@@ -22114,15 +22131,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   member does in C++ (a member with a destructor is C++'s remedy, and a defer would free the field on the normal path
   too); a plain pointer that holds an allocation (`loose`) is no owner and is not asked; a destructor declared
   `noexcept(false)` is taken as one that does not throw where a `delete` calls it.
-- AN OWN ARRAY'S STORE AND ITS DRAIN RELEASE AN ELEMENT WITH `free()`, WHATEVER ITS TYPE (the Ambitious session's
-  finding 38, its second part; probed at 0.307): a library object with a release of its own -- an OpenSSL `SSL_SESSION`,
-  a `FILE` -- is freed with `free()` where a store replaces it and where a local array's scope ends. Over `static own
-  FILE *files[2];`, two stores of `fopen`'s result and an `fclose` of the second, valgrind finds 86 invalid reads and
-  writes at the run's exit, where the C library walks its list of open files and meets the `FILE` that the store freed,
-  as C and as C++; over 0.306 the same in C++ and in a C file that includes `<stdlib.h>`, and one that did not was `not
-  lowered yet: undeclared(free)`. The reporter's program moves each element out through an own parameter and empties it
-  before a store. A release for each element type -- `fclose` for a `FILE`, a function that the program names for a type
-  of its own or of a library -- is a rule of the language, the owner's.
 - A CONDITIONAL OF STATIC STORAGE AND NEW MEMORY IS A BORROW TO THE CHECK (0.294): `char *p = c ? "a" : malloc(4);` --
   its free is refused, `borrow_consumed`, as a free of static storage on one road must be, and the new memory's leak on
   the other road is not seen, as one of a local's address and new memory was not before. A pointer whose roads differ so

@@ -16,5 +16,5 @@ int main() {
     auto g = [&v] { return len(v); };
     vector<int> e = [];
     m := [int:double; 5: 1.25];
-    return f(1) + (int) g() + (int) len(w) + (int) len(e) + (int) size(m) + *s.data();
+    return f(1) + (int) g() + (int) len(w) + (int) len(e) + (int) len(m) + *s.data();
 }

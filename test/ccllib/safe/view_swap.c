@@ -4,5 +4,5 @@
 int main(void) {
     string_view a = "abc", b = "de";
     swap(a, b);
-    return (int)size(a);
+    return (int)len(a);
 }

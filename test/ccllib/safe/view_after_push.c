@@ -7,6 +7,6 @@ int main(void) {
     string s = "abc";
     string_view v = s;
     append(s, "a text longer than fifteen characters");
-    printf("%zu\n", size(v));
+    printf("%zu\n", len(v));
     return 0;
 }

@@ -3,5 +3,5 @@
 int main(void) {
     int a[4] = {1, 2, 3, 4};
     span<int, 4> s = a;
-    return (int)size(s);
+    return (int)len(s);
 }

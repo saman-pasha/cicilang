@@ -61,7 +61,7 @@ int main(void) {
     vector<int> v = [int; 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     shuffle(v, r);
     printf("shuffle");
-    for (size_t i = 0; i < size(v); i++) printf(" %d", at(v, i));
+    for (size_t i = 0; i < len(v); i++) printf(" %d", at(v, i));
     printf("\n");
 
     complex<double> h1 = { 1e300, 1e300 };

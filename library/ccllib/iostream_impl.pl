@@ -305,7 +305,7 @@ ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), atom_concat(read_, W, Name)
     if (c < 0) { o->fail = 1; return 0; }
     ', W, '_clear(x);
     for (;;) {
-        ', W, '_push_back(x, (char)c); n++;
+        ', W, '_push(x, (char)c); n++;
         if (w > 0 && n >= (size_t)w) return o;
         c = @{N}__getc(o);
         if (c < 0) return o;
@@ -344,7 +344,7 @@ ccllib_stream_inst_fn(in, Name, Text) :- atom(Name), ccllib_stream_getline(Pre, 
         if (c < 0) break;
         n++;
         if (c == ', End, ') return o;
-        ', W, '_push_back(x, (char)c);
+        ', W, '_push(x, (char)c);
     }
     if (!n) { o->fail = 1; return 0; }
     return o;
@@ -354,7 +354,7 @@ ccllib_stream_getline(getline_, '', '10').
 ccllib_stream_getline(getline3_, ', char d', '(unsigned char)d').
 %% what a stream writes of an instance, by its kind
 ccllib_stream_writes(basic_string, _, W, Text) :-
-    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, const ', W, ' *x) tie o { @{N}__emit(o, ', W, '_c_str(x), ', W, '_size(x)); return o; }'], Text).
+    atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, const ', W, ' *x) tie o { @{N}__emit(o, ', W, '_c_str(x), ', W, '_len(x)); return o; }'], Text).
 ccllib_stream_writes(basic_string_view, _, W, Text) :-
     atomic_list_concat(['@N *@{N}_write_', W, '(@N *o, ', W, ' x) tie o { @{N}__emit(o, x.data, x.len); return o; }'], Text).
 ccllib_stream_writes(bitset, [int(K)], W, Text) :- integer(K),

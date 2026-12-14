@@ -1,6 +1,6 @@
 // A CALL BY NAME AND AN OPERATOR OVER A DATA MEMBER THAT IS AN INSTANCE'S OBJECT, IN A MEMBER FUNCTION (1.6.130): the
 // reader types a class's data member in a member's body, as it does for the format macros (1.6.73), so `len(items)',
-// `push_back(this->items, x)', `items[i]', `if (p)', `!p' and `*p' there are the instance's calls. They were read as
+// `push(this->items, x)', `items[i]', `if (p)', `!p' and `*p' there are the instance's calls. They were read as
 // they were written, and the safe part refused what it was handed (`a borrowed struct's own field not whole at the
 // return'). A local of the member's name is the local. Since 1.6.137 each class's destructor drops its members, and no
 // destructor of the program's drops them by hand
@@ -13,8 +13,8 @@ struct Bag {
     vector<int> items;
     int base;
     Bag() : base(100) {}
-    void add(int x) { push_back(items, x); }
-    void add_this(int x) { push_back(this->items, x); }
+    void add(int x) { push(items, x); }
+    void add_this(int x) { push(this->items, x); }
     int count() const { return (int)len(items); }
     int at(int i) { return items[i] + base; }
     int sum() { int s = 0; for (size_t i = 0; i < len(items); i++) s += items[i]; return s; }
@@ -34,7 +34,7 @@ struct Label {
     string_view suffix;
     Label() { suffix = "-end"; }
     void finish() { append(name, suffix); name += suffix; }
-    int length() { return (int)size(name); }
+    int length() { return (int)len(name); }
 };
 int main() {
     Bag b;

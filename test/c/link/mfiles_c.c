@@ -3,7 +3,7 @@
 #include <vector.pl>
 int c_sum(void) {
     vector<int> v;
-    push_back(v, 3);
-    push_back(v, 40);
-    return v[0] + v[1] + (int)size(v);
+    push(v, 3);
+    push(v, 40);
+    return v[0] + v[1] + (int)len(v);
 }

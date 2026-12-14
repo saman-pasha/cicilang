@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.pl>
 static void show(const char *what, const string *s) {
-    printf("%s=[%s] %zu\n", what, c_str(*s), size(*s));
+    printf("%s=[%s] %zu\n", what, c_str(*s), len(*s));
 }
 static size_t sum(const string *s) {
     size_t k = 0;
@@ -18,7 +18,7 @@ static int many(long n) {
     string src;
     unsigned x = 12345;
     if (n < 1) n = 1;
-    for (long i = 0; i < n; i++) { x = x * 1103515245u + 12345u; push_back(src, (char)('a' + (x >> 8) % 4)); }
+    for (long i = 0; i < n; i++) { x = x * 1103515245u + 12345u; push(src, (char)('a' + (x >> 8) % 4)); }
     string out;
     size_t at = 0, k, hits = 0;
     while ((k = find(src, "ab", at)) != npos) {
@@ -34,7 +34,7 @@ static int many(long n) {
         total += stoi(t);
     }
     int cmp = compare(src, 0, 64, out, 0, 64);
-    printf("%zu %zu %zu %zu %ld %d\n", size(src), size(out), hits, sum(&out), total, (cmp > 0) - (cmp < 0));
+    printf("%zu %zu %zu %zu %ld %d\n", len(src), len(out), hits, sum(&out), total, (cmp > 0) - (cmp < 0));
     return 0;
 }
 int main(int argc, char **argv) {
@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     insert(a, 0, "<<");
     insert(a, 2, b, 10, 3);
     insert(a, 0, 2, '#');
-    insert(a, size(a), e);
+    insert(a, len(a), e);
     insert(a, 1, "lit", 1);
     insert(a, 0, b, 17);
     show("insert", &a);
@@ -152,16 +152,16 @@ int main(int argc, char **argv) {
     /* the rest: swap, the ends, the capacity, a copy out, a value taken away, the place after the last character */
     swap(u, d);
     show("u", &u); show("d", &d);
-    char pb = pop_back(u);
+    char pb = pop(u);
     push(u, '#');
     char pp = pop(u);
-    printf("%c %c %c %c %d\n", front(u), back(u), pb, pp, capacity(u) >= size(u));
+    printf("%c %c %c %c %d\n", front(u), back(u), pb, pp, capacity(u) >= len(u));
     reserve(e, 100);
     printf("%d\n", capacity(e) >= 100);
     resize(e, 3, 'k');
     resize(e, 5);
     shrink_to_fit(e);
-    printf("%zu %d %d %d\n", size(e), capacity(e) >= size(e), e[3], e[size(e)]);
+    printf("%zu %d %d %d\n", len(e), capacity(e) >= len(e), e[3], e[len(e)]);
     char buf[8] = {0};
     size_t got = copy(b, buf, 4, 10);
     printf("%zu [%s]", got, buf);
@@ -176,9 +176,9 @@ int main(int argc, char **argv) {
     clear(longer);
     show("longer", &longer);
     show("kept", &kept);
-    printf("%d %zu\n", capacity(longer) >= size(kept), sum(&kept));
+    printf("%d %zu\n", capacity(longer) >= len(kept), sum(&kept));
     string grow;
-    for (int i = 0; i < 100; i++) push_back(grow, (char)('a' + i % 26));
-    printf("%zu %c %c %zu\n", size(grow), grow[0], grow[99], sum(&grow));
+    for (int i = 0; i < 100; i++) push(grow, (char)('a' + i % 26));
+    printf("%zu %c %c %zu\n", len(grow), grow[0], grow[99], sum(&grow));
     return 0;
 }

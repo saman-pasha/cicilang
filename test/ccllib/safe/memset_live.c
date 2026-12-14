@@ -6,7 +6,7 @@
 typedef struct holder { vector<int> items; int n; } holder;
 int main(void) {
     holder h;
-    push_back(h.items, 1);
+    push(h.items, 1);
     memset(&h, 0, sizeof h);
     printf("%zu\n", len(h.items));
     return 0;

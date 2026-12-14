@@ -322,6 +322,15 @@ a static local -- is an own array too: its element leaves it only by
 borrow of it ends at a store into the array and at a call that may store
 into it; the array lives to the end of the run (0.307).
 
+`own(fn)` at an owner's declaration names its release (1.6.138):
+`static own(fclose) FILE *files[2];`. A store over an element, the drain
+of a block's own array or of a struct's, and a hand release call `fn`
+where they called `free`; a `free` of such an owner is refused, and so is
+a release that is no function of a pointer. A macro file's C text may
+mark a parameter `read_first`: its function reads it before it replaces a
+field, so a borrow of that field handed there is taken -- `append(s,
+c_str(s) + 2)` over `<string.pl>`. The program's own code has no such mark.
+
 Refused, each naming the statement's line:
 
 | refused as | when |
@@ -340,6 +349,7 @@ Refused, each naming the statement's line:
 | `elem_not_moved`, `result_untied` | an own array's element given to an owner with no `move()`; a borrow of an own array of static storage returned with no tie on the result (0.307) |
 | `goto_with_owners` | a `goto` over the declaration of a plain pointer holding fresh memory, or of an own array |
 | `goto_over_defer` | a `goto` over a `defer` (or, in C++, a local with a destructor) to a label in its scope |
+| `release_other`, `release_unknown` | an owner whose `own(fn)` names another release given to `free` or a closer; a release that is no function of a pointer (1.6.138) |
 
 `clone(p)` hands a function a fresh copy of what an own pointer points to,
 so `p` is not consumed. `test/c/run/owners.c`, `own_fields.c`,
@@ -561,7 +571,7 @@ ccllib gives a C program what libc++ gives a C++ program: the containers,
 the strings, the views and the vocabulary types, by C++'s names. It is
 written as macro files in `library/ccllib/`, a file for each C++ header, and
 `CCLLIB.md` is its plan. `#include <vector.pl>` reads the module and its C
-header; then `vector<int>` is a type and `push_back(v, 7)` is a call. Nothing
+header; then `vector<int>` is a type and `push(v, 7)` is a call. Nothing
 of libc++ is in it: a module writes C text, which the reader makes where the
 program uses it, so that a program holds the functions that it calls and no
 other. cicilang builds a ccllib program as C, and cicilang++ builds the same
@@ -576,7 +586,7 @@ file as C++.
 
 int main(void) {
     vector<int> v = [5, 3, 9];
-    push_back(v, 7);
+    push(v, 7);
     map<int, double> m;
     m[5] = 2.5;
     m[1] = 0.5;
@@ -584,7 +594,7 @@ int main(void) {
     s += "def";
     optional<int> o;
     o = v[3];
-    printf("%d %zu %.1f %zu %s %d\n", v[0], size(v), at(m, 5), size(m), c_str(s), value(o));   /* 5 4 2.5 2 abcdef 7 */
+    printf("%d %zu %.1f %zu %s %d\n", v[0], len(v), at(m, 5), len(m), c_str(s), value(o));   /* 5 4 2.5 2 abcdef 7 */
     return 0;
 }
 ```
@@ -633,9 +643,11 @@ the end of `main`.
 What every module does:
 
 * A call has C++'s name and finds its function by the type of its first
-  argument: `push_back(v, 7)` is `vector_int_push_back(&v, 7)`, where C++
-  writes `v.push_back(7)`. Each function of an instance is made at its first
-  call, and an instance that two units make links once.
+  argument: `push(v, 7)` is `vector_int_push(&v, 7)`, where C++
+  writes `v.push_back(7)`: ccllib's C keeps the short names `push`, `pop` and
+  `len` where C++ has `push_back`, `pop_back` and `size` (1.6.138). Each
+  function of an instance is made at its first call, and an instance that two
+  units make links once.
 * An object is born empty, as C++ constructs it by default, and the compiler
   drops it where its scope ends, as C++ runs its destructor. It moves where
   C++ writes `std::move`: by an assignment, into a call and out of one.
@@ -680,10 +692,10 @@ third of a second.
 The modules, each with its example in `test/ccllib/`:
 
 `#include <vector.pl>` is ccllib's first module (0.274), `std::vector` for
-C: `vector<int> v;`, `push_back(v, 7)`, `v[0] = 9`, `insert(v, 1, 11)`,
+C: `vector<int> v;`, `push(v, 7)`, `v[0] = 9`, `insert(v, 1, 11)`,
 `erase(v, 0)`, `resize(v, 5)`, `clone(v)`, `v == w`, and the rest of the
 C++ names. `begin(v)`, `data(v)` and `&v[i]` are borrows of the buffer: used
-after a `push_back` they are refused at compile time. A vector of vectors
+after a `push` they are refused at compile time. A vector of vectors
 waits for a rule on containers of owners. `test/ccllib/vector.c` is the
 example.
 
@@ -693,7 +705,7 @@ example.
 `begin`, `end`, `data`, `size` and the comparisons are there;
 `test/ccllib/array.c` is the example.
 
-`#include <deque.pl>` gives `std::deque` (0.276): `push_back`, `push_front`,
+`#include <deque.pl>` gives `std::deque` (0.276): `push`, `push_front`,
 `pop_front`, `d[i]`, `insert`, `erase` and the rest of the C++ names. It is
 a ring, so each end takes and gives an element in constant time; a loop goes
 by the index, and `&d[i]` is a borrow that the next push ends.
@@ -748,7 +760,7 @@ has no address. A place past the last bit stops the program.
 `test/ccllib/bitset.c` is the example.
 
 `#include <string.pl>` gives `std::string` (0.291), `basic_string<char>`:
-`string s = "abc";`, `s += "def";`, `push_back(s, '!')`, `append(s, t)`,
+`string s = "abc";`, `s += "def";`, `push(s, '!')`, `append(s, t)`,
 `insert(s, 0, "<")`, `find(s, "de")`, `substr(s, 1, 2)`, `"<" + s`, `s ==
 "abc"`, `"abc" < s`, `stoi(s)`, `to_string(42)`, `c_str(s)`. A string of
 fifteen characters or fewer has no block of the heap. `c_str(s)` and `&s[i]`

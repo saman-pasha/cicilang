@@ -8,6 +8,6 @@ int main(void) {
         string s = "a string of its block";
         v = s;
     }
-    printf("%zu\n", size(v));
+    printf("%zu\n", len(v));
     return 0;
 }

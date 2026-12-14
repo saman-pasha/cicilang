@@ -37,7 +37,7 @@ static void rules_set(const set<int> *s) {
     int have = 0, last = 0;
     entries = 0; nodes = 0; leafdepth = -1; checks++;
     if (s->root) node_set(s, (unsigned)s->root, 0, 1);
-    if (entries != s->len || entries != size(s)) no("the entries are as many as the set says");
+    if (entries != s->len || entries != len(s)) no("the entries are as many as the set says");
     for (size_t f = s->free; f; f = s->data[f - 1].kid[0]) {
         if (f > s->top || s->data[f - 1].leaf != 2) no("the chain holds erased nodes");
         if (++erased > s->top) no("the chain ends");
@@ -75,7 +75,7 @@ static void rules_multimap(const multimap<int, long> *m, int in_order) {
     long lastv = 0;
     entries = 0; nodes = 0; leafdepth = -1; checks++;
     if (m->root) node_multimap(m, (unsigned)m->root, 0, 1);
-    if (entries != m->len || entries != size(m)) no("the entries are as many as the multimap says");
+    if (entries != m->len || entries != len(m)) no("the entries are as many as the multimap says");
     for (size_t f = m->free; f; f = m->data[f - 1].kid[0]) {
         if (f > m->top || m->data[f - 1].leaf != 2) no("the chain holds erased nodes");
         if (++erased > m->top) no("the chain ends");
@@ -135,16 +135,16 @@ int main(void) {
                 }
             }
             else { erase(m, mk); insert(s, k); }
-            if (i % 37 == 0 || size(s) < 40) {
+            if (i % 37 == 0 || len(s) < 40) {
                 rules_set(&s);
                 if (leafdepth > 0 && (size_t)leafdepth > deepest) deepest = (size_t)leafdepth;
                 rules_multimap(&m, 1);
                 if (leafdepth > 0 && (size_t)leafdepth > deepest_m) deepest_m = (size_t)leafdepth;
             }
-            if (size(s) > most) most = size(s);
-            if (size(m) > most_m) most_m = size(m);
+            if (len(s) > most) most = len(s);
+            if (len(m) > most_m) most_m = len(m);
         }
-        most_last = size(m);
+        most_last = len(m);
         c := clone(s);
         rules_set(&c);
         set<int> t;
@@ -164,7 +164,7 @@ int main(void) {
         merge(mc, m);       /* each entry a second time, after the first of its key */
         rules_multimap(&mc, 0);
         rules_multimap(&m, 1);
-        if (size(mc) != 2 * most_last || size(m) != 0) no("a multimap's merge takes every entry");
+        if (len(mc) != 2 * most_last || len(m) != 0) no("a multimap's merge takes every entry");
         printf("keys under %d: the rules held at %zu checks\n", range, checks);
         printf("  the set held %zu elements at most, its leaves %zu below the root; the multimap %zu entries, its "
                "leaves %zu below\n", most, deepest, most_m, deepest_m);

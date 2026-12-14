@@ -3,7 +3,7 @@
 %%
 %%   #include <string.pl>
 %%   string s = "abc";              of a text of C; `string e;' is the empty string (an instance's object is born zero)
-%%   s += "def";  s += '!';  push_back(s, '?');  append(s, t);  insert(s, 0, "<");  erase(s, 1, 2);
+%%   s += "def";  s += '!';  push(s, '?');  append(s, t);  insert(s, 0, "<");  erase(s, 1, 2);
 %%   if (s == "abc" || "abc" < s || s < t) ...;  n = find(s, "de");  if (n != npos) ...;  u := substr(s, n, 2);
 %%   c := "<" + s;  d := c + ">";  printf("%s\n", c_str(d));  w := to_string(42);  k := stoi(w);
 %%
@@ -89,7 +89,6 @@ ccllib_string_fn('_fill', "static void @{N}__fill(@N *v, size_t pos, size_t n1, 
     p[len] = 0;
 }").
 %% -- the capacity
-ccllib_string_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 %% the hash (1.6.130): FNV-1a over the characters; a view of the same characters has the same number, as C++'s has
 ccllib_string_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
     const char *p = @{N}__p(v);
@@ -120,7 +119,7 @@ ccllib_string_fn(resize3, "void @{N}_resize3(@N *v, size_t n, char c) {
     @{N}__p(v)[n] = 0;
 }").
 ccllib_string_fn(resize, "void @{N}_resize(@N *v, size_t n) { @{N}_resize3(v, n, 0); }").
-%% -- the characters. s[i] is a place: of the string's i-th character, and at i == size(s) of the NUL after the last
+%% -- the characters. s[i] is a place: of the string's i-th character, and at i == len(s) of the NUL after the last
 %% one, as C++'s is (a write of another character there is C++'s undefined behaviour, and here it ends c_str's text)
 ccllib_string_fn(at, "char @{N}_at(const @N *v, size_t i) { if (i >= v->len) abort(); return @{N}__p(v)[i]; }").
 ccllib_string_fn(index, "char *@{N}_index(const @N *v, size_t i) tie v {
@@ -136,21 +135,19 @@ ccllib_string_fn(end, "char *@{N}_end(const @N *v) tie v {
     return (v->data ? v->data : (char *)v->u.small) + v->len;
 }").
 %% -- the changes that have one form
-ccllib_string_fn(push_back, "void @{N}_push_back(@N *v, char c) {
+ccllib_string_fn(push, "void @{N}_push(@N *v, char c) {
     @{N}__room(v, v->len + 1);
     char *p = @{N}__p(v);
     p[v->len++] = c;
     p[v->len] = 0;
 }").
-ccllib_string_fn(push, "void @{N}_push(@N *v, char c) { @{N}_push_back(v, c); }").
-ccllib_string_fn(pop_back, "char @{N}_pop_back(@N *v) {
+ccllib_string_fn(pop, "char @{N}_pop(@N *v) {
     if (v->len == 0) abort();
     char *p = @{N}__p(v);
     char c = p[--v->len];
     p[v->len] = 0;
     return c;
 }").
-ccllib_string_fn(pop, "char @{N}_pop(@N *v) { return @{N}_pop_back(v); }").
 ccllib_string_fn(erase1, "void @{N}_erase1(@N *v) { v->len = 0; @{N}__p(v)[0] = 0; }").
 ccllib_string_fn(erase, "void @{N}_erase(@N *v, size_t pos) { @{N}__replace(v, pos, (size_t)-1, \"\", 0); }").
 ccllib_string_fn(erase3, "void @{N}_erase3(@N *v, size_t pos, size_t n) { @{N}__replace(v, pos, n, \"\", 0); }").
@@ -272,12 +269,12 @@ ccllib_string_fn(add_ptr_const_char, "@N @{N}_add_ptr_const_char(const @N *a, co
 }").
 ccllib_string_fn(add_char, "@N @{N}_add_char(const @N *a, char c) {
     @N r = @{N}_clone(a);
-    @{N}_push_back(&r, c);
+    @{N}_push(&r, c);
     return r;
 }").
 ccllib_string_fn(add_int, "@N @{N}_add_int(const @N *a, int c) {
     @N r = @{N}_clone(a);
-    @{N}_push_back(&r, (char)c);
+    @{N}_push(&r, (char)c);
     return r;
 }").
 ccllib_string_fn(radd_ptr_const_char, "@N @{N}_radd_ptr_const_char(const char *s, const @N *b) {
@@ -288,13 +285,13 @@ ccllib_string_fn(radd_ptr_const_char, "@N @{N}_radd_ptr_const_char(const char *s
 }").
 ccllib_string_fn(radd_char, "@N @{N}_radd_char(char c, const @N *b) {
     @N r = {0};
-    @{N}_push_back(&r, c);
+    @{N}_push(&r, c);
     @{N}_append(&r, b);
     return r;
 }").
 ccllib_string_fn(radd_int, "@N @{N}_radd_int(int c, const @N *b) {
     @N r = {0};
-    @{N}_push_back(&r, (char)c);
+    @{N}_push(&r, (char)c);
     @{N}_append(&r, b);
     return r;
 }").
@@ -306,8 +303,8 @@ ccllib_string_fn(add_assign_basic_string_view_char,
 "void @{N}_add_assign_basic_string_view_char(@N *v, const basic_string_view_char *t) {
     @{N}_append_basic_string_view_char(v, t);
 }").
-ccllib_string_fn(add_assign_char, "void @{N}_add_assign_char(@N *v, char c) { @{N}_push_back(v, c); }").
-ccllib_string_fn(add_assign_int, "void @{N}_add_assign_int(@N *v, int c) { @{N}_push_back(v, (char)c); }").
+ccllib_string_fn(add_assign_char, "void @{N}_add_assign_char(@N *v, char c) { @{N}_push(v, c); }").
+ccllib_string_fn(add_assign_int, "void @{N}_add_assign_int(@N *v, int c) { @{N}_push(v, (char)c); }").
 %% -- the searches' inner helpers: the place of the first or the last find from the place pos, or npos
 ccllib_string_fn('_find', "static size_t @{N}__find(const @N *v, const char *s, size_t n, size_t pos) {
     if (pos > v->len || n > v->len - pos) return (size_t)-1;
@@ -461,22 +458,25 @@ ccllib_string_change(append, 2, "", "v->len", "0").
 ccllib_string_change(assign, 2, "", "0", "v->len").
 ccllib_string_change(insert, 3, "size_t pos, ", "pos", "0").
 ccllib_string_change(replace, 4, "size_t pos, size_t n, ", "pos", "n").
+%% A SOURCE IN THE STRING ITSELF IS READ BEFORE THE CHANGE (1.6.138; the owner's decision of 2026-12-14): `__replace'
+%% copies a source that lies in the string first, so a text of C and a view are marked `read_first', which the safe part
+%% reads -- `append(s, c_str(s) + 2)' and `append(s, v)' over a view of s are taken
 %% THE TEXT THAT A CHANGE TAKES: how many arguments more than the shortest form, the end of the function's name after
 %% the count, the parameters, the lines before the change, the inner helper and its last arguments. A string; a text
 %% of C; a text of C and its count; a count and a character; a string from a place on; a part of a string; and a view
 %% (0.295), whole, from a place on, or a part of it
 ccllib_string_source(0, '', "const @N *t", "", "replace", "@{N}__p(t), t->len").
-ccllib_string_source(0, '_ptr_const_char', "const char *s", "", "replace", "s, strlen(s)").
-ccllib_string_source(1, '_ptr_const_char', "const char *s, size_t k", "", "replace", "s, k").
+ccllib_string_source(0, '_ptr_const_char', "read_first const char *s", "", "replace", "s, strlen(s)").
+ccllib_string_source(1, '_ptr_const_char', "read_first const char *s, size_t k", "", "replace", "s, k").
 ccllib_string_source(1, '', "size_t k, char c", "", "fill", "k, c").
 ccllib_string_source(1, '_basic_string_char', "const @N *t, size_t at",
                      "if (at > t->len) abort(); ", "replace", "@{N}__p(t) + at, t->len - at").
 ccllib_string_source(2, '', "const @N *t, size_t at, size_t k",
                      "if (at > t->len) abort(); if (k > t->len - at) k = t->len - at; ",
                      "replace", "@{N}__p(t) + at, k").
-ccllib_string_source(0, '_basic_string_view_char', "const basic_string_view_char *t", "", "replace", "t->data, t->len").
-ccllib_string_source(1, '_basic_string_view_char', "const basic_string_view_char *t, size_t at",
+ccllib_string_source(0, '_basic_string_view_char', "read_first const basic_string_view_char *t", "", "replace", "t->data, t->len").
+ccllib_string_source(1, '_basic_string_view_char', "read_first const basic_string_view_char *t, size_t at",
                      "if (at > t->len) abort(); ", "replace", "t->data + at, t->len - at").
-ccllib_string_source(2, '_basic_string_view_char', "const basic_string_view_char *t, size_t at, size_t k",
+ccllib_string_source(2, '_basic_string_view_char', "read_first const basic_string_view_char *t, size_t at, size_t k",
                      "if (at > t->len) abort(); if (k > t->len - at) k = t->len - at; ",
                      "replace", "t->data + at, k").

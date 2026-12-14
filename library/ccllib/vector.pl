@@ -3,7 +3,7 @@
 %%   #include <vector.pl>
 %%   vector<int> v;                 an empty vector; dropped where its scope ends (autodrop)
 %%   w := [double; 2.5, -1];        a literal makes one
-%%   push_back(v, 7);  v[0] = 9;    a call finds the instance's function by the type of its first argument
+%%   push(v, 7);  v[0] = 9;    a call finds the instance's function by the type of its first argument
 %%
 %% type_vector/3 gives the instance's type, `vector_int', a struct of a length, a capacity and an own buffer, and its
 %% drop. fn_vector/3 gives ONE function of the instance at its first call (ccl_inst_ensure/1 in library(ccl_syntax)),
@@ -15,16 +15,16 @@
 %%     owned pointers or of borrowed ones is refused by name where its type is written, and waits for the owner's rule
 %%     on containers of owners (CCLLIB.md's open decision 2);
 %%   `w = v' and `f(v)' move, as every object of an instance's type does; clone(v) copies;
-%%   at(v, i), v[i], front, back and pop_back stop the program (abort) at an index past the end or on an empty vector,
+%%   at(v, i), v[i], front, back and pop stop the program (abort) at an index past the end or on an empty vector,
 %%     where C++'s at throws and the others are undefined; a failed allocation stops it too;
-%%   pop_back gives the element that it takes away; erase_value and the comparisons compare with `==' and `<', the
+%%   pop gives the element that it takes away; erase_value and the comparisons compare with `==' and `<', the
 %%     relations by C++20's synthesized three-way order, `<=' and `>=' by _le and _ge (0.304);
 %%   begin(v), end(v), data(v) and &v[i] are borrows of the buffer, tied to the vector: the safe part refuses their use
-%%     after a call that may replace it -- each function that takes the vector not as const: push_back, insert, erase,
-%%     resize, reserve, shrink_to_fit, assign, clear, pop_back, swap -- and keeps them over the others, v[i] among
+%%     after a call that may replace it -- each function that takes the vector not as const: push, insert, erase,
+%%     resize, reserve, shrink_to_fit, assign, clear, pop, swap -- and keeps them over the others, v[i] among
 %%     them;
 %%   vector<bool> is a vector of bool, one byte an element.
-%% The buffer grows by twice (realloc), so n push_backs cost O(n).
+%% The buffer grows by twice (realloc), so n pushes cost O(n).
 :- ensure_loaded(library(ccllib/ccllib)).
 type_vector([T], base([], [typedef(N)]), Items) :-
     ccl_instance_name(vector, [T], N), ccllib_plain_element('a vector''s element', T),
@@ -36,7 +36,6 @@ fn_vector(Name, [T], Items) :-
 %% a function's C text by its name; a text calls another function by its full name, `@{N}_reserve(v, n)'. A name that
 %% begins with `_' is an inner helper's, which no call by name reaches (`@{N}__grow')
 %% -- the capacity. __grow makes room for n more elements, by twice the capacity at least
-ccllib_vector_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_vector_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_vector_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_vector_fn(capacity, "size_t @{N}_capacity(const @N *v) { return v->cap; }").
@@ -69,14 +68,12 @@ ccllib_vector_fn(data, "@T *@{N}_data(const @N *v) tie v { return v->data; }").
 ccllib_vector_fn(begin, "@T *@{N}_begin(const @N *v) tie v { return v->data; }").
 ccllib_vector_fn(end, "@T *@{N}_end(const @N *v) tie v { return v->data + v->len; }").
 %% -- the modifiers
-ccllib_vector_fn(push_back, "void @{N}_push_back(@N *v, @T x) {
+ccllib_vector_fn(push, "void @{N}_push(@N *v, @T x) {
     if (v->len == v->cap) @{N}__grow(v, 1);
     v->data[v->len++] = x;
 }").
-ccllib_vector_fn(push, "void @{N}_push(@N *v, @T x) { @{N}_push_back(v, x); }").
-ccllib_vector_fn(emplace_back, "void @{N}_emplace_back(@N *v, @T x) { @{N}_push_back(v, x); }").
-ccllib_vector_fn(pop_back, "@T @{N}_pop_back(@N *v) { if (v->len == 0) abort(); return v->data[--v->len]; }").
-ccllib_vector_fn(pop, "@T @{N}_pop(@N *v) { return @{N}_pop_back(v); }").
+ccllib_vector_fn(emplace_back, "void @{N}_emplace_back(@N *v, @T x) { @{N}_push(v, x); }").
+ccllib_vector_fn(pop, "@T @{N}_pop(@N *v) { if (v->len == 0) abort(); return v->data[--v->len]; }").
 ccllib_vector_fn(clear, "void @{N}_clear(@N *v) { v->len = 0; }").
 ccllib_vector_fn(insert4, "void @{N}_insert4(@N *v, size_t i, size_t n, @T x) {
     if (i > v->len) abort();

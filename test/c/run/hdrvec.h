@@ -9,6 +9,6 @@
 typedef struct pt { int x, y; } pt;
 typedef struct poly { vector<pt> pts; } poly;
 static inline int first_x2(const poly *p) { return TWICE(p->pts[FIRST].x); }
-static inline bool no_pts(const poly *p) { return size(p->pts) == 0; }
-static inline void add_pt(poly *p, int x, int y) { pt a = {x, y}; push_back(p->pts, a); }
+static inline bool no_pts(const poly *p) { return len(p->pts) == 0; }
+static inline void add_pt(poly *p, int x, int y) { pt a = {x, y}; push(p->pts, a); }
 #endif

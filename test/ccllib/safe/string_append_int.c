@@ -4,5 +4,5 @@
 int main(void) {
     string s = "abc";
     append(s, 120);
-    return (int)size(s);
+    return (int)len(s);
 }

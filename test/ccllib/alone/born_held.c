@@ -1,5 +1,5 @@
 // AN OBJECT THAT HOLDS AN INSTANCE'S IS BORN ZERO (0.297): a struct with a vector member (the Ambitious session's
-// finding 20: `holder h; push_back(h.items, k);' wrote through its garbage), a struct of such in an array member of
+// finding 20: `holder h; push(h.items, k);' wrote through its garbage), a struct of such in an array member of
 // another, a struct with a string member, an array of such structs and a for's declaration, declared with no
 // initializer, are each empty at their first use over storage written with garbage first; a designated initializer
 // and a memset of zero leave the same, as C has them. Since 1.6.137 each struct's own drop drops its members where its
@@ -13,23 +13,23 @@ typedef struct inner { int k; vector<int> v; } inner;
 typedef struct outer { double d; inner in[2]; } outer;
 typedef struct named { string name; int id; } named;
 static void scribble(void) { volatile unsigned char junk[1024]; for (int i = 0; i < 1024; i++) junk[i] = (unsigned char)(0xA5 + i); (void)junk[0]; }
-static int one(int k) { holder h; push_back(h.items, k); int n = (int)len(h.items) + h.n; return n; }
+static int one(int k) { holder h; push(h.items, k); int n = (int)len(h.items) + h.n; return n; }
 static int nested(void) {
     outer o;
-    push_back(o.in[1].v, 4);
+    push(o.in[1].v, 4);
     int n = (int)(len(o.in[0].v) + len(o.in[1].v) * 10) + o.in[0].k + (int)o.d;
     return n;
 }
-static int text(void) { named x; append(x.name, "abc"); int n = (int)size(x.name) + x.id; return n; }
+static int text(void) { named x; append(x.name, "abc"); int n = (int)len(x.name) + x.id; return n; }
 static int many(void) {
     holder hs[2];
-    push_back(hs[1].items, 4);
+    push(hs[1].items, 4);
     int n = (int)(len(hs[0].items) + len(hs[1].items) * 10);
     return n;
 }
-static int loop(void) { int t = 0; for (holder h; t < 1; t++) { push_back(h.items, 4); t += 1 + (int)len(h.items); break; } return t; }
-static int designated(void) { holder h = { .n = 3 }; push_back(h.items, 4); int n = (int)len(h.items) * 10 + h.n; return n; }
-static int filled(void) { holder h; memset(&h, 0, sizeof h); push_back(h.items, 1); int n = (int)len(h.items); return n; }
+static int loop(void) { int t = 0; for (holder h; t < 1; t++) { push(h.items, 4); t += 1 + (int)len(h.items); break; } return t; }
+static int designated(void) { holder h = { .n = 3 }; push(h.items, 4); int n = (int)len(h.items) * 10 + h.n; return n; }
+static int filled(void) { holder h; memset(&h, 0, sizeof h); push(h.items, 1); int n = (int)len(h.items); return n; }
 int main(void) {
     int r[7];
     scribble(); r[0] = one(1);

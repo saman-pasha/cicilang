@@ -3,7 +3,7 @@
 #include <list.pl>
 int main(void) {
     list<int> l;
-    push_back(l, 1);
+    push(l, 1);
     printf("%d\n", *data(l));
     return 0;
 }

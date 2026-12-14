@@ -2,7 +2,7 @@
 %%
 %%   #include <deque.pl>
 %%   deque<int> d;                  an empty deque; dropped where its scope ends (autodrop)
-%%   push_back(d, 7);  push_front(d, 3);  d[0] = 9;  x := pop_front(d);
+%%   push(d, 7);  push_front(d, 3);  d[0] = 9;  x := pop_front(d);
 %%
 %% type_deque/3 gives the instance's type, `deque_int', a struct of a length, a capacity, a head and an own buffer, and
 %% its drop. The buffer is a RING: its capacity is a power of two, the element at the place i is
@@ -13,8 +13,8 @@
 %% _append_range, _prepend_range, _assign_range). What differs from C++:
 %%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
 %%   `w = d' and `f(d)' move, as every object of an instance's type does; clone(d) copies;
-%%   at(d, i), d[i], front, back, pop_back and pop_front stop the program (abort) past the end or on an empty deque, and
-%%     a failed allocation stops it too; pop_back and pop_front give the element that they take away;
+%%   at(d, i), d[i], front, back, pop and pop_front stop the program (abort) past the end or on an empty deque, and
+%%     a failed allocation stops it too; pop and pop_front give the element that they take away;
 %%   &d[i] is a borrow of the buffer, tied to the deque, which each function that takes the deque not as const ends.
 %%     C++ keeps a reference to an element over a push at an end; a ring moves its elements when it grows;
 %%   there is no begin, end or data: a ring is not one run of memory, and a loop goes by the index;
@@ -30,7 +30,6 @@ fn_deque(Name, [T], Items) :-
 %% a function's C text by its name
 %% -- the capacity. __grow makes room for n more elements: the ring grows in its place (realloc), and the part of it
 %%    that went round the old end is put after it
-ccllib_deque_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_deque_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_deque_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_deque_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(@T); }").
@@ -63,13 +62,12 @@ ccllib_deque_fn(index, "@T *@{N}_index(const @N *v, size_t i) tie v { if (i >= v
 ccllib_deque_fn(front, "@T @{N}_front(const @N *v) { if (v->len == 0) abort(); return v->data[v->head]; }").
 ccllib_deque_fn(back, "@T @{N}_back(const @N *v) { if (v->len == 0) abort(); return v->data[(v->head + v->len - 1) & (v->cap - 1)]; }").
 %% -- the modifiers at the ends
-ccllib_deque_fn(push_back, "void @{N}_push_back(@N *v, @T x) {
+ccllib_deque_fn(push, "void @{N}_push(@N *v, @T x) {
     if (v->len == v->cap) @{N}__grow(v, 1);
     v->data[(v->head + v->len) & (v->cap - 1)] = x;
     v->len++;
 }").
-ccllib_deque_fn(push, "void @{N}_push(@N *v, @T x) { @{N}_push_back(v, x); }").
-ccllib_deque_fn(emplace_back, "void @{N}_emplace_back(@N *v, @T x) { @{N}_push_back(v, x); }").
+ccllib_deque_fn(emplace_back, "void @{N}_emplace_back(@N *v, @T x) { @{N}_push(v, x); }").
 ccllib_deque_fn(push_front, "void @{N}_push_front(@N *v, @T x) {
     if (v->len == v->cap) @{N}__grow(v, 1);
     v->head = (v->head + v->cap - 1) & (v->cap - 1);
@@ -77,12 +75,11 @@ ccllib_deque_fn(push_front, "void @{N}_push_front(@N *v, @T x) {
     v->len++;
 }").
 ccllib_deque_fn(emplace_front, "void @{N}_emplace_front(@N *v, @T x) { @{N}_push_front(v, x); }").
-ccllib_deque_fn(pop_back, "@T @{N}_pop_back(@N *v) {
+ccllib_deque_fn(pop, "@T @{N}_pop(@N *v) {
     if (v->len == 0) abort();
     v->len--;
     return v->data[(v->head + v->len) & (v->cap - 1)];
 }").
-ccllib_deque_fn(pop, "@T @{N}_pop(@N *v) { return @{N}_pop_back(v); }").
 ccllib_deque_fn(pop_front, "@T @{N}_pop_front(@N *v) {
     if (v->len == 0) abort();
     @T x = v->data[v->head];

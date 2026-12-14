@@ -19,7 +19,7 @@ static double sum_init(vector<int> *v) {
 }
 static int after(vector<int> *v) {
     { double v; v = 2.5; (void)v; }
-    push_back(*v, 9);
+    push(*v, 9);
     return (int)len(*v);
 }
 static int pointer(vector<int> *v, int c) {
@@ -51,7 +51,7 @@ static int jump(vector<int> *v) {
 static int other(vector<int> *v) {
     vector<int> w = [7, 8];
     int r = 0;
-    { vector<int> *v = &w; push_back(*v, 9); r = (int)len(*v); }
+    { vector<int> *v = &w; push(*v, 9); r = (int)len(*v); }
     return r * 10 + (int)len(*v);
 }
 static int global(void) { int g = 3; g = g + 1; return g; }
@@ -67,8 +67,8 @@ int main(void) {
     printf("%g %g %d %d %d %d %d\n", a, b, c, d, e, f, h);
     vector<int> v = [1, 2];
     { int v; v = 3; printf("%d ", v); }
-    { vector<int> v = [4]; push_back(v, 5); printf("%zu ", len(v)); }
-    push_back(g, 5);
+    { vector<int> v = [4]; push(v, 5); printf("%zu ", len(v)); }
+    push(g, 5);
     printf("%zu %d %zu\n", len(v), global(), len(g));
     return 0;
 }

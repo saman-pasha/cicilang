@@ -51,7 +51,7 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.
 - The short names (open decision 5): `push`, `pop` and `len` stay; `push_back`, `pop_back` and `size` go from ccllib's
-  C.
+  C. Done in 1.6.138: no module defines the long names, and the programs and fixtures call the short ones.
 - A struct of the program's own that holds instances (open decision 6): it drops each member that has a drop, as a C++
   destructor does -- at its scope's end, a member of a member and an array's elements too, and at an assignment over the
   struct. Done in 1.6.137, with the drop of the old value at the program's assignment through a pointer, a member or an
@@ -439,8 +439,8 @@ What the proof found for phase 1:
 - AN INSTANCE'S FUNCTIONS ARE MADE AT THEIR FIRST CALL: `fn_vector(Name, Args, Items)` gives one function's items when
   the unit first calls it, so a unit holds the functions that it calls and no other, as C++ instantiates the members
   that a program uses. A module is a table of C texts by name.
-- A CALL FINDS ITS FUNCTION BY THE TYPE OF ITS FIRST ARGUMENT, with no macro per name: `push_back(v, 1)` is
-  `vector_int_push_back(&v, 1)`; `v` may be a pointer to the vector; the count of the arguments tells two forms of a
+- A CALL FINDS ITS FUNCTION BY THE TYPE OF ITS FIRST ARGUMENT, with no macro per name: `push(v, 1)` is
+  `vector_int_push(&v, 1)`; `v` may be a pointer to the vector; the count of the arguments tells two forms of a
   name apart (`resize(v, n, x)` is `_resize3`). SINCE 0.288 THE TYPE OF AN ARGUMENT TELLS THEM TOO, the name with the
   word of an argument's type asked first: `append(s, t)`, `append(s, "lit")` and `append(s, 2, '-')` are `_append`,
   `_append_ptr_const_char` and `_append3`, as `std::string`'s three are. AND A CALL THAT FITS NO FORM IS REFUSED BY
@@ -454,8 +454,9 @@ What the proof found for phase 1:
   `show_int` or `show_double` by the alternative that v holds (0.308).
 - `#include <vector.pl>` ALONE: the path holds `library/ccllib/`, and `vector.pl.h` beside the macro file brings the C
   declarations that its text calls.
-- THE NAMES ARE C++'S; `push`, `pop` and `len`, the short names of this plan's examples, stand beside `push_back`,
-  `pop_back` and `size`. A place is an index where C++ takes an iterator.
+- THE NAMES ARE C++'S BUT THREE: `push`, `pop` and `len`, the short names of this plan's examples, where C++ writes
+  `push_back`, `pop_back` and `size`, which ccllib's C does not have since 1.6.138 (decision 5). A place is an index
+  where C++ takes an iterator.
 - WHAT TWO MODULES NEED IS WRITTEN ONCE (0.275): `library/ccllib/ccllib.pl`, which a module loads by a directive. No
   program includes it, and the flow gate refuses a predicate that two modules define.
 - A COMPARISON IS A FUNCTION'S NAME, AN ARGUMENT OF THE TYPE (0.280): `priority_queue<int, later>`, where C++ writes the
@@ -680,9 +681,10 @@ cicilang++'s takes 1.04 s, twice the twin's. The target of phase 1 stays.
 string has fifteen characters or fewer -- the characters themselves, so a short string has no block of the heap. 182
 functions, which a call, an operator or `to_string` asks: the surface of `std::string` but the stream operators,
 `getline`, the hash (each at 1.6.130) and `<=>`. Every change of the characters is one of two inner functions, and a
-source in the string itself is copied first (a pointer into the string handed beside it, `append(s, c_str(s) + 2)`, is
-refused since 0.293, a borrow handed to a call that may replace its owner: the part goes by the string and its place,
-`append(s, s, 2)`); a NUL stands after the last character, and a growth is to twice the capacity at least. `==`, `<` and
+source in the string itself is copied first (a pointer into the string handed beside it, `append(s, c_str(s) + 2)`, was
+refused from 0.293 to 1.6.137, a borrow handed to a call that may replace its owner; since 1.6.138 the C text marks
+each source that is a text of C or a view `read_first`, and the safe part takes the call, `test/ccllib/readfirst.c`); a
+NUL stands after the last character, and a growth is to twice the capacity at least. `==`, `<` and
 the other relations, and `+`, take a text on either side: the reader's mirrored operators, a part of phase 0.9 that the
 string needed. `c_str(s)` and `&s[i]` are borrows, which a change of the string ends. A place past the last character, a
 change past `max_size`, and a number of a text where there is none, stop the program. `a + b + c` is refused, since the
@@ -993,7 +995,7 @@ checks; two programs of `safe/`; no stop of its own.
 `sort_by`, `reverse`, `fill`, `replace`, `replace_if`, `count`, `count_if`, `all_of`, `any_of`, `none_of`, `find`,
 `find_if`, `min_element`, `max_element`, `lower_bound`, `upper_bound`, `binary_search`, `equal`,
 `lexicographical_compare`, `for_each`, `each`, `transform`, `copy`, `filter`, `take`, `drop`, `min`, `max`, `clamp`
-and `swap_values`. A range is an object, not a pair of iterators; a place is an index and the end is `size(v)`. A
+and `swap_values`. A range is an object, not a pair of iterators; a place is an index and the end is `len(v)`. A
 comparison is an expression after the two element names, `sort_by(v, a, b, a < b)`, put into the loop with no function
 pointer. A view is read-only, so a mutating algorithm over one is refused by name. The sorts are insertion sorts
 here, O(n^2), and wait for a measured rewrite. `test/ccllib/phase1c.c`, its twin over `std::`, and

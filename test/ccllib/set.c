@@ -15,12 +15,12 @@ static unsigned rnd(void) { seed = seed * 1103515245u + 12345u; return seed >> 8
 static void show(const char *what, const set<int> *s) {
     printf("%s:", what);
     for (size_t p = begin(s); p != end(s); p = next(s, p)) printf(" %d", key(s, p));
-    printf(" | %zu\n", size(s));
+    printf(" | %zu\n", len(s));
 }
 static void show_multi(const char *what, const multiset<int> *s) {
     printf("%s:", what);
     for (size_t p = begin(s); p != end(s); p = next(s, p)) printf(" %d", key(s, p));
-    printf(" | %zu\n", size(s));
+    printf(" | %zu\n", len(s));
 }
 static long total(set<int> s) {
     long t = 0;
@@ -36,7 +36,7 @@ static int many(long n) {
     for (long i = 0; i < n; i++) hits += contains(s, (int)rnd());
     for (long i = 0; i < n / 2; i++) hits += (long)erase(s, (int)rnd());
     for (size_t p = begin(s); p != end(s); p = next(s, p)) sum += key(s, p) % 7;
-    printf("%zu %ld %ld\n", size(s), hits, sum);
+    printf("%zu %ld %ld\n", len(s), hits, sum);
     return 0;
 }
 /* a walk of chance over a set's operations, n steps: what each leaves is put into one number */
@@ -73,8 +73,8 @@ static unsigned long walk_set(long n, int range) {
             size_t p = lower_bound(s, k);
             if (p != end(s)) { p = erase_at(s, p); h = h * 5 + (p != end(s) ? (unsigned long)key(s, p) : 9u); }
         }
-        else if (i % 4096 == 0) { c := clone(s); h = h * 3 + (unsigned long)(c == s) + size(c); }
-        h += size(s);
+        else if (i % 4096 == 0) { c := clone(s); h = h * 3 + (unsigned long)(c == s) + len(c); }
+        h += len(s);
     }
     for (size_t p = begin(s); p != end(s); p = next(s, p)) h = h * 31 + (unsigned long)key(s, p);
     return h;
@@ -109,7 +109,7 @@ static unsigned long walk_multiset(long n, int range) {
                 h = h * 3 + (unsigned long)key(s, p);
             }
         }
-        h += size(s);
+        h += len(s);
     }
     for (size_t p = begin(s); p != end(s); p = next(s, p)) h = h * 31 + (unsigned long)key(s, p);
     return h;
@@ -124,11 +124,11 @@ static int walk(long n) {
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1])) + walk(atol(argv[1]));
     set<int> s;
-    printf("%d %zu %d\n", empty(s), size(s), max_size(s) > 1000000);
+    printf("%d %zu %d\n", empty(s), len(s), max_size(s) > 1000000);
     for (int i = 0; i < 40; i++) printf("%d", insert(s, i * 7 % 23));
     printf(" %d\n", emplace(s, 100));
     show("insert", &s);
-    printf("%zu %zu %d %d %zu %zu\n", size(s), len(s), contains(s, 5), contains(s, 99), count(s, 7), count(s, 99));
+    printf("%zu %zu %d %d %zu %zu\n", len(s), len(s), contains(s, 5), contains(s, 99), count(s, 7), count(s, 99));
     size_t p = find(s, 9);
     printf("%d %d %d %d\n", key(s, p), key(s, next(s, p)), key(s, prev(s, p)), find(s, 50) == end(s));
     printf("%d %d %d %d\n", key(s, lower_bound(s, 10)), key(s, upper_bound(s, 10)), key(s, lower_bound(s, 23)),
@@ -147,21 +147,21 @@ int main(int argc, char **argv) {
     insert(c, 1000);
     printf("%d %d %d %d %d %d\n", s == c, s != c, s < c, s > c, s <= c, s >= c);
     swap(s, c);
-    printf("%zu %zu\n", size(s), size(c));
+    printf("%zu %zu\n", len(s), len(c));
     clear(c);
-    printf("%d %zu\n", empty(c), size(c));
+    printf("%d %zu\n", empty(c), len(c));
     set<int, later> d = [5, 3, 9, 1];
     insert(d, 4);
     for (size_t q = begin(d); q != end(d); q = next(d, q)) printf("%d ", key(d, q));
-    printf("| %zu %d\n", size(d), key(d, lower_bound(d, 6)));
+    printf("| %zu %d\n", len(d), key(d, lower_bound(d, 6)));
     set<point, by_x> ps;
     insert(ps, (point){3, 30});
     insert(ps, (point){1, 10});
     printf("%d", insert(ps, (point){3, 99}));
     for (size_t q = begin(ps); q != end(ps); q = next(ps, q)) printf(" %d:%d", key(ps, q).x, key(ps, q).y);
-    printf(" | %zu\n", size(ps));
+    printf(" | %zu\n", len(ps));
     set<double> f = [2.5, -1, 0.25];
-    printf("%g %g %zu\n", key(f, begin(f)), key(f, prev(f, end(f))), size(f));
+    printf("%g %g %zu\n", key(f, begin(f)), key(f, prev(f, end(f))), len(f));
     multiset<int> ms = [5, 3, 5, 1, 5];
     insert(ms, 3);
     emplace(ms, 9);
@@ -169,15 +169,15 @@ int main(int argc, char **argv) {
     printf("%zu %zu %d %d %d\n", count(ms, 5), count(ms, 4), contains(ms, 3), key(ms, lower_bound(ms, 4)),
            key(ms, upper_bound(ms, 5)));
     p = erase_at(ms, lower_bound(ms, 5));
-    printf("%d %zu %zu %zu\n", key(ms, p), count(ms, 5), erase(ms, 3), size(ms));
+    printf("%d %zu %zu %zu\n", key(ms, p), count(ms, 5), erase(ms, 3), len(ms));
     multiset<int> mt = [5, 2];
     merge(ms, mt);
     mc := clone(ms);
     show_multi("multiset merge", &ms);
-    printf("%zu %d %d\n", size(mt), ms == mc, ms < mc);
+    printf("%zu %d %d\n", len(mt), ms == mc, ms < mc);
     multiset<int, later> md = [1, 7, 7, 3];
     for (size_t q = begin(md); q != end(md); q = next(md, q)) printf("%d ", key(md, q));
-    printf("| %zu\n", size(md));
+    printf("| %zu\n", len(md));
     printf("%ld\n", total(s));
     return 0;
 }

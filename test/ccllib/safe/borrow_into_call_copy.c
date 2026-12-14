@@ -4,19 +4,19 @@
 #include <vector.pl>
 typedef struct item { int a, b; } item;
 static int grow(vector<item> *v, const item *p) {
-    for (int i = 0; i < 1000; i++) { item x = { i, i }; push_back(v, x); }
+    for (int i = 0; i < 1000; i++) { item x = { i, i }; push(v, x); }
     return p->a;
 }
 typedef struct holder { vector<item> v; } holder;
 static int grow2(holder *h, const item *p) {
-    for (int i = 0; i < 1000; i++) { item x = { i, i }; push_back(h->v, x); }
+    for (int i = 0; i < 1000; i++) { item x = { i, i }; push(h->v, x); }
     return p->a;
 }
 static int use(holder *h) { holder *hp = h; return grow2(hp, data(hp->v)); }
 int main(void) {
     holder h = {0};
     item f = { 7, 7 };
-    push_back(h.v, f);
+    push(h.v, f);
     printf("%d\n", use(&h));
     return 0;
 }

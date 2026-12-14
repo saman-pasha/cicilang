@@ -155,6 +155,8 @@ ck_items([function(L, Sto, Ret, Name, Params, _, Body)|Is]) :- !,
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ck_ctext', yes) ; nb_setval('$ck_ctext', no) ),   % a function of a type macro's C text (1.6.137, ck_place_over/2)
     ( ck_library_fn(Name) -> true ; \+ \+ ck_function(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
     ck_items(Is).
+ck_items([declaration(L, _, _, Vs)|Is]) :- is_list(Vs), member(var(_, T, _), Vs), ck_release_type0(T, _), !,   % a global owner's release names a function of the unit (1.6.138, ck_release_known/3)
+    nb_setval('$ck_fn', file), nb_setval('$ck_line', L), forall(member(var(N, T1, _), Vs), ck_release_known(T1, N, var(N, none))), ck_items(Is).
 ck_items([I|Is]) :- ck_item_container(I, Js), !, ck_items(Js), ck_items(Is).
 ck_items([_|Is]) :- ck_items(Is).
 %% A NAMESPACE AND AN `extern "C"' BLOCK HOLD ITEMS OF THE UNIT (1.6.16): the desugaring keeps both in its output, and the
@@ -776,7 +778,7 @@ ck_static_replaced(_, St, St).
 %% bound); a struct with an own array behind a pointer, never by value, and
 %% with a tag
 ck_type_rules(N, T, Form) :-
-    ck_bounds_ok(T, N, Form),
+    ck_bounds_ok(T, N, Form), ck_release_known(T, N, Form),
     ccl_resolve_type(T, T1),
     ck_no_dropped_array(N, T1),
     (   T1 = ptr(_, PT) -> ck_array_struct_ok(PT, N, Form)
@@ -3743,10 +3745,15 @@ ck_args_alias(Args, Callee, St) :-
     ( Rs == [] -> true ; ck_args_alias_(Args, 1, Rs, Args, Callee, St) ).
 ck_args_alias_([], _, _, _, _, _).
 ck_args_alias_([A0|As], I, Rs, Args, Callee, St) :-
-    (   member(J-Fs, Rs), J \== I, ck_by_address(A0, Callee, I, A), ck_alias_source(A, St, P), memberchk(P, Fs)
+    (   member(J-Fs, Rs), J \== I, \+ ck_read_first_param(Callee, I), ck_by_address(A0, Callee, I, A), ck_alias_source(A, St, P), memberchk(P, Fs)
     ->  ( Callee = id(F) -> ck_fail(borrow_into_call, P, call(F)) ; ck_fail(borrow_into_call, P, call(Callee)) )
     ;   true ),
     I1 is I + 1, ck_args_alias_(As, I1, Rs, Args, Callee, St).
+%% A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (1.6.138; the owner's decision of 2026-12-14): a
+%% macro file's C text marks it `read_first' (library(ccl_syntax)'s ccl_specs/10, in a C text alone), and its borrow is
+%% taken -- `append(s, c_str(s) + 2)' over <string.pl>, whose change copies a source in the string first; the program's
+%% own code has no such mark
+ck_read_first_param(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)), ck_this_marker(PT, read_first), !.
 %% what such an argument borrows: a pointer's borrow; and A VIEW'S SOURCE (0.295), the view handed by its value or by
 %% its address -- `append(s, v)' over a string_view v of s, which a function of the string takes by its address
 ck_alias_source(A, St, P) :- ck_view_arg(A, E), !, ck_borrows_from(E, St, P).
@@ -3930,9 +3937,9 @@ ck_args_([addr(E)|As], Callee, I, St0, St) :- ck_releases(Callee, I), !, Form = 
 ck_args_([A|As], Callee, I, St0, St) :-
     ( ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK) -> ck_fail(own_array_by_value, AK, call(Callee, [A|As])) ; true ),
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
-    (   ck_consumes(Callee, I)
-    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ) -> How = free ; How = move ),
-        ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ),
+    (   ck_consumes_arg(Callee, I, A)
+    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
+        ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ), ck_release_fits(Callee, A, Form),
         ck_strip_move(A, A1),
         (   ck_owner_path(St0, A1, K)
         ->  ( How == move, ck_tied_to(K, _), \+ ck_param_tied(Callee, I) -> ck_fail(tie_escapes, K, Form) ; true ),
@@ -4122,6 +4129,26 @@ ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 %% freelocale and iconv_close; 1.6.83): `fclose' alone did, and `DIR *d = opendir("."); ... closedir(d);' was `plain
 %% pointer not consumed: 'd'', as was each handle that dlopen, popen, newlocale and iconv_open answer and its closer took
 ck_lib_closer(F) :- memberchk(F, [fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent, munmap, shmdt, freeaddrinfo, freeifaddrs, regfree, globfree, globfree64, wordfree]).   % freeaddrinfo, freeifaddrs, regfree, globfree and wordfree (1.6.128)   % munmap and shmdt (1.6.97)
+%% `own(fn)' AT AN OWNER'S DECLARATION NAMES ITS RELEASE (1.6.138; the owner's decision of 2026-12-14): the owner's type
+%% holds `release(fn)' beside `own' (library(ccl_syntax)'s ccl_specs/10). A call of fn consumes the owner as free does
+%% (ck_consumes_arg/3), and the lowering's store over an element, its drain and its drop call fn where they called free
+%% (ir_release_calls/3); a free or another closer of such an owner is refused, `release_other', and an owner whose
+%% release is not a function of the unit that takes a pointer is refused at its declaration, `release_unknown'
+ck_consumes_arg(Callee, I, _) :- ck_consumes(Callee, I), !.
+ck_consumes_arg(id(F), 1, A) :- atom(F), ck_release_of(A, F).
+ck_release_of(A, R) :- ck_strip_move(A, A0), catch(ccl_type_of(A0, T), _, fail), T \== unknown, ck_release_type(T, R).
+ck_release_type(T, R) :- catch(ccl_resolve_type(T, ptr(_, B)), _, fail), nonvar(B), B = base(Q, _), is_list(Q), memberchk(release(R0), Q), !, R = R0.
+%% ... a free, a closer or a deallocation of an owner that another function releases
+ck_release_fits(id(F), A, Form) :- atom(F), ck_release_of(A, R), R \== F, ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ), !,
+    ck_strip_move(A, A0), ( ck_path(A0, K) -> true ; ck_own_elem(A0, K) -> true ; K = A0 ), ck_fail(release_other(R, F), K, Form).
+ck_release_fits(_, _, _).
+%% ... and a release that names no function of one pointer parameter that the unit declares
+ck_release_known(T, N, Form) :- ck_release_type0(T, R), !,
+    (   catch(ccl_declared(R, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [param(PT, _)|_], _)), _, fail), catch(ccl_resolve_type(PT, ptr(_, _)), _, fail) -> true
+    ;   ck_fail(release_unknown(R), N, Form) ).
+ck_release_known(_, _, _).
+ck_release_type0(T, R) :- ck_release_type(T, R), !.
+ck_release_type0(T, R) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), ck_release_type0(ET, R).
 %% ---- THE DEFER RULE (0.237; the owner's decision, from 0.221's record) -----------------------------------------------
 %% In C++ an owner live where a call that may throw is made, outside every `try' of its function, is freed by a defer
 %% that the unwinding runs, or the program is refused, `owner_across_throw': the unwinding leaves the function through

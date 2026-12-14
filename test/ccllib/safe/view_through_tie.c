@@ -3,4 +3,4 @@
 #include <string_view.pl>
 #include <string.pl>
 static string_view g(string_view w) tie w { string_view r = w; return r; }
-int main(void) { string_view x; { string s = "abc"; string_view v = s; x = g(v); } return (int)size(x); }
+int main(void) { string_view x; { string s = "abc"; string_view v = s; x = g(v); } return (int)len(x); }

@@ -454,6 +454,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.135 | the chain over 1.6.133 and 1.6.134 and its seven faults: a reference to a function by a qualified name, a reference to void, std::forward's xvalue members, an undeduced auto, the bitset's compound assignment | the chain over 1.6.134: toolchain, flow, reader, compile, driver (607), objects, proof, cross (366) and library GREEN, the C++ gate RED with 5 faults and the ccllib gate with one program, each older; this step: toolchain, flow (61, 0 findings), reader (180), compile (689), driver (607), C++ (2308, 0 failed) and ccllib (655, 0 failed) GREEN; 9 broken copies, all caught; 92 refusals each clang++'s line; 21 run fixtures the same |
 | 1.6.136 | the owner's decisions of 2026-12-14: eleven questions of the C++ names, ccllib and the safe part, answered and recorded | no code changed; no gate ran |
 | 1.6.137 | the decided steps' autodrop group: a struct's drop of its members, a block's array's, the old value at an assignment through a pointer, a member, an element or a global, the globals after main, a C++ class's members, a hand drop of a part refused | flow GREEN 0 findings, compile GREEN 693; 34 broken copies caught; the chain over snap.137 owed |
+| 1.6.138 | the decided steps: ccllib's short names push, pop and len; `own(fn)` names an owner's release; a macro's C text marks `read_first` | flow GREEN 0 findings, compile GREEN 698, ccllib GREEN (39, 196 refused, 21 alone); 33 broken copies caught; the chain over 1.6.137 GREEN to the library read, its C++ and ccllib lines owed |
 
 ## M5 — the C++ mode
 
@@ -35110,3 +35111,73 @@ its last edits went in); the compile gate GREEN, 693 ok and 0 failed (59 s). The
 the C++ gate, each run alone, as C and as C++, are the same as their `.expect` or refused by their words. THE CHAIN over
 a snapshot of this tree (`snap.137`) runs as this step is committed; its numbers are owed to the next commit, and
 nothing else is claimed GREEN.
+
+## 1.6.138 — the decided steps: ccllib's short names, `own(fn)` names an owner's release, a macro's C text marks `read_first`
+
+**1.6.138: three more of the owner's decisions of 2026-12-14 are done -- ccllib's C keeps `push`, `pop` and `len`
+alone; `own(fn)` at an owner's declaration names its release, which a store, a drain and a hand release call where
+they called `free`; a macro file's C text marks a parameter `read_first`, so a borrow of the string handed to its own
+change is taken -- and the chain over 1.6.137 runs: its first gates are GREEN.**
+
+1. CCLLIB'S C KEEPS THE SHORT NAMES ALONE (`CCLLIB.md`'s decision 5): `push`, `pop` and `len`; no module defines
+   `push_back`, `pop_back` or `size` now. Each module's function of the long name is gone or renamed -- the vector's,
+   the deque's, the list's, the string's and the view's, the array's, the forward list's, the queue's and the stack's,
+   the tree's and the table's `size`, the bitset's and the span's `len` --, and each text that called one calls the
+   short name: `emplace_back` calls `push`, the string's inner changes `@{N}_push`, the bitset's `to_string` and the
+   streams' reads `basic_string_char_push`, the algorithms, the folds and the shuffle `@{N}_len`. 97 fixtures call the
+   short names (`declorder.c`'s own `size` function stays the program's); `push_back_count.c` is `push_count.c`, and
+   `forward_list_no_back.c` asks for `push`. `textstreams.c` met the one call that the first pass left,
+   `iostream_impl.pl`'s `_size(x)`.
+2. `own(fn)` AT AN OWNER'S DECLARATION NAMES ITS RELEASE (the decision "own(fn) at the owner"): the reader takes
+   `own(fn)` at the head of the specifiers, a type's word after its `)` (`ccl_specs/10`), so `int own(int x)` stays the
+   refusal of the word as a name; the type holds `release(fn)` beside `own`. A store over an element of such an array or
+   over an own pointer of static storage, the drain of a block's own array and of a struct's, and an element handed to
+   fn call fn where they called `free` (`ir_release_calls/3`, `ir_moved_args/3` over `ck_consumes_arg/3`); a call of fn
+   consumes the owner (`ck_consumes_arg/3`): a release of the C library that no rule of the closers names, `fts_close`,
+   frees it as `fclose` does, so a tied owner may go so, and the program's own release, which takes an own parameter,
+   takes the owner as a move, a struct's own fields with it. The first text made every release a free, and a struct
+   whose own field was live would have been `owner leaked` at the program's own `box_close(bx)`; the step found it
+   when a copy of the kind, which no fixture caught, asked what the kind changes. A `free` of such an owner is refused, `owner released by fclose given to
+   free` (`ck_release_fits/3`), and a fn that is no function of the unit whose first parameter is a pointer is refused
+   at the declaration, at file scope and in a block, `owner whose release nothere is no function of a pointer`
+   (`ck_release_known/3`). The lowering's filter of the safe part's words takes `release(_)` (`ir_own_qual/1`), so `&many[1]` of
+   an `own(fclose) FILE *many[2]` for a `FILE **` parameter says no nested pointer's warning; the filter took
+   `read_first` too at first, which no copy could break, since no C text takes a parameter's address, and it is gone. The program's own release
+   takes an own parameter: the first probe's `void myclose(FILE *f) { fclose(f); }` was refused, `a borrow consumed`,
+   as it should be.
+3. A MACRO FILE'S C TEXT MARKS A PARAMETER `read_first` (the decision "Add the mark"): the reader takes the word before
+   a parameter's type in a macro's C text alone (`ccl_specs/10`, `ccl_spec_word/1`, under `'$ccl_in_ctext'`), and the
+   safe part takes a borrow handed to a marked parameter beside the object that the call may change
+   (`ck_read_first_param/2` in `ck_args_alias_/4`). `basic_string.pl` marks its sources that are a text of C or a view,
+   whole or a part, as its `__replace` copies a source that lies in the string first: `append(s, c_str(s) + 1)`,
+   `append(s, v)` over a view of s, `insert(s, 0, c_str(s) + 3)`, `replace(s, 0, 2, c_str(s) + 4, 2)`, `append(s, w,
+   3)`, `insert(s, 1, x, 2, 3)`, `append(s, c_str(s), 2)` and `assign(s, c_str(s) + 1)` print what `std::string`
+   prints. The first probe read no mark: the specifiers' clause asked the flag with `nb_current/2`, which does not see a
+   `b_setval/2` value, and a word not in `ccl_spec_word/1` was taken as a type's name before the clause was tried. In
+   the program's own text the word is no word, the syntax stop of a parameter's unknown type, as `fooword` is.
+
+THE FIXTURES. `test/ccllib/readfirst.c`, its twin `readfirst.cpp` and its expect, the three runs; `test/c/run/
+ownrelease.c`, built as C and as C++ (`test/cpp.sh`'s list), counts each road's releases through the program's own
+`counted` -- the static array's store, the static own pointer's, a hand release, a block's drain, a struct's drain --,
+an own local and an own array of `fclose`, and `fts_close` over walks read once (glibc's `fts_close` of a walk never
+read reads a field that it never set, under valgrind, from a clang build too); valgrind finds no error and no leak as C
+and as C++. Refused: `test/c/safe/release_other.c`, `release_other_local.c`, `release_unknown.c` and `release_noptr.c`.
+Gone: `test/ccllib/safe/string_self_c_str.c` and `view_into_append.c`, whose forms the mark takes; the ccllib gate's
+first run over this tree met the second, `should be refused`, as C and as C++.
+
+THE BROKEN COPIES: thirty-three texts -- the mark's reader clause and its word, the check's mark and its index, a check
+that takes every parameter, each of the five marks of `basic_string.pl`; the reader of `own(fn)`, its release dropped,
+its type's word, the lowering's filter, the release's calls, the moved element, the consumption, the release's type,
+the refusals of another release and of free among them, the release that names nothing at file scope and in a block,
+an array's element type, the free's kind; the short names of the vector, the deque, the string, the bitset and the
+streams' text -- each caught by a fixture of the step: thirty at the first run, where the filter's `read_first` (gone) was
+uncaught, and the lowering's filter and the release's kind, uncaught there, caught once `ownrelease.c` took `&many[1]`, a
+tied owner and the program's own `box_close`, and the copy of the kind became two.
+
+THE VERSIONS. The module 1.6.138. The reader 276: `own(fn)`'s `release(fn)`, the C text's `read_first`, the modules'
+names. The lowering 299. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.137 (`snap.137`): the toolchain GREEN, 17 ok; the flow gate GREEN, 0 findings (650 s); the reader GREEN, 180; the compile gate GREEN, 693; the driver GREEN, 607; the objects GREEN, 29; the proof GREEN; the cross gate GREEN, 367; the library read GREEN, 24. The C++ gate and the ccllib gate of that chain run as this step is committed (the C++ gate at 2312 ok and 0 failed so far); their lines are owed to the next commit.
+
+THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (1092 s); the compile gate GREEN, 698 ok and 0 failed (58 s); the ccllib gate GREEN, 39 programs in three runs, 196 refused, 21 alone (1746 s). Its first run over the tree before the last edits was RED by `view_into_append.c` alone, as C and as C++. Every program of `test/ccllib` prints its expect as C
+and as C++ (39 and 39), and the 21 programs of `test/ccllib/alone` both ways.

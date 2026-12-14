@@ -53,7 +53,7 @@ ccllib_span_takes(N, T, What, EW) :-
     ;   atom_concat(const_, EW, TW) -> true
     ;   atomic_list_concat(['a ', N, ' is not made of ', What, ' ', EW, ': its elements are ', TW], M), ccl_macro_error(M) ).
 %% -- the count and the elements. `s[i]' is a place, the element's (`_index'); front, back and at are values
-ccllib_span_text(size, "size_t @{N}_size(const @N *v) { return v->len; }").
+ccllib_span_text(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_span_text(size_bytes, "size_t @{N}_size_bytes(const @N *v) { return v->len * sizeof(@T); }").
 ccllib_span_text(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_span_text(data, "@T *@{N}_data(const @N *v) tie v { return v->data; }").

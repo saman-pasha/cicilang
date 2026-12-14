@@ -9,8 +9,8 @@
 typedef struct point { int x, y; } point;
 static void show(const char *what, const vector<int> *v) {
     printf("%s:", what);
-    for (size_t i = 0; i < size(v); i++) printf(" %d", at(v, i));
-    printf(" | %zu\n", size(v));
+    for (size_t i = 0; i < len(v); i++) printf(" %d", at(v, i));
+    printf(" | %zu\n", len(v));
 }
 static long total(vector<int> v) {
     long s = 0;
@@ -21,34 +21,34 @@ static int many(long n) {
     vector<int> v;
     unsigned x = 12345;
     if (n < 1) n = 1;
-    for (long i = 0; i < n; i++) { x = x * 1103515245u + 12345u; push_back(v, (int)((x >> 8) % 1000)); }
+    for (long i = 0; i < n; i++) { x = x * 1103515245u + 12345u; push(v, (int)((x >> 8) % 1000)); }
     w := clone(v);
     size_t gone = erase_value(w, 7);
-    insert(w, size(w) / 2, 4, -1);
-    resize(w, size(w) + 3, 5);
+    insert(w, len(w) / 2, 4, -1);
+    resize(w, len(w) + 3, 5);
     long s = 0;
     for (const int *p = begin(w); p != end(w); p++) s += *p;
-    for (size_t i = 0; i < size(v); i += 1 + size(v) / 16) s += v[i];
-    printf("%zu %zu %zu %ld %d\n", size(v), size(w), gone, s, v < w);
+    for (size_t i = 0; i < len(v); i += 1 + len(v) / 16) s += v[i];
+    printf("%zu %zu %zu %ld %d\n", len(v), len(w), gone, s, v < w);
     return 0;
 }
 int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1]));
     vector<int> v;
-    printf("%d %zu %d\n", empty(v), size(v), max_size(v) > 1000000);
-    push_back(v, 5); push_back(v, 3); push(v, 9); emplace_back(v, 1);
+    printf("%d %zu %d\n", empty(v), len(v), max_size(v) > 1000000);
+    push(v, 5); push(v, 3); push(v, 9); emplace_back(v, 1);
     show("push_back", &v);
-    printf("%d %d %d %d %zu %zu\n", at(v, 2), v[1], front(v), back(v), size(v), len(v));
+    printf("%d %d %d %d %zu %zu\n", at(v, 2), v[1], front(v), back(v), len(v), len(v));
     v[1] = 42;
     *data(v) = 7;
     show("index", &v);
     reserve(v, 100);
-    printf("%zu %d\n", capacity(v), capacity(v) >= size(v));
+    printf("%zu %d\n", capacity(v), capacity(v) >= len(v));
     shrink_to_fit(v);
     printf("%zu\n", capacity(v));
     insert(v, 1, 11);
     insert(v, 0, 2, 8);
-    emplace(v, size(v), 6);
+    emplace(v, len(v), 6);
     show("insert", &v);
     int more[3] = {70, 71, 72};
     insert_range(v, 2, more, 3);
@@ -57,10 +57,10 @@ int main(int argc, char **argv) {
     erase(v, 0);
     erase(v, 1, 3);
     show("erase", &v);
-    int last = pop_back(v);
+    int last = pop(v);
     int before = pop(v);
     printf("%d %d\n", last, before);
-    push_back(v, 9); push_back(v, 9);
+    push(v, 9); push(v, 9);
     size_t gone = erase_value(v, 9);
     show("erase_value", &v);
     printf("%zu\n", gone);
@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
     show("resize up", &v);
     w := [int; 1, 2, 3];
     u := clone(w);
-    push_back(u, 4);
+    push(u, 4);
     printf("%d %d %d %d %d %d\n", w == u, w != u, w < u, w > u, w <= u, w >= u);
     swap(w, u);
     show("swap", &w);
@@ -81,24 +81,24 @@ int main(int argc, char **argv) {
     show("assign", &w);
     show("assign", &u);
     clear(w);
-    printf("%d %zu\n", empty(w), size(w));
+    printf("%d %zu\n", empty(w), len(w));
     vector<double> d = [2.5, -1, 0.25];
-    push_back(d, 4);
+    push(d, 4);
     double ds = 0;
     for (const double *p = begin(d); p != end(d); p++) ds += *p;
-    printf("%g %g %zu\n", ds, back(d), size(d));
+    printf("%g %g %zu\n", ds, back(d), len(d));
     vector<point> ps;
-    push_back(ps, (point){1, 2});
-    push_back(ps, (point){3, 4});
+    push(ps, (point){1, 2});
+    push(ps, (point){3, 4});
     ps[0].y = 20;
-    printf("%d %d %d %zu\n", ps[0].x, ps[0].y, at(ps, 1).y, size(ps));
+    printf("%d %d %d %zu\n", ps[0].x, ps[0].y, at(ps, 1).y, len(ps));
     vector<bool> bs;
-    push_back(bs, 1); push_back(bs, 0); push_back(bs, 1);
-    printf("%d %d %d %zu\n", (int)at(bs, 0), (int)at(bs, 1), (int)bs[2], size(bs));
+    push(bs, 1); push(bs, 0); push(bs, 1);
+    printf("%d %d %d %zu\n", (int)at(bs, 0), (int)at(bs, 1), (int)bs[2], len(bs));
     /* an assignment over a vector drops what the vector held (0.287): a literal, a copy, another vector, which moves,
        and itself */
     d = [9.5, 8.5];
-    printf("%g %zu\n", back(d), size(d));
+    printf("%g %zu\n", back(d), len(d));
     w = clone(u);
     w = [4, 5];
     u = w;

@@ -69,7 +69,7 @@ static int mcmp(const unsigned char *a, size_t n, const unsigned char *b, size_t
 static int sgn(int c) { return (c > 0) - (c < 0); }
 /* the view w sees the n characters at a */
 static void sees(string_view w, const unsigned char *a, size_t n) {
-    is(size(w) == n, "a view's count is its part's");
+    is(len(w) == n, "a view's count is its part's");
     is(n == 0 || (const unsigned char *)data(w) == a, "a view's first character is its source's, in its place");
     for (size_t i = 0; i < n; i++) is((unsigned char)w[i] == a[i], "each character of a view is its source's, by []");
 }
@@ -141,7 +141,7 @@ static void asks(string_view w, const unsigned char *a, size_t n, string_view t,
    its block */
 static void asks_string(string_view w, const unsigned char *a, size_t n, const string *ss) {
     const unsigned char *s = (const unsigned char *)c_str(*ss);
-    size_t k = size(*ss);
+    size_t k = len(*ss);
     for (size_t pos = 0; pos <= n + 1; pos++) {
         is(find(w, *ss, pos) == mfind(a, n, s, k, pos), "find of a string");
         is(rfind(w, *ss, pos) == mrfind(a, n, s, k, pos), "rfind of a string");
@@ -182,7 +182,7 @@ static void view_rules(string_view w, const unsigned char *a, size_t n) {
 }
 /* the rules of a span over the n ints at m, whose model is the copy at e */
 static void span_rules(span<int> s, int *m, int *e, size_t n) {
-    is(size(s) == n && (n == 0 || data(s) == m), "a span sees its source's elements, in their place");
+    is(len(s) == n && (n == 0 || data(s) == m), "a span sees its source's elements, in their place");
     is(size_bytes(s) == n * sizeof(int), "size_bytes is the count by the element's size");
     size_t k = rnd() % (n + 1), off = rnd() % (n + 1), cnt = rnd() % (n - off + 1);
     span<int> f = first(s, k);
@@ -190,11 +190,11 @@ static void span_rules(span<int> s, int *m, int *e, size_t n) {
     span<int> o = subspan(s, off);
     span<int> c = subspan(s, off, cnt);
     span<int> d = subspan(s, off, dynamic_extent);
-    is(size(f) == k && data(f) == m, "first gives the first k elements");
-    is(size(l) == k && data(l) == m + (n - k), "last gives the last k elements");
-    is(size(o) == n - off && data(o) == m + off, "subspan from an offset gives the rest");
-    is(size(c) == cnt && data(c) == m + off, "subspan of a count gives that many");
-    is(size(d) == n - off && data(d) == m + off, "subspan of dynamic_extent gives the rest");
+    is(len(f) == k && data(f) == m, "first gives the first k elements");
+    is(len(l) == k && data(l) == m + (n - k), "last gives the last k elements");
+    is(len(o) == n - off && data(o) == m + off, "subspan from an offset gives the rest");
+    is(len(c) == cnt && data(c) == m + off, "subspan of a count gives that many");
+    is(len(d) == n - off && data(d) == m + off, "subspan of dynamic_extent gives the rest");
     for (size_t i = 0; i < cnt; i++) {
         int x = (int)(rnd() % 1000);
         c[i] = x;
@@ -215,20 +215,20 @@ int main(void) {
         string s = c;
         for (int i = rnd() % 3; i > 0; i--) append(s, c);
         string_view v = s;
-        sees(v, (const unsigned char *)c_str(s), size(s));
-        view_rules(v, (const unsigned char *)c_str(s), size(s));
+        sees(v, (const unsigned char *)c_str(s), len(s));
+        view_rules(v, (const unsigned char *)c_str(s), len(s));
         string l = c;
         append(l, "a text of its own block, long");
-        size_t at = size(s) ? rnd() % size(s) : 0;
+        size_t at = len(s) ? rnd() % len(s) : 0;
         string part = substr(s, at, rnd() % 4);
         asks_string(w, a, n, &s);
         asks_string(w, a, n, &l);
         asks_string(w, a, n, &part);
-        asks_string(v, (const unsigned char *)c_str(s), size(s), &part);
-        asks_string(v, (const unsigned char *)c_str(s), size(s), &l);
+        asks_string(v, (const unsigned char *)c_str(s), len(s), &part);
+        asks_string(v, (const unsigned char *)c_str(s), len(s), &l);
     }
     string_view e;
-    is(size(e) == 0 && empty(e) && find(e, "") == 0 && find(e, "a") == NONE && rfind(e, "") == 0, "a view born zero is the empty text");
+    is(len(e) == 0 && empty(e) && find(e, "") == 0 && find(e, "a") == NONE && rfind(e, "") == 0, "a view born zero is the empty text");
     is(compare(e, "") == 0 && e == "" && !(e < "") && find_first_of(e, "a") == NONE && find_last_not_of(e, "a") == NONE,
        "a view born zero compares as the empty text");
     for (int walk = 0; walk < 300; walk++) {
@@ -242,7 +242,7 @@ int main(void) {
         span<int> sa = arr;
         span_rules(sa, arr, x, 24);
         vector<int> v;
-        for (size_t i = 0; i < n; i++) push_back(v, (int)i);
+        for (size_t i = 0; i < n; i++) push(v, (int)i);
         for (size_t i = 0; i < n; i++) x[i] = (int)i;
         span<int> sv = v;
         span_rules(sv, data(v), x, n);

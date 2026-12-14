@@ -33,7 +33,7 @@ static void rules_set(const unordered_set<int> *s) {
             found += count(s, s->data[j].key);
         } else if (s->data[j].h == 1) marks++;
     }
-    if (live != s->len || live != size(s)) no("the entries are as many as the set says");
+    if (live != s->len || live != len(s)) no("the entries are as many as the set says");
     if (live + marks != s->used) no("the entries and the marks are as many as `used' says");
     if (s->used * 4 > s->cap * 3) no("three slots of four at most hold an entry or a mark");
     if (live && first != s->first) no("`first' is the first entry's slot");
@@ -69,7 +69,7 @@ static void rules_multimap(const unordered_multimap<int, long> *t) {
             }
         } else if (t->data[j].h == 1) marks++;
     }
-    if (live != t->len || live != size(t)) no("the entries are as many as the multimap says");
+    if (live != t->len || live != len(t)) no("the entries are as many as the multimap says");
     if (live + marks != t->used) no("the entries and the marks are as many as `used' says");
     if (t->used * 4 > t->cap * 3) no("three slots of four at most hold an entry or a mark");
     if (live && first != t->first) no("`first' is the first entry's slot");
@@ -110,13 +110,13 @@ int main(void) {
                 }
                 if (part == 4 && i % 16 == 0) {
                     /* a walk that erases one entry in three */
-                    size_t met = 0, before = size(s), at = 0;
+                    size_t met = 0, before = len(s), at = 0;
                     for (size_t q = begin(s); q != end(s); at++) {
                         met++;
                         if (at % 3 == 0) q = erase_at(s, q); else q = next(s, q);
                     }
                     if (met != before) no("a walk that erases meets each entry once");
-                    met = 0; before = size(m); at = 0;
+                    met = 0; before = len(m); at = 0;
                     for (size_t q = begin(m); q != end(m); at++) {
                         met++;
                         if (at % 3 == 0) q = erase_at(m, q); else q = next(m, q);
@@ -125,12 +125,12 @@ int main(void) {
                 }
             }
             else { erase(m, mk); insert(s, k); }
-            if (i % 37 == 0 || size(s) < 40) { rules_set(&s); rules_multimap(&m); }
-            if (size(s) > most) most = size(s);
-            if (size(m) > most_m) most_m = size(m);
+            if (i % 37 == 0 || len(s) < 40) { rules_set(&s); rules_multimap(&m); }
+            if (len(s) > most) most = len(s);
+            if (len(m) > most_m) most_m = len(m);
             if (bucket_count(s) > slots) slots = bucket_count(s);
         }
-        size_t last_m = size(m);
+        size_t last_m = len(m);
         c := clone(s);
         rules_set(&c);
         unordered_set<int> t;
@@ -154,7 +154,7 @@ int main(void) {
         merge(mc, m);       /* each entry a second time */
         rules_multimap(&mc);
         rules_multimap(&m);
-        if (size(mc) != 2 * last_m || size(m) != 0) no("a multimap's merge takes every entry");
+        if (len(mc) != 2 * last_m || len(m) != 0) no("a multimap's merge takes every entry");
         rehash(mc, 0);
         rules_multimap(&mc);
         printf("keys under %d: the rules held at %zu checks\n", range, checks);

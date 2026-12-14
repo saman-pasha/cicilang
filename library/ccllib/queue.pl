@@ -45,7 +45,6 @@ ccllib_pq_args(_, _, _, _) :-
                 elements, M),
     ccl_macro_error(M).
 %% -- the queue: a function's C text by its name. __grow makes room for n more elements, as the deque's
-ccllib_queue_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_queue_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_queue_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_queue_fn(front, "@T @{N}_front(const @N *v) { if (v->len == 0) abort(); return v->data[v->head]; }").
@@ -128,7 +127,6 @@ ccllib_queue_fn(le, "int @{N}_le(const @N *a, const @N *b) {
 ccllib_queue_fn(ge, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_le(b, a); }").
 %% -- the priority_queue: a heap, the element that comes out first at data[0]. A text that compares is made for the
 %%    instance's comparison (ccllib_pq_lt/4: `A < B', or the call of the function that the type names)
-ccllib_pq_fn(size, _, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_pq_fn(len, _, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_pq_fn(empty, _, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_pq_fn(top, _, "@T @{N}_top(const @N *v) { if (v->len == 0) abort(); return v->data[0]; }").

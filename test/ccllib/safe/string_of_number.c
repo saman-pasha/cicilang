@@ -3,5 +3,5 @@
 #include <string.pl>
 int main(void) {
     string s = 42;
-    return (int)size(s);
+    return (int)len(s);
 }

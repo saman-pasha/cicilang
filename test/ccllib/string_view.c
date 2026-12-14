@@ -10,7 +10,7 @@
 #include <string_view.pl>
 static void show(const char *what, string_view v) {
     printf("%s=[", what);
-    for (size_t i = 0; i < size(v); i++) putchar(v[i]);
+    for (size_t i = 0; i < len(v); i++) putchar(v[i]);
     printf("] %zu\n", length(v));
 }
 /* compare's sign: C++ says no more of its answer than its sign, and libc++ gives memcmp's difference */
@@ -27,17 +27,17 @@ static int many(long n) {
     for (long i = 0; i < n; i++) {
         x = x * 1103515245u + 12345u;
         unsigned r = (x >> 8) % 8;
-        push_back(src, r < 2 ? ' ' : (char)('a' + r % 3));
+        push(src, r < 2 ? ' ' : (char)('a' + r % 3));
     }
     string_view v = src;
     string_view last;
     size_t words = 0, letters = 0, abs = 0, same = 0, at = 0;
     while ((at = find_first_not_of(v, ' ', at)) != npos) {
         size_t e = find_first_of(v, ' ', at);
-        if (e == npos) e = size(v);
+        if (e == npos) e = len(v);
         string_view w = substr(v, at, e - at);
         words++;
-        letters += size(w);
+        letters += len(w);
         if (starts_with(w, "ab")) abs++;
         if (w == last) same++;
         last = w;
@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
     show("w", w);
     show("t", t);
     show("e", e);
-    printf("%zu %zu %d %d %d\n", len(v), size(b), empty(e), empty(v), max_size(v) > 1000000);
+    printf("%zu %zu %d %d %d\n", len(v), len(b), empty(e), empty(v), max_size(v) > 1000000);
     printf("%c %c %c %c %c\n", v[0], at(v, 4), front(p), back(p), *data(t));
     size_t sum = 0;
     for (const char *q = begin(v); q != end(v); q++) sum += (unsigned char)*q;
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
     insert(u, 1, t, 1);
     insert(u, 2, t, 1, 1);
     replace(u, 0, 5, t);
-    printf("u=[%s] %zu\n", c_str(u), size(u));
+    printf("u=[%s] %zu\n", c_str(u), len(u));
     string r;
     assign(r, v);
     assign(r, v, 6);

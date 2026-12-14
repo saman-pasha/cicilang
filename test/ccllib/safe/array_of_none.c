@@ -2,5 +2,5 @@
 #include <array.pl>
 int main(void) {
     array<int, 0> z;
-    return (int)size(z);
+    return (int)len(z);
 }

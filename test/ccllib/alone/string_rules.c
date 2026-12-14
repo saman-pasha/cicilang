@@ -2,7 +2,7 @@
    step to a model, an array of bytes and its count. THE CHARACTERS AND THE COUNT ARE THE MODEL'S, each by c_str and by
    []; A NUL STANDS AFTER THE LAST CHARACTER; THE FORM: a string with no block holds fifteen characters at most in its
    object, and one with a block no more than its capacity, which the program reads in the instance's own fields; A
-   GROWTH BY A CHANGE OF THE CHARACTERS IS TO TWICE THE CAPACITY AT LEAST, so that n push_backs cost O(n); AFTER
+   GROWTH BY A CHANGE OF THE CHARACTERS IS TO TWICE THE CAPACITY AT LEAST, so that n pushes cost O(n); AFTER
    shrink_to_fit the capacity is the count, or the object's fifteen for a short string, whose block is gone. The steps
    are each change that the module has, its source a text, a character, or a part of the string itself (append(s, s),
    insert(s, 0, s, 2, 3): a source in the string that the change moves); a character is a NUL one time in eight,
@@ -47,7 +47,7 @@ static int mcmp(const unsigned char *a, size_t n, const unsigned char *b, size_t
 }
 static void held(const string *s, const unsigned char *a, size_t an) {
     checks++;
-    if (size(*s) != an) no("the count is the model's");
+    if (len(*s) != an) no("the count is the model's");
     if (memcmp(c_str(*s), a, an) != 0) no("the characters are the model's, by c_str");
     for (size_t i = 0; i < an; i += 1 + an / 8)
         if ((unsigned char)(*s)[i] != a[i]) no("each character is the model's, by []");
@@ -102,7 +102,7 @@ static void searches(const string *s, const string *t) {
     q = compare(*s, a2, n2, tx);
     if ((q > 0) - (q < 0) != mcmp(m + a2, cut, txt, tn)) no("compare of a part with a text cuts the part at the end");
     string u = substr(*s, a2, n2);
-    if (size(u) != cut || memcmp(c_str(u), m + a2, cut) != 0) no("substr cuts its count at the end");
+    if (len(u) != cut || memcmp(c_str(u), m + a2, cut) != 0) no("substr cuts its count at the end");
     char buf[MAX];
     if (copy(*s, buf, n2, a2) != cut || memcmp(buf, m + a2, cut) != 0) no("copy cuts its count at the end");
 }
@@ -118,9 +118,9 @@ static void walk(unsigned start, long steps) {
         int grows = 1, op = (int)(rnd() % 21);
         if (mn > MAX / 2) op = 6;
         switch (op) {
-        case 0: push_back(s, (char)c); m[mn++] = c; break;
+        case 0: push(s, (char)c); m[mn++] = c; break;
         case 1:
-            if (mn) { if ((unsigned char)pop_back(s) != m[mn - 1]) no("pop_back gives the last character"); mn--; }
+            if (mn) { if ((unsigned char)pop(s) != m[mn - 1]) no("pop_back gives the last character"); mn--; }
             break;
         case 2: text(); append(s, tx); mput(m, &mn, mn, 0, txt, tn); break;
         case 3: append(s, s, at, k); mput(m, &mn, mn, 0, m + at, k); break;

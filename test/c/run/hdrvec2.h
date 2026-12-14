@@ -2,6 +2,6 @@
 #ifndef HDRVEC2_H
 #define HDRVEC2_H
 #include "hdrvec.h"
-static inline int last_y(const poly *p) { return p->pts[size(p->pts) - 1].y; }
+static inline int last_y(const poly *p) { return p->pts[len(p->pts) - 1].y; }
 static inline int count_of(const poly *p) { return (int)p->pts.len; }
 #endif

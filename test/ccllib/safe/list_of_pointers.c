@@ -2,6 +2,6 @@
 #include <list.pl>
 int main(void) {
     list<const char *> names;
-    push_back(names, "me");
+    push(names, "me");
     return 0;
 }

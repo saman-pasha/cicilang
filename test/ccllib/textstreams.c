@@ -31,13 +31,13 @@ int main(void) {
     string big = "a string that is longer than the fifteen characters of the small form";
     cout << big << endl;
     string t = to_string(b);
-    cout << t << " " << size(t) << endl;
+    cout << t << " " << len(t) << endl;
     bitset<70> wide;
     set(wide, 69);
     set(wide, 0);
     cout << wide << endl;
     string tw = to_string(wide);
-    cout << tw << " " << size(tw) << endl;
+    cout << tw << " " << len(tw) << endl;
 
     /* a string stream: a word, a line, a line to a character, the lines to the end */
     stringstream<> in;
@@ -57,7 +57,7 @@ int main(void) {
     stringstream<> words;
     words << "  one two\tthree\n four  ";
     int n = 0;
-    while (words >> w) { cout << w << "(" << size(w) << ")"; n++; }
+    while (words >> w) { cout << w << "(" << len(w) << ")"; n++; }
     cout << endl << n << " " << (!words ? 1 : 0) << " [" << w << "]" << endl;
     stringstream<> blank;
     blank << "   ";

@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(275).   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
+ccl_reader_version(276).   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
 %% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
@@ -2635,8 +2635,11 @@ ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw(auto), !, ccl_specs(Env, Sc
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw('_Atomic'), ccl_p('('), ccl_type_name(Env, T), ccl_p(')'), !,   % C11's `_Atomic(T)' (6.7.2.4): the type's specifiers under the qualifier (0.99; <stdatomic.h>'s typedefs are written so)
     { ccl_atomic_spec(T, S0, S1) }, ccl_specs(Env, Sc, St0, ['_Atomic'|Q0], S1, St, Q, S).
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_kw('_Atomic'), !, ccl_specs(Env, Sc, St0, ['_Atomic'|Q0], S0, St, Q, S).   % the qualifier, no `(' after it; the other qualifiers take the one look
+ccl_specs(Env, Sc, St0, Q0, [], St, Q, S, [tok(id, own, _), tok(p, '(', _), tok(id, F, _), tok(p, ')', _), tok(K, V, L)|T1], T) :- memberchk(K, [id, kw]), !,   % `own(fn)' AT AN OWNER'S DECLARATION NAMES ITS RELEASE (1.6.138; the owner's decision of 2026-12-14):
+    ccl_specs(Env, Sc, St0, [release(F), own|Q0], [], St, Q, S, [tok(K, V, L)|T1], T).   % `static own(fclose) FILE *files[2];', a type's word after it -- `int own(int x)' has its type before; the store, the drain and a hand release call fn (ck_release_of/2)
 ccl_specs(_, _, _, _, _, _, _, _, [tok(id, own, L), tok(p, P, _)|T], _) :- ccl_own_name_next(P, T), !, ccl_own_named(L).   % `own' where only a name stands (0.306)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id(own), !, ccl_specs(Env, Sc, St0, [own|Q0], S0, St, Q, S).   % the safe part's owner
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> { catch(b_getval('$ccl_in_ctext', yes), _, fail) }, ccl_id(read_first), !, ccl_specs(Env, Sc, St0, [read_first|Q0], S0, St, Q, S).   % A PARAMETER THAT ITS FUNCTION READS BEFORE IT REPLACES A FIELD (1.6.138; the owner's decision of 2026-12-14): a macro file's C text alone writes the mark, which the safe part reads (ck_read_first_param/2)
 %% C23 SPELLS AS KEYWORDS what C17 left to <stdbool.h> and the underscores; the lexer's keyword tables are
 %% the language's, not the level's (they are the native lexer's too, and k84 compares the two), so the level
 %% is read here instead: at -std=c23 these identifiers are the keywords C23 made them.
@@ -2680,7 +2683,7 @@ ccl_specs_done_(p, V, _, _) :- !, V \== '::', V \== '['.
 ccl_specs_done_(id, V, L, S0) :- !, S0 \== [], \+ ccl_spec_word(V), ccl_far(L).
 ccl_specs_done_(kw, V, L, S0) :- !, S0 \== [], \+ ccl_spec_kw(V), ccl_far(L).
 ccl_specs_done_(_, _, _, _).                                                                     % a literal, a directive: no specifier
-ccl_spec_word(V) :- ( memberchk(V, [own, bool, constexpr, thread_local, '__thread', '_BitInt', '_Alignas', alignas]) -> true ; ccl_typeof_word(V) -> true ; ccl_gnu_word(V, _) -> true ; ccl_attr_word(V) ).
+ccl_spec_word(V) :- ( V == read_first -> catch(b_getval('$ccl_in_ctext', yes), _, fail) ; memberchk(V, [own, bool, constexpr, thread_local, '__thread', '_BitInt', '_Alignas', alignas]) -> true ; ccl_typeof_word(V) -> true ; ccl_gnu_word(V, _) -> true ; ccl_attr_word(V) ).
 ccl_spec_kw(V) :- ( ccl_storage(V) -> true ; ccl_qualifier(V) -> true ; ccl_basic_type(V) -> true ; memberchk(V, [constexpr, '_Thread_local', thread_local, '_Atomic', struct, union, class, enum, alignas]) ).
 %% A QUALIFIED NAME OF ONE IDENTIFIER (0.187): an identifier that neither `<' nor `::' follows is the whole name, an
 %% atom, which is no compound name and no concept before `auto'; the two clauses that read a name only to test it

@@ -4,6 +4,6 @@
 int main(void) {
     string s = "abc";
     string t = s;
-    printf("%zu %zu\n", size(t), size(s));
+    printf("%zu %zu\n", len(t), len(s));
     return 0;
 }

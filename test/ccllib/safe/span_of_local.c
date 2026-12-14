@@ -7,5 +7,5 @@ static span<int> some(void) {
 }
 int main(void) {
     span<int> s = some();
-    return (int)size(s);
+    return (int)len(s);
 }

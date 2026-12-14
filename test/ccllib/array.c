@@ -8,8 +8,8 @@
 typedef struct point { int x, y; } point;
 static void show(const char *what, const array<int, 4> *a) {
     printf("%s:", what);
-    for (size_t i = 0; i < size(a); i++) printf(" %d", at(a, i));
-    printf(" | %zu\n", size(a));
+    for (size_t i = 0; i < len(a); i++) printf(" %d", at(a, i));
+    printf(" | %zu\n", len(a));
 }
 static int sum(array<int, 4> a) {
     int s = 0;
@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
     if (argc > 1) return many(atol(argv[1]));
     array<int, 4> a = [5, 3, 9];
     show("literal", &a);
-    printf("%zu %zu %d %d %d %d %d\n", size(a), max_size(a), empty(a), at(a, 0), a[2], front(a), back(a));
+    printf("%zu %zu %d %d %d %d %d\n", len(a), max_size(a), empty(a), at(a, 0), a[2], front(a), back(a));
     a[3] = 7;
     *data(a) = 6;
     show("index", &a);
@@ -54,11 +54,11 @@ int main(int argc, char **argv) {
     array<double, 2> d = [1.5, 2.5];
     double ds = 0;
     for (const double *p = begin(d); p != end(d); p++) ds += *p;
-    printf("%g %g %zu %zu\n", ds, back(d), size(d), len(d));
+    printf("%g %g %zu %zu\n", ds, back(d), len(d), len(d));
     array<point, 2> ps;
     ps[0] = (point){1, 2};
     ps[1] = (point){3, 4};
     ps[0].y = 20;
-    printf("%d %d %d %zu\n", ps[0].x, ps[0].y, at(ps, 1).y, size(ps));
+    printf("%d %d %d %zu\n", ps[0].x, ps[0].y, at(ps, 1).y, len(ps));
     return 0;
 }

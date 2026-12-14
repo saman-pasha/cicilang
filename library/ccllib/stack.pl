@@ -23,7 +23,6 @@ fn_stack(Name, [T], Items) :-
     ccllib_stack_fn(Name, Text), ccl_instance_name(stack, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
 %% a function's C text by its name. __grow makes room for n more elements, by twice the capacity at least
-ccllib_stack_fn(size, "size_t @{N}_size(const @N *v) { return v->len; }").
 ccllib_stack_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_stack_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_stack_fn(top, "@T @{N}_top(const @N *v) { if (v->len == 0) abort(); return v->data[v->len - 1]; }").

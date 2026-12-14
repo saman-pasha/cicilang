@@ -2,5 +2,5 @@
 #include <basic_string.pl>
 int main(void) {
     basic_string<int> w;
-    return (int)size(w);
+    return (int)len(w);
 }

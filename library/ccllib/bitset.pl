@@ -40,7 +40,7 @@ fn_bitset(to_string, [int(K)], Items) :- integer(K), !,
     ccllib_bitset_holes(K, _, Hs),
     ccl_c_items("basic_string_char @{N}_to_string(const @N *v) {
     basic_string_char r = {0};
-    for (size_t i = @k; i > 0; i--) basic_string_char_push_back(&r, (v->w[(i - 1) / 64] >> ((i - 1) % 64) & 1) ? '1' : '0');
+    for (size_t i = @k; i > 0; i--) basic_string_char_push(&r, (v->w[(i - 1) / 64] >> ((i - 1) % 64) & 1) ? '1' : '0');
     return r;
 }", Hs, Items).
 %% A NUMBER AS THE RIGHT OPERAND OF `==', `!=', `&=', `|=' AND `^=' (1.6.132): the set that the number makes, as C++'s member
@@ -65,7 +65,7 @@ ccllib_bitset_holes(K, N, ['N' = name(N), k = name(KA), w = name(WA)]) :-
 ccllib_bitset_fn('_trim', "static void @{N}__trim(@N *v) {
     v->w[@w - 1] &= @k % 64 ? (1ULL << (@k % 64)) - 1 : ~0ULL;
 }").
-ccllib_bitset_fn(size, "size_t @{N}_size(const @N *v) { return @k; }").
+ccllib_bitset_fn(len, "size_t @{N}_len(const @N *v) { return @k; }").
 %% the hash (1.6.130): FNV-1a over the words, whose bits past the count are zero
 ccllib_bitset_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
     unsigned long long h = 14695981039346656037ULL;

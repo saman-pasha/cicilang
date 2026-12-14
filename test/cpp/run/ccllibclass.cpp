@@ -15,13 +15,13 @@ struct Base { virtual int id() const noexcept { return 1; } virtual ~Base() {} }
 struct Virtual : Base { vector<int> items; int id() const noexcept override { return 2; } };
 struct In { vector<int> v; int k; };
 struct Out { In in; int n; Out() : n(4) {} };
-static int named() { Named h; push_back(h.items, 3); int k = (int)len(h.items) + h.n; return k; }
-static int valued() { Valued h; push_back(h.items, 3); int k = (int)len(h.items) + h.n; return k; }
-static int plain() { Plain p; push_back(p.items, 3); int k = (int)len(p.items) + p.n; return k; }
-static int method() { Method h; push_back(h.items, 3); int k = (int)len(h.items) + h.twice(2); return k; }
-static int braces() { Method h{}; push_back(h.items, 3); int k = (int)len(h.items) + h.twice(2); return k; }
-static int virt() { Virtual h; push_back(h.items, 3); int k = (int)len(h.items) + h.id(); return k; }
-static int member() { Out o; push_back(o.in.v, 3); int k = (int)len(o.in.v) + o.n + o.in.k; return k; }
+static int named() { Named h; push(h.items, 3); int k = (int)len(h.items) + h.n; return k; }
+static int valued() { Valued h; push(h.items, 3); int k = (int)len(h.items) + h.n; return k; }
+static int plain() { Plain p; push(p.items, 3); int k = (int)len(p.items) + p.n; return k; }
+static int method() { Method h; push(h.items, 3); int k = (int)len(h.items) + h.twice(2); return k; }
+static int braces() { Method h{}; push(h.items, 3); int k = (int)len(h.items) + h.twice(2); return k; }
+static int virt() { Virtual h; push(h.items, 3); int k = (int)len(h.items) + h.id(); return k; }
+static int member() { Out o; push(o.in.v, 3); int k = (int)len(o.in.v) + o.n + o.in.k; return k; }
 int main() {
     int r[7];
     scribble(); r[0] = named();

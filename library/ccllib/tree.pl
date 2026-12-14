@@ -413,7 +413,6 @@ ccllib_tree_text('_pos', _, [
     "    return q;",
     "}"]).
 %% -- the capacity
-ccllib_tree_text(size, _, ["size_t @{N}_size(const @N *v) { return v->len; }"]).
 ccllib_tree_text(len, _, ["size_t @{N}_len(const @N *v) { return v->len; }"]).
 ccllib_tree_text(empty, _, ["int @{N}_empty(const @N *v) { return v->len == 0; }"]).
 ccllib_tree_text(max_size, _, ["size_t @{N}_max_size(const @N *v) { return (size_t)0x7fffffffu * 7; }"]).

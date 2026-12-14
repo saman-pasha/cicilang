@@ -33,7 +33,7 @@ static double fd(double x) { return x * 2; }
 #define GEN(x) _Generic((x), int: fi, double: fd)(x)
 extern int counter;
 static int read_counter(void) { return counter; }
-static int count_of(void) { deque<int> d; push_back(d, 1); push_back(d, 2); push_back(d, 3); return (int)size(d); }
+static int count_of(void) { deque<int> d; push(d, 1); push(d, 2); push(d, 3); return (int)len(d); }
 static int one_decl(void) { int len = 1, k = len + 1, z = sizeof z; return k + z; }
 static int one_for(void) { int s = 0; for (int out = 1, j = out; j < 3; j++) s += out + j; return s; }
 static int one_vla(void) { int counter = 2, arr[counter]; arr[0] = counter; arr[1] = 1; return arr[0] + arr[1]; }
