@@ -1440,9 +1440,11 @@ ck_tied_consumed_([X-R|Ts], St, K, Form) :-
 %% an owner moved: its tie, if any, must cover the slot it goes into
 ck_tie_kept(St, P, Key, Form) :- ( ck_tied_to(P, T) -> ( Key \== none, ck_within(St, Key, T) -> true ; ck_fail(tie_escapes, P, Form) ) ; true ).
 %% a value with no owner behind it, given to a variable that carries a pointer
-%% without being one (a struct by value: the check cannot follow it)
+%% without being one (a struct by value: the check cannot follow it). A TYPE WITH A DROP IS ITS OWNER (1.6.142): the
+%% object's drop frees what its value holds where its scope ends -- `array<string, 3> b = clone(a);', whose strings stand
+%% in an array member that no own field of the check names
 ck_no_owner_behind(N, T, V, Form) :-
-    (   ck_carries_type(T), \+ ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(V) -> ck_fail(untied, N, Form)
+    (   ck_carries_type(T), \+ ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(V), \+ ck_type_drop(T, _) -> ck_fail(untied, N, Form)
     ;   true ).
 ck_fresh_value(V) :- V \== none, V \= init(_), \+ ck_null(V), \+ ck_static_value(V), \+ ck_ref_rooted(V), \+ ck_va_value(V), \+ ck_loaded_value(V), \+ ck_void_value(V), \+ ck_local_record(V).
 %% A LOCAL RECORD'S VALUE IS NO NEW MEMORY (1.6.127): `struct tok w = u;' was `no owner behind: 'w'' -- a copy holds what its
@@ -2999,6 +3001,8 @@ ck_slot(_, _, I, unknown, none, I1) :- I1 is I + 1.
 ck_member_at([member(MT, F, _)|_], F, I, MT, I) :- !.
 ck_member_at([_|Ms], F, I0, MT, I) :- I1 is I0 + 1, ck_member_at(Ms, F, I1, MT, I).
 ck_init_slot(init(Sub), SlotT, Key, _, _, St0, St) :- !, ck_init_slots(Sub, SlotT, Key, St0, St).
+ck_init_slot(V, SlotT, _, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ck_type_drop(SlotT, _), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
+    ck_handed_whole(V, Name, init(V), St0, St).
 ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ck_dropped_assign(V, St0, init(V)),   % a braced list's item takes a value too (0.287)
     (   SlotT \== unknown, ck_own_type(SlotT) -> ck_into_own(Key, V, init(V), St0, St, _)
@@ -3475,6 +3479,7 @@ ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_ke
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)
 ck_expr(call(id(F), [A0|As]), St0, St) :- ck_lib_replacing(F, A0, St0, Obj), !,   % what it held replaced: not read (0.216)
     ( A0 = addr(P0), ck_path(P0, _) -> St0a = St0 ; ck_expr(A0, St0, St0a) ), ck_args_(As, id(F), 2, St0a, St1), ck_throw_point(id(F), St1), ck_lib_replace(Obj, F, [A0|As], St0, St1, St).
+ck_expr(call(id(F), Args), St0, St) :- ck_lit_from(F), !, ck_lit_args(Args, call(id(F), Args), St0, St).   % a literal's elements, moved into the container (1.6.142, ck_lit_from/1)
 ck_expr(call(id(F), Args), St0, St) :- !, ck_args(Args, id(F), St0, St1a), ck_throw_point(id(F), Args, St0, St1a), ck_jump_call(F, Args, St1a), ck_sj_after(F, St1a, St1), ck_lib_store(F, Args, St1, St2), ck_flow_store(F, Args, St2, St3), ck_lib_free_store(F, Args, St3, St).   % what a library object is handed it holds (0.216), what a function of the program or a free library function stores (0.217)
 ck_expr(call(F, Args), St0, St) :- !,
     ck_expr(F, St0, St1),
@@ -3569,6 +3574,30 @@ ck_expr(compound_lit(T, init(Items)), St0, St) :- ck_view_type(T), !, ck_view_it
 ck_expr(compound_lit(T, init(Items)), St0, St) :- !, ck_init_slots(Items, T, none, St0, St).
 ck_expr(E, St0, St) :- compound(E), !, E =.. [_|Args], ck_exprs(Args, St0, St).
 ck_expr(_, St, St).
+%% A LITERAL'S ELEMENTS ARE MOVED INTO ITS CONTAINER (1.6.142): `[a, b]' over an instance whose elements own is a call of
+%% its `_from' over a compound literal of the elements (library(ccl_syntax)'s ccl_lit_make/6), and the C text moves each
+%% element into the container (library(ccllib/ccllib)'s ccllib_from_moves/1) -- so each element is handed as a value to
+%% the call: a new value taken, an object of the program's moved, an own pointer consumed, and a value that owns read out
+%% of a place that a borrow reaches refused, as `push(v, x)' takes x. The compound literal's slot was a plain one, which
+%% refused `[row(1, 2)]' as `no owner behind'
+ck_lit_from(F) :- atom(F), atom_concat(N, '_from', F), nb_current('$ccl_instances', Is), memberchk(trusted(N), Is), !.
+ck_lit_args([], _, St, St).
+ck_lit_args([compound_lit(arr(_, ET), init(Items))|As], Form, St0, St) :- !, ck_lit_elems(Items, ET, Form, St0, St1), ck_lit_args(As, Form, St1, St).
+ck_lit_args([A|As], Form, St0, St) :- ck_expr(A, St0, St1), ck_lit_args(As, Form, St1, St).
+ck_lit_elems([], _, _, St, St).
+ck_lit_elems([item(_, V)|Is], ET, Form, St0, St) :- ck_lit_elem(V, ET, Form, St0, St1), ck_lit_elems(Is, ET, Form, St1, St).
+ck_lit_elem(V, ET, Form, St0, St) :- ET \== unknown, ck_own_type(ET), !,
+    ( ck_borrowed_owner(V, St0) -> ck_fail(owner_copied, 'an element of the literal', Form) ; true ),
+    ck_into_own(none, V, init(V), St0, St, _).
+ck_lit_elem(V, _, Form, St0, St) :- ck_handed_whole(V, 'an element of the literal', Form, St0, St).
+%% a value handed whole to a slot whose drop owns it -- a literal's element, a member of an object whose type has a drop
+%% (ck_init_slot/7): a value that owns, read out of a place that a borrow reaches, refused; an object of the program moved,
+%% its own fields gone; a new value taken
+ck_handed_whole(V, Name, Form, St0, St) :-
+    ( ck_borrowed_owner(V, St0) -> ck_fail(owner_copied, Name, Form) ; true ),
+    ck_dropped_assign(V, St0, Form),
+    (   ck_strip_move(V, V1), ck_path(V1, K), ck_by_value(V1), ck_own_under(St0, K, Fs), Fs \== [] -> ( V = move(_) -> MF = V ; MF = Form ), ck_expr(V1, St0, St1), ck_move_out(St1, Fs, MF, St)
+    ;   ck_expr(V, St0, St) ).
 %% A LONGJMP AND WHERE IT LANDS (1.6.17; C17 7.13.1.1, 7.13.2.1): a call of `setjmp' (glibc's macro is `_setjmp') or
 %% `sigsetjmp' (`__sigsetjmp') notes its buffer -- a name, or any -- with the state there, the depth of its frames and its
 %% number in the walk ('$ck_setjmps', '$ck_sj_seq', reset at each walk of a body; each setjmp is noted, and a jump is held
@@ -3742,6 +3771,10 @@ ck_unary_shape(real_part(E), E). ck_unary_shape(imag_part(E), E).   % a complex'
 %% ordinary way to use one, and the check has no owner behind it to move and needs none.
 ck_moves_library(E) :- ccl_lang(cpp), catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1),
     catch(ccl_resolve_type(T1, base(_, [struct(N, _)])), _, fail), ck_library_class(N), !.
+%% AN OBJECT WHOSE TYPE HAS A DROP MOVES WHOLE (1.6.142): `array<string, 3> d = a;' moves a, whose strings stand in an
+%% array member that no own field of the check names; the reader's walk of the moves follows a, and its drop owns what
+%% the value holds (ck_no_owner_behind/4)
+ck_moves_library(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_is_pointer_type(T), ck_type_drop(T, _), !.
 %% the parameters of a function type, or of a pointer to one
 ck_fn_params(T, Ps) :- ccl_resolve_type(T, T1), ( T1 = fn(_, Ps, _) -> true ; T1 = ptr(_, FT), ccl_resolve_type(FT, fn(_, Ps, _)) ).
 ck_exprs([], St, St).

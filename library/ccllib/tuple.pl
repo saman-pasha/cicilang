@@ -7,11 +7,11 @@
 %%   if (t == u || t < u) swap(t, u);
 %%
 %% type_tuple/3 gives the instance's type, `tuple_int_double_char', a struct of its elements: a value with no heap and
-%% no drop, so `u := t' and `f(t)' copy, as std::tuple's do. fn_tuple/3 gives ONE function of the instance at its first
+%% no drop, so `u := t' and `f(t)' copy, as std::tuple's do -- one whose element owns has a drop and moves (1.6.142). fn_tuple/3 gives ONE function of the instance at its first
 %% use, a call's, an operator's or a typed call's (the reader's typed call by name, 0.305): `get<1>(t)' is
 %% `*tuple_int_double_char_get_1(&t)', the element's place (the fact place_tuple_get), and `get<double>(t)' the place
 %% of the one element of that type. What differs from C++:
-%%   each element is a value with no pointer in it (CCLLIB.md's open decision 2), and no array; a tuple has one element
+%%   each element holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), and is no array; a tuple has one element
 %%     at least, since C has no struct of none;
 %%   a tuple is made by braces or element by element: there is no make_tuple, whose arguments name no instance, no tie,
 %%     no forward_as_tuple, no tuple_cat, no apply, and no tuple made of a tuple of other types;
@@ -24,13 +24,23 @@
 :- ensure_loaded(library(ccllib/ccllib)).
 type_tuple([], _, _) :- !, ccl_macro_error('a tuple takes one type at least, its first element''s').
 type_tuple(Ts, base([], [typedef(N)]), Items) :-
-    forall(member(T, Ts), ccllib_plain_element('a tuple''s element', T)),
+    ccl_instance_name(tuple, Ts, N), forall(member(T, Ts), ccllib_element('a tuple''s element', T, N)),
     ( member(T, Ts), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a tuple''s element is no array') ; true ),
     ccllib_tuple_holes(Ts, N, Hs), ccllib_tuple_indices(Ts, Is),
     findall(M, ( member(I, Is), atomic_list_concat(['@T', I, ' _', I, '; '], M) ), Ms),
-    atomic_list_concat(['typedef struct @N { '|Ms], S0), atomic_list_concat([S0, '} @N;'], Text),
+    atomic_list_concat(['typedef struct @N { '|Ms], S0), atomic_list_concat([S0, '} @N;'], Text0),
+    findall(T-X, ( nth0(I, Ts, T), atomic_list_concat(['v->_', I], X) ), Ps), ccllib_parts_drop(Ps, D),
+    ( D == '' -> Text = Text0 ; atomic_list_concat([Text0, ' void @{N}_drop(@N *v) { ', D, ' }'], Text) ),
     ccl_c_items(Text, Hs, Items).
-fn_tuple(Name, Ts, Items) :- ccllib_tuple_text(Name, Ts, Text), ccllib_tuple_holes(Ts, _, Hs), ccl_c_items(Text, Hs, Items).
+fn_tuple(Name, Ts, Items) :-
+    (   member(T, Ts), ccllib_owning(T, _), ccllib_tuple_own_text(Name, Ts, Text) -> true
+    ;   ccllib_tuple_text(Name, Ts, Text) ),
+    ccllib_tuple_holes(Ts, _, Hs), ccl_c_items(Text, Hs, Items).
+%% A TUPLE WHOSE ELEMENT OWNS (1.6.142; CCLLIB.md's decision 2) has a drop, which drops each such element, and is the
+%% autodrop's, as a pair is; clone copies each element
+ccllib_tuple_own_text(clone, Ts, Text) :-
+    findall(A, ( nth0(I, Ts, T), atomic_list_concat(['v->_', I], X), ccllib_part_clone(T, X, E), atomic_list_concat([' w._', I, ' = ', E, ';'], A) ), As),
+    atomic_list_concat(As, Body), atomic_list_concat(['@N @{N}_clone(const @N *v) { @N w = {0};', Body, ' return w; }'], Text).
 %% the holes of a text: @N the instance's name, @T0, @T1 ... the elements' types
 ccllib_tuple_holes(Ts, N, ['N' = name(N)|Hs]) :- ccl_instance_name(tuple, Ts, N), ccllib_tuple_type_holes(Ts, 0, Hs).
 ccllib_tuple_type_holes([], _, []).

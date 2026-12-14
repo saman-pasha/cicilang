@@ -1,4 +1,4 @@
-/* refused: a list's element is a value with no pointer in it (CCLLIB.md's open decision 2) */
+/* refused: a list's element holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), and a borrow does neither */
 #include <list.pl>
 int main(void) {
     list<const char *> names;

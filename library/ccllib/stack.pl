@@ -8,7 +8,7 @@
 %% by twice, and its drop; fn_stack/3 gives ONE function of the instance at its first call. The names are
 %% std::stack's. What differs from C++:
 %%   a stack is its own buffer and no adaptor over another container: `stack<int, vector<int>>' is not read;
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to, as a vector's (CCLLIB.md's decision 2, 1.6.141);
 %%   `w = s' and `f(s)' move, as every object of an instance's type does; clone(s) copies;
 %%   pop gives the element that it takes away, where C++'s gives nothing; top gives the element's value, and no
 %%     place to write through; top and pop stop the program (abort) on an empty stack, and a failed allocation
@@ -35,7 +35,8 @@ ccllib_stack_own_fn(push_range, "void @{N}_push_range(@N *v, const @T *a, size_t
     for (size_t i = 0; i < n; i++) v->data[v->len + i] = @{N}__eclone(&a[i]);
     v->len += n;
 }").
-ccllib_stack_own_fn(Name, Text) :- \+ memberchk(Name, [top, push_range]), ccllib_stack_fn(Name, Text).
+ccllib_stack_own_fn(from, Text) :- ccllib_from_moves(Text).
+ccllib_stack_own_fn(Name, Text) :- \+ memberchk(Name, [top, push_range, from]), ccllib_stack_fn(Name, Text).
 %% a function's C text by its name. __grow makes room for n more elements, by twice the capacity at least
 ccllib_stack_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_stack_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").

@@ -7,9 +7,9 @@
 %%   if (p == q || p < q) swap(p, q);
 %%
 %% type_pair/3 gives the instance's type, `pair_int_double', a struct of `first' and `second': a value with no heap and
-%% no drop, so `q := p' and `f(p)' copy, as std::pair's do. fn_pair/3 gives ONE function of the instance at its first
+%% no drop, so `q := p' and `f(p)' copy, as std::pair's do -- one whose member owns has a drop and moves (1.6.142). fn_pair/3 gives ONE function of the instance at its first
 %% use, a call's or an operator's. What differs from C++:
-%%   each member is a value with no pointer in it (CCLLIB.md's open decision 2), and no array;
+%%   each member holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), and is no array;
 %%   a pair is made by braces, `pair<int, double> p = {1, 2.5};', or member by member: there is no make_pair, whose
 %%     arguments name no instance, and no pair made of a pair of other types;
 %%   `get<0>(p)', `get<1>(p)' and `get<T>(p)' are the members' places, the reader's typed call by name (0.305), and a
@@ -19,13 +19,24 @@
 %%   hash comes with phase 1b's hash.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_pair([A, B], base([], [typedef(N)]), Items) :- !,
-    ccllib_plain_element('a pair''s member', A), ccllib_plain_element('a pair''s member', B),
+    ccl_instance_name(pair, [A, B], N), ccllib_element('a pair''s member', A, N), ccllib_element('a pair''s member', B, N),
     ( ( catch(ccl_resolve_type(A, arr(_, _)), _, fail) ; catch(ccl_resolve_type(B, arr(_, _)), _, fail) )
     -> ccl_macro_error('a pair''s member is no array') ; true ),
-    ccllib_pair_holes(A, B, N, Hs), ccl_c_items("typedef struct @N { @A first; @B second; } @N;", Hs, Items).
+    ccllib_parts_drop([A-'v->first', B-'v->second'], D),
+    (   D == '' -> Text = 'typedef struct @N { @A first; @B second; } @N;'
+    ;   atomic_list_concat(['typedef struct @N { @A first; @B second; } @N; void @{N}_drop(@N *v) { ', D, ' }'], Text) ),
+    ccllib_pair_holes(A, B, N, Hs), ccl_c_items(Text, Hs, Items).
 type_pair(_, _, _) :- ccl_macro_error('a pair takes two types, its members''').
 fn_pair(Name, [A, B], Items) :-
-    ( ccllib_pair_get(Name, A, B, Text) -> true ; ccllib_pair_fn(Name, Text) ), ccllib_pair_holes(A, B, _, Hs), ccl_c_items(Text, Hs, Items).
+    (   ccllib_pair_get(Name, A, B, Text) -> true
+    ;   ( ccllib_owning(A, _) ; ccllib_owning(B, _) ), ccllib_pair_own_fn(Name, A, B, Text) -> true
+    ;   ccllib_pair_fn(Name, Text) ),
+    ccllib_pair_holes(A, B, _, Hs), ccl_c_items(Text, Hs, Items).
+%% A PAIR WHOSE MEMBER OWNS (1.6.142; CCLLIB.md's decision 2) has a drop, which drops each such member, and is then the
+%% autodrop's: born zero, moved whole by `q := p' and `f(p)'. clone copies each member, an instance's object by its
+%% type's clone; the plain swap is right, as its local is moved
+ccllib_pair_own_fn(clone, A, B, Text) :- ccllib_part_clone(A, 'v->first', EA), ccllib_part_clone(B, 'v->second', EB),
+    atomic_list_concat(['@N @{N}_clone(const @N *v) { @N w = {0}; w.first = ', EA, '; w.second = ', EB, '; return w; }'], Text).
 %% the holes of a text: @N the instance's name, @A and @B the members' types
 ccllib_pair_holes(A, B, N, ['N' = name(N), 'A' = type(A), 'B' = type(B)]) :- ccl_instance_name(pair, [A, B], N).
 %% a function's C text by its name. `<' is C++20's synthesized three-way order of the members ([pairs.spec]/1): the

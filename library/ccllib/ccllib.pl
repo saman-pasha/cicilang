@@ -2,8 +2,10 @@
 %% `:- ensure_loaded(library(ccllib/ccllib)).', so a predicate that two modules need is written once, here: the flow
 %% gate refuses a predicate in two files. No program includes this file.
 %%
-%% AN ELEMENT IS A VALUE WITH NO POINTER IN IT (CCLLIB.md's open decision 2): a container refuses another where its
-%% type is written. What is the head of the message, `a vector''s element'
+%% A PLAIN ELEMENT IS A VALUE WITH NO POINTER IN IT (CCLLIB.md's decision 2): a key, a span's element, a smart
+%% pointer's object, an any's value and a mutex's guard refuse another where the type is written -- the containers that
+%% take an element that owns ask ccllib_element/3 below (1.6.141, 1.6.142). What is the head of the message, `a set''s
+%% element'
 ccllib_plain_element(What, T) :-
     (   ccl_holds_pointer(T)
     ->  ccl_arg_words([T], [W]),
@@ -59,11 +61,28 @@ ccllib_owning_fn('_edrop', T, Text) :- ccllib_edrop_stmt(T, '*e', S), atomic_lis
 %% _xdrop drops a parameter that the call keeps nowhere: an own pointer by its release, and an instance's object by
 %% nothing, as the parameter's autodrop drops it at the function's end
 ccllib_owning_fn('_xdrop', T, Text) :- ( ccllib_owning(T, release(_)) -> ccllib_edrop_stmt(T, '*e', S) ; S = '(void)e;' ), atomic_list_concat(['static void @{N}__xdrop(@T *e) { ', S, ' }'], Text).
-ccllib_owning_fn('_take', _, "static @T @{N}__take(@T *e) { @T r = *e; memset(e, 0, sizeof(@T)); return r; }").
+ccllib_owning_fn('_take', _, "static @T @{N}__take(@T *e) { @T r = *e; __builtin_memset((void *)e, 0, sizeof(@T)); return r; }").
 ccllib_owning_fn('_eclone', T, Text) :-
     (   ccllib_owning(T, drop(_)), catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, EN)
     ->  atomic_list_concat(['static @T @{N}__eclone(const @T *e) { return ', EN, '_clone(e); }'], Text)
     ;   ccl_arg_words([T], [W]), atomic_list_concat(['an element of ', W, ' owns what it points to and has no copy: a function that copies an element is no function of this instance'], M), ccl_macro_error(M) ).
+%% A LITERAL'S ELEMENTS ARE ITS OWN (1.6.142): `[a, b]' moves a and b into the compound literal that the container's
+%% from takes (library(ccl_syntax)'s ccl_lit_resolve/3), and nothing drops that literal; from moves each element into
+%% the container, by its push, where a copy left the literal's elements to leak
+ccllib_from_moves("@N @{N}_from(const @T *a, size_t n) { @N v = {0}; for (size_t i = 0; i < n; i++) @{N}_push(&v, a[i]); return v; }").
+%% THE PARTS OF A VALUE THAT HOLDS OWNING ONES (1.6.142): a pair's and a tuple's members, an optional's value, a
+%% variant's alternatives. ccllib_parts_drop(+Parts, -Text) is the drop's statements over Parts, a list of Type-Place, an
+%% owning part's drop or release each; ccllib_part_clone(+T, +X, -E) is the copy of the part at X: a plain part itself,
+%% an instance's object by its type's clone, and an own pointer refused, as no copy of an owner is. The plain swap,
+%% `t = *a; *a = *b; *b = t', is right for such values too: the reader moves t at its last use. __take calls clang's
+%% __builtin_memset, which no header of a module declares, over `void *', as a call whose first argument is an
+%% instance's object is a call by name
+ccllib_parts_drop(Ps, Text) :- findall(S, ( member(T-X, Ps), ccllib_edrop_stmt(T, X, S), S \== '' ), Ss), atomic_list_concat(Ss, ' ', Text).
+ccllib_part_clone(T, X, X) :- \+ ccllib_owning(T, _), !.
+ccllib_part_clone(T, X, E) :- ccllib_owning(T, drop(_)), catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, EN), !,
+    atomic_list_concat([EN, '_clone(&(', X, '))'], E).
+ccllib_part_clone(T, _, _) :- ccl_arg_words([T], [W]),
+    atomic_list_concat(['a part of type ', W, ' owns what it points to and has no copy: clone is no function of this instance'], M), ccl_macro_error(M).
 
 %% AN OPERAND READ ONCE (1.6.2; the review of 1.1.3 to 1.6.0, its ninth item): C++ reads each argument of min, max,
 %% clamp, count, find, lower_bound, upper_bound and binary_search once, where a text that named an operand at each of

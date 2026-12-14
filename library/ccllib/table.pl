@@ -53,8 +53,8 @@ ccllib_table_lines(table(Kind, Multi, _, _, _, _, V), Lines, Text) :-
     ( V \== none, ccllib_owning(V, _) -> VO = vown ; VO = vplain ), ccllib_text_lines([Kind, Multi, VO], Lines, Text).
 %% ---- a type's arguments ---------------------------------------------------------------------------------------------
 %% ccllib_table_opts(+Kind, +Base, +Multi, +Types, +Fns, -Opts): Types is the key's type, and the value's after it in a
-%% map; Fns is what stands after them, the names of the hash's function and of the equality's. A key and a value hold
-%% no pointer (CCLLIB.md's open decision 2). An integer and a floating number have a hash and an `==' of their own;
+%% map; Fns is what stands after them, the names of the hash's function and of the equality's. A key holds no pointer,
+%% and a value no pointer that it does not own (CCLLIB.md's decision 2, 1.6.141). An integer and a floating number have a hash and an `==' of their own;
 %% another key names its two functions, since C has no `==' of two structs
 ccllib_table_opts(Kind, Base, Multi, Ts, Fs, table(Kind, Multi, Hash, Eq, N, K, V)) :-
     (   Ts = [K] -> V = none ; Ts = [K, V] ),
@@ -427,7 +427,8 @@ ccllib_table_text(from, table(map, _, _, _, _, _, _), [
     "    for (size_t j = 0; j < n; j++) {",
     "        size_t at;",
     vplain-"        if (@{N}__ins(&v, a[j], &at)) v.data[at].val = b[j];",
-    vown-"        if (@{N}__ins(&v, a[j], &at)) v.data[at].val = @{N}__vclone(&b[j]);",
+    vown-"        if (@{N}__ins(&v, a[j], &at)) v.data[at].val = b[j];",
+    vown-"        else @{N}__vdrop((@V *)&b[j]);",
     "    }",
     "    return v;",
     "}"]).

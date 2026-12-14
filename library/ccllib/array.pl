@@ -7,20 +7,40 @@
 %% type_array/3 gives the instance's type, `array_int_3', a struct of one C array; fn_array/3 gives ONE function of the
 %% instance at its first call (ccl_inst_ensure/1 in library(ccl_syntax)). The names are std::array's. What differs from
 %% C++:
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to, as a vector's (CCLLIB.md's decision 2, 1.6.142);
 %%   at(a, i) and a[i] stop the program (abort) at an index past the end, where C++'s at throws and [] is undefined;
 %%     a literal of more elements than the array has stops it too, where C++ refuses it where it is written;
 %%   begin(a), end(a), data(a) and &a[i] are borrows of the array, tied to it;
 %%   the comparisons compare with `==' and `<'; a count of zero is refused, since C has no array of none.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_array([T, int(K)], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(array, [T, K], N), ccllib_plain_element('an array''s element', T),
+    ccl_instance_name(array, [T, K], N), ccllib_element('an array''s element', T, N),
     ( K >= 1 -> true ; ccl_macro_error('an array has one element at least') ),
     atom_number(KA, K),
-    ccl_c_items("typedef struct @N { @T a[@k]; } @N;", ['N' = name(N), 'T' = type(T), k = name(KA)], Items).
+    ccllib_edrop_stmt(T, 'v->a[i]', D),
+    (   D == '' -> Text = 'typedef struct @N { @T a[@k]; } @N;'
+    ;   atomic_list_concat(['typedef struct @N { @W a[@k]; } @N; void @{N}_drop(@N *v) { for (size_t i = 0; i < @k; i++) ', D, ' }'], Text) ),
+    ccllib_slot_type(T, W0), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'W' = type(W0), k = name(KA)], Items).
 fn_array(Name, [T, int(K)], Items) :-
-    ( ccllib_array_get(Name, K, Text) -> true ; ccllib_array_fn(Name, Text) ), ccl_instance_name(array, [T, K], N), atom_number(KA, K),
+    (   ccllib_array_get(Name, K, Text) -> true
+    ;   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_array_own_fn(Name, Text) ) -> true
+    ;   ccllib_array_fn(Name, Text) ),
+    ccl_instance_name(array, [T, K], N), atom_number(KA, K),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), k = name(KA)], Items).
+%% AN ARRAY OF OWNING ELEMENTS (1.6.142; CCLLIB.md's decision 2) has a drop, which drops each element, and is then the
+%% autodrop's as a vector is: born zero, moved whole by `b := a' and `f(a)'. at, front and back move an element out and
+%% leave an empty one in its place; fill drops each element and gives it a copy of the value, its type's clone; swap
+%% is the plain one, whose local the reader moves; from moves a literal's elements in, as the plain text does; clone copies each element, where a plain
+%% array has none and copies as a value
+ccllib_array_own_fn(at, "@T @{N}_at(@N *v, size_t i) { if (i >= @k) abort(); return @{N}__take(&v->a[i]); }").
+ccllib_array_own_fn(front, "@T @{N}_front(@N *v) { return @{N}__take(&v->a[0]); }").
+ccllib_array_own_fn(back, "@T @{N}_back(@N *v) { return @{N}__take(&v->a[@k - 1]); }").
+ccllib_array_own_fn(fill, "void @{N}_fill(@N *v, @T x) {
+    for (size_t i = 0; i < @k; i++) { @{N}__edrop(&v->a[i]); v->a[i] = @{N}__eclone(&x); }
+    @{N}__xdrop(&x);
+}").
+ccllib_array_own_fn(clone, "@N @{N}_clone(const @N *v) { @N w = {0}; for (size_t i = 0; i < @k; i++) w.a[i] = @{N}__eclone(&v->a[i]); return w; }").
+ccllib_array_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, fill, clone]), ccllib_array_fn(Name, Text).
 %% a function's C text by its name; @k is the count
 ccllib_array_fn(len, "size_t @{N}_len(const @N *v) { return sizeof(v->a) / sizeof(v->a[0]); }").
 ccllib_array_fn(max_size, "size_t @{N}_max_size(const @N *v) { return sizeof(v->a) / sizeof(v->a[0]); }").

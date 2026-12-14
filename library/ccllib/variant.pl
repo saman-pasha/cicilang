@@ -10,10 +10,10 @@
 %%
 %% type_variant/3 gives the instance's type, `variant_int_double_char', a struct of a union of the alternatives, _0, _1
 %% ..., and the index of the one that it holds: a value with no heap and no drop, so `u := v' and `f(v)' copy, as
-%% std::variant's do. fn_variant/3 gives ONE function of the instance at its first use, a call's, an operator's or a
+%% std::variant's do -- one whose alternative owns has a drop and moves (1.6.142). fn_variant/3 gives ONE function of the instance at its first use, a call's, an operator's or a
 %% typed call's (the reader's typed call by name, 0.305): `get<1>(v)' is `*variant_int_double_char_get_1(&v)', the
 %% alternative's place (the fact place_variant_get). What differs from C++:
-%%   each alternative is a value with no pointer in it (CCLLIB.md's open decision 2), no array and no void; a variant
+%%   each alternative holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), no array and no void; a variant
 %%     has one alternative at least, as in C++, and 255 at most;
 %%   a variant is made of a value whose type is exactly one alternative's, by its _of of that type's word: a value of
 %%     another type is refused by name, where C++ converts it to the alternative that its overload resolution picks, and
@@ -40,16 +40,31 @@
 type_variant([], _, _) :- !, ccl_macro_error('a variant takes one type at least, its first alternative''s').
 type_variant(Ts, base([], [typedef(N)]), Items) :-
     length(Ts, K), ( K > 255 -> ccl_macro_error('a variant holds 255 alternatives at most') ; true ),
-    forall(member(T, Ts), ccllib_plain_element('a variant''s alternative', T)),
+    ccl_instance_name(variant, Ts, N), forall(member(T, Ts), ccllib_element('a variant''s alternative', T, N)),
     ( member(T, Ts), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a variant''s alternative is no array') ; true ),
     ( member(T, Ts), catch(ccl_resolve_type(T, base(_, [void])), _, fail) -> ccl_macro_error('a variant''s alternative is no void') ; true ),
     ccllib_variant_holes(Ts, N, Hs), ccllib_variant_indices(Ts, Is),
     findall(M, ( member(I, Is), atomic_list_concat(['@T', I, ' _', I, '; '], M) ), Ms),
-    atomic_list_concat(['typedef struct @N { union { '|Ms], S0), atomic_list_concat([S0, '} u; unsigned char index; } @N;'], Text),
+    atomic_list_concat(['typedef struct @N { union { '|Ms], S0), atomic_list_concat([S0, '} u; unsigned char index; } @N;'], Text0),
+    findall(C, ( nth0(I, Ts, T), atomic_list_concat(['v->u._', I], X), ccllib_edrop_stmt(T, X, D), D \== '', atomic_list_concat(['case ', I, ': ', D, ' break; '], C) ), Cs),
+    (   Cs == [] -> Text = Text0
+    ;   atomic_list_concat(Cs, CT), atomic_list_concat([Text0, ' void @{N}_drop(@N *v) { switch (v->index) { ', CT, 'default: break; } }'], Text) ),
     ccl_c_items(Text, Hs, Items).
 fn_variant(Name, Ts, Items) :- atom(Name), atom_concat(visit_, F, Name), F \== '', !,
     ccllib_variant_visit(F, Ts, Text, R), ccllib_variant_holes(Ts, _, Hs), ccl_c_items(Text, ['R' = type(R)|Hs], Items).
-fn_variant(Name, Ts, Items) :- ccllib_variant_text(Name, Ts, Text), ccllib_variant_holes(Ts, _, Hs), ccl_c_items(Text, Hs, Items).
+fn_variant(Name, Ts, Items) :-
+    (   member(T, Ts), ccllib_owning(T, _), ccllib_variant_own_text(Name, Ts, Text) -> true
+    ;   ccllib_variant_text(Name, Ts, Text) ),
+    ccllib_variant_holes(Ts, _, Hs), ccl_c_items(Text, Hs, Items).
+%% A VARIANT WHOSE ALTERNATIVE OWNS (1.6.142; CCLLIB.md's decision 2) has a drop, which drops the alternative that it
+%% holds, and is the autodrop's: born holding its first alternative's empty value, moved whole. emplace drops the old
+%% alternative first; clone copies the alternative that it holds
+ccllib_variant_own_text(clone, Ts, Text) :-
+    findall(C, ( nth0(I, Ts, T), atomic_list_concat(['v->u._', I], X), ccllib_part_clone(T, X, E),
+                 atomic_list_concat(['case ', I, ': w.u._', I, ' = ', E, '; break; '], C) ), Cs), atomic_list_concat(Cs, CT),
+    atomic_list_concat(['@N @{N}_clone(const @N *v) { @N w = {0}; w.index = v->index; switch (v->index) { ', CT, 'default: break; } return w; }'], Text).
+ccllib_variant_own_text(Name, Ts, Text) :- atom(Name), atom_concat(emplace_, W, Name), ccllib_variant_alt(W, Ts, I), !,
+    atomic_list_concat(['@T', I, ' *@{N}_', Name, '(@N *v, @T', I, ' x) tie v { @{N}_drop(v); v->u._', I, ' = x; v->index = ', I, '; return (@T', I, ' *)&v->u._', I, '; }'], Text).
 %% the holes of a text: @N the instance's name, @T0, @T1 ... the alternatives' types
 ccllib_variant_holes(Ts, N, ['N' = name(N)|Hs]) :- ccl_instance_name(variant, Ts, N), ccllib_variant_type_holes(Ts, 0, Hs).
 ccllib_variant_type_holes([], _, []).
@@ -148,7 +163,10 @@ ccllib_variant_visitor(F, I-T, v(G, I, R, Arg)) :-
     (   catch(ccl_declared(G, FT), _, fail), catch(ccl_resolve_type(FT, fn(R, Ps, _)), _, fail) -> true
     ;   atomic_list_concat(['visit<', F, '> calls ', G, ' for the alternative ', W, ', and no function ', G, ' is declared before it'], M), ccl_macro_error(M) ),
     (   Ps = [param(PT, _)], ccllib_variant_takes(PT, T, Arg) -> true
-    ;   atomic_list_concat(['visit<', F, '>: ', G, ' takes one parameter, the alternative ', W, ' or a pointer to it'], M), ccl_macro_error(M) ).
+    ;   atomic_list_concat(['visit<', F, '>: ', G, ' takes one parameter, the alternative ', W, ' or a pointer to it'], M), ccl_macro_error(M) ),
+    (   Arg == value, ccllib_owning(T, _)   % an alternative that owns, by value, would be a copy that the visitor drops (1.6.142)
+    ->  atomic_list_concat(['visit<', F, '>: ', G, ' takes the alternative ', W, ' by value, and it owns what it points to: a visitor takes a pointer to it'], M2), ccl_macro_error(M2)
+    ;   true ).
 ccllib_variant_takes(PT, T, value) :- ccllib_variant_same_type(PT, T), !.
 ccllib_variant_takes(PT, T, pointer) :- catch(ccl_resolve_type(PT, ptr(_, P)), _, fail), ccllib_variant_same_type(P, T).
 %% two types are one where their words are, with no `const' or `volatile' of their own: a visitor takes `const point *'

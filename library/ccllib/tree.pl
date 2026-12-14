@@ -607,7 +607,8 @@ ccllib_tree_text(from, tree(map, _, _, _, _, _), [
     "        unsigned x;",
     "        int i;",
     vplain-"        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = b[j];",
-    vown-"        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = @{N}__vclone(&b[j]);",
+    vown-"        if (@{N}__ins(&v, a[j], &x, &i)) v.data[x - 1].val[i] = b[j];",
+    vown-"        else @{N}__vdrop((@V *)&b[j]);",
     "    }",
     "    return v;",
     "}"]).

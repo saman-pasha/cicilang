@@ -13,7 +13,7 @@
 %% another, as a C++ iterator of a list does; the number of an erased node is given to a later one. fn_list/3 gives ONE
 %% function of the instance at its first call. The names are std::list's, in the forms of <vector.pl>. What differs
 %% from C++:
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to, as a vector's (CCLLIB.md's decision 2, 1.6.142);
 %%   `w = l' and `f(l)' move, as every object of an instance's type does; clone(l) copies, and gives new places;
 %%   at(l, p), l[p], next, prev, erase and insert stop the program (abort) at a place that is no element's, and front,
 %%     back, pop and pop_front on an empty list; a failed allocation stops it too;
@@ -27,13 +27,120 @@
 %%   sort(l, lt), unique(l, eq), merge(l, m, lt) and remove_if(l, f) take a function, where C++ takes any callable.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_list([T], base([], [typedef(N)]), Items) :-
-    ccl_instance_name(list, [T], N), ccllib_plain_element('a list''s element', T),
-    ccl_c_items("typedef struct @{N}_node { size_t prev, next; @T x; } @{N}_node;
-typedef struct @N { size_t len, cap, top, free, head, tail; own @{N}_node *data; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccl_instance_name(list, [T], N), ccllib_element('a list''s element', T, N),
+    ccllib_edrop_stmt(T, 'v->data[p - 1].x', D),
+    (   D == '' -> Drop = 'void @{N}_drop(@N *v) { free(v->data); }'
+    ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t p = v->head; p; p = v->data[p - 1].next) ', D, ' free(v->data); }'], Drop) ),
+    atomic_list_concat(['typedef struct @{N}_node { size_t prev, next; @W x; } @{N}_node; typedef struct @N { size_t len, cap, top, free, head, tail; own @{N}_node *data; } @N; ', Drop], Text),
+    ccllib_slot_type(T, W0), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'W' = type(W0)], Items).
 fn_list(Name, [T], Items) :-
-    ccllib_list_fn(Name, Text), ccl_instance_name(list, [T], N),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_list_own_fn(Name, Text) ) -> true
+    ;   ccllib_list_fn(Name, Text) ),
+    ccl_instance_name(list, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A LIST OF OWNING ELEMENTS (1.6.142; CCLLIB.md's decision 2): __unlink takes a node out of the list, its element
+%% with it, and erase drops the element first; at, front and back move it out, pop and pop_front take it with the node;
+%% clear, remove, unique and a resize that shrinks drop what leaves; a copy is the element's clone; splice and merge move
+%% the elements from the other list and forget its nodes (__forget). A function that takes an element by value --
+%% remove_if, unique2, sort2, merge3 -- would take each one: it is no function of such a list
+ccllib_list_own_fn(Name, _) :- memberchk(Name, [remove_if, unique2, sort2, '_sort2', merge3]), !,
+    atomic_list_concat(['a list of elements that own takes no function that takes them by value: ', Name], M), ccl_macro_error(M).
+ccllib_list_own_fn('_unlink', "static size_t @{N}__unlink(@N *v, size_t p) {
+    @{N}__live(v, p);
+    size_t b = v->data[p - 1].prev, n = v->data[p - 1].next;
+    if (b) v->data[b - 1].next = n; else v->head = n;
+    if (n) v->data[n - 1].prev = b; else v->tail = b;
+    v->data[p - 1].prev = (size_t)-1;
+    v->data[p - 1].next = v->free;
+    v->free = p;
+    v->len--;
+    return n;
+}").
+ccllib_list_own_fn('_forget', "static void @{N}__forget(@N *v) { v->len = 0; v->top = 0; v->free = 0; v->head = 0; v->tail = 0; }").
+ccllib_list_own_fn(erase, "size_t @{N}_erase(@N *v, size_t p) { @{N}__live(v, p); @{N}__edrop(&v->data[p - 1].x); return @{N}__unlink(v, p); }").
+ccllib_list_own_fn(at, "@T @{N}_at(@N *v, size_t p) { @{N}__live(v, p); return @{N}__take(&v->data[p - 1].x); }").
+ccllib_list_own_fn(front, "@T @{N}_front(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->head - 1].x); }").
+ccllib_list_own_fn(back, "@T @{N}_back(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[v->tail - 1].x); }").
+ccllib_list_own_fn(pop, "@T @{N}_pop(@N *v) {
+    if (v->len == 0) abort();
+    @T x = v->data[v->tail - 1].x;
+    @{N}__unlink(v, v->tail);
+    return x;
+}").
+ccllib_list_own_fn(pop_front, "@T @{N}_pop_front(@N *v) {
+    if (v->len == 0) abort();
+    @T x = v->data[v->head - 1].x;
+    @{N}__unlink(v, v->head);
+    return x;
+}").
+ccllib_list_own_fn(clear, "void @{N}_clear(@N *v) {
+    for (size_t p = v->head; p; p = v->data[p - 1].next) @{N}__edrop(&v->data[p - 1].x);
+    @{N}__forget(v);
+}").
+ccllib_list_own_fn(insert4, "size_t @{N}_insert4(@N *v, size_t p, size_t n, @T x) {
+    size_t f = p;
+    if (n == 0) { if (p) @{N}__live(v, p); @{N}__xdrop(&x); return p; }
+    for (size_t i = 0; i + 1 < n; i++) { size_t k = @{N}_insert(v, p, @{N}__eclone(&x)); if (i == 0) f = k; }
+    size_t k = @{N}_insert(v, p, x);
+    return n == 1 ? k : f;
+}").
+ccllib_list_own_fn(insert_range, "size_t @{N}_insert_range(@N *v, size_t p, const @T *a, size_t n) {
+    size_t f = p;
+    for (size_t i = 0; i < n; i++) { size_t k = @{N}_insert(v, p, @{N}__eclone(&a[i])); if (i == 0) f = k; }
+    return f;
+}").
+ccllib_list_own_fn(resize3, "void @{N}_resize3(@N *v, size_t n, @T x) {
+    while (v->len > n) @{N}_erase(v, v->tail);
+    while (v->len < n) @{N}_insert(v, 0, @{N}__eclone(&x));
+    @{N}__xdrop(&x);
+}").
+ccllib_list_own_fn(resize, "void @{N}_resize(@N *v, size_t n) {
+    while (v->len > n) @{N}_erase(v, v->tail);
+    while (v->len < n) { @T z; memset(&z, 0, sizeof z); @{N}_insert(v, 0, z); }
+}").
+ccllib_list_own_fn(remove, "size_t @{N}_remove(@N *v, @T x) {
+    size_t n = 0, p = v->head;
+    while (p) {
+        if (v->data[p - 1].x == x) { p = @{N}_erase(v, p); n++; }
+        else p = v->data[p - 1].next;
+    }
+    @{N}__xdrop(&x);
+    return n;
+}").
+ccllib_list_own_fn(splice, "void @{N}_splice(@N *v, size_t p, @N *w) {
+    if (v == w) abort();
+    for (size_t q = w->head; q; q = w->data[q - 1].next) @{N}_insert(v, p, w->data[q - 1].x);
+    @{N}__forget(w);
+}").
+ccllib_list_own_fn(splice4, "void @{N}_splice4(@N *v, size_t p, @N *w, size_t q) {
+    @{N}__live(w, q);
+    @{N}_insert(v, p, w->data[q - 1].x);
+    @{N}__unlink(w, q);
+}").
+ccllib_list_own_fn(splice5, "void @{N}_splice5(@N *v, size_t p, @N *w, size_t q, size_t r) {
+    while (q != r) {
+        @{N}__live(w, q);
+        @{N}_insert(v, p, w->data[q - 1].x);
+        q = @{N}__unlink(w, q);
+    }
+}").
+ccllib_list_own_fn(merge, "void @{N}_merge(@N *v, @N *w) {
+    size_t p = v->head;
+    if (v == w) return;
+    for (size_t q = w->head; q; q = w->data[q - 1].next) {
+        while (p && !(w->data[q - 1].x < v->data[p - 1].x)) p = v->data[p - 1].next;
+        @{N}_insert(v, p, w->data[q - 1].x);
+    }
+    @{N}__forget(w);
+}").
+ccllib_list_own_fn(clone, "@N @{N}_clone(const @N *v) {
+    @N w = {0};
+    for (size_t p = v->head; p; p = v->data[p - 1].next) @{N}_insert(&w, 0, @{N}__eclone(&v->data[p - 1].x));
+    return w;
+}").
+ccllib_list_own_fn(from, Text) :- ccllib_from_moves(Text).
+ccllib_list_own_fn(Name, Text) :- \+ memberchk(Name, ['_unlink', '_forget', erase, at, front, back, pop, pop_front, clear, insert4, insert_range, resize3, resize, remove, splice, splice4, splice5, merge, clone, from]),
+    ccllib_list_fn(Name, Text).
 %% a function's C text by its name. The node of the place p is v->data[p - 1]; `top' counts the nodes that the arena
 %% ever gave, `free' is the first of the erased ones, which their `next' chains and whose `prev' is (size_t)-1
 %% -- the capacity

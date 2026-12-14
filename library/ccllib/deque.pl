@@ -11,7 +11,7 @@
 %% <vector.pl>: a place is an index, the count of the arguments tells two forms of a name apart (_insert and _insert4,
 %% _erase and _erase3, _resize and _resize3), and a range is a pointer and a count (C++23's _insert_range,
 %% _append_range, _prepend_range, _assign_range). What differs from C++:
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to, as a vector's (CCLLIB.md's decision 2, 1.6.141);
 %%   `w = d' and `f(d)' move, as every object of an instance's type does; clone(d) copies;
 %%   at(d, i), d[i], front, back, pop and pop_front stop the program (abort) past the end or on an empty deque, and
 %%     a failed allocation stops it too; pop and pop_front give the element that they take away;
@@ -118,7 +118,8 @@ ccllib_deque_own_fn(le, "int @{N}_le(const @N *a, const @N *b) {
     }
     return a->len <= b->len;
 }").
-ccllib_deque_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert4, insert, emplace, insert_range, erase3, erase_value, resize3, resize, assign, assign_range, clone, lt, le]),
+ccllib_deque_own_fn(from, Text) :- ccllib_from_moves(Text).
+ccllib_deque_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert4, insert, emplace, insert_range, erase3, erase_value, resize3, resize, assign, assign_range, clone, lt, le, from]),
     ccllib_deque_fn(Name, Text).
 %% a function's C text by its name
 %% -- the capacity. __grow makes room for n more elements: the ring grows in its place (realloc), and the part of it

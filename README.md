@@ -656,9 +656,12 @@ What every module does:
 * An element holds no pointer, or owns what it points to: a vector, a
   deque, a stack, a queue and a priority queue of vectors, of strings or of
   own pointers, and a map whose values are such, are taken since 1.6.141
-  (`CCLLIB.md`'s decision 2). The container's C text moves an element in and
-  out, drops it where it leaves, and copies it by its clone; `at` and `front`
-  move it out. A key, and the other containers' elements, hold no pointer.
+  (`CCLLIB.md`'s decision 2), and a list, a forward list, an array, an
+  optional, a pair, a tuple and a variant since 1.6.142. The container's C
+  text moves an element in and out, drops it where it leaves, and copies it
+  by its clone; `at`, `front` and `value` move it out, and a literal's
+  elements move in. A key, a span's element and a smart pointer's object
+  hold no pointer.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator
@@ -707,7 +710,8 @@ out, and a copy of `vv[0]` by value is refused. `test/ccllib/vector.c` and
 
 `#include <array.pl>` gives `std::array` (0.275): `array<int, 4> a = [5, 3,
 9];` is a struct of four ints, a value with no heap and no drop, which
-`b := a` and `f(a)` copy. `a[i]`, `at`, `front`, `back`, `fill`, `swap`,
+`b := a` and `f(a)` copy; an array of strings has a drop and moves
+(1.6.142). `a[i]`, `at`, `front`, `back`, `fill`, `swap`,
 `begin`, `end`, `data`, `size` and the comparisons are there;
 `test/ccllib/array.c` is the example.
 

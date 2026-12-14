@@ -1,5 +1,5 @@
-/* <tuple.pl>: a tuple's element is a value with no pointer in it, as a container's element is (CCLLIB.md's open
-   decision 2): a tuple of a pointer is refused where its type is written (0.305) */
+/* <tuple.pl>: a tuple's element holds no pointer or owns what it points to, as a container's element (CCLLIB.md's
+   decision 2, 1.6.142): a tuple of a borrow is refused where its type is written (0.305) */
 #include <tuple.pl>
 int main(void) {
     int x = 1;

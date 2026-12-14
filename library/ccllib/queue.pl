@@ -14,7 +14,7 @@
 %% fn_priority_queue/3 give ONE function of the instance at its first call. The names are C++'s. What differs from C++:
 %%   each is its own buffer and no adaptor over another container: `queue<int, list<int>>' and
 %%     `priority_queue<int, vector<int>, greater<int>>' are not read;
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to, as a vector's (CCLLIB.md's decision 2, 1.6.141);
 %%   `w = q' and `f(q)' move, as every object of an instance's type does; clone(q) copies;
 %%   pop gives the element that it takes away, where C++'s gives nothing; front, back and top give the element's
 %%     value, and no place to write through; they and pop stop the program (abort) on an empty queue, and a failed
@@ -88,7 +88,8 @@ ccllib_queue_own_fn(le, "int @{N}_le(const @N *a, const @N *b) {
     }
     return a->len <= b->len;
 }").
-ccllib_queue_own_fn(Name, Text) :- \+ memberchk(Name, [front, back, push_range, clone, lt, le]), ccllib_queue_fn(Name, Text).
+ccllib_queue_own_fn(from, Text) :- ccllib_from_moves(Text).
+ccllib_queue_own_fn(Name, Text) :- \+ memberchk(Name, [front, back, push_range, clone, lt, le, from]), ccllib_queue_fn(Name, Text).
 ccllib_pq_own_fn(top, _, "@T @{N}_top(@N *v) { if (v->len == 0) abort(); return @{N}__take(&v->data[0]); }").
 ccllib_pq_own_fn(push_range, _, "void @{N}_push_range(@N *v, const @T *a, size_t n) {
     for (size_t i = 0; i < n; i++) @{N}_push(v, @{N}__eclone(&a[i]));
@@ -100,7 +101,8 @@ ccllib_pq_own_fn(clone, _, "@N @{N}_clone(const @N *v) {
     w.len = v->len;
     return w;
 }").
-ccllib_pq_own_fn(Name, Cmp, Text) :- \+ memberchk(Name, [top, push_range, clone]), ccllib_pq_fn(Name, Cmp, Text).
+ccllib_pq_own_fn(from, _, Text) :- ccllib_from_moves(Text).
+ccllib_pq_own_fn(Name, Cmp, Text) :- \+ memberchk(Name, [top, push_range, clone, from]), ccllib_pq_fn(Name, Cmp, Text).
 %% a priority_queue's arguments: the element's type, and maybe the name of its comparison
 ccllib_pq_args([T], T, N, none) :- !, ccl_instance_name(priority_queue, [T], N).
 ccllib_pq_args([T, id(F)], T, N, F) :- atom(F), !,

@@ -16,8 +16,8 @@
 %% give `unordered_map_int_double' and `unordered_multimap_int_double', and with the functions' names
 %% `unordered_map_point_int_point_hash_point_eq'; fn_unordered_map/3 and fn_unordered_multimap/3 give ONE function of
 %% the instance at its first call. The names are std::unordered_map's. What differs from C++:
-%%   a key and a value are values with no pointer in them, as a vector's element is (CCLLIB.md's open decision 2): a
-%%     map of strings waits for the owner's rule on containers of owners;
+%%   a key is a value with no pointer in it, and a value holds no pointer or owns what it points to, as a vector's
+%%     element (CCLLIB.md's decision 2, 1.6.141): a map of string values is taken, a map of string keys waits;
 %%   `w = m' and `f(m)' move, as every object of an instance's type does; clone(m) copies;
 %%   an integer and a floating number have a hash and an `==' of their own; another key's type names the function
 %%     that hashes a key and the one that tells whether two keys are equal, the type's last arguments, where C++

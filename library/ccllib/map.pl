@@ -14,8 +14,8 @@
 %% shares, and says what a place is. type_map/3 and type_multimap/3 give `map_int_double' and `multimap_int_double',
 %% and with a comparison's name `map_int_double_later'; fn_map/3 and fn_multimap/3 give ONE function of the instance
 %% at its first call. The names are std::map's. What differs from C++:
-%%   a key and a value are values with no pointer in them, as a vector's element is (CCLLIB.md's open decision 2): a
-%%     map of strings waits for the owner's rule on containers of owners;
+%%   a key is a value with no pointer in it, and a value holds no pointer or owns what it points to, as a vector's
+%%     element (CCLLIB.md's decision 2, 1.6.141): a map of string values is taken, a map of string keys waits;
 %%   `w = m' and `f(m)' move, as every object of an instance's type does; clone(m) copies;
 %%   A PLACE ENDS WHERE THE MAP TAKES A NEW ENTRY OR LOSES ONE, and at clear, swap and merge, where C++'s iterator of
 %%     a map stays: one used after it stops the program (abort), as a place that is no entry's does. A write to a key

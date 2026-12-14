@@ -11,9 +11,9 @@
 %% their arguments' types, C tells them by their count (`resize(v, n)' and `resize(v, n, x)' are _resize and _resize3)
 %% or by C++23's own names (_insert_range, _append_range, _assign_range), and a place is an index where C++ takes an
 %% iterator. What differs from C++:
-%%   an element is a value with no pointer in it -- a scalar, an enum, a plain struct of those: a vector of vectors, of
-%%     owned pointers or of borrowed ones is refused by name where its type is written, and waits for the owner's rule
-%%     on containers of owners (CCLLIB.md's open decision 2);
+%%   an element holds no pointer or owns what it points to -- a scalar, an enum, a plain struct of those, an instance's
+%%     object, an own pointer: the C text moves an element that owns in and out, drops it and copies it by its clone,
+%%     and a vector of borrowed pointers is refused by name where its type is written (CCLLIB.md's decision 2, 1.6.141);
 %%   `w = v' and `f(v)' move, as every object of an instance's type does; clone(v) copies;
 %%   at(v, i), v[i], front, back and pop stop the program (abort) at an index past the end or on an empty vector,
 %%     where C++'s at throws and the others are undefined; a failed allocation stops it too;
@@ -100,7 +100,8 @@ ccllib_vector_own_fn(resize, "void @{N}_resize(@N *v, size_t n) {
 }").
 ccllib_vector_own_fn(assign, "void @{N}_assign(@N *v, size_t n, @T x) { @{N}_clear(v); @{N}_resize3(v, n, x); }").
 ccllib_vector_own_fn(assign_range, "void @{N}_assign_range(@N *v, const @T *a, size_t n) { @{N}_clear(v); @{N}_insert_range(v, 0, a, n); }").
-ccllib_vector_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert, emplace, insert4, insert_range, erase3, erase_value, resize3, resize, assign, assign_range]),
+ccllib_vector_own_fn(from, Text) :- ccllib_from_moves(Text).
+ccllib_vector_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, insert, emplace, insert4, insert_range, erase3, erase_value, resize3, resize, assign, assign_range, from]),
     ccllib_vector_fn(Name, Text).
 %% a function's C text by its name; a text calls another function by its full name, `@{N}_reserve(v, n)'. A name that
 %% begins with `_' is an inner helper's, which no call by name reaches (`@{N}__grow')

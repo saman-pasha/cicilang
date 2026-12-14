@@ -8,10 +8,12 @@
 %%   if (o == p || o < 5 || nullopt < o) swap(o, p);
 %%
 %% type_optional/3 gives the instance's type, `optional_int', a struct of the value and a byte that says that the value
-%% is there: a value with no heap and no drop, so `q := o' and `f(o)' copy, as std::optional's do. fn_optional/3 gives
+%% is there: a value with no heap and no drop, so `q := o' and `f(o)' copy, as std::optional's do -- one whose value owns
+%% has a drop and moves (1.6.142). fn_optional/3 gives
 %% ONE function of the instance at its first use, a call's or an operator's. The names are std::optional's. What
 %% differs from C++:
-%%   the value is a value with no pointer in it (CCLLIB.md's open decision 2), and no array and no nullopt_t, as in C++;
+%%   the value holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), and is no array and no
+%%     nullopt_t, as in C++;
 %%   value(o) stops the program (abort) where o has no value, where C++ throws bad_optional_access;
 %%   `*o', `o->m' and `if (o)' have no form in C: value(o), the place that emplace gives back, and has_value(o);
 %%   a relation with a value takes a value of the optional's own type -- `o == 5' over an optional<int>, `o == 5.0'
@@ -21,10 +23,13 @@
 %%   and_then, transform and or_else are C++23's (phase 3); hash(o) is its value's, and `if (o)' asks has_value (1.6.130).
 :- ensure_loaded(library(ccllib/ccllib)).
 type_optional([T], base([], [typedef(N)]), Items) :- !,
-    ccllib_plain_element('an optional''s value', T),
+    ccl_instance_name(optional, [T], N), ccllib_element('an optional''s value', T, N),
     ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('an optional''s value is no array') ; true ),
     ( catch(ccl_type_word(T, nullopt_t), _, fail) -> ccl_macro_error('an optional''s value is no nullopt_t') ; true ),
-    ccllib_optional_holes(T, N, Hs), ccl_c_items("typedef struct @N { @T value; unsigned char has; } @N;", Hs, Items).
+    ccllib_edrop_stmt(T, 'v->value', D),
+    (   D == '' -> Text = 'typedef struct @N { @T value; unsigned char has; } @N;'
+    ;   atomic_list_concat(['typedef struct @N { @W value; unsigned char has; } @N; void @{N}_drop(@N *v) { if (v->has) ', D, ' }'], Text) ),
+    ccllib_slot_type(T, W0), ccllib_optional_holes(T, N, Hs), ccl_c_items(Text, ['W' = type(W0)|Hs], Items).
 type_optional(_, _, _) :- ccl_macro_error('an optional takes one type, its value''s').
 %% the hash (1.6.130): its value's (ccllib_hash_text/3), and zero where it has none; a value whose type has no hash is
 %% refused by name
@@ -34,8 +39,36 @@ fn_optional(hash, [T], Items) :- !,
     atomic_list_concat(['unsigned long long @{N}_hash(const @N *v) { return v->has ? ', H, ' : 0; }'], Text),
     ccllib_optional_holes(T, _, Hs), ccl_c_items(Text, Hs, Items).
 fn_optional(Name, [T], Items) :-
-    ccllib_optional_key(Name, T, Key), ccllib_optional_fn(Key, Text), ccllib_optional_holes(T, _, Hs),
-    ccl_c_items(Text, Hs, Items).
+    ccllib_optional_key(Name, T, Key),
+    (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_optional_own_fn(Key, T, Text) ) -> true
+    ;   ccllib_optional_fn(Key, Text) ),
+    ccllib_optional_holes(T, _, Hs), ccl_c_items(Text, Hs, Items).
+%% AN OPTIONAL WHOSE VALUE OWNS (1.6.142; CCLLIB.md's decision 2) has a drop, which drops the value where it is there, and
+%% is the autodrop's: born empty, moved whole. value moves the value out and leaves an empty one in its place, as a
+%% vector's at does; value_or moves it out, or gives the default, and drops the default it does not give; reset and
+%% emplace drop the old value; clone copies the value. A relation with a bare value would take the
+%% value -- the call's parameter is by value, where C++'s is a reference --: it is no function of such an optional
+ccllib_optional_own_fn(Key, _, _) :- memberchk(Key, [eq_value, lt_value, gt_value, le_value, ge_value]), !,
+    ccl_macro_error('an optional whose value owns compares with no bare value, which the call would take: compare it with an optional, or its value in place').
+ccllib_optional_own_fn(value, _, "@T @{N}_value(@N *v) {
+    if (!v->has) abort();
+    return @{N}__take(&v->value);
+}").
+ccllib_optional_own_fn(value_or, _, "@T @{N}_value_or(@N *v, @T d) {
+    if (!v->has) return d;
+    @{N}__xdrop(&d);
+    return @{N}__take(&v->value);
+}").
+ccllib_optional_own_fn(reset, _, "void @{N}_reset(@N *v) { if (v->has) @{N}__edrop(&v->value); v->has = 0; }").
+ccllib_optional_own_fn(emplace, _, "@T *@{N}_emplace(@N *v, @T x) tie v {
+    if (v->has) @{N}__edrop(&v->value);
+    v->value = x;
+    v->has = 1;
+    return (@T *)&v->value;
+}").
+ccllib_optional_own_fn(clone, T, Text) :- ccllib_part_clone(T, 'v->value', E),
+    atomic_list_concat(['@N @{N}_clone(const @N *v) { @N w = {0}; if (v->has) { w.value = ', E, '; w.has = 1; } return w; }'], Text).
+ccllib_optional_own_fn(Key, _, Text) :- \+ memberchk(Key, [value, value_or, reset, emplace, clone]), ccllib_optional_fn(Key, Text).
 %% the holes of a text: @N the instance's name, @T the value's type, @w the word of the value's type
 ccllib_optional_holes(T, N, ['N' = name(N), 'T' = type(T), w = name(W)]) :-
     ccl_instance_name(optional, [T], N), ccl_type_word(T, W).

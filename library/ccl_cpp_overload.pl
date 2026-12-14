@@ -672,6 +672,7 @@ cpp_callee_params(F, Ps) :-
 %% a type that holds an owner: an own pointer, an own array, a struct with one inside
 cpp_holds_owners(T) :- ck_own_type(T), !.
 cpp_holds_owners(T) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), Ms \== none, member(member(MT, _, _), Ms), cpp_holds_owners(MT), !.
+cpp_holds_owners(T) :- catch(ccl_inst_drop_of(T, _), _, fail), !.   % AN INSTANCE WITH A DROP HOLDS OWNERS (1.6.142): `array<string, 3>', its strings in an array member, moves as a vector does
 cpp_has_ctors(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(ctor(_, _, _, _, _), Ms), !.
 cpp_has_ctors(C) :- '$cpp_mt'(C, ctor, _, _), !.                                              % a constructor template
 cpp_has_ctors(C) :- cpp_implicit_ctor_needed(C).

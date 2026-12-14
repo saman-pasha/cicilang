@@ -458,6 +458,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.139 | the decided steps: a pointer whose roads hold new memory and a borrow has a state of its own, refused at a free and at its end | flow GREEN 0 findings, compile GREEN 719; 20 broken copies caught; the chain over 1.6.137 GREEN, every gate (C++ 2312, ccllib 38/198/21) |
 | 1.6.140 | the decided steps: the program's own C++ functions and methods take clang++'s Itanium names, and link both ways with clang++'s objects | flow GREEN 0 findings, compile GREEN 719; 13 broken copies caught; the ccllib programs as C++ by hand, 39 the same; the chain over 1.6.139: toolchain, flow, reader, compile GREEN |
 | 1.6.141 | the decided steps: containers of owners -- vector, deque, stack, queue, priority_queue and the four maps' values trusted for elements that own; an owner copied out of a borrow refused | flow GREEN 0 findings, compile GREEN 723, ccllib GREEN 40/200/21 over the step's copy; 50 broken copies caught; the chain over 1.6.139: driver RED 1 (mended), objects, proof, cross 369, libcxx 24 GREEN |
+| 1.6.142 | the rest of the containers of owners -- list, forward_list, array, optional, pair, tuple and variant trusted for parts that own; a literal's elements moved into their container | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 41/206/21 over the step's copy; 55 broken copies caught; the chain over 1.6.139: cpp GREEN 2314, ccllib GREEN 39/196/21 |
 
 ## M5 — the C++ mode
 
@@ -35348,3 +35349,62 @@ gate GREEN, 723 ok and 0 failed (59 s); over the copy of the tree that the step 
 ccllib gate GREEN, 40 programs in three runs, 200 refused, 21 alone (1971 s). The C++ gate did not run over this tree:
 `ownerkept.c` and `owners.c` build and run the same as C++, and the 39 ccllib programs of 1.6.140's net, and nothing
 else is claimed GREEN.
+
+## 1.6.142 — the rest of the containers of owners, and a literal's elements moved in
+
+**1.6.142: more of the last of the owner's decisions of 2026-12-14 is done -- a list, a forward list, an array, an
+optional, a pair, a tuple and a variant take an element, a value, a member or an alternative that owns, as 1.6.141's
+containers do, and a literal's elements move into their container, where 1.6.141 left a literal of strings to leak.**
+
+1. THE LISTS (`ccllib_list_own_fn/2`, `ccllib_forward_list_own_fn/2`): a node holds an element that owns, an own
+   pointer as a plain one; `__unlink` and `__unlink_after` take a node out with its element, `erase` and `erase_after`
+   drop it first; `at`, `front` and `back` move it out, `pop` and `pop_front` take it with its node; `clear`, `remove`,
+   `unique` and a shrinking `resize` drop what leaves; a copy is the element's clone; `splice` and `merge` move the other
+   list's elements and forget its nodes (`__forget`), where a `clear` would drop what moved. A form that hands an element
+   to the program's function by value -- `remove_if`, `unique`'s, `sort`'s and `merge`'s with a function -- is refused.
+2. THE VALUES WITH A DROP (`ccllib_array_own_fn/2`, `ccllib_optional_own_fn/3`, `ccllib_pair_own_fn/4`,
+   `ccllib_tuple_own_text/3`, `ccllib_variant_own_text/3`, over `ccllib_parts_drop/2` and `ccllib_part_clone/3`): an array, an optional, a pair, a tuple and a variant whose part owns have a drop, and are the
+   autodrop's; a plain one stays a value. Each moves a part out, drops the old part where it is replaced and copies by
+   the part's clone; the plain swap is right, as the reader moves its local. An optional's relation with a bare value
+   and a visitor that takes an owning alternative by value are refused: each would take the value. `__take` calls
+   `__builtin_memset` over `void *`: a call whose first argument is an instance's object is a call by name, and the
+   first text, `__builtin_memset(e, ...)`, was `basic_string_char has no function __builtin_memset`.
+3. A LITERAL'S ELEMENTS MOVE IN (`ccllib_from_moves/1`, the tree's and the table's `from`; `ck_lit_from/1`): a literal
+   is `from` over a compound literal of the elements, which nothing drops; `from` cloned them, so `vector<string> v =
+   [a, b];` leaked the two strings at 1.6.141 -- a hole that the probes of this step met first. `from` moves them in now,
+   a map's drops the value of a key that it holds already, and the check hands each element to the call as a value
+   (`ck_handed_whole/5`): `[row(1, 2)]` was `no owner behind: 'element'`, and an element read out of a borrowed place is
+   refused.
+4. WHAT THE PROBES FOUND IN THE SAFE PART AND THE LOWERING: the strings of `array<string, 3>` stand in an array member,
+   and no own field of the check names them -- `b = clone(a)` was `no owner behind`, `d = a` a `move of a non-owner`
+   (`ck_no_owner_behind/4` and `ck_moves_library/1` take a type with a drop); the move of such an object nulled no own
+   field, so `clone`'s returned local was dropped and its strings read after the free (`ir_inst_drop/1` zeroes an
+   instance's object with a drop, in C and in C++); in C++ its `move` became a plain xvalue (`cpp_holds_owners/1`); and
+   braces that give a pair's member a moved vector were `no owner behind: 'p.first'` (`ck_init_slot/7`).
+
+THE FIXTURES. `test/ccllib/owners2.c` and its twin `owners2.cpp` over `std::`: the three runs print the same lines, and
+the C and C++ builds are clean under valgrind. `test/c/run/ownerholders.c`, holders of own pointers, literals of the
+adaptors and of an unordered map, an array moved whole, as C and as C++ (the C++ gate's list of C fixtures). Refused, as
+C and as C++: `test/ccllib/safe/list_remove_if_owner.c`, `optional_eq_value_owner.c`, `visit_value_owner.c`,
+`pair_clone_own_ptr.c`, `literal_borrowed.c`, `pair_member_borrowed.c`. Seven refusals of a borrowed pointer take the
+new words: `list_of_pointers.c`, `forward_list_of_pointers.c`, `array_of_pointers.c`, `pair_of_pointer.c`,
+`tuple_of_pointer.c`, `variant_of_pointer.c`, `optional_of_pointer.c`. The modules' head comments, which 1.6.141 left
+saying that an element holds no pointer, say what is true now.
+
+THE BROKEN COPIES: 59 texts, each breaking one rule of the step -- each module's drop, its moves out, its copies, the
+drops of what leaves, the lists' unlinking and forgetting, the literal's moves, the clauses of the check and of the
+lowering. The first run left twelve uncaught: three were a swap by bytes, the same program as the plain swap, which is
+gone (`ccllib_swap_bytes/1`); the variant's stripped slot type was no rule, and it is gone; eight needed a form that no
+fixture had, which `owners2.c` and `ownerholders.c` hold now. Fifty-five, all caught.
+
+THE VERSIONS. The module 1.6.142. The reader 276. The lowering 303. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.139 (`snap.139`), its last two gates, owed by 1.6.141: the C++ gate GREEN, 2314 ok (2571 s); the
+ccllib gate GREEN, 39 programs in three runs, 196 refused, 21 alone (1768 s).
+
+THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the same library as the commit: the flow
+gate GREEN, 0 findings (589 s); the compile gate GREEN, 724 ok and 0 failed (60 s); the ccllib gate GREEN, 41 programs
+in three runs, 206 refused, 21 alone (1835 s). Ten C++ builds over ccllib's modules -- `ccllibclass.cpp`,
+`ccllibmembers.cpp`, `ccllibnullptr.cpp`, `ctextcpp.cpp`, `structdrops.c`, `autodrop.c`, `literal.c`, `tvector.c`,
+`ownerkept.c`, `ccvector.c` -- print what they printed. The C++ gate did not run over 1.6.140, 1.6.141 or this tree,
+and nothing else is claimed GREEN.

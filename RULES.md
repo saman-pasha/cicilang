@@ -13558,20 +13558,49 @@ in the first topic (The ccllib gate).
   `value` and `get` -- it leaves an empty object or a null pointer in its place, which the drop takes (`__take`) -- and
   at `pop`, drops one that leaves at `clear`, `erase`, `erase_value`, a `resize` that shrinks, `assign`, an insert of a
   key that the map has (the value that the call keeps nowhere, `__xdrop`) and an `insert_or_assign` over one (the old
-  value), and copies one by its type's clone at `clone`, `insert` of n, a range, `resize`'s and `assign`'s value and a
-  literal (`__eclone`); an own pointer has no clone, so a function that copies an element is no function of such an
-  instance (`owner_no_clone.c`). The drop drops each element, after a test of the buffer, which C++'s return of a local
-  nulls. A buffer of own pointers owns as a pointer (`ccllib_buffer_type/2`, `own` on the outer pointer), so a pointer
-  read out of an element is a borrow of the buffer that a call that may replace it ends (`owner_borrow_clear.c`); a
-  node's or a slot's array of own pointers holds them as plain pointers (`ccllib_slot_type/2`), since an array of own
-  pointers is an own array, whose stores the lowering drains. A priority_queue of such elements orders them by `<`
-  alone: a comparison's name would take them by value (`pq_owner_cmp.c`). An element that holds a pointer it does not
-  own is refused as before, in new words, `a vector's element holds no pointer or owns what it points to, and
-  ptr_const_char holds a pointer that it does not own`; a key keeps the old words, `a set's element is a value with no
-  pointer in it, and string holds one` (`set_of_strings.c`). The program's own code is checked as before, and copying
-  such an element by value out of its place is refused (the safe part's rule of an owner copied out of a borrow).
-  `test/ccllib/owners.c` and its twin over `std::`, the three runs the same and clean under valgrind;
-  `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
+  value), and copies one by its type's clone at `clone`, `insert` of n, a range, `resize`'s and `assign`'s value
+  (`__eclone`) -- a literal's elements move in since 1.6.142, below --; an own pointer has no clone, so a function that
+  copies an element is no function of such an instance (`owner_no_clone.c`). The drop drops each element, after a test
+  of the buffer, which C++'s return of a local nulls. A buffer of own pointers owns as a pointer
+  (`ccllib_buffer_type/2`, `own` on the outer pointer), so a pointer read out of an element is a borrow of the buffer
+  that a call that may replace it ends (`owner_borrow_clear.c`); a node's or a slot's array of own pointers holds them
+  as plain pointers (`ccllib_slot_type/2`), since an array of own pointers is an own array, whose stores the lowering
+  drains. A priority_queue of such elements orders them by `<` alone: a comparison's name would take them by value
+  (`pq_owner_cmp.c`). An element that holds a pointer it does not own is refused as before, in new words, `a vector's
+  element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own`; a key
+  keeps the old words, `a set's element is a value with no pointer in it, and string holds one` (`set_of_strings.c`).
+  The program's own code is checked as before, and copying such an element by value out of its place is refused (the
+  safe part's rule of an owner copied out of a borrow). `test/ccllib/owners.c` and its twin over `std::`, the three runs
+  the same and clean under valgrind; `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
+- **THE REST OF THE CONTAINERS OF OWNERS** (1.6.142; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 2; the
+  rule above, over seven modules more): `list`, `forward_list`, `array`, `optional`, `pair`, `tuple` and `variant` take
+  an element, a value, a member or an alternative that owns, and mark the instance trusted. A LIST'S AND A FORWARD
+  LIST'S node holds it, an own pointer as a plain one (`ccllib_slot_type/2`); `__unlink` and `__unlink_after` take a
+  node out with its element, `erase` and `erase_after` drop the element first; `at` and `front` (and the list's `back`)
+  move it out, `pop` and `pop_front` take it with its node; `clear`, `remove`, `unique` and a `resize` that shrinks drop
+  what leaves; `insert` of n, a range and `clone` copy by the element's clone; `splice` and `merge` move the other
+  list's elements and forget its nodes (`__forget`); `remove_if`, `unique`'s, `sort`'s and `merge`'s forms with a
+  function would hand each element to it by value, `a list of elements that own takes no function that takes them by
+  value: remove_if` (`list_remove_if_owner.c`). AN ARRAY, AN OPTIONAL, A PAIR, A TUPLE AND A VARIANT whose part owns
+  HAVE A DROP, so they are the autodrop's -- born zero, moved whole, dropped where their scope ends -- where a plain one
+  stays a value with no drop: the array drops each element, the optional its value where it is there, the pair and the
+  tuple each member that owns (`ccllib_parts_drop/2`), the variant the alternative that it holds. `at`, `front`, `back`
+  and `value` move out, `value_or` moves out or gives the default and drops the one it does not give; `fill`, `reset`,
+  `emplace` and a variant's `emplace<I>` drop the old part first; `swap` is the plain one, `t = *a; *a = *b; *b = t`,
+  whose local the reader moves at its last use, so a swap by bytes was the same program (its broken copies were not
+  caught, and it is gone); `clone` copies each part by its type's clone and refuses an own pointer, `a part of type
+  ptr_own_char owns what it points to and has no copy` (`ccllib_part_clone/3`, `pair_clone_own_ptr.c`). An optional's
+  relation with a bare value would take the value: `an optional whose value owns compares with no bare value, which the
+  call would take` (`optional_eq_value_owner.c`); a visitor of an alternative that owns takes a pointer to it
+  (`visit_value_owner.c`). A LITERAL'S ELEMENTS ARE ITS OWN: `[a, b]` moves a and b into the compound literal that the
+  container's `from` takes, and nothing drops that literal, so each `from` of an owning element moves them in by its
+  push (`ccllib_from_moves/1`), and a map's drops the value of a key that it holds already -- `vector<string> v = [a,
+  b];` leaked a and b's copies at 1.6.141. `test/ccllib/owners2.c` and its twin over `std::`, the three runs the same
+  and clean under valgrind; `test/c/run/ownerholders.c`, holders of own pointers, a value that a call takes and keeps
+  nowhere, a literal's named own pointer and a key given twice, literals of the adaptors and of an unordered map and an
+  array moved whole, as C and as C++. `__take` clears a slot by clang's `__builtin_memset` over `void *`: a call whose
+  first argument is an instance's object is a call by name, and `__builtin_memset(e, ...)` was `basic_string_char has no
+  function __builtin_memset`. (1.6.142)
 - - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
   and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
   1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
@@ -13648,11 +13677,11 @@ in the first topic (The ccllib gate).
   read, as C++'s `get` is checked where it is written, where `a[i]` is checked when it runs: `get<3>(a)` of an
   `array<int, 3>` is `array_int_3 has no function get<3>` (0.305). (0.275, 0.304, 0.305)
 - WHAT DIFFERS FROM C++: `at(a, i)` and `a[i]` stop the program (`abort`) at an index past the end, and a literal of
-  more elements than N does, which C++ refuses where it is written; an element is a value with no pointer in it, as a
-  vector's is; N is one at least, `an array has one element at least`, since C has no array of none. `begin(a)`,
-  `end(a)`, `data(a)` and `&a[i]` are borrows tied to the array: one that leaves the function that holds the array is
-  refused, `a borrow leaves the function` (`test/ccllib/safe/array_leaves.c`, `array_of_pointers.c`,
-  `array_of_none.c`). (0.275)
+  more elements than N does, which C++ refuses where it is written; an element holds no pointer or owns what it points
+  to, as a vector's (1.6.142: an array of owning elements has a drop, the containers of owners above); N is one at
+  least, `an array has one element at least`, since C has no array of none. `begin(a)`, `end(a)`, `data(a)` and `&a[i]`
+  are borrows tied to the array: one that leaves the function that holds the array is refused, `a borrow leaves the
+  function` (`test/ccllib/safe/array_leaves.c`, `array_of_pointers.c`, `array_of_none.c`). (0.275)
 - `test/ccllib/array.c` over `int`, `double` and a plain struct, and its twin `array.cpp` over `std::array`. THE TWIN'S
   BUILD COSTS LESS HERE: `<array>` is a light header, and clang++ 22 builds the twin in 0.21 s and 106 MB where cicilang
   takes 0.39 s and 137 MB and cicilang++ 0.37 s and 129 MB, near the floor of a cicilang build (the first proof's 0.31
@@ -13713,7 +13742,8 @@ in the first topic (The ccllib gate).
   one by one, and the other's places end, where C++ moves the nodes and keeps the iterators; `merge(l, l)` does nothing,
   as in C++, and a `splice` of the whole list into itself stops the program -- the safe part takes a call that hands one
   list twice. `sort(l, lt)`, `unique(l, eq)`, `merge(l, m, lt)` and `remove_if(l, f)` take a function, where C++ takes
-  any callable. There is no `data` and no capacity (`list_no_data.c`); `clone(l)` gives new places. (0.277)
+  any callable. There is no `data` and no capacity (`list_no_data.c`); `clone(l)` gives new places. An element that owns
+  is taken since 1.6.142 (the containers of owners above). (0.277, 1.6.142)
 - `test/ccllib/list.c` over `int`, `double` and a plain struct, and its twin `list.cpp` over `std::list`; its count run
   ends with a walk of chance that keeps a place over inserts, erases, steps both ways, `sort`, `reverse`, `unique`,
   `remove`, `resize`, `splice` and `merge`. Over libc++ 22 the unit holds 89 functions in 41 KB where the twin's holds
@@ -14197,13 +14227,14 @@ in the first topic (The ccllib gate).
 ### optional.pl
 
 - **`optional<T>` IS THE VALUE AND A BYTE THAT SAYS THAT IT IS THERE** (0.300; `CCLLIB.md`'s phase 1b): the instance
-  `optional_int` of `<optional.pl>`, a struct of the value and `has`: no heap and NO DROP, so its object is a plain
-  value -- `q := o` and `f(o)` copy it, as `std::optional`'s do. `optional<int> o;` HAS NO VALUE: an instance's object
-  is born zero (0.285), and zero is no value. IT IS MADE OF A VALUE AND OF `nullopt` BY ITS `_of`: `optional<int> p =
-  5;` and `o = 7` are `optional_int_of(7)`, the plain `_of`, whose parameter is the value's type, so that C converts a
-  number as C++ does; `o = nullopt` is `optional_int_of_nullopt_t(nullopt)`, the function named with the word of
-  nullopt's type (the reader's topic of type macros). `optional.pl.h` declares nullopt, `typedef struct nullopt_t { char
-  none; } nullopt_t;` and `static const nullopt_t nullopt`, as C++'s `std::nullopt` is. (0.300)
+  `optional_int` of `<optional.pl>`, a struct of the value and `has`: no heap and NO DROP where the value owns nothing
+  (1.6.142: one that owns has a drop, the containers of owners above), so its object is a plain value -- `q := o` and
+  `f(o)` copy it, as `std::optional`'s do. `optional<int> o;` HAS NO VALUE: an instance's object is born zero (0.285),
+  and zero is no value. IT IS MADE OF A VALUE AND OF `nullopt` BY ITS `_of`: `optional<int> p = 5;` and `o = 7` are
+  `optional_int_of(7)`, the plain `_of`, whose parameter is the value's type, so that C converts a number as C++ does;
+  `o = nullopt` is `optional_int_of_nullopt_t(nullopt)`, the function named with the word of nullopt's type (the
+  reader's topic of type macros). `optional.pl.h` declares nullopt, `typedef struct nullopt_t { char none; } nullopt_t;`
+  and `static const nullopt_t nullopt`, as C++'s `std::nullopt` is. (0.300)
 - THE SURFACE OF `std::optional`, 22 functions: the two above, `has_value`, `value`, `value_or`, `emplace` (the value's
   place, tied to the optional, where `std::optional::emplace` gives a reference), `reset`, `swap`; `==`, `<`, `<=` and
   `>=` of two optionals (`_eq`, `_lt`, `_le`, `_ge`); a relation with a value of the optional's own type, by the
@@ -14225,9 +14256,9 @@ in the first topic (The ccllib gate).
   after `reset(o)` it holds the old value and is read with no fault, where C++'s value is destroyed -- a borrow of the
   object's storage, as `&a[i]` of an array is, which no call frees, and which does not leave the function that holds the
   optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else` are C++23's (phase 3), and `hash(o)`,
-  its value's, and `if (o)` came at 1.6.130. ITS VALUE IS A VALUE WITH NO POINTER IN IT (decision 2), NO ARRAY AND NO
-  `nullopt_t`, as C++ takes none of the last two: `an optional's value is a value with no pointer in it, and ptr_int
-  holds one`, `an optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301, 0.304)
+  its value's, and `if (o)` came at 1.6.130. ITS VALUE HOLDS NO POINTER OR OWNS WHAT IT POINTS TO (decision 2, 1.6.142),
+  AND IS NO ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an optional's value holds no pointer or owns
+  what it points to, and ptr_int holds a pointer that it does not own`, `an optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301, 0.304)
 - `test/ccllib/optional.c` calls each function over `int`, `double`, `char` and a plain struct, and each relation over
   the pairs of an optional with no value, one with a value, a value and nullopt, on either side; its twin `optional.cpp`
   over `std::optional` prints the same lines, and the count run fills, empties, reads and compares an array of 64
@@ -14261,8 +14292,9 @@ in the first topic (The ccllib gate).
   `&&` and `||` as branches, which LLVM kept at `-O2`, and over data of chance they mispredict: the count run took 0.62
   s as C and 0.72 s as C++ with them, against the twin's 0.31 s, and takes 0.21 s and 0.22 s with these. (0.301, 0.304,
   0.305)
-- WHAT DIFFERS FROM C++: each member is a value with no pointer in it (decision 2), and no array -- `a pair's member is
-  a value with no pointer in it, and ptr_int holds one`, `a pair's member is no array` --; a pair takes two types, `a
+- WHAT DIFFERS FROM C++: each member holds no pointer or owns what it points to (decision 2, 1.6.142: a pair whose
+  member owns has a drop, the containers of owners above), and no array -- `a pair's member holds no pointer or owns what
+  it points to, and ptr_int holds a pointer that it does not own`, `a pair's member is no array` --; a pair takes two types, `a
   pair takes two types, its members'`; a pair is made by braces or of a pair of its own type, so `pair<int, double> b =
   a;` over a `pair<int, int>` is `a pair_int_double is not made of a value of the type pair_int_int: its type macro
   defines no pair_int_double_of`, where C++ converts each member, and `a == b` of the two is `the operator == of
@@ -14303,8 +14335,8 @@ in the first topic (The ccllib gate).
   functions. A NAME THAT FITS NO ELEMENT MAKES NO FUNCTION, and fails with no error (`ccllib_tuple_get_index/3` over
   `ccllib.pl`'s `ccllib_index_word/2`, a number written as a number): a call by name asks `<name><count>` first --
   `get_11` for a plain `get_1(t)` -- and an error there would refuse a call that has its function. (0.305)
-- WHAT DIFFERS FROM C++: each element is a value with no pointer in it (decision 2), and no array -- `a tuple's element
-  is a value with no pointer in it, and ptr_int holds one`, `a tuple's element is no array` --; a tuple has one element
+- WHAT DIFFERS FROM C++: each element holds no pointer or owns what it points to (decision 2, 1.6.142), and no array --
+  `a tuple's element holds no pointer or owns what it points to, and ptr_int holds a pointer that it does not own`, `a tuple's element is no array` --; a tuple has one element
   at least, since C has no struct of none, `a tuple takes one type at least, its first element's`; a tuple is made by
   braces or of a tuple of its own type, `a tuple_int_double is not made of a value of the type tuple_int_int`, and
   compared with one of its own type; `get<I>` past the end, and `get<T>` of a type that the tuple holds twice or not at
@@ -14368,8 +14400,9 @@ in the first topic (The ccllib gate).
   of variant_int_double takes types, constants and the names of functions between its < and >`; two variants,
   `visit_show of variant_int_double takes 1 argument(s), and the call has 2`; a family that the program does not
   declare, `variant_int_double has no function visit<none>`. (0.308)
-- WHAT DIFFERS FROM C++: each alternative is a value with no pointer in it (decision 2), no array and no void -- `a
-  variant's alternative is a value with no pointer in it, and ptr_char holds one`, `a variant's alternative is no
+- WHAT DIFFERS FROM C++: each alternative holds no pointer or owns what it points to (decision 2, 1.6.142), no array and
+  no void -- `a variant's alternative holds no pointer or owns what it points to, and ptr_char holds a pointer that it
+  does not own`, `a variant's alternative is no
   array`, `a variant's alternative is no void` --; a variant has one alternative at least, as in C++, `a variant takes
   one type at least, its first alternative's`, and 255 at most, since its index is a byte, `a variant holds 255
   alternatives at most`; it is made of a value whose type is exactly one alternative's -- a `long` for a variant of
@@ -15940,6 +15973,19 @@ in the first topic (The ccllib gate).
   *a)` -- the last three were holes before 1.6.141 too. A pointer's value read out so is a borrow, as before. The
   program takes such an element out by `at`, `pop` or `move` of a name. `test/c/safe/owner_copy_ptr.c`,
   `owner_copy_arg.c`, `owner_copy_param.c`; `test/ccllib/safe/owner_copied.c`, `owner_copied_arg.c`. (1.6.141)
+- **A LITERAL'S ELEMENT, AND A MEMBER WHOSE TYPE HAS A DROP, TAKE A VALUE WHOLE; A TYPE WITH A DROP OWNS ITS VALUE**
+  (1.6.142; the containers of owners of the ccllib topic): a literal over an instance whose elements own is a call of
+  its `_from` over a compound literal, and the check hands each element to that call as `push(v, x)` hands x
+  (`ck_lit_from/1`, `ck_lit_args/4`, `ck_handed_whole/5`): a new value taken, an object of the program moved, its own
+  fields gone, an own pointer consumed, and a value that owns read out of a place that a borrow reaches refused, `'an
+  element of the literal'` (`literal_borrowed.c`) -- the compound literal's slot was a plain one, which refused `[row(1,
+  2)]` as `no owner behind`. A MEMBER WHOSE TYPE HAS A DROP is its object's, whose drop drops it: braces give it a value
+  whole (`ck_init_slot/7`), `pair<vector<int>, int> p = {v, 1};`, which was `no owner behind: 'p.first'`, and one read
+  out of a borrowed place is refused (`pair_member_borrowed.c`). A TYPE WITH A DROP OWNS A NEW VALUE and moves whole
+  where no own field of the check names what it holds -- `array<string, 3> b = clone(a);` was `no owner behind: 'b'`,
+  and `d = a` a `move of a non-owner` (`ck_no_owner_behind/4`, `ck_moves_library/1`): the reader's walk of the moves
+  follows such an object, and the lowering leaves it zero behind a move in C and in C++ (`ir_inst_drop/1`, the
+  lowering's topic), where the desugaring keeps its `move` (`cpp_holds_owners/1`). (1.6.142)
 
 ### Objects that have a drop (autodrop)
 
@@ -17629,8 +17675,10 @@ in the first topic (The ccllib gate).
 - `move(E)` is E, with two exceptions. An own array's element is loaded and its slot nulled. A struct lvalue with own
   fields has them nulled behind it, nested structs too (`ir_null_own_fields/2`, `ir_has_own_fields/1`), so its
   destructor frees nothing; in C an object of a type that has a drop is zeroed whole, `store <T> zeroinitializer`
-  (`ir_moved_behind/3`, 0.262): the empty object that its declaration with no initializer makes, its plain fields
-  saying it is empty (a moved vector's length is 0, as a moved std::vector's size is). (M3, 0.40, 0.262)
+  (`ir_moved_behind/3`, 0.262): the empty object that its declaration with no initializer makes, its plain fields saying
+  it is empty (a moved vector's length is 0, as a moved std::vector's size is). An instance's object whose owners stand
+  deeper than its fields -- `array<string, 3>`, its strings in an array member -- is zeroed whole in C and in C++
+  (`ir_inst_drop/1`, 1.6.142). (M3, 0.40, 0.262, 1.6.142)
 - AN ASSIGNMENT OVER AN OBJECT THAT ITS SCOPE DROPS, NAMED BY ITS NAME, CALLS THE OBJECT'S DROP BETWEEN THE RIGHT SIDE'S
   VALUE AND THE STORE (0.287; a clause of `ir_expr_/4` before the plain assignment's, `ir_autodropped/2` over the defers
   marked `'$autodrop'(V)`): the rule and its reasons are in the safe part's topic of autodrop. (0.287)
@@ -21758,8 +21806,8 @@ ccllib's C keeps the short names alone, `push`, `pop` and `len` (the ccllib topi
 owner's declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own
 forms); 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe
 part's topic of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and
-methods (the topic of free functions as overload sets), and 1.6.141 a part of another, the containers of owners (the
-ccllib topic), and the two items below keep what they left.
+methods (the topic of free functions as overload sets), and 1.6.141 and 1.6.142 parts of another, the containers of
+owners (the ccllib topic), and the two items below keep what they left.
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 LEFT (the topic of free functions as
   overload sets): a constructor (`C1`, and `C2` for a base's subobject), a destructor (`D1`, `D2`, and `D0` in a table),
@@ -21767,12 +21815,13 @@ ccllib topic), and the two items below keep what they left.
   call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
   constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
   namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140.
-- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.141 LEFT (`CCLLIB.md`'s decision 2): `list`,
-  `forward_list`, `array`, `span`, `optional`, `pair`, `tuple`, `variant`, `unique_ptr`, `shared_ptr`, `weak_ptr` and
-  `any` refuse an element that owns, as before (`a list's element is a value with no pointer in it, and string holds
-  one`), and so do the keys of the ordered and unordered containers, `set<string>` and `map<string, int>`: a key is
-  taken by value by `find`, `count` and the rest, each call a move. 1.6.141 took the vector, the deque, the three
-  adaptors and the values of the four maps.
+- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.142 LEFT (`CCLLIB.md`'s decision 2): `unique_ptr`,
+  `shared_ptr`, `weak_ptr` and `any` refuse an object that owns, as before (`a unique_ptr's object is a value with no
+  pointer in it, and ptr_char holds one`), and so do a `span`, a view whose element a read moves out of no owner, and
+  the keys of the ordered and unordered containers, `set<string>` and `map<string, int>`: a key is taken by value by
+  `find`, `count` and the rest, each call a move. 1.6.141 took the vector, the deque, the three adaptors and the values
+  of the four maps, and 1.6.142 the list, the forward list, the array, the optional, the pair, the tuple, the variant
+  and the literals.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
