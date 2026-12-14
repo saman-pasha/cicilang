@@ -13,6 +13,10 @@
 %% class-typed parameter (this compiler's class names are its own mangling, not C++'s), a type no code
 %% below encodes, and ANY signature whose substitutable components repeat -- Itanium writes the second
 %% occurrence of a component as S_, S0_ ... and a straight re-encoding would be a different symbol.
+%% THE PROGRAM'S OWN FUNCTION'S ITANIUM NAME (1.6.140, cpp_note_itas/2): at file scope `_Z' and the unscoped name, in a
+%% namespace `_ZN', the path, the name and `E'; then the parameters, as the library's names are spelled
+cpp_program_ita([], F, Ps, V, Name) :- !, cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], PText, _), atomic_list_concat(['_Z', MText, PText], Name).
+cpp_program_ita(Path, F, Ps, V, Name) :- Path \= [std|_], cpp_ita_function(Path, [], F, [], Ps, V, Name).
 cpp_mangled_name(F, Ps, Name) :-
     atom(F), \+ cpp_c_name(F), \+ cpp_header_c_name(F), '$cpp_fn'(F, _, Ps, no, decl(_, V)),   % ... NOR A NAME THE C LIBRARY DECLARES (0.117): the index lists a name's paths in the order the headers were read, `remove' as `[std, __1]' (the algorithm's template) before `c' (stdio.h's) when <fstream> comes before <cstdio>, and the plain declaration -- stdio's -- was called as `std::remove(const char *)', a symbol no library has
     cpp_hdr_ns(F, Path), Path = [_|_],

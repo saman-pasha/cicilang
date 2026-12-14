@@ -636,11 +636,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang++, `memptr_main.cpp` by cicilang++); and (0.207) a by-value parameter of a class with a destructor crosses such
   a call both ways and is destroyed once, by the caller, at the end of its full-expression -- a prvalue and a copy
   handed to clang++'s callee, a prvalue and a copy handed by clang++'s caller (`byval_helper.cpp` by clang++,
-  `byval_main.cpp` by cicilang++, over `byval.h`; clang++ 18 and 21 and g++ print the same line). On a Mac the reference
+  `byval_main.cpp` by cicilang++, over `byval.h`; clang++ 18 and 21 and g++ print the same line); and (1.6.140) the
+  program's own functions cross such a link both ways by their Itanium names, with no `extern "C"` -- overloads, of
+  other results too, a nested namespace's functions, a class's methods, plain, const and static (`names_helper.cpp` by
+  clang++, `names_main.cpp` by cicilang++, over `names.h`). On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
-  `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259)
+  `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -9986,6 +9989,23 @@ is in `test/cpp/run/`.
   registered at the first call of `std::swap`, and the program's `void swap(Box &, Box &)` was emitted as `swap` before
   its body made that call, while `main`'s call named `swap.Box_r.Box_r`, declared nowhere (`noexceptlib.cpp`,
   `nslibglobal.cpp` and `stdnames.cpp` over 22). (0.56, 0.61, 0.181, 0.227)
+- **THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES** (1.6.140; the owner's decision of 2026-12-14;
+  [basic.link]/9; `cpp_note_itas/2`, `cpp_program_ita/5`, `cpp_member_itas/0`, `cpp_ita_syms/0`, `ir_gname/3`,
+  `ir_fn_sym/2`): a free function of external linkage that the unit defines or declares -- at file scope, in a named
+  namespace at any depth, in the program's own header -- and a method of a class of the program, plain, const or static,
+  is emitted and called by the symbol that clang++ gives it: `_Z5twicei`, `_ZN3geo2in5depthEv`, `_ZNK3Acc3getEv`,
+  `_ZN3Acc4madeEii`. The desugaring keeps its own names, `twice.int` and the method's; a table maps each to its symbol
+  (`'$cpp_ita_sym'`), and the lowering asks it at a definition, at a call, at a static member's call through its ABI, at
+  an alias's target and at a member pointer's constant. A function that the unit declares and another unit defines is
+  named by its symbol (`cpp_fn_name/4`), each overload with its own declaration and its own type: `S &pick(int); T
+  pick(double);` and `T t = pick(1.5);` call `_Z4pickd`, where until 1.6.139 both were `pick` with the first one's type
+  and the call was refused `no viable conversion from 'S' to 'T'`. `main`, an `extern "C"` function, a name that a C
+  header declares, a name that starts with `__`, a static function (clang++'s `_ZL2sqi`), an anonymous namespace's and a
+  parameter list that the mangler cannot spell keep the names they had; so do a constructor, a destructor, an operator,
+  a conversion function, a template's instance, a lambda's and a local class's members (Not done). The C++ gate links
+  `test/cpp/link/names_main.cpp`, built by cicilang++, with `names_helper.cpp`, built by clang++, each calling the
+  other's; `test/cpp/run/itanames.cpp` calls the symbols through asm labels, and a static function's name beside a label
+  of `_Z2sqi`. (1.6.140)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -21683,12 +21703,15 @@ an assignment through a pointer, a member or an element, and a global's drop aft
 ccllib's C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an
 owner's declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own
 forms); 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe
-part's topic of loose pointers).
+part's topic of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and
+methods (the topic of free functions as overload sets), and the first item below keeps what it left.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (the overloads' topic; the record of the overloads that a
-  unit declares and does not define): `main` and an `extern "C"` function keep their own names; every other function of
-  the program is emitted and called by its Itanium name, so a call of an overload that the unit declares alone names it
-  as clang++ does, and the program's units link with clang++'s objects.
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 LEFT (the topic of free functions as
+  overload sets): a constructor (`C1`, and `C2` for a base's subobject), a destructor (`D1`, `D2`, and `D0` in a table),
+  a free and a member operator, a conversion function, a function template's and a class template's instance, a lambda's
+  call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
+  constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
+  namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140.
 - A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS (`CCLLIB.md`'s decision 2; the record of ccllib's containers of
   owners): in the C text of an instance, a store of an element into the instance's own buffer is a move of it, a read of
   one by value a move out, and the type's drop drops each element that the buffer holds; the program's own code is
@@ -22071,14 +22094,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   union's bit-field is found by its bare name in every scope of the unit that no local of the name hides. A range-for
   over an array that a member or a call gives by reference is the check's `not_checked 'range_for'` still; a name's is
   taken (1.6.133).
-- C++: OVERLOADS THAT A UNIT DECLARES AND DOES NOT DEFINE (the overloads' topic; [over.match], [basic.link]/9; found at
-  1.6.134): the program's functions are emitted under their own names, and a name with two definitions in the unit under
-  its parameters' keys (`cpp_fn_name/4`); a name whose overloads the unit declares alone keeps its own name for each,
-  and the symbol table holds its first declaration, so `int pick(int); double pick(double);` and `pick(1.5)` call `pick`
-  with `int pick(int)`'s type -- clang++ calls `_Z4pickd` -- and `T t = pick(1.5);` over `S &pick(int)` and `T
-  pick(double)` is refused `no viable conversion from 'S' to 'T'`. A unit that defines the overloads later is right. The
-  mend needs a function's name by its parameters wherever another unit may define it, as clang++'s Itanium name is: an
-  owner's decision about the names of the program's own functions.
 - C++: AN RVALUE REFERENCE BOUND TO A MEMBER OF AN XVALUE IN A FUNCTION'S BODY (the safe part's topic; found at
   1.6.135): `double &&z = std::move(a).val;` is the safe part's `plain pointer not consumed: 'z'`, the reference's
   pointer taken for a pointer that the function must consume; clang++ builds it, and a return of the same value builds

@@ -456,6 +456,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.137 | the decided steps' autodrop group: a struct's drop of its members, a block's array's, the old value at an assignment through a pointer, a member, an element or a global, the globals after main, a C++ class's members, a hand drop of a part refused | flow GREEN 0 findings, compile GREEN 693; 34 broken copies caught; the chain over snap.137 owed |
 | 1.6.138 | the decided steps: ccllib's short names push, pop and len; `own(fn)` names an owner's release; a macro's C text marks `read_first` | flow GREEN 0 findings, compile GREEN 698, ccllib GREEN (39, 196 refused, 21 alone); 33 broken copies caught; the chain over 1.6.137 GREEN to the library read, its C++ and ccllib lines owed |
 | 1.6.139 | the decided steps: a pointer whose roads hold new memory and a borrow has a state of its own, refused at a free and at its end | flow GREEN 0 findings, compile GREEN 719; 20 broken copies caught; the chain over 1.6.137 GREEN, every gate (C++ 2312, ccllib 38/198/21) |
+| 1.6.140 | the decided steps: the program's own C++ functions and methods take clang++'s Itanium names, and link both ways with clang++'s objects | flow GREEN 0 findings, compile GREEN 719; 13 broken copies caught; the ccllib programs as C++ by hand, 39 the same; the chain over 1.6.139: toolchain, flow, reader, compile GREEN |
 
 ## M5 — the C++ mode
 
@@ -35228,3 +35229,55 @@ the chain over 1.6.137 is GREEN.
 THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (600 s); the compile
 gate GREEN, 719 ok and 0 failed (60 s). The C++ gate and the ccllib gate did not run over
 this tree; `mixedkept.c` builds and runs clean as C++ under valgrind, and nothing else is claimed GREEN.
+
+## 1.6.140 — the decided steps: the program's own C++ functions take clang++'s Itanium names
+
+**1.6.140: a part of one more of the owner's decisions of 2026-12-14 is done -- the program's free functions, a
+namespace's functions and the methods of its classes are emitted and called by the symbols that clang++ gives them, so
+a unit that clang++ built calls them, and they call it, with no `extern "C"`.**
+
+1. THE TABLE (`cpp_note_itas/2`, `cpp_program_ita/5`, `cpp_ita_syms/0`): before anything registers, a walk of the units
+   notes each function of external linkage that the program defines or declares -- at file scope, in a named namespace
+   at any depth, in the program's own header read whole -- and its Itanium symbol, `_Z5twicei`, `_ZN3geo2in5depthEv`.
+   `main`, an `extern "C"` function, a name that a C header declares, a name that starts with `__`, a static function,
+   an anonymous namespace's and a parameter list that the mangler cannot spell are not noted. The desugaring keeps its
+   own names (`twice.int` where the name is overloaded, `twice` where it is not); the table maps each name to its
+   symbol, `'$cpp_ita_sym'`.
+2. THE METHODS (`cpp_member_itas/0`): after the desugaring, each method of a class of the program -- plain, const and
+   static -- maps the desugaring's name to the symbol that the alias's road of 1.6.131 spells (`cpp_ita_function/7`),
+   `_ZNK3Acc3getEv`, `_ZN3Acc4madeEii`. A constructor, a destructor, an operator, a conversion function, a template's
+   instance, a lambda's and a local class's members keep the desugaring's names (Not done).
+3. THE LOWERING (`ir_gname/3`, `ir_fn_sym/2`): a definition, a call, a static member's call through its ABI, an alias's
+   target and a member pointer's constant ask the table in C++. An alias's target is recorded by its symbol, so the
+   check at the unit's end finds the target that the unit defines (`aliasmangled.cpp` met it first).
+4. A FUNCTION THAT THE UNIT DECLARES AND ANOTHER UNIT DEFINES (`cpp_fn_name/4`): it is named by its symbol, each overload
+   with its own declaration and its own type. This closes the record of 1.6.134: `S &pick(int); T pick(double);` and
+   `T t = pick(1.5);` were both `pick` with the first one's type, and the call was refused `no viable conversion from
+   'S' to 'T'`; the call is `_Z4pickd` now, and the program links with clang++'s definitions.
+
+THE FIXTURES. `test/cpp/link/names_main.cpp`, built by cicilang++, and `names_helper.cpp`, built by clang++, over
+`names.h`: overloads, of other results too, a nested namespace's functions, a class's methods, each unit calling the
+other's; the C++ gate links them and both print `8 3 15 7 6 60 48 3 30`. `test/cpp/run/itanames.cpp` calls the
+program's functions through asm labels of clang++'s symbols, a member pointer's table among them, and a static
+function's name beside a label of `_Z2sqi`, which clang++ names `_ZL2sqi`; clang++ and cicilang++ print the same lines.
+
+THE NETS (claim nothing): 48 C++ fixtures of the overloads, the aliases and the members, then 110 C++ fixtures of
+`test/cpp/run/` by chance, each built by the tree and compared with its `.expect`: all the same, after the alias's
+target was mended. Then each of the 39 programs of `test/ccllib/`
+built as C++ by the tree and run: each prints its `.expect`, its exit line with it.
+
+THE BROKEN COPIES: thirteen texts, each breaking one rule of the step -- the namespace's path, the note, the plain
+name's and the keyed name's map, the file scope's symbol, the lowering's two lookups, a static member's call, an
+alias's target, a member pointer's constant, the methods' map and their chain, and the static function's exclusion --;
+the first run left the last one uncaught, and `itanames.cpp` took the static function beside a label of its name. Over
+the tree of the commit, thirteen caught.
+
+THE VERSIONS. The module 1.6.140. The reader 276. The lowering 301. cocolog 3.82.1 (b323c42).
+
+THE CHAIN OVER 1.6.139 (`snap.139`), its first gates: the toolchain GREEN, 17 ok; the flow gate GREEN, 0 findings
+(755 s); the reader gate GREEN, 180 ok; the compile gate GREEN, 719 ok and 0 failed. The driver gate and the gates
+after it run; their lines are owed to the next commit.
+
+THE GATES OF THIS STEP, over the tree before its commit: the flow gate GREEN, 0 findings (845 s); the compile
+gate GREEN, 719 ok and 0 failed (64 s). The C++ gate did not run over this tree -- its link check and `itanames.cpp`
+were run by hand, and nothing else is claimed GREEN.

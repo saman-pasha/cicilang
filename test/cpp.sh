@@ -97,6 +97,12 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   ccl_ref_cxx byval_helper
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/byval_main.cpp" byval_helper.o -o byval 2>&1 && ./byval)
   if [ "$got" = "[1] ~T(1) [102] ~T(102) ~T(2) ~T(103) ~T(3) ~T(3) [212] live 0" ]; then echo "ok   a by-value parameter of a class with a destructor crosses a call to clang++'s code both ways, destroyed once by the caller after its full-expression (the Itanium ABI)"; else echo "FAIL a by-value parameter against clang++'s code (test/cpp/link/byval_*.cpp)"; echo "     got  $got"; ccl_ref_said byval_helper; failures=$((failures + 1)); fi
+  # ... AND THE PROGRAM'S OWN FUNCTIONS BY CLANG++'S ITANIUM NAMES BOTH WAYS (1.6.140): names_helper.cpp by clang++, names_main.cpp
+  # by cicilang++ -- overloads, a nested namespace's functions, a class's methods, plain, const and static, each unit calling the
+  # other's, with no extern "C"
+  ccl_ref_cxx names_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/names_main.cpp" names_helper.o -o names 2>&1 && ./names)
+  if [ "$got" = "8 3 15 7 6 60 48 3 30" ]; then echo "ok   the program's own functions cross a link with clang++'s code both ways by their Itanium names (overloads, of other results too, namespaces, methods)"; else echo "FAIL the program's own functions by their Itanium names (test/cpp/link/names_*.cpp)"; echo "     got  $got"; ccl_ref_said names_helper; failures=$((failures + 1)); fi
 else echo "SKIP the class layout, the member pointers and the by-value parameters against clang++'s: no clang++"; fi
 echo "-- M6, in steps: C++ that is C with names, classes, virtual, templates, lambdas, the B-tree the C++ way, a bag of names, members of class type, C++20, C++23, template template parameters, overloads as C++ chooses, libc++'s std::swap -- built and run (test/cpp/run/NAME.cpp against NAME.expect), in parallel over the pool"
 # A FIXTURE'S BUILD HAS A TIME CAP (0.93): on libc++ 18 two <algorithm> fixtures ran past thirty minutes, and a gate with no

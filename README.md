@@ -934,7 +934,12 @@ locals. A member a library header declares and the shipped library
 defines is called by its Itanium symbol, and a class that is not
 trivially copyable crosses a call as the ABI has it, the caller
 destroying it at the end of its full-expression, so cicilang's code
-calls libc++'s and clang's, and theirs call cicilang's.
+calls libc++'s and clang's, and theirs call cicilang's. The program's own
+free functions, its namespaces' functions and its classes' methods take
+clang++'s Itanium names too (1.6.140), so a unit that clang++ built calls
+them with no `extern "C"`; `main` and an `extern "C"` function keep their
+own. Constructors, destructors, operators, templates' instances and
+lambdas keep the desugaring's names still.
 
 What runs, each fixture matching clang++ line for line (`test/cpp/run/*.cpp`):
 the standard streams (`cout`, `cin`, `getline`, the extractors and inserters

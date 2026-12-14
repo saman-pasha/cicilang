@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.139 the versions are: the module 1.6.139 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 300 (`ccl_lowering_version/1`,
+At 1.6.140 the versions are: the module 1.6.140 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 301 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -139,7 +139,9 @@ In `RULES.md`:
   program's code over an instance through a pointer, a member or an element drops the old value first; a global of an
   instance type is made before `main` and dropped after it. DONE IN 1.6.138: ccllib's C keeps `push`, `pop` and `len`
   alone; `own(fn)` names an owner's release; a macro file's C text marks a parameter `read_first`. DONE IN 1.6.139: a
-  pointer whose roads hold new memory and a borrow or static storage has a state of its own.
+  pointer whose roads hold new memory and a borrow or static storage has a state of its own. DONE IN 1.6.140, IN PART:
+  the program's free functions, a namespace's functions and a class's methods take clang++'s Itanium names; constructors,
+  destructors, operators, conversion functions, templates' instances, lambdas and local classes are still to come.
 
 ### How the code is written
 
@@ -1107,7 +1109,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
-                            over units.h, both by cicilang++, units.expect
+                            over units.h, both by cicilang++, units.expect; names_helper.cpp by clang++ and
+                            names_main.cpp by cicilang++ over names.h, the program's own functions by their Itanium names
+                            both ways (1.6.140)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1326,7 +1330,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             (1.6.135);
                             classdrops.cpp over ../../c/run/autodrop.pl, a class's members that hold an instance's
                             object destroyed by its destructor, a constructor's initializer, the old value at a member's
-                            assignment, and the globals after main (1.6.137)
+                            assignment, and the globals after main (1.6.137); itanames.cpp, the program's functions
+                            called by clang++'s symbols through asm labels, a static function's name beside them
+                            (1.6.140)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
