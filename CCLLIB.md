@@ -52,6 +52,12 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
   1.6.143 for unique_ptr, shared_ptr, weak_ptr, any and span, and in 1.6.144 for the keys of the ordered and unordered
   containers, and in 1.6.145 for a struct of the program that holds instances, which has no copy, and for the
   algorithms, which read such elements in place; the decision is done.
+- Containers of borrows (open decision 2, its last part; the owner's decision of 2026-12-15): a container of borrowed
+  pointers -- `vector<const char *> v; push(v, name);` -- is a borrow of each source that it is given, as a local record
+  has been since 1.6.127, and is refused where a source ends, is freed or is moved before the container's last use; a
+  string literal and a global always fit. Done in 1.6.153 for every module that takes an element that owns
+  (`RULES.md`, the ccllib topic's container of borrows); an unordered set or map of pointers names its hash and its
+  equality.
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.
@@ -897,7 +903,8 @@ file takes 0.57 s and 387 MB, cicilang++'s 0.48 s and 149 MB, against clang++'s 
 `shared_ptr<T>` is `std::shared_ptr`: `shared_ptr<point> p = make_shared<point>(pt);`, `shared_ptr<point> q = clone(p);`
 is a second owner, `use_count(p)` says how many, `unique(p)` says it is one, `get(p)`, `*p`, `p->m`, `reset(p)`,
 `reset(p, x)`, `swap(p, q)` and the relations of the objects' addresses, as C++'s compare them. The object is a value
-with no pointer in it, as a `unique_ptr`'s (decision 2); `make_shared<T>(x)` takes a value of T, `make_shared<T>()`
+with no pointer in it, as a `unique_ptr`'s (decision 2; an object that owns since 1.6.143, and a borrow since 1.6.153,
+as each container's element); `make_shared<T>(x)` takes a value of T, `make_shared<T>()`
 gives T's zero, and `make_shared_for_overwrite<T>()` a block whose bytes are not set. A `shared_ptr` is not an owner in
 the safe part's sense -- its block is shared -- so the module gives it a fixed pool of 4096 blocks to each element type
 (an own array of the instance), and a handle owns only the number of its slot: a move empties the handle as every own

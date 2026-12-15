@@ -469,6 +469,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.150 | a class's secondary and virtual bases' tables one group, _ZTV, in the sub-objects' order; a static member function's address its symbol; a functional cast's member bound to a reference kept; a free prototype's method qualifiers refused; stale Not done records gone | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 378, libcxx 24, cpp 2344, ccllib 46/245/21; 15 broken copies caught |
 | 1.6.151 | the VTT by the Itanium ABI, `_ZTT`, each compiler's base variants reading the other's; an override's Itanium thunks, `_ZThn` and `_ZTv`; a held virtual base's own second base the holder's; base variants declared only | the chain IN PART: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, libcxx 24 GREEN; cpp, cross and ccllib owed to the next chain; net 112/112; 26 broken copies caught |
 | 1.6.152 | covariant thunks, `_ZTc`; volatile overloads; a conditional's member; an xvalue's member; members by a typedef of a function type; a friend found through an argument's class; a reference to another record; a converting constructor's temporary; an anonymous union's line | the chain owed to the chain over 1.6.153; flow 0 findings GREEN; net 93/93; 31 of 31 broken copies caught |
+| 1.6.153 | containers of borrows, each a borrow of its sources (the owner's decision of 2026-12-15): every module's element, key, value, member, alternative and object that holds a pointer it does not own; what a holder holds goes with its value; a parameter's borrow leaves only within the result's tie; of two borrows that dangle alike, the one outside the tie; a conditional's two arms | committed before its chain finished: toolchain 17, flow 0 findings, reader 180, compile 729 GREEN; driver, objects, proof, cross, libcxx, cpp and ccllib owed to the next commit, with 1.6.152's chain and 1.6.151's C++, cross and ccllib gates; net 50/50; 14 of 14 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36126,3 +36127,76 @@ THE VERSIONS. The module 1.6.152. The reader 284. The lowering 313. cocolog 3.82
 
 THE CHAIN DID NOT RUN OVER THIS STEP: it is owed to the chain over 1.6.153, which claims it, with the C++, cross and ccllib
 gates that 1.6.151 owes. This commit claims GREEN only the flow gate over its tree, 0 findings (611 s).
+
+## 1.6.153 — containers of borrows, each a borrow of its sources
+
+**1.6.153: THE OWNER'S DECISION OF 2026-12-15 (`CCLLIB.md`'s open decision 2, its last part, asked in this step and
+answered "Tie to sources"): a container of borrowed pointers -- `vector<const char *> v; push(v, name);` -- is a borrow
+of each source that it is given, as a local record has been since 1.6.127, and is refused where a source ends, is freed
+or is moved before the container's last use. Every module that takes an element that owns takes one that borrows now.
+Probing the forms beside the rule found two faults of the safe part that the committed compiler builds: a conditional
+of two borrows took its first arm alone, and a record moved whole lost what a function had stored into it.**
+
+1. AN ELEMENT THAT BORROWS (`ccllib_borrows/1` in `ccllib_element/3`, and in `ccllib_table_opts/6` for a key): the
+   instance is `trusted(N)`, as one of owners, and `borrows(N)`. Until 1.6.153 the type was refused where it was
+   written, `a vector's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it
+   does not own`; eighteen refusals of that form in `test/ccllib/safe/` build now and are gone, and
+   `unordered_set_of_pointers.c` is refused in the words of a key with no hash: an unordered set or map of pointers
+   names its hash and its equality, since C has no hash of a pointer.
+2. WHAT IT IS HANDED IT HOLDS, AND EACH USE READS WHAT IT HOLDS: the flows of the instance's C text (`ck_flow_store/4`,
+   1.6.127) hold what a push hands it under the object's `$held`, and the object handed to any call reads what it
+   holds, so a push, `len`, an index or a front after a source's free is `use of a borrow after its owner was consumed`.
+   `clear` lets go of what it held (`ck_ccl_clear/4`, by `ck_ccl_borrowing_fn/2`); an element read out of it borrows
+   what it holds (a clause of `ck_borrows_from/3`). The step first wrote a store of its own, `ck_lib_store/4`'s clause,
+   and a read at each call, `ck_ccl_read/3`; their broken copies changed nothing that twenty-one checks see, so each was
+   the flows' rule written twice, and both are gone, with a branch that tied a call's result to its argument, which
+   the rule of a borrowing type does.
+3. WHAT A HOLDER HOLDS GOES WITH ITS VALUE (`ck_held_carried/5` in `ck_move_fields/6`; `ck_value_held/5` in the
+   declaration's and the assignment's walk and in `ck_fill/7`): `vector<const char *> w = v;` and `w = v;` -- a move to
+   the walk, which no rule of a record's fields met, since an instance's buffer is no own field -- gave w nothing, and
+   `free(s); puts(w[0]);` read freed memory. THE SAME FAULT IN A RECORD: `struct rec { own char *buf; const char *name;
+   }` moved whole after `name_it(&r, s)` stored s into it held nothing, and the committed compiler built
+   `test/c/safe/record_moved_held.c`, whose run read freed memory.
+4. A PARAMETER'S BORROW LEAVES ONLY WITHIN THE RESULT'S TIE (`ck_held_borrows/3`, `ck_ret_held/4`, the return's clause
+   before an owner's): a container returned with a parameter's borrow and no `tie` gave its caller a value that no rule
+   followed, `w = one(s); free(s); puts(w[0]);`; it is `a borrow leaves the function` now, and with `tie a` the caller's
+   object holds the argument (`ck_value_held/5` over `ck_call_tie/3`).
+5. OF TWO BORROWS THAT DANGLE ALIKE, THE ONE OUTSIDE THE RESULT'S TIE (`ck_outside_tie/3` in `ck_merge_state/3`): two
+   parameters dangle alike, and the merge kept the first, so `push(v, a); push(v, b); return v;` under `tie a` and,
+   for a pointer, `p = c ? a : b; return p;` under `tie a` gave b back unseen; each is `value not within its tie` now.
+6. A CONDITIONAL OF TWO ARMS THAT BORROW BORROWS THE ONE THAT DANGLES FIRST (`ck_borrows_from/3`): it took its first arm
+   alone, so `p = argc > 5 ? y : x;` in a block over an inner x, read after the block, was built by the committed
+   compiler and read a dead local (`test/c/safe/cond_inner_arm.c`).
+7. A VISITOR OF A POINTER ALTERNATIVE (`ccllib_variant_unqual/2`): `void tell_ptr_const_char(const char *const *s)`
+   took the alternative `const char *` by a pointer, and the pointer's own `const` made it no visitor.
+
+THE BROKEN COPIES FOUND THREE CHECKS MISSING: a return over a dead source (`borrows_return_dead.c`), an unordered set
+returned with no tie (`borrows_uset_untied.c`), and the mark's own reads (`borrows_read_out.c`, `borrows_untied.c` and
+`borrows_moved.c` for the mark that `borrows_freed.c` alone had checked).
+
+THE PROOF. `test/ccllib/borrows.c` (vector, deque, stack, queue, map, unordered_map, optional, pair), `borrows2.c` (list,
+forward_list, array, set, tuple, variant with its visit, unique_ptr, shared_ptr and weak_ptr, span) and `borrows3.c`
+(what the rules keep: a free after the last use and after `clear`, parameters pushed into a local vector and a vector
+filled through its address, a move whole, a tied result made and assigned, a conditional of a literal and a local, an
+unordered set of borrows with its hash and equality), each with its twin over `std::`, the three runs the same. Twenty
+refusals of `test/ccllib/safe/`, `borrows_*.c`, as C and as C++, each seen refused in its words: a source freed, a
+block's local, an owner moved into a callee, a return with no tie, out of its tie and over a dead source, a global, new
+memory, an element read out, a clone, a move whole, an assignment whole, a handing, a loop's next push, `len`, a fill
+through the address, a tied result's argument freed, an unordered set used and one returned with no tie. Three refusals of `test/c/safe/`. The lowering 314; the reader 284.
+Not done: a result tie names one parameter, so a container of two parameters' borrows cannot be returned.
+
+THE NET: 25 ccllib programs -- the three of this step, every program of owners and holders, and the modules that take an element that borrows --, each built as C and as C++ over this tree and compared with its expected output, all 50 builds the same.
+
+THE BROKEN COPIES: 17 copies of the rules broken on purpose, each run through the checks that should catch it. The first run caught 11:
+three copies changed nothing that twenty-one checks see -- the store clause, the read at each call and the tied call's
+branch, each the rule of the flows or of a borrowing type written twice, and gone (item 2) --, and three wanted checks
+of their own (a return over a dead source, an unordered set returned with no tie, the mark's own reads). With them, 14
+of 14 caught.
+
+THE VERSIONS. The module 1.6.153. The reader 284. The lowering 314. cocolog 3.82.1 (b323c42), its master unmoved.
+
+COMMITTED BEFORE ITS CHAIN FINISHED (the stop hook's word: commit and push what the tree holds), so this commit claims
+GREEN only what had finished over its tree, each gate in a fresh home: the toolchain, 17 ok (3 s); the reader, 180 ok (5
+s); the flow gate, 0 findings (611 s); the compile gate, 729 ok and 0 failed (62 s). The chain over this tree runs: its
+driver, objects, proof, cross, library-read, C++ and ccllib gates are owed to the next commit, which claims them, and
+with them 1.6.152's chain and the C++, cross and ccllib gates that 1.6.151 owes.

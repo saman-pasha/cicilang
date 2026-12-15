@@ -1,1 +1,0 @@
-an unordered_map's value holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own

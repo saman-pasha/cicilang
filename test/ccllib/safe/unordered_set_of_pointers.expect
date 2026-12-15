@@ -1,1 +1,1 @@
-an unordered_set's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own
+an unordered_set of ptr_const_char takes the names of two functions after its types: one that hashes a key, and one that tells whether two keys are equal

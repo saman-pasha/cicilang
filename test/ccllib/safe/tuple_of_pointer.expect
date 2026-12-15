@@ -1,1 +1,0 @@
-a tuple's element holds no pointer or owns what it points to, and ptr_int holds a pointer that it does not own

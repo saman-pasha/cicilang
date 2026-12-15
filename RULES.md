@@ -13825,9 +13825,8 @@ in the first topic (The ccllib gate).
   buffer that a call that may replace it ends (`owner_borrow_clear.c`); a node's or a slot's array of own pointers holds
   them as plain pointers (`ccllib_slot_type/2`), since an array of own pointers is an own array, whose stores the
   lowering drains. A priority_queue of such elements orders them by `<` alone: a comparison's name would take them by
-  value (`pq_owner_cmp.c`). An element that holds a pointer it does not own is refused as before, in new words, `a
-  vector's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own`;
-  a key that owns is taken since 1.6.144 (the keys of owners, below). The program's own code is checked as before, and
+  value (`pq_owner_cmp.c`). An element that holds a pointer it does not own is a borrow of its source since 1.6.153 (a
+  container of borrows, below); a key that owns is taken since 1.6.144 (the keys of owners, below). The program's own code is checked as before, and
   copying such an element by value out of its place is refused (the safe part's rule of an owner copied out of a
   borrow). `test/ccllib/owners.c` and its twin over `std::`, the three runs the same and clean under valgrind;
   `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
@@ -13955,6 +13954,33 @@ in the first topic (The ccllib gate).
   them in place, as C++'s `std::swap` does; its plain text copied the first one out of its place, which the safe part
   refused in the words of a borrow. `test/ccllib/algowners.c` and its twin over `std::`, the three runs the same and
   clean under valgrind as C and as C++. (1.6.145)
+- **A CONTAINER OF BORROWS IS A BORROW OF EACH SOURCE THAT IT IS GIVEN** (1.6.153; the owner's decision of 2026-12-15,
+  `CCLLIB.md`'s decision 2, as a local record has been since 1.6.127; `ccllib_borrows/1` in `ccllib_element/3` and in
+  `ccllib_table_opts/6`, the check's `ck_ccl_borrowing_fn/2`, `ck_ccl_borrowing_obj/1`, `ck_ccl_clear/4`,
+  `ck_held_borrows/3`, `ck_ret_held/4`, `ck_value_held/5`): an element, a key, a value, a member, an alternative or an object that holds a
+  pointer it does not own -- `vector<const char *>`, `map<int, const char *>`, `pair<const char *, int>`,
+  `unique_ptr<const char *>` -- is taken by every module that takes an element that owns, and the instance is marked
+  `trusted(N)` and `borrows(N)`. What a call of its functions hands it is held under the object's `$held` by the flows of
+  its C text (`ck_flow_store/4`, 1.6.127: `push` stores its parameter into the object), of several the one that dangles
+  first, and the object handed to any call reads what it holds, so a use of the container after a source's end, free or
+  move is `use of a borrow after its owner was consumed` -- a push, `len`, an index, a handing to a function, a loop's
+  next push over a local of the last pass (`borrows_freed.c`, `borrows_block.c`,
+  `borrows_owner_moved.c`, `borrows_len.c`, `borrows_handed.c`, `borrows_loop.c`); `clear` lets go of what it held, and
+  the drop reads nothing. An element read out of it borrows what it holds (`borrows_read_out.c`). What it holds goes with
+  its value: moved, assigned whole, cloned, filled by a function of the program through its address (`borrows_moved.c`,
+  `borrows_assigned.c`, `borrows_cloned.c`, `borrows_filled.c`). It leaves its function with each borrow it holds, a
+  dead one a read after its end (`borrows_return_dead.c`), a
+  parameter's only within the result's tie -- `vector<const char *> one(const char *a) tie a` -- since the caller follows
+  what the result borrows by the tie alone (`borrows_return.c`, `borrows_untied.c`, `borrows_tie_other.c`); the caller's
+  object holds the argument (`borrows_tied_freed.c`); a global holds no local's (`borrows_global.c`); new memory has no
+  owner in it (`borrows_new_memory.c`). A string literal and a global always fit. An unordered set or map of pointers
+  names its hash and its equality, as a struct's key does: C has no hash of a pointer (`unordered_set_of_pointers.c`,
+  `borrows_uset.c`, `borrows_uset_untied.c`). Until 1.6.153 every such container was refused where its type was written, `a vector's element
+  holds no pointer or owns what it points to`; eighteen refusals of `test/ccllib/safe/` of that form build now and are
+  gone. `test/ccllib/borrows.c` (vector, deque, stack, queue, map, unordered_map, optional, pair), `borrows2.c` (list,
+  forward_list, array, set, tuple, variant, unique_ptr, shared_ptr, weak_ptr, span) and `borrows3.c` (what the rules
+  keep), each with its twin over `std::`, the three runs the same; refused, twenty programs of `test/ccllib/safe/`,
+  `borrows_*.c`, as C and as C++. (1.6.153)
 - - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
   and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
   1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
@@ -14001,11 +14027,11 @@ in the first topic (The ccllib gate).
   `at(v, i)`, `v[i]`, `front`, `back` and `pop` stop the program (`abort`) at an index past the end or on an empty
   vector, where C++'s `at` throws and the others are undefined; a failed allocation stops it too. `pop` gives the
   element that it takes away. `vector<bool>` is a vector of `bool`, a byte an element. (0.274)
-- AN ELEMENT HOLDS NO POINTER OR OWNS WHAT IT POINTS TO (1.6.141; the container of owners, above): a scalar, an enum, a
-  plain struct of those, an instance's object with a drop, a struct of the program that holds instances, an own pointer
-  -- `vector<vector<int>>`, `vector<string>`, `vector<own char *>`. A vector of borrowed pointers is refused where its
-  type is written, `a vector's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer
-  that it does not own` (`ccllib_element/3`). Over owning elements `at`, `front` and `back` move the element out and
+- AN ELEMENT IS A VALUE, AN OWNER OR A BORROW (1.6.141, 1.6.153; the containers of owners and of borrows, above): a
+  scalar, an enum, a plain struct of those, an instance's object with a drop, a struct of the program that holds
+  instances, an own pointer -- `vector<vector<int>>`, `vector<string>`, `vector<own char *>` --, and since 1.6.153 a
+  pointer that it does not own, `vector<const char *>`, a borrow of each source that it is given (`ccllib_element/3`);
+  until 1.6.153 it was refused where its type was written. Over owning elements `at`, `front` and `back` move the element out and
   leave an empty one, `clear`, `erase`, `erase_value`, `resize` and `assign` drop what leaves, and `insert` of n,
   `insert_range`, `append_range`, `assign_range`, `resize`'s value and `clone` copy by the element's clone
   (`ccllib_vector_own_fn/2`). Until 1.6.141 every such vector was refused, as the drop, which freed the buffer, would
@@ -14031,11 +14057,11 @@ in the first topic (The ccllib gate).
   read, as C++'s `get` is checked where it is written, where `a[i]` is checked when it runs: `get<3>(a)` of an
   `array<int, 3>` is `array_int_3 has no function get<3>` (0.305). (0.275, 0.304, 0.305)
 - WHAT DIFFERS FROM C++: `at(a, i)` and `a[i]` stop the program (`abort`) at an index past the end, and a literal of
-  more elements than N does, which C++ refuses where it is written; an element holds no pointer or owns what it points
-  to, as a vector's (1.6.142: an array of owning elements has a drop, the containers of owners above); N is one at
-  least, `an array has one element at least`, since C has no array of none. `begin(a)`, `end(a)`, `data(a)` and `&a[i]`
-  are borrows tied to the array: one that leaves the function that holds the array is refused, `a borrow leaves the
-  function` (`test/ccllib/safe/array_leaves.c`, `array_of_pointers.c`, `array_of_none.c`). (0.275)
+  more elements than N does, which C++ refuses where it is written; an element is a value, an owner or a borrow, as a
+  vector's (1.6.142: an array of owning elements has a drop, the containers of owners above; 1.6.153, a container of
+  borrows); N is one at least, `an array has one element at least`, since C has no array of none. `begin(a)`, `end(a)`,
+  `data(a)` and `&a[i]` are borrows tied to the array: one that leaves the function that holds the array is refused, `a
+  borrow leaves the function` (`test/ccllib/safe/array_leaves.c`, `array_of_none.c`). (0.275)
 - `test/ccllib/array.c` over `int`, `double` and a plain struct, and its twin `array.cpp` over `std::array`. THE TWIN'S
   BUILD COSTS LESS HERE: `<array>` is a light header, and clang++ 22 builds the twin in 0.21 s and 106 MB where cicilang
   takes 0.39 s and 137 MB and cicilang++ 0.37 s and 129 MB, near the floor of a cicilang build (the first proof's 0.31
@@ -14221,12 +14247,13 @@ in the first topic (The ccllib gate).
   index (`set_no_index.c`). `find` of a multi container gives the FIRST of the equal entries, where C++ says any of them
   (the Findings). `merge` takes the other's entries one by one, and an entry whose key this one holds stays in the
   other. `==` compares by the elements' `==` and `<` by their `<`, as C++'s do, and not by the order's function. A key
-  holds no pointer or owns what it points to (`set_of_pointers.c`; a key that owns since 1.6.144, the keys of owners); a
-  map's value holds no pointer or owns what it points to (1.6.141, the container of owners: `value`, `at` and `get` move
+  that owns is taken since 1.6.144 (the keys of owners), and one that borrows since 1.6.153 (a container of borrows), a
+  set of pointers ordered by their addresses, as C++'s `std::less` orders them; a map's value is a value, an owner or a
+  borrow (1.6.141, the container of owners: `value`, `at` and `get` move
   it out, an insert of a key that is there drops the value that it keeps nowhere, `insert_or_assign` and `set_value`
   drop the old one, an erase and `clear` drop what leaves, `clone` and a literal copy by the value's clone, `merge`
-  moves; the tree's lines over such a value hold the word `vown`, `ccllib_tree_lines/3`), and a borrowed pointer is
-  refused (`map_value_pointer.c`; the owner's decision 2). (0.281, 1.6.141)
+  moves; the tree's lines over such a value hold the word `vown`, `ccllib_tree_lines/3`; 1.6.153, a container of
+  borrows). (0.281, 1.6.141, 1.6.153)
 - THE ORDER IS A FUNCTION'S NAME, THE LAST ARGUMENT OF THE TYPE (the form of 0.280): `set<int, later>` names `int
   later(int a, int b)`, which answers whether a comes before b, as C++'s comparison type does, and `map<int, double,
   later>` names it after the value's type. The instance is `set_int_later`, and its `__lt` calls `later` where the plain
@@ -14318,10 +14345,10 @@ in the first topic (The ccllib gate).
   and no walk of one bucket, since a slot holds one entry; no `equal_range`, no `extract`, no insert with a hint, and no
   object of the hash or of the equality. `merge` takes the other's entries one by one, and an entry whose key this one
   holds stays in the other. Two tables are equal where each key of one has as many entries in the other, and in a map
-  equal values, a multimap's values of one key in any order. A key holds no pointer or owns what it points to
-  (`unordered_set_of_pointers.c`; a key that owns since 1.6.144, hashed by its type's hash and compared by its `==`); a
-  map's value holds no pointer or owns what it points to, as a map's does (1.6.141, `ccllib_table_lines/3`), and a
-  borrowed pointer is refused (`unordered_map_value_pointer.c`; the owner's decision 2). (0.283, 1.6.141)
+  equal values, a multimap's values of one key in any order. A key that owns is taken since 1.6.144, hashed by its
+  type's hash and compared by its `==`; one that borrows since 1.6.153, with the names of its hash and its equality,
+  since C has no hash of a pointer (`unordered_set_of_pointers.c`, refused with no names); a map's value is a value, an
+  owner or a borrow, as a map's is (1.6.141, `ccllib_table_lines/3`; 1.6.153). (0.283, 1.6.141, 1.6.153)
 - `test/ccllib/unordered_set.c` and `unordered_map.c`, and their twins over `std::unordered_set`,
   `std::unordered_multiset`, `std::unordered_map` and `std::unordered_multimap` (two types where the program names two
   functions); no line depends on the order of a walk, and the count runs end in walks of chance over the four, in which
@@ -14560,8 +14587,9 @@ in the first topic (The ccllib gate).
   `T` takes elements of `T`, and a span of `const T` those of `T` too, a span's among them (`span<const int> c = s;`):
   `span<int> s = a;` over a `const int a[3]` is `a span_int is not made of an array of const_int: its elements are int`.
   A pointer alone makes no span (`a span_int is not made of a value of the type ptr_int`), nor a deque, whose elements
-  do not stand in one buffer. Its element holds no pointer or owns what it points to, as a vector's (decision 2; an
-  instance's object that owns since 1.6.143, whose `at`, `front` and `back` are refused: it is read in place). There is
+  do not stand in one buffer. Its element is a value, an owner or a borrow, as a vector's (decision 2; an instance's
+  object that owns since 1.6.143, whose `at`, `front` and `back` are refused: it is read in place; a borrow since
+  1.6.153). There is
   no fixed extent: `span<int, 4>` is `a span has one type argument: its count is its object's, and a fixed extent
   (span<T, N>) waits`. (0.295)
 - THE SURFACE OF `std::span`: `size`, `size_bytes`, `empty`, `data`, `begin`, `end`, `s[i]` (`_index`, a place: `s[i] =
@@ -14612,13 +14640,13 @@ in the first topic (The ccllib gate).
   after `reset(o)` it holds the old value and is read with no fault, where C++'s value is destroyed -- a borrow of the
   object's storage, as `&a[i]` of an array is, which no call frees, and which does not leave the function that holds the
   optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else` are C++23's (phase 3), and `hash(o)`,
-  its value's, and `if (o)` came at 1.6.130. ITS VALUE HOLDS NO POINTER OR OWNS WHAT IT POINTS TO (decision 2, 1.6.142),
-  AND IS NO ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an optional's value holds no pointer or owns
-  what it points to, and ptr_int holds a pointer that it does not own`, `an optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301, 0.304)
+  its value's, and `if (o)` came at 1.6.130. ITS VALUE IS A VALUE, AN OWNER OR A BORROW (decision 2, 1.6.142, 1.6.153),
+  AND IS NO ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an optional's value is no array`, `an
+  optional's value is no nullopt_t`. (0.300, 0.301, 0.304, 1.6.153)
 - `test/ccllib/optional.c` calls each function over `int`, `double`, `char` and a plain struct, and each relation over
   the pairs of an optional with no value, one with a value, a value and nullopt, on either side; its twin `optional.cpp`
   over `std::optional` prints the same lines, and the count run fills, empties, reads and compares an array of 64
-  optional numbers a hundred million times. `test/ccllib/safe/optional_of_pointer.c`, `optional_of_array.c`,
+  optional numbers a hundred million times. `test/ccllib/safe/optional_of_array.c`,
   `optional_of_nullopt.c`, `emplace_leaves.c`, `optional_other_value.c` and `optional_of_other.c`, as C and as C++;
   `test/ccllib/alone/optional_rules.c`, the rules held to C++'s tables -- over a NaN too since 0.304 --, and the two
   cases of `stops.c`. SIXTEEN COPIES OF THE MODULE BROKEN ON PURPOSE, a rule each -- each function's text and each
@@ -14648,9 +14676,9 @@ in the first topic (The ccllib gate).
   `&&` and `||` as branches, which LLVM kept at `-O2`, and over data of chance they mispredict: the count run took 0.62
   s as C and 0.72 s as C++ with them, against the twin's 0.31 s, and takes 0.21 s and 0.22 s with these. (0.301, 0.304,
   0.305)
-- WHAT DIFFERS FROM C++: each member holds no pointer or owns what it points to (decision 2, 1.6.142: a pair whose
-  member owns has a drop, the containers of owners above), and no array -- `a pair's member holds no pointer or owns what
-  it points to, and ptr_int holds a pointer that it does not own`, `a pair's member is no array` --; a pair takes two types, `a
+- WHAT DIFFERS FROM C++: each member is a value, an owner or a borrow (decision 2, 1.6.142: a pair whose member owns has
+  a drop, the containers of owners above; 1.6.153, the containers of borrows), and no array -- `a pair's member is no
+  array` --; a pair takes two types, `a
   pair takes two types, its members'`; a pair is made by braces or of a pair of its own type, so `pair<int, double> b =
   a;` over a `pair<int, int>` is `a pair_int_double is not made of a value of the type pair_int_int: its type macro
   defines no pair_int_double_of`, where C++ converts each member, and `a == b` of the two is `the operator == of
@@ -14661,7 +14689,7 @@ in the first topic (The ccllib gate).
 - `test/ccllib/pair.c` over two numbers, a character and a number, a plain struct and a number, a pair of pairs and an
   optional of a pair, each relation over five pairs of pairs of numbers and over a NaN, and its twin `pair.cpp` over
   `std::pair` print the same lines; the count run sets and compares the pairs of an array of 64 a hundred million times.
-  `test/ccllib/safe/pair_of_pointer.c`, `pair_of_array.c`, `pair_one_type.c`, `pair_of_other.c` and `pair_other_type.c`,
+  `test/ccllib/safe/pair_of_array.c`, `pair_one_type.c`, `pair_of_other.c` and `pair_other_type.c`,
   as C and as C++; `test/ccllib/alone/pair_rules.c`, every case held to C++20's words -- `<=` and `>=` too since 0.304,
   where they were held to the negations of `>` and `<`. SEVEN COPIES OF THE MODULE BROKEN ON PURPOSE, a rule each --
   each member of `==`, the order of the members in `<`, the end of `<` at an unordered first member, `<` of the second
@@ -14691,8 +14719,8 @@ in the first topic (The ccllib gate).
   functions. A NAME THAT FITS NO ELEMENT MAKES NO FUNCTION, and fails with no error (`ccllib_tuple_get_index/3` over
   `ccllib.pl`'s `ccllib_index_word/2`, a number written as a number): a call by name asks `<name><count>` first --
   `get_11` for a plain `get_1(t)` -- and an error there would refuse a call that has its function. (0.305)
-- WHAT DIFFERS FROM C++: each element holds no pointer or owns what it points to (decision 2, 1.6.142), and no array --
-  `a tuple's element holds no pointer or owns what it points to, and ptr_int holds a pointer that it does not own`, `a tuple's element is no array` --; a tuple has one element
+- WHAT DIFFERS FROM C++: each element is a value, an owner or a borrow (decision 2, 1.6.142, 1.6.153), and no array --
+  `a tuple's element is no array` --; a tuple has one element
   at least, since C has no struct of none, `a tuple takes one type at least, its first element's`; a tuple is made by
   braces or of a tuple of its own type, `a tuple_int_double is not made of a value of the type tuple_int_int`, and
   compared with one of its own type; `get<I>` past the end, and `get<T>` of a type that the tuple holds twice or not at
@@ -14704,7 +14732,7 @@ in the first topic (The ccllib gate).
   parameter, `swap`, a pointer to a tuple, each relation over four tuples of three numbers, a tuple of one element, of a
   struct, of a pair, of a tuple, an optional of a tuple and a NaN, and the pair's and the array's `get` -- and its twin
   `tuple.cpp` over `std::tuple` print the same lines; the count run sets and compares the tuples of an array of 64 a
-  hundred million times. Thirteen programs of `test/ccllib/safe/`, as C and as C++: `tuple_of_pointer.c`,
+  hundred million times. Twelve programs of `test/ccllib/safe/`, as C and as C++:
   `tuple_of_array.c`, `tuple_no_type.c`, `tuple_of_other.c`, `tuple_other_type.c`, `get_past_end.c`, `get_type_twice.c`,
   `get_type_none.c`, `get_not_constant.c`, `get_no_lvalue.c`, `get_pair_past_end.c`, `get_array_past_end.c` and
   `get_borrow_leaves.c`; `test/ccllib/alone/tuple_rules.c`, every case held to C++20's words. ELEVEN COPIES OF THE
@@ -14756,10 +14784,8 @@ in the first topic (The ccllib gate).
   of variant_int_double takes types, constants and the names of functions between its < and >`; two variants,
   `visit_show of variant_int_double takes 1 argument(s), and the call has 2`; a family that the program does not
   declare, `variant_int_double has no function visit<none>`. (0.308)
-- WHAT DIFFERS FROM C++: each alternative holds no pointer or owns what it points to (decision 2, 1.6.142), no array and
-  no void -- `a variant's alternative holds no pointer or owns what it points to, and ptr_char holds a pointer that it
-  does not own`, `a variant's alternative is no
-  array`, `a variant's alternative is no void` --; a variant has one alternative at least, as in C++, `a variant takes
+- WHAT DIFFERS FROM C++: each alternative is a value, an owner or a borrow (decision 2, 1.6.142, 1.6.153), no array and
+  no void -- `a variant's alternative is no array`, `a variant's alternative is no void` --; a variant has one alternative at least, as in C++, `a variant takes
   one type at least, its first alternative's`, and 255 at most, since its index is a byte, `a variant holds 255
   alternatives at most`; it is made of a value whose type is exactly one alternative's -- a `long` for a variant of
   `int` and `double`, and an `int` for one of two `int`s, are refused, `a variant_int_double is not made of a value of
@@ -14777,8 +14803,8 @@ in the first topic (The ccllib gate).
   `valueless_by_exception`, each relation over a NaN too, and `visit` by value, by a pointer and with a result, over
   numbers, a character, a plain struct, `monostate` and a pair; a variant in a pair and in an optional -- and its twin
   `variant.cpp` over `std::variant`, whose visit's callable is a lambda over overloads of one name, print the same
-  lines; the count run sets, compares and visits the variants of an array of 64 a hundred million times. Twenty programs
-  of `test/ccllib/safe/`, as C and as C++: `variant_no_type.c`, `variant_of_pointer.c`, `variant_of_array.c`,
+  lines; the count run sets, compares and visits the variants of an array of 64 a hundred million times. Nineteen
+  programs of `test/ccllib/safe/`, as C and as C++: `variant_no_type.c`, `variant_of_array.c`,
   `variant_of_void.c`, `variant_too_many.c`, `variant_of_other.c`, `variant_of_twice.c`, `variant_get_none.c`,
   `variant_get_past.c`, `variant_get_twice.c`, `variant_holds_none.c`, `variant_borrow_leaves.c`,
   `variant_other_type.c`, `variant_with_value.c`, `visit_no_visitor.c`, `visit_no_family.c`, `visit_two_results.c`,
@@ -14816,10 +14842,9 @@ in the first topic (The ccllib gate).
   purpose, six are refused in the module's own text before any program runs -- a `release` and a `reset` that keep the
   pointer, and a `swap` of one side, `a borrowed struct's own field not whole at the return`; a `reset` and a `reset(p,
   r)` that free nothing, `owner overwritten while live`; a drop that frees nothing, `owner leaked`. (0.309)
-- WHAT DIFFERS FROM C++: the object holds no pointer or owns what it points to (decision 2; an instance's object that
-  owns since 1.6.143, the smart pointers of owners above), no array and no void -- `a unique_ptr's object holds no
-  pointer or owns what it points to, and ptr_char holds a pointer that it does not own`, `a unique_ptr's object is no
-  array: unique_ptr<T[]> waits` (a type of no bound has no word, `ccl_type_word/2`), `a unique_ptr's object is no void`
+- WHAT DIFFERS FROM C++: the object is a value, an owner or a borrow (decision 2; an instance's object that owns since
+  1.6.143, the smart pointers of owners above; a borrow since 1.6.153), no array and no void -- `a unique_ptr's object
+  is no array: unique_ptr<T[]> waits` (a type of no bound has no word, `ccl_type_word/2`), `a unique_ptr's object is no void`
   --; one type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter waits -- a C owner names the
   release of an object of another kind by `own(fn)` at its declaration since 1.6.138 (0.307's question of a `FILE` and
   an `SSL_SESSION`), and a unique_ptr takes no such word; make_unique takes a value of T or none, where C++ passes its
@@ -14833,7 +14858,7 @@ in the first topic (The ccllib gate).
   move by an assignment, into a function and out of one, and a unique_ptr of an int, of a struct, of a pair and of an
   optional -- and its twin `unique_ptr.cpp` over `std::unique_ptr` print the same 19 lines; the count run makes, moves,
   releases and frees a block a hundred million times, and valgrind sees no error and no block left in the three runs.
-  Seventeen programs of `test/ccllib/safe/`, as C and as C++: `unique_ptr_of_pointer.c`, `unique_ptr_of_array.c`,
+  Sixteen programs of `test/ccllib/safe/`, as C and as C++: `unique_ptr_of_array.c`,
   `unique_ptr_of_void.c`, `unique_ptr_two_types.c`, `unique_ptr_no_type.c`, `unique_ptr_of_borrow.c`,
   `unique_ptr_clone.c`, `make_unique_two.c`, `make_unique_int.c`, `make_unique_for_overwrite_arg.c`,
   `unique_ptr_borrow_after_reset.c`, `unique_ptr_borrow_after_move.c`, `unique_ptr_borrow_leaves.c`,
@@ -14875,9 +14900,8 @@ in the first topic (The ccllib gate).
 - WHAT DIFFERS FROM C++: an assignment or a call MOVES a shared_ptr, as every object of an instance's type is moved, and
   `clone(p)` is the copy, where C++ copies; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its `_bool` and its
   relations with a null pointer since 1.6.130, and `p == 0` and the order beside a null pointer since 1.6.132; the
-  object holds no pointer or owns what it points to (decision 2; an instance's object that owns since 1.6.143), no array
-  and no void -- `a shared_ptr's object holds no pointer or owns what it points to, and ptr_char holds a pointer that it
-  does not own`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's object is no void` --; one
+  object is a value, an owner or a borrow (decision 2; an instance's object that owns since 1.6.143, a borrow since
+  1.6.153), no array and no void -- `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's object is no void` --; one
   type, `a shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a value of T or none, where C++
   passes its arguments to a constructor; there is no deleter, no aliasing constructor, no `weak_ptr<T>` and no
   `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits because it shares the
@@ -14887,7 +14911,7 @@ in the first topic (The ccllib gate).
   value, `swap`, each relation, a move by an assignment, into a function and out of one, and a shared_ptr of an int, of
   a struct, of a pair and of an optional -- and its twin `shared_ptr.cpp` over `std::shared_ptr` print the same 21
   lines; its count run makes, shares, releases and frees a block a hundred million times, and its three runs print one
-  number. Twelve programs of `test/ccllib/safe/`, as C and as C++: `shared_ptr_of_pointer.c`, `shared_ptr_of_array.c`,
+  number. Eleven programs of `test/ccllib/safe/`, as C and as C++: `shared_ptr_of_array.c`,
   `shared_ptr_of_void.c`, `shared_ptr_two_types.c`, `shared_ptr_no_type.c`, `shared_ptr_borrow_after_reset.c`,
   `shared_ptr_borrow_after_move.c`, `shared_ptr_borrow_leaves.c`, `shared_ptr_use_after_move.c`, `make_shared_two.c`,
   `make_shared_int.c` and `make_shared_for_overwrite_arg.c`; `test/ccllib/alone/shared_ptr_rules.c`, which holds each
@@ -14965,7 +14989,7 @@ in the first topic (The ccllib gate).
   not moved; `clone` gives a second weak handle, `lock` a shared owner (or an empty shared_ptr), `expired`, `use_count`,
   `reset` and `swap` are the rest, and each that reads or changes a count takes the pool's lock (1.6.5; until then each
   checked the pool's own address). `test/ccllib/weak_ptr.c` and its twin over `std::weak_ptr` print the same 7 lines;
-  `alone/weak_ptr_rules.c` at 16,902 checks; `safe/weak_ptr_of_pointer.c` and `weak_ptr_two_types.c`; no stop is its
+  `alone/weak_ptr_rules.c` at 16,902 checks; `safe/weak_ptr_two_types.c`; no stop is its
   own. Three copies broken on purpose -- a drop that frees the block under a live weak, a lock that counts nothing, an
   expired that is always false -- are each caught by the rules program. A weak_ptr of a type whose shared_ptr is not in
   the unit makes that instance with it. (1.1.5, 1.6.5)
@@ -15903,7 +15927,19 @@ in the first topic (The ccllib gate).
 - OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`): of a join's, a
   holder's, what a library member is handed -- a local's before a parameter's or static storage's (0.216), and of two
   locals the inner one, whose scope ends first (`ck_inner_of/2`): a vector given `&a` and then an inner block's `&b`
-  kept a's, and was used after b's end unseen (`test/cpp/libtwolocals.cpp`).
+  kept a's, and was used after b's end unseen (`test/cpp/libtwolocals.cpp`). OF TWO THAT DANGLE ALIKE, THE ONE OUTSIDE
+  THE RESULT'S TIE (1.6.153, `ck_outside_tie/3` in `ck_merge_state/3`): two parameters dangle alike, so `push(v, a);
+  push(v, b); return v;` and `p = c ? a : b; return p;` under `tie a` kept a, and b left with the result unseen; each is
+  `value not within its tie` now (`test/ccllib/safe/borrows_tie_other.c`, `test/c/safe/tie_cond_arm.c`). A CONDITIONAL
+  OF TWO ARMS THAT BORROW borrows the one that dangles first (1.6.153, `ck_borrows_from/3`): it took its first arm
+  alone, so `p = c ? outer : inner;` in a block, read after the block, was built and read a dead local
+  (`test/c/safe/cond_inner_arm.c`).
+- WHAT A HOLDER HOLDS GOES WITH ITS VALUE (1.6.153; `ck_held_carried/5` in `ck_move_fields/6`, `ck_value_held/5` in the
+  declaration's and the assignment's walk and in `ck_fill/7`): a record or a container of borrows copied, moved or
+  assigned whole into a local gives it the borrows under its `$held`, and the local is a holder; a container made by a
+  call whose result is tied to a parameter holds the argument. A record with an own field moved whole after a function
+  stored a borrow into it held nothing, and `struct rec q = r; free(s); puts(q.name);` was built and read freed memory
+  (`test/c/safe/record_moved_held.c`).
 - THE ADDRESS OF A LOCAL IS A BORROW OF THE LOCAL (0.217; `ck_borrows_from/3` on `addr(id(N))`): of an anchored one, an
   owner's slot, and one that holds a borrow -- a pointer, a view, an iterator. `&p` over `int *p = q` answered what p
   points to, so `int **f(int *q) { int *p = q; return &p; }` and the address of a local view of a static string returned
@@ -22684,11 +22720,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
-- CCLLIB'S CONTAINERS OF BORROWS (found at 0.261: `CCLLIB.md`'s open decision 2, whose elements that own the decision of
-  2026-12-14 took, 1.6.141 to 1.6.145): `vector<const char *>` is refused by name where the type is written, `a vector's
-  element holds no pointer or owns what it points to`, as every container's element that borrows -- a string literal's
-  address among them. A borrow stored in an instance's buffer would need its source to outlive the container, which no
-  rule of the safe part ties; the rule is the owner's.
+- WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
+  container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'
+  borrows, `vector<const char *> two(const char *a, const char *b)`, is refused, `a borrow leaves the function`, where
+  C++ builds it; an unordered set or map of pointers names its hash and its equality, where C++ hashes a pointer by its
+  address; `any` of a pointer is refused still (its own rule); a push in a loop's next pass over the last pass's block
+  local is refused at the push, where C++ keeps a dangling value that it does not read.
 - AUTODROP'S LIMITS (0.262; `CCLLIB.md`'s phase 0.5): a temporary of a type that has a drop is not dropped -- `make(4);`
   and `make(4).len` are refused, `dropped_temporary`, where C++ destroys one at the end of its full expression; an array
   of such objects of static storage is refused, and a static local is not dropped; the value of an assignment over such

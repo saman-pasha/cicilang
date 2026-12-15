@@ -21,15 +21,19 @@ ccllib_plain_element(What, T) :-
 %% INSTANCES is dropped by its drop's C name (library(ccl_syntax)'s ccl_sdrop_name/2, `__ccl_drop_typedef_bag'); it has
 %% no clone, so a function that copies an element of it is refused by name (the helper _eclone below,
 %% ccllib_part_clone/3), and it is no key (ccllib_key_element/3). Until 1.6.145 it was refused as an element: its drop
-%% was `typedef.bag.drop', which no C text could write. Any other element that holds a pointer -- a borrow, a view, a
-%% struct with a plain pointer -- is refused as before
-ccllib_element(What, T, N) :-
+%% was `typedef.bag.drop', which no C text could write. AN ELEMENT THAT BORROWS IS TIED TO ITS SOURCES (1.6.153; the
+%% owner's decision of 2026-12-15, CCLLIB.md's decision 2): an element that holds a pointer it does not own -- a
+%% borrow, a view, a struct with a plain pointer -- is taken, and the instance is marked borrows(N) beside trusted(N):
+%% the safe part does not walk its C text, and the program's calls of its functions hold what they hand the
+%% instance (library(ccl_check)'s ck_ccl_borrowing_fn/2): the instance is a borrow of each source, refused where a
+%% source ends, is freed or is moved before the instance's next use. Until 1.6.153 it was refused where the type is
+%% written, `a vector's element holds no pointer or owns what it points to'
+ccllib_element(_, T, N) :-
     (   ccllib_owning(T, _) -> ccllib_trust(N)
-    ;   ccl_holds_pointer(T)
-    ->  ccl_arg_words([T], [W]),
-        atomic_list_concat([What, ' holds no pointer or owns what it points to, and ', W, ' holds a pointer that it does not own'], M),
-        ccl_macro_error(M)
+    ;   ccl_holds_pointer(T) -> ccllib_trust(N), ccllib_borrows(N)
     ;   true ).
+ccllib_borrows(none) :- !.   % a key asked before its instance is named (table.pl)
+ccllib_borrows(N) :- ccl_global('$ccl_instances', Is, []), ( memberchk(borrows(N), Is) -> true ; nb_setval('$ccl_instances', [borrows(N)|Is]) ).
 %% AN OBJECT THAT OWNS (1.6.143): a smart pointer's object and a span's element that own are an instance's object,
 %% taken as an element is; an own pointer is refused there, as the smart pointer owns its object already and a pointer
 %% to an owner owns nothing more

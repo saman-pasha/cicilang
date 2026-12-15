@@ -73,7 +73,7 @@ ccllib_table_opts(Kind, Base, Multi, Ts, Fs, table(Kind, Multi, Hash, Eq, N, K, 
     atomic_list_concat(['an ', Base, KW], WK), ( ccllib_owning(K, drop(_)), catch(ccl_iop_inst_type(K, _), _, fail) -> true ; ccllib_key_element(WK, K, none) ),
     ccllib_table_fns(Base, K, Fs, Hash, Eq, Suffix),
     ccl_instance_name(Base, Ts, N0), atomic_list_concat([N0|Suffix], N),
-    ( ccllib_owning(K, drop(_)) -> ccllib_key_element(WK, K, N) ; true ),
+    ( ccllib_owning(K, drop(_)) -> ccllib_key_element(WK, K, N) ; ccl_holds_pointer(K) -> ccllib_trust(N), ccllib_borrows(N) ; true ),   % a key that borrows ties its instance to its sources (1.6.153)
     (   V == none -> true ; atomic_list_concat(['an ', Base, '''s value'], WV), ccllib_element(WV, V, N) ).
 ccllib_table_fns(Base, K, Fs, _, _, _) :- Fs \== [], ccllib_owning(K, drop(_)), !,
     (   Base == unordered_set -> Noun = elements ; Base == unordered_multiset -> Noun = elements ; Noun = keys ),

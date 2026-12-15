@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.152 the versions are: the module 1.6.152 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 284 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 313 (`ccl_lowering_version/1`,
+At 1.6.153 the versions are: the module 1.6.153 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 284 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 314 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -165,6 +165,10 @@ In `RULES.md`:
   thunk, `_ZTc`, is still to come, and the construction tables stay each unit's own, as the ABI allows. DONE IN 1.6.152, IN
   PART: a covariant override's thunk, `_ZTc`, and two methods that differ by `volatile` alone are two overloads, chosen
   by the object; a closure of an inline function by clang++'s `UlvE_` is still to come.
+- THE OWNER'S DECISION OF 2026-12-15 (1.6.153; `CCLLIB.md`'s open decision 2, its last part): a container of borrowed
+  pointers -- `vector<const char *> v; push(v, name);` -- is a borrow of each source that it is given, as a local record
+  has been since 1.6.127; it is refused where a source ends, is freed or is moved before the container's last use, and a
+  string literal and a global always fit. DONE IN 1.6.153, for every module that takes an element that owns.
 
 ### How the code is written
 
@@ -917,7 +921,11 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             (1.6.138); mixed_*.c, a pointer whose roads hold new memory and a borrow, refused at its
                             free, at getline, at its end, at an overwrite, at asprintf, at its borrow's end, and a
                             road freed beside it (1.6.139); owner_copy_ptr.c, owner_copy_arg.c and owner_copy_param.c,
-                            a struct that owns copied by value out of a place that a borrow reaches (1.6.141)
+                            a struct that owns copied by value out of a place that a borrow reaches (1.6.141);
+                            tie_cond_arm.c, a conditional of two parameters returned under a tie to one,
+                            cond_inner_arm.c, a conditional whose second arm is a block's local, used after the block,
+                            and record_moved_held.c, a record moved whole after a function stored a borrow into it
+                            (1.6.153)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1452,7 +1460,8 @@ test/ccllib/                the three runs' programs: NAME.c, a ccllib program; 
                             whose keys are strings (1.6.144); holders.c, containers of a struct that holds a vector
                             and a string, algowners.c, the algorithms over strings, vectors and own pointers, and
                             funcobjects.c, the function objects over strings, complex numbers, bitsets and optionals
-                            (1.6.145)
+                            (1.6.145); borrows.c, borrows2.c and borrows3.c, containers of `const char *' of every
+                            module, each a borrow of its sources, and what the rules keep (1.6.153)
 test/ccllib/safe/           ccllib programs that the safe part refuses, as C and as C++: NAME.c, NAME.expect, and
                             NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c, a borrow
                             handed to a call that may replace its owner (0.293; string_self_c_str.c beside it until
@@ -1471,7 +1480,7 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             unique_ptr may not hold or be made of, its borrows, its moves and its release (0.309);
                             shared_ptr_*.c and make_shared_*.c, the same of a shared_ptr (1.1.3); hash_struct.c, the
                             type that hash refuses (1.1.4; hash_float.c beside it until 1.6.130); any_of_pointer.c,
-                            any_of_array.c, weak_ptr_of_pointer.c and weak_ptr_two_types.c (1.1.5);
+                            any_of_array.c and weak_ptr_two_types.c (1.1.5);
                             algorithm_view_sort.c (1.2.0), iostream_no_word.c (1.3.0), charconv_rvalue.c (1.4.0),
                             atomic_of_struct.c (1.5.0) and mutex_of_int.c (1.6.0); sstream_str_write.c and
                             sstream_str_free.c, a stringstream's str, a borrow (1.6.3); ratio_zero_den.c,
@@ -1509,7 +1518,12 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             and uset_of_holder.c, such a struct as an unordered set's key, holder_dropped_value.c, a
                             call's value of a struct of no tag that holds an instance given no name, and
                             alg_NAME_owner.c, the 24 algorithms that read each element by value, over elements that
-                            own (1.6.145)
+                            own (1.6.145); borrows_*.c, a container of borrows used after a source's end, free or
+                            move, moved, assigned, cloned, filled, handed, returned with no tie, out of its tie or
+                            over a dead source, a global's and new memory's, and an unordered set of them used and
+                            returned (1.6.153; eighteen refusals of an
+                            element that borrows, NAME_of_pointer(s).c and NAME_value_pointer.c, build now and are
+                            gone)
 test/ccllib/alone/          ccllib programs with no twin, built as C and as C++ (0.281): NAME.c, NAME.expect;
                             stops.c, what stops a ccllib program, each case in a child of its own; tree_rules.c,
                             the rules of the tree of a set and a map, read from the instance's own fields;

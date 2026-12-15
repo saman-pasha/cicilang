@@ -173,6 +173,8 @@ ccllib_variant_takes(PT, T, pointer) :- catch(ccl_resolve_type(PT, ptr(_, P)), _
 ccllib_variant_same_type(A, B) :- ccllib_variant_unqual(A, A1), ccllib_variant_unqual(B, B1),
     catch(ccl_type_word(A1, W), _, fail), catch(ccl_type_word(B1, W), _, fail), !.
 ccllib_variant_unqual(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), \+ memberchk(X, [const, volatile]) ), Q1).
+%% and a pointer's own: a visitor of a `const char *' takes `const char *const *' (1.6.153)
+ccllib_variant_unqual(ptr(Q, T), ptr(Q1, T)) :- !, findall(X, ( member(X, Q), \+ memberchk(X, [const, volatile]) ), Q1).
 ccllib_variant_unqual(T, T).
 ccllib_variant_visit_case(Void, G, I, Arg, C) :-
     ( Arg == pointer -> atomic_list_concat(['&v->u._', I], X) ; atomic_list_concat(['v->u._', I], X) ),
