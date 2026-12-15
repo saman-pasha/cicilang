@@ -1,4 +1,4 @@
-/* <span.pl>: a span's element is a value with no pointer in it, as a vector's is (0.295) */
+/* <span.pl>: a span's element holds no pointer or owns what it points to, as a vector's (0.295, 1.6.143) */
 #include <span.pl>
 int main(int argc, char **argv) {
     span<char *> s = {argv, (size_t)argc};

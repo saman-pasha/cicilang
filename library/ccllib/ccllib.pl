@@ -13,19 +13,31 @@ ccllib_plain_element(What, T) :-
     ;   true ).
 
 %% AN ELEMENT THAT OWNS IS TRUSTED TO THE TYPE MACRO'S C TEXT (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's
-%% decision 2): an element whose type has a drop -- an instance's, a struct's of the program that holds instances --
-%% or an own pointer, its release free or the function that its own(fn) names, is taken, and the instance N is marked
-%% trusted(N) beside the unit's instances: the safe part does not walk the C text of its functions
-%% (ck_trusted_fn/1), whose stores of an element into the buffer are moves, whose reads of one by value move it out,
-%% and whose drop drops each element. The program's own code is checked as before. Any other element that holds a
-%% pointer -- a borrow, a view, a struct with a plain pointer -- is refused as before
+%% decision 2): an element whose type has a drop -- an instance's object -- or an own pointer, its release free or the
+%% function that its own(fn) names, is taken, and the instance N is marked trusted(N) beside the unit's instances: the
+%% safe part does not walk the C text of its functions (ck_trusted_fn/1), whose stores of an element into the buffer
+%% are moves, whose reads of one by value move it out, and whose drop drops each element. The program's own code is
+%% checked as before. A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES IS REFUSED (1.6.143): its drop has a name that no C
+%% text writes (`typedef.bag.drop', library(ccl_syntax)'s ccl_sdrop/4) and it has no clone, and `vector<bag>' was `the
+%% text does not read as file-scope items'. Any other element that holds a pointer -- a borrow, a view, a struct with a
+%% plain pointer -- is refused as before
 ccllib_element(What, T, N) :-
-    (   ccllib_owning(T, _) -> ccllib_trust(N)
+    (   ccllib_owning(T, drop(_)), \+ catch(ccl_iop_inst_type(T, _), _, fail)
+    ->  ccl_arg_words([T], [W]),
+        atomic_list_concat([What, ' that owns is an instance''s object or an own pointer, and ', W, ' is a struct of the program that holds instances'], M),
+        ccl_macro_error(M)
+    ;   ccllib_owning(T, _) -> ccllib_trust(N)
     ;   ccl_holds_pointer(T)
     ->  ccl_arg_words([T], [W]),
         atomic_list_concat([What, ' holds no pointer or owns what it points to, and ', W, ' holds a pointer that it does not own'], M),
         ccl_macro_error(M)
     ;   true ).
+%% AN OBJECT THAT OWNS (1.6.143): a smart pointer's object and a span's element that own are an instance's object,
+%% taken as an element is; an own pointer is refused there, as the smart pointer owns its object already and a pointer
+%% to an owner owns nothing more
+ccllib_object_element(What, T, _) :- ccllib_owning(T, release(_)), !, ccl_arg_words([T], [W]),
+    atomic_list_concat([What, ' that owns is an instance''s object, and ', W, ' is an own pointer: the object is the pointee'], M), ccl_macro_error(M).
+ccllib_object_element(What, T, N) :- ccllib_element(What, T, N).
 ccllib_owning(T, drop(D)) :- catch(ccl_autodrop_type(T, D), _, fail), !.
 ccllib_owning(T, release(F)) :- catch(ccl_resolve_type(T, R), _, fail), R = ptr(_, base(Q, _)), is_list(Q), memberchk(own, Q), !,
     ( memberchk(release(F0), Q) -> F = F0 ; F = free ).

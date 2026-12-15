@@ -1,4 +1,4 @@
-/* <memory.pl>: a unique_ptr's object is a value with no pointer in it, as a container's element is (decision 2)
+/* <memory.pl>: a unique_ptr's object holds no pointer or owns what it points to, as a container's element (decision 2, 1.6.143)
    (0.309) */
 #include <memory.pl>
 int main(void) {

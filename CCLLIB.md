@@ -48,8 +48,9 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
   into the instance's own buffer is a move, a read of one by value a move out, and the type's drop drops each element;
   the program's own code is checked as before. Done in 1.6.141 for vector, deque, stack, queue, priority_queue and the
   values of map, multimap, unordered_map and unordered_multimap (`RULES.md`, the ccllib topic's container of owners),
-  and in 1.6.142 for list, forward_list, array, optional, pair, tuple and variant, a literal's elements moved in; span,
-  the smart pointers, any and every key are still to come.
+  and in 1.6.142 for list, forward_list, array, optional, pair, tuple and variant, a literal's elements moved in, and in
+  1.6.143 for unique_ptr, shared_ptr, weak_ptr, any and span; every key, and a struct of the program that holds
+  instances as an element, are still to come.
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.

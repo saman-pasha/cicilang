@@ -19,9 +19,10 @@
 %% gives ONE function of the instance at its first use. The fact pointer_unique_ptr makes `*p' and `p->m' the
 %% instance's deref and arrow (the reader's pointer's type macro, 0.309), and the fact maker_unique_ptr_make_unique
 %% makes `make_unique<point>(x)' the instance's make_unique (the reader's maker by name). What differs from C++:
-%%   the object is a value with no pointer in it (CCLLIB.md's open decision 2), no array -- unique_ptr<T[]> waits, since
-%%     a type of no bound has no word -- and no void; there is no deleter: the object is freed, and a release of
-%%     another kind waits for the owner's word (0.307's question of a FILE and an SSL_SESSION);
+%%   the object holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143; an own pointer
+%%     is no such object), no array -- unique_ptr<T[]> waits, since a type of no bound has no word -- and no void;
+%%     there is no deleter: the object is freed, and a release of another kind waits for the owner's word (0.307's
+%%     question of a FILE and an SSL_SESSION);
 %%   make_unique<T>(x) takes a value of T and make_unique<T>() makes T's zero, where C++ passes its arguments to a
 %%     constructor; a unique_ptr is made of an own pointer, `unique_ptr<point> p = r;', which moves r into it;
 %%   *p and p->m over an empty unique_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
@@ -48,8 +49,8 @@
 %%     `f(t)' MOVE t, as every object of an instance's type is moved, where C++ copies unless std::move says otherwise;
 %%   make_shared<T>(x) takes a value of T and make_shared<T>() makes T's zero, where C++ passes its arguments to a
 %%     constructor; make_shared_for_overwrite<T>() is a block whose bytes are not set, as C++20's;
-%%   the object is a value with no pointer in it (CCLLIB.md's open decision 2), no array and no void, and there is no
-%%     deleter and no aliasing constructor;
+%%   the object holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143), no array and
+%%     no void, and there is no deleter and no aliasing constructor;
 %%   *p and p->m over an empty shared_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
 %%     pointer; `if (p)', `!p', `p == NULL' and `p == nullptr' as a unique_ptr's (1.6.130), and `p == 0' has no form;
 %%   weak_ptr<T> is there (1.1.5): `weak_ptr<int> w = p;', lock, expired, use_count, reset, swap and clone, below;
@@ -59,14 +60,18 @@
 %%     the object is the program's to guard, as C++'s is.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_unique_ptr([T], base([], [typedef(N)]), Items) :- !,
-    ccl_instance_name(unique_ptr, [T], N), ccllib_plain_element('a unique_ptr''s object', T),
+    ccl_instance_name(unique_ptr, [T], N), ccllib_object_element('a unique_ptr''s object', T, N),
     ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a unique_ptr''s object is no array: unique_ptr<T[]> waits') ; true ),
     ( catch(ccl_resolve_type(T, base(_, [void])), _, fail) -> ccl_macro_error('a unique_ptr''s object is no void') ; true ),
-    ccl_c_items("typedef struct @N { own @T *p; } @N;
-void @{N}_drop(@N *u) { free(u->p); }", ['N' = name(N), 'T' = type(T)], Items).
+    ccllib_edrop_stmt(T, '*u->p', D),
+    (   D == '' -> Text = 'typedef struct @N { own @T *p; } @N; void @{N}_drop(@N *u) { free(u->p); }'
+    ;   atomic_list_concat(['typedef struct @N { own @T *p; } @N; void @{N}_drop(@N *u) { if (u->p) ', D, ' free(u->p); }'], Text) ),
+    ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
 type_unique_ptr(_, _, _) :- ccl_macro_error('a unique_ptr takes one type, its object''s: a deleter waits').
 fn_unique_ptr(Name, [T], Items) :-
-    ccllib_unique_ptr_text(Name, T, Text), ccl_instance_name(unique_ptr, [T], N),
+    (   ccllib_owning(T, _), ccllib_unique_ptr_own_text(Name, T, Text) -> true
+    ;   ccllib_unique_ptr_text(Name, T, Text) ),
+    ccl_instance_name(unique_ptr, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
 %% a function's C text by its name. A name that the table has not is no function and fails with no error: a call by
 %% name asks `<name><count>' first (`get1' for `get(p)'), and the reader refuses a name that no form fits by that name
@@ -105,6 +110,18 @@ ccllib_unique_ptr_text(hash, _, "unsigned long long @{N}_hash(const @N *u) { ret
 ccllib_unique_ptr_text(Name, T, Text) :- atom(Name), atom_concat(of_ptr_own_, W, Name), catch(ccl_type_word(T, W), _, fail), !,
     atomic_list_concat(['@N @{N}_', Name, '(own @T *x) { @N u; u.p = x; return u; }'], Text).
 %% the instance's `*p' and `p->m' are its deref and arrow, and make_unique and make_unique_for_overwrite its makers
+%% A UNIQUE_PTR WHOSE OBJECT OWNS (1.6.143; CCLLIB.md's decision 2): an instance's object is taken, an own pointer and a
+%% struct of the program that holds instances refused (ccllib_object_element/3), and the instance is trusted; its drop
+%% and reset drop the object before the free, `for_overwrite' gives a zero object, which a drop takes, and release is no
+%% function of it -- the program's free of the pointer would drop nothing of what the object owns
+ccllib_unique_ptr_own_text(release, _, _) :- !,
+    ccl_macro_error('a unique_ptr whose object owns gives no release: a free of its pointer would drop nothing that the object owns').
+ccllib_unique_ptr_own_text(reset, T, Text) :- !, ccllib_edrop_stmt(T, '*u->p', D),
+    atomic_list_concat(['void @{N}_reset(@N *u) { if (u->p) ', D, ' free(u->p); u->p = 0; }'], Text).
+ccllib_unique_ptr_own_text(reset2, T, Text) :- !, ccllib_edrop_stmt(T, '*u->p', D),
+    atomic_list_concat(['void @{N}_reset2(@N *u, own @T *x) { if (u->p) ', D, ' free(u->p); u->p = x; }'], Text).
+ccllib_unique_ptr_own_text(make_unique_for_overwrite, _,
+    "@N @{N}_make_unique_for_overwrite(void) { @N u; u.p = calloc(1, sizeof *u.p); if (!u.p) abort(); return u; }") :- !.
 pointer_unique_ptr.
 maker_unique_ptr_make_unique.
 maker_unique_ptr_make_unique_for_overwrite.
@@ -120,10 +137,10 @@ ccllib_shared_ptr_names(T, N, B, P) :-
 %% bring the count down -- its last strong owner ends the object, and the last owner of either kind frees the slot. A
 %% handle's functions call them; *p, p->m and get(p) take no lock, since a strong handle keeps its block live.
 type_shared_ptr([T], base([], [typedef(N)]), Items) :- !,
-    ccllib_shared_ptr_names(T, N, B, P), ccllib_plain_element('a shared_ptr''s object', T),
+    ccllib_shared_ptr_names(T, N, B, P), ccllib_object_element('a shared_ptr''s object', T, N),
     ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a shared_ptr''s object is no array: shared_ptr<T[]> waits') ; true ),
     ( catch(ccl_resolve_type(T, base(_, [void])), _, fail) -> ccl_macro_error('a shared_ptr''s object is no void') ; true ),
-    ccllib_shared_ptr_release(drop, '@N', '@{N}', '@{P}_down', Drop),
+    ccllib_shared_ptr_release(drop, '@N', '@{N}', '@{P}_down', Drop), ccllib_shared_ptr_down(T, Down),
     atomic_list_concat(['typedef struct @B { size_t strong, weak; int live; @T v; } @B;
 typedef struct @N { own size_t *slot; } @N;
 own @B *@P[4096];
@@ -141,13 +158,23 @@ size_t @{P}_put(own @B *b) {
     return i + 1;
 }
 size_t @{P}_count(size_t i) { @{P}_enter(); @B *b = @P[i - 1]; size_t n = b ? b->strong : 0; @{P}_leave(); return n; }
-void @{P}_down(size_t i) { @{P}_enter(); @B *b = @P[i - 1]; if (b && b->strong && --b->strong == 0) { b->live = 0; if (!b->weak) @P[i - 1] = 0; } @{P}_leave(); }
+', Down, '
 @N @{P}_hold(own @B *b) { @N u; own size_t *s = malloc(sizeof *s); if (!s) abort(); *s = @{P}_put(b); u.slot = s; return u; }
 ', Drop], Text),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = name(B), 'P' = name(P)], Items).
 type_shared_ptr(_, _, _) :- ccl_macro_error('a shared_ptr takes one type, its object''s: a deleter waits').
+%% THE LAST STRONG HANDLE ENDS THE OBJECT (1.6.143): a plain object is left in its block; an object that owns is taken out
+%% of the block under the lock, into a local that the autodrop drops after the lock is left -- a drop that reaches the
+%% same pool, `shared_ptr<node>' in a node, takes the lock again. The block's bytes of the object are read no more: a
+%% dead block is freed alone, and a lock of it fails
+ccllib_shared_ptr_down(T, 'void @{P}_down(size_t i) { @{P}_enter(); @B *b = @P[i - 1]; if (b && b->strong && --b->strong == 0) { b->live = 0; if (!b->weak) @P[i - 1] = 0; } @{P}_leave(); }') :-
+    \+ ccllib_owning(T, _), !.
+ccllib_shared_ptr_down(_, 'void @{P}_down(size_t i) { @T v; @{P}_enter(); @B *b = @P[i - 1]; if (b && b->strong && --b->strong == 0) { b->live = 0; v = b->v; if (!b->weak) @P[i - 1] = 0; } @{P}_leave(); }').
 fn_shared_ptr(Name, [T], Items) :-
-    ccllib_shared_ptr_text(Name, Text), ccllib_shared_ptr_names(T, N, B, P),
+    (   Name == make_shared_for_overwrite, ccllib_owning(T, _)   % a zero object, which a drop takes (1.6.143)
+    ->  Text = "@N @{N}_make_shared_for_overwrite(void) { own @B *b = calloc(1, sizeof *b); if (!b) abort(); return @{P}_hold(b); }"
+    ;   ccllib_shared_ptr_text(Name, Text) ),
+    ccllib_shared_ptr_names(T, N, B, P),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = name(B), 'P' = name(P)], Items).
 %% a handle's drop and its reset, of either kind, one text by two names: the handle's own slot number is freed and
 %% nulled, and the pool's function brings its count down. reset is no call of the drop, since the safe part follows no
@@ -194,7 +221,7 @@ ccllib_weak_ptr_names(T, W, S, B, P) :-
     ccl_instance_name(weak_ptr, [T], W), ccl_instance_name(shared_ptr, [T], S),
     atomic_list_concat([S, '_block'], B), atomic_list_concat([S, '_pool'], P).
 type_weak_ptr([T], base([], [typedef(W)]), Items) :- !,
-    ccllib_weak_ptr_names(T, W, S, B, P), ccllib_plain_element('a weak_ptr''s object', T),
+    ccllib_weak_ptr_names(T, W, S, B, P), ccl_instance_name(shared_ptr, [T], SN), ccllib_object_element('a weak_ptr''s object', T, SN),
     ccl_tmacro_instance(shared_ptr, type_shared_ptr, [T], 0, _),
     ccllib_shared_ptr_release(drop, '@W', '@{W}', '@{P}_weak_down', Drop),
     atomic_list_concat(['typedef struct @W { own size_t *slot; } @W;

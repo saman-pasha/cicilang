@@ -15,15 +15,19 @@
 %%
 %% type_span/3 gives the instance's type, `span_int': the first element and the count. fn_span/3 gives ONE function of
 %% the instance at its first use. The names are std::span's. What differs from C++ is CCLLIB.md's section of the span:
-%% an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2); a place or a count past
-%% the end stops the program (abort), where C++ is undefined; front, back and at are values, as a vector's are; there
-%% is no fixed extent (`span<int, 5>'), no as_bytes (C has no std::byte) and no reverse iterator.
+%% an element holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143), whose front,
+%% back and at are refused, as they would copy it out; a place or a count past the end stops the program (abort), where
+%% C++ is undefined; front, back and at are values, as a vector's are; there is no fixed extent (`span<int, 5>'), no
+%% as_bytes (C has no std::byte) and no reverse iterator.
 :- ensure_loaded(library(ccllib/ccllib)).
 view_span.
 type_span([T], base([], [typedef(N)]), Items) :- !,
-    ccl_instance_name(span, [T], N), ccllib_plain_element('a span''s element', T),
+    ccl_instance_name(span, [T], N), ccllib_object_element('a span''s element', T, N),
     ccl_c_items("typedef struct @N { @T *data; size_t len; } @N;", ['N' = name(N), 'T' = type(T)], Items).
 type_span(_, _, _) :- ccl_macro_error('a span has one type argument: its count is its object''s, and a fixed extent (span<T, N>) waits').
+fn_span(Name, [T], _) :- memberchk(Name, [at, front, back]), ccllib_owning(T, _), !,
+    atomic_list_concat(['a span sees elements that it does not own, and ', Name, ' would copy one that owns out of it: read it in place, s[i]'], M),
+    ccl_macro_error(M).
 fn_span(Name, [T], Items) :-
     ccl_instance_name(span, [T], N), ccllib_span_fn(Name, N, T, Text, Holes),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)|Holes], Items).

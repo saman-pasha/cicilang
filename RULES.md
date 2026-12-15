@@ -13550,28 +13550,28 @@ in the first topic (The ccllib gate).
   lines, and the four of the hash table another. (0.275, 0.283)
 - **A CONTAINER OF OWNERS: A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS** (1.6.141; the owner's decision of
   2026-12-14, `CCLLIB.md`'s decision 2; `ccllib_element/3`, `ccllib_owning/2`, `ccllib_trust/1`, the check's
-  `ck_trusted_fn/1`): an element whose type has a drop -- an instance's, a struct's of the program that holds instances
-  -- or an own pointer, freed by `free` or by the function that its `own(fn)` names, is taken by `vector`, `deque`,
-  `stack`, `queue`, `priority_queue`, and as a value by `map`, `multimap`, `unordered_map` and `unordered_multimap`; the
-  instance is marked `trusted(N)` beside the unit's instances, and the safe part does not walk the C text of its
-  functions. That text moves an element into the buffer at a push, moves one out at `at`, `front`, `back`, `top`,
-  `value` and `get` -- it leaves an empty object or a null pointer in its place, which the drop takes (`__take`) -- and
-  at `pop`, drops one that leaves at `clear`, `erase`, `erase_value`, a `resize` that shrinks, `assign`, an insert of a
-  key that the map has (the value that the call keeps nowhere, `__xdrop`) and an `insert_or_assign` over one (the old
-  value), and copies one by its type's clone at `clone`, `insert` of n, a range, `resize`'s and `assign`'s value
-  (`__eclone`) -- a literal's elements move in since 1.6.142, below --; an own pointer has no clone, so a function that
-  copies an element is no function of such an instance (`owner_no_clone.c`). The drop drops each element, after a test
-  of the buffer, which C++'s return of a local nulls. A buffer of own pointers owns as a pointer
-  (`ccllib_buffer_type/2`, `own` on the outer pointer), so a pointer read out of an element is a borrow of the buffer
-  that a call that may replace it ends (`owner_borrow_clear.c`); a node's or a slot's array of own pointers holds them
-  as plain pointers (`ccllib_slot_type/2`), since an array of own pointers is an own array, whose stores the lowering
-  drains. A priority_queue of such elements orders them by `<` alone: a comparison's name would take them by value
-  (`pq_owner_cmp.c`). An element that holds a pointer it does not own is refused as before, in new words, `a vector's
-  element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own`; a key
-  keeps the old words, `a set's element is a value with no pointer in it, and string holds one` (`set_of_strings.c`).
-  The program's own code is checked as before, and copying such an element by value out of its place is refused (the
-  safe part's rule of an owner copied out of a borrow). `test/ccllib/owners.c` and its twin over `std::`, the three runs
-  the same and clean under valgrind; `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
+  `ck_trusted_fn/1`): an element whose type has a drop -- an instance's object; a struct of the program that holds
+  instances is refused since 1.6.143 -- or an own pointer, freed by `free` or by the function that its `own(fn)` names,
+  is taken by `vector`, `deque`, `stack`, `queue`, `priority_queue`, and as a value by `map`, `multimap`,
+  `unordered_map` and `unordered_multimap`; the instance is marked `trusted(N)` beside the unit's instances, and the
+  safe part does not walk the C text of its functions. That text moves an element into the buffer at a push, moves one
+  out at `at`, `front`, `back`, `top`, `value` and `get` -- it leaves an empty object or a null pointer in its place,
+  which the drop takes (`__take`) -- and at `pop`, drops one that leaves at `clear`, `erase`, `erase_value`, a `resize`
+  that shrinks, `assign`, an insert of a key that the map has (the value that the call keeps nowhere, `__xdrop`) and an
+  `insert_or_assign` over one (the old value), and copies one by its type's clone at `clone`, `insert` of n, a range,
+  `resize`'s and `assign`'s value (`__eclone`) -- a literal's elements move in since 1.6.142, below --; an own pointer
+  has no clone, so a function that copies an element is no function of such an instance (`owner_no_clone.c`). The drop
+  drops each element, after a test of the buffer, which C++'s return of a local nulls. A buffer of own pointers owns as
+  a pointer (`ccllib_buffer_type/2`, `own` on the outer pointer), so a pointer read out of an element is a borrow of the
+  buffer that a call that may replace it ends (`owner_borrow_clear.c`); a node's or a slot's array of own pointers holds
+  them as plain pointers (`ccllib_slot_type/2`), since an array of own pointers is an own array, whose stores the
+  lowering drains. A priority_queue of such elements orders them by `<` alone: a comparison's name would take them by
+  value (`pq_owner_cmp.c`). An element that holds a pointer it does not own is refused as before, in new words, `a
+  vector's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own`;
+  a key keeps the old words, `a set's element is a value with no pointer in it, and string holds one`
+  (`set_of_strings.c`). The program's own code is checked as before, and copying such an element by value out of its
+  place is refused (the safe part's rule of an owner copied out of a borrow). `test/ccllib/owners.c` and its twin over
+  `std::`, the three runs the same and clean under valgrind; `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
 - **THE REST OF THE CONTAINERS OF OWNERS** (1.6.142; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 2; the
   rule above, over seven modules more): `list`, `forward_list`, `array`, `optional`, `pair`, `tuple` and `variant` take
   an element, a value, a member or an alternative that owns, and mark the instance trusted. A LIST'S AND A FORWARD
@@ -13601,6 +13601,36 @@ in the first topic (The ccllib gate).
   array moved whole, as C and as C++. `__take` clears a slot by clang's `__builtin_memset` over `void *`: a call whose
   first argument is an instance's object is a call by name, and `__builtin_memset(e, ...)` was `basic_string_char has no
   function __builtin_memset`. (1.6.142)
+- **THE SMART POINTERS, ANY AND SPAN OF OWNERS** (1.6.143; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 2;
+  the rules above, over five modules more): a `unique_ptr`'s, a `shared_ptr`'s and a `weak_ptr`'s object, an `any`'s
+  value and a `span`'s element may be an instance's object that owns -- `unique_ptr<string>`, `shared_ptr<vector<int>>`,
+  `any<> a = s;` over a string, `span<string>` over a vector of strings -- and the instance is trusted
+  (`ccllib_object_element/3`). AN OWN POINTER IS NO SUCH OBJECT: the smart pointer owns its object already, `a
+  unique_ptr's object that owns is an instance's object, and ptr_own_char is an own pointer: the object is the pointee`
+  (`unique_ptr_of_own_ptr.c`). A UNIQUE_PTR'S drop and `reset` drop the object before the free;
+  `make_unique_for_overwrite` gives a zero object, which a drop takes; `release` would hand the program a pointer whose
+  free drops nothing of what the object owns, `a unique_ptr whose object owns gives no release`
+  (`unique_ptr_release_owner.c`). A SHARED_PTR'S last strong handle takes the object out of its block under the pool's
+  lock and drops it after the lock is left (`ccllib_shared_ptr_down/2`): a drop that reaches the same pool takes the
+  lock again, and nothing reads the block's bytes of the object after, as a dead block is freed alone -- a zero written
+  there was the same program, and its broken copy was not caught; `make_shared_for_overwrite` gives a zero object; a
+  weak_ptr observes the block as before. AN ANY holds two pointers more, the value's drop and its copy, which its birth
+  `any_of_<word>` sets to two static functions over the instance's `_drop` and `_clone`: `any_drop`, `reset` and `clone`
+  reach the value's own -- `clone` holds its new block in the copy that it gives, whose autodrop frees it where the
+  value's copy, a call through a pointer, throws in C++ (a plain local was `owner live where a call may throw` in
+  `any.c`, as C++) --, `swap` exchanges them, and `any_cast` gives a copy, as C++'s `any_cast<T>(a)` of an any does; the
+  tag is the word of the type that the value's type resolves to (`ccllib_any_type_tag/3`), so `any<> a = s;` over a
+  `string` and `any_cast<string>(a)` name one type, where `basic_string_char` and `string` were two and the cast stopped
+  the program. A struct of the program that holds instances has no clone, `a type 'bag': an any's value that owns is an
+  instance's object, whose clone the any calls, and a struct that holds instances has none` (`any_of_holder.c`). A SPAN
+  sees elements that it does not own: `s[i]` is a place, and `at`, `front` and `back` would copy one out, `a span sees
+  elements that it does not own, and at would copy one that owns out of it: read it in place, s[i]` (`span_at_owner.c`).
+  A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES IS NO ELEMENT of any container: its drop has a name that no C text
+  writes, `typedef.bag.drop`, and it has no clone -- `vector<bag>` was `the text does not read as file-scope items` at
+  1.6.141 and 1.6.142 --, so `ccllib_element/3` refuses it, `a vector's element that owns is an instance's object or an
+  own pointer, and bag is a struct of the program that holds instances` (`element_struct_holder.c`).
+  `test/ccllib/owners3.c` and its twin over `std::`, the three runs the same and clean under valgrind as C and as C++.
+  (1.6.143)
 - - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
   and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
   1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
@@ -14205,9 +14235,10 @@ in the first topic (The ccllib gate).
   `T` takes elements of `T`, and a span of `const T` those of `T` too, a span's among them (`span<const int> c = s;`):
   `span<int> s = a;` over a `const int a[3]` is `a span_int is not made of an array of const_int: its elements are int`.
   A pointer alone makes no span (`a span_int is not made of a value of the type ptr_int`), nor a deque, whose elements
-  do not stand in one buffer. Its element is a value with no pointer in it, as a vector's is (decision 2). There is no
-  fixed extent: `span<int, 4>` is `a span has one type argument: its count is its object's, and a fixed extent (span<T,
-  N>) waits`. (0.295)
+  do not stand in one buffer. Its element holds no pointer or owns what it points to, as a vector's (decision 2; an
+  instance's object that owns since 1.6.143, whose `at`, `front` and `back` are refused: it is read in place). There is
+  no fixed extent: `span<int, 4>` is `a span has one type argument: its count is its object's, and a fixed extent
+  (span<T, N>) waits`. (0.295)
 - THE SURFACE OF `std::span`: `size`, `size_bytes`, `empty`, `data`, `begin`, `end`, `s[i]` (`_index`, a place: `s[i] =
   x` writes the source's element), C++26's `at`, `front`, `back`, `first`, `last`, `subspan` from an offset and of a
   count (`dynamic_extent` the rest), and the functions that make one of each source. WHAT DIFFERS FROM C++: a place or a
@@ -14460,12 +14491,13 @@ in the first topic (The ccllib gate).
   purpose, six are refused in the module's own text before any program runs -- a `release` and a `reset` that keep the
   pointer, and a `swap` of one side, `a borrowed struct's own field not whole at the return`; a `reset` and a `reset(p,
   r)` that free nothing, `owner overwritten while live`; a drop that frees nothing, `owner leaked`. (0.309)
-- WHAT DIFFERS FROM C++: the object is a value with no pointer in it (decision 2), no array and no void -- `a
-  unique_ptr's object is a value with no pointer in it, and ptr_char holds one`, `a unique_ptr's object is no array:
-  unique_ptr<T[]> waits` (a type of no bound has no word, `ccl_type_word/2`), `a unique_ptr's object is no void` --; one
-  type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter waits -- a C owner names the release
-  of an object of another kind by `own(fn)` at its declaration since 1.6.138 (0.307's question of a `FILE` and an
-  `SSL_SESSION`), and a unique_ptr takes no such word; make_unique takes a value of T or none, where C++ passes its
+- WHAT DIFFERS FROM C++: the object holds no pointer or owns what it points to (decision 2; an instance's object that
+  owns since 1.6.143, the smart pointers of owners above), no array and no void -- `a unique_ptr's object holds no
+  pointer or owns what it points to, and ptr_char holds a pointer that it does not own`, `a unique_ptr's object is no
+  array: unique_ptr<T[]> waits` (a type of no bound has no word, `ccl_type_word/2`), `a unique_ptr's object is no void`
+  --; one type, `a unique_ptr takes one type, its object's: a deleter waits` -- a deleter waits -- a C owner names the
+  release of an object of another kind by `own(fn)` at its declaration since 1.6.138 (0.307's question of a `FILE` and
+  an `SSL_SESSION`), and a unique_ptr takes no such word; make_unique takes a value of T or none, where C++ passes its
   arguments to a constructor; a unique_ptr is made of an own pointer, and the address of a local is none, `a
   unique_ptr_point is not made of a value of the type ptr_point`; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its
   `_bool` and its relations with a null pointer since 1.6.130, and `p == 0` and the order beside a null pointer since
@@ -14518,12 +14550,13 @@ in the first topic (The ccllib gate).
 - WHAT DIFFERS FROM C++: an assignment or a call MOVES a shared_ptr, as every object of an instance's type is moved, and
   `clone(p)` is the copy, where C++ copies; `if (p)`, `!p`, `p == NULL` and `p == nullptr` are its `_bool` and its
   relations with a null pointer since 1.6.130, and `p == 0` and the order beside a null pointer since 1.6.132; the
-  object is a value with no pointer in it (decision 2), no array and no void -- `a shared_ptr's object is a value with
-  no pointer in it, and ptr_char holds one`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's
-  object is no void` --; one type, `a shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a
-  value of T or none, where C++ passes its arguments to a constructor; there is no deleter, no aliasing constructor, no
-  `weak_ptr<T>` and no `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits
-  because it shares the block's counts and needs the pool and a `shared_ptr<T>` of the unit. (1.1.3)
+  object holds no pointer or owns what it points to (decision 2; an instance's object that owns since 1.6.143), no array
+  and no void -- `a shared_ptr's object holds no pointer or owns what it points to, and ptr_char holds a pointer that it
+  does not own`, `a shared_ptr's object is no array: shared_ptr<T[]> waits`, `a shared_ptr's object is no void` --; one
+  type, `a shared_ptr takes one type, its object's: a deleter waits`; make_shared takes a value of T or none, where C++
+  passes its arguments to a constructor; there is no deleter, no aliasing constructor, no `weak_ptr<T>` and no
+  `enable_shared_from_this` yet, and `hash(p)` and `out << p` came at 1.6.130. `weak_ptr` waits because it shares the
+  block's counts and needs the pool and a `shared_ptr<T>` of the unit. (1.1.3)
 - `test/ccllib/shared_ptr.c` -- the birth, make_shared of a value and of none, make_shared_for_overwrite, `*p` and
   `p->m` as values and as places, `get`, `use_count`, `unique`, `clone` as a second owner, `reset` of none and of a
   value, `swap`, each relation, a move by an assignment, into a function and out of one, and a shared_ptr of an int, of
@@ -14585,13 +14618,14 @@ in the first topic (The ccllib gate).
   and a program's typedefs) and the text is read with that type. `has_value`, `reset`, `swap`, `clone` and the drop are
   the rest. `any_cast` of an empty any or of a type it does not hold stops the program (abort); an object with a pointer
   is refused where the value is made (`a type 'ptr_int': an any holds a value with no pointer in it, and that type is a
-  pointer or an array`). `make_any<T>`, `any_cast<T>(&a)` and `type(a)` wait; `any<> a = x;` is the birth. The reader's
-  block-declaration rule (0.114) already makes `any(b)` over a bitset the call by name -- a lone name in parentheses in
-  a block is the expression -- so a unit with both modules reads it as the call. `test/ccllib/any.c` and its twin
-  over `std::any` print the same 5 lines; `alone/any_rules.c` at 20,011 checks; `safe/any_of_pointer.c` and
-  `any_of_array.c`; `stops.c`'s two cases of `any_cast`. Three copies broken on purpose -- a birth that does not copy,
-  a cast that does not compare the type's number, a clone that shares the pointer -- are each caught: the birth's and
-  the clone's by the rules program, the cast's by `stops.c`. (1.1.5)
+  pointer or an array`), and an instance's object that owns is held since 1.6.143, its drop and its copy through two
+  pointers of the any (the smart pointers of owners above). `make_any<T>`, `any_cast<T>(&a)` and `type(a)` wait; `any<>
+  a = x;` is the birth. The reader's block-declaration rule (0.114) already makes `any(b)` over a bitset the call by
+  name -- a lone name in parentheses in a block is the expression -- so a unit with both modules reads it as the call.
+  `test/ccllib/any.c` and its twin over `std::any` print the same 5 lines; `alone/any_rules.c` at 20,011 checks;
+  `safe/any_of_pointer.c` and `any_of_array.c`; `stops.c`'s two cases of `any_cast`. Three copies broken on purpose -- a
+  birth that does not copy, a cast that does not compare the type's number, a clone that shares the pointer -- are each
+  caught: the birth's and the clone's by the rules program, the cast's by `stops.c`. (1.1.5)
 - **`weak_ptr<T>` OBSERVES A SHARED_PTR'S BLOCK: THE SAME OWN SLOT NUMBER AND POOL, AND THE WEAK COUNT** (1.1.5;
   `CCLLIB.md`'s phase 1b): `type_weak_ptr/3` makes `weak_ptr<T>` and, with it, the `shared_ptr<T>` instance of the unit
   (`ccl_tmacro_instance/2`), so both name one block and pool; the weak handle is the shared handle's shape, and its drop
@@ -21800,14 +21834,14 @@ in the first topic (The ccllib gate).
 
 The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision below is a rule of the language or of ccllib
 that is not done yet; the record that it closes stands in its topic below until its step is done. 1.6.137 did three of
-them, each now a rule of the reader's topic of autodrop: a struct's drop of its members, the drop of the old value at
-an assignment through a pointer, a member or an element, and a global's drop after `main`; 1.6.138 did three more:
-ccllib's C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an
-owner's declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own
-forms); 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe
-part's topic of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and
-methods (the topic of free functions as overload sets), and 1.6.141 and 1.6.142 parts of another, the containers of
-owners (the ccllib topic), and the two items below keep what they left.
+them, each now a rule of the reader's topic of autodrop: a struct's drop of its members, the drop of the old value at an
+assignment through a pointer, a member or an element, and a global's drop after `main`; 1.6.138 did three more: ccllib's
+C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an owner's
+declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own forms);
+1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe part's topic
+of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and methods (the topic
+of free functions as overload sets), and 1.6.141, 1.6.142 and 1.6.143 parts of another, the containers of owners (the
+ccllib topic), and the two items below keep what they left.
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 LEFT (the topic of free functions as
   overload sets): a constructor (`C1`, and `C2` for a base's subobject), a destructor (`D1`, `D2`, and `D0` in a table),
@@ -21815,13 +21849,13 @@ owners (the ccllib topic), and the two items below keep what they left.
   call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
   constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
   namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140.
-- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.142 LEFT (`CCLLIB.md`'s decision 2): `unique_ptr`,
-  `shared_ptr`, `weak_ptr` and `any` refuse an object that owns, as before (`a unique_ptr's object is a value with no
-  pointer in it, and ptr_char holds one`), and so do a `span`, a view whose element a read moves out of no owner, and
-  the keys of the ordered and unordered containers, `set<string>` and `map<string, int>`: a key is taken by value by
-  `find`, `count` and the rest, each call a move. 1.6.141 took the vector, the deque, the three adaptors and the values
-  of the four maps, and 1.6.142 the list, the forward list, the array, the optional, the pair, the tuple, the variant
-  and the literals.
+- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.143 LEFT (`CCLLIB.md`'s decision 2): the keys of the
+  ordered and unordered containers refuse a key that owns, as before, `set<string>` and `map<string, int>`: a key is
+  taken by value by `find`, `count` and the rest, each call a move; and a struct of the program that holds instances is
+  no element of any container, `vector<bag>`, as its drop has a name that no C text writes and it has no clone. 1.6.141
+  took the vector, the deque, the three adaptors and the values of the four maps, 1.6.142 the list, the forward list,
+  the array, the optional, the pair, the tuple, the variant and the literals, and 1.6.143 the unique_ptr, the
+  shared_ptr, the weak_ptr, the any and the span.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an

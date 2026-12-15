@@ -653,15 +653,16 @@ What every module does:
   drops it where its scope ends, as C++ runs its destructor. It moves where
   C++ writes `std::move`: by an assignment, into a call and out of one.
   `clone(v)` copies it.
-* An element holds no pointer, or owns what it points to: a vector, a
-  deque, a stack, a queue and a priority queue of vectors, of strings or of
-  own pointers, and a map whose values are such, are taken since 1.6.141
+* An element holds no pointer, or owns what it points to: a vector, a deque,
+  a stack, a queue and a priority queue of vectors, of strings or of own
+  pointers, and a map whose values are such, are taken since 1.6.141
   (`CCLLIB.md`'s decision 2), and a list, a forward list, an array, an
-  optional, a pair, a tuple and a variant since 1.6.142. The container's C
-  text moves an element in and out, drops it where it leaves, and copies it
-  by its clone; `at`, `front` and `value` move it out, and a literal's
-  elements move in. A key, a span's element and a smart pointer's object
-  hold no pointer.
+  optional, a pair, a tuple and a variant since 1.6.142, and a unique_ptr's,
+  a shared_ptr's and a weak_ptr's object, an any's value and a span's
+  element since 1.6.143. The container's C text moves an element in and out,
+  drops it where it leaves, and copies it by its clone; `at`, `front` and
+  `value` move it out, and a literal's elements move in. A key holds no
+  pointer, and a struct of the program that holds a vector is no element.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator

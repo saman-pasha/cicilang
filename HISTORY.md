@@ -459,6 +459,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.140 | the decided steps: the program's own C++ functions and methods take clang++'s Itanium names, and link both ways with clang++'s objects | flow GREEN 0 findings, compile GREEN 719; 13 broken copies caught; the ccllib programs as C++ by hand, 39 the same; the chain over 1.6.139: toolchain, flow, reader, compile GREEN |
 | 1.6.141 | the decided steps: containers of owners -- vector, deque, stack, queue, priority_queue and the four maps' values trusted for elements that own; an owner copied out of a borrow refused | flow GREEN 0 findings, compile GREEN 723, ccllib GREEN 40/200/21 over the step's copy; 50 broken copies caught; the chain over 1.6.139: driver RED 1 (mended), objects, proof, cross 369, libcxx 24 GREEN |
 | 1.6.142 | the rest of the containers of owners -- list, forward_list, array, optional, pair, tuple and variant trusted for parts that own; a literal's elements moved into their container | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 41/206/21 over the step's copy; 55 broken copies caught; the chain over 1.6.139: cpp GREEN 2314, ccllib GREEN 39/196/21 |
+| 1.6.143 | the smart pointers, any and span of owners -- unique_ptr, shared_ptr, weak_ptr, any and span trusted for an object that owns; a struct that holds instances refused | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 42/211/21 over the step's copy; 20 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35408,3 +35409,54 @@ in three runs, 206 refused, 21 alone (1835 s). Ten C++ builds over ccllib's modu
 `ccllibmembers.cpp`, `ccllibnullptr.cpp`, `ctextcpp.cpp`, `structdrops.c`, `autodrop.c`, `literal.c`, `tvector.c`,
 `ownerkept.c`, `ccvector.c` -- print what they printed. The C++ gate did not run over 1.6.140, 1.6.141 or this tree,
 and nothing else is claimed GREEN.
+
+## 1.6.143 — the smart pointers, any and span of owners
+
+**1.6.143: more of the last of the owner's decisions of 2026-12-14 is done -- a unique_ptr's, a shared_ptr's and a
+weak_ptr's object, an any's value and a span's element may be an instance's object that owns, and a struct of the
+program that holds instances, which no container could hold, is refused by name.**
+
+1. AN OBJECT THAT OWNS (`ccllib_object_element/3`): a smart pointer's object and a span's element that own are an
+   instance's object, taken as a container's element is, and the instance is trusted. An own pointer is no such object:
+   the smart pointer owns its object already, and `unique_ptr<own char *>` is refused by name.
+2. THE UNIQUE_PTR (`ccllib_unique_ptr_own_text/3`): its drop and `reset` drop the object before the free;
+   `make_unique_for_overwrite` gives a zero object, which a drop takes (`calloc`); `release` is refused, as the
+   program's free of its pointer would drop nothing of what the object owns.
+3. THE SHARED_PTR AND THE WEAK_PTR (`ccllib_shared_ptr_down/2`): the last strong handle takes the object out of its
+   block under the pool's lock, and the autodrop drops the local after the lock is left -- a drop that reaches the same
+   pool takes the lock again. Nothing reads the block's bytes of the object after it: a zero written there was the same
+   program, whose broken copy was not caught, and it is gone. `make_shared_for_overwrite` gives a zero object. A
+   weak_ptr names the shared_ptr's instance, which the element trusts.
+4. THE ANY (`ccllib_any_owning/3`, `ccllib_any_type_tag/3`): the struct holds two pointers more, the value's drop and
+   its copy, which the birth sets to two static functions over the instance's `_drop` and `_clone`; `any_drop`, `reset`
+   and `clone` reach them, `swap` exchanges them, and `any_cast` gives a copy. The step's first ccllib gate was RED,
+   three failures: `any.c` and `alone/any_rules.c` as C++ were `owner live where a call may throw, and no defer frees
+   it: 'p' in call(arrow(id(a),copy))` -- `clone` held its new block in a plain local while it called the value's copy
+   through a pointer, which may throw in C++; the block stands in the copy that `clone` gives now, whose autodrop frees
+   it. The probes found the tag of a string wrong: the birth named the value's type `basic_string_char` and the cast
+   `string`, two numbers, and the cast stopped the program; the tag is the resolved type's word now. A struct of the
+   program that holds instances has no clone, and is refused.
+5. THE SPAN: an element that owns is seen, `s[i]` a place; `at`, `front` and `back` would copy one out of a buffer that
+   the span does not own, and are refused by name.
+6. A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES AS AN ELEMENT (`ccllib_element/3`): its drop is named
+   `typedef.bag.drop`, which no C text can write, and it has no clone; `vector<bag>` was `the text does not read as
+   file-scope items` at 1.6.141 and 1.6.142, and the probes of this step met it. It is refused by name now, and it stays
+   Not done.
+
+THE FIXTURES. `test/ccllib/owners3.c` and its twin `owners3.cpp` over `std::`: the three runs print the same lines, and
+the C and C++ builds are clean under valgrind. Refused, as C and as C++: `test/ccllib/safe/unique_ptr_release_owner.c`,
+`unique_ptr_of_own_ptr.c`, `span_at_owner.c`, `any_of_holder.c`, `element_struct_holder.c`. Four refusals of a borrowed
+pointer take the containers' words: `unique_ptr_of_pointer.c`, `shared_ptr_of_pointer.c`, `weak_ptr_of_pointer.c`,
+`span_of_pointers.c`.
+
+THE BROKEN COPIES: 21 texts, each breaking one rule of the step -- the element's kinds, the unique_ptr's drop, reset,
+release and zero object, the shared_ptr's last handle, the any's drop, copy, tag and cast, the span's refusals. The first
+run left one uncaught: the shared_ptr's zero write of the block's object after its move out, which nothing read again,
+the same program as none; it is gone (`ccllib_shared_ptr_down/2`). 20, all caught.
+
+THE VERSIONS. The module 1.6.143. The reader 276. The lowering 304. cocolog 3.82.1 (b323c42).
+
+THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the same library as the commit: the flow
+gate GREEN, 0 findings (571 s); the compile gate GREEN, 724 ok and 0 failed (56 s); the ccllib gate GREEN, 42 programs
+in three runs, 211 refused, 21 alone (1630 s). The first ccllib run was RED, three failures, which item 4 tells of with
+their mend. The C++ gate did not run over 1.6.140 to 1.6.143, and nothing else is claimed GREEN.
