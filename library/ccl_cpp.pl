@@ -837,10 +837,11 @@ cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_
 %% unit that makes it; one whose key function another unit defines keeps its own copy, `B.vtable', internal. The table was
 %% `B.vtable' always, internal, and a unit of clang++'s that constructs a class whose key function the program defines found no
 %% `_ZTV1B' at the link
-cpp_table_links(Is0, Is) :- ( catch('$cpp_table'(_, _), _, fail) -> findall(K, cpp_item_defines(Is0, K), Ds0), sort(Ds0, Ds), cpp_table_links_(Is0, Ds, Is) ; Is = Is0 ).
+cpp_table_links(Is0, Is) :- ( catch('$cpp_table'(_, _), _, fail) -> findall(K, cpp_item_defines(Is0, K), Ds0), sort(Ds0, Ds), cpp_table_links_(Is0, Ds, Is1), cpp_ita_thunks(Is0, Ds, Ts), append(Is1, Ts, Is) ; Is = Is0 ).
 cpp_table_links_([], _, []).
 cpp_table_links_([namespace(L, N, Js0)|Is0], Ds, [namespace(L, N, Js)|Is]) :- is_list(Js0), !, cpp_table_links_(Js0, Ds, Js), cpp_table_links_(Is0, Ds, Is).
 cpp_table_links_([declaration(L, static, B, [var(Name, T, I)])|Is0], Ds, [declaration(L, Sto, B, [var(Name, T, I)])|Is]) :- atom(Name), catch('$cpp_table'(Name, C), _, fail), cpp_table_link(C, Name, Ds, Sto), !, cpp_table_links_(Is0, Ds, Is).
+cpp_table_links_([declaration(L, static, B, [var(Name, T, I)])|Is0], Ds, [declaration(L, Sto, B, [var(Name, T, I)])|Is]) :- atom(Name), catch('$cpp_vtt_sto'(Name, Sto), _, fail), !, cpp_table_links_(Is0, Ds, Is).   % the VTT by its class's tables (1.6.151)
 cpp_table_links_([I|Is0], Ds, [I|Is]) :- cpp_table_links_(Is0, Ds, Is).
 cpp_item_defines(Is, K) :- member(I, Is), ( I = function(_, _, _, K, _, _, B), atom(K), B \== none ; I = namespace(_, _, Js), is_list(Js), cpp_item_defines(Js, K) ; I = extern_c(_, Js), is_list(Js), cpp_item_defines(Js, K) ).
 cpp_table_link(C, Name, Ds, Sto) :- \+ cpp_lib_class(C),
@@ -851,6 +852,7 @@ cpp_table_link(C, Name, Ds, Sto) :- \+ cpp_lib_class(C),
     ;   cpp_key_function(C, Name, KF) -> memberchk(KF, Ds), Sto = none
     ;   Sto = linkonce ), !,
     assertz('$cpp_ita_sym'(Name, Sym)),
+    ( cpp_vtt_emits(C) -> cpp_vtt_name(C, VTT), atom_concat('_ZTT', RN, TSym), assertz('$cpp_ita_sym'(VTT, TSym)), assertz('$cpp_vtt_sto'(VTT, Sto)) ; true ),   % its VTT, `_ZTT' (1.6.151), beside it
     ( Secs == [] -> true ; forall(nth0(K, [Name|Secs], M), assertz('$cpp_vt_gmember'(M, Name, K))) ).
 %% A CLASS OF SECONDARY TABLES AND NO VIRTUAL BASE (1.6.150; Itanium 2.5.2, the virtual table group): its tables are ONE object,
 %% `_ZTV4Both', the primary first and each secondary after it in its sub-object's order, which a pre-order of the bases gives
@@ -867,6 +869,47 @@ cpp_key_cand(C, method(_, Qs, _, M, Ps, _, none), KF) :- is_list(Qs), \+ memberc
 cpp_key_cand(C, dtor(_, Qs, none), KF) :- ( is_list(Qs) -> \+ memberchk(inline, Qs) ; true ), atomic_list_concat([C, '.dtor.0'], KF).
 cpp_term_has_atom(T, A) :- T == A, !.
 cpp_term_has_atom(T, A) :- compound(T), T =.. [_|As], member(X, As), cpp_term_has_atom(X, A), !.
+%% THE PROGRAM'S THUNKS BY THEIR ITANIUM NAMES (1.6.151; Itanium 5.1.4 <call-offset>, 2.5.4): an override that the unit defines out
+%% of its class, which a secondary table of its class holds through an adjustment of `this', has a thunk of its own beside the
+%% tables', `_ZThn16_NK2TX1gEv' -- `this' moved by a fixed offset back to the class -- or, where the table's sub-object lies in a
+%% virtual base, `_ZTv0_n24_NK2TW1hEv' -- moved to the virtual base, then by the vcall offset that the base's table holds at its
+%% place (cpp_vbo/4) -- strong, as the override is, its deleting destructor's too; another unit's tables, a derived class's and its
+%% construction tables, name them. The tables' own thunks stay the unit's, internal: until 1.6.151 they
+%% were the only ones, and clang++'s tables found no `_ZThn16_N2XDD1Ev' at the link
+cpp_ita_thunks(Is, Ds, Fs) :- findall(T-F, ( catch('$cpp_table'(_, C), _, fail), cpp_ita_thunk(Is, Ds, C, T, F) ), TFs0), sort(1, @<, TFs0, TFs), findall(F, member(_-F, TFs), Fs).
+cpp_ita_thunk(Is, Ds, C, TN, function(L, Sto, Ret, TN, [param(TT, this)|Ps1], Var, Body)) :-
+    \+ cpp_lib_class(C), \+ catch('$cpp_lname'(C, _, _), _, fail), catch(cpp_class_scope(C, Path, _), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ),
+    '$cpp_poly_extra'(C, N, S), cpp_poly_hops(C, S, Hops), cpp_class_l(N, cls(_, _, _, _, NSlots)), member(slot(M, K, Ret, Ps, Var), NSlots),
+    cpp_ita_thunk_impl(C, N, M, K, Impl, Own), \+ cpp_final_impl(C, M, K, _, _), \+ cpp_ita_covariant(Impl, Ret),
+    memberchk(Own, Ds), cpp_item_def_sto(Is, Own, none), memberchk(Impl, Ds), Sto = none,   % strong, as clang++'s in the override's unit, the deleting destructor's too: no call of the unit names it
+    cpp_vtt_sub_off(C, Hops, OS), OS > 0, cpp_ita_thunk_code(C, Hops, OS, M, K, Code),
+    cpp_slot_name(M, K, SN), atomic_list_concat([C, '.itathunk', S, '.', SN], TN), \+ '$cpp_ita_thunk'(TN, _, _), assertz('$cpp_ita_thunk'(TN, Impl, Code)),
+    cpp_vt_owner(N, Owner), ( memberchk(M, ['$dtor', '$dtor_del']) -> cpp_this_type(Owner, [], [dying], TT) ; cpp_this_type(Owner, [], TT) ),
+    cpp_thunk_params(Ps, 1, Ps1, Ids), CT = ptr([], base([], [typedef(C)])), Ch = ptr([], base([], [char])),
+    P0 = bin('+', cast(Ch, id(this)), int(NV0)), ( Code = h(NV0) -> P = P0 ; Code = v(NV0, VO), P = bin('+', P0, deref(cast(ptr([], base([], [long])), bin('+', deref(cast(ptr([], Ch), P0)), int(VO))))) ),
+    Call = call(id(Impl), [cast(CT, P)|Ids]), ( ccl_resolve_type(Ret, base(_, [void])) -> Body = block([expr(L, Call)]) ; Body = block([return(L, Call)]) ),
+    L = 0, ( '$cpp_libfn'(TN) -> true ; assertz('$cpp_libfn'(TN)) ).
+%% ... the class's own override that a sub-object's slot holds, and the function whose definition says how it is defined: a
+%% destructor's, the deleting destructor's too
+cpp_ita_thunk_impl(C, N, '$dtor', _, Impl, Impl) :- !, cpp_own_dtor(C, Impl), \+ cpp_dtor(N, Impl).
+cpp_ita_thunk_impl(C, N, '$dtor_del', _, Impl, Own) :- !, cpp_own_dtor(C, Own), cpp_d0_name(C, Impl), \+ cpp_d0_name(N, Impl).
+cpp_ita_thunk_impl(C, N, M, K, Impl, Impl) :- cpp_slot_own(C, M, K), cpp_slot_impl(C, M, K, Impl), \+ cpp_slot_impl(N, M, K, Impl).
+%% ... an override whose result is a pointer or a reference to another class than the slot's has a covariant thunk, `_ZTc', not
+%% done: it keeps the tables' own
+cpp_ita_covariant(Impl, Ret) :- ccl_declared(Impl, T), ccl_resolve_type(T, fn(R1, _, _)), cpp_ita_ret_tag(R1, A), cpp_ita_ret_tag(Ret, B), A \== B.
+cpp_ita_ret_tag(R, Tag) :- ccl_resolve_type(R, R0), ( R0 = ptr(_, B) ; R0 = ref(_, B) ; R0 = rref(_, B) ), !, ccl_resolve_type(B, base(_, [S])), ( S = struct(Tag, _) ; S = typedef(Tag) ), !.
+%% ... `h(NV)' a fixed adjustment; `v(NV, VO)' to the virtual base that holds the sub-object, then by its vcall offset: the holder
+%% lays each virtual base at a member of its own, so no place of one is inside another's
+cpp_ita_thunk_code(C, Hops, OS, M, K, v(NV, VO)) :- cpp_ita_thunk_vbase(C, Hops, V, VL), !, cpp_vtt_sub_off(C, VL, OV), NV is OV - OS,
+    ( M == '$dtor_del' -> M1 = '$dtor' ; M1 = M ), cpp_vbo(V, virtual, [], Vs), nth0(I, Vs, E), ( E = vc(_, M1, K) ; E = vcn(_, _, M1, K, _) ; M1 == '$dtor', ( E = vc(_, '$dtor', _) ; E = vcn(_, _, '$dtor', _, _) ) ), !, VO is -(24 + 8 * I).
+cpp_ita_thunk_code(_, _, OS, _, _, h(NV)) :- NV is -OS.
+cpp_ita_thunk_vbase(C, Hops, V, VL) :- cpp_vbases_of(C, Vs), member(V, Vs), cpp_vbase_loc(C, V, VL), VL \== [], append(VL, _, Hops), !.
+%% ... a function's storage where the unit defines it
+cpp_item_def_sto(Is, K, Sto) :- member(I, Is), ( I = function(_, Sto, _, K, _, _, B), B \== none ; I = namespace(_, _, Js), is_list(Js), cpp_item_def_sto(Js, K, Sto) ; I = extern_c(_, Js), is_list(Js), cpp_item_def_sto(Js, K, Sto) ), !.
+%% ... and its symbol, once the override's is spelled (cpp_member_itas/0)
+cpp_ita_call_offset(h(NV), CO) :- cpp_ita_offset_num(NV, A), atomic_list_concat([h, A, '_'], CO).
+cpp_ita_call_offset(v(NV, VO), CO) :- cpp_ita_offset_num(NV, A), cpp_ita_offset_num(VO, B), atomic_list_concat([v, A, '_', B, '_'], CO).
+cpp_ita_offset_num(X, A) :- ( X < 0 -> Y is -X, atom_concat(n, Y, A) ; atom_number(A, X) ).
 %% the instances made while the unit was walked join its items; walking them may make more
 cpp_flush_instances(Is0, Is) :-
     findall(I, '$cpp_out'(_, I), New0), cpp_drop_evonly(Is0, New0, New),
@@ -961,7 +1004,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
     cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
-    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
+    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
     cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/1), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
@@ -1089,7 +1132,9 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
     forall(( catch('$cpp_type_ns'(K, _), _, fail), atom(K), \+ '$cpp_ita_sym'(K, _), catch(cpp_ita_ns_object(K, Tg), _, fail) ), cpp_ita_sym_put(K, Tg)),
     forall(( cpp_ita_prog_class(C, _, Path, Chain), catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), member(SN-_, Ss), atom(SN), catch(cpp_static_member(C, SN, Name), _, fail), atom(Name),
              \+ '$cpp_ita_sym'(Name, _), cpp_ita_prefix(Path, Chain, [], PT, _), cpp_ita_member_name(SN, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg) ),
-           cpp_ita_sym_put(Name, Tg)).
+           cpp_ita_sym_put(Name, Tg)),
+    forall(( catch('$cpp_ita_thunk'(TN, Impl, Code), _, fail), \+ '$cpp_ita_sym'(TN, _), ( '$cpp_ita_sym'(Impl, IS) -> true ; IS = Impl ), atom_concat('_Z', Enc, IS), cpp_ita_call_offset(Code, CO) ),   % AN OVERRIDE'S THUNK (1.6.151, cpp_ita_thunks/3)
+           ( atomic_list_concat(['_ZT', CO, Enc], Tg), cpp_ita_sym_put(TN, Tg) )).
 %% ... AND A NAMESPACE'S OBJECT AND A STATIC DATA MEMBER (1.6.148; <nested-name> of a <data-member-prefix>-less name): `namespace n {
 %% extern int v; }' is `_ZN1n1vE' and `struct S { static int k; };' `_ZN1S1kE', by the names that 1.6.58's alias reads
 %% (cpp_own_itanium_var/2); they were `v' and `S.k', and a unit that clang++ built defined neither. An object of an anonymous
@@ -1381,9 +1426,8 @@ cpp_item(ctor_def(L, C0, Qs0, Ps, Inits, Body), Out) :- Body \== none, catch(cpp
     cpp_take_pattern(Qs0, _, Qs),
     cpp_in_class(C, ( cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, []) )), cpp_own_fns(Out),   % in its class's names, as a member function defined out of it (1.6.63)
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName) ; true ).
-cpp_item(dtor_def(L, C0, _, Body),[function(L, none, base([], [void]), Name, [param(ThisT, this)], false, Body1)]) :- ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), !,   % a nested class's by its dotted name too (0.133)
-    atomic_list_concat([C, '.dtor.0'], Name), cpp_this_type(C, [], [dying], ThisT), cpp_in_class(C, cpp_with_fsig(fsig(dtor, C, C, none, [], false, [], none), ( cpp_dtor_body(L, C, Body, Body0), cpp_method_body(C, [param(ThisT, this)], Body0, Body1) ))),   % in its class's names (1.6.63)
-    cpp_own_fns([function(L, none, base([], [void]), Name, [param(ThisT, this)], false, Body1)]).
+cpp_item(dtor_def(L, C0, _, Body), Out) :- ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), !,   % a nested class's by its dotted name too (0.133)
+    cpp_in_class(C, ( cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Out, []) )), cpp_own_fns(Out).   % in its class's names (1.6.63), and its base variant beside it, as a constructor's (1.6.151): `XD::~XD() {}' over a virtual base had no D2
 cpp_item(function(L, Sto, Ret0, operator(Op), Ps, V, Body), [function(L, Sto, Ret, Name, Ps1, V, Body1)]) :- !,   % the result type resolved, as a plain function's is: a program's friend inserter returns `std::ostream &'
     cpp_nx_def_take(_), cpp_free_operator(Op, Ps, N0), cpp_fn_name(N0, Ps, yes, Name), cpp_plain_params(Ps, Ps1),
     ( Ret0 = base(_, [auto]) -> cpp_lambda_ret(Ps1, Body, Ret), ccl_declare(Name, fn(Ret, Ps1, V)) ; cpp_decltype_ret(Ret0, Ps, Ret) -> ccl_declare(Name, fn(Ret, Ps1, V)) ; cpp_type_or_self(Ret0, Ret), cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) ),   % an `auto' operator DEDUCES, as a plain function does (0.113): `friend auto operator<=>(...)'

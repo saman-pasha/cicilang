@@ -225,7 +225,10 @@ cpp_inherit_later_poly_extras(C) :-
 %% constructor, which lays no virtual base, stores none there (cpp_vtt_stores)
 cpp_held_slot(C, E, _, VN) :- '$cpp_lvb'(C, E, _), '$cpp_vb_holder'(C, E), \+ cpp_empty_class(E), \+ '$cpp_vb_claim'(C, E, _), \+ cpp_vb_at_self(C, E), !, cpp_vb_name(C, E, VN).
 cpp_held_slot(_, _, Slot, Slot).
-cpp_held_poly_extras(C) :- forall(( '$cpp_vb_holder'(C, V), ( cpp_polymorphic(V) ; cpp_vb_nv(V) ), \+ cpp_empty_class(V), \+ '$cpp_vb_claim'(C, V, _), \+ cpp_vb_at_self(C, V), cpp_vb_name(C, V, VN), \+ '$cpp_poly_extra'(C, V, VN) ), assertz('$cpp_poly_extra'(C, V, VN))).   % one with virtual bases of its own has a table though it has no virtual function (0.173)
+cpp_held_poly_extras(C) :- forall(( '$cpp_vb_holder'(C, V), ( cpp_polymorphic(V) ; cpp_vb_nv(V) ), \+ cpp_empty_class(V), \+ '$cpp_vb_claim'(C, V, _), \+ cpp_vb_at_self(C, V), cpp_vb_name(C, V, VN), \+ '$cpp_poly_extra'(C, V, VN) ), assertz('$cpp_poly_extra'(C, V, VN))),   % one with virtual bases of its own has a table though it has no virtual function (0.173)
+    forall(( '$cpp_vb_holder'(C, V), \+ cpp_empty_class(V), \+ '$cpp_vb_claim'(C, V, _), \+ cpp_vb_at_self(C, V), cpp_vb_name(C, V, VN), '$cpp_poly_extra'(V, N, S0), cpp_poly_hops(V, S0, H0), \+ cpp_in_vbase(V, H0),
+             Hops = [VN|H0], atomic_list_concat(Hops, '.', S), \+ '$cpp_poly_extra'(C, _, S) ),
+           ( assertz('$cpp_poly_extra'(C, N, S)), assertz('$cpp_poly_path'(C, S, Hops)) )).   % ... AND ITS OWN SUB-OBJECTS WITH TABLES at the member that holds it (1.6.151): `D2 : X2' over `X2 : virtual V2' and `V2 : P1, P2' kept V2's own table at P2, and a call through a P2 * reached P2::f2 where X2 overrides it
 cpp_in_vbase(Base, ['$base'|_]) :- cpp_vbase_dynamic(Base), !.   % the table-reached base of a class over a virtual base
 cpp_in_vbase(Base, [N|_]) :- cpp_vb_member(N), '$cpp_vb_holder'(Base, _).      % ... or a holder's own (0.163; each of several, 0.171)
 cpp_poly_hops(C, S, Hops) :- '$cpp_poly_path'(C, S, Hops), !.
@@ -242,12 +245,13 @@ cpp_secondary_tables(L, C, Items) :- findall(I, ( '$cpp_poly_extra'(C, N, S), cp
 %% to X joined by `.'), X's own implementations laid out for D -- the virtual bases' offsets from X in D's layout, offset to top
 %% 0 and X's type_info, as clang's construction tables have them -- and each polymorphic virtual base V of X holds
 %% `D.ctvtable<VN><J>', V's slots with X's final overriders, reached by thunks that move `this' from V to X in D's layout
-%% (`D.ctthunk<VN><J>.<slot>'). Their addresses are D's VTT, `D.vtt', a static array: for each base-variant sub-object in
-%% turn, X's own entries -- its primary table, then one for each polymorphic virtual base of X in X's order (cpp_vtt_vbs/2),
-%% then one for each sub-object N of X that is no primary and holds virtual bases, `D.ctvtable<J>.sec<S>' (S N's hops in X; N's
-%% slots with X's overriders, its virtual bases' offsets in D's layout, its offset to top in X, X's type_info: the ABI's
-%% secondary virtual pointers; cpp_vtt_secs/2) -- then the parts of X's own base-variant bases (cpp_vtt_children/2), each X's
-%% part contiguous (cpp_vtt_size/2). A `.nv'
+%% (`D.ctthunk<VN><J>.<slot>'). Their addresses are D's VTT, `D.vtt' (`_ZTT' with the tables' linkage, 1.6.151), a static
+%% array laid as the ABI's 2.6.2 lays it (cpp_vtt_items/2): for D and each base-variant sub-object X in turn, X's primary table,
+%% then the parts of X's own base-variant bases (cpp_vtt_children/2), then X's secondary virtual pointers in the ABI's order
+%% (cpp_abi_secs/2) -- each virtual base's, each plain sub-object's that is no primary and holds virtual bases,
+%% `D.ctvtable<J>.sec<S>' (S N's hops in X; N's slots with X's overriders, its virtual bases' offsets in D's layout, its offset
+%% to top in X, X's type_info), each base's inside a virtual base that is no primary, `D.ctvtable<J>.mv.<H>' --, D's own of
+%% its complete object's tables; then the parts of D's virtual bases that hold virtual bases (cpp_vtt_vparts/2). A `.nv'
 %% constructor or destructor takes, after `this', the pointer `$vtt' to its part, or null where the most derived class keeps
 %% no VTT (a library class: its paths store nothing, as before); the constructor stores X's entries once its bases are built,
 %% the destructor first, each with X's own tables of its other sub-objects (cpp_vtt_stores/3), and each hands its bases their
@@ -258,11 +262,14 @@ cpp_secondary_tables(L, C, Items) :- findall(I, ( '$cpp_poly_extra'(C, N, S), cp
 %% offset to top was the path's offset in D. Without the secondary pointers, an `.nv' child of X with a table of its own kept
 %% the one its base variant stored, N's own: `X : R, N' over `N : virtual A' as a path of D, X's constructor's call through N
 %% reached N::h where X overrides it.
-cpp_ctor_tables(L, C, Items) :- cpp_vtt_holder(C), !,
-    findall(I, ( cpp_vtt_top(C, X, Hops), ( cpp_ctor_table(L, C, X, Hops, Is) ; cpp_vtt_vbs(X, Vs), member(V, Vs), cpp_ctor_vb_table(L, C, X, Hops, V, Is) ; cpp_vtt_secs(X, Ss), member(N-S, Ss), cpp_ctor_sec_table(L, C, X, Hops, N, S, Is) ), member(I, Is) ), Items0),
+cpp_ctor_tables(L, C, Items) :- cpp_vtt_emits(C), !,
+    findall(I, ( cpp_vtt_top(C, X, Hops), ( cpp_ctor_table(L, C, X, Hops, Is) ; cpp_abi_secs(X, Es), member(E, Es), cpp_ctor_entry_table(L, C, X, Hops, E, Is) ), member(I, Is) ), Items0),
     cpp_vtt_items(C, VItems), length(VItems, N), cpp_vtt_name(C, VTT),
-    ( N =:= 0 -> Items = Items0 ; append(Items0, [declaration(L, static, base([const], [void]), [var(VTT, arr(int(N), ptr([], base([const], [void]))), init(VItems))])], Items) ).
+    append(Items0, [declaration(L, static, base([const], [void]), [var(VTT, arr(int(N), ptr([], base([const], [void]))), init(VItems))])], Items).
 cpp_ctor_tables(_, _, []).
+cpp_ctor_entry_table(L, C, X, Hops, vb(V), Is) :- cpp_ctor_vb_table(L, C, X, Hops, V, Is).
+cpp_ctor_entry_table(L, C, X, Hops, nv(N, Hs), Is) :- cpp_vtt_sec_name(X, N, Hs, S), cpp_ctor_sec_table(L, C, X, Hops, N, S, Is).
+cpp_ctor_entry_table(L, C, X, Hops, mv(V, N, Hs), Is) :- cpp_ctor_mv_table(L, C, X, Hops, V, N, Hs, Is).
 cpp_ctor_table(L, C, P, Hops, Items) :-
     cpp_ct_j(C, P, Hops, J), cpp_hops_offset(C, Hops, none, Off),   % at the class's own address an offset of 0 (0.178)
     cpp_vt_owner(P, Owner), cpp_slots_vt(P, Owner, VT), atomic_list_concat([C, '.ctvtp', J], VTP), atomic_list_concat([C, '.ctvtable', J], TName),
@@ -308,13 +315,15 @@ cpp_ct_vb_entry(_, _, _, V, _, M, K, _, _, _, _, _, E, []) :- ( cpp_slot_def(V, 
 %% THE SECONDARY CONSTRUCTION TABLE of a sub-object N of X at S, in D's layout (0.172): N's slots with X's final overriders --
 %% a thunk moving `this' from N back to X, a fixed distance in X's non-virtual part --, N's virtual bases' offsets from N where D
 %% lays them, the offset to top -(N's offset in X) and X's type_info, as clang's construction vtable group of X-in-D has it
-cpp_ctor_sec_table(L, C, X, Hops, N, S, Items) :-
-    cpp_ct_j(C, X, Hops, J), cpp_hops_offset(C, Hops, none, OffX), cpp_poly_hops(X, S, HN), append(Hops, HN, HopsN), cpp_poly_designator(HopsN, DesN),
-    cpp_vt_owner(N, NO), cpp_slots_vt(N, NO, VT), atomic_list_concat([C, '.ctvtp', J, '.sec', S], VTP), atomic_list_concat([C, '.ctvtable', J, '.sec', S], TName),
-    atomic_list_concat([C, '.ctthunk', J, '.sec', S], TPre),
+cpp_ctor_sec_table(L, C, X, Hops, N, S, Items) :- cpp_poly_hops(X, S, HN), append(Hops, HN, HopsN), cpp_ctor_sec_table_(L, C, X, Hops, N, HopsN, ['.sec', S], Items).
+cpp_ctor_sec_table_(L, C, X, Hops, N, HopsN, Sfx, Items) :-
+    cpp_ct_j(C, X, Hops, J), cpp_hops_offset(C, Hops, none, OffX), cpp_poly_designator(HopsN, DesN),
+    cpp_vt_owner(N, NO), cpp_slots_vt(N, NO, VT), atomic_list_concat([C, '.ctvtp', J|Sfx], VTP), atomic_list_concat([C, '.ctvtable', J|Sfx], TName),
+    atomic_list_concat([C, '.ctthunk', J|Sfx], TPre),
     cpp_class_l(N, cls(_, _, _, _, NSlots)), CT = base([], [typedef(C)]), OffN = offsetof(CT, DesN), Delta = bin('-', OffN, OffX),
     cpp_this_type(NO, [], ThisT),
-    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), NSlots), once(cpp_ct_sec_entry(L, X, N, sec(TPre, C, HopsN), M, K, Ret, Ps, Var, Delta, ThisT, E, Fs)) ), EFs),
+    ( Sfx = ['.sec'|_] -> How = sec(TPre, C, HopsN) ; How = mv(TPre, C, X, Hops, HopsN) ),
+    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), NSlots), once(cpp_ct_sec_entry(L, X, N, How, M, K, Ret, Ps, Var, Delta, ThisT, E, Fs)) ), EFs),
     findall(item([], E), member(E-_, EFs), SlotItems), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), Thunks),
     ( catch(cpp_rtti_chain(X, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     PMs = [member(base([], [long]), '$off', none), member(ptr([], base([const], [void])), '$ti', none), member(base([], [struct(VT, none)]), '$vt', none)],
@@ -322,6 +331,9 @@ cpp_ctor_sec_table(L, C, X, Hops, N, S, Items) :-
     ( cpp_vbase_offsets(C, N, OffN, dyn(X, Hops), VBOs) -> cpp_vbo_fields(VBOs, 0, VBMs, VBItems), append(VBMs, PMs, VMs), append(VBItems, PItems, VItems) ; VMs = PMs, VItems = PItems ),
     append(Thunks, [declare(L, base([], [struct(VTP, VMs)])), declaration(L, static, base([], [struct(VTP, none)]), [var(TName, base([], [struct(VTP, none)]), init(VItems))])], Items).
 cpp_ct_sec_entry(_, _, N, _, M, K, _, _, _, _, _, E, []) :- memberchk(M, ['$dtor', '$dtor_del']), !, ( cpp_slot_def(N, M, K, Impl) -> E = id(Impl) ; E = nullptr ).
+cpp_ct_sec_entry(L, X, N, mv(TPre, C, X, Hops, HopsN), M, K, Ret, Ps, Var, _, ThisT, id(TN), [Fn]) :- cpp_final_overrider(X, M, K, Impl-O), \+ cpp_slot_impl(N, M, K, Impl), !,   % ... inside a virtual base (1.6.151): a thunk moving `this' from N to the overrider's sub-object, the virtual base's own among them
+    cpp_slot_name(M, K, SN), atomic_list_concat([TPre, '.', SN], TN),
+    cpp_overrider_hops(C, X, Hops, O, OH), cpp_far_adj(C, HopsN, O, OH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, Var, ThisT, Adj, Fn).
 cpp_ct_sec_entry(L, X, N, sec(TPre, _, _), M, K, Ret, Ps, Var, Delta, ThisT, id(TN), [Fn]) :- ( cpp_final_overrider(X, M, K, Impl-_) -> true ; cpp_slot_impl(X, M, K, Impl) ), \+ cpp_slot_impl(N, M, K, Impl), !,
     cpp_slot_name(M, K, SN), atomic_list_concat([TPre, '.', SN], TN),
     Adj = cast(ptr([], base([], [typedef(X)])), bin('-', cast(ptr([], base([], [char])), id(this)), Delta)),
@@ -330,31 +342,71 @@ cpp_ct_sec_entry(L, _, N, sec(TPre, C, HopsN), M, K, Ret, Ps, Var, _, ThisT, id(
     cpp_slot_impl(N, M, K, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([TPre, '.v.', SN], TN),
     cpp_far_adj(C, HopsN, I, IH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, Var, ThisT, Adj, Fn).
 cpp_ct_sec_entry(_, _, N, _, M, K, _, _, _, _, _, E, []) :- ( cpp_slot_def(N, M, K, Impl) -> E = id(Impl) ; E = nullptr ).
+%% THE CONSTRUCTION TABLE OF A BASE N INSIDE A VIRTUAL BASE V of X (1.6.151; the ABI's secondary virtual pointers of a base reached
+%% along a virtual path): N's slots with X's final overriders, each by a thunk that moves `this' from N to its overrider's
+%% sub-object, the offset to top -(N's offset from X) and X's type_info, as clang's construction vtable of X-in-D has it. Until
+%% 1.6.151 X's base variant stored none, and N kept the virtual base's own table while X was built
+cpp_ctor_mv_table(L, C, X, Hops, V, N, Hs, Items) :- cpp_vbase_loc(C, V, VL), append(VL, Hs, HopsN), atomic_list_concat(HopsN, '.', HJ),
+    cpp_ctor_sec_table_(L, C, X, Hops, N, HopsN, ['.mv.', HJ], Items).
 %% the classes that keep a VTT: the program's holders; and its name
 cpp_vtt_holder(C) :- \+ cpp_lib_class(C), '$cpp_vb_holder'(C, _).
+cpp_vtt_emits(C) :- \+ cpp_lib_class(C), cpp_vbases_of(C, [_|_]), !.   % ... and the classes whose VTT the unit emits: each of the program's with a virtual base, as the ABI has it (1.6.151) -- a class over one virtual base that it lays as its first base keeps none of its own, and `_ZTT2VD' was undefined
 cpp_vtt_name(C, N) :- atomic_list_concat([C, '.vtt'], N).
 cpp_vtt_type(ptr([], ptr([], base([const], [void])))).
 %% the parameters of a constructor or a destructor: a base variant's take its part of the VTT after `this'
 cpp_vtt_params(C, [This|Ps], Out) :- ( cpp_nv_body(C) -> cpp_vtt_type(T), Out = [This, param(T, '$vtt')|Ps] ; Out = [This|Ps] ).
 %% the polymorphic virtual bases of X, in X's order; X's base-variant bases, the first one's slot `$base'
 cpp_vtt_vbs(X, Vs) :- cpp_vbases_of(X, Vs0), cpp_first_each(Vs0, Vs1), findall(V, ( member(V, Vs1), cpp_polymorphic(V), \+ cpp_empty_class(V) ), Vs).
-%% the sub-objects of X that are no primary and hold virtual bases, each N-S (S its hops' name in X), in X's order: their tables
-%% differ from X's complete object's, and the VTT gives X one for each (the ABI's secondary virtual pointers; 0.172)
-cpp_vtt_secs(X, Ss) :- findall(N-S, ( '$cpp_poly_extra'(X, N, S), cpp_vbases_of(N, [_|_]), cpp_poly_hops(X, S, [H1|_]), \+ cpp_vb_member(H1), \+ ( H1 == '$base', '$cpp_vbase'(X) ) ), Ss).
 cpp_vtt_children(X, Cs) :- cpp_class_l(X, cls(B, _, _, _, _)), ( B \== none, '$cpp_nv_base'(X, B), \+ '$cpp_vbase'(X) -> C0 = [B-'$base'] ; C0 = [] ),
     findall(E-S, ( '$cpp_base_slot'(X, E, S), '$cpp_nv_base'(X, E) ), C1), append(C0, C1, Cs).
-%% the size of X's part, and where the part of X's base-variant base Q starts in a list of parts that starts at K0
-cpp_vtt_size(X, N) :- cpp_vtt_vbs(X, Vs), length(Vs, NV), cpp_vtt_secs(X, Ss), length(Ss, NS), cpp_vtt_children(X, Cs), cpp_vtt_sizes(Cs, 0, NC), N is 1 + NV + NS + NC.
+%% THE SECONDARY VIRTUAL POINTERS OF X (1.6.151; the Itanium ABI 2.6.2, clang's VTTBuilder::LayoutSecondaryVirtualPointers): a
+%% pre-order of X's bases in the order written, a class with no table pointer left out with its bases; each virtual base once, an
+%% entry `vb(V)'; a plain base that is no primary of its class and has virtual bases or lies in a virtual base, an entry
+%% `nv(N, Hops)' at its hops in X, or `mv(V, N, Hops)' at its hops in V
+cpp_abi_secs(X, Es) :- cpp_abi_walk(X, false, top([]), [], _, Es).
+cpp_abi_walk(Y, Mor, Ctx, Vis0, Vis, Es) :- cpp_bases_written(Y, Bs), cpp_abi_walk_bases(Bs, Y, Mor, Ctx, Vis0, Vis, Es).
+cpp_abi_walk_bases([], _, _, _, Vis, Vis, []).
+cpp_abi_walk_bases([B-K|Bs], Y, Mor, Ctx, Vis0, Vis, Es) :-
+    (   \+ cpp_data_member(B, '$vptr', _) -> Vis1 = Vis0, Es1 = []
+    ;   K == virtual -> ( memberchk(B, Vis0) -> Vis1 = Vis0, Es1 = [] ; cpp_abi_walk(B, true, in(B, []), [B|Vis0], Vis1, Es0), Es1 = [vb(B)|Es0] )
+    ;   cpp_abi_hop(Y, B, H), cpp_abi_ctx(Ctx, H, Ctx1),
+        ( \+ ( cpp_primary_of(Y, P), P == B ), ( cpp_vbases_of(B, [_|_]) ; Mor == true ) -> cpp_abi_entry(Ctx1, B, E), Es0 = [E] ; Es0 = [] ),
+        cpp_abi_walk(B, Mor, Ctx1, Vis0, Vis1, Es2), append(Es0, Es2, Es1) ),
+    cpp_abi_walk_bases(Bs, Y, Mor, Ctx, Vis1, Vis, Es3), append(Es1, Es3, Es).
+cpp_abi_hop(Y, B, '$base') :- cpp_class_l(Y, cls(B0, _, _, _, _)), B0 == B, \+ '$cpp_vbase'(Y), !.
+cpp_abi_hop(Y, B, S) :- '$cpp_base_slot'(Y, B, S), !.
+cpp_abi_ctx(top(Hs), H, top(Hs1)) :- append(Hs, [H], Hs1).
+cpp_abi_ctx(in(V, Hs), H, in(V, Hs1)) :- append(Hs, [H], Hs1).
+cpp_abi_entry(top(Hs), B, nv(B, Hs)).
+cpp_abi_entry(in(V, Hs), B, mv(V, B, Hs)).
+%% THE VIRTUAL VTTS of D, in the order of the ABI's 2.6.2 (clang's VTTBuilder::LayoutVirtualVTTs): a walk of the bases in the order
+%% written, each virtual one once, into each base that has virtual bases; each virtual base that has virtual bases of its own, at
+%% the hops where D lays it
+cpp_vtt_vparts(C, Ps) :- cpp_abi_vvtts(C, [], _, Vs), findall(V-H, ( member(V, Vs), cpp_vtt_vpart_hops(C, V, H) ), Ps).
+cpp_abi_vvtts(RD, Vis0, Vis, Out) :- cpp_bases_written(RD, Bs), cpp_abi_vvtts_(Bs, Vis0, Vis, Out).
+cpp_abi_vvtts_([], Vis, Vis, []).
+cpp_abi_vvtts_([B-K|Bs], Vis0, Vis, Out) :-
+    (   K == virtual, memberchk(B, Vis0) -> Vis2 = Vis0, O1 = []
+    ;   ( K == virtual -> Vis1 = [B|Vis0], ( cpp_vbases_of(B, [_|_]) -> O0 = [B] ; O0 = [] ) ; Vis1 = Vis0, O0 = [] ),
+        ( cpp_vbases_of(B, [_|_]) -> cpp_abi_vvtts(B, Vis1, Vis2, O2) ; Vis2 = Vis1, O2 = [] ), append(O0, O2, O1) ),
+    cpp_abi_vvtts_(Bs, Vis2, Vis, O3), append(O1, O3, Out).
+cpp_vtt_vpart_hops(C, V, H) :- '$cpp_vb_claim'(C, V, H0), !, H = H0.
+cpp_vtt_vpart_hops(C, V, []) :- ( cpp_vb_at_self(C, V) ; '$cpp_vprim'(C, V) ), !.
+cpp_vtt_vpart_hops(C, V, [VN]) :- cpp_vb_name(C, V, VN), !.
+cpp_vtt_vpart_hops(C, V, H) :- cpp_vbase_loc(C, V, H).   % ... or where a class that holds none lays it, its virtual first base at `$base'
+%% the size of X's part -- its primary table, its plain bases' parts, its secondary pointers -- and where the part of X's
+%% base-variant base Q starts in a list of parts that starts at K0; the whole VTT's, the virtual bases' parts after D's own
+cpp_vtt_size(X, N) :- cpp_vtt_children(X, Cs), cpp_vtt_sizes(Cs, 0, NC), cpp_abi_secs(X, Es), length(Es, NE), N is 1 + NC + NE.
 cpp_vtt_sizes([], N, N).
 cpp_vtt_sizes([Q-_|Cs], N0, N) :- cpp_vtt_size(Q, NQ), N1 is N0 + NQ, cpp_vtt_sizes(Cs, N1, N).
 cpp_vtt_at([Q0-_|Cs], Q, K0, K) :- ( Q0 == Q -> K = K0 ; cpp_vtt_size(Q0, N0), K1 is K0 + N0, cpp_vtt_at(Cs, Q, K1, K) ).
+cpp_vtt_total(C, N) :- cpp_vtt_size(C, N0), cpp_vtt_vparts(C, Ps), cpp_vtt_sizes(Ps, N0, N).
+cpp_vtt_vindex(C, V, K) :- cpp_vtt_size(C, N0), cpp_vtt_vparts(C, Ps), cpp_vtt_at(Ps, V, N0, K).
 %% every base-variant sub-object of the class Y at the hops H0, at its hops, in the VTT's order: each, then its own
 cpp_vtt_sub(Y, H0, X, Hops) :- cpp_vtt_children(Y, Cs), member(Q-S, Cs), append(H0, [S], H1), ( X = Q, Hops = H1 ; cpp_vtt_sub(Q, H1, X, Hops) ).
-%% ... and from the most derived class, whose parts include those of the virtual bases it holds as their base-variant forms (0.173)
+%% ... and from the most derived class, its plain bases' parts, then its virtual bases' (0.173)
 cpp_vtt_top(C, X, Hops) :- cpp_vtt_top_children(C, Cs), member(Q-H, Cs), ( X = Q, Hops = H ; cpp_vtt_sub(Q, H, X, Hops) ).
-cpp_vtt_top_children(C, Cs) :- cpp_vtt_children(C, Cs00), findall(E-[S], member(E-S, Cs00), Cs0),
-    findall(V-H, ( '$cpp_vb_holder'(C, V), cpp_vb_nv(V), \+ cpp_empty_class(V), ( '$cpp_vb_claim'(C, V, H) -> true ; cpp_vb_at_self(C, V) -> H = [] ; cpp_vb_name(C, V, VN), H = [VN] ) ), Cs1),   % each part at its sub-object's hops, a held virtual base that a base sub-object takes as its primary at that one's (0.175)
-    ( '$cpp_vprim'(C, I), '$cpp_nv_base'(C, I) -> Cs2 = [I-[]] ; Cs2 = [] ), append([Cs0, Cs1, Cs2], Cs).   % ... and a nearly empty primary laid as its base-variant form at the class's own address (0.178)
+cpp_vtt_top_children(C, Cs) :- cpp_vtt_children(C, Cs00), findall(E-[S], member(E-S, Cs00), Cs0), cpp_vtt_vparts(C, Cs1), append(Cs0, Cs1, Cs).
 %% the name a sub-object's construction tables take from its hops -- a claimed virtual base, at its claimant's hops, its own class's
 %% name beside them (0.175)
 cpp_ct_j(_, P, [], J) :- !, atomic_list_concat(['$at.', P], J).   % the class's own address, by the sub-object's class: its nearly empty primary's, and one inside it the class builds (0.178)
@@ -369,46 +421,71 @@ cpp_vb_table_name(C, V, VN) :- cpp_vbase_loc(C, V, Hops), Hops \== [], atomic_li
 cpp_vp_class(C, X, V) :- cpp_vtt_vbs(X, Vs), findall(N-W, ( member(W, Vs), cpp_vb_table_name(C, W, VN), VN == '$vp', cpp_class_l(W, cls(_, _, _, _, Sl)), length(Sl, N) ), NWs), msort(NWs, S), last(S, _-V0), V == V0.
 cpp_des_off(_, [], int(0)) :- !.
 cpp_des_off(CT, Des, offsetof(CT, Des)).
-%% the VTT's items: each sub-object's own entries, in that order
-cpp_vtt_items(C, Items) :- findall(I, ( cpp_vtt_top(C, X, Hops), cpp_vtt_own(C, X, Hops, Is), member(I, Is) ), Items).
-cpp_vtt_own(C, X, Hops, [item([], addr(member(id(T), '$vt')))|VIs]) :- cpp_ct_j(C, X, Hops, J), atomic_list_concat([C, '.ctvtable', J], T),
-    cpp_vtt_vbs(X, Vs), findall(item([], addr(member(id(VT), '$vt'))), ( member(V, Vs), ( cpp_vb_table_name(C, V, VN) -> true ; cpp_refuse(0, vtt_entry_unnamed(C, X, V)) ), ( '$cpp_vb_claim'(C, V, CH), cpp_vptr_shared(X, Hops, CH) -> VT = T ; Hops == [], VN == '$vp' -> VT = T ; atomic_list_concat([C, '.ctvtable', VN, J], VT) ) ), VIs0),   % a virtual base that shares the pointer of the sub-object being built has that one's own table (0.174), the ones at the object's own address one (0.176) -- one with no name REFUSED (0.235): its entry was left out, and every later part of the VTT was read one place off
-    cpp_vtt_secs(X, Ss), findall(item([], addr(member(id(ST), '$vt'))), ( member(_-S, Ss), atomic_list_concat([C, '.ctvtable', J, '.sec', S], ST) ), SIs), append(VIs0, SIs, VIs).
+%% THE VTT'S ITEMS (1.6.151; the ABI's 2.6.2): D's primary table, its plain bases' parts, its secondary pointers -- D's own tables
+%% of the sub-objects that they name --, then its virtual bases' parts; a part: the sub-object's construction table, its own
+%% plain bases' parts, its secondary pointers -- its construction tables of the sub-objects that they name. Until 1.6.151 the VTT
+%% was the compiler's own: a part's secondary pointers before its bases' parts, its virtual bases' first, D's own entries none,
+%% and a base inside a virtual base none, so that a base variant of one compiler read the other's VTT one place off
+cpp_vtt_items(C, Items) :- cpp_vtable_name(C, T0), cpp_vtt_children(C, Cs),
+    findall(I, ( member(Q-S, Cs), cpp_vtt_part(C, Q, [S], Is), member(I, Is) ), CIs),
+    cpp_abi_secs(C, Es), findall(item([], addr(member(id(T), '$vt'))), ( member(E, Es), cpp_vtt_own_entry(C, E, T) ), EIs), cpp_vtt_count(Es, EIs, C, C),
+    cpp_vtt_vparts(C, VPs), findall(I, ( member(V-H, VPs), cpp_vtt_part(C, V, H, Is), member(I, Is) ), VIs),
+    append([[item([], addr(member(id(T0), '$vt')))], CIs, EIs, VIs], Items).
+cpp_vtt_part(C, X, Hops, Items) :- cpp_ct_j(C, X, Hops, J), atomic_list_concat([C, '.ctvtable', J], T), cpp_vtt_children(X, Cs),
+    findall(I, ( member(Q-S, Cs), append(Hops, [S], H1), cpp_vtt_part(C, Q, H1, Is), member(I, Is) ), CIs),
+    cpp_abi_secs(X, Es), findall(item([], addr(member(id(ET), '$vt'))), ( member(E, Es), once(cpp_vtt_ct_entry(C, X, Hops, J, T, E, ET)) ), EIs), cpp_vtt_count(Es, EIs, C, X),
+    append([[item([], addr(member(id(T), '$vt')))], CIs, EIs], Items).
+cpp_vtt_count(Es, EIs, C, X) :- length(Es, N), length(EIs, N1), ( N1 =:= N -> true ; cpp_refuse(0, vtt_entry_unnamed(C, X, Es)) ).   % an entry with no table REFUSED (0.235): every later part of the VTT would be read one place off
+%% ... a secondary pointer's table while the sub-object X at Hops is built: a virtual base that shares the pointer of the sub-object
+%% being built has that one's own table (0.174), the ones at the object's own address one (0.176); a plain base's, its secondary
+%% construction table; a base inside a virtual base's, its own (cpp_ctor_mv_table/8)
+cpp_vtt_ct_entry(C, X, Hops, J, T, vb(V), VT) :- cpp_vb_table_name(C, V, VN), ( '$cpp_vb_claim'(C, V, CH), cpp_vptr_shared(X, Hops, CH) -> VT = T ; Hops == [], VN == '$vp' -> VT = T ; atomic_list_concat([C, '.ctvtable', VN, J], VT) ).
+cpp_vtt_ct_entry(C, X, _, J, _, nv(N, Hs), VT) :- cpp_vtt_sec_name(X, N, Hs, S), atomic_list_concat([C, '.ctvtable', J, '.sec', S], VT).
+cpp_vtt_ct_entry(C, _, _, J, _, mv(V, _, Hs), VT) :- cpp_vbase_loc(C, V, VL), append(VL, Hs, HN), atomic_list_concat(HN, '.', HJ), atomic_list_concat([C, '.ctvtable', J, '.mv.', HJ], VT).
+cpp_vtt_sec_name(X, N, Hs, S) :- '$cpp_poly_extra'(X, N, S), cpp_poly_hops(X, S, H0), H0 == Hs, !.
+%% ... and D's own, the table that D's constructor stores at the sub-object's table pointer: the one of the sub-object at its
+%% offset, D's primary at D's own address -- a nearly empty virtual primary's among them, whose pointer is D's
+cpp_vtt_own_entry(C, E, T) :- cpp_vtt_entry_loc(C, E, Loc), cpp_vtt_sub_off(C, Loc, Off),
+    (   Off =:= 0 -> cpp_vtable_name(C, T)
+    ;   '$cpp_poly_extra'(C, _, S), cpp_poly_hops(C, S, H2), cpp_vtt_sub_off(C, H2, O2), O2 =:= Off -> atomic_list_concat([C, '.vtable', S], T) ), !.
+cpp_vtt_entry_loc(C, vb(V), Loc) :- cpp_vbase_loc(C, V, Loc).
+cpp_vtt_entry_loc(_, nv(_, Hs), Hs).
+cpp_vtt_entry_loc(C, mv(V, _, Hs), Loc) :- cpp_vbase_loc(C, V, VL), append(VL, Hs, Loc).
+cpp_vtt_sub_off(_, [], 0) :- !.
+cpp_vtt_sub_off(C, Hops, Off) :- cpp_poly_designator(Hops, Des), catch(ccl_const_eval(offsetof(base([], [typedef(C)]), Des), Off), _, fail), integer(Off).
 %% the arguments of a call of a base's constructor or destructor: a base variant's take, after the place, its part of the VTT
 %% -- of C's own where C is complete and keeps one, of the part C's base variant was handed (null passed on as null), else null
 cpp_vtt_pass(C, B, BName, [P|As], Out) :- ( atom_concat(_, '.nv', BName) -> cpp_vtt_arg(C, B, V), Out = [P, V|As] ; Out = [P|As] ).
 cpp_vtt_arg(C, Q, Arg) :-
-    (   cpp_nv_body(C) -> cpp_vtt_children(C, Cs), cpp_vtt_vbs(C, Vs), length(Vs, NV), cpp_vtt_secs(C, Ss), length(Ss, NS), K0 is 1 + NV + NS, cpp_vtt_at(Cs, Q, K0, K), Arg = cond(id('$vtt'), bin('+', id('$vtt'), int(K)), nullptr)
-    ;   cpp_vtt_holder(C) -> cpp_vtt_top_children(C, Cs), cpp_vtt_at(Cs, Q, 0, K), cpp_vtt_name(C, VTT), cpp_vtt_declare(C, VTT), Arg = addr(index(id(VTT), int(K)))
+    (   cpp_nv_body(C) -> cpp_vtt_children(C, Cs), cpp_vtt_at(Cs, Q, 1, K), Arg = cond(id('$vtt'), bin('+', id('$vtt'), int(K)), nullptr)
+    ;   cpp_vtt_holder(C) -> ( cpp_vtt_children(C, Cs), cpp_vtt_at(Cs, Q, 1, K) -> true ; cpp_vtt_vindex(C, Q, K) ), cpp_vtt_name(C, VTT), cpp_vtt_declare(C, VTT), Arg = addr(index(id(VTT), int(K)))
     ;   Arg = nullptr ).
 %% ... and a VIRTUAL base's, by the part of the virtual base (0.235): a class with a plain base and a virtual base of one class
-%% (`C4 : C3, C1' over `C3 : virtual C1') handed the virtual one the plain one's part, the first of that class, and its base
-%% variant stored those tables in the virtual base and read the plain one's offsets -- the parts of the virtual bases follow the
-%% plain ones' (cpp_vtt_top_children/2), so the last part of that class
+%% (`C4 : C3, C1' over `C3 : virtual C1') handed the virtual one the plain one's part -- the parts of the virtual bases follow D's
+%% own entries (cpp_vtt_vparts/2)
 cpp_vtt_vpass(C, V, VName, [P|As], Out) :- ( atom_concat(_, '.nv', VName) -> cpp_vtt_varg(C, V, A), Out = [P, A|As] ; Out = [P|As] ).
-cpp_vtt_varg(C, V, Arg) :- \+ cpp_nv_body(C), cpp_vtt_holder(C), !, cpp_vtt_top_children(C, Cs), findall(K0, cpp_vtt_pos(Cs, V, 0, K0), Ks), last(Ks, K),
-    cpp_vtt_name(C, VTT), cpp_vtt_declare(C, VTT), Arg = addr(index(id(VTT), int(K))).
+cpp_vtt_varg(C, V, Arg) :- \+ cpp_nv_body(C), cpp_vtt_holder(C), !, cpp_vtt_vindex(C, V, K), cpp_vtt_name(C, VTT), cpp_vtt_declare(C, VTT), Arg = addr(index(id(VTT), int(K))).
 cpp_vtt_varg(C, V, Arg) :- cpp_vtt_arg(C, V, Arg).
-cpp_vtt_pos([Q0-_|Cs], Q, K0, K) :- ( Q0 == Q, K = K0 ; cpp_vtt_size(Q0, N0), K1 is K0 + N0, cpp_vtt_pos(Cs, Q, K1, K) ).
-cpp_vtt_declare(C, VTT) :- ( ccl_declared(VTT, _) -> true ; cpp_vtt_top_children(C, Cs), cpp_vtt_sizes(Cs, 0, N), ccl_gdeclare([VTT-arr(int(N), ptr([], base([const], [void])))]) ).
+cpp_vtt_declare(C, VTT) :- ( ccl_declared(VTT, _) -> true ; cpp_vtt_total(C, N), ccl_gdeclare([VTT-arr(int(N), ptr([], base([const], [void])))]) ).
 %% A BASE VARIANT'S STORES of its own entries of the VTT it was handed, nothing where it was handed null: its primary table, then
-%% each polymorphic virtual base's, reached through the table just stored, then its own tables of its other polymorphic
-%% sub-objects that hold no virtual base -- their slots with its overriders and its offsets, as in any object of its class --
-%% then each of those that hold virtual bases from its entry (cpp_vtt_secs/2)
+%% each secondary pointer's in the ABI's order (cpp_abi_secs/2) -- a virtual base's through the table just stored (0.235), a base
+%% inside it at its hops there --, then its own tables of its other polymorphic sub-objects that hold no virtual base and lie in
+%% none: their slots with its overriders and its offsets, as in any object of its class
 cpp_vtt_stores(L, C, [if(L, id('$vtt'), block([St0|Sts]), none)]) :- cpp_has_table(C), !,
     cpp_vt_owner(C, Owner), cpp_vt_tag(Owner, VT),
     St0 = expr(L, assign('=', arrow(this, '$vptr'), cast(ptr([], base([], [struct(VT, none)])), index(id('$vtt'), int(0))))),
-    cpp_vtt_vbs(C, Vs),
-    findall(expr(L, assign('=', VAcc, cast(ptr([], base([], [struct(VVT, none)])), index(id('$vtt'), int(I))))),
-            ( nth1(I, Vs, V), cpp_vt_owner(V, VO), cpp_vt_tag(VO, VVT), ( cpp_vbase_ref_name(C, V, VR) -> VPl = arrow(this, VR) ; VPl = deref(ccast(static, ptr([], base([], [typedef(V)])), id(this))) ), cpp_vptr_at(V, VPl, VAcc) ), VSts),   % through its slot in the table just stored (0.235)
+    cpp_vtt_children(C, Cs), cpp_vtt_sizes(Cs, 0, NC), cpp_abi_secs(C, Es),
+    findall(expr(L, assign('=', EAcc, cast(ptr([], base([], [struct(EVT, none)])), index(id('$vtt'), int(Idx))))),
+            ( nth1(I, Es, E), Idx is NC + I, cpp_vtt_entry_acc(C, E, N, EAcc), cpp_vt_owner(N, EO), cpp_vt_tag(EO, EVT) ), ESts),
     findall(expr(L, assign('=', NAcc, cast(ptr([], base([], [struct(NVT, none)])), addr(member(id(T2), '$vt'))))),
             ( '$cpp_poly_extra'(C, N, S), cpp_vbases_of(N, []), cpp_poly_hops(C, S, Hops), Hops = [H1|_], \+ cpp_vb_member(H1), \+ ( H1 == '$base', '$cpp_vbase'(C) ),
               cpp_poly_access(Hops, Acc), cpp_vptr_at(N, Acc, NAcc), cpp_vt_owner(N, O2), cpp_vt_tag(O2, NVT), atomic_list_concat([C, '.vtable', S], T2) ), SSts),
-    length(Vs, NV), cpp_vtt_secs(C, Ss),
-    findall(expr(L, assign('=', SAcc, cast(ptr([], base([], [struct(SVT, none)])), index(id('$vtt'), int(Idx))))),
-            ( nth1(I, Ss, SN-SS), Idx is NV + I, cpp_poly_hops(C, SS, SHops), cpp_poly_access(SHops, SA), cpp_vptr_at(SN, SA, SAcc), cpp_vt_owner(SN, SO), cpp_vt_tag(SO, SVT) ), XSts),
-    append([VSts, SSts, XSts], Sts).
+    append(ESts, SSts, Sts).
 cpp_vtt_stores(_, _, []).
+cpp_vtt_entry_acc(C, vb(V), V, VAcc) :- cpp_vtt_vb_place(C, V, VPl), cpp_vptr_at(V, VPl, VAcc).
+cpp_vtt_entry_acc(_, nv(N, Hs), N, NAcc) :- cpp_poly_access(Hs, A), cpp_vptr_at(N, A, NAcc).
+cpp_vtt_entry_acc(C, mv(V, N, Hs), N, NAcc) :- cpp_vtt_vb_place(C, V, VPl), cpp_hops(VPl, Hs, A), cpp_vptr_at(N, A, NAcc).
+cpp_vtt_vb_place(C, V, VPl) :- ( cpp_vbase_ref_name(C, V, VR) -> VPl = arrow(this, VR) ; VPl = deref(ccast(static, ptr([], base([], [typedef(V)])), id(this))) ).
 cpp_secondary_table(L, C, N, S, Items) :-
     cpp_vt_owner(N, Owner), cpp_slots_vt(N, Owner, VT), atomic_list_concat([C, '.vtp', S], VTP), atomic_list_concat([C, '.vtable', S], TName),
     cpp_class_l(N, cls(_, _, _, _, NSlots)), CT = base([], [typedef(C)]), cpp_poly_hops(C, S, Hops), cpp_poly_designator(Hops, Des), Off = offsetof(CT, Des),

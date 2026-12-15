@@ -533,9 +533,10 @@ cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- !,
     cpp_note_consteval(C, Qs, Name), cpp_note_nce(C, Qs, Body, Name), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_static_va_clone(C, M, Qs, F, Extra), cpp_member_fns(Ms, C, B, Ds, Fs0), append(Extra, Fs0, Fs).
 cpp_member_fns([ctor(_, Qs, Ps, _, _)|Ms], C, B, Ds, Fs) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, Ps), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % a constructor whose constraints are unmet is not instantiated ([temp.inst]/11; 0.112)
-cpp_member_fns([ctor(L, Qs, Ps, _, none)|Ms], C, B, Ds, [F|Fs]) :- !,                     % DECLARED, not defined: libc++'s bad_alloc() lives in the shipped binary -- a declaration, as a method and a destructor already were
+cpp_member_fns([ctor(L, Qs, Ps, _, none)|Ms], C, B, Ds, [F|Fs0]) :- !,                    % DECLARED, not defined: libc++'s bad_alloc() lives in the shipped binary -- a declaration, as a method and a destructor already were
     cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), Params = [param(ThisT, this)|Ps1],
     F = declaration(L, none, base([], [void]), [var(Name, fn(base([], [void]), Params, false), none)]), cpp_nx_note_member(C, Qs, Ps, [F]),
+    cpp_nv_decl(C, F, NFs), append(NFs, Fs, Fs0),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([ctor(L, Qs, Ps, Inits, Body0)|Ms], C, B, Ds, Fs) :- memberchk(consteval, Qs), Body0 \== block([]), cpp_lib_class(C), !,   % A LIBRARY CLASS'S CONSTEVAL CONSTRUCTOR: its body is a compile-time CHECK (basic_format_string parses the format string against the arguments' kinds) -- the run-time constructor initializes the members, and the whole body is kept as the CHECK TWIN the evaluator runs where the object is made (cpp_ce_twin, cpp_ce_check; 0.164)
     cpp_ce_twin(L, C, B, Ds, Ps, Inits, Body0), cpp_member_fns([ctor(L, Qs, Ps, Inits, block([]))|Ms], C, B, Ds, Fs).
@@ -545,10 +546,16 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body)|Ms], C, B, Ds, Fs) :- !,
-    cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), append(BFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
+    cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), cpp_nv_decl(C, F, NFs), append(BFs, NFs, BNFs), append(BNFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
     ( F = function(_, _, _, DName, _, _, _), is_list(DQs) -> cpp_note_nce(C, DQs, Body, DName) ; true ),
     cpp_member_fns(Ms, C, B, Ds, Fs1).
 cpp_member_fns([_|Ms], C, B, Ds, Fs) :- cpp_member_fns(Ms, C, B, Ds, Fs).
+%% ... A BASE VARIANT DECLARED ONLY (1.6.151): a constructor or a destructor that another unit defines has its base-object form,
+%% C2 or D2, declared beside it, its part of the VTT after `this'; a class whose base's were declared only was refused
+%% `undeclared('YD.YD.0.nv')'
+cpp_nv_decl(C, declaration(L, S, R, [var(N1, fn(R1, [P0|Ps], V1), I)]), [declaration(L, S, R, [var(N2, fn(R1, [P0, param(VttT, '$vtt')|Ps], V1), I)])]) :- cpp_has_nv_form(C), \+ cpp_lib_class(C), !,
+    atom_concat(N1, '.nv', N2), cpp_vtt_type(VttT).
+cpp_nv_decl(_, _, []).
 %% THE PROGRAM'S CONSTEVAL MEMBER FUNCTION AND CONSTRUCTOR ARE IMMEDIATE ([dcl.constexpr]/13; 0.112), as its free one has
 %% been since 0.99: a call of one folds (cpp_consteval_fold, cpp_decl_pieces' consteval constructor) or refuses
 %% `consteval_call_not_constant'. A library class's constructor is checked through its twin since 0.164 (below,

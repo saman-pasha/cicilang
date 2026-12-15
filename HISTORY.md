@@ -467,6 +467,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.148 | templates' instances, hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a namespace's objects by their Itanium names; explicit instantiations weak_odr; a friend declared only in its class declared at its namespace; mutable statics no constants | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 376, libcxx 24, cpp 2334, ccllib 46/245/21; 32 broken copies caught |
 | 1.6.149 | the program's tables by the key function, a template's instance's linkonce; a method's volatile in its symbol, volatile overloads refused; functions over a template's instance by their Itanium names; a call's class value under a member a temporary, kept where a reference binds its member; a header's out-of-class members emitted | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 377, libcxx 24, cpp 2340, ccllib 46/245/21; 27 broken copies caught |
 | 1.6.150 | a class's secondary and virtual bases' tables one group, _ZTV, in the sub-objects' order; a static member function's address its symbol; a functional cast's member bound to a reference kept; a free prototype's method qualifiers refused; stale Not done records gone | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 378, libcxx 24, cpp 2344, ccllib 46/245/21; 15 broken copies caught |
+| 1.6.151 | the VTT by the Itanium ABI, `_ZTT`, each compiler's base variants reading the other's; an override's Itanium thunks, `_ZThn` and `_ZTv`; a held virtual base's own second base the holder's; base variants declared only | the chain IN PART: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, libcxx 24 GREEN; cpp, cross and ccllib owed to the next chain; net 112/112; 26 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35976,3 +35977,68 @@ THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each ga
 failed (65 s); the driver GREEN, 607 ok and 0 failed (1051 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the
 cross gate GREEN, 378 ok and 0 failed (443 s); the library read GREEN, 24 ok (256 s); the C++ gate GREEN, 2344 ok and 0
 failed (1982 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2133 s).
+
+## 1.6.151 — the VTT by the Itanium ABI, an override's Itanium thunks, a held virtual base's own second base
+
+**1.6.151: the owner's decision 1 of 2026-12-14 goes on -- a class's VTT is `_ZTT`, laid as the ABI's 2.6.2 lays it, so
+that each compiler's base variants read the other's, and an override defined out of its class has its Itanium thunks,
+`_ZThn` and `_ZTv`, which another unit's tables name. A held virtual base's own second base takes the holder's table, and a
+call through it reached the base's function where the class overrides it.**
+
+1. THE VTT IS THE ABI'S (`cpp_vtt_items/2`, `cpp_abi_secs/2`, `cpp_vtt_vparts/2`, `cpp_vtt_stores/3`, `cpp_vtt_arg/3`): D's
+   primary table, the part of each plain base with virtual bases, D's secondary virtual pointers in a pre-order of its bases
+   as written -- each virtual base once, each plain base that is no primary of its class and has virtual bases or lies in a
+   virtual base --, then the part of each virtual base with virtual bases, in the order of clang's VTTBuilder; a part, the
+   same without the virtual bases'. A base variant stores its entries at those places and hands each plain base its part
+   after its primary entry. The VTT was the compiler's own: `Dia`'s 4 entries where clang++'s are 7, `Top`'s 8 where
+   clang++'s are 10, a part's secondary pointers before its bases' parts, D's own entries none. `vttabi.cpp` reads 31
+   classes' VTTs through asm labels, each entry's offset to top and type, and all are clang++'s.
+2. THE VTT IS `_ZTT` (`cpp_vtt_emits/1`, `'$cpp_vtt_sto'/2`): each class of the program with a virtual base has one, by its
+   tables' linkage -- strong where the unit defines the key function, so that a clang++ unit's inline constructor of `KD`
+   finds `_ZTT2KD` --, a class over one virtual first base of the 0.110 model, which keeps no VTT of its own, its own
+   entries alone. The construction tables stay the unit's, internal: the ABI shares no name of them.
+3. A BASE INSIDE A VIRTUAL BASE HAS ITS CONSTRUCTION TABLE (`cpp_ctor_mv_table/8`): X's base variant stores, at P2 inside
+   its virtual base V2, P2's slots with X's overriders, where it stored none and P2 kept V2's own table while X was built.
+4. A HELD VIRTUAL BASE'S OWN SECONDARY SUB-OBJECTS ARE THE HOLDER'S (`cpp_held_poly_extras/1`): `D2 : X2` over `X2 :
+   virtual V2` and `V2 : P1, P2` stores its own table at P2 inside V2; a call through a `P2 *` reached `P2::f2` where X2
+   overrides it, and a delete through it stopped, `munmap_chunk(): invalid pointer`. `heldsecs.cpp`.
+5. A BASE VARIANT DECLARED ONLY IS DECLARED (`cpp_nv_decl/3`): a class over a base whose constructor or destructor another
+   unit defines declares its C2 and D2 beside the complete forms; `YT : YD` with `YD::YD()` elsewhere was refused
+   `undeclared('YD.YD.0.nv')`. An OUT-OF-CLASS DESTRUCTOR HAS ITS D2 (`cpp_item(dtor_def ...)` by `cpp_dtor_fn/4` and
+   `cpp_nv_twin/6`): `XD::~XD() {}` over a virtual base had none.
+6. A TABLE'S MEMBER IN A GLOBAL'S INITIALIZER IS ITS SYMBOL (`ir_gconst/3` by `ir_gname/3`): the VTT's entry of
+   `D2.vtable`, the group's primary, was `@D2.vtable`, which the group of 1.6.150 left undefined.
+7. A VTT'S OWN ENTRY IS FOUND BY ITS SUB-OBJECT'S OFFSET (`cpp_vtt_own_entry/3`, `cpp_vtt_sub_off/3`): a nearly empty
+   virtual primary at D's own address shares D's table pointer; its path to the pointer was compared, and `vbtables.cpp`'s
+   `t1162.C5` was refused `vtt_entry_unnamed`. The net found it.
+8. AN OVERRIDE'S ITANIUM THUNKS (`cpp_ita_thunks/3`, `cpp_ita_thunk_code/6`, `'$cpp_ita_thunk'/3` in `cpp_member_itas/0`):
+   an override defined out of its class with no `inline` has, for each secondary table that holds it through an adjustment,
+   `_ZThn16_NK2TX1gEv` -- a fixed adjustment -- or `_ZTv0_n24_NK2TW1hEv` -- to the virtual base that holds the sub-object,
+   then by the vcall offset that the base's table holds at the slot's place --, strong, the deleting destructor's too, as clang++
+   emits them in the override's unit; clang++'s tables of a derived class in another unit found none at the link,
+   `undefined reference to 'non-virtual thunk to XD::~XD()'`. A covariant override's, `_ZTc`, is not done.
+9. THE GATES: the C++ gate links `test/cpp/link/vtts_*.cpp` -- each compiler's base variants handed the other's VTT, the
+   virtual calls of each constructor and destructor noted, `KD` built in clang++'s code over the program's `_ZTT2KD` --
+   and `test/cpp/link/thunks_*.cpp`, and compares the VTTs and the thunks that the main unit's object defines with
+   clang++'s object of it; the cross gate links both on aarch64 too.
+
+THE RECORDS. A covariant override's thunk, `_ZTchn16_h16_NK1D5cloneEv`, is the tables' own: clang++'s table of a derived
+class in another unit finds none where the program defines the override out of its class. The net: 112 fixtures of the C++ gate's run directory -- every fixture of virtual bases, tables, thunks, VTTs,
+constructors and destructors, and the Itanium names' --, each built over this tree and compared with its expected
+output, all 112 the same. A first net of 74 found `vbtables.cpp` refused, item 7.
+
+THE BROKEN COPIES: 26 copies of the rules broken on purpose, each run through the checks that should catch it. The first run caught 22.
+`vttabi.cpp` was then grown by the classes `HX` and `HY`, `Top2`, `Mid` and `Mid2`, and `WA`, `W1`, `W2` and `WW`, and the
+copies of the walk's order (H1), of the VTT's size (H6) and of a virtual part's index (H25) are caught; the copy of a base
+variant's declaration (H14) was itself no change of the program, and was written again. 26 of 26 caught.
+
+THE VERSIONS. The module 1.6.151. The reader 283. The lowering 312. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home, IN PART: the toolchain
+GREEN, 17 ok (1 s); the flow gate GREEN, 0 findings (634 s); the reader GREEN, 180 ok (4 s); the compile gate GREEN, 726 ok
+and 0 failed (61 s); the driver GREEN, 607 ok and 0 failed (1033 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s);
+the library read GREEN, 24 ok (469 s). THE CROSS GATE'S RUN IS NO PROOF: 16 of its C++ builds were killed past the 2800 MB
+cap while my probes and a flow run of the next step's tree ran beside it, which the cap's sum counts -- a run beside a
+gate, which CLAUDE.md forbids; 364 ok. THE C++ GATE'S AND THE CCLLIB GATE'S RUNS WERE CUT by the session's restart, the
+C++ gate in its pool. These three gates, the C++ gate's link checks of the VTTs and the thunks among them, are owed to
+the next chain, which claims them; this commit claims none of them GREEN.

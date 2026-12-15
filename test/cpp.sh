@@ -163,6 +163,31 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   ccl_ref_cxx statics_helper
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/statics_main.cpp" statics_helper.o -o statics 2>&1 && ./statics)
   if [ "$got" = "6 9 20 1 4 42 1" ]; then echo "ok   a static member function's address is its Itanium symbol, the same in clang++'s unit and the program's"; else echo "FAIL a static member function's address (test/cpp/link/statics_*.cpp)"; echo "     got  $got"; ccl_ref_said statics_helper; failures=$((failures + 1)); fi
+  # ... AND THE VTT BY THE ITANIUM ABI (1.6.151): vtts_helper.cpp by clang++, vtts_main.cpp by cicilang++, each unit's base variants
+  # handed the other's VTT -- a diamond's, one over a diamond, a base's inside a virtual base -- and each constructor's and
+  # destructor's virtual calls noted, KD built in clang++'s code over the main unit's `_ZTT2KD'; then the VTTs that the main unit
+  # defines: each one clang++'s object of the unit defines, by the same linkage, and each of clang++'s strong ones (an unused
+  # weak one the embedded LLVM drops, as clang++ -O2 does)
+  ccl_ref_cxx vtts_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/vtts_main.cpp" vtts_helper.o -o vtts 2>&1 && ./vtts)
+  if [ "$got" = "-1 34 7 3 96 85 96 11 96 96 1 96 85 7 34 3 -2 34 7 3 108 7 9 108 7 34 3 -3 44 44 44 44 44 -4 34 7 3 77 65 77 22 65 22 65 2 77 65 7 34 3 -5 44 44 44 44 44" ]; then echo "ok   the program's base variants and clang++'s read one another's VTTs as the Itanium ABI lays them, and clang++'s code names the program's VTT"; else echo "FAIL the VTT by the Itanium ABI (test/cpp/link/vtts_*.cpp)"; echo "     got  $got"; ccl_ref_said vtts_helper; failures=$((failures + 1)); fi
+  if "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -std=c++17 -w -c "$ROOT/test/cpp/link/vtts_main.cpp" -o vtts_ref.o > vtts_ref.log 2>&1 && "$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/link/vtts_main.cpp" -o vtts_main.o > vtts_main.log 2>&1; then
+    nm vtts_ref.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZTT/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > vtts_ref.syms
+    nm vtts_main.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZTT/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > vtts_main.syms
+    if grep -q strong vtts_main.syms && [ -z "$(comm -13 vtts_ref.syms vtts_main.syms)" ] && [ -z "$(grep strong vtts_ref.syms | comm -23 - vtts_main.syms)" ]; then echo "ok   the VTTs that a unit defines are clang++'s, the key function's unit's strong ($(wc -l < vtts_main.syms | tr -d ' ') VTTs)"; else echo "FAIL the VTTs that a unit defines (test/cpp/link/vtts_main.cpp)"; diff vtts_ref.syms vtts_main.syms | head -8; failures=$((failures + 1)); fi
+  else echo "FAIL test/cpp/link/vtts_main.cpp did not build"; cat vtts_ref.log vtts_main.log | head -4; failures=$((failures + 1)); fi
+  # ... AND AN OVERRIDE'S THUNKS BY THEIR ITANIUM NAMES (1.6.151): thunks_helper.cpp by clang++, thunks_main.cpp by cicilang++,
+  # each unit's tables naming the thunks of the other's overrides and destructors defined out of their classes -- a fixed
+  # adjustment from a second base, and one through a virtual base's vcall offset; then the thunks that the main unit defines:
+  # each of clang++'s strong ones, and none that clang++'s object does not define
+  ccl_ref_cxx thunks_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/thunks_main.cpp" thunks_helper.o -o thunks 2>&1 && ./thunks)
+  if [ "$got" = "33 33 4 3 -12 -11 66 66 66 7 6 -15 33 3 -12 -11 66 66 6 -15 -1 88 9 8 -12 -11 110 110 11 10 -15 88 9 8 -12 -11" ]; then echo "ok   the program's tables and clang++'s reach one another's overrides through the thunks' Itanium names"; else echo "FAIL the thunks by their Itanium names (test/cpp/link/thunks_*.cpp)"; echo "     got  $got"; ccl_ref_said thunks_helper; failures=$((failures + 1)); fi
+  if "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -std=c++17 -w -c "$ROOT/test/cpp/link/thunks_main.cpp" -o thunks_ref.o > thunks_ref.log 2>&1 && "$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/link/thunks_main.cpp" -o thunks_main.o > thunks_main.log 2>&1; then
+    nm thunks_ref.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZT[hv]/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > thunks_ref.syms
+    nm thunks_main.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZT[hv]/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > thunks_main.syms
+    if [ -s thunks_main.syms ] && [ -z "$(comm -13 thunks_ref.syms thunks_main.syms)" ] && [ -z "$(grep strong thunks_ref.syms | comm -23 - thunks_main.syms)" ]; then echo "ok   the thunks that a unit defines are clang++'s strong ones ($(wc -l < thunks_main.syms | tr -d ' ') thunks)"; else echo "FAIL the thunks that a unit defines (test/cpp/link/thunks_main.cpp)"; diff thunks_ref.syms thunks_main.syms | head -8; failures=$((failures + 1)); fi
+  else echo "FAIL test/cpp/link/thunks_main.cpp did not build"; cat thunks_ref.log thunks_main.log | head -4; failures=$((failures + 1)); fi
   # ... AND TWO UNITS' LOCAL CLASSES OF ONE SYMBOL ARE TWO (1.6.148): localsame_a.cpp and localsame_b.cpp, both by cicilang++
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/localsame_a.cpp" "$ROOT/test/cpp/link/localsame_b.cpp" -o localsame 2>&1 && ./localsame)
   if [ "$got" = "11 22" ]; then echo "ok   two units' static functions of one name keep their own local classes and closures, each unit's internal"; else echo "FAIL two units' local classes of one symbol (test/cpp/link/localsame_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi

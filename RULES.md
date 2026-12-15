@@ -653,14 +653,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   unit's object defines, each strong or weak, against clang++'s object of the unit, (1.6.150) the groups of secondary
   tables and of virtual bases among them, which clang++'s inline constructors of the helper name at their offsets; and
   (1.6.150) the addresses of static member functions compared across the link (`statics_helper.cpp` by clang++,
-  `statics_main.cpp` by cicilang++, over `statics.h`); the cross gate links the names, the specials, the instances, the
-  tables and the statics on aarch64 too.
+  `statics_main.cpp` by cicilang++, over `statics.h`); and (1.6.151) each compiler's base variants handed the other's VTT,
+  the virtual calls of each constructor and destructor noted, and clang++'s inline constructor over the program's
+  `_ZTT2KD` (`vtts_helper.cpp` by clang++, `vtts_main.cpp` by cicilang++, over `vtts.h`), the VTTs that the main unit's
+  object defines against clang++'s object of the unit, and each unit's tables over the other's overrides through the
+  thunks' Itanium names (`thunks_helper.cpp`, `thunks_main.cpp`, over `thunks.h`), the thunks that the main unit's object
+  defines against clang++'s strong ones; the cross gate links the names, the specials, the instances, the tables, the
+  statics, the VTTs and the thunks on aarch64 too.
   On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
   `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
-  1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.150)
+  1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.150, 1.6.151)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -11869,9 +11874,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   Nest's Q1 table before its Both::R1 table, where clang++'s group has R1's first, and a clang++ constructor that stores
   the secondary's place as an offset into `_ZTV4Nest` found another table there. Each table's entries are clang++'s, the
   vbase and vcall offsets of a virtual base's among them; a secondary whose offset the layout cannot say keeps the class's
-  tables its own. The VTT and the construction tables stay the unit's own, `Dia.vtt` and `Dia.ctvtable$base`: a clang++
-  unit's inline constructor uses its own `_ZTT3Dia` and `_ZTC3Dia0_2VD`, which point into the group, so they agree; the
-  VTT's entries are fewer than clang++'s (Not done). The C++ gate links `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with
+  tables its own. THE VTT TAKES CLANG++'S `_ZTT` AND ITS LAYOUT (1.6.151; Itanium 2.6.2; `cpp_vtt_emits/1`, the rule of
+  the construction tables and the VTT below): each class of the program with a virtual base has its VTT, `_ZTT3Dia`, by its
+  tables' linkage (`'$cpp_vtt_sto'/2` in `cpp_table_links_/3`), strong where the unit defines the key function, and an
+  unused `linkonce_odr` one the embedded LLVM drops, as clang++ -O2 does; the construction tables stay the unit's own,
+  internal, whose names the ABI does not share: clang++ keeps its `_ZTC3Dia0_2VD` in a comdat of each unit. A table's
+  member that a global's initializer names is its symbol, `_ZTV2D2` (`ir_gconst/3` by `ir_gname/3`; it was `@D2.vtable`,
+  which the group left undefined). The C++ gate links `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with
   `tables_helper.cpp`, built by clang++, and compares the tables that the main unit's object defines, strong or weak, with
   clang++'s object of the unit, its global symbols alone, but for a class of a secondary table and two of a virtual base,
   which keep their own; an unnamed namespace's class and a local class have no global table in either. A
@@ -11879,6 +11888,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. Since 1.6.150 every class's
   tables are compared, Both's, Nest's, VD's, VD2's, VE's and Dia's groups among them, and Nest and Dia, whose constructors
   are inline in clang++'s unit, catch a group out of order or written apart: the program crashed. (1.6.149, 1.6.150)
+- AN OVERRIDE DEFINED OUT OF ITS CLASS HAS ITS ITANIUM THUNKS (1.6.151; Itanium 5.1.4's `<call-offset>`, 2.5.4;
+  `cpp_ita_thunks/3` after `cpp_table_links_/3`, their symbols in `cpp_member_itas/0`): for each secondary table of the
+  class whose slot holds the class's own override through an adjustment of `this`, a function `_ZThn16_NK2TX1gEv` -- `this`
+  moved by the sub-object's fixed offset back to the class --, or, where the sub-object lies in a virtual base,
+  `_ZTv0_n24_NK2TW1hEv` -- moved to the virtual base that holds it, then by the vcall offset that the base's table
+  holds at the slot's place (`cpp_vbo/4`), as clang++'s thunk reads it --, strong, a destructor's deleting form's too, in
+  the unit that defines the override with no `inline` (`cpp_item_def_sto/3`): another unit's tables -- a derived class's,
+  a construction table -- name it. The tables' own thunks stay the unit's, internal. An override whose result is a pointer
+  or a reference to another class has none (`cpp_ita_covariant/2`; Not done). Until 1.6.151 the tables' thunks were the
+  only ones, and clang++'s tables found no `_ZThn16_N2XDD1Ev` at the link. `test/cpp/link/thunks_*.cpp`. (1.6.151)
+- A HELD VIRTUAL BASE'S OWN SECONDARY SUB-OBJECTS TAKE THE HOLDER'S TABLES (1.6.151; `cpp_held_poly_extras/1`): each
+  sub-object of a held virtual base with a table pointer of its own, at its hops in the base, is the holder's, at the member
+  that holds it (`$vb.$base$2`), its table the holder's secondary table, its slots the holder's final overriders: `D2 : X2`
+  over `X2 : virtual V2` and `V2 : P1, P2` kept V2's own table at P2, so that a call through a `P2 *` reached `P2::f2`
+  where X2 overrides it, and a delete through it stopped (`munmap_chunk(): invalid pointer`). `heldsecs.cpp`. (1.6.151)
 - Every constructor, the implicit one too, stores the primary vptr after the base's constructor, then each secondary
   one (`cpp_vptr_store/3`). A destructor stores the same tables FIRST ([class.cdtor]/4) and ends with the bases'
   destructors (`cpp_dtor_body`). Why: without the store a virtual call in a base's destructor reached the derived
@@ -12002,8 +12026,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   information flags the base virtual at its offset (`cpp_rtti_chain`). A LATER VIRTUAL BASE WITH VIRTUAL BASES OF ITS OWN
   (0.173; `X : B, virtual V` over `V : virtual A`, refused as `virtual_base_over_virtual_base(C, V)` at 0.172) is held as
   its `.nv` form, a member of that struct (`cpp_vb_nv/1`), built and destroyed by its base-variant constructor and
-  destructor, `V.V.0.nv`, with its part of the VTT -- the most derived class's VTT holds, after its paths' parts, those of
-  the virtual bases it holds so (`cpp_vtt_top/3`) -- and its own virtual bases are held beside it; a construction table
+  destructor, `V.V.0.nv`, with its part of the VTT -- the most derived class's VTT holds, after its own entries, those of
+  the virtual bases with virtual bases, in the ABI's order (`cpp_vtt_vparts/2`, 1.6.151) -- and its own virtual bases are
+  held beside it; a construction table
   of such a base carries their offsets (`cpp_ctor_vb_table/6`), and its sub-objects lend the class no secondary table
   inside the virtual bases the class holds (`cpp_inherit_later_poly_extras/1`). A virtual FIRST base with virtual bases
   of its own keeps the 0.110 model, whole and last, its own virtual bases inside it -- the bytes clang lays, its
@@ -12064,7 +12089,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `'$cpp_vb_claim'(C, I, Hops)`) -- and shares that sub-object's table pointer: it is built and destroyed there
   (`cpp_vb_place/3`), the vbase offsets name that place (`cpp_vbase_loc/3`), it has no table of its own
   (`cpp_held_poly_extras/1`), and while a base-variant sub-object that shares its pointer is built, its entry of the VTT is
-  that sub-object's own construction table (`cpp_vptr_shared/3` in `cpp_vtt_own/4` and `cpp_ctor_vb_table/6`). `Y : X`
+  that sub-object's own construction table (`cpp_vptr_shared/3` in `cpp_vtt_ct_entry/7` and `cpp_ctor_vb_table/6`). `Y : X`
   lays X's pointer and members, then Y's, I at 0; `Z : X1, X2` over two such paths lays I at X1's place, X2's table
   reaching it at -16. A slot of I that a sub-object leaves to I, where I lies apart from that sub-object -- another one took
   it -- is a thunk that moves `this` to I, as clang's virtual thunk does through its vcall offset (`cpp_vprim_far/7` in
@@ -12080,7 +12105,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `vcallslots.cpp`), then its later
   non-virtual bases', where they lie in it (`cpp_vbo/4` in the kind `virtual`, `cpp_vcall_new/5`, `cpp_vcalln_entry/9`):
   `D : virtual V` over `V : P, Q` has P's a, b and destructor, V's own e and d, then Q's c. They come after the vbase
-  offsets, so no vbase offset moves; only clang's own virtual thunks read one. A held virtual base that a base sub-object
+  offsets, so no vbase offset moves; only a virtual thunk reads one, clang++'s and since 1.6.151 the program's Itanium
+  thunks (`cpp_ita_thunks/3`). A held virtual base that a base sub-object
   takes as its primary and that has virtual bases of its own (`Y : M` over `M : virtual N`, `N : virtual V`) is built by
   its base variant at that sub-object's place, its part of the VTT at that place, its tables under a name of its own
   (`cpp_vtt_top_children/2`, `cpp_ct_j/4`). `vprimchoice.cpp`, `vprimnested.cpp`, `vprimorder.cpp`, `vprimchain.cpp`,
@@ -12143,26 +12169,43 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_direct_nv/3`'s second clause; refused as `virtual_base_by_two_paths` from 0.110 to 0.162), and since 0.171 a
   diamond whose paths each hold two virtual bases (the bullet above; the refusal and `test/cpp/diamond.cpp` are gone).
   `diamond.cpp`, `diamond2.cpp`, `diamonddeep.cpp`, `vbasetwo.cpp`. (0.110, 0.160, 0.163, 0.171)
-- CONSTRUCTION VTABLES AND THE VTT (0.139; at every depth since 0.172, the Itanium ABI's 2.6 in a form of its own;
+- CONSTRUCTION VTABLES AND THE VTT (0.139; at every depth since 0.172; the Itanium ABI's 2.6.2 layout since 1.6.151;
   `cpp_ctor_tables/3`): while a base-variant sub-object X of a holder D -- a path, or a path's path at any depth -- is built
   or destroyed by its `.nv` constructor or destructor, the object is an X ([class.cdtor]/4): X's table pointer holds
   `D.ctvtable<J>` (J the hops from D to X joined by `.`; X's own implementations laid out for D -- the virtual bases'
   offsets from X in D's layout, the offset to top 0 and X's type_info, as clang's construction tables have them), and each
   polymorphic virtual base V of X holds `D.ctvtable<VN><J>` (V's slots with X's final overriders, reached by thunks
   `D.ctthunk<VN><J>.<slot>` that move `this` from V to X in D's layout, and, where V has virtual bases of its own, their
-  offsets in D's layout, 0.173). Their addresses are D's VTT, `D.vtt`, a static
-  array: for each base-variant sub-object in turn (`cpp_vtt_sub/4`; from the most derived class, its paths' and then those of the
-  virtual bases it holds as their `.nv` forms, `cpp_vtt_top/3`, 0.173), X's own entries -- its primary table, then one for
-  each polymorphic virtual base of X in X's order (`cpp_vtt_vbs/2`), then one for each sub-object N of X that is no
-  primary and holds virtual bases, `D.ctvtable<J>.sec<S>` (S N's hops in X; N's slots with X's overriders through thunks
-  `D.ctthunk<J>.sec<S>.<slot>`, its virtual bases' offsets in D's layout, its offset to top in X and X's type_info: the
-  ABI's secondary virtual pointers; `cpp_vtt_secs/2`, `cpp_ctor_sec_table/7`) -- then the parts of X's own base-variant
-  bases (`cpp_vtt_children/2`), each part contiguous (`cpp_vtt_size/2`, `cpp_vtt_at/4`). Every `.nv` constructor and destructor
+  offsets in D's layout, 0.173). Their addresses are D's VTT, `D.vtt` (`_ZTT` since 1.6.151), a static array laid as the
+  ABI lays it (`cpp_vtt_items/2`, 1.6.151): D's primary table, then the part of each base-variant base of D
+  (`cpp_vtt_children/2`), then D's secondary virtual pointers -- the tables of D's complete object at those sub-objects,
+  found by their offsets (`cpp_vtt_own_entry/3`; a nearly empty virtual primary's is D's primary) --, then the part of each
+  virtual base of D that has virtual bases, in a walk of the bases as written that enters each base with virtual bases and
+  takes each virtual base once (`cpp_vtt_vparts/2`); a part of X: X's primary construction table, the parts of X's own
+  base-variant bases, then X's secondary virtual pointers (`cpp_vtt_part/4`, its size `cpp_vtt_size/2`). The SECONDARY
+  VIRTUAL POINTERS of X are a pre-order of X's bases as written, a class with no table pointer left out with its bases
+  (`cpp_abi_secs/2`): each virtual base once, `vb(V)`, its construction table `D.ctvtable<VN><J>`; each plain base that is no
+  primary of its class and has virtual bases, `nv(N, Hops)`, `D.ctvtable<J>.sec<S>` (S N's hops in X; N's slots with X's
+  overriders through thunks `D.ctthunk<J>.sec<S>.<slot>`, its virtual bases' offsets in D's layout, its offset to top in
+  X and X's type_info; `cpp_ctor_sec_table/7`); and each plain base inside a virtual base that is no primary of its class,
+  `mv(V, N, Hops)`, `D.ctvtable<J>.mv.<H>` (`cpp_ctor_mv_table/8`: N's slots with X's overriders through thunks that move
+  `this` to the overrider's sub-object, the offset to top -(N's offset from X), X's type_info). A class over one virtual
+  base that it lays as its virtual first base keeps no VTT of its own and emits one, its own entries alone, by the ABI
+  (`cpp_vtt_emits/1`). Until 1.6.151 the VTT was the compiler's own -- a part's secondary pointers before its bases'
+  parts, its virtual bases' first, D's own entries none, a base inside a virtual base none --, 4 entries of `Dia`'s where
+  clang++'s are 7 and 8 of `Top`'s where clang++'s are 10, so that a base variant of one compiler read the other's VTT one
+  place off, and a sub-object inside a virtual base kept the base's own table while X was built; `vttabi.cpp` prints 31
+  classes' VTTs, each entry's offset to top and type, as clang++'s. Every `.nv` constructor and destructor
   takes, after `this`, the pointer `$vtt` to its part (`cpp_vtt_params/3`), null where the most derived class keeps no VTT
   -- a library class (`cpp_vtt_holder/1`), whose paths store nothing, as before; the constructor stores X's entries once its
-  bases are built and the destructor first, each with X's own static tables of its other polymorphic sub-objects that hold
-  no virtual base (`cpp_vtt_stores/3`), and each hands its base variants their parts (`cpp_vtt_pass/5`, `cpp_vtt_arg/3`: `$vtt
-  ? $vtt + K : null`). The holder stores its own tables once the paths are built and before they are destroyed. Until 0.139
+  bases are built and the destructor first, each at its sub-object's table pointer (`cpp_vtt_entry_acc/4`: a virtual
+  base's through the table just stored, a base inside it at its hops there), then X's own static tables of its other
+  polymorphic sub-objects that hold no virtual base and lie in none (`cpp_vtt_stores/3`), and each hands its base variants
+  their parts (`cpp_vtt_pass/5`, `cpp_vtt_arg/3`: `$vtt ? $vtt + K : null`, K after the primary's entry). A BASE VARIANT
+  THAT ANOTHER UNIT DEFINES is declared beside its complete form, a constructor's and a destructor's (`cpp_nv_decl/3`), and
+  an out-of-class destructor's is made beside it, as a constructor's (1.6.151): a class over a base whose constructor was
+  declared only was refused `undeclared('YD.YD.0.nv')`, and `XD::~XD() {}` over a virtual base had no D2.
+  The holder stores its own tables once the paths are built and before they are destroyed. Until 0.139
   a virtual call through the shared base in a path's constructor reached the HOLDER's override, which read members not yet
   built. Until 0.172 the holder stored its direct paths' tables around their calls and their base variants stored none: a
   path's own first base, built by its complete constructor, left that base's table in place, and the path's call of a slot
@@ -12171,7 +12214,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   was the path's offset in D. Without the secondary pointers (found in 0.172's own probes), a sub-object of X that holds a
   virtual base kept the table its own base variant stored: `X : R, N` over `N : virtual A`, as a path of D, called N's `h`
   through N in X's constructor where X overrides it. `ctorvt.cpp`, `vttprimary.cpp`, `vttprimary2.cpp`, `vttdeep.cpp`,
-  `vttlater.cpp`, `vttsec.cpp`. (0.139, 0.172, 0.173)
+  `vttlater.cpp`, `vttsec.cpp`, `vttabi.cpp`, `heldsecs.cpp`, `test/cpp/link/vtts_*.cpp`. (0.139, 0.172, 0.173, 1.6.151)
 - A DIAMOND'S IMPLICIT COPY AND ASSIGNMENT ARE MEMBERWISE (0.135): the copy builds the shared base from the source's `$vb`
   first, then each path from the source cast to the path's class (`cpp_memberwise_base_src/6`: a path's slot is its
   base-variant struct `B.nv`, which the path's copy constructor does not take -- `base_constructor(B)` refused the implicit
@@ -12207,10 +12250,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   $base$2.$base$2)))` for C2's second base, which lies at `$vb.$base$2`. THE VTT NAMES A VIRTUAL BASE'S CONSTRUCTION
   TABLE BY ITS PLACE where it has no other name (`cpp_vb_table_name/3`: the virtual first base of the 0.110 model,
   `$base`, and one inside it, `$base.$base`; `cpp_ctor_vb_table/6` designates it by its hops), and a virtual base with
-  no name is refused, `vtt_entry_unnamed(C, X, V)` (`cpp_vtt_own/4`): its entry was left out, and every later part of
+  no name is refused, `vtt_entry_unnamed(C, X, Es)` (`cpp_vtt_count/4`, an entry of any kind since 1.6.151): its entry was
+  left out, and every later part of
   the VTT read one place off -- `C3 : virtual C0, virtual C2` over `C2 : C1, C0` and `C1 : virtual C0` handed C2's base
   variant two entries of its four, and it crashed. A VIRTUAL BASE TAKES THE VIRTUAL BASE'S PART of the VTT
-  (`cpp_vtt_vpass/5`, `cpp_vtt_varg/3`: the last part of its class, the virtual bases' parts after the plain ones'): `C4
+  (`cpp_vtt_vpass/5`, `cpp_vtt_varg/3`: its part among the virtual bases', after D's own entries, `cpp_vtt_vindex/3`): `C4
   : C3, C1` over `C3 : virtual C1` handed the virtual C1 the plain C1's part. A NEARLY EMPTY PRIMARY VIRTUAL BASE's
   pseudo-member `$base` lies at the complete object's own address, offset 0 in the tables that name its sub-objects
   (`ccl_offset_member_of/4`; not in a base-variant form, where the complete object claims it). `vbtables.cpp`. (0.235)
@@ -22103,17 +22147,16 @@ of loose pointers); 1.6.140 did a part of one, the Itanium names of the program'
 of free functions as overload sets), and 1.6.141 to 1.6.145 another whole, the containers of owners (the ccllib topic),
 and the item below keeps what 1.6.140 left.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.150 LEFT (the topic of free
-  functions as overload sets): the VTT and the construction tables of a class with virtual bases are the unit's own,
-  `Dia.vtt` and `Dia.ctvtable$base`, and the VTT has fewer entries than clang++'s -- the primary's and the secondary virtual
-  pointers' are not in it --, so a clang++ unit whose inline constructor or destructor builds such a class, whose key
-  function the program defines, finds no `_ZTT2KD` (`undefined reference to 'VTT for KD'`). Free functions, a namespace's
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.151 LEFT (the topic of free
+  functions as overload sets): a covariant override's thunk, `_ZTchn16_h16_NK1D5cloneEv`, is the tables' own, internal, so
+  that clang++'s table of a derived class in another unit finds none where the program defines the override out of its
+  class; the construction tables are each unit's own, as the ABI allows. Free functions, a namespace's
   functions and the methods of the program's classes take their Itanium names since 1.6.140, a method's ref-qualifier
   since 1.6.146, the constructors, destructors, operators and conversion functions since 1.6.147, templates' instances,
   hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a
   namespace's objects since 1.6.148, the table of a class of one table, a method's `volatile` and a function over a
-  template's instance since 1.6.149, and the groups of secondary tables and of virtual bases and a static member's address
-  since 1.6.150.
+  template's instance since 1.6.149, the groups of secondary tables and of virtual bases and a static member's address
+  since 1.6.150, and the VTT, `_ZTT`, by the ABI's layout and an override's thunks, `_ZThn` and `_ZTv`, since 1.6.151.
 
 - TWO METHODS THAT DIFFER BY `volatile` ALONE ARE REFUSED (found at 1.6.149; [over.match.funcs]/4): `int f(); int f()
   volatile;` is refused by name, `volatile_overload(f)`, where clang++ calls the second through a volatile object. A
