@@ -630,9 +630,15 @@ cpp_header_fns([I|Is]) :- I = function(_, _, _, N, _, _, B), atom(N), B \== none
     assertz('$cpp_hdrfn'(N)),
     ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(N)) ),
     cpp_header_fns(Is).
+cpp_header_fns([I|Is]) :- cpp_hdr_member_def(I), !,   % ... A MEMBER IT DEFINES OUT OF ITS CLASS (1.6.149): `inline int Ink::a() const { ... }' and `inline
+    ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(I)) ),   % Ink::Ink(int k) : c(k) {}' were never emitted, and
+    cpp_header_fns(Is).                                                                                            % a call of one or the class's table named a symbol that no unit defined
 cpp_header_fns([I|Is]) :- I = declaration(_, Sto, _, [var(N, T, _)|_]), Sto \== extern, T \= fn(_, _, _), \+ '$cpp_hdrfn'(var(N)), !,   % ... AND A VARIABLE IT DEFINES (0.192): an inline one linkonce, initialized and destroyed once (cpp_ginit_add/3), a const one the unit's own -- it was defined nowhere, and `inline Cnt gc(5);' in a header was an undefined symbol at the link
     assertz('$cpp_hdrfn'(var(N))),
     ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_var_not_emitted(N)) ),
     cpp_header_fns(Is).
 cpp_header_fns([_|Is]) :- cpp_header_fns(Is).
+cpp_hdr_member_def(function(_, _, _, scoped(_, _), _, _, B)) :- B \== none.
+cpp_hdr_member_def(ctor_def(_, _, _, _, _, B)) :- B \== none.
+cpp_hdr_member_def(dtor_def(_, _, _, B)) :- B \== none.
 cpp_ginit_pre_put(Ps) :- nb_getval('$cpp_ginit_pre', P0), append(P0, Ps, P1), nb_setval('$cpp_ginit_pre', P1).

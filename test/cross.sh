@@ -124,6 +124,20 @@ if [ -f "$XS/include/c++/v1/vector" ] && [ -f "$XS/lib/libc++.so.1" ] && [ -n "$
   check "C++ templates' explicit instances, friends, a class's allocation functions, static data members and a namespace's objects cross a link with clang++'s code on aarch64 both ways by their Itanium names (1.6.148)" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/insts_helper.cpp" -o xinsts_helper.o && ccl_xcapped "$CXX" $T -O2 "$ROOT/test/cpp/link/insts_main.cpp" xinsts_helper.o -o xinsts > xinsts.log 2>&1 && $QE ./xinsts)" "21 21 42 1
 40 1 1 0 0 11 7 7
 51226"
+  check "C++ the program's tables cross a link with clang++'s code on aarch64 by the key function, a template's instance's and the functions over its instances by their Itanium names (1.6.149)" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/tables_helper.cpp" -o xtables_helper.o && ccl_xcapped "$CXX" $T -O2 "$ROOT/test/cpp/link/tables_main.cpp" xtables_helper.o -o xtables > xtables.log 2>&1 && $QE ./xtables)" "25 12 4 0 | 4 3 4 0
+2Sq 3Tri 1 0
+3540 1231 1440 0
+18 24 5Base2
+30 31 101 202 303 7 1005
+712 812 2237 2237 33 74
+22 11
+48 8055 63
+9 8
+~Shape 1
+~Shape 2
+~Shape 3
+~Shape 4
+~Base2 6"
 else
   echo "SKIP the C++ part: no libc++ of aarch64 at $XS (Debian and Ubuntu: dpkg-deb -x the arm64 libc++-NN-dev, libc++1-NN, libc++abi-NN-dev, libc++abi1-NN, libunwind-NN and libunwind-NN-dev into $SYS), no clang++ or no aarch64-linux-gnu-g++"
 fi

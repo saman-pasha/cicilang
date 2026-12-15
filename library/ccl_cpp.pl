@@ -829,7 +829,34 @@ cpp_redef_deep_(T, T).
 %% headers' classes and variables, whose statics' initializations and destructors join the first unit's lists
 cpp_ginit_reset :- nb_setval('$cpp_ginit', []), nb_setval('$cpp_ginit_pre', []), nb_setval('$cpp_ginit_fns', []), nb_setval('$cpp_ginit_prio', []).
 cpp_units([], []).
-cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is), cpp_units(Us0, Us).
+cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is3), cpp_table_links(Is3, Is), cpp_units(Us0, Us).
+%% THE PROGRAM'S TABLE BY ITS ITANIUM NAME, BY THE KEY FUNCTION'S RULE (1.6.149; Itanium 5.2.3, the owner's decision 1 of
+%% 2026-12-14): a class of one table -- no secondary table, no virtual base -- whose key function, the first virtual function that
+%% it declares and does not define in its body, nor pure nor inline, this unit defines, holds its table as `_ZTV1B', the unit's
+%% own definition that the others find; one with no key function, and a template's instance, as a `linkonce_odr' `_ZTV1B' in each
+%% unit that makes it; one whose key function another unit defines keeps its own copy, `B.vtable', internal. The table was
+%% `B.vtable' always, internal, and a unit of clang++'s that constructs a class whose key function the program defines found no
+%% `_ZTV1B' at the link
+cpp_table_links(Is0, Is) :- ( catch('$cpp_table'(_, _), _, fail) -> findall(K, cpp_item_defines(Is0, K), Ds0), sort(Ds0, Ds), cpp_table_links_(Is0, Ds, Is) ; Is = Is0 ).
+cpp_table_links_([], _, []).
+cpp_table_links_([namespace(L, N, Js0)|Is0], Ds, [namespace(L, N, Js)|Is]) :- is_list(Js0), !, cpp_table_links_(Js0, Ds, Js), cpp_table_links_(Is0, Ds, Is).
+cpp_table_links_([declaration(L, static, B, [var(Name, T, I)])|Is0], Ds, [declaration(L, Sto, B, [var(Name, T, I)])|Is]) :- atom(Name), catch('$cpp_table'(Name, C), _, fail), cpp_table_link(C, Name, Ds, Sto), !, cpp_table_links_(Is0, Ds, Is).
+cpp_table_links_([I|Is0], Ds, [I|Is]) :- cpp_table_links_(Is0, Ds, Is).
+cpp_item_defines(Is, K) :- member(I, Is), ( I = function(_, _, _, K, _, _, B), atom(K), B \== none ; I = namespace(_, _, Js), is_list(Js), cpp_item_defines(Js, K) ; I = extern_c(_, Js), is_list(Js), cpp_item_defines(Js, K) ).
+cpp_table_link(C, Name, Ds, Sto) :- \+ cpp_lib_class(C), \+ catch('$cpp_poly_extra'(C, _, _), _, fail), \+ ( cpp_vbases_of(C, Vs), Vs \== [] ),
+    \+ catch('$cpp_lname'(C, _, _), _, fail), catch(cpp_class_scope(C, Path, _), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ),
+    catch(cpp_rtti_name(C, RN), _, fail), atom(RN), atom_concat('_ZTV', RN, Sym), \+ '$cpp_ita_sym'(_, Sym),
+    (   ( catch('$cpp_inst'(C, _), _, fail) ; catch('$cpp_iname'(_, _, C), _, fail) ) -> Sto = linkonce
+    ;   cpp_key_function(C, Name, KF) -> memberchk(KF, Ds), Sto = none
+    ;   Sto = linkonce ), !,
+    assertz('$cpp_ita_sym'(Name, Sym)).
+%% the key function: the first member of the class's body that is a function of its table and is declared there alone, with no `inline'
+cpp_key_function(C, Name, KF) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), catch('$cpp_vtab'(Name, _, Items), _, fail), cpp_key_member(Ms, C, Items, KF).
+cpp_key_member([X|Xs], C, Items, KF) :- ( cpp_key_cand(C, X, KF0), cpp_term_has_atom(Items, KF0) -> KF = KF0 ; cpp_key_member(Xs, C, Items, KF) ).
+cpp_key_cand(C, method(_, Qs, _, M, Ps, _, none), KF) :- is_list(Qs), \+ memberchk(inline, Qs), \+ memberchk(static, Qs), catch(cpp_mangle_q(C, M, Qs, Ps, KF), _, fail), atom(KF).
+cpp_key_cand(C, dtor(_, Qs, none), KF) :- ( is_list(Qs) -> \+ memberchk(inline, Qs) ; true ), atomic_list_concat([C, '.dtor.0'], KF).
+cpp_term_has_atom(T, A) :- T == A, !.
+cpp_term_has_atom(T, A) :- compound(T), T =.. [_|As], member(X, As), cpp_term_has_atom(X, A), !.
 %% the instances made while the unit was walked join its items; walking them may make more
 cpp_flush_instances(Is0, Is) :-
     findall(I, '$cpp_out'(_, I), New0), cpp_drop_evonly(Is0, New0, New),
@@ -924,7 +951,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
     cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
-    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
+    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
     cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/1), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
@@ -1000,8 +1027,10 @@ cpp_note_itas([declare(_, base(_, [class(_, _, _, Ms)]))|Is], P) :- is_list(Ms),
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
 cpp_note_ita(Sto, N, Ps, V, P) :- cpp_note_ita_(Sto, N, N, Ps, V, P).
 cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
-    catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ),
-    \+ '$cpp_ita'(N, K, _), !, assertz('$cpp_ita'(N, K, Sym)).
+    cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail), !,
+    (   catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) -> assertz('$cpp_ita'(N, K, Sym))
+    ;   cpp_term_mentions_functor(Ps, tmpl) -> assertz('$cpp_ita_late'(N, K, F, Ps, V, P))   % A PARAMETER OVER A TEMPLATE'S INSTANCE (1.6.149): `int u1(const TD<int> &)' is
+    ;   true ).                                                                             % `_Z2u1RK2TDIiE', spelled once the walk made the instance (cpp_member_itas/0)
 cpp_note_ita_(_, _, _, _, _, _).
 %% ... A FREE OPERATOR TOO (1.6.147; <operator-name>): `P operator+(const P &, const P &)', the desugaring's `op.plus.2', is
 %% `_ZplRK1PS1_', in a namespace `_ZN3geoplENS_1PES0_'; a literal operator `_Zli3_kmy'. An allocation function is its
@@ -1013,7 +1042,10 @@ cpp_note_op_ita(_, _, _, _, _).
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
 %% keep their names. A MEMBER OPERATOR AND A CONVERSION FUNCTION TOO (1.6.147): `P &operator+=(const P &)' is
 %% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
-cpp_member_itas :- forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
+cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
+                          ( assertz('$cpp_ita'(N, K, Sym)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, Sym)),   % the late ones first (cpp_note_ita_/6), as cpp_ita_syms/0 puts them
+                            ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
+    forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
                             catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
                             catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail),
                             \+ '$cpp_ita_sym'(MN, _) ),
@@ -1174,13 +1206,18 @@ cpp_note_c_linkage([I|Is]) :-
 %% different parameters and this item is one of them
 cpp_fn_name(F, _, _, F) :- cpp_c_name(F), !.
 cpp_fn_name(F, Ps, no, Name) :- cpp_mangled_name(F, Ps, Name), !.                        % declared here and DEFINED in the shipped library: its own C++ symbol
-cpp_fn_name(F, Ps, no, Name) :- catch('$cpp_ita'(F, _, _), _, fail), cpp_params_key(Ps, K0), ( '$cpp_ita'(F, K0, S) -> true ; atom_concat(K0, '.z', K1), '$cpp_ita'(F, K1, S) ), \+ '$cpp_fn'(F, K0, _, yes, _), !, Name = S.   % THE PROGRAM DECLARES IT AND ANOTHER UNIT DEFINES IT (1.6.140): its Itanium symbol, declared at its use (cpp_use_mangled/3)
+cpp_fn_name(F, Ps, no, Name) :- ( catch('$cpp_ita'(F, _, _), _, fail) ; catch('$cpp_ita_late'(F, _, _, _, _, _), _, fail) ), cpp_params_key(Ps, K0), \+ '$cpp_fn'(F, K0, _, yes, _),
+    ( '$cpp_ita'(F, K0, S) -> true ; atom_concat(K0, '.z', K1), '$cpp_ita'(F, K1, S) -> true ; cpp_ita_late_now(F, K0, S) ), !, Name = S.   % THE PROGRAM DECLARES IT AND ANOTHER UNIT DEFINES IT (1.6.140): its Itanium symbol, declared at its use (cpp_use_mangled/3)
 %% ... AFTER THE HEADER'S FUNCTIONS OF THE NAME HAVE JOINED ITS SET (cpp_hdr_join/1; 0.227), as a call's resolution has them
 %% (cpp_fn_ready/1): libc++ 22 defines a plain `std::swap(exception_ptr &, exception_ptr &)', registered at the first call of
 %% `std::swap' -- the program's `void swap(Box &, Box &)' was emitted as `swap' before its body made that call, and `main''s
 %% call named `swap.Box_r.Box_r', declared nowhere
 cpp_fn_name(F, Ps, yes, Name) :- cpp_hdr_join(F), cpp_fn_overloaded(F), !, cpp_params_key(Ps, K), atomic_list_concat([F, '.', K], Name).
 cpp_fn_name(F, _, _, F).
+%% ... A DECLARATION OVER A TEMPLATE'S INSTANCE (1.6.149), spelled at its call, which may make the instance: `int u1(const
+%% TD<int> &);' is called as `_Z2u1RK2TDIicE', the template's default argument spelled too
+cpp_ita_late_now(F, K0, S) :- ( K = K0 ; atom_concat(K0, '.z', K) ), catch('$cpp_ita_late'(F, K, FF, Ps0, V, P), _, fail), catch(cpp_resolved_params(Ps0, Ps1), _, fail),
+    catch(cpp_program_ita(P, FF, Ps1, V, S), _, fail), !, assertz('$cpp_ita'(F, K, S)), atomic_list_concat([F, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)).
 %% A DEFINITION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
 %% [dcl.fct]/4, [over.load]: the ellipsis is part of the function's type), named by the parameters' key and `z', the
 %% Itanium ABI's code of an ellipsis: `int f(int)' and `int f(int, ...)' were noted under one key, the first kept, and

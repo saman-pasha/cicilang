@@ -38,7 +38,7 @@ cpp_vtable(L, C, Slots, [declare(L, base([], [struct(VTP, VMs)])),
     ( catch(cpp_rtti_chain(C, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     findall(item([], E)-Fs, ( member(slot(M, K, Ret, Ps, V), Slots), cpp_primary_entry(L, C, M, K, Ret, Ps, V, E, Fs) ), EFs),
     findall(I, member(I-_, EFs), Items), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), PThunks), nb_setval('$cpp_pthunks', PThunks),
-    cpp_note_vtab(Name, Slots, Items).
+    cpp_note_vtab(Name, Slots, Items), ( '$cpp_table'(Name, _) -> true ; assertz('$cpp_table'(Name, C)) ).   % the table's class, for its linkage (1.6.149, cpp_table_links/2)
 %% A TABLE'S SLOTS AND ENTRIES, NOTED FOR THE CONSTANT EVALUATOR (0.257): a slot's name and the function its entry names, in the
 %% table's order -- a virtual call in a constant evaluation reads them where a run reads the table (cpp_eval_reduce/3 of a slot)
 cpp_note_vtab(Name, Slots, Items) :- findall(SN, ( member(slot(M, K, _, _, _), Slots), cpp_slot_name(M, K, SN) ), Names),

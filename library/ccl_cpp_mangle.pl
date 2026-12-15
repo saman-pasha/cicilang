@@ -37,7 +37,7 @@ cpp_mangled_name(F, Ps, Name) :-
 cpp_ita_function([std], [], F, _, Ps, V, Name) :- !,                                       % a function directly in std is UNSCOPED: `_ZSt19uncaught_exceptionsv', no N...E
     cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], ParamText, _), atomic_list_concat(['_ZSt', MText, ParamText], Name).
 cpp_ita_function(Path, Chain, F, Qs, Ps, V, Name) :-
-    ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ), cpp_ita_refq(Qs, RQ),   % ITS REF-QUALIFIER (1.6.146; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]): `take() &&' is `_ZNO1W4takeEv' and `take() &' `_ZNR1W4takeEv', which 1.6.140 named both `_ZN1W4takeEv', LLVM's `invalid redefinition'
+    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),   % ITS REF-QUALIFIER (1.6.146; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]): `take() &&' is `_ZNO1W4takeEv' and `take() &' `_ZNR1W4takeEv', which 1.6.140 named both `_ZN1W4takeEv', LLVM's `invalid redefinition'
     cpp_ita_prefix(Path, Chain, [], PText, Subs1),
     cpp_ita_member_subs(F, Ps, Subs1, MText, Subs2),
     cpp_ita_params(Ps, V, Subs2, ParamText, _),
@@ -51,7 +51,7 @@ cpp_ita_member_subs(F, Ps, Subs, Text, Subs) :- cpp_ita_member_text(F, Ps, Text)
 %% substitutions under its whole local name, as a parameter of its type names it -- `_ZZ1fiENK3Loc2eqERKS_', a closure's call
 %% operator `_ZZ4mainENK3$_0clEi', a mutable one's no `K'; a class or a closure at file scope or in an inline variable none
 cpp_ita_local_member(C, M, Qs, Ps, V, Sym) :- '$cpp_lname'(C, Encl, Ent), Encl \== none, Encl \= var(_),
-    ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ), cpp_ita_refq(Qs, RQ),
+    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
     cpp_lenc(Encl, [], ET, S1), cpp_lent(C, Ent, S1, NT, S2), atomic_list_concat(['Z', ET, 'E', NT], C0), cpp_ita_note(C0, S2, S3),
     cpp_ita_member_subs(M, Ps, S3, MText, S4), cpp_ita_params(Ps, V, S4, PT, _),
     atomic_list_concat(['_ZZ', ET, 'EN', CV, RQ, NT, MText, 'E', PT], Sym).

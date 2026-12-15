@@ -465,6 +465,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.146 | what 1.6.140's Itanium names broke, found by the chain over 1.6.145 (twelve failures of the driver, the cross and the C++ gates), mended; a ref-qualified method defined out of its class; a free function's ref-qualifier refused | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 725, driver 607, objects 29, proof, cross 372, libcxx 24, cpp 2321, ccllib 46/245/21; 4 broken copies caught |
 | 1.6.147 | the program's constructors, destructors, operators and conversion functions by their Itanium names (C2 and D2 aliases, D0 linkonce), a free operator declared only a candidate, and a struct of no tag and no typedef that holds instances dropped | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 375, libcxx 24, cpp 2324, ccllib 46/245/21; 23 broken copies caught |
 | 1.6.148 | templates' instances, hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a namespace's objects by their Itanium names; explicit instantiations weak_odr; a friend declared only in its class declared at its namespace; mutable statics no constants | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 376, libcxx 24, cpp 2334, ccllib 46/245/21; 32 broken copies caught |
+| 1.6.149 | the program's tables by the key function, a template's instance's linkonce; a method's volatile in its symbol, volatile overloads refused; functions over a template's instance by their Itanium names; a call's class value under a member a temporary, kept where a reference binds its member; a header's out-of-class members emitted | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 377, libcxx 24, cpp 2340, ccllib 46/245/21; 27 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35834,3 +35835,85 @@ and 0 failed (1954 s); the ccllib gate GREEN, 46 programs in three runs, 245 ref
 met fault 12 in the C++ gate, 2332 ok and 1 failed (`sfinaetypedef.cpp`), every other gate GREEN; the flow gate and the
 gates that build C++ -- the driver, the cross, the C++ and the ccllib gates -- ran again over the mended tree, and these
 are their numbers.
+
+## 1.6.149 — the program's tables by the key function, a method's volatile, functions over a template's instance, a call's class value under a member
+
+**1.6.149: the owner's decision 1 of 2026-12-14 goes on -- the table of a class of one table takes clang++'s `_ZTV` by the
+key function, a method's `volatile` is in its symbol, and a function over a template's instance takes its symbol where it
+kept its name. A call's class value under a member access and a member call is a temporary of its statement, and a
+reference bound to its member keeps it.**
+
+1. THE PROGRAM'S TABLES BY THE KEY FUNCTION (`cpp_table_links/2` in `cpp_units/2`, over `'$cpp_table'/2` that
+   `cpp_vtable/4` notes, `cpp_key_function/3`): a class of the program with one table and no virtual base, no local class
+   and in no unnamed namespace has its table `B.vtable` under `_ZTV1B`. It is strong where the unit defines the key
+   function -- the first member of the class's body that is a function of its table, declared there alone with no
+   `inline`, the destructor among them --, `linkonce_odr` where the class has none, and kept internal under its own name
+   where another unit defines the key function. A clang++ unit whose constructors named `_ZTV5Shape` of a class whose key
+   function the program defines found nothing at the link, `undefined reference to 'vtable for Shape'`.
+2. A TEMPLATE'S INSTANCE'S TABLE is `linkonce_odr` whatever its key function, as clang++'s is: `TT<int>`, whose `get` the
+   helper's explicit instance defines, has `_ZTV2TTIiE` weak in the unit that makes it, where the key function rule kept
+   it internal.
+3. A METHOD'S `volatile` (`ccl_method_quals//1`, the reader 282): kept among the qualifiers, where it was dropped.
+4. ITS SYMBOL (`cpp_ita_cv/2`): `V` before `K`, `_ZNV3Acc3volEv`, `_ZNVK3Acc2cvEv`, `_ZNVK2ns3Reg4readEv`; a volatile
+   method took the plain method's symbol.
+5. TWO METHODS THAT DIFFER BY `volatile` ALONE (`cpp_volatile_twin_check/1` in `cpp_register_class`): refused by name,
+   `volatile_overload(f)`; they were one function twice, and LLVM said `invalid redefinition`.
+6. A FUNCTION OVER A TEMPLATE'S INSTANCE, DEFINED (`'$cpp_ita_late'/6`, `cpp_member_itas/0`): the notes run before any
+   class is registered, where `W<int>` is no type yet, so `int h(const W<int> &)` kept the desugaring's name; it is noted
+   late, its parameters resolved by `cpp_resolved_params/2` after the walk, and takes `_Z1hRK1WIiE`, the template's
+   default argument spelled, `_Z2u1RK2TDIicE`.
+7. ... DECLARED ONLY (`cpp_ita_late_now/3` in `cpp_fn_name/4`): a call names its symbol at the call, which may make the
+   instance; `int tc_use(const TC<int> &)` was called `tc_use`, an undefined symbol at the link with the clang++ unit that
+   defines it.
+8. ... OVERLOADED IN A NAMESPACE AND DECLARED ONLY: `namespace ns { int g(const X<int> &); int g(X<long> *); }` called
+   `g` for both, one undefined symbol; each call names its own, `_ZN2ns1gERKNS_1XIiEE` and `_ZN2ns1gEPNS_1XIlEE`.
+9. A CALL'S CLASS VALUE UNDER A MEMBER ACCESS (`cpp_prvalue_temp/5` in `cpp_expr/3`'s member access): `lit(9).v`, where
+   `lit` returns a class with a destructor by value, is `($tmp = lit(9), $tmp.v)`, the temporary registered with the
+   statement's others and destroyed at its end; it was never destroyed.
+10. ... AND A MEMBER CALL (`cpp_prvalue_temp/5` in `cpp_call/4`, the old body `cpp_call_member_/5`): `lit(4).get()` and
+    `Q(5).v + Q(6).get()` left two objects live where clang++ leaves none.
+11. A REFERENCE BOUND TO SUCH A MEMBER (`cpp_member_ext/5` in the local declaration): `const int &r = lit(7).v;` declares
+    the temporary beside the reference, destroyed by a defer at the scope's end, as [class.temporary]/6.1 keeps a
+    temporary whose member a reference binds; the check refused the reference, `plain pointer not consumed: 'r'`.
+
+THE FAULT THAT THE FIXTURE MET:
+
+12. A MEMBER THAT THE PROGRAM'S OWN HEADER DEFINES OUT OF ITS CLASS (`cpp_hdr_member_def/1` in `cpp_header_fns/1`):
+    `inline int Ink::a() const { ... }`, a constructor `inline Ink::Ink(int k) : c(k) {}` and a destructor were never
+    emitted, since a header's functions were emitted by a plain name alone; a call of one, and a table that names a
+    virtual one, were an undefined symbol at the link, in one unit too, in 1.6.148 as here. They are emitted `linkonce`
+    with the header's functions. The guard that a header's plain function has, `'$cpp_hdrfn'`, no valid program needs
+    here: a header's definitions reach the walk once, and two units are two processes.
+
+THE RECORDS. Two methods that differ by `volatile` alone are refused by name; a functional cast's member bound to a
+reference, `const int &s = Q(8).v;`, stays refused; a free function's declaration takes `const` and a ref-qualifier with no
+word, where a definition's are refused since 1.6.146. What decision 1 leaves: the tables of a class with a secondary
+table or a virtual base, its VTT and its construction tables.
+
+THE FIXTURES. `test/cpp/link/tables.h`, `tables_helper.cpp` (by clang++) and `tables_main.cpp` (by cicilang++ at -O2):
+Shape's key function is the main unit's, Sq's the helper's, Tri has none, Base2's is the main unit's, which makes no Base2,
+TT<int>'s is the helper's explicit instance, Pen's is its destructor, the helper's, where the next virtual function is the
+main unit's; Ink's and Ink2's first virtual function is declared inline, so the key function is the next, Ink's the main
+unit's and Ink2's the helper's; Pad's first member declared alone is no virtual one, so its key function is the next, the
+main unit's; functions over Box's instances, one with a default argument, overloads in a namespace among them, cross both
+ways; Both has a secondary table, VD a virtual base of a table and VE one of none, their constructors inline, so that
+clang++'s code names its own tables; an unnamed namespace's class and a local class, whose tables are each unit's. Each
+unit's objects are called, named and cast in the other. The C++ gate and the cross gate link it, and the C++ gate compares
+the tables that the main unit's object defines, each strong or weak, with clang++'s object of the unit, its global symbols
+alone and Both, VD and VE apart: nine, `_ZTV5Shape`, `_ZTV5Base2`, `_ZTV3Ink` and `_ZTV3Pad` strong, `_ZTV3Tri`,
+`_ZTV2TTIiE`, `_ZTV2L1`, `_ZTV2R1` and `_ZTV2VB` weak. The broken copies of the two guards ran right by chance: LLVM lays
+the unit's own tables out in clang++'s order, so the helper's inline constructor found its secondary table where
+clang++'s would be; the symbols catch them. Ink2 came after the chain, for the copy of the `inline` check, which no class
+of the chain's fixture told apart; the C++ gate's and the cross gate's checks of the fixture ran again over its last form.
+`test/cpp/run/itavolatile.cpp` calls the volatile methods through asm labels; `tempmembers.cpp` holds 9 to 11, in a
+condition, an argument and a return too; `hdrmembers.cpp` over `hdrmembers.h` holds 12; `volatile_overload.cpp`, refused. A net of 45 C++ fixtures of virtual classes and bases, RTTI, temporaries, the program's own headers and the Itanium names printed their `.expect`, all 45.
+
+THE BROKEN COPIES: 27 texts, each breaking one rule of the step -- the tables' links, the template's instance, the key function's strong and its weak, the destructor as a key function, the first member, the `inline` one, a member of no slot, the table's note, the secondary table's and the virtual base's guards, the unnamed namespace's and the local class's guard, the volatile `V`, the reader's `volatile`, the volatile twins' refusal, the late notes, their retry, their parameters resolved, their plain name, the call's symbol and its parameters, the member's temporary, the member call's, the reference's extension, and a header's method, constructor and destructor. The first run left one uncaught, the `inline` check of the key function, which no class of the fixture told apart; Ink2 tells it apart. Two copies of the guards run right by chance, as the fixture's words say; the symbols catch them. A copy of the header members' guard, `'$cpp_hdrfn'`, changed nothing in a valid program, and the guard is gone. All 27 caught.
+
+THE VERSIONS. The module 1.6.149. The reader 282. The lowering 310. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN,
+17 ok (1 s); the flow gate GREEN, 0 findings (668 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 726 ok and 0
+failed (65 s); the driver GREEN, 607 ok and 0 failed (1052 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the
+cross gate GREEN, 377 ok and 0 failed (436 s); the library read GREEN, 24 ok (263 s); the C++ gate GREEN, 2340 ok and 0
+failed (2031 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2105 s).
