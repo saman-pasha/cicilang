@@ -43,6 +43,7 @@ ccllib_span_fn(Name, N, T, Text, ['F' = name(Name), 'S' = name(IW)|Hs]) :-
     atom_concat(of_, IW, Name), nb_current('$ccl_instances', Is), member(inst(M, As, _, _), Is),
     ccl_instance_name(M, As, IW), ccllib_span_source(M, As, Text, Hs), !,
     As = [ET|_], ccl_arg_words([ET], [EW]), ccllib_span_takes(N, T, 'the elements', EW).
+ccllib_span_fn('_swap', _, T, Text, []) :- ccllib_owning(T, _), ccllib_owning_fn('_swap', T, Text).   % the sorts' trade (1.6.145)
 ccllib_span_fn(Name, _, _, Text, []) :- ccllib_span_text(Name, Text).
 %% the instances that a span is made of: the text of the function, whose name is @F and whose source's type is @S, and
 %% the hole of an array's count

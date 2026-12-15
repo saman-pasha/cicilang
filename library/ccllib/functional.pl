@@ -24,28 +24,29 @@
 %% floating division.
 :- ensure_loaded(library(ccllib/ccllib)).
 
-%% the comparisons: the reader's binary forms, `bin(Op, A, B)'
-ccl_macro_less(A, B, bin('<', A, B)).
-ccl_macro_greater(A, B, bin('>', A, B)).
-ccl_macro_less_equal(A, B, bin('<=', A, B)).
-ccl_macro_greater_equal(A, B, bin('>=', A, B)).
-ccl_macro_equal_to(A, B, bin('==', A, B)).
-ccl_macro_not_equal_to(A, B, bin('!=', A, B)).
-
-%% the arithmetic and the bit operators; negate, logical_not and bit_not are the reader's unary forms
-ccl_macro_plus(A, B, bin('+', A, B)).
-ccl_macro_minus(A, B, bin('-', A, B)).
-ccl_macro_multiplies(A, B, bin('*', A, B)).
-ccl_macro_divides(A, B, bin('/', A, B)).
-ccl_macro_modulus(A, B, bin('%', A, B)).
-ccl_macro_negate(A, neg(A)).
-ccl_macro_bit_and(A, B, bin('&', A, B)).
-ccl_macro_bit_or(A, B, bin('|', A, B)).
-ccl_macro_bit_xor(A, B, bin('^', A, B)).
-ccl_macro_bit_not(A, bitnot(A)).
-ccl_macro_logical_and(A, B, bin('&&', A, B)).
-ccl_macro_logical_or(A, B, bin('||', A, B)).
-ccl_macro_logical_not(A, not(A)).
+%% the comparisons, the arithmetic and the bit and logical operators: the reader's own operators, so that an operand
+%% that is an instance's object takes its type macro's function, as the operator written in the program does
+%% (ccl_iop_binary/4, ccl_iop_unary/4, ccl_iop_not/2; 1.6.145): `less(a, b)' over two strings is their `<'. Until
+%% 1.6.145 each was the bare `bin(Op, A, B)', and `less(a, b)' over two strings was C's `invalid operands'
+ccl_macro_less(A, B, E) :- ccl_iop_binary('<', A, B, E).
+ccl_macro_greater(A, B, E) :- ccl_iop_binary('>', A, B, E).
+ccl_macro_less_equal(A, B, E) :- ccl_iop_binary('<=', A, B, E).
+ccl_macro_greater_equal(A, B, E) :- ccl_iop_binary('>=', A, B, E).
+ccl_macro_equal_to(A, B, E) :- ccl_iop_binary('==', A, B, E).
+ccl_macro_not_equal_to(A, B, E) :- ccl_iop_binary('!=', A, B, E).
+ccl_macro_plus(A, B, E) :- ccl_iop_binary('+', A, B, E).
+ccl_macro_minus(A, B, E) :- ccl_iop_binary('-', A, B, E).
+ccl_macro_multiplies(A, B, E) :- ccl_iop_binary('*', A, B, E).
+ccl_macro_divides(A, B, E) :- ccl_iop_binary('/', A, B, E).
+ccl_macro_modulus(A, B, E) :- ccl_iop_binary('%', A, B, E).
+ccl_macro_negate(A, E) :- ccl_iop_unary('-', A, neg(A), E).
+ccl_macro_bit_and(A, B, E) :- ccl_iop_binary('&', A, B, E).
+ccl_macro_bit_or(A, B, E) :- ccl_iop_binary('|', A, B, E).
+ccl_macro_bit_xor(A, B, E) :- ccl_iop_binary('^', A, B, E).
+ccl_macro_bit_not(A, E) :- ccl_iop_unary('~', A, bitnot(A), E).
+ccl_macro_logical_and(A, B, E) :- ccl_iop_binary('&&', A, B, E).
+ccl_macro_logical_or(A, B, E) :- ccl_iop_binary('||', A, B, E).
+ccl_macro_logical_not(A, E) :- ccl_iop_not(A, E).
 ccl_macro_identity(A, A).
 
 %% hash(x): one FNV-1a step over x's bits as an unsigned long long. The cast is C's, so a pointer's address and an

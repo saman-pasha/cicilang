@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(277).   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
+ccl_reader_version(278).   % 278 (1.6.145): a struct's drop that holds instances is named `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (ccl_sdrop_name/2), which a kept read would serve with its old name   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
 %% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
@@ -2928,8 +2928,8 @@ ccl_autodrop_type(T, D) :- ccl_inst_drop_of(T, D), !.
 %% A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES DROPS EACH MEMBER THAT HAS A DROP (1.6.137; the owner's decision of
 %% 2026-12-14, CCLLIB.md's decision 6), as a C++ destructor destroys its members: a struct of C -- or C++'s data-only
 %% one, which is C's (ccl_make_class/5) -- with a member whose type has a drop, an instance's, another such struct's or
-%% an array of either, has a drop of its own, made at the unit's first need of it (ccl_sdrop/4): `struct.<tag>.drop',
-%% or `typedef.<name>.drop' for a struct of no tag that a typedef names, names that no program writes. Its body drops
+%% an array of either, has a drop of its own, made at the unit's first need of it (ccl_sdrop/4): `__ccl_drop_struct_<tag>',
+%% or `__ccl_drop_typedef_<name>' for a struct of no tag that a typedef names (ccl_sdrop_name/2). Its body drops
 %% the members in the reverse of their order, an array's elements from the last; it stands at file scope before the
 %% item read now (ccl_hoist/1), static, and its parameter's pointee is marked dying as an instance's drop's is. The
 %% unit's record of it is sdrop(Key, D) beside its instances, D `none' for a struct that needs none, so that a read
@@ -2955,11 +2955,17 @@ ccl_sdrop(Key, _, _, D) :- nb_getval('$ccl_instances', Is), memberchk(sdrop(Key,
 ccl_sdrop(Key, PT, base(_, [struct(_, Ms)]), D) :-
     ccl_here(_, L), ccl_sdrop_stmts(Ms, top('__ccl_p'), L, Ss),
     (   Ss == [] -> D = none
-    ;   ( Key = struct(Tag) -> atomic_list_concat(['struct.', Tag, '.drop'], D) ; Key = typedef(N), atomic_list_concat(['typedef.', N, '.drop'], D) ),
+    ;   ccl_sdrop_name(Key, D),
         ( ccl_lang(cpp) -> Sto = nxif(bool(true), static) ; Sto = static ),
         ccl_gdeclare([D-fn(base([], [void]), [param(PT, '__ccl_p')], false)]),
         ccl_hoist([function(L, Sto, base([], [void]), D, [param(PT, '__ccl_p')], false, block(Ss))]) ),
     nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [sdrop(Key, D)|Is]).
+%% THE DROP'S NAME IS C'S (1.6.145): `__ccl_drop_struct_<tag>', or `__ccl_drop_typedef_<name>' for a struct of no tag that
+%% a typedef names, reserved names that a type macro's C text can call -- `vector<bag>' drops its elements by it. Until
+%% 1.6.145 it was `struct.<tag>.drop', which no C text could write. A static function whose name begins with `__' keeps
+%% its C name in C++ (library(ccl_cpp)'s cpp_note_ita/5)
+ccl_sdrop_name(struct(Tag), D) :- atom_concat('__ccl_drop_struct_', Tag, D).
+ccl_sdrop_name(typedef(N), D) :- atom_concat('__ccl_drop_typedef_', N, D).
 %% the drops of the members Ms of the object at P, the last member first
 ccl_sdrop_stmts([], _, _, []).
 ccl_sdrop_stmts([M|Ms], P, L, Ss) :- ccl_sdrop_stmts(Ms, P, L, Ss0), ( ccl_sdrop_member(M, P, L, S1) -> append(Ss0, S1, Ss) ; Ss = Ss0 ).

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.144 the versions are: the module 1.6.144 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 277 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 305 (`ccl_lowering_version/1`,
+At 1.6.145 the versions are: the module 1.6.145 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 278 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 306 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -149,6 +149,8 @@ In `RULES.md`:
   key are still to come. DONE IN 1.6.143, IN PART: unique_ptr, shared_ptr, weak_ptr, any and span too; every key, and a
   struct of the program that holds instances as an element, are still to come. DONE IN 1.6.144, IN PART: the keys of
   the ordered and unordered containers too; a struct of the program that holds instances as an element is still to come.
+  DONE IN 1.6.145: a struct of the program that holds instances as an element too, with no copy, and the algorithms
+  over elements that own read them in place or are refused by name; the decision is done.
 
 ### How the code is written
 
@@ -1382,7 +1384,10 @@ test/ccllib/                the three runs' programs: NAME.c, a ccllib program; 
                             lists, arrays, optionals, pairs, tuples and variants of strings and vectors, and literals
                             whose elements move in (1.6.142); owners3.c, unique_ptrs, shared_ptrs, weak_ptrs, anys and
                             spans of strings and vectors (1.6.143); owners4.c, sets, maps and their unordered kin
-                            whose keys are strings (1.6.144)
+                            whose keys are strings (1.6.144); holders.c, containers of a struct that holds a vector
+                            and a string, algowners.c, the algorithms over strings, vectors and own pointers, and
+                            funcobjects.c, the function objects over strings, complex numbers, bitsets and optionals
+                            (1.6.145)
 test/ccllib/safe/           ccllib programs that the safe part refuses, as C and as C++: NAME.c, NAME.expect, and
                             NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c, a borrow
                             handed to a call that may replace its owner (0.293; string_self_c_str.c beside it until
@@ -1434,7 +1439,12 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             uset_no_hash.c, a key whose type has no hash, set_of_own_ptr.c and set_of_holder.c, an own
                             pointer and a struct that holds instances as a key, find_rvalue_key.c, a lookup by a key
                             that is no lvalue, key_after_insert.c and key_used_after_insert.c, a key's borrow read after
-                            an insert and a key read after its move (1.6.144; set_of_strings.c, now taken, gone)
+                            an insert and a key read after its move (1.6.144; set_of_strings.c, now taken, gone);
+                            element_struct_holder.c and part_clone_holder.c, a copy of a struct that holds instances,
+                            and uset_of_holder.c, such a struct as an unordered set's key, holder_dropped_value.c, a
+                            call's value of a struct of no tag that holds an instance given no name, and
+                            alg_NAME_owner.c, the 24 algorithms that read each element by value, over elements that
+                            own (1.6.145)
 test/ccllib/alone/          ccllib programs with no twin, built as C and as C++ (0.281): NAME.c, NAME.expect;
                             stops.c, what stops a ccllib program, each case in a child of its own; tree_rules.c,
                             the rules of the tree of a set and a map, read from the instance's own fields;

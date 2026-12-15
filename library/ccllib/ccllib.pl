@@ -13,20 +13,18 @@ ccllib_plain_element(What, T) :-
     ;   true ).
 
 %% AN ELEMENT THAT OWNS IS TRUSTED TO THE TYPE MACRO'S C TEXT (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's
-%% decision 2): an element whose type has a drop -- an instance's object -- or an own pointer, its release free or the
-%% function that its own(fn) names, is taken, and the instance N is marked trusted(N) beside the unit's instances: the
-%% safe part does not walk the C text of its functions (ck_trusted_fn/1), whose stores of an element into the buffer
-%% are moves, whose reads of one by value move it out, and whose drop drops each element. The program's own code is
-%% checked as before. A STRUCT OF THE PROGRAM THAT HOLDS INSTANCES IS REFUSED (1.6.143): its drop has a name that no C
-%% text writes (`typedef.bag.drop', library(ccl_syntax)'s ccl_sdrop/4) and it has no clone, and `vector<bag>' was `the
-%% text does not read as file-scope items'. Any other element that holds a pointer -- a borrow, a view, a struct with a
-%% plain pointer -- is refused as before
+%% decision 2): an element whose type has a drop -- an instance's object, or a struct of the program that holds
+%% instances (1.6.145) -- or an own pointer, its release free or the function that its own(fn) names, is taken, and the
+%% instance N is marked trusted(N) beside the unit's instances: the safe part does not walk the C text of its functions
+%% (ck_trusted_fn/1), whose stores of an element into the buffer are moves, whose reads of one by value move it out, and
+%% whose drop drops each element. The program's own code is checked as before. A STRUCT OF THE PROGRAM THAT HOLDS
+%% INSTANCES is dropped by its drop's C name (library(ccl_syntax)'s ccl_sdrop_name/2, `__ccl_drop_typedef_bag'); it has
+%% no clone, so a function that copies an element of it is refused by name (the helper _eclone below,
+%% ccllib_part_clone/3), and it is no key (ccllib_key_element/3). Until 1.6.145 it was refused as an element: its drop
+%% was `typedef.bag.drop', which no C text could write. Any other element that holds a pointer -- a borrow, a view, a
+%% struct with a plain pointer -- is refused as before
 ccllib_element(What, T, N) :-
-    (   ccllib_owning(T, drop(_)), \+ catch(ccl_iop_inst_type(T, _), _, fail)
-    ->  ccl_arg_words([T], [W]),
-        atomic_list_concat([What, ' that owns is an instance''s object or an own pointer, and ', W, ' is a struct of the program that holds instances'], M),
-        ccl_macro_error(M)
-    ;   ccllib_owning(T, _) -> ccllib_trust(N)
+    (   ccllib_owning(T, _) -> ccllib_trust(N)
     ;   ccl_holds_pointer(T)
     ->  ccl_arg_words([T], [W]),
         atomic_list_concat([What, ' holds no pointer or owns what it points to, and ', W, ' holds a pointer that it does not own'], M),
@@ -38,6 +36,12 @@ ccllib_element(What, T, N) :-
 ccllib_object_element(What, T, _) :- ccllib_owning(T, release(_)), !, ccl_arg_words([T], [W]),
     atomic_list_concat([What, ' that owns is an instance''s object, and ', W, ' is an own pointer: the object is the pointee'], M), ccl_macro_error(M).
 ccllib_object_element(What, T, N) :- ccllib_element(What, T, N).
+%% A KEY THAT OWNS (1.6.144) is an instance's object, ordered by its type's `<' or hashed by its type's hash; a struct of
+%% the program that holds instances has neither, and is refused (1.6.145), as an own pointer is
+ccllib_key_element(What, T, _) :- ccllib_owning(T, drop(_)), \+ catch(ccl_iop_inst_type(T, _), _, fail), !, ccl_arg_words([T], [W]),
+    atomic_list_concat([What, ' that owns is an instance''s object, and ', W, ' is a struct of the program that holds instances, which has no `<'' and no hash'], M),
+    ccl_macro_error(M).
+ccllib_key_element(What, T, N) :- ccllib_object_element(What, T, N).
 ccllib_owning(T, drop(D)) :- catch(ccl_autodrop_type(T, D), _, fail), !.
 ccllib_owning(T, release(F)) :- catch(ccl_resolve_type(T, R), _, fail), R = ptr(_, base(Q, _)), is_list(Q), memberchk(own, Q), !,
     ( memberchk(release(F0), Q) -> F = F0 ; F = free ).
@@ -83,10 +87,14 @@ ccllib_owning_fn('_edrop', T, Text) :- ccllib_edrop_stmt(T, '*e', S), atomic_lis
 %% nothing, as the parameter's autodrop drops it at the function's end
 ccllib_owning_fn('_xdrop', T, Text) :- ( ccllib_owning(T, release(_)) -> ccllib_edrop_stmt(T, '*e', S) ; S = '(void)e;' ), atomic_list_concat(['static void @{N}__xdrop(@T *e) { ', S, ' }'], Text).
 ccllib_owning_fn('_take', _, "static @T @{N}__take(@T *e) { @T r = *e; __builtin_memset((void *)e, 0, sizeof(@T)); return r; }").
+%% _swap trades the elements at a and b as bytes (1.6.145; <algorithm.pl>'s sorts and reverse), with no local of the
+%% element's type, which the autodrop would drop
+ccllib_owning_fn('_swap', _, "static void @{N}__swap(@T *a, @T *b) { unsigned char t[sizeof(@T)]; __builtin_memcpy(t, (void *)a, sizeof(@T)); __builtin_memcpy((void *)a, (void *)b, sizeof(@T)); __builtin_memcpy((void *)b, t, sizeof(@T)); }").
 ccllib_owning_fn('_eclone', T, Text) :-
-    (   ccllib_owning(T, drop(_)), catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, EN)
+    (   ccllib_owning(T, drop(_)), catch(ccl_iop_inst_type(T, EN), _, fail)   % an instance's: a struct that holds instances has no clone (1.6.145)
     ->  atomic_list_concat(['static @T @{N}__eclone(const @T *e) { return ', EN, '_clone(e); }'], Text)
-    ;   ccl_arg_words([T], [W]), atomic_list_concat(['an element of ', W, ' owns what it points to and has no copy: a function that copies an element is no function of this instance'], M), ccl_macro_error(M) ).
+    ;   ccl_arg_words([T], [W]), ccllib_no_copy(T, Why),
+        atomic_list_concat(['an element of ', W, Why, ' has no copy: a function that copies an element is no function of this instance'], M), ccl_macro_error(M) ).
 %% A LITERAL'S ELEMENTS ARE ITS OWN (1.6.142): `[a, b]' moves a and b into the compound literal that the container's
 %% from takes (library(ccl_syntax)'s ccl_lit_resolve/3), and nothing drops that literal; from moves each element into
 %% the container, by its push, where a copy left the literal's elements to leak
@@ -100,10 +108,14 @@ ccllib_from_moves("@N @{N}_from(const @T *a, size_t n) { @N v = {0}; for (size_t
 %% instance's object is a call by name
 ccllib_parts_drop(Ps, Text) :- findall(S, ( member(T-X, Ps), ccllib_edrop_stmt(T, X, S), S \== '' ), Ss), atomic_list_concat(Ss, ' ', Text).
 ccllib_part_clone(T, X, X) :- \+ ccllib_owning(T, _), !.
-ccllib_part_clone(T, X, E) :- ccllib_owning(T, drop(_)), catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, EN), !,
+ccllib_part_clone(T, X, E) :- ccllib_owning(T, drop(_)), catch(ccl_iop_inst_type(T, EN), _, fail), !,
     atomic_list_concat([EN, '_clone(&(', X, '))'], E).
-ccllib_part_clone(T, _, _) :- ccl_arg_words([T], [W]),
-    atomic_list_concat(['a part of type ', W, ' owns what it points to and has no copy: clone is no function of this instance'], M), ccl_macro_error(M).
+ccllib_part_clone(T, _, _) :- ccl_arg_words([T], [W]), ccllib_no_copy(T, Why),
+    atomic_list_concat(['a part of type ', W, Why, ' has no copy: clone is no function of this instance'], M), ccl_macro_error(M).
+%% why a part that owns has no copy: an own pointer owns what it points to; a struct of the program holds instances
+%% (1.6.145)
+ccllib_no_copy(T, ', a struct of the program that holds instances,') :- ccllib_owning(T, drop(_)), !.
+ccllib_no_copy(_, ' owns what it points to and').
 
 %% AN OPERAND READ ONCE (1.6.2; the review of 1.1.3 to 1.6.0, its ninth item): C++ reads each argument of min, max,
 %% clamp, count, find, lower_bound, upper_bound and binary_search once, where a text that named an operand at each of
@@ -218,6 +230,22 @@ ccllib_alg_element_type(V, T) :- ccllib_alg_range(V, _, _, T).
 %% a range that a mutating algorithm may write, or the module's refusal by name
 ccllib_alg_mut(V, Kind, N, T, What) :- ccllib_alg_range(V, Kind, N, T),
     ( ccllib_alg_mutable(Kind) -> true ; atomic_list_concat([What, ' over a view: a view is read-only'], M), ccl_macro_error(M) ).
+
+%% AN ALGORITHM OVER ELEMENTS THAT OWN (1.6.145; CCLLIB.md's decision 2): a read by value of an element that owns moves
+%% it out of its range, as a container's at does, so the algorithms that compare elements read them in place -- each
+%% `@{N}_at(&@V, ' of their text a `*@{N}_index(&@V, ', ccllib_alg_read/5 --, and the sorts and reverse trade two places
+%% by the instance's __swap; an algorithm that names each element by value, stores one value in many places or folds
+%% the values is refused by name, ccllib_alg_plain/2. Through 1.6.144 count_if(v, s, len(s) > 3) over a vector of
+%% strings moved each string out of the vector, with no word, and sort(v) was refused in the words of the operator `<'
+ccllib_alg_plain(What, T) :- ccllib_owning(T, _), !,
+    atomic_list_concat([What, ' over elements that own reads each by value or stores one value in many places, and a value that owns moves once: a loop names them in place, as v[i]'], M),
+    ccl_macro_error(M).
+ccllib_alg_plain(_, _).
+%% ccllib_alg_read(+T, +Hole, +Range, +Text0, -Text): Hole is the text's hole of the instance's name, Range of the range
+ccllib_alg_read(T, Hole, Range, Text0, Text) :- ccllib_owning(T, _), !,
+    atomic_list_concat(['@{', Hole, '}_at(&@', Range, ', '], From), atomic_list_concat(['*@{', Hole, '}_index(&@', Range, ', '], To),
+    atom_codes(A0, Text0), atomic_list_concat(Ps, From, A0), atomic_list_concat(Ps, To, A1), atom_codes(A1, Text).
+ccllib_alg_read(_, _, _, Text, Text).
 
 %% AN INSTANCE OF THE UNIT BY ITS NAME (1.6.130; a stream that writes a string, a bitset that gives one): Kind is the
 %% type macro's name and As its arguments. ccllib_instance(+N, -Kind, -As)

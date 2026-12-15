@@ -461,6 +461,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.142 | the rest of the containers of owners -- list, forward_list, array, optional, pair, tuple and variant trusted for parts that own; a literal's elements moved into their container | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 41/206/21 over the step's copy; 55 broken copies caught; the chain over 1.6.139: cpp GREEN 2314, ccllib GREEN 39/196/21 |
 | 1.6.143 | the smart pointers, any and span of owners -- unique_ptr, shared_ptr, weak_ptr, any and span trusted for an object that owns; a struct that holds instances refused | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 42/211/21 over the step's copy; 20 broken copies caught |
 | 1.6.144 | the keys of owners -- set, multiset, map, multimap and the four unordered kin trusted for keys that own; a declaration of several objects with a drop split by declarator | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 43/218/21 over the step's copy; 39 broken copies caught |
+| 1.6.145 | a struct of the program that holds instances is an element, the decision of the containers done; the algorithms over elements that own read them in place or are refused by name; the function objects over instances | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 46/244/21 over the step's copy; 71 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35515,4 +35516,76 @@ THE VERSIONS. The module 1.6.144. The reader 277. The lowering 305. cocolog 3.82
 THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the same library as the commit: the flow
 gate GREEN, 0 findings (530 s); the compile gate GREEN, 725 ok and 0 failed (51 s); the ccllib gate GREEN, 43 programs
 in three runs, 218 refused, 21 alone (1771 s). The C++ gate did not run over 1.6.140 to 1.6.144, and nothing else is claimed
+GREEN.
+
+## 1.6.145 — a struct that holds instances is an element, the algorithms over owners, and the decision is done
+
+**1.6.145: the last part of the owner's decision 2 of 2026-12-14 is done -- a struct of the program that holds
+instances is an element of every container, a value, a part and a smart pointer's object, as an instance's object is.
+It has no copy and is no key. The probes of containers of owners found two faults that the committed tree has: the
+algorithms read each element by value, which moved a string out of its vector with no word, and the function objects
+were C's own operators, which C refuses over an instance. Both are mended.**
+
+1. THE STRUCT'S DROP HAS A C NAME (`ccl_sdrop_name/2`): `__ccl_drop_struct_<tag>`, or `__ccl_drop_typedef_<name>` for a
+   struct of no tag that a typedef names -- reserved names of C, which a type macro's C text can call. Until now the
+   drop was `struct.<tag>.drop`, which no C text could write, and `vector<bag>` was `the text does not read as
+   file-scope items` (1.6.141, 1.6.142), then refused by name (1.6.143, 1.6.144). The check finds the drop by the same
+   name (`ck_type_drop/2`). A static function whose name begins with `__` keeps its C name in C++.
+2. THE ELEMENT (`ccllib_element/3`): such a struct is taken, the instance trusted; the C text drops it by its drop's
+   name, moves it whole and leaves zero where it took one.
+3. NO COPY (`ccllib_no_copy/2`): a function that copies an element is refused by name, and `clone` of an optional, a
+   pair, a tuple or a variant of one. The helpers asked for an instance's clone by the name of any struct, and a copy
+   called `bag_clone`, which nothing declares; they ask by the instance's type now (`ccl_iop_inst_type/2`).
+4. NO KEY (`ccllib_key_element/3`): a set's, a map's and an unordered container's key that is such a struct is
+   refused, as it has no `<` and no hash; an any's value too, as before, as it has no clone.
+
+5. THE ALGORITHMS OVER ELEMENTS THAT OWN. A probe of nested containers of owners was right and clean, and one of the
+   algorithms found a fault that the committed tree has too: `<algorithm.pl>`'s and `<numeric.pl>`'s macros put their
+   loop in the program's code and read each element by the instance's `at`, which moves an element that owns out of
+   its range (1.6.141). `count_if(v, s, len(s) > 3)` over a vector of two strings printed `count_if 2, then 0 0`: it
+   moved both strings out of the vector, with no word. `sort(v)` was refused in the words of the operator `<`. Now the
+   algorithms that compare elements read them in place (`ccllib_alg_read/5`: `count`, `find`, `min_element`,
+   `max_element`, the three searches, `equal` and `lexicographical_compare`); `sort`, `stable_sort`, `partial_sort` and
+   `reverse` compare in place and trade two places by the instance's new `__swap`, which moves their bytes with no
+   local of the element's type (`ccllib_owning_fn/3`, and the span's text); and the 24 that name each element by value,
+   store one value in many places or fold the values are refused by their name (`ccllib_alg_plain/2`). `swap_values`
+   over two strings was refused in the words of a borrow, as its text copied the first one out of its place; over two
+   objects of an instance that owns it is the instance's own `swap` now, as C++'s `std::swap` trades two strings.
+6. THE FUNCTION OBJECTS OVER INSTANCES. A probe of `<functional.pl>` beside the algorithms found that `less(p, q)` over
+   two strings was C's `invalid operands to binary expression`, where `p < q` is their `<`: each function object was
+   the bare form `bin('<', A, B)`, which the reader's operators over an instance never saw. Each goes through the
+   reader's own operator now -- `ccl_iop_binary/4`, `ccl_iop_unary/4` and `ccl_iop_not/2` --, so an operand that is an
+   instance's object takes its type macro's function: the comparisons and `plus` over strings, the arithmetic and
+   `negate` over complex numbers, the bit operators over bitsets, the logical ones over optionals. Over scalars each
+   is C's operator, as before. `modulus` has no instance in ccllib whose type macro defines `%`, so it has no copy.
+
+THE FIXTURES. `test/ccllib/holders.c` and its twin `holders.cpp` over `std::`: a vector, a list, a deque, a map, an
+optional, a unique_ptr and a shared_ptr of a struct that holds a vector and a string, and a vector of a struct of no tag
+that a typedef names; the three runs print the same lines, and the C and C++ builds are clean under valgrind. Refused,
+as C and as C++: `test/ccllib/safe/element_struct_holder.c`, now a copy of a vector of such structs,
+`part_clone_holder.c`, `uset_of_holder.c` and `holder_dropped_value.c`; `set_of_holder.c` takes the new words.
+`structdrops.c` and `classdrops.cpp` print what they printed, as C and as C++.
+
+`test/ccllib/algowners.c` and its twin `algowners.cpp`: the sorts, `reverse`, the searches and the comparisons over a
+vector, a deque, an array and a span of strings, a vector of vectors and a vector of own pointers, and `swap_values`
+over two strings and two vectors; the three runs print the same lines, and the C and C++ builds are clean under
+valgrind. Refused, as C and as C++: `test/ccllib/safe/alg_NAME_owner.c`, one for each of the 24 algorithms.
+`test/ccllib/funcobjects.c` and its twin `funcobjects.cpp`: the function objects over strings, complex numbers,
+bitsets and optionals; the three runs print the same lines, and the C and C++ builds are clean under valgrind.
+
+THE BROKEN COPIES: 71 texts, each breaking one rule of the step -- the drops' C names in the reader and in the check,
+the element, the key and the copy of a struct that holds instances, the instance's clone by its type; the refusal and
+the reads in place of the algorithms, each refused algorithm's own guard, each read in place, the sorts', reverse's
+and partial_sort's trades, the trade's text and the span's, `swap_values`' own swap; each function object back to its
+bare form. The first run left two uncaught: the drop's name of a struct of no tag that a typedef names, in the reader
+and in the check, as no fixture had such a struct. After the ccllib gate below, `holders.c` and its twin took one,
+`typedef struct { string label; int k; } box;`, an element of a vector -- the three runs the same and clean under
+valgrind as C, as C++ and as C++ at c++23 --, and `test/ccllib/safe/holder_dropped_value.c` refuses a call's value of
+one given no name, as C and as C++. 71, all caught. `modulus` has no copy, as no type macro of ccllib defines `%`.
+
+THE VERSIONS. The module 1.6.145. The reader 278. The lowering 306. cocolog 3.82.1 (b323c42).
+
+THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the same library as the commit: the flow
+gate GREEN, 0 findings (641 s); the compile gate GREEN, 725 ok and 0 failed (62 s); the ccllib gate GREEN, 46 programs
+in three runs, 244 refused, 21 alone (2004 s). The C++ gate did not run over 1.6.140 to 1.6.145, and nothing else is claimed
 GREEN.

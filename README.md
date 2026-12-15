@@ -665,7 +665,9 @@ What every module does:
   key may own too since 1.6.144: a set of strings moves its keys in, finds
   one by its address, gives a pointer to one at a place, and orders them by
   their own `<`, or hashes them by their own hash. A struct of the program
-  that holds a vector is no element.
+  that holds a vector is an element too since 1.6.145, with no copy, and no
+  key; and the algorithms sort, reverse, count and find such elements in
+  place, and refuse by name those that read each element by value.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator

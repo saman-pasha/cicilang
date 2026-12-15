@@ -798,10 +798,11 @@ ck_no_dropped_array(_, _).
 ck_dropped_elem(T) :- ck_type_drop(T, _), !.
 ck_dropped_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), R = arr(_, ET), ck_dropped_elem(ET).
 %% the drop of a type, as the program's symbol table has it: <tag>_drop, its one parameter a dying pointer (0.262); a
-%% struct's that holds instances, `struct.<tag>.drop' or `typedef.<name>.drop' (1.6.137, ccl_sdrop/4)
+%% struct's that holds instances, `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (1.6.137, 1.6.145;
+%% library(ccl_syntax)'s ccl_sdrop_name/2)
 ck_type_drop(T, D) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag),
-    (   Tag \== anon -> ( atom_concat(Tag, '_drop', D) ; atomic_list_concat(['struct.', Tag, '.drop'], D) )
-    ;   ccl_sdrop_typedef(T, N), atomic_list_concat(['typedef.', N, '.drop'], D) ),
+    (   Tag \== anon -> ( atom_concat(Tag, '_drop', D) ; ccl_sdrop_name(struct(Tag), D) )
+    ;   ccl_sdrop_typedef(T, N), ccl_sdrop_name(typedef(N), D) ),
     catch(ccl_declared(D, FT), _, fail), FT = fn(_, [param(PT, _)], _), ck_this_marker(PT, dying), !.
 ck_bounds_ok(T, N, Form) :- ccl_resolve_type(T, T1), ck_bounds_ok_(T1, N, Form).
 ck_bounds_ok_(arr(NE, ET), N, Form) :- !, ( ck_own_type(ET), \+ ck_const(NE, _) -> ck_fail(own_unbounded, N, Form) ; true ), ck_bounds_ok(ET, N, Form).

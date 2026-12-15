@@ -42,12 +42,12 @@
 :- ensure_loaded(library(ccllib/tree)).
 type_map(As, base([], [typedef(N)]), Items) :-
     ccllib_map_opts(map, unique, As, O), O = tree(_, _, _, N, K, V),
-    ccllib_object_element('a map''s key', K, N), ccllib_element('a map''s value', V, N), ccllib_tree_cmp_owner(map, keys, O),
+    ccllib_key_element('a map''s key', K, N), ccllib_element('a map''s value', V, N), ccllib_tree_cmp_owner(map, keys, O),
     ccllib_tree_type(O, Items).
 fn_map(Name, As, Items) :- ccllib_map_opts(map, unique, As, O), ccllib_tree_fn(O, Name, Items).
 type_multimap(As, base([], [typedef(N)]), Items) :-
     ccllib_map_opts(multimap, multi, As, O), O = tree(_, _, _, N, K, V),
-    ccllib_object_element('a multimap''s key', K, N), ccllib_element('a multimap''s value', V, N),
+    ccllib_key_element('a multimap''s key', K, N), ccllib_element('a multimap''s value', V, N),
     ccllib_tree_cmp_owner(multimap, keys, O), ccllib_tree_type(O, Items).
 fn_multimap(Name, As, Items) :- ccllib_map_opts(multimap, multi, As, O), ccllib_tree_fn(O, Name, Items).
 %% a map's arguments: the key's type and the value's, and maybe the name of the function that orders two keys

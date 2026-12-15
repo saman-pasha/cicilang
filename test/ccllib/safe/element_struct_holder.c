@@ -1,5 +1,5 @@
-/* refused: an element that owns is an instance's object or an own pointer -- a struct of the program that holds instances
-   has a drop whose name no C text writes, and no clone (1.6.143) */
+/* refused: a copy of a vector of structs that hold instances -- such a struct is an element since 1.6.145, dropped by
+   its drop's C name, and it has no clone (1.6.143 refused it as an element) */
 #include <vector.pl>
 typedef struct bag { vector<int> items; int n; } bag;
 int main(void) {

@@ -70,10 +70,10 @@ ccllib_table_lines(table(Kind, Multi, _, _, _, K, V), Lines, Text) :-
 ccllib_table_opts(Kind, Base, Multi, Ts, Fs, table(Kind, Multi, Hash, Eq, N, K, V)) :-
     (   Ts = [K] -> V = none ; Ts = [K, V] ),
     (   Kind == set -> KW = '''s element' ; KW = '''s key' ),
-    atomic_list_concat(['an ', Base, KW], WK), ( ccllib_owning(K, drop(_)) -> true ; ccllib_object_element(WK, K, none) ),
+    atomic_list_concat(['an ', Base, KW], WK), ( ccllib_owning(K, drop(_)), catch(ccl_iop_inst_type(K, _), _, fail) -> true ; ccllib_key_element(WK, K, none) ),
     ccllib_table_fns(Base, K, Fs, Hash, Eq, Suffix),
     ccl_instance_name(Base, Ts, N0), atomic_list_concat([N0|Suffix], N),
-    ( ccllib_owning(K, drop(_)) -> ccllib_object_element(WK, K, N) ; true ),
+    ( ccllib_owning(K, drop(_)) -> ccllib_key_element(WK, K, N) ; true ),
     (   V == none -> true ; atomic_list_concat(['an ', Base, '''s value'], WV), ccllib_element(WV, V, N) ).
 ccllib_table_fns(Base, K, Fs, _, _, _) :- Fs \== [], ccllib_owning(K, drop(_)), !,
     (   Base == unordered_set -> Noun = elements ; Base == unordered_multiset -> Noun = elements ; Noun = keys ),

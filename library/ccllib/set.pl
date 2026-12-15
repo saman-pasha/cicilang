@@ -36,11 +36,11 @@
 :- ensure_loaded(library(ccllib/tree)).
 type_set(As, base([], [typedef(N)]), Items) :-
     ccllib_set_opts(set, unique, As, O), O = tree(_, _, _, N, K, _),
-    ccllib_object_element('a set''s element', K, N), ccllib_tree_cmp_owner(set, elements, O), ccllib_tree_type(O, Items).
+    ccllib_key_element('a set''s element', K, N), ccllib_tree_cmp_owner(set, elements, O), ccllib_tree_type(O, Items).
 fn_set(Name, As, Items) :- ccllib_set_opts(set, unique, As, O), ccllib_tree_fn(O, Name, Items).
 type_multiset(As, base([], [typedef(N)]), Items) :-
     ccllib_set_opts(multiset, multi, As, O), O = tree(_, _, _, N, K, _),
-    ccllib_object_element('a multiset''s element', K, N), ccllib_tree_cmp_owner(multiset, elements, O),
+    ccllib_key_element('a multiset''s element', K, N), ccllib_tree_cmp_owner(multiset, elements, O),
     ccllib_tree_type(O, Items).
 fn_multiset(Name, As, Items) :- ccllib_set_opts(multiset, multi, As, O), ccllib_tree_fn(O, Name, Items).
 %% a set's arguments: the element's type, and maybe the name of the function that orders two elements

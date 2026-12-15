@@ -1,1 +1,1 @@
-a set's element that owns is an instance's object or an own pointer, and bag is a struct of the program that holds instances
+a set's element that owns is an instance's object, and bag is a struct of the program that holds instances, which has no `<' and no hash

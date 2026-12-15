@@ -50,7 +50,8 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
   values of map, multimap, unordered_map and unordered_multimap (`RULES.md`, the ccllib topic's container of owners),
   and in 1.6.142 for list, forward_list, array, optional, pair, tuple and variant, a literal's elements moved in, and in
   1.6.143 for unique_ptr, shared_ptr, weak_ptr, any and span, and in 1.6.144 for the keys of the ordered and unordered
-  containers; a struct of the program that holds instances as an element is still to come.
+  containers, and in 1.6.145 for a struct of the program that holds instances, which has no copy, and for the
+  algorithms, which read such elements in place; the decision is done.
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.
@@ -951,6 +952,11 @@ every hash to a model of FNV-1a for int, char, short, long, unsigned, an enum an
 their names' order, at 84,391 checks. Twelve copies of the module broken on purpose are each caught: eleven by
 `functional.c`'s three runs and by the rules program, and the hash's prime by the rules program alone.
 
+Since 1.6.145 an operand that is an instance's object takes its type macro's function, as the operator written in the
+program does: `less(p, q)` over two strings is their `<`, `plus` over two complex numbers their `+`, `bit_and` over two
+bitsets their `&`; until then each was C's own operator, which C refuses over a struct. `test/ccllib/funcobjects.c` and
+its twin over `std::less<std::string>` and the rest.
+
 The costs over libc++ 23, as above, the run the program itself:
 
 | | build | peak | IR types | IR functions | IR lines | object | run | its peak |
@@ -1007,6 +1013,12 @@ here, O(n^2), and wait for a measured rewrite. `test/ccllib/phase1c.c`, its twin
 `test/ccllib/safe/algorithm_view_sort.c` hold it. Each operand of `min`, `max`, `clamp` and the searches is read once,
 as C++ reads an argument, and the formulas are C++'s (1.6.2): `min(a, b)` is `b < a ? b : a`; a constant operand
 stays where the text names it, so `max(3, 4)` is a constant expression; `test/ccllib/readonce.c`.
+
+Over elements that own -- strings, vectors, own pointers -- the algorithms that compare elements read them in place,
+and `sort`, `stable_sort`, `partial_sort` and `reverse` trade them; an algorithm that reads each element by value or
+stores one value in many places is refused by its name, as a read by value moves such an element out of its range;
+`swap_values` over two strings or two vectors is the instance's own `swap` (1.6.145): `test/ccllib/algowners.c` and its
+twin, and `test/ccllib/safe/alg_NAME_owner.c`.
 
 `<numeric.pl>` gives `accumulate`, `accumulate_by`, `reduce`, `inner_product`, `iota`, `partial_sum`,
 `adjacent_difference`, `gcd`, `lcm` and `midpoint` over the same ranges; `accumulate` sums in its first value's type,
