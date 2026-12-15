@@ -133,8 +133,8 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   # ... THE PROGRAM'S TABLES BY THE KEY FUNCTION (1.6.149): tables_helper.cpp by clang++, tables_main.cpp by cicilang++ at -O2, each
   # unit's objects called, named and cast in the other, a template's explicit instance and functions over its instances among them;
   # and the tables that the main unit defines, and whether each is strong or weak, as clang++'s object of the unit defines them,
-  # but for Both, VD and VE, a class of a secondary table and two of a virtual base, whose tables stay the unit's own; the global
-  # symbols alone, so that an unnamed namespace's class and a local class, whose tables are each unit's, have none
+  # the groups of secondary tables and of virtual bases among them (1.6.150); the global symbols alone, so that an unnamed
+  # namespace's class and a local class, whose tables are each unit's, have none
   ccl_ref_cxx tables_helper
   got=$("$ROOT/bin/cicilang++" -O2 "$ROOT/test/cpp/link/tables_main.cpp" tables_helper.o -o tables 2>&1 && ./tables)
   if [ "$got" = "25 12 4 0 | 4 3 4 0
@@ -144,6 +144,8 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
 30 31 101 202 303 7 1005
 712 812 2237 2237 33 74
 22 11
+969685 969685 181
+225866 225866 55
 48 8055 63
 9 8
 ~Shape 1
@@ -152,10 +154,15 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
 ~Shape 4
 ~Base2 6" ]; then echo "ok   the program's tables cross a link with clang++'s code by the key function, a template's instance's and the functions over its instances by their Itanium names"; else echo "FAIL the program's tables by the key function (test/cpp/link/tables_*.cpp)"; echo "     got  $got"; ccl_ref_said tables_helper; failures=$((failures + 1)); fi
   if "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -std=c++17 -w -c "$ROOT/test/cpp/link/tables_main.cpp" -o tables_ref.o > tables_ref.log 2>&1 && "$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/link/tables_main.cpp" -o tables_main.o > tables_main.log 2>&1; then
-    nm tables_ref.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZTV/ && $3 !~ /_ZTV(4Both|2VD|2VE)$/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > tables_ref.syms   # the classes of a secondary table and of a virtual base keep their own (Not done)
+    nm tables_ref.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZTV/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > tables_ref.syms
     nm tables_main.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZTV/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > tables_main.syms
-    if [ -s tables_main.syms ] && cmp -s tables_ref.syms tables_main.syms; then echo "ok   the tables that a unit defines are clang++'s: the key function's unit's strong, a class of none and a template's instance weak ($(wc -l < tables_main.syms | tr -d ' ') tables)"; else echo "FAIL the tables that a unit defines (test/cpp/link/tables_main.cpp)"; diff tables_ref.syms tables_main.syms | head -8; failures=$((failures + 1)); fi
+    if [ -s tables_main.syms ] && cmp -s tables_ref.syms tables_main.syms; then echo "ok   the tables that a unit defines are clang++'s: the key function's unit's strong, a class of none, a template's instance and a group of secondary tables weak ($(wc -l < tables_main.syms | tr -d ' ') tables)"; else echo "FAIL the tables that a unit defines (test/cpp/link/tables_main.cpp)"; diff tables_ref.syms tables_main.syms | head -8; failures=$((failures + 1)); fi
   else echo "FAIL test/cpp/link/tables_main.cpp did not build"; cat tables_ref.log tables_main.log | head -4; failures=$((failures + 1)); fi
+  # ... AND A STATIC MEMBER FUNCTION'S ADDRESS IS ITS SYMBOL (1.6.150): statics_helper.cpp by clang++, statics_main.cpp by
+  # cicilang++, each unit's address of one member compared
+  ccl_ref_cxx statics_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/statics_main.cpp" statics_helper.o -o statics 2>&1 && ./statics)
+  if [ "$got" = "6 9 20 1 4 42 1" ]; then echo "ok   a static member function's address is its Itanium symbol, the same in clang++'s unit and the program's"; else echo "FAIL a static member function's address (test/cpp/link/statics_*.cpp)"; echo "     got  $got"; ccl_ref_said statics_helper; failures=$((failures + 1)); fi
   # ... AND TWO UNITS' LOCAL CLASSES OF ONE SYMBOL ARE TWO (1.6.148): localsame_a.cpp and localsame_b.cpp, both by cicilang++
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/localsame_a.cpp" "$ROOT/test/cpp/link/localsame_b.cpp" -o localsame 2>&1 && ./localsame)
   if [ "$got" = "11 22" ]; then echo "ok   two units' static functions of one name keep their own local classes and closures, each unit's internal"; else echo "FAIL two units' local classes of one symbol (test/cpp/link/localsame_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
@@ -776,8 +783,8 @@ for pair in "spec_ctorret:spec_ctorret.cpp:1: error: constructor 'S' should not 
 done
 echo "-- an explicit instantiation that names no instance and one of no template, and a friend declared only in its class named"
 echo "   as a value before any declaration of it, in clang++'s words or refused by name (1.6.148), and two methods that differ"
-echo "   only by volatile, refused by name (1.6.149)"
-for pair in "explicit_none:explicit_none.cpp:2: error: explicit instantiation of 'twice' does not refer to a function template, variable template, member function, member class, or static data member" "explicit_plain:explicit_plain.cpp:2: error: not lowered yet: explicit_instantiation@@ (function file)" "friend_value:friend_value.cpp:2: error: use of undeclared identifier 'peek'" "volatile_overload:volatile_overload.cpp:2: error: not lowered yet: volatile_overload(f)@@ (function file)"; do
+echo "   only by volatile, refused by name (1.6.149), and a free prototype's method qualifiers, in clang++'s words (1.6.150)"
+for pair in "explicit_none:explicit_none.cpp:2: error: explicit instantiation of 'twice' does not refer to a function template, variable template, member function, member class, or static data member" "explicit_plain:explicit_plain.cpp:2: error: not lowered yet: explicit_instantiation@@ (function file)" "friend_value:friend_value.cpp:2: error: use of undeclared identifier 'peek'" "volatile_overload:volatile_overload.cpp:2: error: not lowered yet: volatile_overload(f)@@ (function file)" "spec_nmdecl:spec_nmdecl.cpp:1: error: non-member function cannot have 'const' qualifier" "spec_nmdeclref:spec_nmdeclref.cpp:1: error: non-member function cannot have 'const &&' qualifier"; do
   n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac

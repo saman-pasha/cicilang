@@ -466,6 +466,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.147 | the program's constructors, destructors, operators and conversion functions by their Itanium names (C2 and D2 aliases, D0 linkonce), a free operator declared only a candidate, and a struct of no tag and no typedef that holds instances dropped | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 375, libcxx 24, cpp 2324, ccllib 46/245/21; 23 broken copies caught |
 | 1.6.148 | templates' instances, hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a namespace's objects by their Itanium names; explicit instantiations weak_odr; a friend declared only in its class declared at its namespace; mutable statics no constants | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 376, libcxx 24, cpp 2334, ccllib 46/245/21; 32 broken copies caught |
 | 1.6.149 | the program's tables by the key function, a template's instance's linkonce; a method's volatile in its symbol, volatile overloads refused; functions over a template's instance by their Itanium names; a call's class value under a member a temporary, kept where a reference binds its member; a header's out-of-class members emitted | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 377, libcxx 24, cpp 2340, ccllib 46/245/21; 27 broken copies caught |
+| 1.6.150 | a class's secondary and virtual bases' tables one group, _ZTV, in the sub-objects' order; a static member function's address its symbol; a functional cast's member bound to a reference kept; a free prototype's method qualifiers refused; stale Not done records gone | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 378, libcxx 24, cpp 2344, ccllib 46/245/21; 15 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35917,3 +35918,61 @@ THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each ga
 failed (65 s); the driver GREEN, 607 ok and 0 failed (1052 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the
 cross gate GREEN, 377 ok and 0 failed (436 s); the library read GREEN, 24 ok (263 s); the C++ gate GREEN, 2340 ok and 0
 failed (2031 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2105 s).
+
+## 1.6.150 — the table groups of secondary tables and virtual bases, a static member's address, a functional cast's member, a prototype's qualifiers
+
+**1.6.150: the owner's decision 1 of 2026-12-14 goes on -- a class's secondary tables and its virtual bases' tables are
+one object, its virtual table group `_ZTV`, as clang++'s are, and a static member function's address is its symbol. A
+functional cast's member bound to a reference keeps its temporary, and a free prototype's method qualifiers are refused in
+clang++'s words.**
+
+1. A CLASS'S TABLES ARE ONE GROUP (`cpp_vt_group_secs/2`, `'$cpp_vt_gmember'/3`, `ir_flush_vt_groups/0`): `Both`'s
+   primary table and its R1 table are one global, `@_ZTV4Both = linkonce_odr global { T0, T1 } { ... }`, and
+   `Both.vtable$base$2` an internal alias into it. They were two internal globals, and a clang++ unit's inline
+   constructor of `Both`, which stores the secondary's place as `_ZTV4Both` plus an offset, found the program's `_ZTV4Both`
+   only by chance of LLVM's layout, since 1.6.149 kept a class of secondary tables internal and named none.
+2. THE GROUP'S ORDER IS THE SUB-OBJECTS' (the offsets, `keysort/2`): `Nest : Both, Q1` had its Q1 table before its R1
+   table, by `'$cpp_poly_extra'`'s order, where clang++'s group has R1's first.
+3. A CLASS OF VIRTUAL BASES HAS ITS GROUP TOO: `VD`, `VD2` and the diamond `Dia`, their vbase and vcall offsets entry for
+   entry as clang++'s; the VTT and the construction tables stay the unit's own, and a clang++ unit's inline constructor
+   uses its own `_ZTT3Dia` and `_ZTC3Dia0_2VD`, which point into the program's group.
+4. A STATIC MEMBER FUNCTION'S ADDRESS IS ITS SYMBOL (`'$cpp_thunk_plain'/1`, `'$cpp_thunk_alias'/1`, `cpp_member_itas/0`,
+   `ir_item/1`): `&T::quad` was the thunk `T.quad.int.fn`, so the program's address and a clang++ unit's compared unequal;
+   the lowering takes no `this` of a static member with its Itanium name, so the thunk names `_ZN1T4quadEi` and is not
+   emitted. A library class's keeps its thunk.
+5. A FUNCTIONAL CAST'S MEMBER BOUND TO A REFERENCE (`cpp_member_ext/7`, `cpp_member_rebase/3`): `const int &s = Q(8).v;`
+   was refused, `plain pointer not consumed: 's'`; the cast's statements go before the reference, which binds `$tmp.v`,
+   and its destructor to the scope's end.
+6. A FREE PROTOTYPE'S METHOD QUALIFIERS (`ccl_free_quals_refuse/1` in `ccl_fn_quals//2`, the reader 283): `int f()
+   const;` and `int g() const &&;` were read and their qualifiers dropped; they are clang++'s `non-member function cannot
+   have 'const' qualifier` and `... 'const &&' qualifier`, as a definition's are since 1.6.146. The net met the first
+   form refusing `explicitinsts.cpp`'s `template int Box<int>::add(int, int) const;`, an explicit instantiation of a
+   member: the refusal asks an unqualified name alone (`'$ccl_ptname'`), and the chain that had begun was stopped and run
+   again over the mended tree.
+7. A TYPEDEF OF AN ABOMINABLE FUNCTION TYPE stays taken, `typedef int F() const;`, the storage that the reader's
+   declaration sets telling it apart (`'$ccl_ext_sto'`).
+8. THE NOT DONE LIST: the record of a call's class prvalue never destroyed, which 1.6.149 mended, the record of a
+   temporary's member that is no call's, which item 5 mends, and two records of a free prototype's qualifiers, which item 6
+   mends, are gone; so is the record of a static member's thunk.
+
+THE RECORDS. A class with virtual bases has the unit's own VTT, of fewer entries than clang++'s, and construction tables:
+a clang++ unit whose inline constructor or destructor builds such a class, whose key function the program defines, finds
+no `_ZTT2KD` (`undefined reference to 'VTT for KD'`). A conditional's class value whose member a reference binds stays
+refused. A member declared by a typedef of a function type is laid out as a data member, and `using H = int() const &;`
+is not read.
+
+THE FIXTURES. `test/cpp/link/tables_*.cpp` takes Q1, Nest, VD2 and Dia, their constructors inline in clang++'s unit, and
+compares every table that the main unit's object defines with clang++'s object of the unit: sixteen, the groups among them.
+`test/cpp/link/statics.h`, `statics_helper.cpp` (by clang++) and `statics_main.cpp` (by cicilang++) compare static member
+functions' addresses across the link; the C++ gate and the cross gate link it. `tempmembers.cpp` takes `Q(8).v`;
+`abomtypedef.cpp` the typedefs; `spec_nmdecl.cpp` and `spec_nmdeclref.cpp`, refused. A net of 47 C++ fixtures of virtual classes and bases, RTTI, temporaries, explicit instances and the Itanium names: the first run printed 46 `.expect`s, and `explicitinsts.cpp` was refused, as item 6 says; over the mended tree, all 47.
+
+THE BROKEN COPIES: 15 texts, each breaking one rule of the step -- the group's order by offset, the group's one definition, the secondary tables' offsets, the virtual base's guard, the alias's index in the group, the functional cast's member extended, its member rebased to the temporary, the free prototype's refusal, its typedef taken, its words of `&&`, the static member's thunk named by the member's symbol, the thunk's own body left out, the thunk's mark, the declaration's storage told to the reader, and the qualified name left to the member. The first run of the guards' copies ran right by chance, through LLVM's layout of the tables; the comparison of the main unit's sixteen tables with clang++'s object, and Nest and Dia, whose constructors clang++'s unit builds inline, catch them. All 15 caught.
+
+THE VERSIONS. The module 1.6.150. The reader 283. The lowering 311. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN,
+17 ok (1 s); the flow gate GREEN, 0 findings (550 s); the reader GREEN, 180 ok (6 s); the compile gate GREEN, 726 ok and 0
+failed (65 s); the driver GREEN, 607 ok and 0 failed (1051 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the
+cross gate GREEN, 378 ok and 0 failed (443 s); the library read GREEN, 24 ok (256 s); the C++ gate GREEN, 2344 ok and 0
+failed (1982 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2133 s).

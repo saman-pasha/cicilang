@@ -650,15 +650,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`localsame_a.cpp`, `localsame_b.cpp`); and (1.6.149) the program's tables by the key function, a template's
   instance's table and the functions over a template's instances, each unit's objects called, named and cast in the other
   (`tables_helper.cpp` by clang++, `tables_main.cpp` by cicilang++ at -O2, over `tables.h`), and the tables that the main
-  unit's object defines, each strong or weak, against clang++'s object of the unit, the classes of a secondary table and of a
-  virtual base apart; the cross gate links the names, the
-  specials, the instances and the tables on aarch64 too.
+  unit's object defines, each strong or weak, against clang++'s object of the unit, (1.6.150) the groups of secondary
+  tables and of virtual bases among them, which clang++'s inline constructors of the helper name at their offsets; and
+  (1.6.150) the addresses of static member functions compared across the link (`statics_helper.cpp` by clang++,
+  `statics_main.cpp` by cicilang++, over `statics.h`); the cross gate links the names, the specials, the instances, the
+  tables and the statics on aarch64 too.
   On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
   `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
-  1.6.146, 1.6.147, 1.6.148, 1.6.149)
+  1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.150)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -6297,7 +6299,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   method is made (0.191; `'$cpp_making'`, declared first): the method's own walk may name it again -- std::any's
   `_SmallHandler<T>::__handle` makes `__create`, which stores `&_SmallHandler::__handle` -- and noted only after, it was
   emitted twice, a redefinition LLVM refused at every `std::any a = 5;`. `staticfn.cpp`, `stdstringfind.cpp`,
-  `staticaddr.cpp`. (0.100, 0.191)
+  `staticaddr.cpp`. A PROGRAM CLASS'S STATIC MEMBER'S ADDRESS IS ITS SYMBOL (1.6.150; `'$cpp_thunk_plain'/1` noted at the
+  thunk's making, `'$cpp_thunk_alias'/1` and `'$cpp_ita_sym'` in `cpp_member_itas/0`, the thunk's `ir_item/1` clause): the
+  lowering takes no `this` of a static member with its Itanium name, so the thunk `S.twice.int.fn` named `_ZN1S5twiceEi` and
+  is not emitted; `&T::quad` in the program and in a clang++ unit compared unequal. A library class's keeps its thunk, as
+  one with an ellipsis does. `test/cpp/link/statics_main.cpp`. (0.100, 0.191, 1.6.150)
 - A STATIC MEMBER FUNCTION WITH AN ELLIPSIS NAMED AS A VALUE IS ITS OWN BODY WITH NO `this` (1.6.57; [expr.unary.op]/3,
   [conv.func]): a thunk over the named parameters passes no argument past them, so `int (*p)(int, ...) = &S::sum;` was
   refused `static_member_ellipsis_value(sum)` since 1.6.38. The emission of the program's class makes `<Name>.fn` beside
@@ -6757,8 +6763,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   never destroyed, so `Q(5).v + Q(6).get()` left two objects live where clang++ leaves none. A REFERENCE BOUND TO ITS
   MEMBER KEEPS IT ([class.temporary]/6.1, a member of a temporary; `cpp_member_ext/5` in the local declaration): `const
   int &r = lit(7).v;` declares the temporary `$ext_K` beside the reference, destroyed by a defer at the scope's end; the
-  check refused the reference, `plain pointer not consumed: 'r'`. A static or extern reference keeps the old road.
-  `tempmembers.cpp`. (1.6.149)
+  check refused the reference, `plain pointer not consumed: 'r'`. A static or extern reference keeps the old road. A
+  FUNCTIONAL CAST'S TOO (1.6.150; `cpp_member_ext/7`'s second clause, `cpp_member_rebase/3`): `const int &s = Q(8).v;`,
+  `Q(8)` a statement expression that constructs `$tmp` and gives it, is taken out of the statement's temporaries, its
+  statements put before the reference, which binds `$tmp.v`, and its destructor deferred to the scope's end; the check
+  refused it, `plain pointer not consumed: 's'`. A conditional's temporary stays refused (Not done). `tempmembers.cpp`.
+  (1.6.149, 1.6.150)
 
 ### Temporaries and type names called
 
@@ -11843,21 +11853,32 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   the offset to top (`vptr[-2]`), the type_info (`vptr[-1]`), and the slots, where the vptr points. Each slot holds the
   most derived implementation (`cpp_primary_entry`, `cpp_slot_def`, `cpp_slot_impl/4`, `cpp_dtor/2`); a pure slot that
   nothing overrides holds null. (0.34, 0.108, 0.110, 0.174)
-- A CLASS OF THE PROGRAM WITH ONE TABLE TAKES CLANG++'S `_ZTV` BY THE KEY FUNCTION (1.6.149; Itanium 5.2.3, the key
-  function, and 5.1.5's `TV`; `cpp_table_links/2` after `cpp_name_anon_items/2` in `cpp_units/2`, over `'$cpp_table'/2`,
-  which `cpp_vtable/4` notes, and `cpp_key_function/3`): a class that has no secondary table and no virtual base, that is
-  no local class and is in no unnamed namespace has its table `B.vtable` under `_ZTV1B` (`'$cpp_ita_sym'`), STRONG where
+- A CLASS OF THE PROGRAM TAKES CLANG++'S `_ZTV` BY THE KEY FUNCTION (1.6.149, 1.6.150; Itanium 5.2.3, the key function,
+  and 5.1.5's `TV`; `cpp_table_links/2` after `cpp_name_anon_items/2` in `cpp_units/2`, over `'$cpp_table'/2`, which
+  `cpp_vtable/4` notes, and `cpp_key_function/3`): a class that is no local class and is in no unnamed namespace has its
+  table `B.vtable` under `_ZTV1B` (`'$cpp_ita_sym'`), STRONG where
   the unit defines its key function -- the first member of its body that is a function of its table, declared there alone
   with no `inline`, the destructor among them; a pure one has no slot of its own and is none --, `linkonce_odr` where it
   has none or is a template's instance, and kept internal under its own name where another unit defines the key function,
   which holds the table. A clang++ unit whose constructors name `_ZTV1B` of a class whose key function the program
-  defines found none (`undefined reference to 'vtable for B'`). A class with a secondary table or a virtual base keeps its
-  internal tables (Not done). The C++ gate links `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with
+  defines found none (`undefined reference to 'vtable for B'`). A CLASS OF SECONDARY TABLES OR VIRTUAL BASES HAS ONE
+  OBJECT OF THEM, ITS VIRTUAL TABLE GROUP (1.6.150; Itanium 2.5.2; `cpp_vt_group_secs/2`, `'$cpp_vt_gmember'/3`,
+  `ir_flush_vt_groups/0`): the primary first, then each secondary in its sub-object's order -- the offsets', which the
+  bases' pre-order and the virtual bases' place at the end give alike --, written as ONE global, `@_ZTV4Nest = linkonce_odr
+  global { T0, T1, T2 } { ... }`, and each secondary's name an internal alias into it; the order of `'$cpp_poly_extra'` put
+  Nest's Q1 table before its Both::R1 table, where clang++'s group has R1's first, and a clang++ constructor that stores
+  the secondary's place as an offset into `_ZTV4Nest` found another table there. Each table's entries are clang++'s, the
+  vbase and vcall offsets of a virtual base's among them; a secondary whose offset the layout cannot say keeps the class's
+  tables its own. The VTT and the construction tables stay the unit's own, `Dia.vtt` and `Dia.ctvtable$base`: a clang++
+  unit's inline constructor uses its own `_ZTT3Dia` and `_ZTC3Dia0_2VD`, which point into the group, so they agree; the
+  VTT's entries are fewer than clang++'s (Not done). The C++ gate links `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with
   `tables_helper.cpp`, built by clang++, and compares the tables that the main unit's object defines, strong or weak, with
   clang++'s object of the unit, its global symbols alone, but for a class of a secondary table and two of a virtual base,
   which keep their own; an unnamed namespace's class and a local class have no global table in either. A
   wrong guard runs right by chance: LLVM lays the unit's own tables out in clang++'s order, so a clang++ constructor that
-  finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. (1.6.149)
+  finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. Since 1.6.150 every class's
+  tables are compared, Both's, Nest's, VD's, VD2's, VE's and Dia's groups among them, and Nest and Dia, whose constructors
+  are inline in clang++'s unit, catch a group out of order or written apart: the program crashed. (1.6.149, 1.6.150)
 - Every constructor, the implicit one too, stores the primary vptr after the base's constructor, then each secondary
   one (`cpp_vptr_store/3`). A destructor stores the same tables FIRST ([class.cdtor]/4) and ends with the bases'
   destructors (`cpp_dtor_body`). Why: without the store a virtual call in a base's destructor reached the derived
@@ -17714,11 +17735,16 @@ in the first topic (The ccllib gate).
   `declaration of 'f' overrides a 'final' function`, a base's at any depth; `'mutable' and 'const' cannot be mixed` at
   its initializer's line, else the class's; `constructor 'S' should not return a value [-Wreturn-mismatch]` and
   `destructor '~S' ...`; `non-member function cannot have 'const' qualifier`, and `'&'`, `'&&'` and `'const &'` there
-  by every qualifier of the storage slot (`cpp_free_quals/2`; 1.6.146: a ref-qualifier was dropped with no word, and a
-  declaration's still is, Not done); `ISO C++17 does not allow 'register'
+  by every qualifier of the storage slot (`cpp_free_quals/2`; 1.6.146: a ref-qualifier was dropped with no word), and a
+  free PROTOTYPE's by the reader (1.6.150; reader 283; `ccl_free_quals_refuse/1` in `ccl_fn_quals//2`, over the storage
+  that `ccl_external_rest//6` sets, `'$ccl_ext_sto'`): `int f() const;` and `namespace ns { int g() const &&; }` were read
+  and their qualifiers dropped; a typedef's, `typedef int F() const;`, the abominable function type, is taken
+  (`abomtypedef.cpp`), a qualified name's is a member's, `template int Box<int>::add(int, int) const;` among them
+  (`explicitinsts.cpp`; `'$ccl_ptname'`), and a library's read is not asked; `ISO C++17 does not allow 'register'
   storage class specifier [-Wregister]`. Each built. `spec_*.cpp`, `decl_register.cpp`; `declkept.cpp` keeps the forms
   beside them, an override of one of a base's overloaded virtuals among them; `spec_nmrefq.cpp` and `spec_nmconstref.cpp`
-  a free function's ref-qualifier (1.6.146). (1.6.77, 1.6.146)
+  a free function's ref-qualifier (1.6.146); `spec_nmdecl.cpp` and `spec_nmdeclref.cpp` a prototype's (1.6.150). (1.6.77,
+  1.6.146, 1.6.150)
 - ... AND A CLASS TEMPLATE'S INSTANCE'S ARE ASKED AS A CLASS'S ARE (1.6.98; lowering 262; `cpp_member_specs_check/4` in
   `cpp_instance_body_/4`, `cpp_spec_fault_word/1` in `cpp_assert_through/1`): the program's template's instance asks its
   members' specifiers over its bases once its bases are known, `int z() override` in `template <class B> struct T : B`
@@ -22077,32 +22103,32 @@ of loose pointers); 1.6.140 did a part of one, the Itanium names of the program'
 of free functions as overload sets), and 1.6.141 to 1.6.145 another whole, the containers of owners (the ccllib topic),
 and the item below keeps what 1.6.140 left.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.149 LEFT (the topic of free
-  functions as overload sets): the tables of a class with a secondary table or a virtual base are its own, `C.vtable` and
-  `C.vtable$base$N`, internal, with its VTT and its construction tables: a clang++ unit that constructs such a class whose
-  key function the program defines finds no `_ZTV1C`. Free functions, a namespace's functions and the methods of the
-  program's classes take their Itanium names since 1.6.140, a method's ref-qualifier since 1.6.146, the constructors,
-  destructors, operators and conversion functions since 1.6.147, templates' instances, hidden friends, local classes' and
-  closures' members, a class's allocation functions, static data members and a namespace's objects since 1.6.148, and the
-  table of a class of one table, a method's `volatile` and a function over a template's instance since 1.6.149.
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.150 LEFT (the topic of free
+  functions as overload sets): the VTT and the construction tables of a class with virtual bases are the unit's own,
+  `Dia.vtt` and `Dia.ctvtable$base`, and the VTT has fewer entries than clang++'s -- the primary's and the secondary virtual
+  pointers' are not in it --, so a clang++ unit whose inline constructor or destructor builds such a class, whose key
+  function the program defines, finds no `_ZTT2KD` (`undefined reference to 'VTT for KD'`). Free functions, a namespace's
+  functions and the methods of the program's classes take their Itanium names since 1.6.140, a method's ref-qualifier
+  since 1.6.146, the constructors, destructors, operators and conversion functions since 1.6.147, templates' instances,
+  hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a
+  namespace's objects since 1.6.148, the table of a class of one table, a method's `volatile` and a function over a
+  template's instance since 1.6.149, and the groups of secondary tables and of virtual bases and a static member's address
+  since 1.6.150.
 
 - TWO METHODS THAT DIFFER BY `volatile` ALONE ARE REFUSED (found at 1.6.149; [over.match.funcs]/4): `int f(); int f()
   volatile;` is refused by name, `volatile_overload(f)`, where clang++ calls the second through a volatile object. A
   method of one `volatile` is taken, through a volatile object and a plain one.
-- A TEMPORARY'S MEMBER BOUND TO A REFERENCE IS REFUSED WHERE THE TEMPORARY IS NO CALL (found at 1.6.149;
-  [class.temporary]/6.1): `const int &s = Q(8).v;`, a functional cast's member, is refused, `plain pointer not consumed:
-  's'`; a call's, `lit(7).v`, is kept to the scope's end since 1.6.149.
-- A FREE FUNCTION'S DECLARATION TAKES `const` AND A REF-QUALIFIER WITH NO WORD (found at 1.6.149; [dcl.fct]/6): `int f()
-  const;` and `int g() &;` are read and taken, where clang++ refuses them, `non-member function cannot have 'const'
-  qualifier`; a definition's are refused so since 1.6.146.
+- A CONDITIONAL'S CLASS VALUE WHOSE MEMBER A REFERENCE BINDS IS REFUSED (found at 1.6.150; [class.temporary]/6.1):
+  `const int &s = (c ? Q(1) : Q(2)).v;` is refused, `plain pointer not consumed: 's'`, where a call's and a functional
+  cast's are kept to the scope's end since 1.6.149 and 1.6.150.
+- A MEMBER DECLARED BY A TYPEDEF OF A FUNCTION TYPE IS A DATA MEMBER (found at 1.6.150; [dcl.fct]/10): `typedef int F()
+  const; struct S { F m; };` lays `m` out as a pointer, and `S::m` defined out of the class is called through it, a crash;
+  `using H = int() const &;` is not read, `expected expression`.
 
 - A FRIEND DECLARED ONLY IN ITS CLASS IS VISIBLE TO ORDINARY LOOKUP (found at 1.6.148; [class.friend]/7): the declaration
   that 1.6.148 writes after the class is the namespace's, so a call whose arguments name no class of the friend's, `struct
   H { H(int); friend int peek(const H &); };` and `peek(5)`, takes the friend through the conversion, where clang++
   refuses it, `use of undeclared identifier 'peek'`. A hidden friend defined in its class is so since 0.115.
-- THE ADDRESS OF A STATIC MEMBER FUNCTION IS A THUNK (found at 1.6.148; 0.100's `cpp_static_thunk/4`): `&A::operator new`
-  and `&S::f` are `<Name>.fn`, a function over the method's parameters that calls it, so the address is not the member's
-  symbol, `_ZN1AnwEm`, and two units' addresses of one member compare unequal. A call is the member's own.
 - A CLOSURE IN AN INLINE FUNCTION IS INTERNAL (found at 1.6.148; Itanium 5.1.8): a lambda's class is numbered `$_N` and
   its members are each unit's own (`ir_odr_link/2`), where clang++ names a closure of an inline function or a template's
   instance `UlvE_` and keeps one `linkonce_odr` copy: the program is right, each unit holds a copy of its own.
@@ -22250,21 +22276,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not cure the reduction
   and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the
   reader took from `auto`.
-- A MEMBER OF A CALL'S CLASS PRVALUE IS NEVER DESTROYED (found at 1.6.147; [class.temporary]/4): `lit(9).v` and
-  `lit(9).get()` over `Q lit(int)` of a class with a destructor materialize the call's value and never run its
-  destructor, where an argument's temporary is destroyed at the end of its full-expression (`take(lit(9))`), and so is
-  `Q(4).v`'s. The member clauses of `cpp_expr/3` and `cpp_call/4` take the object's address with no temporary of
-  `'$cpp_temps'`, which `cpp_temp_call/3` registers for `operator()`; a reference bound to such a member, `const int &r =
-  lit(9).v;`, extends the temporary's life ([class.temporary]/6), which a destruction at the statement's end would cut.
-- A FREE FUNCTION'S DECLARATION WITH A METHOD'S QUALIFIERS (1.6.146; the rule of a class's and a free function's
-  specifiers, 1.6.77): `int f() &;` and `int m() const;`, a declaration that no definition of the name follows, are
-  taken with no word, their qualifiers dropped by the prototype's reading (`ccl_fn_quals//2`), where clang++ says
-  `non-member function cannot have '&' qualifier` and `... 'const' qualifier`; a definition is refused (1.6.77,
-  1.6.146).
-
-
-### libc++ modules
-
 - `std::format` runs (`stdformat.cpp`, 0.112), its format string checked at compile time since 0.164 (`fmtcheck.cpp`;
   `fmtindex.cpp` and `fmttype.cpp` refused with the library's message), where the evaluator takes the check (the
   Constant evaluation topic); a check it cannot take is the library's own parser's at run time.

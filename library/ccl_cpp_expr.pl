@@ -896,7 +896,7 @@ cpp_static_thunk(C, M, Name, Thunk) :-
     ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, _), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), !,
         ( V0 == true, nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(static_member_ellipsis_value(M)) ; true ),   % a LIBRARY class's, whose body is not the program's: its thunk passes no argument past the named ones (1.6.38; 1.6.57's Not done)
         cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps1) )), cpp_thunk_params(Ps1, 1, Ps, Args),
-        ccl_declare(Thunk, fn(R, Ps, false)),
+        ccl_declare(Thunk, fn(R, Ps, false)), assertz('$cpp_thunk_plain'(Thunk)),   % its address the member's symbol (1.6.150, cpp_member_itas/0)
         nb_getval('$cpp_making', K0), nb_setval('$cpp_making', [Thunk|K0]),
         (   catch(cpp_use_member(C, Name), E, ( nb_setval('$cpp_making', K0), throw(E) ))
         ->  nb_setval('$cpp_making', K0)

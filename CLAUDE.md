@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.149 the versions are: the module 1.6.149 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 282 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 310 (`ccl_lowering_version/1`,
+At 1.6.150 the versions are: the module 1.6.150 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 283 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 311 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -158,7 +158,9 @@ In `RULES.md`:
   instantiation makes its instances for the other units; the program's tables and a method's `volatile` are still to
   come. DONE IN 1.6.149, IN PART: the table of a class of one table and no virtual base takes `_ZTV` by the key function,
   a method's `volatile` is in its symbol, and a function over a template's instance takes its symbol; the tables of a
-  class with a secondary table or a virtual base are still to come.
+  class with a secondary table or a virtual base are still to come. DONE IN 1.6.150, IN PART: those tables are one group,
+  `_ZTV`, as clang++'s are, and a static member function's address is its symbol; the VTT and the construction tables of
+  a class with virtual bases by clang++'s names and layout are still to come.
 
 ### How the code is written
 
@@ -1135,7 +1137,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             explicit_none.cpp, an explicit instantiation that no instance fits, in clang++'s words,
                             explicit_plain.cpp, one of no template, refused by name, and friend_value.cpp, a friend
                             declared only in its class named as a value, in clang++'s words (1.6.148);
-                            volatile_overload.cpp, two methods that differ by volatile alone, refused by name (1.6.149)
+                            volatile_overload.cpp, two methods that differ by volatile alone, refused by name (1.6.149);
+                            spec_nmdecl.cpp and spec_nmdeclref.cpp, a free prototype's method qualifiers, refused in
+                            clang++'s words (1.6.150)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1151,7 +1155,9 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             classes of one symbol (1.6.148); tables_helper.cpp by clang++ and tables_main.cpp by
                             cicilang++ over tables.h, the program's tables by the key function, a template's instance's
                             and functions over a template's instances both ways, the cross gate's too, and the tables
-                            that the main unit's object defines against clang++'s (1.6.149)
+                            that the main unit's object defines against clang++'s (1.6.149), the groups of secondary
+                            tables and of virtual bases among them; statics_helper.cpp by clang++ and statics_main.cpp
+                            by cicilang++ over statics.h, static member functions' addresses compared (1.6.150)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1381,7 +1387,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             of one C++ type over a typedef, one symbol a name (1.6.148); itavolatile.cpp, volatile
                             methods by clang++'s symbols, tempmembers.cpp, a call's class value under a member and a
                             reference bound to its member, and hdrmembers.cpp over hdrmembers.h, the members that the
-                            program's own header defines out of their class (1.6.149)
+                            program's own header defines out of their class (1.6.149); abomtypedef.cpp, typedefs of
+                            abominable function types (1.6.150)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

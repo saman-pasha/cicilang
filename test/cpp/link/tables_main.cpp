@@ -1,12 +1,13 @@
-// built by cicilang++ beside tables_helper.cpp, which clang++ builds (1.6.149): Shape's key function is this unit's, so its table,
-// `_ZTV5Shape', which the helper's constructors name; Sq's is the helper's, and this unit's objects of Sq take a copy of its own;
-// Tri's, of no key function, is each unit's `linkonce_odr' one; Base2's is this unit's too, which makes no Base2, so that an
-// optimizer keeps it only where it is the unit's own definition; the objects of each unit are called, named and cast in the other;
-// TT<int>'s table, whose key function the helper's explicit instance defines, is this unit's `linkonce_odr' one too; and
+// built by cicilang++ beside tables_helper.cpp, which clang++ builds (1.6.149, 1.6.150): Shape's key function is this unit's, so
+// its table, `_ZTV5Shape', which the helper's constructors name; Sq's is the helper's, and this unit's objects of Sq take a copy
+// of its own; Tri's, of no key function, is each unit's `linkonce_odr' one; Base2's is this unit's too, which makes no Base2, so
+// that an optimizer keeps it only where it is the unit's own definition; the objects of each unit are called, named and cast in
+// the other; TT<int>'s table, whose key function the helper's explicit instance defines, is this unit's `linkonce_odr' one too;
 // functions over Box's instances, which this unit only declares, are called by their Itanium names, and main_box by the helper;
 // Pen's and Ink2's tables are the helper's, and this unit's objects of them take a copy of their own; Ink's and Pad's are this
-// unit's; Both's and VD's tables are
-// each unit's own, as are their construction's; an unnamed namespace's class and a local class keep theirs internal
+// unit's; Both's and Nest's groups are each unit's `linkonce_odr' one, which the helper's inline constructors name at their
+// offsets, as VD's, VD2's, VE's and Dia's are, whose VTTs and construction tables are each unit's own; an unnamed namespace's
+// class and a local class keep theirs internal
 #include "tables.h"
 #include <cstdio>
 #include <typeinfo>
@@ -35,6 +36,8 @@ int main() {
     Pen *pn = new Pen(4); Pen *pm = make_pen(5); Ink ik(6); Both bo; VD vd; R1 *rh = make_both(); VB *vh = make_vd();
     std::printf("%d %d %d %d %d %d\n", helper_pens(pn, &ik), helper_pens(pm, &ik), helper_both(&bo, &vd), helper_both(rh, vh), bo.fa() + rh->fb(), vh->fc() + vd.fc());
     VE ve; std::printf("%d %d\n", helper_ve(&ve), ve.fe());
+    Dia di; Dia *dh = make_dia(); std::printf("%d %d %d\n", helper_dia(&di, &di, &di), helper_dia(dh, dh, dh), dh->fc() + di.g2()); delete dh;
+    Nest ns; Nest *nh = make_nest(); std::printf("%d %d %d\n", helper_nest(&ns, &ns, &ns), helper_nest(nh, nh, nh), nh->fq2() + ns.fb()); delete nh;
     struct Loc { virtual int lv() const { return 8; } virtual ~Loc() {} };
     Pad pd(2); Ink2 i2(5); std::printf("%d %d %d\n", helper_pad(&pd), helper_ink2(&i2), i2.a2() + i2.b2());
     Ano *an = new Ano; Loc *lc = new Loc; std::printf("%d %d\n", an->an(), lc->lv()); delete an; delete lc;

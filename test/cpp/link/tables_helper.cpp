@@ -1,6 +1,6 @@
 // built by clang++: Sq's key function, so its table, and objects of the main unit's Shape, whose table the main unit holds; TT<int>'s
 // explicit instance; Box's functions, and a call of the main unit's; Pen's destructor and Ink2's b2, so their tables; Pad's plain;
-// a Both and a VD of its own, and the main unit's called through their bases (1.6.149)
+// a Both, a Nest, a VD and a Dia of its own, and the main unit's called through their bases (1.6.149, 1.6.150)
 #include "tables.h"
 #include <cstring>
 #include <typeinfo>
@@ -25,3 +25,7 @@ int helper_both(R1 *r, VB *v) { return r->fb() * 100 + v->fc(); }
 R1 *make_both() { return new Both; }
 VB *make_vd() { return new VD; }
 int helper_ve(VE *v) { return v->fe() * 2; }
+int helper_nest(R1 *r, Q1 *q, L1 *l) { return r->fb() * 10000 + q->fq() * 100 + l->fa(); }
+Nest *make_nest() { return new Nest; }
+int helper_dia(VB *b, VD *x, VD2 *y) { return b->fc() * 10000 + x->fc() * 100 + y->g2(); }
+Dia *make_dia() { return new Dia; }

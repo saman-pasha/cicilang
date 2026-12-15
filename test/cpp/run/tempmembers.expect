@@ -8,7 +8,8 @@ big live 0
 ~Q 11
 4 12 live 1
 ~Q 2
-7 live 1
+7 8 live 2
+~Q 8
 ~Q 7
 end live 0
 exit 0
