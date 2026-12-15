@@ -14,8 +14,11 @@
 %% shares, and says what a place is. type_map/3 and type_multimap/3 give `map_int_double' and `multimap_int_double',
 %% and with a comparison's name `map_int_double_later'; fn_map/3 and fn_multimap/3 give ONE function of the instance
 %% at its first call. The names are std::map's. What differs from C++:
-%%   a key is a value with no pointer in it, and a value holds no pointer or owns what it points to, as a vector's
-%%     element (CCLLIB.md's decision 2, 1.6.141): a map of string values is taken, a map of string keys waits;
+%%   a key and a value hold no pointer or own what they point to, as a vector's element (CCLLIB.md's decision 2): a map
+%%     of string values is taken since 1.6.141, and a map of string keys since 1.6.144 -- a key that owns is an
+%%     instance's object, moved in by insert and put, which drop it where the map holds it already; m[k], at, find,
+%%     contains, count, erase and the bounds take its address, which a call by name gives of an lvalue, and m[k] of a
+%%     new key copies it, as C++ takes a const reference; key(m, p) gives a pointer to it, tied to the map;
 %%   `w = m' and `f(m)' move, as every object of an instance's type does; clone(m) copies;
 %%   A PLACE ENDS WHERE THE MAP TAKES A NEW ENTRY OR LOSES ONE, and at clear, swap and merge, where C++'s iterator of
 %%     a map stays: one used after it stops the program (abort), as a place that is no entry's does. A write to a key
@@ -39,12 +42,13 @@
 :- ensure_loaded(library(ccllib/tree)).
 type_map(As, base([], [typedef(N)]), Items) :-
     ccllib_map_opts(map, unique, As, O), O = tree(_, _, _, N, K, V),
-    ccllib_plain_element('a map''s key', K), ccllib_element('a map''s value', V, N), ccllib_tree_type(O, Items).
+    ccllib_object_element('a map''s key', K, N), ccllib_element('a map''s value', V, N), ccllib_tree_cmp_owner(map, keys, O),
+    ccllib_tree_type(O, Items).
 fn_map(Name, As, Items) :- ccllib_map_opts(map, unique, As, O), ccllib_tree_fn(O, Name, Items).
 type_multimap(As, base([], [typedef(N)]), Items) :-
     ccllib_map_opts(multimap, multi, As, O), O = tree(_, _, _, N, K, V),
-    ccllib_plain_element('a multimap''s key', K), ccllib_element('a multimap''s value', V, N),
-    ccllib_tree_type(O, Items).
+    ccllib_object_element('a multimap''s key', K, N), ccllib_element('a multimap''s value', V, N),
+    ccllib_tree_cmp_owner(multimap, keys, O), ccllib_tree_type(O, Items).
 fn_multimap(Name, As, Items) :- ccllib_map_opts(multimap, multi, As, O), ccllib_tree_fn(O, Name, Items).
 %% a map's arguments: the key's type and the value's, and maybe the name of the function that orders two keys
 ccllib_map_opts(Base, Multi, [K, V], tree(map, Multi, none, N, K, V)) :- !, ccl_instance_name(Base, [K, V], N).

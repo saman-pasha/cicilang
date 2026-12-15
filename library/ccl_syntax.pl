@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(276).   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
+ccl_reader_version(277).   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
 %% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
@@ -3002,9 +3002,19 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     memberchk(Sto, [none, auto, register]), Base = base(Q, _),
     \+ memberchk(constexpr, Q), \+ memberchk('_Thread_local', Q), \+ memberchk(thread_local, Q),
     ccl_inst_any, ccl_born_zero_vars(Ds0, Ds),
-    (   ccl_inst_any_drop, ccl_autodrop_vars(Ds, L, Ds1, Fs), Fs \== [] -> I = '$splice'([declaration(L, Sto, Base, Ds1)|Fs])
+    (   ccl_inst_any_drop, ccl_autodrop_vars(Ds, L, Ds1, Fs), Fs \== []
+    ->  ( Ds1 = [_] -> Is = [declaration(L, Sto, Base, Ds1)|Fs] ; ccl_autodrop_split(Ds1, Fs, L, Sto, Base, Is) ), I = '$splice'(Is)
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
 ccl_autodrop_decl(I, I).
+%% A DECLARATION OF SEVERAL OBJECTS IS ONE A DECLARATOR (1.6.144): each declarator stands in a declaration of its own,
+%% and its object's drop right after it, so that the next declarator's initializer runs where that object's drop is
+%% one of the scope's exits -- C++'s `string a = f(), b = g();' was `owner live where a call may throw, and no defer
+%% frees it: 'a.data'', as a's defer stood after b's initializer, which may throw. C runs the same order
+ccl_autodrop_split([], _, _, _, _, []).
+ccl_autodrop_split([D|Ds], Fs, L, Sto, Base, [declaration(L, Sto, Base, [D])|Is]) :-
+    (   D = var(V, _, _), member(F, Fs), F = defer(_, [M], _), ( M = '$autodrop'(V) ; M = '$autodrops'(V) ) -> Is = [F|Is1]
+    ;   Is = Is1 ),
+    ccl_autodrop_split(Ds, Fs, L, Sto, Base, Is1).
 %% the unit has an instance (and reads no library header now)
 ccl_inst_any :- nb_current('$ccl_instances', Is), \+ nb_current('$ccl_lib_unit', yes), memberchk(inst(_, _, _, _), Is).
 ccl_born_zero_vars([], []).

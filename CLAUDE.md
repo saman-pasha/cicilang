@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.143 the versions are: the module 1.6.143 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 276 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 304 (`ccl_lowering_version/1`,
+At 1.6.144 the versions are: the module 1.6.144 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 277 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 305 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -147,7 +147,8 @@ In `RULES.md`:
   pointers, any and every key are still to come. DONE IN 1.6.142, IN PART: list, forward_list, array, optional, pair,
   tuple and variant too, and a literal's elements move into their container; span, the smart pointers, any and every
   key are still to come. DONE IN 1.6.143, IN PART: unique_ptr, shared_ptr, weak_ptr, any and span too; every key, and a
-  struct of the program that holds instances as an element, are still to come.
+  struct of the program that holds instances as an element, are still to come. DONE IN 1.6.144, IN PART: the keys of
+  the ordered and unordered containers too; a struct of the program that holds instances as an element is still to come.
 
 ### How the code is written
 
@@ -796,7 +797,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             borrow keeps, and vectors and maps of own pointers, built as C and as C++ (1.6.141);
                             ownerholders.c, lists, arrays, optionals, pairs, tuples and variants of own pointers,
                             literals of the adaptors and of an unordered map, an array of strings moved whole, built
-                            as C and as C++ (1.6.142)
+                            as C and as C++ (1.6.142); declarators.c, declarations of several strings and vectors,
+                            each declarator with its drop, built as C and as C++ (1.6.144)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1379,7 +1381,8 @@ test/ccllib/                the three runs' programs: NAME.c, a ccllib program; 
                             the elements moved, dropped and copied by the C text (1.6.141); owners2.c, lists, forward
                             lists, arrays, optionals, pairs, tuples and variants of strings and vectors, and literals
                             whose elements move in (1.6.142); owners3.c, unique_ptrs, shared_ptrs, weak_ptrs, anys and
-                            spans of strings and vectors (1.6.143)
+                            spans of strings and vectors (1.6.143); owners4.c, sets, maps and their unordered kin
+                            whose keys are strings (1.6.144)
 test/ccllib/safe/           ccllib programs that the safe part refuses, as C and as C++: NAME.c, NAME.expect, and
                             NAME.expect.cpp where C++ has words of its own (0.274); borrow_into_call_vector.c, a borrow
                             handed to a call that may replace its owner (0.293; string_self_c_str.c beside it until
@@ -1426,7 +1429,12 @@ test/ccllib/safe/           ccllib programs that the safe part refuses, as C and
                             place (1.6.142); unique_ptr_release_owner.c, a release of an object that owns,
                             unique_ptr_of_own_ptr.c, an own pointer as a smart pointer's object, span_at_owner.c, an
                             element that owns copied out of a span, any_of_holder.c and element_struct_holder.c, a
-                            struct of the program that holds instances as an any's value and as an element (1.6.143)
+                            struct of the program that holds instances as an any's value and as an element (1.6.143);
+                            set_cmp_owner.c and uset_fn_owner.c, a comparison's and a hash's name over keys that own,
+                            uset_no_hash.c, a key whose type has no hash, set_of_own_ptr.c and set_of_holder.c, an own
+                            pointer and a struct that holds instances as a key, find_rvalue_key.c, a lookup by a key
+                            that is no lvalue, key_after_insert.c and key_used_after_insert.c, a key's borrow read after
+                            an insert and a key read after its move (1.6.144; set_of_strings.c, now taken, gone)
 test/ccllib/alone/          ccllib programs with no twin, built as C and as C++ (0.281): NAME.c, NAME.expect;
                             stops.c, what stops a ccllib program, each case in a child of its own; tree_rules.c,
                             the rules of the tree of a set and a map, read from the instance's own fields;

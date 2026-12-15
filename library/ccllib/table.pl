@@ -29,15 +29,16 @@
 :- ensure_loaded(library(ccllib/ccllib)).
 ccllib_table_type(O, Items) :-
     O = table(_, _, _, _, N, K, V),
-    (   V \== none, ccllib_edrop_stmt(V, 'v->data[j].val', D), D \== ''
-    ->  atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) ', D, ' free(v->data); }'], DA),
+    (   ccllib_table_entry_drop(K, V, D), D \== ''
+    ->  atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) { ', D, ' } free(v->data); }'], DA),
         atom_codes(DA, DropLine)
     ;   DropLine = "void @{N}_drop(@N *v) { free(v->data); }" ),
     ccllib_table_lines(O, [
+        kown-"typedef union @{N}_kb { @K k; } @{N}_kb;",
         "typedef struct @{N}_slot {",
         "    unsigned h;",
         multi-"    unsigned dup;",
-        "    @K key;",
+        "    @J key;",
         map-"    @W val;",
         "} @{N}_slot;",
         "typedef struct @N { size_t len, used, cap, first, mods; own @{N}_slot *data; } @N;",
@@ -47,22 +48,38 @@ ccllib_table_fn(O, Name, Items) :-
     O = table(_, _, _, _, N, K, V),
     ccllib_table_text(Name, O, Lines), ccllib_table_lines(O, Lines, Text),
     ccllib_table_holes(N, K, V, Hs), ccl_c_items(Text, Hs, Items).
-ccllib_table_holes(N, K, none, ['N' = name(N), 'K' = type(K)]) :- !.
-ccllib_table_holes(N, K, V, ['N' = name(N), 'K' = type(K), 'V' = type(V), 'W' = type(W)]) :- ccllib_slot_type(V, W).
-ccllib_table_lines(table(Kind, Multi, _, _, _, _, V), Lines, Text) :-
-    ( V \== none, ccllib_owning(V, _) -> VO = vown ; VO = vplain ), ccllib_text_lines([Kind, Multi, VO], Lines, Text).
+ccllib_table_holes(N, K, none, ['N' = name(N), 'K' = type(K)|Ks]) :- !, ccllib_key_holes(N, K, Ks).
+ccllib_table_holes(N, K, V, ['N' = name(N), 'K' = type(K), 'V' = type(V), 'W' = type(W)|Ks]) :-
+    ccllib_slot_type(V, W), ccllib_key_holes(N, K, Ks).
+%% the statements that drop the entry's key and value of the slot j, nothing for a plain entry (1.6.144: a key that owns
+%% stands in a union, library(ccllib/ccllib)'s ccllib_key_holes/3)
+ccllib_table_entry_drop(K, V, D) :-
+    ccllib_edrop_stmt(K, 'v->data[j].key.k', KD),
+    ( V \== none -> ccllib_edrop_stmt(V, 'v->data[j].val', VD) ; VD = '' ),
+    ( KD == '' -> D = VD ; VD == '' -> D = KD ; atomic_list_concat([KD, ' ', VD], D) ).
+ccllib_table_lines(table(Kind, Multi, _, _, _, K, V), Lines, Text) :-
+    ( V \== none, ccllib_owning(V, _) -> VO = vown ; VO = vplain ), ( ccllib_owning(K, _) -> KO = kown ; KO = kplain ),
+    ccllib_text_lines([Kind, Multi, VO, KO], Lines, Text).
 %% ---- a type's arguments ---------------------------------------------------------------------------------------------
 %% ccllib_table_opts(+Kind, +Base, +Multi, +Types, +Fns, -Opts): Types is the key's type, and the value's after it in a
-%% map; Fns is what stands after them, the names of the hash's function and of the equality's. A key holds no pointer,
-%% and a value no pointer that it does not own (CCLLIB.md's decision 2, 1.6.141). An integer and a floating number have a hash and an `==' of their own;
-%% another key names its two functions, since C has no `==' of two structs
+%% map; Fns is what stands after them, the names of the hash's function and of the equality's. A key and a value hold no
+%% pointer that they do not own (CCLLIB.md's decision 2; a value since 1.6.141, a key since 1.6.144). An integer and a
+%% floating number have a hash and an `==' of their own, and so has a key that owns, an instance's object: its type's
+%% `_hash' and `==' (inst(EN)); another key names its two functions, since C has no `==' of two structs, and a key that
+%% owns names none, as a function would take it by value
 ccllib_table_opts(Kind, Base, Multi, Ts, Fs, table(Kind, Multi, Hash, Eq, N, K, V)) :-
     (   Ts = [K] -> V = none ; Ts = [K, V] ),
     (   Kind == set -> KW = '''s element' ; KW = '''s key' ),
-    atomic_list_concat(['an ', Base, KW], WK), ccllib_plain_element(WK, K),
+    atomic_list_concat(['an ', Base, KW], WK), ( ccllib_owning(K, drop(_)) -> true ; ccllib_object_element(WK, K, none) ),
     ccllib_table_fns(Base, K, Fs, Hash, Eq, Suffix),
     ccl_instance_name(Base, Ts, N0), atomic_list_concat([N0|Suffix], N),
+    ( ccllib_owning(K, drop(_)) -> ccllib_object_element(WK, K, N) ; true ),
     (   V == none -> true ; atomic_list_concat(['an ', Base, '''s value'], WV), ccllib_element(WV, V, N) ).
+ccllib_table_fns(Base, K, Fs, _, _, _) :- Fs \== [], ccllib_owning(K, drop(_)), !,
+    (   Base == unordered_set -> Noun = elements ; Base == unordered_multiset -> Noun = elements ; Noun = keys ),
+    atomic_list_concat(['an ', Base, ' of ', Noun, ' that own hashes them by their type''s hash and compares them by its ',
+                        '`=='': a function''s name takes them by value'], M),
+    ccl_macro_error(M).
 ccllib_table_fns(Base, K, [], Hash, none, []) :- !, ccllib_table_own(Base, K, Hash).
 ccllib_table_fns(Base, K, [id(H)], fn(H), none, ['_', H]) :- atom(H), !, ccllib_table_own(Base, K, _).
 ccllib_table_fns(_, _, [id(H), id(E)], fn(H), E, ['_', H, '_', E]) :- atom(H), atom(E), !.
@@ -71,7 +88,8 @@ ccllib_table_fns(Base, _, _, _, _, _) :-
                         'the name of the function that tells whether two keys are equal'], M),
     ccl_macro_error(M).
 ccllib_table_own(Base, K, Hash) :-
-    (   catch(ccl_is_integer(K), _, fail) -> Hash = int
+    (   ccllib_owning(K, drop(_)), catch(ccl_iop_inst_type(K, EN), _, fail) -> Hash = inst(EN)
+    ;   catch(ccl_is_integer(K), _, fail) -> Hash = int
     ;   catch(ccl_is_float(K), _, fail) -> Hash = float
     ;   ccl_arg_words([K], [W]),
         atomic_list_concat(['an ', Base, ' of ', W, ' takes the names of two functions after its types: one that ',
@@ -80,12 +98,14 @@ ccllib_table_own(Base, K, Hash) :-
 %% ---- the texts, by the function's name -----------------------------------------------------------------------------
 %% -- A MAP OF OWNING VALUES (1.6.141; CCLLIB.md's decision 2): the value helpers of library(ccllib/ccllib)
 ccllib_table_text(Name, table(_, _, _, _, _, _, V), [Line]) :- ccllib_value_fn(Name, V, Line), !.
+%% -- A KEY THAT OWNS (1.6.144): the key helpers of library(ccllib/ccllib), __kdrop and __kclone
+ccllib_table_text(Name, table(_, _, _, _, _, K, _), [Line]) :- ccllib_key_fn(Name, K, Line), !.
 %% -- __h: the hash of the key's entry i (i is 0 in a unique table): the key as a number, mixed (the last step of
 %%    MurmurHash3), and never 0 or 1. A floating key goes by its value as a double, so 0.0 and -0.0, which are equal,
 %%    have one hash; a function's result is mixed too, so a hash that gives the key itself is good enough
 ccllib_table_text('_h', table(_, _, Hash, _, _, _, _), Lines) :-
     ccllib_table_number(Hash, Start),
-    append([["static unsigned @{N}__h(@K k, unsigned i) {"], Start, [
+    append([["static unsigned @{N}__h(@J k, unsigned i) {"], Start, [
         "    x += (unsigned long long)i * 0x9e3779b97f4a7c15ULL;",
         "    x ^= x >> 33;",
         "    x *= 0xff51afd7ed558ccdULL;",
@@ -95,7 +115,7 @@ ccllib_table_text('_h', table(_, _, Hash, _, _, _, _), Lines) :-
         "    return (unsigned)x < 2 ? (unsigned)x + 2 : (unsigned)x;",
         "}"]], Lines).
 %% -- whether two keys are equal: `==', or the function that the type names
-ccllib_table_text('_eq', table(_, _, _, none, _, _, _), ["static int @{N}__eq(@K a, @K b) { return a == b; }"]) :- !.
+ccllib_table_text('_eq', table(_, _, _, none, _, _, _), ["static int @{N}__eq(@J a, @J b) { return a@E == b@E; }"]) :- !.
 ccllib_table_text('_eq', table(_, _, _, F, _, _, _), [Line]) :-
     atom_codes(F, Fs), append(["static int @{N}__eq(@K a, @K b) { return ", Fs, "(a, b); }"], Line).
 %% -- __no: the number of an entry among its key's entries, of its `dup'
@@ -105,7 +125,7 @@ ccllib_table_text('_no', table(_, multi, _, _, _, _, _), [
 %%    the slot of an entry that the table holds; a table that does not hold it has a hash that does not go with its
 %%    equality, and the program stops
 ccllib_table_text('_look', _, [
-    "static size_t @{N}__look(const @N *v, unsigned h, @K k, unsigned i) {",
+    "static size_t @{N}__look(const @N *v, unsigned h, @J k, unsigned i) {",
     "    size_t m, j;",
     "    if (!v->cap) return 0;",
     "    m = v->cap - 1;",
@@ -119,7 +139,7 @@ ccllib_table_text('_look', _, [
     "    return 0;",
     "}"]).
 ccllib_table_text('_must', _, [
-    "static size_t @{N}__must(const @N *v, @K k, unsigned i) {",
+    "static size_t @{N}__must(const @N *v, @J k, unsigned i) {",
     "    size_t q = @{N}__look(v, @{N}__h(k, i), k, i);",
     "    if (!q) abort();",
     "    return q - 1;",
@@ -158,7 +178,7 @@ ccllib_table_text('_room', _, [
 %% -- __put: a NEW entry of the hash h and the key k goes to the first slot from the hash's on that holds no entry, an
 %%    erased entry's among them; the table has room. It gives the slot. The one count of an insert's change
 ccllib_table_text('_put', _, [
-    "static size_t @{N}__put(@N *v, unsigned h, @K k) {",
+    "static size_t @{N}__put(@N *v, unsigned h, @J k) {",
     "    size_t m = v->cap - 1, j = h & m;",
     "    while (v->data[j].h >= 2) j = (j + 1) & m;",
     "    if (!v->data[j].h) v->used++;",
@@ -173,7 +193,7 @@ ccllib_table_text('_put', _, [
 %%    equal key, whose slot *at is, and NOTHING of the table changed. A multi table's key counts one entry more at its
 %%    entry 0, before the table may be made again, and the new entry is the key's last
 ccllib_table_text('_ins', _, [
-    "static int @{N}__ins(@N *v, @K k, size_t *at) {",
+    "static int @{N}__ins(@N *v, @J k, size_t *at) {",
     "    unsigned h = @{N}__h(k, 0);",
     "    size_t q = @{N}__look(v, h, k, 0);",
     unique-"    if (q) { *at = q - 1; return 0; }",
@@ -259,62 +279,96 @@ ccllib_table_text(begin, _, ["size_t @{N}_begin(const @N *v) { return v->len ? @
 ccllib_table_text(end, _, ["size_t @{N}_end(const @N *v) { return 0; }"]).
 ccllib_table_text(next, _, [
     "size_t @{N}_next(const @N *v, size_t p) { return @{N}__after(v, @{N}__pos(v, p)); }"]).
-ccllib_table_text(key, _, ["@K @{N}_key(const @N *v, size_t p) { return v->data[@{N}__pos(v, p)].key; }"]).
+%% -- key(m, p) of a key that owns is a borrow of it, tied to the table (1.6.144), as a tree's is
+ccllib_table_text(key, _, [
+    kplain-"@K @{N}_key(const @N *v, size_t p) { return v->data[@{N}__pos(v, p)].key; }",
+    kown-"const @K *@{N}_key(const @N *v, size_t p) tie v { return &v->data[@{N}__pos(v, p)].key.k; }"]).
 ccllib_table_text(value, table(map, _, _, _, _, _, _), [
     vplain-"@V @{N}_value(const @N *v, size_t p) { return v->data[@{N}__pos(v, p)].val; }",
     vown-"@V @{N}_value(@N *v, size_t p) { return @{N}__vtake(&v->data[@{N}__pos(v, p)].val); }"]).
 ccllib_table_text(set_value, table(map, _, _, _, _, _, _), [
     vplain-"void @{N}_set_value(@N *v, size_t p, @V y) { v->data[@{N}__pos(v, p)].val = y; }",
     vown-"void @{N}_set_value(@N *v, size_t p, @V y) { size_t j = @{N}__pos(v, p); @{N}__vdrop(&v->data[j].val); v->data[j].val = y; }"]).
-%% -- the lookups by a key. find3, of a multi table: the key's entry i, from 0 to its count
+%% -- the lookups by a key. find3, of a multi table: the key's entry i, from 0 to its count. A key that owns is taken by
+%%    its address (1.6.144), as a tree's is
 ccllib_table_text(find, _, [
-    "size_t @{N}_find(const @N *v, @K k) {",
+    kplain-"size_t @{N}_find(const @N *v, @K k) {",
+    kown-"size_t @{N}_find(const @N *v, const @K *kp) {",
+    kown-"    @J k = *(const @J *)kp;",
     "    size_t q = @{N}__look(v, @{N}__h(k, 0), k, 0);",
     "    return q ? @{N}__place(v, q - 1) : 0;",
     "}"]).
 ccllib_table_text(find3, table(_, multi, _, _, _, _, _), [
-    "size_t @{N}_find3(const @N *v, @K k, size_t i) {",
+    kplain-"size_t @{N}_find3(const @N *v, @K k, size_t i) {",
+    kown-"size_t @{N}_find3(const @N *v, const @K *kp, size_t i) {",
+    kown-"    @J k = *(const @J *)kp;",
     "    size_t q;",
-    "    if (i >= @{N}_count(v, k)) return 0;",
+    kplain-"    if (i >= @{N}_count(v, k)) return 0;",
+    kown-"    if (i >= @{N}_count(v, kp)) return 0;",
     "    q = @{N}__look(v, @{N}__h(k, (unsigned)i), k, (unsigned)i);",
     "    return q ? @{N}__place(v, q - 1) : 0;",
     "}"]).
 ccllib_table_text(contains, _, [
-    "int @{N}_contains(const @N *v, @K k) { return @{N}__look(v, @{N}__h(k, 0), k, 0) != 0; }"]).
+    kplain-"int @{N}_contains(const @N *v, @K k) { return @{N}__look(v, @{N}__h(k, 0), k, 0) != 0; }",
+    kown-"int @{N}_contains(const @N *v, const @K *kp) { @J k = *(const @J *)kp; return @{N}__look(v, @{N}__h(k, 0), k, 0) != 0; }"]).
 ccllib_table_text(count, _, [
-    "size_t @{N}_count(const @N *v, @K k) {",
+    kplain-"size_t @{N}_count(const @N *v, @K k) {",
+    kown-"size_t @{N}_count(const @N *v, const @K *kp) {",
+    kown-"    @J k = *(const @J *)kp;",
     "    size_t q = @{N}__look(v, @{N}__h(k, 0), k, 0);",
     unique-"    return q != 0;",
     multi-"    return q ? v->data[q - 1].dup & 0x7fffffffu : 0;",
     "}"]).
 ccllib_table_text(at, table(map, unique, _, _, _, _, _), [
-    vplain-"@V @{N}_at(const @N *v, @K k) {",
-    vown-"@V @{N}_at(@N *v, @K k) {",
+    vplain+kplain-"@V @{N}_at(const @N *v, @K k) {",
+    vown+kplain-"@V @{N}_at(@N *v, @K k) {",
+    vplain+kown-"@V @{N}_at(const @N *v, const @K *kp) {",
+    vown+kown-"@V @{N}_at(@N *v, const @K *kp) {",
+    kown-"    @J k = *(const @J *)kp;",
     "    size_t q = @{N}__look(v, @{N}__h(k, 0), k, 0);",
     "    if (!q) abort();",
     vplain-"    return v->data[q - 1].val;",
     vown-"    return @{N}__vtake(&v->data[q - 1].val);",
     "}"]).
 ccllib_table_text(get, table(map, unique, _, _, _, _, _), [
-    vplain-"@V @{N}_get(const @N *v, @K k) { return @{N}_at(v, k); }",
-    vown-"@V @{N}_get(@N *v, @K k) { return @{N}_at(v, k); }"]).
+    vplain+kplain-"@V @{N}_get(const @N *v, @K k) { return @{N}_at(v, k); }",
+    vown+kplain-"@V @{N}_get(@N *v, @K k) { return @{N}_at(v, k); }",
+    vplain+kown-"@V @{N}_get(const @N *v, const @K *k) { return @{N}_at(v, k); }",
+    vown+kown-"@V @{N}_get(@N *v, const @K *k) { return @{N}_at(v, k); }"]).
+%% -- m[k] of a key that owns finds the key first, and a new entry takes a copy of it (1.6.144)
 ccllib_table_text(index, table(map, unique, _, _, _, _, _), [
-    "@V *@{N}_index(@N *v, @K k) tie v {",
+    kplain-"@V *@{N}_index(@N *v, @K k) tie v {",
+    kown-"@V *@{N}_index(@N *v, const @K *kp) tie v {",
     "    size_t at;",
-    "    if (@{N}__ins(v, k, &at)) memset(&v->data[at].val, 0, sizeof(@V));",
+    kplain-"    if (@{N}__ins(v, k, &at)) memset(&v->data[at].val, 0, sizeof(@V));",
+    kown-"    @J k = *(const @J *)kp;",
+    kown-"    size_t q = @{N}__look(v, @{N}__h(k, 0), k, 0);",
+    kown-"    if (q) return &v->data[q - 1].val;",
+    kown-"    k.k = @{N}__kclone(kp);",
+    kown-"    @{N}__ins(v, k, &at);",
+    kown-"    memset(&v->data[at].val, 0, sizeof(@V));",
     "    return &v->data[at].val;",
     "}"]).
-%% -- the modifiers
+%% -- the modifiers: a key that owns moves in by the call, and one that the table holds already is dropped (1.6.144)
 ccllib_table_text(insert, table(set, _, _, _, _, _, _), [
     "int @{N}_insert(@N *v, @K k) {",
     "    size_t at;",
-    "    return @{N}__ins(v, k, &at);",
+    "    @J b;",
+    "    b@E = k;",
+    "    if (@{N}__ins(v, b, &at)) return 1;",
+    kown-"    @{N}__kdrop(&b.k);",
+    "    return 0;",
     "}"]).
 ccllib_table_text(insert, table(map, _, _, _, _, _, _), [
     "int @{N}_insert(@N *v, @K k, @V y) {",
     "    size_t at;",
-    vplain-"    if (!@{N}__ins(v, k, &at)) return 0;",
-    vown-"    if (!@{N}__ins(v, k, &at)) { @{N}__vxdrop(&y); return 0; }",
+    "    @J b;",
+    "    b@E = k;",
+    "    if (!@{N}__ins(v, b, &at)) {",
+    kown-"        @{N}__kdrop(&b.k);",
+    vown-"        @{N}__vxdrop(&y);",
+    "        return 0;",
+    "    }",
     "    v->data[at].val = y;",
     "    return 1;",
     "}"]).
@@ -327,7 +381,10 @@ ccllib_table_text(try_emplace, table(map, unique, _, _, _, _, _), [
 ccllib_table_text(insert_or_assign, table(map, unique, _, _, _, _, _), [
     "int @{N}_insert_or_assign(@N *v, @K k, @V y) {",
     "    size_t at;",
-    "    int r = @{N}__ins(v, k, &at);",
+    "    @J b;",
+    "    b@E = k;",
+    "    int r = @{N}__ins(v, b, &at);",
+    kown-"    if (!r) @{N}__kdrop(&b.k);",
     vown-"    if (!r) @{N}__vdrop(&v->data[at].val);",
     "    v->data[at].val = y;",
     "    return r;",
@@ -336,21 +393,28 @@ ccllib_table_text(put, table(map, unique, _, _, _, _, _), [
     "void @{N}_put(@N *v, @K k, @V y) { @{N}_insert_or_assign(v, k, y); }"]).
 ccllib_table_text(insert_range, table(set, _, _, _, _, _, _), [
     "void @{N}_insert_range(@N *v, const @K *a, size_t n) {",
-    "    for (size_t j = 0; j < n; j++) @{N}_insert(v, a[j]);",
+    kplain-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, a[j]);",
+    kown-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, @{N}__kclone(&a[j]));",
     "}"]).
 ccllib_table_text(erase, _, [
-    "size_t @{N}_erase(@N *v, @K k) {",
+    kplain-"size_t @{N}_erase(@N *v, @K k) {",
+    kown-"size_t @{N}_erase(@N *v, const @K *kp) {",
+    kown-"    @J k = *(const @J *)kp;",
     "    size_t q = @{N}__look(v, @{N}__h(k, 0), k, 0);",
     unique-"    if (!q) return 0;",
     unique+vown-"    @{N}__vdrop(&v->data[q - 1].val);",
+    unique+kown-"    @{N}__kdrop(&v->data[q - 1].key.k);",
     unique-"    @{N}__gone(v, q - 1);",
     unique-"    return 1;",
     multi-"    unsigned c;",
     multi-"    if (!q) return 0;",
     multi-"    c = v->data[q - 1].dup & 0x7fffffffu;",
-    multi+vplain-"    for (unsigned i = c - 1; i > 0; i--) @{N}__gone(v, @{N}__must(v, k, i));",
-    multi+vown-"    for (unsigned i = c - 1; i > 0; i--) { size_t g = @{N}__must(v, k, i); @{N}__vdrop(&v->data[g].val); @{N}__gone(v, g); }",
+    multi+vplain+kplain-"    for (unsigned i = c - 1; i > 0; i--) @{N}__gone(v, @{N}__must(v, k, i));",
+    multi+vown+kplain-"    for (unsigned i = c - 1; i > 0; i--) { size_t g = @{N}__must(v, k, i); @{N}__vdrop(&v->data[g].val); @{N}__gone(v, g); }",
+    multi+vplain+kown-"    for (unsigned i = c - 1; i > 0; i--) { size_t g = @{N}__must(v, k, i); @{N}__kdrop(&v->data[g].key.k); @{N}__gone(v, g); }",
+    multi+vown+kown-"    for (unsigned i = c - 1; i > 0; i--) { size_t g = @{N}__must(v, k, i); @{N}__vdrop(&v->data[g].val); @{N}__kdrop(&v->data[g].key.k); @{N}__gone(v, g); }",
     multi+vown-"    @{N}__vdrop(&v->data[q - 1].val);",
+    multi+kown-"    @{N}__kdrop(&v->data[q - 1].key.k);",
     multi-"    @{N}__gone(v, q - 1);",
     multi-"    return c;",
     "}"]).
@@ -361,12 +425,14 @@ ccllib_table_text(erase_at, _, [
     "size_t @{N}_erase_at(@N *v, size_t p) {",
     "    size_t j = @{N}__pos(v, p);",
     vown-"    @{N}__vdrop(&v->data[j].val);",
+    unique+kown-"    @{N}__kdrop(&v->data[j].key.k);",
     unique-"    @{N}__gone(v, j);",
-    multi-"    @K k = v->data[j].key;",
+    multi-"    @J k = v->data[j].key;",
     multi-"    unsigned i = @{N}__no(v->data[j].dup);",
     multi-"    size_t head = i ? @{N}__must(v, k, 0) : j;",
     multi-"    unsigned c = v->data[head].dup & 0x7fffffffu;",
     multi-"    size_t last = i == c - 1 ? j : @{N}__must(v, k, c - 1);",
+    multi+kown-"    @{N}__kdrop(&k.k);",
     multi-"    if (last != j) {",
     multi-"        v->data[j].key = v->data[last].key;",
     multi+map-"        v->data[j].val = v->data[last].val;",
@@ -376,14 +442,17 @@ ccllib_table_text(erase_at, _, [
     multi-"    if (last > j) return @{N}__place(v, j);",
     "    return @{N}__after(v, j);",
     "}"]).
-ccllib_table_text(clear, _, [
+ccllib_table_text(clear, table(_, _, _, _, _, K, V), [
     "void @{N}_clear(@N *v) {",
-    vown-"    for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) @{N}__vdrop(&v->data[j].val);",
+    Drops,
     "    if (v->cap) memset(v->data, 0, v->cap * sizeof(@{N}_slot));",
     "    v->len = 0;",
     "    v->used = 0;",
     "    v->mods++;",
-    "}"]).
+    "}"]) :-
+    (   ccllib_table_entry_drop(K, V, D), D \== ''
+    ->  atomic_list_concat(['    for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) { ', D, ' }'], A), atom_codes(A, Drops)
+    ;   Drops = "" ).
 ccllib_table_text(swap, _, [
     "void @{N}_swap(@N *a, @N *b) {",
     "    size_t n = a->len, u = a->used, c = a->cap, f = a->first;",
@@ -411,6 +480,8 @@ ccllib_table_text(merge, _, [
     "        }",
     "    }",
     "    @{N}_swap(w, &rest);",
+    kown-"    free(rest.data);",
+    kown-"    rest.data = 0;",
     "}"]).
 %% -- a value of arrays, which a literal calls; a copy; the comparison that `==' calls. Two tables are equal where
 %%    each key of one has as many entries in the other, and in a map equal values: the slots' order says nothing.
@@ -418,7 +489,8 @@ ccllib_table_text(merge, _, [
 ccllib_table_text(from, table(set, _, _, _, _, _, _), [
     "@N @{N}_from(const @K *a, size_t n) {",
     "    @N v = {0};",
-    "    for (size_t j = 0; j < n; j++) { size_t at; @{N}__ins(&v, a[j], &at); }",
+    kplain-"    for (size_t j = 0; j < n; j++) { size_t at; @{N}__ins(&v, a[j], &at); }",
+    kown-"    for (size_t j = 0; j < n; j++) { size_t at; if (!@{N}__ins(&v, *(const @J *)&a[j], &at)) @{N}__kdrop((@K *)&a[j]); }",
     "    return v;",
     "}"]).
 ccllib_table_text(from, table(map, _, _, _, _, _, _), [
@@ -426,9 +498,9 @@ ccllib_table_text(from, table(map, _, _, _, _, _, _), [
     "    @N v = {0};",
     "    for (size_t j = 0; j < n; j++) {",
     "        size_t at;",
-    vplain-"        if (@{N}__ins(&v, a[j], &at)) v.data[at].val = b[j];",
-    vown-"        if (@{N}__ins(&v, a[j], &at)) v.data[at].val = b[j];",
-    vown-"        else @{N}__vdrop((@V *)&b[j]);",
+    "        if (@{N}__ins(&v, *(const @J *)&a[j], &at)) { v.data[at].val = b[j]; continue; }",
+    kown-"        @{N}__kdrop((@K *)&a[j]);",
+    vown-"        @{N}__vdrop((@V *)&b[j]);",
     "    }",
     "    return v;",
     "}"]).
@@ -440,6 +512,7 @@ ccllib_table_text(clone, _, [
     "        if (!d) abort();",
     "        memcpy(d, v->data, v->cap * sizeof(@{N}_slot));",
     vown-"        for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) d[j].val = @{N}__vclone(&v->data[j].val);",
+    kown-"        for (size_t j = 0; j < v->cap; j++) if (v->data[j].h >= 2) d[j].key.k = @{N}__kclone(&v->data[j].key.k);",
     "        w.data = d;",
     "    }",
     "    w.len = v->len; w.used = v->used; w.cap = v->cap; w.first = v->first;",
@@ -449,7 +522,8 @@ ccllib_table_text(eq, table(set, unique, _, _, _, _, _), [
     "int @{N}_eq(const @N *a, const @N *b) {",
     "    if (a->len != b->len) return 0;",
     "    for (size_t j = 0; j < a->cap; j++) {",
-    "        if (a->data[j].h >= 2 && !@{N}_contains(b, a->data[j].key)) return 0;",
+    kplain-"        if (a->data[j].h >= 2 && !@{N}_contains(b, a->data[j].key)) return 0;",
+    kown-"        if (a->data[j].h >= 2 && !@{N}_contains(b, &a->data[j].key.k)) return 0;",
     "    }",
     "    return 1;",
     "}"]).
@@ -469,7 +543,8 @@ ccllib_table_text(eq, table(set, multi, _, _, _, _, _), [
     "    if (a->len != b->len) return 0;",
     "    for (size_t j = 0; j < a->cap; j++) {",
     "        if (a->data[j].h < 2 || !(a->data[j].dup & 0x80000000u)) continue;",
-    "        if (@{N}_count(b, a->data[j].key) != (a->data[j].dup & 0x7fffffffu)) return 0;",
+    kplain-"        if (@{N}_count(b, a->data[j].key) != (a->data[j].dup & 0x7fffffffu)) return 0;",
+    kown-"        if (@{N}_count(b, &a->data[j].key.k) != (a->data[j].dup & 0x7fffffffu)) return 0;",
     "    }",
     "    return 1;",
     "}"]).
@@ -479,8 +554,10 @@ ccllib_table_text(eq, table(map, multi, _, _, _, _, _), [
     "    for (size_t j = 0; j < a->cap; j++) {",
     "        size_t c, na = 0, nb = 0;",
     "        if (a->data[j].h < 2) continue;",
-    "        c = @{N}_count(a, a->data[j].key);",
-    "        if (@{N}_count(b, a->data[j].key) != c) return 0;",
+    kplain-"        c = @{N}_count(a, a->data[j].key);",
+    kplain-"        if (@{N}_count(b, a->data[j].key) != c) return 0;",
+    kown-"        c = @{N}_count(a, &a->data[j].key.k);",
+    kown-"        if (@{N}_count(b, &a->data[j].key.k) != c) return 0;",
     "        for (size_t i = 0; i < c; i++) {",
     "            na += a->data[@{N}__must(a, a->data[j].key, (unsigned)i)].val == a->data[j].val;",
     "            nb += b->data[@{N}__must(b, a->data[j].key, (unsigned)i)].val == a->data[j].val;",
@@ -500,3 +577,10 @@ ccllib_table_number(float, [
     "    memcpy(&x, &d, sizeof x);"]).
 ccllib_table_number(fn(F), [Line]) :-
     atom_codes(F, Fs), append(["    unsigned long long x = (unsigned long long)", Fs, "(k);"], Line).
+%% ... a key that owns by its type's hash (1.6.144), which the type macro must define: a vector has none
+ccllib_table_number(inst(EN), [Line]) :-
+    atom_concat(EN, '_hash', F),
+    (   catch(ccl_inst_ensure(F), _, fail), ( ccl_inst_made(F) -> true ; catch(ccl_declared(F, _), _, fail) ) -> true
+    ;   atomic_list_concat(['a key of ', EN, ' is hashed by its type''s hash, and ', EN, ' has none: its type macro defines no ', F], M),
+        ccl_macro_error(M) ),
+    atomic_list_concat(['    unsigned long long x = ', F, '(&k.k);'], A), atom_codes(A, Line).

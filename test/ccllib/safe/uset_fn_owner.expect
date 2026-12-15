@@ -1,0 +1,1 @@
+an unordered_set of elements that own hashes them by their type's hash and compares them by its `==': a function's name takes them by value

@@ -1,0 +1,1 @@
+a key of vector_int is hashed by its type's hash, and vector_int has none: its type macro defines no vector_int_hash

@@ -54,14 +54,23 @@ ccllib_slot_type(T, T).
 ccllib_own_word(own).
 ccllib_own_word(release(_)).
 %% A MAP'S OWNING VALUE (1.6.141): the helpers above over the value's type, each by the value's name -- __vdrop,
-%% __vxdrop, __vtake, __vclone -- and @V for its type, for library(ccllib/tree) and library(ccllib/table)
+%% __vxdrop, __vtake, __vclone -- and @V for its type, for library(ccllib/tree) and library(ccllib/table); A SET'S AND A
+%% MAP'S OWNING KEY (1.6.144): __kdrop and __kclone, and @K for its type
 ccllib_value_fn(Name, V, Line) :-
-    memberchk(Name-From, ['_vdrop'-'_edrop', '_vxdrop'-'_xdrop', '_vtake'-'_take', '_vclone'-'_eclone']),
-    V \== none, ccllib_owning(V, _), ccllib_owning_fn(From, V, T0),
+    V \== none, ccllib_part_fn(['_vdrop'-'_edrop', '_vxdrop'-'_xdrop', '_vtake'-'_take', '_vclone'-'_eclone'], '@V', Name, V, Line).
+ccllib_key_fn(Name, K, Line) :- ccllib_part_fn(['_kdrop'-'_edrop', '_kclone'-'_eclone'], '@K', Name, K, Line).
+ccllib_part_fn(Table, Hole, Name, T, Line) :-
+    memberchk(Name-From, Table), ccllib_owning(T, _), ccllib_owning_fn(From, T, T0),
     ( is_list(T0) -> atom_codes(A0, T0) ; A0 = T0 ),
     atom_concat('_', From, F2), atom_concat('_', Name, N2),
     atomic_list_concat(Ps, F2, A0), atomic_list_concat(Ps, N2, A1),
-    atomic_list_concat(Qs, '@T', A1), atomic_list_concat(Qs, '@V', A2), atom_codes(A2, Line).
+    atomic_list_concat(Qs, '@T', A1), atomic_list_concat(Qs, Hole, A2), atom_codes(A2, Line).
+%% A KEY THAT OWNS (1.6.144; CCLLIB.md's decision 2): an instance's object, a string, a vector. A tree's node and a hash
+%% table's slot hold it in a union of one member, `@{N}_kb', which has no drop: the inner helpers take and give keys by
+%% value, as bits that no autodrop of a parameter or a local drops, and compare them by their member `@E' (`.k'); a
+%% plain key is @K itself and @E nothing. ccllib_key_holes(+N, +K, -Holes) gives the holes @J and @E
+ccllib_key_holes(N, K, ['J' = name(B), 'E' = name('.k')]) :- ccllib_owning(K, _), !, atom_concat(N, '_kb', B).
+ccllib_key_holes(_, K, ['J' = type(K), 'E' = name('')]).
 %% the statement that drops the element at the place X, a C expression: its type's drop over its address, or the
 %% release over the pointer; none for a plain element
 ccllib_edrop_stmt(T, X, S) :- ( ccllib_owning(T, drop(D)) -> atomic_list_concat([D, '(&(', X, '));'], S)

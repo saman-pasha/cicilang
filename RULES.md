@@ -13568,10 +13568,10 @@ in the first topic (The ccllib gate).
   lowering drains. A priority_queue of such elements orders them by `<` alone: a comparison's name would take them by
   value (`pq_owner_cmp.c`). An element that holds a pointer it does not own is refused as before, in new words, `a
   vector's element holds no pointer or owns what it points to, and ptr_const_char holds a pointer that it does not own`;
-  a key keeps the old words, `a set's element is a value with no pointer in it, and string holds one`
-  (`set_of_strings.c`). The program's own code is checked as before, and copying such an element by value out of its
-  place is refused (the safe part's rule of an owner copied out of a borrow). `test/ccllib/owners.c` and its twin over
-  `std::`, the three runs the same and clean under valgrind; `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
+  a key that owns is taken since 1.6.144 (the keys of owners, below). The program's own code is checked as before, and
+  copying such an element by value out of its place is refused (the safe part's rule of an owner copied out of a
+  borrow). `test/ccllib/owners.c` and its twin over `std::`, the three runs the same and clean under valgrind;
+  `test/c/run/ownerkept.c`, as C and as C++. (1.6.141)
 - **THE REST OF THE CONTAINERS OF OWNERS** (1.6.142; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 2; the
   rule above, over seven modules more): `list`, `forward_list`, `array`, `optional`, `pair`, `tuple` and `variant` take
   an element, a value, a member or an alternative that owns, and mark the instance trusted. A LIST'S AND A FORWARD
@@ -13631,6 +13631,35 @@ in the first topic (The ccllib gate).
   own pointer, and bag is a struct of the program that holds instances` (`element_struct_holder.c`).
   `test/ccllib/owners3.c` and its twin over `std::`, the three runs the same and clean under valgrind as C and as C++.
   (1.6.143)
+- **THE KEYS OF OWNERS** (1.6.144; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 2; the rules above, over
+  the keys): a `set`'s, a `multiset`'s, a `map`'s and a `multimap`'s key, and the keys of their four unordered kin, may
+  be an instance's object that owns -- `set<string>`, `map<string, int>`, `unordered_multimap<string, vector<int>>` --
+  and the instance is trusted (`ccllib_object_element/3`); an own pointer and a struct of the program that holds
+  instances are refused as a smart pointer's object is. A TREE'S NODE AND A TABLE'S SLOT HOLD THE KEY IN A UNION OF ONE
+  MEMBER, `@{N}_kb` (`ccllib_key_holes/3`, the holes `@J` and `@E`): a union has no drop, so the inner helpers take and
+  give keys by value as bits, which no autodrop of a parameter or a local drops, and compare them by the member, `a.k <
+  b.k`, the instance's own `<`; a plain key is `@K` itself and nothing changes for it. `insert`, `emplace`,
+  `try_emplace`, `insert_or_assign` and `put` take the key by value, a move, into the union that a new entry keeps, and
+  drop it where the container holds the key already (`__kdrop`); `find`, `contains`, `count`, `erase`, `at`, `get`, the
+  bounds, `equal_range`, `find3` and `m[k]` take its ADDRESS, `const K *`, which a call by name and the operator `[]`
+  give of an lvalue, as C++ takes a const reference -- a key that is no lvalue is `contains of set_string takes the
+  address of its argument, which is no lvalue: name it first` (`find_rvalue_key.c`) -- and `m[k]` of a new key copies it
+  (`__kclone`); `key(s, p)` gives a pointer to the key, tied to the container, which a call that may replace the entries
+  ends (`key_after_insert.c`); an insert's key read after the call is a use after its move (`key_used_after_insert.c`).
+  A KEY'S OWNER IS ITS ENTRY: `__del` gives the key of the entry that it takes away, and `erase` and `erase_at` drop it
+  after the last comparison with it -- `erase_at` after the walk to the next place, which compares by it; a table's
+  `erase` drops each entry's key before `__gone`, which compares nothing; `clear` and the drop drop each key and value
+  (`ccllib_tree_entry_drop/3`, `ccllib_table_entry_drop/3`); `merge` frees the other's old arena or buffer without a
+  drop, as each of its keys moved into this container or into the other's new one; `clone` copies each key by its clone;
+  a literal's `from` moves the keys in and drops a key given twice. THE ORDER AND THE HASH ARE THE TYPE'S: a tree orders
+  such keys by their `<`, and a comparison's name is refused, `a set of elements that own orders them by their `<': a
+  comparison's name takes them by value` (`set_cmp_owner.c`); a table hashes them by the type's `_hash` and compares
+  them by its `==` (`ccllib_table_number/2`'s `inst(EN)`), the names of two functions are refused, `an unordered_set of
+  elements that own hashes them by their type's hash and compares them by its `==': a function's name takes them by
+  value` (`uset_fn_owner.c`), and a type that has no hash, `a key of vector_int is hashed by its type's hash, and
+  vector_int has none: its type macro defines no vector_int_hash` (`uset_no_hash.c`). `test/ccllib/owners4.c` and its
+  twin over `std::`, the three runs the same and clean under valgrind as C and as C++; `set_of_strings.c`, now taken, is
+  gone. (1.6.144)
 - - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
   and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
   1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
@@ -13888,20 +13917,21 @@ in the first topic (The ccllib gate).
   gives that map. (0.281, 0.304)
 - WHAT DIFFERS FROM C++, beside the places and what differs for the vector: `insert` and `emplace` give 1 for a new
   entry and 0 for a key that was there, whose value stays, where C++ gives a pair; `find` gives a place, `end(m)` for
-  none; `key(m, p)` and `value(m, p)` give what stands at a place. `erase(m, k)` takes a KEY and gives the count that it
-  took away, and `erase_at(m, p)` takes a place: C++ calls both `erase` and tells them by their types, and a place is a
-  number as a key may be. `at(m, k)` and `get(m, k)` stop the program at a key that the map has not, where C++'s `at`
-  throws; `m[k]` makes the entry with a value of zero. `&m[k]` is a borrow of the arena, tied to the map: a call that
-  may replace the arena ends it at compile time (`test/ccllib/safe/map_after_insert.c`). A multimap has no `at` and no
-  index (`multimap_no_at.c`), and a set no index (`set_no_index.c`). `find` of a multi container gives the FIRST of the
-  equal entries, where C++ says any of them (the Findings). `merge` takes the other's entries one by one, and an entry
-  whose key this one holds stays in the other. `==` compares by the elements' `==` and `<` by their `<`, as C++'s do,
-  and not by the order's function. A key is a value with no pointer in it (`set_of_pointers.c`, `set_of_strings.c`); a map's
-  value holds no pointer or owns what it points to (1.6.141, the container of owners: `value`, `at` and `get` move it
-  out, an insert of a key that is there drops the value that it keeps nowhere, `insert_or_assign` and `set_value` drop
-  the old one, an erase and `clear` drop what leaves, `clone` and a literal copy by the value's clone, `merge` moves;
-  the tree's lines over such a value hold the word `vown`, `ccllib_tree_lines/3`), and a borrowed pointer is refused
-  (`map_value_pointer.c`; the owner's decision 2). (0.281, 1.6.141)
+  none; `key(m, p)` and `value(m, p)` give what stands at a place, `key` a pointer to a key that owns, tied to the
+  container (1.6.144). `erase(m, k)` takes a KEY and gives the count that it took away, and `erase_at(m, p)` takes a
+  place: C++ calls both `erase` and tells them by their types, and a place is a number as a key may be. `at(m, k)` and
+  `get(m, k)` stop the program at a key that the map has not, where C++'s `at` throws; `m[k]` makes the entry with a
+  value of zero. `&m[k]` is a borrow of the arena, tied to the map: a call that may replace the arena ends it at compile
+  time (`test/ccllib/safe/map_after_insert.c`). A multimap has no `at` and no index (`multimap_no_at.c`), and a set no
+  index (`set_no_index.c`). `find` of a multi container gives the FIRST of the equal entries, where C++ says any of them
+  (the Findings). `merge` takes the other's entries one by one, and an entry whose key this one holds stays in the
+  other. `==` compares by the elements' `==` and `<` by their `<`, as C++'s do, and not by the order's function. A key
+  holds no pointer or owns what it points to (`set_of_pointers.c`; a key that owns since 1.6.144, the keys of owners); a
+  map's value holds no pointer or owns what it points to (1.6.141, the container of owners: `value`, `at` and `get` move
+  it out, an insert of a key that is there drops the value that it keeps nowhere, `insert_or_assign` and `set_value`
+  drop the old one, an erase and `clear` drop what leaves, `clone` and a literal copy by the value's clone, `merge`
+  moves; the tree's lines over such a value hold the word `vown`, `ccllib_tree_lines/3`), and a borrowed pointer is
+  refused (`map_value_pointer.c`; the owner's decision 2). (0.281, 1.6.141)
 - THE ORDER IS A FUNCTION'S NAME, THE LAST ARGUMENT OF THE TYPE (the form of 0.280): `set<int, later>` names `int
   later(int a, int b)`, which answers whether a comes before b, as C++'s comparison type does, and `map<int, double,
   later>` names it after the value's type. The instance is `set_int_later`, and its `__lt` calls `later` where the plain
@@ -13993,10 +14023,10 @@ in the first topic (The ccllib gate).
   and no walk of one bucket, since a slot holds one entry; no `equal_range`, no `extract`, no insert with a hint, and no
   object of the hash or of the equality. `merge` takes the other's entries one by one, and an entry whose key this one
   holds stays in the other. Two tables are equal where each key of one has as many entries in the other, and in a map
-  equal values, a multimap's values of one key in any order. A key is a value with no pointer in it
-  (`unordered_set_of_pointers.c`); a map's value holds no pointer or owns what it points to, as a map's does (1.6.141,
-  `ccllib_table_lines/3`), and a borrowed pointer is refused (`unordered_map_value_pointer.c`; the owner's decision 2).
-  (0.283, 1.6.141)
+  equal values, a multimap's values of one key in any order. A key holds no pointer or owns what it points to
+  (`unordered_set_of_pointers.c`; a key that owns since 1.6.144, hashed by its type's hash and compared by its `==`); a
+  map's value holds no pointer or owns what it points to, as a map's does (1.6.141, `ccllib_table_lines/3`), and a
+  borrowed pointer is refused (`unordered_map_value_pointer.c`; the owner's decision 2). (0.283, 1.6.141)
 - `test/ccllib/unordered_set.c` and `unordered_map.c`, and their twins over `std::unordered_set`,
   `std::unordered_multiset`, `std::unordered_map` and `std::unordered_multimap` (two types where the program names two
   functions); no line depends on the order of a walk, and the count runs end in walks of chance over the four, in which
@@ -16115,6 +16145,12 @@ in the first topic (The ccllib gate).
   would run. The C++ gate builds `test/c/run/autodrop.c` with cicilang++ and compares it with `autodrop.expect`; probes
   over a vector declared empty, one returned and copied, one handed by value, and one that an exception unwinds past,
   each free all that they allocate under valgrind. (0.267)
+- A DECLARATION OF SEVERAL SUCH OBJECTS IS ONE A DECLARATOR (1.6.144; `ccl_autodrop_split/6`): each declarator stands in
+  a declaration of its own, followed by its object's drop, so that the next declarator's initializer runs where the
+  object before it is dropped on every way out -- in C++ `string a = word("b"), b = word("a");` was `owner live where a
+  call may throw, and no defer frees it: 'a.data'`, as a's drop stood after b's initializer, a call that may throw, and
+  two declarations were taken. A declaration of one declarator stays as it was. C runs the same order.
+  `test/c/run/declarators.c`, as C and as C++, and under valgrind. (1.6.144)
 
 ### What the C++ forms mean to the check
 
@@ -21840,8 +21876,8 @@ C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule 
 declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own forms);
 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe part's topic
 of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and methods (the topic
-of free functions as overload sets), and 1.6.141, 1.6.142 and 1.6.143 parts of another, the containers of owners (the
-ccllib topic), and the two items below keep what they left.
+of free functions as overload sets), and 1.6.141 to 1.6.144 parts of another, the containers of owners (the ccllib
+topic), and the two items below keep what they left.
 
 - THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 LEFT (the topic of free functions as
   overload sets): a constructor (`C1`, and `C2` for a base's subobject), a destructor (`D1`, `D2`, and `D0` in a table),
@@ -21849,13 +21885,12 @@ ccllib topic), and the two items below keep what they left.
   call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
   constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
   namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140.
-- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.143 LEFT (`CCLLIB.md`'s decision 2): the keys of the
-  ordered and unordered containers refuse a key that owns, as before, `set<string>` and `map<string, int>`: a key is
-  taken by value by `find`, `count` and the rest, each call a move; and a struct of the program that holds instances is
-  no element of any container, `vector<bag>`, as its drop has a name that no C text writes and it has no clone. 1.6.141
-  took the vector, the deque, the three adaptors and the values of the four maps, 1.6.142 the list, the forward list,
-  the array, the optional, the pair, the tuple, the variant and the literals, and 1.6.143 the unique_ptr, the
-  shared_ptr, the weak_ptr, the any and the span.
+- A TYPE MACRO'S C TEXT IS TRUSTED FOR ITS ELEMENTS, WHAT 1.6.144 LEFT (`CCLLIB.md`'s decision 2): a struct of the
+  program that holds instances is no element, value, object or key of any container, `vector<bag>`, `set<bag>`: its drop
+  has a name that no C text writes, `typedef.bag.drop`, and it has no clone. 1.6.141 took the vector, the deque, the
+  three adaptors and the values of the four maps, 1.6.142 the list, the forward list, the array, the optional, the pair,
+  the tuple, the variant and the literals, 1.6.143 the unique_ptr, the shared_ptr, the weak_ptr, the any and the span,
+  and 1.6.144 the keys of the ordered and unordered containers.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an

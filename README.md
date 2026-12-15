@@ -661,8 +661,11 @@ What every module does:
   a shared_ptr's and a weak_ptr's object, an any's value and a span's
   element since 1.6.143. The container's C text moves an element in and out,
   drops it where it leaves, and copies it by its clone; `at`, `front` and
-  `value` move it out, and a literal's elements move in. A key holds no
-  pointer, and a struct of the program that holds a vector is no element.
+  `value` move it out, and a literal's elements move in. A set's and a map's
+  key may own too since 1.6.144: a set of strings moves its keys in, finds
+  one by its address, gives a pointer to one at a place, and orders them by
+  their own `<`, or hashes them by their own hash. A struct of the program
+  that holds a vector is no element.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator

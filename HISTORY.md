@@ -460,6 +460,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.141 | the decided steps: containers of owners -- vector, deque, stack, queue, priority_queue and the four maps' values trusted for elements that own; an owner copied out of a borrow refused | flow GREEN 0 findings, compile GREEN 723, ccllib GREEN 40/200/21 over the step's copy; 50 broken copies caught; the chain over 1.6.139: driver RED 1 (mended), objects, proof, cross 369, libcxx 24 GREEN |
 | 1.6.142 | the rest of the containers of owners -- list, forward_list, array, optional, pair, tuple and variant trusted for parts that own; a literal's elements moved into their container | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 41/206/21 over the step's copy; 55 broken copies caught; the chain over 1.6.139: cpp GREEN 2314, ccllib GREEN 39/196/21 |
 | 1.6.143 | the smart pointers, any and span of owners -- unique_ptr, shared_ptr, weak_ptr, any and span trusted for an object that owns; a struct that holds instances refused | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 42/211/21 over the step's copy; 20 broken copies caught |
+| 1.6.144 | the keys of owners -- set, multiset, map, multimap and the four unordered kin trusted for keys that own; a declaration of several objects with a drop split by declarator | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 43/218/21 over the step's copy; 39 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35460,3 +35461,58 @@ THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the
 gate GREEN, 0 findings (571 s); the compile gate GREEN, 724 ok and 0 failed (56 s); the ccllib gate GREEN, 42 programs
 in three runs, 211 refused, 21 alone (1630 s). The first ccllib run was RED, three failures, which item 4 tells of with
 their mend. The C++ gate did not run over 1.6.140 to 1.6.143, and nothing else is claimed GREEN.
+
+## 1.6.144 — the keys of owners
+
+**1.6.144: the last container of the owner's decision 2 of 2026-12-14 is done -- the keys of a set, a multiset, a map
+and a multimap, and of their four unordered kin, may be an instance's object that owns, a string or a vector, and the
+modules' C text is trusted for them. What is left of the decision is a struct of the program that holds instances,
+which no container takes.**
+
+1. A KEY IN A UNION (`ccllib_key_holes/3`): a tree's node and a table's slot hold a key that owns in a union of one
+   member, `@{N}_kb`, which has no drop. The inner helpers of both modules -- the order, the walks, the inserts, the
+   searches, the hash -- take and give keys by value, and a key that owns passed so would be dropped at the end of
+   each helper by its parameter's autodrop; as bits in a union it is dropped by nobody. The helpers compare by the
+   member, `a.k < b.k` and `a.k == b.k`, the instance's own operators. A plain key is `@K` itself, and its text reads
+   as it read.
+2. THE PUBLIC FUNCTIONS: an insert takes the key by value, a move, into the union that a new entry keeps, and drops it
+   where the container holds the key already (`__kdrop`); the lookups and `m[k]` take its address, as C++ takes a
+   const reference, and a call by name and the operator `[]` give the address of an lvalue; `m[k]` of a new key copies
+   it (`__kclone`); `key(s, p)` gives a pointer to it, tied to the container.
+3. A KEY'S OWNER IS ITS ENTRY: the tree's `__del` gives the key of the entry that it takes away, and `erase` and
+   `erase_at` drop it after the last comparison with it -- `erase_at`'s walk to the next place compares by it; the
+   table drops a key before `__gone`, which compares nothing, and a multi table's `erase_at` after the searches of the
+   key's other entries. `clear` and the drop drop each key and value, `merge` frees the other's old arena or buffer
+   without a drop, `clone` copies each key, and a literal's `from` moves the keys in and drops a key given twice.
+4. THE ORDER AND THE HASH ARE THE TYPE'S: a comparison's name, and a hash's and an equality's, would take two keys by
+   value, and are refused; a table hashes a key that owns by its type's `_hash` (`ccllib_table_number/2`), and a type
+   that has none, a vector, is refused where the hash is made. The refusal of a pointer key comes before the refusal
+   of a hash, as before.
+5. A DECLARATION OF SEVERAL SUCH OBJECTS IS ONE A DECLARATOR (`ccl_autodrop_split/6`, the reader 277): the probes
+   met, in C++, `string a = word("b"), b = word("a");` refused, `owner live where a call may throw, and no defer frees
+   it: 'a.data'`, where two declarations were taken -- on the committed tree of 1.6.141 too. The reader put the drops
+   of one declaration after the whole declaration, so a's drop was no exit of its scope while b's initializer, a call
+   that may throw, ran. Each declarator stands in a declaration of its own now, followed by its object's drop; a
+   declaration of one declarator stays as it was.
+
+THE FIXTURES. `test/ccllib/owners4.c` and its twin `owners4.cpp` over `std::`: the three runs print the same lines, and
+the C and C++ builds are clean under valgrind. Refused, as C and as C++: `test/ccllib/safe/set_cmp_owner.c`,
+`uset_fn_owner.c`, `uset_no_hash.c`, `set_of_own_ptr.c`, `set_of_holder.c`, `find_rvalue_key.c`, `key_after_insert.c`,
+`key_used_after_insert.c`. `test/c/run/declarators.c`, declarations of several strings and vectors, built as C and as
+C++ and clean under valgrind. Two refusals of a pointer key take the containers' words: `set_of_pointers.c` and
+`unordered_set_of_pointers.c`. `set_of_strings.c`, now taken, is gone.
+
+THE BROKEN COPIES: 39 texts, each breaking one rule of the step -- the key's union and its holes, the element's
+kinds of a key, the tree's drops, moves and clones of keys in insert, erase, clear, merge, clone and from, the lookups
+by address, the comparison's refusal, the table's same rules and its hash by the key's type, and the reader's split of
+a declaration by declarator. The first run left one uncaught: `m[k]` over an unordered map, with no early return for a
+key that it holds already, zeroes that key's value and leaks the clone of the key, and no fixture wrote `m[k]` twice
+over one key. `owners4.c` and its twin write `um[k] += 1` after `um[k] = 4` now, after the ccllib gate below, and
+their three runs print the same lines, clean under valgrind as C, as C++ and as C++ at c++23. 39, all caught.
+
+THE VERSIONS. The module 1.6.144. The reader 277. The lowering 305. cocolog 3.82.1 (b323c42).
+
+THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the same library as the commit: the flow
+gate GREEN, 0 findings (530 s); the compile gate GREEN, 725 ok and 0 failed (51 s); the ccllib gate GREEN, 43 programs
+in three runs, 218 refused, 21 alone (1771 s). The C++ gate did not run over 1.6.140 to 1.6.144, and nothing else is claimed
+GREEN.

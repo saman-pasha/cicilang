@@ -15,7 +15,11 @@
 %% give `unordered_set_int' and `unordered_multiset_int', and with the functions' names
 %% `unordered_set_point_point_hash_point_eq'; fn_unordered_set/3 and fn_unordered_multiset/3 give ONE function of the
 %% instance at its first call. The names are std::unordered_set's. What differs from C++:
-%%   an element is a value with no pointer in it, as a vector's is (CCLLIB.md's open decision 2);
+%%   an element holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.144): a set of
+%%     strings is taken. Such an element moves in by insert, which drops it where the set holds it already; find,
+%%     contains, count and erase take its address, which a call by name gives of an lvalue, as C++ takes a const
+%%     reference; key(s, p) gives a pointer to it, tied to the set; it is hashed by its type's hash and compared by its
+%%     `==', and the names of two functions are refused, as each would take the element by value;
 %%   `w = s' and `f(s)' move, as every object of an instance's type does; clone(s) copies;
 %%   an integer and a floating number have a hash and an `==' of their own; another element's type names the function
 %%     that hashes an element and the one that tells whether two are equal, the type's last arguments, where C++
@@ -27,7 +31,8 @@
 %%   insert and emplace give 1 for a new element and 0 for one that was there, where C++ gives a pair; find gives a
 %%     place, which is end(s) for none; erase takes a KEY and gives the count that it took away, and erase_at takes a
 %%     place -- C++ calls both erase, and tells them by their types;
-%%   key(s, p) gives the element at a place; a walk gives the elements in the slots' order, which is not C++'s;
+%%   key(s, p) gives the element at a place, a pointer to one that owns; a walk gives the elements in the slots'
+%%     order, which is not C++'s;
 %%   a multiset's equal elements do NOT stand side by side in a walk: count(s, k) says how many they are, and
 %%     find(s, k, i) gives the place of each, i from 0; there is no equal_range;
 %%   the slots are C++'s buckets: bucket_count, load_factor and max_load_factor (three of four, and not to be set),
