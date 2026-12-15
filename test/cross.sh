@@ -121,6 +121,9 @@ if [ -f "$XS/include/c++/v1/vector" ] && [ -f "$XS/lib/libc++.so.1" ] && [ -n "$
 ~VB 4
 ~VB 5
 -52 live 0"
+  check "C++ templates' explicit instances, friends, a class's allocation functions, static data members and a namespace's objects cross a link with clang++'s code on aarch64 both ways by their Itanium names (1.6.148)" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/insts_helper.cpp" -o xinsts_helper.o && ccl_xcapped "$CXX" $T -O2 "$ROOT/test/cpp/link/insts_main.cpp" xinsts_helper.o -o xinsts > xinsts.log 2>&1 && $QE ./xinsts)" "21 21 42 1
+40 1 1 0 0 11 7 7
+51226"
 else
   echo "SKIP the C++ part: no libc++ of aarch64 at $XS (Debian and Ubuntu: dpkg-deb -x the arm64 libc++-NN-dev, libc++1-NN, libc++abi-NN-dev, libc++abi1-NN, libunwind-NN and libunwind-NN-dev into $SYS), no clang++ or no aarch64-linux-gnu-g++"
 fi

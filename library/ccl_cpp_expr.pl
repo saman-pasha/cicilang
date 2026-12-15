@@ -2069,6 +2069,9 @@ cpp_fntype_detail(RP, PsP, VP, RS, PsS, VS, D) :- length(PsP, NP), length(PsS, N
     ;   cpp_fn_var_of(VP, XP), cpp_fn_var_of(VS, XS), XP \== XS -> D = none
     ;   \+ cpp_fn_type_same(RP, RS) -> D = ret(RP, RS) ), !.
 cpp_fn_type_same(T1, T2) :- catch(ccl_type_canon(T1, K1), _, fail), catch(ccl_type_canon(T2, K2), _, fail), ( K1 == K2 -> true ; cpp_top_unqual(T1, U1), cpp_top_unqual(T2, U2), catch(ccl_type_canon(U1, L1), _, fail), catch(ccl_type_canon(U2, L2), _, fail), L1 == L2 ), !.
+cpp_fn_type_same(T1, T2) :- cpp_own_pointee_strip(T1, U1), cpp_own_pointee_strip(T2, U2), U1-U2 \== T1-T2, cpp_fn_type_same(U1, U2), !.   % A DEALLOCATION FUNCTION'S OWN BLOCK IS C++'S `void *' (1.6.148): `void (*dl)(void *) = &A::operator delete;' was `type mismatch at 1st parameter ('void *' vs 'void *')', its parameter the safe part's owner (cpp_alloc_own_params/4)
+cpp_own_pointee_strip(ptr(Q, base(Q2, S)), ptr(Q, base(Q3, S))) :- is_list(Q2), memberchk(own, Q2), !, subtract(Q2, [own], Q3).
+cpp_own_pointee_strip(T, T).
 cpp_top_unqual(base(Q, S), base(Q1, S)) :- !, exclude(compound, Q, Q0), subtract(Q0, [const, volatile], Q1).   % a declaration's attribute, `unavailable(L, M, N)', rides in its result's qualifiers
 cpp_top_unqual(ptr(Q, T), ptr(Q1, T)) :- !, exclude(compound, Q, Q0), subtract(Q0, [const, volatile], Q1).
 cpp_top_unqual(T, T).

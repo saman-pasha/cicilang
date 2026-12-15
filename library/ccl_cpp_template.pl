@@ -1259,7 +1259,7 @@ cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), (
 cpp_target_deduces(F, FnT) :- \+ \+ cpp_target_bindings(F, FnT, _, _, _, _).
 cpp_deduce_target(F, FnT, Name) :- cpp_where(fn(F), cpp_deduce_target_(F, FnT, Name)).
 cpp_deduce_target_(F, FnT, Name) :-
-    cpp_target_bindings(F, FnT, NC, K, TPs, h(function(L, Sto, Ret, _, Ps0, V0, Body), B)),
+    cpp_target_bindings(F, FnT, NC, K0, TPs0, H0), cpp_defined_twin(F, K0, TPs0, H0, K, TPs, h(function(L, Sto, Ret, _, Ps0, V0, Body), B)),
     ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
     (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps0, V0, Name0) -> Name = Name0   % the shipped library's symbol, as at the call road: an instance with no body ANYWHERE defines nothing under a name of ours
     ;   cpp_instance_name(FN, TPs, B, Name) ),
@@ -1272,12 +1272,21 @@ cpp_fn_template_id(scoped(Path, tmpl(F0, TArgs)), F, TArgs) :- atom(F0), \+ cpp_
 cpp_explicit_instance(F, Explicit, Name) :- cpp_where(fn(F), cpp_explicit_instance_(F, Explicit, Name)).
 cpp_explicit_instance_(F, Explicit, Name) :-
     cpp_fn_candidates(F, Cands), length(Cands, NC),
-    (   cpp_explicit_candidate(Cands, 1, F, Explicit, K, TPs, h(function(L, Sto, Ret, _, Ps, V, Body), B)) -> true
+    (   cpp_explicit_candidate(Cands, 1, F, Explicit, K0, TPs0, H0) -> cpp_defined_twin(F, K0, TPs0, H0, K, TPs, h(function(L, Sto, Ret, _, Ps, V, Body), B))
     ;   cpp_refuse(0, no_matching_template(F)) ),
     ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
     (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0
     ;   cpp_instance_name(FN, TPs, B, Name) ),
     cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name).
+%% A DECLARATION'S CANDIDATE IS ITS DEFINITION'S (1.6.148; [temp.over.link]/6): `template <class T> T twice(T);' in a header and its
+%% definition below it are one template, and an explicit template-id or a pointer's target took the declaration first, whose
+%% instance is the shipped library's -- `&twice<int>' and `template int twice<int>(int);' made nothing; the definition of the
+%% same head and signature stands in its place, by its own place among the candidates, as a call's does (cpp_defined_first/2)
+cpp_defined_twin(F, K0, TPs0, H0, K, TPs, H) :- H0 = h(function(_, _, R0, _, Ps0, V0, none), B), cpp_fn_candidates(F, Cands),
+    findall(Ts0, ( member(P, Ps0), cpp_param_type_of(P, Ts0) ), PTs0),
+    nth1(K1, Cands, TPs1-Fn1), Fn1 = function(_, _, R1, _, Ps1, V1, Body1), Body1 \== none, V1 == V0, TPs1 =@= TPs0, R1 =@= R0,
+    findall(Ts1, ( member(P1, Ps1), cpp_param_type_of(P1, Ts1) ), PTs1), PTs1 =@= PTs0, !, K = K1, TPs = TPs1, H = h(Fn1, B).
+cpp_defined_twin(_, K, TPs, H, K, TPs, H).
 cpp_explicit_candidate([TPs-Fn|Cs], K, F, Explicit, K1, TPs1, H) :-
     (   catch(( cpp_bind_explicit(TPs, Explicit, B0), cpp_bind_defaults(TPs, B0, B),
                 \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), cpp_constraints_hold(F, TPs, B) ),

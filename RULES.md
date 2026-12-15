@@ -643,12 +643,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   out of its class and called from the other unit; and (1.6.147) a class's constructors, destructor, operators and
   conversion function, a part defined in each unit, a derived class of clang++'s over the program's base, and a table of
   clang++'s that names the program's deleting destructor (`specials_helper.cpp` by clang++, `specials_main.cpp` by
-  cicilang++, over `specials.h`); the cross gate links the names and the specials on aarch64 too. On a Mac the reference
+  cicilang++, over `specials.h`); and (1.6.148) templates' explicit instances, friends declared only in their class, a
+  class's allocation functions, static data members and a namespace's objects, a part defined in each unit
+  (`insts_helper.cpp` by clang++, `insts_main.cpp` by cicilang++ at -O2, over `insts.h`), the local names' symbols of
+  `locals.cpp` in the two compilers' objects, and two units of cicilang++'s whose local classes share a symbol
+  (`localsame_a.cpp`, `localsame_b.cpp`); the cross gate links the names, the specials and the instances on aarch64 too.
+  On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
   `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
-  1.6.146, 1.6.147)
+  1.6.146, 1.6.147, 1.6.148)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -7743,6 +7748,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A HIDDEN FRIEND'S BODY names its class's types bare (0.132; [class.friend]/7; `cpp_call(none, id(N), ...)` over the
   class context): iota_view's iterator writes `return difference_type(difference_type(__x.__value_) -
   difference_type(__y.__value_));` in its friend `operator-`, and the calls reached the lowering raw. `iotadiff.cpp`.
+- A FRIEND DECLARED ONLY IN ITS CLASS IS A FUNCTION OF THE CLASS'S NAMESPACE (1.6.148; [class.friend]/7,
+  [namespace.memdef]/3, [basic.lookup.argdep]/4; `cpp_friend_decls/2`, `ccl_friend_named/1`): `struct H { friend int
+  peek(const H &); };` declares `peek`, which a call finds by its argument; the friend was split out of its class and
+  nothing declared it, so a unit that only declares it called nothing (clang++'s `_Z4peekRK1H` of another unit), and a
+  call before its definition was `use of undeclared identifier 'peek'`. The desugaring declares it after its class, at
+  the class's namespace, as the program would write it there; one whose types name the class's own
+  member types, one with a requires-clause, a friend template and a class template's friend stay as they were. The read
+  takes a call of it before any declaration of its name (`ccl_uses_first_later/2`, its names from the read's own classes,
+  `ccl_friend_fns/2`); a value's use stays refused in clang++'s words. It is visible to ordinary lookup too (Not done).
+  `itadecls.cpp`, `test/cpp/link/insts_main.cpp`, `friend_value.cpp`. (1.6.148)
 
 ### Access control
 
@@ -7842,6 +7857,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   placement allocation's the placement deallocation function whose parameters after the first are the allocation
   function's after the first (`operator delete(void *, Arena &)` for `operator new(std::size_t, Arena &)`), none where none
   matches; an array's built elements are destroyed first, the last first. `placealloc.cpp`, `newarray.cpp`. (0.201, 0.202)
+- A DEALLOCATION FUNCTION'S OWN BLOCK IS C++'S `void *` FOR A POINTER TO A FUNCTION (1.6.148; `cpp_own_pointee_strip/2` in
+  `cpp_fn_type_same/2`): `void (*dl)(void *) = &A::operator delete;` was `type mismatch at 1st parameter ('void *' vs
+  'void *')`, its parameter the safe part's owner (`cpp_alloc_own_params/4`). `itadecls.cpp`. (1.6.148)
 - A DELETE-EXPRESSION (`cpp_delete/3`, `cpp_usual_delete/7`) is `dealloc(Destroy, Free, X)`: where X is not null
   ([expr.delete]/7: no destructor runs on a null pointer; it ran on one before), its destructor, then the usual deallocation
   function -- the class's own unless `::delete`, a DESTROYING one first (C++20, [expr.delete]/9, which runs in place of the
@@ -8868,6 +8886,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   symbol at the link, an `int` and an array too. A library header's (libc++'s `template <...> locale::id
   num_get<...>::id;`) stays the class's declaration: libc++ instantiates its own (`extern template class`).
   `staticdefs.cpp`. (0.117, 0.218)
+- A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4;
+  `cpp_static_mutable/2` in `cpp_static_const/3`): `static inline int count = 5;` and a class template's `template <class
+  T> int Box<T>::count = 0;` folded to their initializers, and `++count` was `not lowered yet: lvalue(int(5))`; a scalar
+  one of no such word is its global. `itadecls.cpp`, `explicitinsts.cpp`. (1.6.148)
+- AN EXPLICIT INSTANTIATION DEFINITION MAKES ITS INSTANCE FOR THE OTHER UNITS (1.6.148; [temp.explicit]/2, /3, /9, /10;
+  `cpp_explicit_fn_def/5`, `cpp_explicit_class_def/2`, `cpp_explicit_member_def/4`, `'$cpp_explicit_def'`,
+  `ir_odr_link/2`): `template int twice<int>(int);`, `template long thrice<>(long);` and `template double
+  twice(double);` make the function template's instance, the last two deducing it from the declarator as a pointer's
+  target does, the declarator's result and parameters held to the instance's (`cpp_explicit_fits/2`); `template struct
+  Box<long>;` makes the class's instance, each member function that the template defines, its constructors and
+  destructor among them, and its static data members; `template int Box<int>::add(int, int) const;`, `template
+  Box<short>::Box(short);` and `template int Box<char>::count;` make that member alone. Each is `weak_odr`, clang++'s
+  linkage, where an instance is `linkonce_odr`, which an optimizer drops where no call of its unit names it. They were
+  dropped with no word, and a clang++ unit that declared the instance `extern template` found nothing at the link. One
+  that no template's instance fits is refused in clang++'s words, `explicit instantiation of 'twice' does not refer to a
+  function template, variable template, member function, member class, or static data member`; one of a variable
+  template, of a nested class and of no template is refused by name, `not lowered yet: explicit_instantiation`.
+  `explicitinsts.cpp`, `test/cpp/link/insts_main.cpp`, `explicit_none.cpp`, `explicit_plain.cpp`. (1.6.148)
+- A DECLARATION'S CANDIDATE IS ITS DEFINITION'S (1.6.148; [temp.over.link]/6; `cpp_defined_twin/7` in
+  `cpp_explicit_instance/3` and `cpp_deduce_target/3`): `template <class T> T twice(T);` before its definition is one
+  template with it, and an explicit template-id or a pointer's target took the declaration, whose instance is the shipped
+  library's, so `&twice<int>` and `template int twice<int>(int);` made nothing; the definition of the same head and
+  signature stands in its place, by its own place among the candidates, as a call's does (`cpp_defined_first/2`).
+  `explicitinsts.cpp`, `test/cpp/link/insts_main.cpp`. (1.6.148)
 - A definition whose template parameters AGREE with the declaration's, in the class's words, comes first
   (`cpp_mdef_match` agree then any; `cpp_tparams_alike`, `cpp_mdef_types`). Differently named parameters are renamed to
   the declaration's ([temp.mem]; `cpp_align_tparams`). The declaration lends its template-parameter defaults where the
@@ -10017,8 +10059,7 @@ is in `test/cpp/run/`.
   pick(double);` and `T t = pick(1.5);` call `_Z4pickd`, where until 1.6.139 both were `pick` with the first one's type
   and the call was refused `no viable conversion from 'S' to 'T'`. `main`, an `extern "C"` function, a name that a C
   header declares, a name that starts with `__`, a static function (clang++'s `_ZL2sqi`), an anonymous namespace's and a
-  parameter list that the mangler cannot spell keep the names they had; so do a template's instance, a lambda's and a
-  local class's members (Not done). The C++ gate links
+  parameter list that the mangler cannot spell keep the names they had. The C++ gate links
   `test/cpp/link/names_main.cpp`, built by cicilang++, with `names_helper.cpp`, built by clang++, each calling the
   other's; `test/cpp/run/itanames.cpp` calls the symbols through asm labels, and a static function's name beside a label
   of `_Z2sqi`. A function of a type macro's C text is C and keeps C's name (1.6.141, `cpp_ctext_name/1` in
@@ -10044,10 +10085,28 @@ is in `test/cpp/run/`.
   the unit that defines the destructor; a member operator, `_ZN1PpLERKS_`, a member unary one of no parameter `ng`; a
   conversion function `cv` and its type, resolved in its class, `_ZNK1PcviEv`; a free operator, `_ZplRK1PS1_`, of one
   parameter the unary code, `_ZngRK1P`, in a namespace `_ZN3geoplENS_1PES0_`; a literal operator `li` and its name,
-  `_Zli2_py`. A member allocation function, a hidden friend and a static free operator keep their names. The C++ gate
-  links `test/cpp/link/specials_main.cpp`, built by cicilang++, with `specials_helper.cpp`, built by clang++, each
-  defining a part of a class's members and calling the other's, and `test/cpp/run/itaspecials.cpp` calls each symbol
-  through an asm label. (1.6.140, 1.6.141, 1.6.146, 1.6.147)
+  `_Zli2_py`. A static free operator keeps its name. The C++ gate links `test/cpp/link/specials_main.cpp`, built by
+  cicilang++, with `specials_helper.cpp`, built by clang++, each defining a part of a class's members and calling the
+  other's, and `test/cpp/run/itaspecials.cpp` calls each symbol through an asm label. AND THE REST OF THE PROGRAM'S
+  NAMES (1.6.148; Itanium 5.1.2, <local-name>, <template-args>; `cpp_member_itas/0`): a function template's instance,
+  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`; a hidden friend
+  is a function of its class's namespace, `_Z4peekRK1H` and `_ZN3geo5gpeekERKNS_1GE` (`cpp_note_itas/2`'s clause of a
+  class); a member allocation function, static by [class.free], `_ZN1AnwEm` and `_ZN1AdlEPv`; a namespace's object,
+  `_ZN3geo2hvE`, and a static data member, `_ZN1A4madeE` (`cpp_ita_ns_object/2`, `cpp_static_member/3`), where an
+  anonymous namespace's and a C one keep their names; a local class's members and a closure's, by the enclosing
+  function's encoding and the class's local name, `_ZZ1fiEN3Loc3getEv` and `_ZZ1fiENK3$_0clEi`, a closure's conversion
+  `_ZZ1fiENK3$_0cvPFiiEEv` and its static invoker `_ZZ1fiEN3$_08__invokeEi`, a local class's constructors and destructor
+  with their C2 and D2 (`cpp_ita_local_class/2`, `cpp_ita_local_member/6`), each `internal`, as clang++'s are in a
+  function that is not inline (`ir_odr_link/2`): two units' `static int pick()`, each with its own `struct Loc`, are two
+  classes of one symbol. ONE SYMBOL KEEPS ONE NAME (`cpp_ita_sym_put/2`): two instances of one C++ type that the
+  desugaring holds apart, `green<Color>` and `green<ColorT>` over `typedef Color ColorT`, or `B<Color>` and `B<ColorT>`,
+  took one symbol, and LLVM said `invalid redefinition of function '_Z5greenI5ColorEiv'`; the second keeps the
+  desugaring's name, as both did before (`itatwins.cpp`). The C++ gate links `test/cpp/link/insts_main.cpp`, built by
+  cicilang++ at -O2, with
+  `insts_helper.cpp`, built by clang++, each defining a part and calling the other's; compares the symbols of local names
+  that the two objects of `test/cpp/link/locals.cpp` define; links `localsame_a.cpp` with `localsame_b.cpp`, both by
+  cicilang++; and `test/cpp/run/itainsts.cpp` calls the symbols through asm labels. (1.6.140, 1.6.141, 1.6.146, 1.6.147,
+  1.6.148)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -10113,7 +10172,10 @@ is in `test/cpp/run/`.
   `cpp_register_/1`'s clause of a declaration): `Q operator-(const Q &, const Q &);` was in no table, so `c - a` over two
   Q's converted both by `operator int()` and subtracted the ints, where clang++ calls the declared operator; it is noted as
   a declaration is (`cpp_fn_put/4`), named by its Itanium symbol. A deleted one is 0.257's, an allocation function and a
-  conversion function no free operator. `test/cpp/link/specials_main.cpp`. (1.6.147)
+  conversion function no free operator. `test/cpp/link/specials_main.cpp`. ITS DECLARATION BEFORE ITS DEFINITION IN ONE
+  UNIT (1.6.148; `cpp_vars/3`): `bool operator<(const Q &, const Q &);` above its definition reached the lowering as
+  `operator(<)`, `not lowered yet: member_of_class(operator(<))`; the declaration is named as the definition is.
+  `itadecls.cpp`. (1.6.147, 1.6.148)
 - A free operator FUNCTION that a header DEFINES -- no template, a class's `operator==`: `inline bool
   operator==(__thread_id __x, __thread_id __y)` of `<thread>`, `<system_error>`'s -- is indexed, noted and registered
   lazily under its free operator name (`cpp_index_name/2`, `cpp_note_hdr_fns/1`, `cpp_register_lazy/1`: the three
@@ -21969,15 +22031,25 @@ of loose pointers); 1.6.140 did a part of one, the Itanium names of the program'
 of free functions as overload sets), and 1.6.141 to 1.6.145 another whole, the containers of owners (the ccllib topic),
 and the item below keeps what 1.6.140 left.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 AND 1.6.147 LEFT (the topic of free
-  functions as overload sets): a function template's and a class template's instance, a lambda's call operator, a local
-  class's members, a hidden friend, a member allocation function and a static free operator are emitted by the names of
-  the desugaring, so a clang++ unit that calls one of these does not link with it. The program's tables and type
-  information are its own, `C.vtable`, internal: a clang++ unit that constructs a class whose key function the program
-  defines finds no `_ZTV1C` (`undefined reference to 'vtable for C'`). Free functions, a namespace's functions and the
-  methods of the program's classes take their Itanium names since 1.6.140, a method's ref-qualifier since 1.6.146, the
-  constructors, destructors, operators and conversion functions since 1.6.147. A method's `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.148 LEFT (the topic of free
+  functions as overload sets): the program's tables and type information are its own, `C.vtable`, internal: a clang++
+  unit that constructs a class whose key function the program defines finds no `_ZTV1C` (`undefined reference to
+  'vtable for C'`). Free functions, a namespace's functions and the methods of the program's classes take their Itanium
+  names since 1.6.140, a method's ref-qualifier since 1.6.146, the constructors, destructors, operators and conversion
+  functions since 1.6.147, and templates' instances, hidden friends, local classes' and closures' members, a class's
+  allocation functions, static data members and a namespace's objects since 1.6.148. A method's `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile
   method takes the plain method's symbol, `_ZN3Acc3volEv` where clang++'s is `_ZNV3Acc3volEv` (1.6.146).
+
+- A FRIEND DECLARED ONLY IN ITS CLASS IS VISIBLE TO ORDINARY LOOKUP (found at 1.6.148; [class.friend]/7): the declaration
+  that 1.6.148 writes after the class is the namespace's, so a call whose arguments name no class of the friend's, `struct
+  H { H(int); friend int peek(const H &); };` and `peek(5)`, takes the friend through the conversion, where clang++
+  refuses it, `use of undeclared identifier 'peek'`. A hidden friend defined in its class is so since 0.115.
+- THE ADDRESS OF A STATIC MEMBER FUNCTION IS A THUNK (found at 1.6.148; 0.100's `cpp_static_thunk/4`): `&A::operator new`
+  and `&S::f` are `<Name>.fn`, a function over the method's parameters that calls it, so the address is not the member's
+  symbol, `_ZN1AnwEm`, and two units' addresses of one member compare unequal. A call is the member's own.
+- A CLOSURE IN AN INLINE FUNCTION IS INTERNAL (found at 1.6.148; Itanium 5.1.8): a lambda's class is numbered `$_N` and
+  its members are each unit's own (`ir_odr_link/2`), where clang++ names a closure of an inline function or a template's
+  instance `UlvE_` and keeps one `linkonce_odr` copy: the program is right, each unit holds a copy of its own.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an

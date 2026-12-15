@@ -464,6 +464,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.145 | a struct of the program that holds instances is an element, the decision of the containers done; the algorithms over elements that own read them in place or are refused by name; the function objects over instances | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 46/244/21 over the step's copy; 71 broken copies caught |
 | 1.6.146 | what 1.6.140's Itanium names broke, found by the chain over 1.6.145 (twelve failures of the driver, the cross and the C++ gates), mended; a ref-qualified method defined out of its class; a free function's ref-qualifier refused | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 725, driver 607, objects 29, proof, cross 372, libcxx 24, cpp 2321, ccllib 46/245/21; 4 broken copies caught |
 | 1.6.147 | the program's constructors, destructors, operators and conversion functions by their Itanium names (C2 and D2 aliases, D0 linkonce), a free operator declared only a candidate, and a struct of no tag and no typedef that holds instances dropped | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 375, libcxx 24, cpp 2324, ccllib 46/245/21; 23 broken copies caught |
+| 1.6.148 | templates' instances, hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a namespace's objects by their Itanium names; explicit instantiations weak_odr; a friend declared only in its class declared at its namespace; mutable statics no constants | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 376, libcxx 24, cpp 2334, ccllib 46/245/21; 32 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35738,3 +35739,98 @@ THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each ga
 0 failed (57 s); the driver GREEN, 607 ok and 0 failed (1021 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s);
 the cross gate GREEN, 375 ok and 0 failed (409 s); the library read GREEN, 24 ok (231 s); the C++ gate GREEN, 2324 ok
 and 0 failed (1822 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2135 s).
+
+## 1.6.148 — the rest of the Itanium names, explicit instantiations and friends declared only in their class
+
+**1.6.148: the owner's decision 1 of 2026-12-14 goes on -- a function template's instance, a hidden friend, a local
+class's and a closure's members, a class's own allocation functions, its static data members and a namespace's objects
+take the symbols that clang++ gives them. An explicit instantiation definition makes its instances for the other units,
+where it was dropped with no word, and a friend that its class only declares is a function of the class's namespace. The
+probes found four faults beside them, each mended.**
+
+1. A FUNCTION TEMPLATE'S INSTANCE (`cpp_member_itas/0` over 1.6.132's notes, `'$cpp_fninst'`,
+   `cpp_ita_own_fn_instance/7`): `twice.int` is `_Z5twiceIiET_S0_`, the template-id in the name, the result and each
+   parameter as the template writes them.
+2. A HIDDEN FRIEND (`cpp_note_itas/2`'s clause of a class): a function of its class's namespace, `_Z4peekRK1H`,
+   `_ZeqRK1HS1_`, `_ZN3geo5gpeekERKNS_1GE`.
+3. A LOCAL CLASS'S AND A CLOSURE'S MEMBERS (`cpp_ita_local_class/2`, `cpp_ita_local_member/6`): by the enclosing
+   function's encoding and the class's local name, `_ZZ1fiEN3Loc3getEv`, a const one `_ZZ1fiENK3Loc2eqERKS_`, a
+   closure's call operator `_ZZ1fiENK3$_0clEi` (a mutable one with no `K`), its conversion `_ZZ1fiENK3$_0cvPFiiEEv` and
+   its static invoker `_ZZ1fiEN3$_08__invokeEi`, a local class's constructors and destructor with C2 and D2. Each is
+   `internal`, as clang++'s are in a function that is not inline (`ir_odr_link/2`): two units' `static int pick()`, each
+   with its own `struct Loc`, are two classes of one symbol, which `linkonce_odr` would have made one.
+4. A CLASS'S ALLOCATION FUNCTIONS: `_ZN1AnwEm`, `_ZN1AdlEPv`, `_ZN1AnaEm`, `_ZN1AdaEPv`, where 1.6.147 kept their names.
+5. A NAMESPACE'S OBJECT AND A STATIC DATA MEMBER (`cpp_ita_ns_object/2`, `cpp_static_member/3`): `_ZN3geo2hvE`,
+   `_ZN3geo1S1kE`, `_ZN1A4madeE`; they were `v` and `S.k`, and a unit of clang++'s that defined them was not found. An
+   anonymous namespace's and a C one keep their names.
+6. AN EXPLICIT INSTANTIATION DEFINITION (`cpp_explicit_fn_def/5`, `cpp_explicit_class_def/2`,
+   `cpp_explicit_member_def/4`, `'$cpp_explicit_def'`): `template int twice<int>(int);`, `template long thrice<>(long);`
+   and `template double twice(double);` make the instance, the last two by the declarator as a pointer's target deduces
+   (`cpp_explicit_fits/2` holds the declarator's result and parameters to the instance's: `template int twice(char *);`
+   is refused in clang++'s words); `template struct Box<long>;` makes each member function that the template defines,
+   the constructors and the destructor, and the static data members; `template int Box<int>::add(int, int) const;`,
+   `template Box<short>::Box(short);` and `template int Box<char>::count;` make that member alone. Each is `weak_odr`,
+   which no optimizer drops; a variable template's and a member class's are refused by name. They were dropped with no
+   word, and a clang++ unit that declared the instance `extern template` found nothing at the link.
+7. A FRIEND DECLARED ONLY IN ITS CLASS (`cpp_friend_decls/2`, `ccl_friend_named/1`): `struct H { friend int peek(const H
+   &); };` is followed by a declaration of `peek` at the class's namespace, as the program would write it there; a
+   friend whose types name the class's own member types, one with a requires-clause, a friend template and a class
+   template's friend stay as they were. The read takes a call of the name before any declaration of it (the reader
+   281), a value's use stays refused, `use of undeclared identifier 'peek'`. A unit that only declared the friend called
+   nothing, and a call before its definition was refused.
+
+THE FAULTS THAT THE PROBES AND THE CHAIN MET:
+
+8. A FREE OPERATOR'S PROTOTYPE BEFORE ITS DEFINITION in one unit reached the lowering as `operator(==)`, `not lowered
+yet: member_of_class(operator(==))` (`cpp_vars/3` names it as the definition is). 9. A STATIC DATA MEMBER THAT IS
+NEITHER CONST NOR CONSTEXPR folded to its initializer: `static inline int count = 5;` and a class template's `template
+<class T> int Box<T>::count = 0;`, and `++count` was `not lowered yet: lvalue(int(5))` (`cpp_static_mutable/2`). 10.
+`void (*dl)(void *) = &A::operator delete;` was `type mismatch at 1st parameter ('void *' vs 'void *')`: the
+deallocation function's block is the safe part's owner (`cpp_own_pointee_strip/2`). 11. A FUNCTION TEMPLATE DECLARED
+BEFORE ITS DEFINITION: an explicit template-id and a pointer's target took the declaration, whose instance is the
+shipped library's, and made nothing (`cpp_defined_twin/7`, the definition of the same head and signature in its place,
+as a call takes it). 12. TWO INSTANCES OF ONE C++ TYPE, which the desugaring holds apart -- `green<Color>` and
+`green<ColorT>` over `typedef Color ColorT` --, took one symbol, and the chain's C++ gate met `invalid redefinition of
+function '_Z5greenI5ColorEiv'` in `sfinaetypedef.cpp`; a class template's two such instances, `B<Color>` and
+`B<ColorT>`, met `redefinition of global '@_ZN1BI5ColorEC2Ev'`, a fault that 1.6.147 has too. One symbol keeps one name,
+the second instance the desugaring's (`cpp_ita_sym_put/2`); `itatwins.cpp`. The gates that build C++ ran again over the
+mended tree.
+
+THE RECORDS. A friend declared only in its class is visible to ordinary lookup too, so `peek(5)` over a converting
+constructor is taken where clang++ refuses it; the address of a static member function is 0.100's thunk, not the
+member's symbol; a closure in an inline function is internal and `$_N`, where clang++ keeps one `linkonce_odr` copy
+named `UlvE_`. What decision 1 leaves: the program's tables and type information by their Itanium names, and a method's
+`volatile` (the reader drops it).
+
+THE FIXTURES. `test/cpp/link/insts.h`, `insts_helper.cpp` (by clang++) and `insts_main.cpp` (by cicilang++ at -O2, where
+a `linkonce_odr` instance that no call of its unit names is dropped): each defines a part -- function and class
+templates' explicit instances, friends declared only in their class, a namespace's among them, a class's operator new
+and delete, static data members, a class template's among them, and a namespace's objects -- and calls the other's; the
+C++ gate and the cross gate link it. `test/cpp/link/locals.cpp`: the symbols of local names that clang++'s and
+cicilang++'s objects define, one set of 12. `localsame_a.cpp` and `localsame_b.cpp`: two units' local classes and
+closures of one symbol. `test/cpp/run/itainsts.cpp` calls the symbols through asm labels; `explicitinsts.cpp` makes each
+form of explicit instantiation and calls the members that nothing else names; `itadecls.cpp` holds faults 8 to 10 and
+the friends. `itatwins.cpp` holds fault 12. `explicit_none.cpp`, `explicit_plain.cpp` and `friend_value.cpp`, refused. A
+net of 42 C++ fixtures of friends, lambdas, local classes, templates, statics and namespaces printed their `.expect`.
+
+THE BROKEN COPIES: 32 texts, each breaking one rule of the step -- the instances' names, each local member's road (the
+members, the invoker, the constructors, the destructor, the `K` of a const one), the hidden friends' notes, the
+allocation functions, the objects and the statics, the internal and the `weak_odr` linkage, the friends' declarations
+(the class's, a namespace's, the program's own header's, the member types' guard), the read's friend names, a
+namespace's, the operator's prototype, each explicit form, the declarator's check, the class's members and statics, a
+member's overloads, the definition for its declaration, the mutable statics, the deallocation function's block, one
+symbol's one name. The first run left three uncaught: a friend of a member typedef's type, which `itadecls.cpp` now
+calls, and a class template's static data member that no made member names, which the link fixture's `Pair2<long>::tag`
+now reads; the third, the friend's noexcept carried to its declaration, changed no IR, an equivalent program, and is
+removed. The run over the mended tree took the copy of one symbol's one name too: 32, all caught.
+
+THE VERSIONS. The module 1.6.148. The reader 281. The lowering 309. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN,
+17 ok (1 s); the flow gate GREEN, 0 findings (651 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 726 ok and
+0 failed (53 s); the driver GREEN, 607 ok and 0 failed (1074 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s);
+the cross gate GREEN, 376 ok and 0 failed (438 s); the library read GREEN, 24 ok (227 s); the C++ gate GREEN, 2334 ok
+and 0 failed (1954 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2204 s). The first chain
+met fault 12 in the C++ gate, 2332 ok and 1 failed (`sfinaetypedef.cpp`), every other gate GREEN; the flow gate and the
+gates that build C++ -- the driver, the cross, the C++ and the ccllib gates -- ran again over the mended tree, and these
+are their numbers.

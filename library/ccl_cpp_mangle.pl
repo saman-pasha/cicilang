@@ -46,6 +46,15 @@ cpp_ita_function(Path, Chain, F, Qs, Ps, V, Name) :-
 %% `_ZNK1PcviEv', its type a candidate of the substitutions after the prefix's
 cpp_ita_member_subs(operator(conv(T)), _, Subs0, Text, Subs) :- !, cpp_ita_type(T, Subs0, _, TT, Subs), atom_concat(cv, TT, Text).
 cpp_ita_member_subs(F, Ps, Subs, Text, Subs) :- cpp_ita_member_text(F, Ps, Text).
+%% A MEMBER OF A LOCAL CLASS OR OF A CLOSURE (1.6.148; Itanium 5.1.6, <local-name> ::= Z <function encoding> E <entity name>):
+%% the class's local name of 0.236 (cpp_lenc/4, cpp_lent/4), its entity the prefix of a nested name and a candidate of the
+%% substitutions under its whole local name, as a parameter of its type names it -- `_ZZ1fiENK3Loc2eqERKS_', a closure's call
+%% operator `_ZZ4mainENK3$_0clEi', a mutable one's no `K'; a class or a closure at file scope or in an inline variable none
+cpp_ita_local_member(C, M, Qs, Ps, V, Sym) :- '$cpp_lname'(C, Encl, Ent), Encl \== none, Encl \= var(_),
+    ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ), cpp_ita_refq(Qs, RQ),
+    cpp_lenc(Encl, [], ET, S1), cpp_lent(C, Ent, S1, NT, S2), atomic_list_concat(['Z', ET, 'E', NT], C0), cpp_ita_note(C0, S2, S3),
+    cpp_ita_member_subs(M, Ps, S3, MText, S4), cpp_ita_params(Ps, V, S4, PT, _),
+    atomic_list_concat(['_ZZ', ET, 'EN', CV, RQ, NT, MText, 'E', PT], Sym).
 %% ---- A FUNCTION TEMPLATE'S INSTANCE THE SHIPPED LIBRARY DEFINES (0.61's and 0.73's named not-done item) ----
 %% libc++ declares `template <class _Comp, class _RandomAccessIterator> void __sort(_RandomAccessIterator,
 %% _RandomAccessIterator, _Comp);' with NO BODY ANYWHERE and compiles the instances into libc++.dylib, listing

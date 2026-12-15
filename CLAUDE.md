@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.147 the versions are: the module 1.6.147 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 280 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 308 (`ccl_lowering_version/1`,
+At 1.6.148 the versions are: the module 1.6.148 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 281 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 309 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -153,6 +153,10 @@ In `RULES.md`:
   over elements that own read them in place or are refused by name; the decision is done. DONE IN 1.6.147, IN PART:
   constructors, destructors, operators and conversion functions take their Itanium names too; templates' instances,
   lambdas and local classes are still to come; and a struct of no tag and no typedef that holds instances has its drop.
+  DONE IN 1.6.148, IN PART: templates' instances, hidden friends, local classes' and closures' members, a class's
+  allocation functions, static data members and a namespace's objects take their Itanium names too, and an explicit
+  instantiation makes its instances for the other units; the program's tables and a method's `volatile` are still to
+  come.
 
 ### How the code is written
 
@@ -1125,7 +1129,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             rvalue reference, each refused in clang++'s words (1.6.135);
                             dropclass_local.cpp and dropclass_dtor.cpp, a member that its class's destructor destroys,
                             dropped by hand by a local's code and by the destructor's body (1.6.137); spec_nmrefq.cpp and
-                            spec_nmconstref.cpp, a free function's ref-qualifier, refused in clang++'s words (1.6.146)
+                            spec_nmconstref.cpp, a free function's ref-qualifier, refused in clang++'s words (1.6.146);
+                            explicit_none.cpp, an explicit instantiation that no instance fits, in clang++'s words,
+                            explicit_plain.cpp, one of no template, refused by name, and friend_value.cpp, a friend
+                            declared only in its class named as a value, in clang++'s words (1.6.148)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1133,7 +1140,12 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             names_main.cpp by cicilang++ over names.h, the program's own functions by their Itanium names
                             both ways (1.6.140), a method of each ref-qualifier among them (1.6.146); specials_helper.cpp
                             by clang++ and specials_main.cpp by cicilang++ over specials.h, a class's constructors,
-                            destructors, operators and conversion function both ways, the cross gate's too (1.6.147)
+                            destructors, operators and conversion function both ways, the cross gate's too (1.6.147);
+                            insts_helper.cpp by clang++ and insts_main.cpp by cicilang++ over insts.h, templates'
+                            explicit instances, friends, allocation functions, static data members and a namespace's
+                            objects both ways, the cross gate's too; locals.cpp, the local names' symbols that clang++'s
+                            and cicilang++'s objects define; localsame_a.cpp and localsame_b.cpp, two units' local
+                            classes of one symbol (1.6.148)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1355,7 +1367,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             assignment, and the globals after main (1.6.137); itanames.cpp, the program's functions
                             called by clang++'s symbols through asm labels, a static function's name beside them
                             (1.6.140); itaspecials.cpp, the constructors, destructors, operators and conversion functions
-                            called by clang++'s symbols through asm labels (1.6.147)
+                            called by clang++'s symbols through asm labels (1.6.147); itainsts.cpp, templates'
+                            instances, friends, allocation functions, static data members and a namespace's objects
+                            by clang++'s symbols, explicitinsts.cpp, explicit instantiations of each form, and
+                            itadecls.cpp, friends declared only in their class, an operator's prototype, statics that
+                            are no constants and a deallocation function's address, and itatwins.cpp, two instances
+                            of one C++ type over a typedef, one symbol a name (1.6.148)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
