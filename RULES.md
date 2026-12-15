@@ -640,12 +640,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   program's own functions cross such a link both ways by their Itanium names, with no `extern "C"` -- overloads, of
   other results too, a nested namespace's functions, a class's methods, plain, const and static (`names_helper.cpp` by
   clang++, `names_main.cpp` by cicilang++, over `names.h`), and (1.6.146) a method of each ref-qualifier, each defined
-  out of its class and called from the other unit. On a Mac the reference
+  out of its class and called from the other unit; and (1.6.147) a class's constructors, destructor, operators and
+  conversion function, a part defined in each unit, a derived class of clang++'s over the program's base, and a table of
+  clang++'s that names the program's deleting destructor (`specials_helper.cpp` by clang++, `specials_main.cpp` by
+  cicilang++, over `specials.h`); the cross gate links the names and the specials on aarch64 too. On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
   `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
-  1.6.146)
+  1.6.146, 1.6.147)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -4513,10 +4516,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_hoist/1`), static, noexcept in C++, its parameter's pointee marked `dying`, and the unit's record of it is
   `sdrop(Key, D)` beside its instances, `none` for a struct that needs none, so that a read that gives the instances
   back gives it back with them. Its objects are then the autodrop's: dropped where their scope ends, born zero, moved
-  whole, a parameter by value the callee's. A struct of no tag and no typedef has none. The safe part finds the drop by
-  its name (`ck_type_drop/2`). `test/c/run/structdrops.c` over `autodrop.pl`, whose drop prints its object's tag, as C
-  and, by the C++ gate, as C++; `test/ccllib/alone/born_held.c` and the fixtures that dropped a member by hand drop
-  nothing by hand. (1.6.137)
+  whole, a parameter by value the callee's. A STRUCT OF NO TAG AND NO TYPEDEF HAS ONE TOO (1.6.147): `struct { vector<int>
+  v; } x;`, keyed by its members, `sdrop(anon(Ms), D)`, `__ccl_drop_anon_<n>` in the order the unit makes them
+  (`ccl_sdrop_key/4`); its member leaked, `owner leaked`; in C++, where each `struct { ... }` is a type of its own, the
+  read's own call of it takes the object's address with no overload's check (`cpp_call/4`'s clause). The safe part finds
+  the drop by its name (`ck_type_drop/2`); a lookup of the drop of no name there changed no program, and is none. `test/c/run/structdrops.c` over `autodrop.pl`, whose drop
+  prints its object's tag, and `anonholders.c`, structs of no name in a block, at file scope, inside one another, in an
+  array and in a loop, each as C and, by the C++ gate, as C++; `test/ccllib/alone/born_held.c` and the fixtures that
+  dropped a member by hand drop nothing by hand. (1.6.137, 1.6.147)
 - **A BLOCK'S ARRAY OF OBJECTS THAT HAVE A DROP IS DROPPED ELEMENT BY ELEMENT** (1.6.137): its defer, marked
   `'$autodrops'(V)`, drops each element the last first, an array of arrays by nested loops (`ccl_autodrop_vars/4`), born
   zero as its elements are; no move takes the array whole. It was refused by name, `array_of_objects_with_a_drop`, which
@@ -7846,12 +7853,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CLASS WITH A VIRTUAL DESTRUCTOR IS DELETED BY ITS DELETING DESTRUCTOR (the Itanium ABI's D0; `cpp_d0_fn/4`,
   `cpp_d0_name/2`; 0.202) through the `$dtor_del` slot: the complete object's destructor, then the deallocation function
   the class finds ([class.dtor]/16) over the complete object and its size, or the class's destroying delete alone -- a
-  static function of the unit, made with the table and marked the compiler's (`'$cpp_libfn'`), a shipped class's the
+  linkonce function of the unit (static until 1.6.147), by its Itanium symbol where the class is the program's, made with
+  the table and marked the compiler's (`'$cpp_libfn'`), a shipped class's the
   library's `...D0Ev`; a secondary table's entry is a thunk to the complete object. The slot held the complete
   destructor (0.72), so a delete through the table destroyed and kept the block -- the program's, through a later base
   too, and the library's own `delete this` of a facet the program made. `::delete` of such a class is the complete
   object's destructor through the table, then the global function over the address the table's offset to top gives
-  (`delete_poly/3`, 0.108). `vdelete.cpp`, `vbdelete.cpp` (through a virtual base, 0.203). (0.34, 0.108, 0.202)
+  (`delete_poly/3`, 0.108). `vdelete.cpp`, `vbdelete.cpp` (through a virtual base, 0.203). (0.34, 0.108, 0.202, 1.6.147)
 - `operator new` AND `operator delete` WRITTEN OUT, and libc++'s `__builtin_operator_new` and `__builtin_operator_delete`
   (`cpp_operator_new/3`): the replaceable function the arguments name, a reserved placement form its pointer or nothing, any
   other the program's overload set (0.202; malloc and free, and an alignment request dropped).
@@ -10009,8 +10017,8 @@ is in `test/cpp/run/`.
   pick(double);` and `T t = pick(1.5);` call `_Z4pickd`, where until 1.6.139 both were `pick` with the first one's type
   and the call was refused `no viable conversion from 'S' to 'T'`. `main`, an `extern "C"` function, a name that a C
   header declares, a name that starts with `__`, a static function (clang++'s `_ZL2sqi`), an anonymous namespace's and a
-  parameter list that the mangler cannot spell keep the names they had; so do a constructor, a destructor, an operator,
-  a conversion function, a template's instance, a lambda's and a local class's members (Not done). The C++ gate links
+  parameter list that the mangler cannot spell keep the names they had; so do a template's instance, a lambda's and a
+  local class's members (Not done). The C++ gate links
   `test/cpp/link/names_main.cpp`, built by cicilang++, with `names_helper.cpp`, built by clang++, each calling the
   other's; `test/cpp/run/itanames.cpp` calls the symbols through asm labels, and a static function's name beside a label
   of `_Z2sqi`. A function of a type macro's C text is C and keeps C's name (1.6.141, `cpp_ctext_name/1` in
@@ -10025,8 +10033,21 @@ is in `test/cpp/run/`.
   symbol finds the format attribute under the name as written (`ir_fmt_member/6`); and a call of a function of the
   program's table is a sure callee of the operators' rules over a pointer (`cpp_sure_callee/1`), where its symbol read
   as a library function's. The names fixture takes a method of each ref-qualifier, each defined out of its class and
-  called from the other unit. A volatile method takes the plain method's symbol (Not done). (1.6.140, 1.6.141,
-  1.6.146)
+  called from the other unit. A volatile method takes the plain method's symbol (Not done). AND THE CONSTRUCTORS,
+  DESTRUCTORS, OPERATORS AND CONVERSION FUNCTIONS (1.6.147; Itanium 5.1.4, <ctor-dtor-name>, <operator-name>;
+  `cpp_member_itas/0`, `cpp_note_op_ita/5`, `cpp_ita_member_subs/5`, `ir_ita_alias/6`): the desugaring's `P.P.int` is
+  the complete object's `_ZN1PC1Ei`, and `P.dtor.0` `_ZN1PD1Ev`; the base object's, `C2` and `D2`, is the `.nv` twin of a
+  class with a virtual base (`cpp_has_nv_form/1`), and else an alias of the complete one of its linkage, `@_ZN1PC2Ei =
+  alias void (ptr, i32), ptr @_ZN1PC1Ei`, as clang's C1 is of its C2, so that clang++'s derived class finds its base's;
+  the implicit default, copy and move constructors by the parameters `()`, `(const P &)` and `(P &&)`; the deleting
+  destructor, `P.dtor_del.0`, is `_ZN1PD0Ev`, linkonce where it was static, so that a clang++ unit's table finds it in
+  the unit that defines the destructor; a member operator, `_ZN1PpLERKS_`, a member unary one of no parameter `ng`; a
+  conversion function `cv` and its type, resolved in its class, `_ZNK1PcviEv`; a free operator, `_ZplRK1PS1_`, of one
+  parameter the unary code, `_ZngRK1P`, in a namespace `_ZN3geoplENS_1PES0_`; a literal operator `li` and its name,
+  `_Zli2_py`. A member allocation function, a hidden friend and a static free operator keep their names. The C++ gate
+  links `test/cpp/link/specials_main.cpp`, built by cicilang++, with `specials_helper.cpp`, built by clang++, each
+  defining a part of a class's members and calling the other's, and `test/cpp/run/itaspecials.cpp` calls each symbol
+  through an asm label. (1.6.140, 1.6.141, 1.6.146, 1.6.147)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -10088,6 +10109,11 @@ is in `test/cpp/run/`.
 - A free operator is `op.<word>.<arity>` (`cpp_free_operator/3`), the program's and a header's template alike
   (`cpp_template_name/2`). That name is always an overload set, keyed by its parameters (`cpp_fn_overloaded/1`); an
   instance is one function under its own name. (0.67, 0.78, 0.79)
+- A FREE OPERATOR THAT THE UNIT DECLARES AND ANOTHER DEFINES IS A CANDIDATE (1.6.147; [over.match.oper]/3.2;
+  `cpp_register_/1`'s clause of a declaration): `Q operator-(const Q &, const Q &);` was in no table, so `c - a` over two
+  Q's converted both by `operator int()` and subtracted the ints, where clang++ calls the declared operator; it is noted as
+  a declaration is (`cpp_fn_put/4`), named by its Itanium symbol. A deleted one is 0.257's, an allocation function and a
+  conversion function no free operator. `test/cpp/link/specials_main.cpp`. (1.6.147)
 - A free operator FUNCTION that a header DEFINES -- no template, a class's `operator==`: `inline bool
   operator==(__thread_id __x, __thread_id __y)` of `<thread>`, `<system_error>`'s -- is indexed, noted and registered
   lazily under its free operator name (`cpp_index_name/2`, `cpp_note_hdr_fns/1`, `cpp_register_lazy/1`: the three
@@ -21943,13 +21969,14 @@ of loose pointers); 1.6.140 did a part of one, the Itanium names of the program'
 of free functions as overload sets), and 1.6.141 to 1.6.145 another whole, the containers of owners (the ccllib topic),
 and the item below keeps what 1.6.140 left.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 LEFT (the topic of free functions as
-  overload sets): a constructor (`C1`, and `C2` for a base's subobject), a destructor (`D1`, `D2`, and `D0` in a table),
-  a free and a member operator, a conversion function, a function template's and a class template's instance, a lambda's
-  call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
-  constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
-  namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140, a method's
-  ref-qualifier since 1.6.146. A method's `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile
+- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 AND 1.6.147 LEFT (the topic of free
+  functions as overload sets): a function template's and a class template's instance, a lambda's call operator, a local
+  class's members, a hidden friend, a member allocation function and a static free operator are emitted by the names of
+  the desugaring, so a clang++ unit that calls one of these does not link with it. The program's tables and type
+  information are its own, `C.vtable`, internal: a clang++ unit that constructs a class whose key function the program
+  defines finds no `_ZTV1C` (`undefined reference to 'vtable for C'`). Free functions, a namespace's functions and the
+  methods of the program's classes take their Itanium names since 1.6.140, a method's ref-qualifier since 1.6.146, the
+  constructors, destructors, operators and conversion functions since 1.6.147. A method's `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile
   method takes the plain method's symbol, `_ZN3Acc3volEv` where clang++'s is `_ZNV3Acc3volEv` (1.6.146).
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
@@ -22095,6 +22122,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not cure the reduction
   and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the
   reader took from `auto`.
+- A MEMBER OF A CALL'S CLASS PRVALUE IS NEVER DESTROYED (found at 1.6.147; [class.temporary]/4): `lit(9).v` and
+  `lit(9).get()` over `Q lit(int)` of a class with a destructor materialize the call's value and never run its
+  destructor, where an argument's temporary is destroyed at the end of its full-expression (`take(lit(9))`), and so is
+  `Q(4).v`'s. The member clauses of `cpp_expr/3` and `cpp_call/4` take the object's address with no temporary of
+  `'$cpp_temps'`, which `cpp_temp_call/3` registers for `operator()`; a reference bound to such a member, `const int &r =
+  lit(9).v;`, extends the temporary's life ([class.temporary]/6), which a destruction at the statement's end would cut.
 - A FREE FUNCTION'S DECLARATION WITH A METHOD'S QUALIFIERS (1.6.146; the rule of a class's and a free function's
   specifiers, 1.6.77): `int f() &;` and `int m() const;`, a declaration that no definition of the name follows, are
   taken with no word, their qualifiers dropped by the prototype's reading (`ccl_fn_quals//2`), where clang++ says
@@ -22429,17 +22462,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
-- CCLLIB'S CONTAINERS OF OWNERS (found at 0.261: `CCLLIB.md`'s open decision 2): a container of elements that own or
-  borrow memory -- `vector<vector<int>>`, `vector<own char *>`, `vector<const char *>`, `map<int, string>` -- has no
-  rule: the safe part takes the move of an element with an own field into an instance's own buffer (0.262's autodrop
-  moves it) and nothing drops it there, and it refuses a stored borrow. `vector.pl` refuses such an element by name
-  where the type is written (0.274). The rule is the owner's: what a container's own text may do with its elements, and
-  how its drop drops them.
+- CCLLIB'S CONTAINERS OF BORROWS (found at 0.261: `CCLLIB.md`'s open decision 2, whose elements that own the decision of
+  2026-12-14 took, 1.6.141 to 1.6.145): `vector<const char *>` is refused by name where the type is written, `a vector's
+  element holds no pointer or owns what it points to`, as every container's element that borrows -- a string literal's
+  address among them. A borrow stored in an instance's buffer would need its source to outlive the container, which no
+  rule of the safe part ties; the rule is the owner's.
 - AUTODROP'S LIMITS (0.262; `CCLLIB.md`'s phase 0.5): a temporary of a type that has a drop is not dropped -- `make(4);`
   and `make(4).len` are refused, `dropped_temporary`, where C++ destroys one at the end of its full expression; an array
   of such objects of static storage is refused, and a static local is not dropped; the value of an assignment over such
-  an object is refused (`b = a = make()`), where C++ copies. A struct of no tag and no typedef has no drop (`struct {
-  vector<int> v; } x;`, its member leaks, `owner_leaked`), nor has a union's member. A braced list whose item is a
+  an object is refused (`b = a = make()`), where C++ copies. A union's member has no drop (a struct of no tag and no
+  typedef has one since 1.6.147). A braced list whose item is a
   call's value of an instance's type, `pair2 p = { make(1), 2 };`, is refused, `no owner behind`, where an assignment of
   each member is taken (found at 1.6.137). A copy of a C++ class that holds an instance is refused,
   `copy_of_a_class_with_destructor`, where C++ copies each member by its copy constructor and an instance has none

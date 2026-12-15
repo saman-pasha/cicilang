@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.146 the versions are: the module 1.6.146 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 279 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 307 (`ccl_lowering_version/1`,
+At 1.6.147 the versions are: the module 1.6.147 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 280 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 308 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -150,7 +150,9 @@ In `RULES.md`:
   struct of the program that holds instances as an element, are still to come. DONE IN 1.6.144, IN PART: the keys of
   the ordered and unordered containers too; a struct of the program that holds instances as an element is still to come.
   DONE IN 1.6.145: a struct of the program that holds instances as an element too, with no copy, and the algorithms
-  over elements that own read them in place or are refused by name; the decision is done.
+  over elements that own read them in place or are refused by name; the decision is done. DONE IN 1.6.147, IN PART:
+  constructors, destructors, operators and conversion functions take their Itanium names too; templates' instances,
+  lambdas and local classes are still to come; and a struct of no tag and no typedef that holds instances has its drop.
 
 ### How the code is written
 
@@ -800,7 +802,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             ownerholders.c, lists, arrays, optionals, pairs, tuples and variants of own pointers,
                             literals of the adaptors and of an unordered map, an array of strings moved whole, built
                             as C and as C++ (1.6.142); declarators.c, declarations of several strings and vectors,
-                            each declarator with its drop, built as C and as C++ (1.6.144)
+                            each declarator with its drop, built as C and as C++ (1.6.144); anonholders.c, structs of
+                            no tag and no typedef that hold instances, each with its drop, built as C and as C++
+                            (1.6.147)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1127,7 +1131,9 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
                             over units.h, both by cicilang++, units.expect; names_helper.cpp by clang++ and
                             names_main.cpp by cicilang++ over names.h, the program's own functions by their Itanium names
-                            both ways (1.6.140), a method of each ref-qualifier among them (1.6.146)
+                            both ways (1.6.140), a method of each ref-qualifier among them (1.6.146); specials_helper.cpp
+                            by clang++ and specials_main.cpp by cicilang++ over specials.h, a class's constructors,
+                            destructors, operators and conversion function both ways, the cross gate's too (1.6.147)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1348,7 +1354,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             object destroyed by its destructor, a constructor's initializer, the old value at a member's
                             assignment, and the globals after main (1.6.137); itanames.cpp, the program's functions
                             called by clang++'s symbols through asm labels, a static function's name beside them
-                            (1.6.140)
+                            (1.6.140); itaspecials.cpp, the constructors, destructors, operators and conversion functions
+                            called by clang++'s symbols through asm labels (1.6.147)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

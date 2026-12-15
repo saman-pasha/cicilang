@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(279).   % 279 (1.6.146): an out-of-class definition's ref-qualifier is kept as `refq(K, Sto)' in its storage slot (ccl_sto_quals/3), which a kept read of a C++ summary would serve without. 278 (1.6.145): a struct's drop that holds instances is named `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (ccl_sdrop_name/2), which a kept read would serve with its old name   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
+ccl_reader_version(280).   % 280 (1.6.147): a struct of no tag and no typedef that holds instances has a drop, `__ccl_drop_anon_<n>', its record sdrop(anon(Ms), D) beside the unit's instances, which a kept read would serve without. 279 (1.6.146): an out-of-class definition's ref-qualifier is kept as `refq(K, Sto)' in its storage slot (ccl_sto_quals/3), which a kept read of a C++ summary would serve without. 278 (1.6.145): a struct's drop that holds instances is named `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (ccl_sdrop_name/2), which a kept read would serve with its old name   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
 %% ccl_reader_version(272).   % 272 (1.6.133): `auto &x = e' over an array is left to the desugaring's deduction (ccl_auto_decl/5, ccl_auto_ref_deferred/1); a structured binding by `auto &' with no const whose initializer is no lvalue by its form is bindings/4 with `lref' (ccl_bindings_decl/5); a name that `auto &' declares with the reader's type is noted (ccl_auto_ref_note/2)
@@ -2934,7 +2934,8 @@ ccl_autodrop_type(T, D) :- ccl_inst_drop_of(T, D), !.
 %% item read now (ccl_hoist/1), static, and its parameter's pointee is marked dying as an instance's drop's is. The
 %% unit's record of it is sdrop(Key, D) beside its instances, D `none' for a struct that needs none, so that a read
 %% that gives the instances back gives it back with them. Its objects are then the autodrop's: dropped where their
-%% scope ends, born zero, moved whole. A struct of no tag and no typedef has none
+%% scope ends, born zero, moved whole. A STRUCT OF NO TAG AND NO TYPEDEF HAS ONE TOO (1.6.147): `struct { vector<int> v; } x;',
+%% keyed by its members, `__ccl_drop_anon_<n>' in the order the unit makes them; it had none, and the member leaked
 ccl_autodrop_type(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop_key(T, Key, PT, R), ccl_sdrop(Key, PT, R, D), D \== none, !.
 ccl_inst_drop_of(T, D) :- ccl_inst_any_drop, nb_getval('$ccl_instances', Is),
     catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag),
@@ -2945,10 +2946,12 @@ ccl_inst_drop_of(T, D) :- ccl_inst_any_drop, nb_getval('$ccl_instances', Is),
 ccl_drop_known(T, D) :- ccl_inst_drop_of(T, D), !.
 ccl_drop_known(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop_key(T, Key, _, _), nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D), Is), D \== none, !.
 ccl_member_drops(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(member(member(T, _, _), Ms), ignore(ccl_drop_elems(T, id('__ccl_m'), 0, 1, _))) ; true ).
-%% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it
+%% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it,
+%% one of neither by its members (1.6.147)
 ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms),
     (   Tag \== anon -> Key = struct(Tag), PT = ptr([], base([dying], [struct(Tag, none)]))
-    ;   ccl_sdrop_typedef(T, N), Key = typedef(N), PT = ptr([], base([dying], [typedef(N)])) ).
+    ;   ccl_sdrop_typedef(T, N) -> Key = typedef(N), PT = ptr([], base([dying], [typedef(N)]))
+    ;   Key = anon(Ms), PT = ptr([], base([dying], [struct(anon, Ms)])) ).
 ccl_sdrop_typedef(base(_, [typedef(N)]), M) :- atom(N), catch(ccl_typedef_of(N, T1), _, fail), ( T1 = base(_, [struct(anon, _)]) -> M = N ; ccl_sdrop_typedef(T1, M) ).
 %% the struct's drop: the unit's, or made now
 ccl_sdrop(Key, _, _, D) :- nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D0), Is), !, D = D0.
@@ -2966,6 +2969,7 @@ ccl_sdrop(Key, PT, base(_, [struct(_, Ms)]), D) :-
 %% its C name in C++ (library(ccl_cpp)'s cpp_note_ita/5)
 ccl_sdrop_name(struct(Tag), D) :- atom_concat('__ccl_drop_struct_', Tag, D).
 ccl_sdrop_name(typedef(N), D) :- atom_concat('__ccl_drop_typedef_', N, D).
+ccl_sdrop_name(anon(_), D) :- nb_getval('$ccl_instances', Is), findall(x, member(sdrop(anon(_), _), Is), Xs), length(Xs, K), K1 is K + 1, atom_concat('__ccl_drop_anon_', K1, D).   % ... and one of neither tag nor typedef, by the unit's count (1.6.147)
 %% the drops of the members Ms of the object at P, the last member first
 ccl_sdrop_stmts([], _, _, []).
 ccl_sdrop_stmts([M|Ms], P, L, Ss) :- ccl_sdrop_stmts(Ms, P, L, Ss0), ( ccl_sdrop_member(M, P, L, S1) -> append(Ss0, S1, Ss) ; Ss = Ss0 ).

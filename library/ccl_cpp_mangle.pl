@@ -39,9 +39,13 @@ cpp_ita_function([std], [], F, _, Ps, V, Name) :- !,                            
 cpp_ita_function(Path, Chain, F, Qs, Ps, V, Name) :-
     ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ), cpp_ita_refq(Qs, RQ),   % ITS REF-QUALIFIER (1.6.146; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]): `take() &&' is `_ZNO1W4takeEv' and `take() &' `_ZNR1W4takeEv', which 1.6.140 named both `_ZN1W4takeEv', LLVM's `invalid redefinition'
     cpp_ita_prefix(Path, Chain, [], PText, Subs1),
-    cpp_ita_member_text(F, Ps, MText),
-    cpp_ita_params(Ps, V, Subs1, ParamText, _),
+    cpp_ita_member_subs(F, Ps, Subs1, MText, Subs2),
+    cpp_ita_params(Ps, V, Subs2, ParamText, _),
     atomic_list_concat(['_ZN', CV, RQ, PText, MText, 'E', ParamText], Name).
+%% A CONVERSION FUNCTION'S NAME IS `cv' AND ITS TYPE (1.6.147; <operator-name> ::= cv <type>): `operator int() const' is
+%% `_ZNK1PcviEv', its type a candidate of the substitutions after the prefix's
+cpp_ita_member_subs(operator(conv(T)), _, Subs0, Text, Subs) :- !, cpp_ita_type(T, Subs0, _, TT, Subs), atom_concat(cv, TT, Text).
+cpp_ita_member_subs(F, Ps, Subs, Text, Subs) :- cpp_ita_member_text(F, Ps, Text).
 %% ---- A FUNCTION TEMPLATE'S INSTANCE THE SHIPPED LIBRARY DEFINES (0.61's and 0.73's named not-done item) ----
 %% libc++ declares `template <class _Comp, class _RandomAccessIterator> void __sort(_RandomAccessIterator,
 %% _RandomAccessIterator, _Comp);' with NO BODY ANYWHERE and compiles the instances into libc++.dylib, listing
@@ -118,11 +122,15 @@ cpp_ita_bound_args([ttp(_, _)|TPs], B, As) :- !, cpp_ita_bound_args(TPs, B, As).
 cpp_ita_bound_args([tparam(_, P, _)|TPs], B, [A|As]) :- memberchk(P-A, B), cpp_ita_bound_args(TPs, B, As).
 cpp_ita_tparam(N, Code) :- ( nb_current('$cpp_ita_tps', Refs) -> true ; Refs = [] ), memberchk(N-Code, Refs).
 cpp_ita_tp_use(Code, Subs0, Text, Subs) :- ( cpp_ita_sub(Code, Subs0, S) -> Text = S, Subs = Subs0 ; Text = Code, cpp_ita_note(Code, Subs0, Subs) ).
+cpp_ita_member_text(free_op(Op), Ps, Code) :- !, ( Ps = [_], cpp_ita_unary(Op, C) -> Code = C ; cpp_ita_member_name(operator(Op), Code) ).   % A FREE OPERATOR OF ONE PARAMETER IS THE UNARY ONE (1.6.147): `P operator-(const P &)' is `_ZngRK1P'
 cpp_ita_member_text(operator(Op), [], Code) :- cpp_ita_unary(Op, Code), !.               % a member operator with no parameter is the unary one: `operator-()' is `ng'
 cpp_ita_member_text(F, _, T) :- cpp_ita_member_name(F, T).
 cpp_ita_member_name('$ctor', 'C1') :- !.
+cpp_ita_member_name('$ctor2', 'C2') :- !.                                       % the BASE OBJECT constructor and destructor (1.6.147), an alias of the complete one where the class has no virtual base
 cpp_ita_member_name('$dtor', 'D1') :- !.
+cpp_ita_member_name('$dtor2', 'D2') :- !.
 cpp_ita_member_name('$dtor_del', 'D0') :- !.                                    % the DELETING destructor (0.202)
+cpp_ita_member_name(operator(literal(S)), T) :- !, atom(S), ccl_byte_length(S, L), atomic_list_concat([li, L, S], T).   % A LITERAL OPERATOR (1.6.147; <operator-name> ::= li <source-name>): `operator""_km' is `li3_km'
 cpp_ita_member_name(operator(Op), Code) :- !, cpp_ita_op(Op, Code).                      % an operator by the ABI's two-letter code: `operator>>' is `rs'
 cpp_ita_member_name(F, T) :- atom(F), ccl_byte_length(F, L), atomic_list_concat([L, F], T).
 cpp_ita_op('+', pl).    cpp_ita_op('-', mi).    cpp_ita_op('*', ml).    cpp_ita_op('/', dv).    cpp_ita_op('%', rm).    cpp_ita_op('&', an).    cpp_ita_op('|', or).    cpp_ita_op('^', eo).

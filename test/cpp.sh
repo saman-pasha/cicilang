@@ -104,6 +104,17 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/names_main.cpp" names_helper.o -o names 2>&1 && ./names)
   if [ "$got" = "8 3 15 7 6 60 48 3 30
 306 205 307" ]; then echo "ok   the program's own functions cross a link with clang++'s code both ways by their Itanium names (overloads, of other results too, namespaces, methods, ref-qualified ones)"; else echo "FAIL the program's own functions by their Itanium names (test/cpp/link/names_*.cpp)"; echo "     got  $got"; ccl_ref_said names_helper; failures=$((failures + 1)); fi
+  # ... AND THE PROGRAM'S CONSTRUCTORS, DESTRUCTORS, OPERATORS AND CONVERSION FUNCTIONS (1.6.147): specials_helper.cpp by
+  # clang++, specials_main.cpp by cicilang++ -- each defines a part of a class's members and calls the other's; the helper's
+  # derived class constructs, copies and destroys the main unit's base by its base-object functions (C2, D2), and the helper's
+  # table names the main unit's deleting destructor (D0)
+  ccl_ref_cxx specials_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/specials_main.cpp" specials_helper.o -o specials 2>&1 && ./specials)
+  if [ "$got" = "21 70 0 -7 5 1 2 9
+5
+~VB 4
+~VB 5
+-52 live 0" ]; then echo "ok   the program's constructors, destructors, operators and conversion functions cross a link with clang++'s code both ways by their Itanium names (C1 and C2, D1, D2 and D0, member, free and literal operators)"; else echo "FAIL the program's constructors, destructors and operators by their Itanium names (test/cpp/link/specials_*.cpp)"; echo "     got  $got"; ccl_ref_said specials_helper; failures=$((failures + 1)); fi
 else echo "SKIP the class layout, the member pointers and the by-value parameters against clang++'s: no clang++"; fi
 echo "-- M6, in steps: C++ that is C with names, classes, virtual, templates, lambdas, the B-tree the C++ way, a bag of names, members of class type, C++20, C++23, template template parameters, overloads as C++ chooses, libc++'s std::swap -- built and run (test/cpp/run/NAME.cpp against NAME.expect), in parallel over the pool"
 # A FIXTURE'S BUILD HAS A TIME CAP (0.93): on libc++ 18 two <algorithm> fixtures ran past thirty minutes, and a gate with no
@@ -217,7 +228,7 @@ if [ "$got" = "exit 10" ]; then echo "ok   templates.cpp, the reader's fixture (
 # their parameter points to, wholecopies.c's pointers that hold another's value, staticowners.c's own pointers of static
 # storage and ljvolatile.c's volatile pointers across a longjmp (1.6.126)
 echo "-- ccllib in cicilang++: a ccllib run fixture of test/c/run built as C++ prints what its C build prints (CCLLIB.md's phase 0.10)"
-for n in structdrops ownrelease mixedkept ownerkept ownerholders declarators ctext autodrop tvector literal operators operators2 born dropassign typednames contswitch loadedptr mirror unread lazy hdrvec regnames regnames23 condarr statret staticrows shadowed ownmacros hdrinst widearr longlit ownundef outparam ownwords staticfree statichide discarded xmacro ownparams shadowborrow loopjoins nullcopies looppasses nulldecls reallocs handout staticrecords arrayreturns globalnames stmtstatics libbuiltins framebuiltins fndesignators releasers wholecopies staticowners ljvolatile recordholds outmemory noreturnswitch ljswitch noreturnptr operators3 ccvector staticaddrs elemassign; do
+for n in structdrops ownrelease mixedkept ownerkept ownerholders declarators anonholders ctext autodrop tvector literal operators operators2 born dropassign typednames contswitch loadedptr mirror unread lazy hdrvec regnames regnames23 condarr statret staticrows shadowed ownmacros hdrinst widearr longlit ownundef outparam ownwords staticfree statichide discarded xmacro ownparams shadowborrow loopjoins nullcopies looppasses nulldecls reallocs handout staticrecords arrayreturns globalnames stmtstatics libbuiltins framebuiltins fndesignators releasers wholecopies staticowners ljvolatile recordholds outmemory noreturnswitch ljswitch noreturnptr operators3 ccvector staticaddrs elemassign; do
   got=$(ccl_capped "$CPP_FIXTURE_SECS" "$ROOT/bin/cicilang++" "$ROOT/test/c/run/$n.c" -o "$D/ccl_$n" && { timeout -s KILL "$CPP_RUN_SECS" "$D/ccl_$n" < /dev/null; echo "exit $?"; })
   if [ "$got" = "$(cat "$ROOT/test/c/run/$n.expect")" ]; then echo "ok   $n.c, built as C++ by cicilang++, prints what its C build prints"
   else echo "FAIL $n.c built as C++ by cicilang++"; echo "$got" | diff "$ROOT/test/c/run/$n.expect" - 2>&1 | head -6 | cut -c1-300 | sed 's/^/     /'; failures=$((failures + 1)); fi

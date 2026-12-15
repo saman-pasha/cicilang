@@ -463,6 +463,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.144 | the keys of owners -- set, multiset, map, multimap and the four unordered kin trusted for keys that own; a declaration of several objects with a drop split by declarator | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 43/218/21 over the step's copy; 39 broken copies caught |
 | 1.6.145 | a struct of the program that holds instances is an element, the decision of the containers done; the algorithms over elements that own read them in place or are refused by name; the function objects over instances | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 46/244/21 over the step's copy; 71 broken copies caught |
 | 1.6.146 | what 1.6.140's Itanium names broke, found by the chain over 1.6.145 (twelve failures of the driver, the cross and the C++ gates), mended; a ref-qualified method defined out of its class; a free function's ref-qualifier refused | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 725, driver 607, objects 29, proof, cross 372, libcxx 24, cpp 2321, ccllib 46/245/21; 4 broken copies caught |
+| 1.6.147 | the program's constructors, destructors, operators and conversion functions by their Itanium names (C2 and D2 aliases, D0 linkonce), a free operator declared only a candidate, and a struct of no tag and no typedef that holds instances dropped | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 375, libcxx 24, cpp 2324, ccllib 46/245/21; 23 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35667,3 +35668,73 @@ failed (56 s); the driver GREEN, 607 ok and 0 failed (950 s); the objects GREEN,
 cross gate GREEN, 372 ok and 0 failed (385 s); the library read GREEN, 24 ok (243 s); the C++ gate GREEN, 2321 ok and 0
 failed (1732 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (1892 s). Every gate is GREEN over
 the containers of owners (1.6.141 to 1.6.145) and 1.6.140's Itanium names.
+
+## 1.6.147 — the Itanium names of constructors, destructors, operators and conversion functions, and a struct of no name that holds instances
+
+**1.6.147: the owner's decision 1 of 2026-12-14 goes on -- the program's constructors, destructors, member and free
+operators, literal operators and conversion functions take the symbols that clang++ gives them, so a class's members
+defined in two units, one built by clang++ and one by cicilang++, link both ways. A free operator that the unit only
+declares is a candidate now. The rest of the containers of owners: a struct of no tag and no typedef that holds
+instances has its drop, where its member leaked.**
+
+1. CONSTRUCTORS (`cpp_member_itas/0`, `cpp_ita_ctor_ps/4`, `cpp_ita_twins/4`): the desugaring's `P.P.int` is the
+   complete object's `_ZN1PC1Ei`. The base object's, `C2`, is the `.nv` twin of a class with a virtual base (0.110), and
+   else an alias of the complete one, of its linkage (`ir_ita_alias/6`: `@_ZN1PC2Ei = alias void (ptr, i32), ptr
+   @_ZN1PC1Ei`), as clang's C1 is an alias of its C2: clang++'s derived class calls its base's C2. The implicit default,
+   copy and move constructors are named by the parameters `()`, `(const P &)` and `(P &&)`, the desugaring's own `$src`
+   forms (`cpp_implicit_copy_ctor/3`). 2. DESTRUCTORS: `P.dtor.0` is `_ZN1PD1Ev`, its `D2` the `.nv` twin or an alias;
+   the deleting destructor `P.dtor_del.0` is `_ZN1PD0Ev` and linkonce, where it was a static function of the unit
+   (`cpp_d0_fn/4`): a clang++ unit whose table names it finds it in the unit that defines the destructor, and two units
+   that make the table keep one. 3. OPERATORS AND CONVERSION FUNCTIONS: a member operator, `_ZN1PpLERKS_`, a member one
+   of no parameter the unary code; a conversion function `cv` and its type, a member typedef's resolved in its class,
+   `_ZNK1PcviEv` (`cpp_ita_member_subs/5`, its type a candidate of the substitutions after the prefix's); a free
+   operator (`cpp_note_op_ita/5`), `_ZplRK1PS1_`, of one parameter the unary code, `_ZngRK1P`, in a namespace
+   `_ZN3geoplENS_1PES0_`; a literal operator `li` and its name, `_Zli2_py`. A member allocation function, a hidden
+   friend and a static free operator keep their names. 4. A FREE OPERATOR THAT THE UNIT DECLARES AND ANOTHER DEFINES IS
+   A CANDIDATE (`cpp_register_/1`'s clause of a declaration): the link fixture's `Q e = c - a;`, where the helper
+   defines `Q operator-(const Q &, const Q &)`, printed 50 where clang++ prints 5: the declared operator was in no
+   table, so both Q's were converted by `operator int()` and the ints subtracted. A fault that 1.6.146 has too.
+
+5. A STRUCT OF NO TAG AND NO TYPEDEF THAT HOLDS INSTANCES HAS ITS DROP (the decision of 2026-12-14's struct drops,
+   1.6.137; `ccl_sdrop_key/4`): `struct { vector<int> v; } x;` was `owner leaked: 'y.w.data'`, as RULES.md's autodrop
+   limits said; its drop is keyed by its members, `sdrop(anon(Ms), D)`, and named `__ccl_drop_anon_<n>` in the order
+   the unit makes them. In C++, where each `struct { ... }` is a type of its own, the drop's parameter was another type
+   than the object's, `no matching function for call to '__ccl_drop_anon_2'`: the read's own call takes the object's
+   address with no overload's check (`cpp_call/4`'s clause). The reader 280.
+
+THE PROBES. A vector of borrows, `vector<const char *>`, is refused by name, `a vector's element holds no pointer or
+owns what it points to`: no decision covers a stored borrow, and RULES.md's record of the containers of owners, which
+the decision of 2026-12-14 took, now records the containers of borrows alone. The probe of the link found another fault
+that 1.6.146 has: a member of a call's class prvalue, `lit(9).v` and `lit(9).get()`, never destroys the temporary, where
+`take(lit(9))` and `Q(4).v` do; a record of Not done, with the lifetime extension that a reference bound to such a
+member asks. A clang++ unit that constructs a class whose key function the program defines finds no table, `undefined
+reference to 'vtable for VB'`: the program's tables are its own; a record too.
+
+THE FIXTURES. `test/cpp/link/specials.h`, `specials_helper.cpp` (by clang++) and `specials_main.cpp` (by cicilang++):
+each defines a part of a class's constructors, destructor, operators and conversion function and calls the other's; the
+helper's derived class constructs, copies and destroys the main unit's base by C2 and D2, and its table names the main
+unit's deleting destructor; the C++ gate and the cross gate link it, and the cross gate links the names of 1.6.140 and
+1.6.146 too. `test/cpp/run/itaspecials.cpp` calls the implicit default, copy and move constructors, C2, D2, a member
+operator, two conversion functions, a free unary and binary operator and a literal operator through asm labels, and
+compares a virtual base's C1 and C2 (two functions, not an alias). `test/c/run/anonholders.c`: structs of no name in a
+block, at file scope, inside one another, in an array and in a loop, as C and, by the C++ gate, as C++, clean under
+valgrind both ways. A net of 60 C++ fixtures of classes, virtual bases, conversions, literal operators, aliases and RTTI
+printed their `.expect`.
+
+THE BROKEN COPIES: 23 texts, each breaking one rule of the step -- the conversion's name and its class's typedef, the
+free unary code, the literal operator, C2 and D2 and their alias, the alias's linkonce linkage (the two units of 0.192
+met at the link), the free operators' table, the member operators', each constructor's form (the program's, the implicit
+default, copy and move), the `.nv` twin against the alias, the deleting destructor's name and its linkonce, the declared
+operator's registration, the declaration's and the definition's notes; the struct of no name's key, its name's count and
+the C++ call. The first run left two uncaught: the conversion function's type resolved in its class, which the mangler
+resolves for a typedef of the file, and the check's lookup of the drop of no name, which no program reaches;
+`itaspecials.cpp` took a conversion to a member typedef, which catches the first, and the second, an equivalent program,
+is removed. 23, all caught.
+
+THE VERSIONS. The module 1.6.147. The reader 280. The lowering 308. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN,
+17 ok (1 s); the flow gate GREEN, 0 findings (605 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 726 ok and
+0 failed (57 s); the driver GREEN, 607 ok and 0 failed (1021 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s);
+the cross gate GREEN, 375 ok and 0 failed (409 s); the library read GREEN, 24 ok (231 s); the C++ gate GREEN, 2324 ok
+and 0 failed (1822 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (2135 s).

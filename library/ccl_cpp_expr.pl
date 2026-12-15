@@ -1613,6 +1613,10 @@ cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp
 %% and `ov(3)' beside `int (*ov)(int) = dbl;' called the file's `ov(int)', where a name of one function only went to the
 %% local by the lowering's choice alone (cpp_local_fn_pointer/1)
 cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_local_fn_pointer(F), !, cpp_call_value(Ctx, id(F), As, E).
+%% THE DROP OF A STRUCT OF NO TAG AND NO TYPEDEF (1.6.147, library(ccl_syntax)'s ccl_sdrop_key/4) is the read's own call over the
+%% object's address: each `struct { ... }' is a type of its own in C++, the drop's parameter's another than the object's, and no
+%% overload fitted it
+cpp_call(Ctx, id(F), As, call(id(F), As1)) :- atom(F), sub_atom(F, 0, _, _, '__ccl_drop_anon_'), !, cpp_exprs(Ctx, As, As1).
 cpp_call(_, id(F), As, E) :- !, ( cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload_fits(F, As) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_free_call(F, Ps, D, As, E) )   % the overload the arguments fit best; a name with one definition keeps it, as C does -- and none where every candidate misfits by its types (1.6.28: the choice took one, `f(c)' of `int f(int *)' over a char array)
     ;   cpp_seen_left(F) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A CALL THAT ONLY A LATER OVERLOAD TAKES (1.6.72, cpp_seen_cands/3)
     ;   cpp_deleted_hdr_fn(F) -> cpp_refuse(0, deleted_function(F))   % A HEADER'S DELETED FUNCTION, a poison pill (0.219, cpp_deleted_hdr_fn/1)
@@ -3426,13 +3430,15 @@ cpp_usual_rest([_|Ks], S, T, As) :- cpp_usual_rest(Ks, S, T, As).
 %% destructor, then the class's usual deallocation function over it ([class.dtor]/16: the one a delete-expression in the destructor's
 %% class would find) -- or the class's destroying delete alone. The slot held the complete destructor, so a `delete' through the
 %% table -- the program's, and the library's own `delete this' of a facet the program made -- destroyed and kept the block. A shipped
-%% class's is the library's (its D1's symbol with D0); the program's and the library's instances' are static functions of the unit,
-%% made with the table (cpp_primary_entry/9) and called by a secondary table's thunk.
+%% class's is the library's (its D1's symbol with D0); the program's and the library's instances' are functions of the unit,
+%% made with the table (cpp_primary_entry/9) and called by a secondary table's thunk. LINKONCE, AND THE PROGRAM'S BY ITS
+%% ITANIUM SYMBOL (1.6.147, cpp_member_itas/0): a clang++ unit whose table names the class's `_ZN2VBD0Ev' finds it in the unit
+%% that defines the destructor, as clang's own; two units that each make the table keep one. It was static, of no symbol
 cpp_d0_name(C, D0) :- catch(cpp_own_dtor(C, D1), _, fail), atom_concat('_Z', _, D1), atom_concat(Pre, 'D1Ev', D1), !, atom_concat(Pre, 'D0Ev', D0).
 cpp_d0_name(C, D0) :- atomic_list_concat([C, '.dtor_del.0'], D0).
 cpp_d0_fn(L, C, D0, Fs) :- cpp_d0_name(C, D0), atom_concat('_Z', _, D0), !,   % the library's, declared once
     ( cpp_instance_done(D0) -> Fs = [] ; cpp_instance_note(D0, mangled), cpp_this_type(C, [], [dying], ThisT), Fs = [function(L, extern, base([], [void]), D0, [param(ThisT, this)], false, none)] ).
-cpp_d0_fn(L, C, D0, [function(L, static, base([], [void]), D0, [param(ThisT, this)], false, block(Body))]) :-
+cpp_d0_fn(L, C, D0, [function(L, linkonce, base([], [void]), D0, [param(ThisT, this)], false, block(Body))]) :-
     cpp_d0_name(C, D0), cpp_this_type(C, [], [dying], ThisT), T = base([], [typedef(C)]),
     cpp_usual_delete(no, delete, T, id(this), sizeof_type(T), Free, K),
     ( K = cls([objptr, destroying|_]) -> Body = [expr(L, Free)] ; cpp_dtor(C, D1), Body = [expr(L, call(id(D1), [id(this)])), expr(L, Free)] ),

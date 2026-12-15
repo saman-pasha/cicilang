@@ -924,7 +924,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
     cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
-    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
+    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
     cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/1), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
@@ -991,21 +991,52 @@ cpp_note_itas([], _).
 cpp_note_itas([namespace(_, N, Js)|Is], P) :- !, ( atom(N), N \== anon, \+ cpp_anon_seg(N) -> append(P, [N], P1), cpp_note_itas(Js, P1) ; true ), cpp_note_itas(Is, P).   % AN UNNAMED NAMESPACE, `_GLOBAL__N_1' since 0.192, keeps its names (1.6.146): its functions are each unit's own, and two units defined them twice at the link
 cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas(Js, P), cpp_note_itas(Is, P).   % the program's own header, read whole
 cpp_note_itas([function(_, Sto, R, N, Ps, V, _)|Is], P) :- atom(N), !, ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(Sto, N, Ps, V, P) ), cpp_note_itas(Is, P).   % AN ASM LABEL NAMES THE SYMBOL (1.6.146): `int gm_seven() asm("gm_impl");' was called as `_Z8gm_sevenv'
-cpp_note_itas([declaration(_, Sto, _, Vs)|Is], P) :- !, forall(member(var(N, fn(R, Ps, V), _), Vs), ( atom(N), \+ catch(ccl_asm_of(R, N, _), _, fail) -> cpp_note_ita(Sto, N, Ps, V, P) ; true )), cpp_note_itas(Is, P).
+cpp_note_itas([function(_, Sto, _, operator(Op), Ps, V, _)|Is], P) :- !, cpp_note_op_ita(Sto, Op, Ps, V, P), cpp_note_itas(Is, P).
+cpp_note_itas([declaration(_, Sto, _, Vs)|Is], P) :- !, forall(member(var(N, fn(R, Ps, V), _), Vs), ( atom(N), \+ catch(ccl_asm_of(R, N, _), _, fail) -> cpp_note_ita(Sto, N, Ps, V, P) ; N = operator(Op) -> cpp_note_op_ita(Sto, Op, Ps, V, P) ; true )), cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
-cpp_note_ita(Sto, N, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
-    catch(cpp_program_ita(P, N, Ps, V, Sym), _, fail), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ),
+cpp_note_ita(Sto, N, Ps, V, P) :- cpp_note_ita_(Sto, N, N, Ps, V, P).
+cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
+    catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ),
     \+ '$cpp_ita'(N, K, _), !, assertz('$cpp_ita'(N, K, Sym)).
-cpp_note_ita(_, _, _, _, _).
+cpp_note_ita_(_, _, _, _, _, _).
+%% ... A FREE OPERATOR TOO (1.6.147; <operator-name>): `P operator+(const P &, const P &)', the desugaring's `op.plus.2', is
+%% `_ZplRK1PS1_', in a namespace `_ZN3geoplENS_1PES0_'; a literal operator `_Zli3_kmy'. An allocation function is its
+%% symbol already (0.202), and a conversion function is a member
+cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
+cpp_note_op_ita(_, _, _, _, _).
 %% ... the names: `F.Key' always, and F alone where one key of it is noted
 %% ... AND A METHOD OF A CLASS OF THE PROGRAM, static or not, by its class's chain and its const (1.6.140; the road of an
-%% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A constructor, a
-%% destructor, an operator, a template's member and a local class's keep their names
-cpp_member_itas :- forall(( '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), member(method(_, Qs, _, M, Ps0, V0, _), Ms), atom(M), M \== C,
-                            catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
-                            catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M, Qs, Ps0, MN), _, fail),
+%% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
+%% keep their names. A MEMBER OPERATOR AND A CONVERSION FUNCTION TOO (1.6.147): `P &operator+=(const P &)' is
+%% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
+cpp_member_itas :- forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
+                            catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
+                            catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail),
                             \+ '$cpp_ita_sym'(MN, _) ),
-                          assertz('$cpp_ita_sym'(MN, Tg))).
+                          assertz('$cpp_ita_sym'(MN, Tg))),
+    forall(( cpp_ita_prog_class(C, Ms, Path, Chain), cpp_ita_ctor_ps(C, Ms, Ps0, PsI), catch(cpp_mangle(C, C, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _),
+             catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail),
+             catch(cpp_ita_function(Path, Chain, '$ctor', [], Ps1, false, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$ctor2', [], Ps1, false, T2), _, fail) ),
+           cpp_ita_twins(C, MN, T1, T2)),
+    forall(( cpp_ita_prog_class(C, _, Path, Chain), atomic_list_concat([C, '.dtor.0'], MN), \+ '$cpp_ita_sym'(MN, _),
+             catch(cpp_ita_function(Path, Chain, '$dtor', [], [], false, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$dtor2', [], [], false, T2), _, fail),
+             catch(cpp_ita_function(Path, Chain, '$dtor_del', [], [], false, T0), _, fail) ),
+           ( cpp_ita_twins(C, MN, T1, T2), atomic_list_concat([C, '.dtor_del.0'], DN), assertz('$cpp_ita_sym'(DN, T0)) )).
+cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C),
+    catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
+cpp_ita_method_name(C, M, M) :- atom(M), !, M \== C.
+cpp_ita_method_name(C, operator(conv(T0)), operator(conv(T))) :- !, catch(cpp_in_class(C, cpp_resolved_params([param(T0, x)], [param(T, _)])), _, fail).
+cpp_ita_method_name(_, operator(Op), operator(Op)) :- \+ cpp_alloc_op(Op), \+ Op = literal(_).
+%% ... A CONSTRUCTOR AND A DESTRUCTOR (1.6.147; <ctor-dtor-name>): the desugaring's `P.P.int' is the complete object's
+%% `_ZN1PC1Ei', and `P.dtor.0' `_ZN1PD1Ev'; the base object's, `C2' and `D2', is the `.nv' twin of a class that has one
+%% (0.110, cpp_nv_twin/6), else an alias of the complete one, as clang's are (`'$cpp_ita_alias'', ir_ita_alias/6); the
+%% deleting destructor, `P.dtor_del.0', is `_ZN1PD0Ev', a function of the unit with its table (cpp_d0_fn/4). The
+%% implicit ones by their own parameters: the default, `(const P &)' and `(P &&)' (cpp_implicit_copy_ctor/3)
+cpp_ita_ctor_ps(_, Ms, Ps, Ps) :- member(ctor(_, _, Ps, _, _), Ms).
+cpp_ita_ctor_ps(_, _, [], []).
+cpp_ita_ctor_ps(C, _, [param(ref([const], base([], [typedef(C)])), '$src')], [param(ref([], base([const], [typedef(C)])), '$src')]).
+cpp_ita_ctor_ps(C, _, [param(rref([], base([], [typedef(C)])), '$src')], [param(rref([], base([], [typedef(C)])), '$src')]).
+cpp_ita_twins(C, MN, T1, T2) :- assertz('$cpp_ita_sym'(MN, T1)), atom_concat(MN, '.nv', NV), ( cpp_has_nv_form(C) -> assertz('$cpp_ita_sym'(NV, T2)) ; assertz('$cpp_ita_alias'(MN, T2)) ).
 cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
 cpp_fn_origin(Ret, V, none, decl(Ret, V)) :- !.                                          % what a DECLARATION alone can say: the result and the ellipsis a mangled name needs
 cpp_fn_origin(_, V, _, own(V)).                                                          % the program's own definition keeps its ELLIPSIS (0.100): `int f(...)' beside a template had the origin `own' alone, so the arity test never fitted it and a call the template rightly refused had no plain overload to fall to

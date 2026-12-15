@@ -330,6 +330,14 @@ cpp_register_([function(_, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
     cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_fn_name(N, Ps, yes, Name),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
     cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret), ccl_declare(Name, fn(Ret, Ps1, V)), cpp_note_defaults(Name, Ps),
     cpp_register_(Is).
+%% ... AND ONE THAT THE UNIT DECLARES AND ANOTHER DEFINES (1.6.147; [over.match.oper]/3.2): `Q operator-(const Q &, const Q &);'
+%% was in no table, so `c - a' over two Q's converted both by `operator int()' and subtracted the ints, where clang++ calls the
+%% declared operator; its symbol is the Itanium one (cpp_note_op_ita/5). A deleted one is 0.257's (cpp_note_op_del/3)
+cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator(_), fn(_, _, _), _), Vs), !,
+    forall(( member(var(operator(Op), fn(Ret0, Ps, V), I), Vs), is_list(Ps), \+ ccl_deleted_body(I, _), \+ cpp_alloc_op(Op), Op \= conv(_), cpp_free_operator(Op, Ps, N) ),
+           ( cpp_fn_put(N, Ps, none, decl(Ret0, V)), cpp_fn_name(N, Ps, no, Name), cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret),
+             ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
+    cpp_register_(Is).
 cpp_register_([function(_, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
     cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_defaults(Name, Ps),
     ( Name == N -> true ; ccl_declare(Name, fn(Ret, Ps, V)) ),                                     % an overload's own name is not in the table the reader built

@@ -114,6 +114,13 @@ if [ -f "$XS/include/c++/v1/vector" ] && [ -f "$XS/lib/libc++.so.1" ] && [ -n "$
 1 2 3 60 | 245 | 8 8 | 16 16"
   check "C++ pointers to member functions cross a call to clang++'s code on aarch64 both ways (ARM's { ptr, adj })" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/memptr_helper.cpp" -o xmemptr_helper.o && ccl_xcapped "$CXX" $T "$ROOT/test/cpp/link/memptr_main.cpp" xmemptr_helper.o -o xmemptr > xmemptr.log 2>&1 && $QE ./xmemptr)" "11 21 53 42 63 | 11 21 53 42 63 | 1 0 0 1"
   check "C++ a by-value parameter of a class with a destructor crosses a call to clang++'s code on aarch64 both ways, destroyed once by the caller" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/byval_helper.cpp" -o xbyval_helper.o && ccl_xcapped "$CXX" $T "$ROOT/test/cpp/link/byval_main.cpp" xbyval_helper.o -o xbyval > xbyval.log 2>&1 && $QE ./xbyval)" "[1] ~T(1) [102] ~T(102) ~T(2) ~T(103) ~T(3) ~T(3) [212] live 0"
+  check "C++ the program's own functions cross a link with clang++'s code on aarch64 both ways by their Itanium names (1.6.140, 1.6.146)" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/names_helper.cpp" -o xnames_helper.o && ccl_xcapped "$CXX" $T "$ROOT/test/cpp/link/names_main.cpp" xnames_helper.o -o xnames > xnames.log 2>&1 && $QE ./xnames)" "8 3 15 7 6 60 48 3 30
+306 205 307"
+  check "C++ the program's constructors, destructors, operators and conversion functions cross a link with clang++'s code on aarch64 both ways by their Itanium names (1.6.147)" "$(cd "$D" && $XREF -std=c++17 -c "$ROOT/test/cpp/link/specials_helper.cpp" -o xspecials_helper.o && ccl_xcapped "$CXX" $T "$ROOT/test/cpp/link/specials_main.cpp" xspecials_helper.o -o xspecials > xspecials.log 2>&1 && $QE ./xspecials)" "21 70 0 -7 5 1 2 9
+5
+~VB 4
+~VB 5
+-52 live 0"
 else
   echo "SKIP the C++ part: no libc++ of aarch64 at $XS (Debian and Ubuntu: dpkg-deb -x the arm64 libc++-NN-dev, libc++1-NN, libc++abi-NN-dev, libc++abi1-NN, libunwind-NN and libunwind-NN-dev into $SYS), no clang++ or no aarch64-linux-gnu-g++"
 fi
