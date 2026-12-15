@@ -463,7 +463,7 @@ cpp_own_value(E, C, Cat) :- cpp_init_arg_class(E, C), ( cpp_arg_lvalue(E) -> Cat
 cpp_pick_q([Q-Ps], _, Q-Ps) :- !.
 cpp_pick_q(Cands, Args, Best) :- cpp_best_q(Cands, Args, none, -1, Best).
 cpp_best_q([], _, Best, _, Best).
-cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_constraint_count(Q, CB), S is (S1 * 2 + Bonus + RB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_nearer_bases(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
+cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_vol_bonus(Q, VB), cpp_constraint_count(Q, CB), S is ((S1 * 2 + Bonus + RB) * 2 + VB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_nearer_bases(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
 %% ... AND, LAST, BY ITS CONSTRAINTS ([over.match.best]/2.6; 0.112): of two members that tie, the one whose trailing
 %% requires-clause holds -- the only kind still a candidate -- is the more constrained, counted by conjuncts as a partial
 %% specialization's are (cpp_constraint_count). libc++'s iota_view writes `constexpr auto end() const' beside
@@ -487,11 +487,28 @@ cpp_obj_cat(_, none).
 %% scored lower (cpp_const_bonus), so a class whose const member's requires-clause is unmet still answered through
 %% the non-const one: `range<const transform_view<filter_view<...>>>' held by transform_view's `begin()', and
 %% take_view's `end() const requires range<const _View>' was walked and refused no_constructor (0.113). `constmember.cpp'.
-cpp_const_viable(Qs) :- ( cpp_obj_const_now(const) -> ( memberchk(const, Qs) ; memberchk(static, Qs) ; memberchk(explicit_this(_, _), Qs) ; memberchk(closure, Qs) ), ! ; true ).   % a closure's operator() is const unless `mutable' ([expr.prim.lambda.closure]/5), which this compiler does not mark (`mutable' is read and dropped)
+cpp_const_viable(Qs) :- ( cpp_obj_const_now(const) -> ( memberchk(const, Qs) ; memberchk(static, Qs) ; memberchk(explicit_this(_, _), Qs) ; memberchk(closure, Qs) ), ! ; true ), cpp_vol_viable(Qs).   % a closure's operator() is const unless `mutable' ([expr.prim.lambda.closure]/5), which this compiler does not mark (`mutable' is read and dropped)
 cpp_const_bonus(Qs, 1) :- cpp_obj_const_now(K), K \== none, ( K == const -> memberchk(const, Qs) ; \+ memberchk(const, Qs) ), !.
 cpp_const_bonus(_, 0).
-cpp_method_on(Obj, C, M, Args, Name, Hops) :- cpp_obj_const(Obj, K), cpp_obj_cat(Obj, Cat), cpp_with_obj_expr(Obj, cpp_with_obj_cat(Cat, cpp_with_obj_const(K, cpp_method(C, M, Args, Name, Hops)))).
-cpp_method_on_ptr(P, C, M, Args, Name, Hops) :- cpp_ptr_const(P, K), cpp_with_obj_expr(deref(P), cpp_with_obj_cat(lvalue, cpp_with_obj_const(K, cpp_method(C, M, Args, Name, Hops)))).
+%% ... AND A NON-VOLATILE MEMBER IS NO CANDIDATE ON A VOLATILE OBJECT of the program (1.6.152; [over.match.funcs]/4, its implicit
+%% object parameter `C &' binds no volatile lvalue), and of two, the one whose `volatile' is the object's ranks first, below the
+%% arguments and the const: `int f(); int f() volatile;' over a plain object calls the first, over a volatile one the second.
+%% Until 1.6.152 the pair was refused by name, `volatile_overload(f)'; a library's keeps its first, as before
+cpp_vol_viable(Qs) :- ( nb_getval('$cpp_in_lib', no), cpp_obj_vol_now(vol) -> ( memberchk(volatile, Qs) ; memberchk(static, Qs) ; memberchk(explicit_this(_, _), Qs) ), ! ; true ).
+cpp_vol_bonus(Qs, 1) :- cpp_obj_vol_now(K), K \== none, ( K == vol -> memberchk(volatile, Qs) ; \+ memberchk(volatile, Qs) ), !.
+cpp_vol_bonus(_, 0).
+cpp_obj_vol_now(K) :- ( nb_current('$cpp_obj_vol', K0) -> K = K0 ; K = none ).
+cpp_with_obj_vol(K, Goal) :- cpp_obj_vol_now(K0), nb_setval('$cpp_obj_vol', K),
+    ( catch(Goal, E, (nb_setval('$cpp_obj_vol', K0), throw(E))) -> nb_setval('$cpp_obj_vol', K0) ; nb_setval('$cpp_obj_vol', K0), fail ).
+cpp_obj_vol(arrow(P, _), K) :- !, cpp_ptr_vol(P, K).
+cpp_obj_vol(Obj, K) :- ( ccl_type_of(Obj, T), T \== unknown -> ( cpp_type_vol(T) -> K = vol ; K = plain ) ; K = none ).
+cpp_ptr_vol(P, K) :- ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)) -> ( cpp_type_vol(PT) -> K = vol ; K = plain ) ; K = none ).
+cpp_type_vol(base(Q, _)) :- memberchk(volatile, Q), !.
+cpp_type_vol(base(Q, [typedef(N)])) :- nb_getval('$cpp_in_lib', no), atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(volatile, RQ), !.
+cpp_type_vol(ref(_, T)) :- !, cpp_type_vol(T).
+cpp_type_vol(rref(_, T)) :- !, cpp_type_vol(T).
+cpp_method_on(Obj, C, M, Args, Name, Hops) :- cpp_obj_const(Obj, K), cpp_obj_vol(Obj, VK), cpp_obj_cat(Obj, Cat), cpp_with_obj_expr(Obj, cpp_with_obj_cat(Cat, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))).
+cpp_method_on_ptr(P, C, M, Args, Name, Hops) :- cpp_ptr_const(P, K), cpp_ptr_vol(P, VK), cpp_with_obj_expr(deref(P), cpp_with_obj_cat(lvalue, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))).
 %% THE OBJECT EXPRESSION A MEMBER CALL IS MADE ON (0.117), for a member with an explicit object parameter ([dcl.fct]/6, C++23's
 %% `this Self &&self'): the object is the call's first argument, and the template parameter of its type is deduced from it
 %% as from any argument -- an lvalue gives `Self = D &', a prvalue `D', the DERIVED class the call was made on, which is what
@@ -757,8 +774,8 @@ cpp_required([_|Ps], N) :- cpp_required(Ps, N0), N is N0 + 1.
 cpp_mangle_q(C, M, Qs, Ps, Name) :- select(ellipsis_twin, Qs, Qs1), !, cpp_mangle_q(C, M, Qs1, Ps, N0), atom_concat(N0, '.z', Name).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_mark_va_twins/2)
 cpp_mangle_q(C, M, Qs, Ps, Name) :- \+ M = operator(conv(_)), select(requires(R), Qs, Qs1), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle_q(C, M, Qs1, Ps, N0), cpp_req_key(R, K), atomic_list_concat([N0, '.rq', K], Name).
-cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ), \+ M = operator(conv(_)), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
-    cpp_mangle(C, M, Ps, N0), ( memberchk(const, Qs) -> Cq = '.c' ; Cq = '' ),
+cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ M = operator(conv(_)), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
+    cpp_mangle(C, M, Ps, N0), ( memberchk(const, Qs) -> Cq0 = '.c' ; Cq0 = '' ), ( memberchk(volatile, Qs), \+ cpp_lib_class(C) -> atom_concat(Cq0, '.v', Cq) ; Cq = Cq0 ),   % a VOLATILE member of the program's is another function (1.6.152), `.v' after the `.c'
     ( memberchk(refq(lvalue), Qs) -> Rq = '.r' ; memberchk(refq(rvalue), Qs) -> Rq = '.rr' ; Rq = '' ),   % A REF-QUALIFIED MEMBER IS ANOTHER FUNCTION too ([over.match.funcs]): `.r' for `&', `.rr' for `&&', after the `.c' -- optional's storage writes `__get() &', `const &', `&&' and `const &&', and on one name the last declared won
     atomic_list_concat([N0, Cq, Rq], Name).
 cpp_mangle_q(C, M, _, Ps, Name) :- cpp_mangle(C, M, Ps, Name).
@@ -871,7 +888,7 @@ cpp_plain_params_seq([P|Ps], [param(T, N)|Qs]) :- cpp_param_t(P, T0), !, arg(2, 
 cpp_plain_params_seq([P|Ps], [P|Qs]) :- cpp_plain_params_seq(Ps, Qs).
 cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
 %% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2)
-cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(const, Quals) -> Q = [const|Marks] ; Q = Marks ).
+cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
 cpp_refuse(L, What) :- ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
 cpp_refuse_stmt(What) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, What).

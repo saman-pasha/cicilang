@@ -1546,6 +1546,7 @@ dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of ty
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).
 dr_value_text(delete_nonptr(A), ['cannot delete expression of type ''', A, '''']).   % a delete of what is no pointer (1.6.76)
 dr_value_text(const_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''const ', S, ''', but function is not marked const']) :- dr_class_spelled(C, S).   % a non-const member on a const object (1.6.76)
+dr_value_text(vol_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''volatile ', S, ''', but function is not marked volatile']) :- dr_class_spelled(C, S).   % a member that is not volatile on a volatile object (1.6.152)
 dr_value_text(const_this_as(M, A), ['''this'' argument to member function ''', M, ''' has type ''', A, ''', but function is not marked const']).   % ... by its typedef's name (1.6.83)
 dr_value_text(abstract_var(C), ['variable type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % an object of an abstract class (1.6.76)
 dr_value_text(abstract_array(C), ['array of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).

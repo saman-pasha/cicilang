@@ -683,6 +683,7 @@ cpp_mdef_item(declare(L, base(Q, [class(K, scoped(Path, Nested), Bases, Ms)])), 
 cpp_sto_quals(Sto, Qs) :- cpp_sto_quals(Sto, Qs0, S0), ( S0 == none -> Qs = Qs0 ; Qs = [S0|Qs0] ).
 cpp_sto_quals(const(S), [const|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0).
 cpp_sto_quals(refq(K, S), [refq(K)|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0).   % ITS REF-QUALIFIER (1.6.146): the member it defines is the `&' or the `&&' overload, `A.lv.0.r' (cpp_mangle_q/5)
+cpp_sto_quals(vol(S), [volatile|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0).   % ITS VOLATILE (1.6.152): the member it defines is the volatile overload, `A.cv.0.c.v'
 cpp_sto_quals(hidden(S), [hidden|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0).   % `__visibility__("hidden")' on the definition (0.112): never the shipped library's
 cpp_sto_quals(mreq(R, S), [requires(R)|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0).   % its trailing requires-clause (0.205), the reader's mreq(R, Sto): the declaration it defines has the same (cpp_mdef_match/9)
 cpp_sto_quals(S, [], S).

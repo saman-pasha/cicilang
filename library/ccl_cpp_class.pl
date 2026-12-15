@@ -66,15 +66,9 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_volatile_twin_check(Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
     ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), cpp_declare_later(C).
-%% TWO METHODS THAT DIFFER IN `volatile' ALONE (1.6.149; [over.match.funcs]/4): `int f(); int f() volatile;' are two overloads
-%% of one name in the desugaring, which picks no member by the object's volatile, and LLVM said `invalid redefinition'; the
-%% program's pair is refused by name, a library's keeps its first (std::atomic's `store() volatile' before `store()')
-cpp_volatile_twin_check(Ms) :- ( nb_getval('$cpp_in_lib', no), member(method(L, Qs1, _, M, Ps1, _, _), Ms), is_list(Qs1), memberchk(volatile, Qs1),
-        member(method(_, Qs2, _, M, Ps2, _, _), Ms), is_list(Qs2), \+ memberchk(volatile, Qs2), length(Ps1, N), length(Ps2, N),
-        ( memberchk(const, Qs1) -> memberchk(const, Qs2) ; \+ memberchk(const, Qs2) ), Ps1 =@= Ps2 -> cpp_refuse(L, volatile_overload(M)) ; true ).
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
 %% no_member(m, ...)' at the constructor that its default member initializer made

@@ -731,6 +731,7 @@ cpp_free_specs_check(_, _).
 %% qualifier', `int h() const & noexcept { ... }' `... 'const &' qualifier'; the reader keeps them as `const(Sto)' and
 %% `refq(K, Sto)' (ccl_sto_quals/3); a noexcept's `nxif(E, Sto)' is gone before this check (the clause of 0.199 above)
 cpp_free_quals(refq(K, S), Ws) :- !, cpp_free_quals(S, Ws0), ( K == rvalue -> R = '&&' ; R = '&' ), append(Ws0, [R], Ws).
+cpp_free_quals(vol(S), Ws) :- !, cpp_free_quals(S, Ws0), append(Ws0, [volatile], Ws).   % and its volatile, after the const (1.6.152)
 cpp_free_quals(const(S), [const|Ws]) :- !, cpp_free_quals(S, Ws).
 cpp_free_quals(_, []).
 %% ... AND A DEFINITION'S PARAMETER (1.6.78; [class.abstract]/3), `parameter type 'A' is an abstract class' at its line, a free
@@ -880,13 +881,14 @@ cpp_ita_thunks(Is, Ds, Fs) :- findall(T-F, ( catch('$cpp_table'(_, C), _, fail),
 cpp_ita_thunk(Is, Ds, C, TN, function(L, Sto, Ret, TN, [param(TT, this)|Ps1], Var, Body)) :-
     \+ cpp_lib_class(C), \+ catch('$cpp_lname'(C, _, _), _, fail), catch(cpp_class_scope(C, Path, _), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ),
     '$cpp_poly_extra'(C, N, S), cpp_poly_hops(C, S, Hops), cpp_class_l(N, cls(_, _, _, _, NSlots)), member(slot(M, K, Ret, Ps, Var), NSlots),
-    cpp_ita_thunk_impl(C, N, M, K, Impl, Own), \+ cpp_final_impl(C, M, K, _, _), \+ cpp_ita_covariant(Impl, Ret),
+    cpp_ita_thunk_impl(C, N, M, K, Impl, Own), \+ cpp_final_impl(C, M, K, _, _),
     memberchk(Own, Ds), cpp_item_def_sto(Is, Own, none), memberchk(Impl, Ds), Sto = none,   % strong, as clang++'s in the override's unit, the deleting destructor's too: no call of the unit names it
-    cpp_vtt_sub_off(C, Hops, OS), OS > 0, cpp_ita_thunk_code(C, Hops, OS, M, K, Code),
+    cpp_vtt_sub_off(C, Hops, OS), OS > 0, cpp_ita_thunk_code(C, Hops, OS, M, K, Code0),
+    ( cpp_ita_covariant(Impl, Ret, Y, X) -> cpp_ita_ret_code(Y, X, RC), Code = c(Code0, RC) ; Code = Code0 ),
     cpp_slot_name(M, K, SN), atomic_list_concat([C, '.itathunk', S, '.', SN], TN), \+ '$cpp_ita_thunk'(TN, _, _), assertz('$cpp_ita_thunk'(TN, Impl, Code)),
     cpp_vt_owner(N, Owner), ( memberchk(M, ['$dtor', '$dtor_del']) -> cpp_this_type(Owner, [], [dying], TT) ; cpp_this_type(Owner, [], TT) ),
     cpp_thunk_params(Ps, 1, Ps1, Ids), CT = ptr([], base([], [typedef(C)])), Ch = ptr([], base([], [char])),
-    P0 = bin('+', cast(Ch, id(this)), int(NV0)), ( Code = h(NV0) -> P = P0 ; Code = v(NV0, VO), P = bin('+', P0, deref(cast(ptr([], base([], [long])), bin('+', deref(cast(ptr([], Ch), P0)), int(VO))))) ),
+    P0 = bin('+', cast(Ch, id(this)), int(NV0)), ( Code0 = h(NV0) -> P = P0 ; Code0 = v(NV0, VO), P = bin('+', P0, deref(cast(ptr([], base([], [long])), bin('+', deref(cast(ptr([], Ch), P0)), int(VO))))) ),
     Call = call(id(Impl), [cast(CT, P)|Ids]), ( ccl_resolve_type(Ret, base(_, [void])) -> Body = block([expr(L, Call)]) ; Body = block([return(L, Call)]) ),
     L = 0, ( '$cpp_libfn'(TN) -> true ; assertz('$cpp_libfn'(TN)) ).
 %% ... the class's own override that a sub-object's slot holds, and the function whose definition says how it is defined: a
@@ -894,10 +896,13 @@ cpp_ita_thunk(Is, Ds, C, TN, function(L, Sto, Ret, TN, [param(TT, this)|Ps1], Va
 cpp_ita_thunk_impl(C, N, '$dtor', _, Impl, Impl) :- !, cpp_own_dtor(C, Impl), \+ cpp_dtor(N, Impl).
 cpp_ita_thunk_impl(C, N, '$dtor_del', _, Impl, Own) :- !, cpp_own_dtor(C, Own), cpp_d0_name(C, Impl), \+ cpp_d0_name(N, Impl).
 cpp_ita_thunk_impl(C, N, M, K, Impl, Impl) :- cpp_slot_own(C, M, K), cpp_slot_impl(C, M, K, Impl), \+ cpp_slot_impl(N, M, K, Impl).
-%% ... an override whose result is a pointer or a reference to another class than the slot's has a covariant thunk, `_ZTc', not
-%% done: it keeps the tables' own
-cpp_ita_covariant(Impl, Ret) :- ccl_declared(Impl, T), ccl_resolve_type(T, fn(R1, _, _)), cpp_ita_ret_tag(R1, A), cpp_ita_ret_tag(Ret, B), A \== B.
+%% ... AN OVERRIDE WHOSE RESULT IS A POINTER OR A REFERENCE TO A DERIVED CLASS OF THE SLOT'S has a covariant thunk (1.6.152;
+%% Itanium 5.1.4 `Tc'), `_ZTchn16_h16_NK1D5cloneEv': `this' moved as above, the result converted from the override's class Y to
+%% the slot's X by the return, `h<off>_' X's fixed offset in Y, `v0_<vbo>_' through Y's vbase offset of a virtual X (cpp_vbo/4)
+cpp_ita_covariant(Impl, Ret, Y, X) :- ccl_declared(Impl, T), ccl_resolve_type(T, fn(R1, _, _)), cpp_ita_ret_tag(R1, Y), cpp_ita_ret_tag(Ret, X), Y \== X.
 cpp_ita_ret_tag(R, Tag) :- ccl_resolve_type(R, R0), ( R0 = ptr(_, B) ; R0 = ref(_, B) ; R0 = rref(_, B) ), !, ccl_resolve_type(B, base(_, [S])), ( S = struct(Tag, _) ; S = typedef(Tag) ), !.
+cpp_ita_ret_code(Y, X, v(0, VO)) :- cpp_vbases_of(Y, Vs), memberchk(X, Vs), !, cpp_vbo(Y, plain, [], Es), nth0(I, Es, E), E == X, !, VO is -(24 + 8 * I).
+cpp_ita_ret_code(Y, X, h(Off)) :- cpp_nv_hops(Y, X, H), cpp_vtt_sub_off(Y, H, Off).
 %% ... `h(NV)' a fixed adjustment; `v(NV, VO)' to the virtual base that holds the sub-object, then by its vcall offset: the holder
 %% lays each virtual base at a member of its own, so no place of one is inside another's
 cpp_ita_thunk_code(C, Hops, OS, M, K, v(NV, VO)) :- cpp_ita_thunk_vbase(C, Hops, V, VL), !, cpp_vtt_sub_off(C, VL, OV), NV is OV - OS,
@@ -909,6 +914,7 @@ cpp_item_def_sto(Is, K, Sto) :- member(I, Is), ( I = function(_, Sto, _, K, _, _
 %% ... and its symbol, once the override's is spelled (cpp_member_itas/0)
 cpp_ita_call_offset(h(NV), CO) :- cpp_ita_offset_num(NV, A), atomic_list_concat([h, A, '_'], CO).
 cpp_ita_call_offset(v(NV, VO), CO) :- cpp_ita_offset_num(NV, A), cpp_ita_offset_num(VO, B), atomic_list_concat([v, A, '_', B, '_'], CO).
+cpp_ita_call_offset(c(T, R), CO) :- cpp_ita_call_offset(T, A), cpp_ita_call_offset(R, B), atomic_list_concat([c, A, B], CO).
 cpp_ita_offset_num(X, A) :- ( X < 0 -> Y is -X, atom_concat(n, Y, A) ; atom_number(A, X) ).
 %% the instances made while the unit was walked join its items; walking them may make more
 cpp_flush_instances(Is0, Is) :-

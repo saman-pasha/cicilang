@@ -1428,6 +1428,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; E = call(F0, As) )
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64)
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), catch(ccl_type_of(X, PT0), _, fail), nonvar(PT0), ccl_unref(PT0, PT1), catch(ccl_resolve_type(PT1, ptr(_, base(PQ, _))), _, fail), memberchk(const, PQ) -> cpp_const_this_refuse(M, C)   % ... and a non-const member through a pointer to a const object (1.6.76)
+    ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), cpp_ptr_vol(X, vol) -> cpp_vol_this_refuse(M, C)   % ... and one that is not volatile through a pointer to a volatile object (1.6.152)
     ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_refuse(0, no_member(M, XT))   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
     ;   cpp_callee_count_wrong(arrow(X, M), As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
     ;   E = call(arrow(X, M), As) ).
@@ -1617,9 +1618,13 @@ cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
 %% A MEMBER OF A CALL'S CLASS VALUE WITH A DESTRUCTOR (1.6.149; [class.temporary]/4): `lit(9).v' and `lit(9).get()' read the call's
 %% value and never destroyed it, where `Q(9).v' did; the value initializes a temporary of the statement, destroyed at its end, and the
 %% member is the temporary's, the initialization before it in a comma. Outside a statement walk the value is the call's, as it was
-cpp_prvalue_temp(X, id(Tmp), init, E0, comma(assign('=', id(Tmp), X), E0)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_dtor_prvalue(X, T, Dtor), !,
+cpp_prvalue_temp(X, id(Tmp), init, E0, comma(assign('=', id(Tmp), X), E0)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_member_prvalue(X, T, Dtor), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_prvalue_temp(X, X, _, _, _).
+%% ... A CONDITIONAL OF TWO SUCH CALLS TOO (1.6.152; [expr.cond]/7, a prvalue of the class): `(c ? lit(5) : lit(6)).v' never destroyed the
+%% value that the taken arm gave
+cpp_member_prvalue(X, T, Dtor) :- cpp_dtor_prvalue(X, T, Dtor), !.
+cpp_member_prvalue(cond(_, A, B), T, Dtor) :- cpp_dtor_prvalue(A, T, Dtor), cpp_dtor_prvalue(B, T, Dtor).
 cpp_call_member_(Ctx, X, M, As, E) :-
     (   cpp_class_of_type_of(X, C), length(As, N), cpp_method_on(X, C, M, As, Name, Hops)
     ->  cpp_check_access_obj(Ctx, C, M), cpp_fill_defaults(Name, As, As1), cpp_member_lref_check(C, M, Name, As1), cpp_member_ptr_check(C, M, Name, As1, yes),
@@ -1636,6 +1641,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_tmpl_misfit(C, M, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER TEMPLATE THAT AN ARGUMENT MISFITS (1.6.66): it was `no_member(g, A)'
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
         ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, _, _, _, _) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
+        ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), cpp_obj_vol(X, vol), cpp_class_method(XC0, M, _, _, _, _) -> cpp_vol_this_refuse(M, XC0)   % ... and a member that is not volatile of a volatile object (1.6.152)
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
         ; cpp_scalar_object(XT) -> cpp_no_member(M, XT)                       % ... and a SCALAR has no member at all (0.127): `decltype(c.size(), 0)' over an int held, and the lowering refused the body
         ; cpp_callee_count_wrong(member(X, M), As, W) -> cpp_refuse_prog(W)               % ... and one called with another count of arguments than its type's (0.302)
@@ -2643,6 +2649,10 @@ cpp_const_this_refuse(M, C) :- cpp_refuse(0, non_const_member_on_const(M, C)).
 cpp_const_this_refuse(M, _, T) :- nb_getval('$cpp_in_lib', no), T = base(Q, [typedef(_)]), ( memberchk(const, Q) -> true ; cpp_type_const(T) ),   % a const of its own beside the name kept, `const T' (aka 'const S') (1.6.83, mended after chain87: it was 'const S'); a type that is no const, a lambda's capture's, is the object's own words (mended after chain87's C++ gate: lambda_method.cpp)
     catch(ir_type_aka(T, A), _, fail), atom(A), \+ sub_atom(A, _, _, _, '.'), !, cpp_refuse_stmt(const_this_as(M, A)).
 cpp_const_this_refuse(M, C, _) :- cpp_const_this_refuse(M, C).
+%% ... AND A MEMBER THAT IS NOT VOLATILE ON A VOLATILE OBJECT (1.6.152; [over.match.funcs]/4): clang++'s `'this' argument to member
+%% function 'f' has type 'volatile A', but function is not marked volatile' where the class has one member of the name, and
+%% `no matching member function for call to 'f'' where it has more; it was `no member named 'f' in 'volatile A''
+cpp_vol_this_refuse(M, C) :- findall(x, cpp_class_method(C, M, _, _, _, _), Xs), ( Xs = [_] -> cpp_refuse_stmt(vol_this(M, C)) ; cpp_refuse_stmt(no_matching_member(M)) ).
 %% AN ARRAY ASSIGNED (1.6.76): clang++'s `array type 'int[2]' is not assignable', the lowering's ir_arr_target/2, in the
 %% program's code; the desugaring had made it a copy of the right operand's elements, or of a scalar
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_type_text(T, A), atom(A), !, cpp_refuse_stmt(arr_assign(A)).

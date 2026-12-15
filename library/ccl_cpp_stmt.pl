@@ -731,6 +731,11 @@ cpp_xvalue_object(call(scoped(_, move), _)).
 cpp_xvalue_object(ccast(_, rref(_, _), _)).
 cpp_xvalue_object(X) :- cpp_xvalue_call(X).
 cpp_xvalue_object(member(X, _)) :- cpp_xvalue_object(X).
+cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
+%% materialized): `int &&y = Q(13).v;', `lit(13).v' and `(c ? Q(1) : Q(2)).v' bind, where `rvalue reference to type 'int' cannot bind
+%% to lvalue of type 'int'' refused them
+cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
+cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 cpp_stmts(_, [], []).
 %% A TYPEDEF IN A BLOCK IS SUBSTITUTED INTO THE STATEMENTS THAT FOLLOW IT, as a template's parameter already is.
 %% libc++ writes `using _ValueType = typename iterator_traits<_ContiguousIterator>::value_type;' inside
@@ -1175,6 +1180,14 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(T0), T0 = 
     \+ cpp_type_const(X), \+ cpp_top_const(X), catch(ccl_resolve_type(X, R), _, fail), \+ cpp_type_const(R), \+ cpp_top_const(R), R \= arr(_, _),   % a pointer's own const too: the clause is not asked again
     catch(( cpp_expr(Ctx, I, I1), cpp_lvalue(I1), cpp_const_place(I1) ), _, fail), !,
     ccl_add_quals([const], X, X1), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, ref(Q, X1), I)|Vs], Pieces).
+%% A REFERENCE TO A CLASS BOUND TO A VALUE OF ANOTHER CLASS THAT ITS CONSTRUCTOR TAKES BINDS A TEMPORARY OF THE CLASS (1.6.152;
+%% [dcl.init.ref]/5.4.1, [class.temporary]/6): `const W &f = v;' and `W &&e = v;' over `W(const V &)' are `W(v)', the temporary
+%% living as long as the reference; the reference was bound to v's bytes, `f.z' the V's first member, and no destructor ran
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(I), I \= ctor(_), I \= init(_), I \== none, atom(N), Sto \== extern, nb_getval('$cpp_in_lib', no),
+    catch(( ccl_resolve_type(T0, RT0), ( RT0 = rref(_, X) ; RT0 = ref(_, X), cpp_type_const(X) ), cpp_class_of_type(X, C), atom(C), cpp_class(C, _),
+            cpp_unevaluated(cpp_expr(Ctx, I, A)), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D) ), _, fail),
+    D \== C, \+ cpp_derives(D, C), \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), ( cpp_ctor_takes_rec(C, D) -> K = C ; cpp_conv_to_derived(D, C, K) ), !,
+    cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, call(id(K), [I]))|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(I), ( I = move(X) ; I = call(scoped(_, move), [X]) ), atom(N),
     catch(ccl_resolve_type(T0, RT), _, fail), ( RT = rref(_, _) ; RT = ref(_, _) ), cpp_lvalue(X),
     catch(ccl_type_of(X, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT), cpp_class_of_type(XT, _), !,
@@ -1182,6 +1195,15 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(I), ( I = 
 cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), I \= ctor(_), I \= init(_), I \== none,
     catch(( cpp_type(T0, T1), ( T1 = ref(_, RT) ; T1 = rref(_, RT) ), cpp_class_of_type(RT, C), cpp_unevaluated(cpp_expr(Ctx, I, A)), cpp_copy_init_misfit(C, A),
             cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(RT, RS) ), _, fail), !,
+    cpp_refuse(L, cpp_no_conversion(initializing, AS, RS)).
+%% ... AND ONE OF ANOTHER CLASS THAT NOTHING CONVERTS (1.6.152; [dcl.init.ref]/5.4.1): `S &&r = t;' and `const S &c = t;' over a class T
+%% that is no S, derives from none, has no conversion to S and that no constructor of S takes, are clang++'s `no viable conversion from
+%% 'T' to 'S'' and `... to 'const S''; they built, the reference bound to t's bytes. A non-const lvalue reference has words of its own
+cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), I \= ctor(_), I \= init(_), I \== none,
+    catch(( cpp_type(T0, T1), ( T1 = rref(_, RT) ; T1 = ref(_, RT), cpp_type_const(RT) ), cpp_rec_tag(RT, C), cpp_unevaluated(cpp_expr(Ctx, I, A)),
+            cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),
+            \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_class_converts_any(D), \+ cpp_class_ctor_any(C),
+            ir_type_aka(AT, AS), ir_type_aka(RT, RS) ), _, fail), !,
     cpp_refuse(L, cpp_no_conversion(initializing, AS, RS)).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :-
     Sto \== static, Sto \== extern, atom(N), cpp_type(T0, T1), cpp_size_by_init(T1, I0, T), ccl_resolve_type(T, arr(Bd, ET)),
@@ -1238,6 +1260,23 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
     ( Sto \== static, Sto \== extern, cpp_class_of_type(T, C2), cpp_dtor(C2, DName) -> cpp_check_access(Ctx, C2, '$dtor'), cpp_scope_end(L, N, LE), P1 = [defer(L, [], block([expr(LE, call(id(DName), [addr(id(N))]))]))|P2] ; P1 = P2 ),   % THE DESTRUCTOR'S ACCESS where a local of the class ends (0.127; [class.dtor]/15)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, P2).
 %% ... and a return's value for a scalar result (1.6.25): `return q;' in a function whose result is `long'
+%% a class that may convert to another one: a conversion function of its own, or a base's (1.6.152); a class that a constructor
+%% may make of any value: a constructor template, or a constructor whose parameters are not plain ones (an ellipsis); one of a
+%% parameter of another class makes it of a D through a second user conversion, which a reference's initialization takes not
+cpp_class_converts_any(D) :- cpp_class(D, cls(Bs, _, _, _, _, _)), Bs \== [], !.   % a base's conversion; D's own to C or to a class derived from C is the clause above's (1.6.152)
+cpp_class_ctor_any(C) :- catch('$cpp_mt'(C, ctor, _, _), _, fail), !.
+cpp_class_ctor_any(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), ( is_list(Qs), memberchk(ctor_va, Qs) -> true ; \+ ( is_list(Ps), forall(member(P, Ps), ( P = param(_, _) ; P = param(_, _, _) )) ) ), !.
+%% A CONVERSION FUNCTION OF D TO A CLASS E DERIVED FROM C (1.6.152; [dcl.init.ref]/5.4.1, [over.match.ref]): `const C &r = d;' over
+%% `operator E()' binds the C of an E temporary, `E(d)'; it bound d's bytes
+cpp_conv_to_derived(D, C, E) :- cpp_class(D, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(T)), _, _, _), Ms),
+    catch(( ccl_resolve_type(T, T1), cpp_conv_result_type(T1, T2), cpp_class_of_type(T2, E) ), _, fail), atom(E), E \== C, cpp_derives(E, C), !.
+%% a constructor of C, not explicit, that takes one argument of the record D, a class's or a plain struct's
+cpp_ctor_takes_rec(C, D) :- cpp_ctor_takes_class(C, D), !.
+cpp_ctor_takes_rec(C, D) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1),
+    Ps = [P|_], ( P = param(PT0, _) ; P = param(PT0, _, _) ), catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), _, fail), ccl_unref(PT1, PT2), cpp_rec_tag(PT2, E), E == D, !.
+%% a record's name: a class's, or a plain struct's or union's tag
+cpp_rec_tag(T, C) :- cpp_class_of_type(T, C), !.
+cpp_rec_tag(T, C) :- catch(ccl_resolve_type(T, base(_, Sp)), _, fail), ( memberchk(struct(C, _), Sp) ; memberchk(union(C, _), Sp) ), atom(C), !.
 cpp_return_int_ptr(E) :- ( nb_current('$cpp_ret', Ret), Ret \== none, \+ Ret = ref(_, _), \+ Ret = rref(_, _), \+ cpp_class_of_type(Ret, _) -> ( cpp_fsig_now(fsig(_, _, _, R4, _, _, _, _)) -> true ; R4 = none ), cpp_enum_written_call(R4, cpp_int_ptr_check(returning, Ret, E)) ; true ).   % the result as the signature writes it (1.6.121)
 %% ... a scalar's initializer of a pointer for an integer, or of an integer for a pointer (1.6.24, cpp_int_ptr_check/3)
 cpp_value_init_braces(I) :- ( I == ctor([]) ; I == init([]) ), !.   % `U u{};' and `U u = {};' are a value-initialization, its zero no integer's (1.6.106)
@@ -1434,10 +1473,22 @@ cpp_member_ext(T, I, X, XT, XD, [], I) :- I = comma(assign('=', id(X), _), M), (
 cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), M = member(_, _), cpp_member_base(M, stmt_expr(block(Is))), is_list(Is),   % ... AND A FUNCTIONAL CAST'S,
     append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(X), atom(X), nb_current('$cpp_temps', Ts), is_list(Ts),                          % `const int &s = Q(8).v;' (1.6.150): its
     select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1), cpp_member_rebase(M, id(X), M1).   % statements before the reference,
+cpp_member_ext(T, M, X, XT, XD, [if(0, C, block(B1), block(B2))], M1) :- ( T = ref(_, _) ; T = rref(_, _) ), M = member(_, _), cpp_member_base(M, cond(C, A1, A2)),   % ... AND A
+    nb_current('$cpp_temps', Ts), is_list(Ts), ccl_gensym('$tmp', X), cpp_ext_arm(A1, X, Ts, XT, XD, Y1, B1), cpp_ext_arm(A2, X, Ts, XT, XD, Y2, B2), !,   % CONDITIONAL'S
+    exclude(cpp_ext_taken([Y1, Y2]), Ts, Ts1), nb_setval('$cpp_temps', Ts1), cpp_member_rebase(M, id(X), M1).   % (1.6.152): one object, each arm's construction into it
 cpp_member_rebase(member(B0, F), New, member(B1, F)) :- !, cpp_member_rebase(B0, New, B1).                                                       % which binds the temporary's member
 cpp_member_rebase(_, New, New).
 cpp_member_base(member(B0, _), B) :- !, cpp_member_base(B0, B).
 cpp_member_base(B, B).
+%% A CONDITIONAL'S ARM WHOSE MEMBER A REFERENCE BINDS (1.6.152; [class.temporary]/6.1, [expr.cond]/7): `(c ? Q(1) : Q(2)).v' -- the
+%% arm's temporary of the statement, a functional cast's `$tmp_K', is the extended object, its flag gone, or a call's class value is
+%% assigned to it; the arm's statements run in an `if', and one destructor runs at the reference's scope's end, as clang++'s
+cpp_ext_arm(stmt_expr(block(Is)), X, Ts, XT, XD, Y, Is1) :- is_list(Is), append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(Y), atom(Y),
+    memberchk(tmp(Y, XT, D), Ts), ( nonvar(D), D = flag(F, XD) -> true ; F = none, XD = D ), atom(XD), !,
+    exclude(cpp_ext_flag_set(F), Pre, Pre1), cpp_replace_ids(Pre1, [Y-id(X)], Is1).
+cpp_ext_arm(A, X, _, XT, XD, none, [expr(0, assign('=', id(X), A))]) :- A = call(_, _), cpp_dtor_prvalue(A, XT, XD), !.
+cpp_ext_flag_set(F, expr(_, assign('=', id(F1), int(1)))) :- F1 == F.
+cpp_ext_taken(Ys, tmp(Y, _, _)) :- memberchk(Y, Ys).
 cpp_size_by_init(arr(none, E), init(Items), arr(int(K), E)) :- \+ member(item(_, pack(_)), Items), !, length(Items, K).
 cpp_size_by_init(T, _, T).
 %% ITS INITIALIZER IS MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20; 0.197): a `const' integral local initialized by a

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.151 the versions are: the module 1.6.151 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 283 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 312 (`ccl_lowering_version/1`,
+At 1.6.152 the versions are: the module 1.6.152 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 284 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 313 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -162,7 +162,9 @@ In `RULES.md`:
   `_ZTV`, as clang++'s are, and a static member function's address is its symbol; the VTT and the construction tables of
   a class with virtual bases by clang++'s names and layout are still to come. DONE IN 1.6.151, IN PART: the VTT, `_ZTT`,
   by the ABI's layout, and an override's thunks, `_ZThn` and `_ZTv`, in the unit that defines it; a covariant override's
-  thunk, `_ZTc`, is still to come, and the construction tables stay each unit's own, as the ABI allows.
+  thunk, `_ZTc`, is still to come, and the construction tables stay each unit's own, as the ABI allows. DONE IN 1.6.152, IN
+  PART: a covariant override's thunk, `_ZTc`, and two methods that differ by `volatile` alone are two overloads, chosen
+  by the object; a closure of an inline function by clang++'s `UlvE_` is still to come.
 
 ### How the code is written
 
@@ -1139,9 +1141,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             explicit_none.cpp, an explicit instantiation that no instance fits, in clang++'s words,
                             explicit_plain.cpp, one of no template, refused by name, and friend_value.cpp, a friend
                             declared only in its class named as a value, in clang++'s words (1.6.148);
-                            volatile_overload.cpp, two methods that differ by volatile alone, refused by name (1.6.149);
                             spec_nmdecl.cpp and spec_nmdeclref.cpp, a free prototype's method qualifiers, refused in
-                            clang++'s words (1.6.150)
+                            clang++'s words (1.6.150); volfree.cpp and volfreedecl.cpp, a free function's volatile,
+                            hidfriend_conv.cpp and hidfriend_none.cpp, a friend that no argument's class finds,
+                            refother_rref.cpp and refother_const.cpp, a reference to a record bound to another record
+                            that nothing converts, anonunion_capturelines.cpp, an anonymous union's member named in a
+                            lambda's statement of several lines, volobj_one.cpp, volobj_two.cpp and volobj_ptr.cpp, a
+                            volatile object's member that is not volatile, and volfreeproto.cpp, a free prototype's
+                            volatile, each refused in clang++'s words (1.6.152)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1164,7 +1171,9 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             variants handed the other's VTT, and the VTTs that the main unit's object defines, and
                             thunks_helper.cpp by clang++ and thunks_main.cpp by cicilang++ over thunks.h, the tables of
                             each over the other's overrides through the thunks' Itanium names, the cross gate's too
-                            (1.6.151)
+                            (1.6.151); covthunks_helper.cpp by clang++ and covthunks_main.cpp by cicilang++ over
+                            covthunks.h, covariant overrides through each other's tables by the `_ZTc' thunks, the
+                            cross gate's too (1.6.152)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1397,7 +1406,13 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             program's own header defines out of their class (1.6.149); abomtypedef.cpp, typedefs of
                             abominable function types (1.6.150); vttabi.cpp, 31 classes' VTTs read through asm labels,
                             each entry as clang++'s, and heldsecs.cpp, a virtual base's own second base, its table the
-                            holder's (1.6.151)
+                            holder's (1.6.151); volovers.cpp, volatile overloads chosen by their object, condmembers.cpp,
+                            references to a conditional's member and its one temporary, xvalmembers.cpp, references to
+                            members of xvalues, fntypemembers.cpp, members declared by a typedef of a function type,
+                            hidfriends.cpp, friends found through an argument's class, refconvs.cpp, references
+                            bound through a conversion function, a base and a converting constructor, volovers2.cpp,
+                            volatile overloads in either order and through pointers, and refconvs2.cpp, references bound
+                            through a conversion function to a derived class (1.6.152)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

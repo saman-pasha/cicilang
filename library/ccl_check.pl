@@ -925,13 +925,22 @@ ck_ref_params_([P|Ps], [P|Ps1], Ns) :- ck_ref_params_(Ps, Ps1, Ns).
 ck_ref_as_ptr(ref(Q, T), ptr(Q, T)) :- !.
 ck_ref_as_ptr(rref(Q, T), ptr(Q, T)) :- !.
 ck_ref_as_ptr(T, T).
-ck_ref_decl(N, T0, Init0, T, Init) :-
+ck_ref_decl(N, T0, Init00, T, Init) :-
     (   ck_ref_as_ptr(T0, T), T \== T0
-    ->  nb_getval('$ck_refs', Rs), nb_setval('$ck_refs', [N|Rs]),
+    ->  ck_xvalue_place(Init00, Init0), nb_getval('$ck_refs', Rs), nb_setval('$ck_refs', [N|Rs]),
         ( ck_lvalue_form(Init0) -> Init = addr(Init0) ; Init = none ), ck_ref_bind(N, Init0)
-    ;   T = T0, Init = Init0,
+    ;   T = T0, Init = Init00,
         ( nb_getval('$ck_refs', Rs), memberchk(N, Rs) -> ccl_delete_one(Rs, N, Rs1), nb_setval('$ck_refs', Rs1) ; true ) ).
 ck_is_ref(N) :- nb_getval('$ck_refs', Rs), memberchk(N, Rs).
+%% A REFERENCE BOUND TO A MEMBER OF AN XVALUE BINDS THE MEMBER'S PLACE (1.6.152; [dcl.init.ref]/5.3, [expr.ref]/6.2): `double &&z =
+%% std::move(a).val;', the desugaring's `move(a.val)', and `int &&k = static_cast<A &&>(a).k;' move nothing -- the first was `move of a
+%% non-owner: 'a.val'' over a local and the second reference of two `plain pointer not consumed'
+ck_xvalue_place(E, member(X1, F)) :- nonvar(E), E = member(X, F), !, ck_xvalue_object(X, X1).
+ck_xvalue_place(E, E).
+ck_xvalue_object(X, X) :- var(X), !.
+ck_xvalue_object(ccast(_, rref(_, _), E), E1) :- !, ck_xvalue_object(E, E1).
+ck_xvalue_object(member(X, F), member(X1, F)) :- !, ck_xvalue_object(X, X1).
+ck_xvalue_object(E, E).
 %% A PLACE'S TYPE WITH EACH REFERENCE ITS REFERENT (1.6.22): the check holds a local reference as the pointer it is, and the
 %% desugared code reads the reference's name as its referent -- `int *&q = p; *q = 9;' is `deref(id(q))', a store into
 %% arr[0], which the pointer's model typed as p itself, an `int *' slot given no owner, `no owner behind: '*q''

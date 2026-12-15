@@ -658,14 +658,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `_ZTT2KD` (`vtts_helper.cpp` by clang++, `vtts_main.cpp` by cicilang++, over `vtts.h`), the VTTs that the main unit's
   object defines against clang++'s object of the unit, and each unit's tables over the other's overrides through the
   thunks' Itanium names (`thunks_helper.cpp`, `thunks_main.cpp`, over `thunks.h`), the thunks that the main unit's object
-  defines against clang++'s strong ones; the cross gate links the names, the specials, the instances, the tables, the
-  statics, the VTTs and the thunks on aarch64 too.
+  defines against clang++'s strong ones; and (1.6.152) each unit's covariant overrides called through the other's tables
+  (`covthunks_helper.cpp`, `covthunks_main.cpp`, over `covthunks.h`), the `_ZTc` thunks that the main unit's object
+  defines against clang++'s; the cross gate links the names, the specials, the instances, the tables, the statics, the
+  VTTs, the thunks and the covariant thunks on aarch64 too.
   On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
   `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
-  1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.150, 1.6.151)
+  1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.150, 1.6.151, 1.6.152)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -6166,8 +6168,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   [expr.prim.lambda.capture]/8; the reader's `ccl_lambda_capture_fault/3`, `ccl_anon_union_name/1`, the mark
   `'$anon_member'` of the read's table, `ccl_used_names/3`, `ccl_name_line/3`): the union's object has no name, and a
   capture names a variable -- `[i]` and `[&i]` are `'i' in capture list does not name a variable`, and a use in the body
-  under `[&]`, `[=]` or no capture `unnamed variable cannot be implicitly captured in a lambda expression`, at the line
-  of the statement that uses the name; they built, the member read through a reference that the closure copied. AN
+  under `[&]`, `[=]` or no capture `unnamed variable cannot be implicitly captured in a lambda expression`, at the
+  name's own line (1.6.152; `ccl_anon_line_note/2` as the name is read, `ccl_anon_use_line/3`: the first use at or after
+  the statement's first line, where the statement's line was named, `anonunion_capturelines.cpp`); they built, the member read through a reference that the closure copied. AN
   UNEVALUATED OPERAND USES NOTHING ([basic.def.odr]/2): `sizeof(i)` there is taken. A union of static storage, at
   namespace scope or a block's `static` one, needs no capture. Refused, `test/cpp/anonunion_capture.cpp`,
   `anonunion_capturelist.cpp` and `anonunion_captureline.cpp`, the C++ gate's pairs. Six copies of the rule broken on
@@ -6772,7 +6775,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   FUNCTIONAL CAST'S TOO (1.6.150; `cpp_member_ext/7`'s second clause, `cpp_member_rebase/3`): `const int &s = Q(8).v;`,
   `Q(8)` a statement expression that constructs `$tmp` and gives it, is taken out of the statement's temporaries, its
   statements put before the reference, which binds `$tmp.v`, and its destructor deferred to the scope's end; the check
-  refused it, `plain pointer not consumed: 's'`. A conditional's temporary stays refused (Not done). `tempmembers.cpp`.
+  refused it, `plain pointer not consumed: 's'`. A CONDITIONAL'S TOO (1.6.152; [expr.cond]/7: a conditional of two
+  prvalues of the class is a prvalue, its result object the arm's): `const int &s = (c ? Q(1) : Q(2)).v;` declares one
+  object `$tmp_K`, each arm's construction made into it in an `if` (`cpp_member_ext/7`'s third clause, `cpp_ext_arm/7`:
+  a functional cast's temporary renamed, its flag gone, a call's value assigned), its destructor deferred to the scope's
+  end, as clang++ makes one; and `(c ? lit(5) : lit(6)).v` under any member is a temporary of its statement
+  (`cpp_member_prvalue/3`), which was never destroyed. A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2;
+  `cpp_class_prvalue_form/1` under `cpp_xvalue_object/1`): `int &&y = Q(13).v;` and `(c ? Q(1) : Q(2)).v` bind, where
+  `rvalue reference to type 'int' cannot bind to lvalue of type 'int'` refused them. `tempmembers.cpp`,
+  `condmembers.cpp`.
   (1.6.149, 1.6.150)
 
 ### Temporaries and type names called
@@ -7793,7 +7804,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   the class's namespace, as the program would write it there; one whose types name the class's own
   member types, one with a requires-clause, a friend template and a class template's friend stay as they were. The read
   takes a call of it before any declaration of its name (`ccl_uses_first_later/2`, its names from the read's own classes,
-  `ccl_friend_fns/2`); a value's use stays refused in clang++'s words. It is visible to ordinary lookup too (Not done).
+  `ccl_friend_fns/2`) WHERE AN ARGUMENT'S CLASS IS THE FRIEND'S (1.6.152; [basic.lookup.argdep]/2; `ccl_adl_note/3` at the
+  call, `ccl_friend_adl/2`): a local's, a parameter's or a global's class, through a reference or a pointer, and a
+  functional cast's; `peek(5)` with no declaration of `peek` before it, the friend found only through the conversion, is
+  clang++'s `use of undeclared identifier 'peek'`, and so is a call of a friend that nothing declares at namespace scope,
+  where they were taken and the second failed at the link (`hidfriend_conv.cpp`, `hidfriend_none.cpp`; `hidfriends.cpp`
+  keeps the calls that an argument's class finds), a class of a namespace too, `geo::G g` (`itadecls.cpp`, which the
+  step's net found refused); a value's use stays refused in clang++'s words.
   `itadecls.cpp`, `test/cpp/link/insts_main.cpp`, `friend_value.cpp`. (1.6.148)
 
 ### Access control
@@ -9370,7 +9387,18 @@ is in `test/cpp/run/`.
   aggregate member's item (`cpp_member_from/6`), a default member initializer, `Plain p = Tag{1};`, at its line
   (`cpp_dmi_users/3`), and a default argument, `void f(Plain p = Tag{6})`, at its declaration's line
   (`cpp_default_users_check/2`), each walked unevaluated, are `no viable conversion from 'Tag' to 'Plain'`. Each built
-  through both conversions. The driver gate's checks of 1.6.114. (1.6.114)
+  through both conversions. The driver gate's checks of 1.6.114. ... AND ONE OF ANOTHER RECORD THAT NOTHING CONVERTS
+  (1.6.152; [dcl.init.ref]/5.4.1; a clause of `cpp_decl_pieces/6` over `cpp_rec_tag/2`, `cpp_class_converts_any/1`,
+  `cpp_class_ctor_any/1`): `S &&r = t;` and `const S &c = t;` over a class or a plain struct T that is no S, derives from
+  none, has no conversion function and no base, where no constructor of S takes it -- a constructor template or one with
+  an ellipsis may --, are clang++'s `no viable conversion from 'T' to 'S'` and `... to 'const S'`; they bound the
+  reference to t's bytes (`refother_rref.cpp`, `refother_const.cpp`). A REFERENCE MADE BY A CONVERTING CONSTRUCTOR BINDS
+  ITS TEMPORARY (1.6.152; [dcl.init.ref]/5.4.1, [class.temporary]/6; `cpp_ctor_takes_rec/2`): `const W &f = v;` and `W
+  &&e = v;` over `W(const V &)` are `W(v)`, whose temporary lives as long as the reference, as a cast's does; the
+  reference was bound to v's bytes, `f.z` the V's first member, and no destructor ran. `refconvs.cpp`. AND A CONVERSION
+  FUNCTION TO A CLASS DERIVED FROM THE REFERENCE'S (`cpp_conv_to_derived/3`): `const C &r = d;` over `operator E()`, E
+  derived from C, is `E(d)`, the reference bound to its C; it bound d's bytes, and `r.c` read d's first member, a fault
+  found beside the rule. `refconvs2.cpp`. (1.6.114, 1.6.152)
 - A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES (1.6.114; [dcl.init]/17.6.2, [over.match.copy]/1.2;
   `cpp_member_conv_fits/4`, `'$cpp_conv_init'/2`): `N(Conv c) : p(c)`, `O() : p(Conv{8})` and the default member
   initializer `Plain p = Conv{4};` over `Plain(int)` and `Conv::operator Plain()` are the conversion's result, elided
@@ -10144,15 +10172,24 @@ is in `test/cpp/run/`.
   that the two objects of `test/cpp/link/locals.cpp` define; links `localsame_a.cpp` with `localsame_b.cpp`, both by
   cicilang++; and `test/cpp/run/itainsts.cpp` calls the symbols through asm labels. A METHOD'S `volatile` IS `V` BEFORE
   `K` (1.6.149; Itanium 5.1.5, <CV-qualifiers>; `cpp_ita_cv/2`): `int vol() volatile` is `_ZNV3Acc3volEv`, `int cv() const
-  volatile` `_ZNVK3Acc2cvEv`, a namespace's class's `_ZNVK2ns3Reg4readEv` (`itavolatile.cpp`); two methods that differ
-  by `volatile` alone are refused by name, `volatile_overload(f)` (`cpp_volatile_twin_check/1` in
-  `cpp_register_class`; `volatile_overload.cpp`), since a call's choice by the object's volatile is not done. A FUNCTION
+  volatile` `_ZNVK3Acc2cvEv`, a namespace's class's `_ZNVK2ns3Reg4readEv` (`itavolatile.cpp`). TWO METHODS THAT DIFFER
+  BY `volatile` ALONE ARE TWO OVERLOADS (1.6.152; [over.match.funcs]/4; `cpp_vol_viable/1`, `cpp_vol_bonus/2` in
+  `cpp_best_q/5`, `cpp_with_obj_vol/2` beside the object's const, the internal name's `.v` in `cpp_mangle_q/5`): a method
+  that is not volatile is no candidate on a volatile object of the program, and of two, the one whose volatile is the
+  object's ranks first; a volatile method's `this` points to a volatile object (`cpp_this_type/4`), so its own calls take
+  the volatile overloads; a member defined out of its class with `volatile` after its parameters is the volatile one
+  (reader 284, `vol(Sto)` in `ccl_sto_quals/3`, `cpp_sto_quals/3`). The pair was refused by name, `volatile_overload(f)`,
+  since 1.6.149, and before it LLVM said `invalid redefinition`. A MEMBER THAT IS NOT VOLATILE CALLED ON A VOLATILE OBJECT,
+  through `.` or `->`, is clang++'s `'this' argument to member function 'f' has type 'volatile A', but function is not
+  marked volatile` where the class has one member of the name, and `no matching member function for call to 'f'` where it
+  has more (`cpp_vol_this_refuse/2`); it was `no member named 'f' in 'volatile A'`. `volovers.cpp`, `volovers2.cpp`
+  (either order, through pointers); refused, `volobj_one.cpp`, `volobj_two.cpp`, `volobj_ptr.cpp`. A FUNCTION
   OVER A TEMPLATE'S INSTANCE (1.6.149; `'$cpp_ita_late'/6`, `cpp_ita_late_now/3`, `cpp_member_itas/0`): the notes run
   before any class is registered, where `TD<int>` is no type yet, so `int u1(const TD<int> &);` kept its name `u1`, and
   `namespace ns { int g(const X<int> &); int g(X<long> *); }` called `g` for both; such a function is noted late, its
   parameters resolved by `cpp_resolved_params/2` -- the instance made, its default arguments spelled --, at a call of a
   declaration, `_Z2u1RK2TDIicE` and `_ZN2ns1gERKNS_1XIiEE`, and after the walk for a definition, `_Z1hP1WIlE`. (1.6.140,
-  1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149)
+  1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.152)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -11895,9 +11932,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `_ZTv0_n24_NK2TW1hEv` -- moved to the virtual base that holds it, then by the vcall offset that the base's table
   holds at the slot's place (`cpp_vbo/4`), as clang++'s thunk reads it --, strong, a destructor's deleting form's too, in
   the unit that defines the override with no `inline` (`cpp_item_def_sto/3`): another unit's tables -- a derived class's,
-  a construction table -- name it. The tables' own thunks stay the unit's, internal. An override whose result is a pointer
-  or a reference to another class has none (`cpp_ita_covariant/2`; Not done). Until 1.6.151 the tables' thunks were the
-  only ones, and clang++'s tables found no `_ZThn16_N2XDD1Ev` at the link. `test/cpp/link/thunks_*.cpp`. (1.6.151)
+  a construction table -- name it. The tables' own thunks stay the unit's, internal. AN OVERRIDE WHOSE RESULT IS A POINTER
+  OR A REFERENCE TO ANOTHER CLASS HAS ITS COVARIANT THUNK (1.6.152; Itanium 5.1.4's `Tc`; `cpp_ita_covariant/4`,
+  `cpp_ita_ret_code/3`): `_ZTchn16_h16_NK1E5cloneEv` -- `this` by the secondary base's offset, and the result by the
+  offset of the overridden function's class in the override's -- and `_ZTcv0_n24_v0_n24_NK1W2mkEv`, both through a
+  virtual base's vcall and vbase offsets; it was none, and clang++'s table of a derived class in another unit found no
+  thunk where the program defines the override. Until 1.6.151 the tables' thunks were the only ones, and clang++'s
+  tables found no `_ZThn16_N2XDD1Ev` at the link. `test/cpp/link/thunks_*.cpp`, `covthunks_*.cpp`. (1.6.151, 1.6.152)
 - A HELD VIRTUAL BASE'S OWN SECONDARY SUB-OBJECTS TAKE THE HOLDER'S TABLES (1.6.151; `cpp_held_poly_extras/1`): each
   sub-object of a held virtual base with a table pointer of its own, at its hops in the base, is the holder's, at the member
   that holds it (`$vb.$base$2`), its table the holder's secondary table, its slots the holder's final overriders: `D2 : X2`
@@ -16431,6 +16472,11 @@ in the first topic (The ccllib gate).
   was left out with the borrow, so `const int &r = consume(move(p)); free(p);` and `const int &r = consume(move(p)) ?
   b : b; free(p);` moved p unseen and freed it twice. Each is a use after the move now (`test/cpp/refvalue_move.cpp`,
   `refcond_move.cpp`). (1.6.13)
+- A REFERENCE BOUND TO A MEMBER OF AN XVALUE BORROWS THE MEMBER'S PLACE (1.6.152; [dcl.init.ref]/5.3, [expr.ref]/6.2;
+  `ck_xvalue_place/2` in `ck_ref_decl/5`): `double &&z = std::move(a).val;` and `int &&k = static_cast<A &&>(a).k;` move
+  nothing -- the move and the cast are taken off, and the reference borrows `a.val` and
+  `a.k`; the first was `move of a non-owner: 'a.val'` over a local, and a second such reference of one object `plain
+  pointer not consumed`. `xvalmembers.cpp`.
 - IN C++ A COMMA, AN ASSIGNMENT AND A PREFIX STEP NAME THE PLACE OF THEIR INNER OPERAND (1.6.13; `ck_effect_place/2`):
   a reference bound to one and the address of one borrow that place (`ck_lvalue_form/1`, `ck_storage_base/2`,
   `ck_borrows_from/3`), the effect walked with the initializer, and a call's object through one is that place
@@ -17782,8 +17828,13 @@ in the first topic (The ccllib gate).
   by every qualifier of the storage slot (`cpp_free_quals/2`; 1.6.146: a ref-qualifier was dropped with no word), and a
   free PROTOTYPE's by the reader (1.6.150; reader 283; `ccl_free_quals_refuse/1` in `ccl_fn_quals//2`, over the storage
   that `ccl_external_rest//6` sets, `'$ccl_ext_sto'`): `int f() const;` and `namespace ns { int g() const &&; }` were read
-  and their qualifiers dropped; a typedef's, `typedef int F() const;`, the abominable function type, is taken
-  (`abomtypedef.cpp`), a qualified name's is a member's, `template int Box<int>::add(int, int) const;` among them
+  and their qualifiers dropped; a free function's `volatile` with them, `int f() volatile { ... }` and `int g() const
+  volatile &;` (1.6.152; `volfree.cpp`, `volfreedecl.cpp`), where it was dropped with no word; a typedef's, `typedef int
+  F() const;`, the abominable function type, is taken (`abomtypedef.cpp`) AND KEEPS ITS QUALIFIERS (1.6.152; [dcl.fct]/6,
+  /10; reader 284; `ccl_abom_note/1`, `'$ccl_abom'`, an alias's `using H = int() const &;` too, `ccl_alias_rhs_//2`,
+  which was `expected expression`): a member declared by its name, `F m;`, is the member function `int m() const;` (the
+  member's rule over `ccl_fn_typedef/3`), where it was a data member, a pointer, and `S::m` defined out of the class was
+  called through it, a crash; a static one too (`fntypemembers.cpp`). A qualified name's is a member's, `template int Box<int>::add(int, int) const;` among them
   (`explicitinsts.cpp`; `'$ccl_ptname'`), and a library's read is not asked; `ISO C++17 does not allow 'register'
   storage class specifier [-Wregister]`. Each built. `spec_*.cpp`, `decl_register.cpp`; `declkept.cpp` keeps the forms
   beside them, an override of one of a base's overloaded virtuals among them; `spec_nmrefq.cpp` and `spec_nmconstref.cpp`
@@ -22156,22 +22207,20 @@ and the item below keeps what 1.6.140 left.
   hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a
   namespace's objects since 1.6.148, the table of a class of one table, a method's `volatile` and a function over a
   template's instance since 1.6.149, the groups of secondary tables and of virtual bases and a static member's address
-  since 1.6.150, and the VTT, `_ZTT`, by the ABI's layout and an override's thunks, `_ZThn` and `_ZTv`, since 1.6.151.
+  since 1.6.150, the VTT, `_ZTT`, by the ABI's layout and an override's thunks, `_ZThn` and `_ZTv`, since 1.6.151, and a
+  covariant override's, `_ZTc`, since 1.6.152.
 
-- TWO METHODS THAT DIFFER BY `volatile` ALONE ARE REFUSED (found at 1.6.149; [over.match.funcs]/4): `int f(); int f()
-  volatile;` is refused by name, `volatile_overload(f)`, where clang++ calls the second through a volatile object. A
-  method of one `volatile` is taken, through a volatile object and a plain one.
-- A CONDITIONAL'S CLASS VALUE WHOSE MEMBER A REFERENCE BINDS IS REFUSED (found at 1.6.150; [class.temporary]/6.1):
-  `const int &s = (c ? Q(1) : Q(2)).v;` is refused, `plain pointer not consumed: 's'`, where a call's and a functional
-  cast's are kept to the scope's end since 1.6.149 and 1.6.150.
-- A MEMBER DECLARED BY A TYPEDEF OF A FUNCTION TYPE IS A DATA MEMBER (found at 1.6.150; [dcl.fct]/10): `typedef int F()
-  const; struct S { F m; };` lays `m` out as a pointer, and `S::m` defined out of the class is called through it, a crash;
-  `using H = int() const &;` is not read, `expected expression`.
-
-- A FRIEND DECLARED ONLY IN ITS CLASS IS VISIBLE TO ORDINARY LOOKUP (found at 1.6.148; [class.friend]/7): the declaration
-  that 1.6.148 writes after the class is the namespace's, so a call whose arguments name no class of the friend's, `struct
-  H { H(int); friend int peek(const H &); };` and `peek(5)`, takes the friend through the conversion, where clang++
-  refuses it, `use of undeclared identifier 'peek'`. A hidden friend defined in its class is so since 0.115.
+- A CONSTRUCTOR WITH AN ELLIPSIS TAKES NO ARGUMENT FOR IT (found at 1.6.152; [dcl.fct]/4): `W(...)` and `X(int, ...)` are
+  read with their ellipsis as a mark, `ctor_va`, and `W b(1, 2.0);` is `no matching constructor for initialization of
+  'W'`, where clang++ calls it; a free function's and a method's ellipsis are taken.
+- TWO METHODS THAT DIFFER BY `const` AND BY `volatile` ON A PLAIN OBJECT (found at 1.6.152; [over.ics.rank]/3.2.6): `int
+  f() const; int f() volatile;` and `a.f()` over a plain `A a` is clang++'s `call to member function 'f' is ambiguous`;
+  the const one is called.
+- A REFERENCE TO A CLASS BOUND TO A CLASS WHOSE CONVERSION FUNCTION YIELDS A SCALAR (found at 1.6.152; [dcl.init.ref]/5.4.1,
+  one user conversion): `const C &r = d;` over `operator int()`, where C has no constructor that takes it, is clang++'s `no
+  viable conversion from 'D' to 'const C'`; it is built.
+- A POINTER TAKEN FROM AN RVALUE REFERENCE TO A BLOCK'S LOCAL'S MEMBER (found at 1.6.152): `int &&r = std::move(s.v); p =
+  &r;` in a block over a local s, and `*p` read after the block, is built; the safe part does not follow the pointer.
 - A CLOSURE IN AN INLINE FUNCTION IS INTERNAL (found at 1.6.148; Itanium 5.1.8): a lambda's class is numbered `$_N` and
   its members are each unit's own (`ir_odr_link/2`), where clang++ names a closure of an inline function or a template's
   instance `UlvE_` and keeps one `linkonce_odr` copy: the program is right, each unit holds a copy of its own.
@@ -22531,28 +22580,19 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- C++: AN ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE, WHAT 1.6.132 LEAVES (the Classes topic; [class.union.anon]/1): a
-  lambda's refusal of a member of a block's one (1.6.132) is at the first line of the statement that names it, where
-  clang++'s is at the name's line -- they differ where a statement is written over several lines. A bit-field's
-  (1.6.134) is refused in the same way.
 - C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
   static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
   pointer to a function (`no viable conversion from '(lambda at ...)' to 'int (*)()'`), where clang++ converts it -- its
   body names the static's global --, and the closure's size is a pointer's a static, where clang++'s is empty.
 - C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): a call's class value is
   judged by its chosen function at a declaration and at a return alone -- a member's initializer, a default argument and
-  an aggregate's item ask the form's rule, a name of one function. `S &&r = t;` over an lvalue of another class that
-  converts to no S builds, where clang++ says `no viable conversion from 'T' to 'S'`. A structured binding over the
+  an aggregate's item ask the form's rule, a name of one function. A structured binding over the
   tuple protocol names its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int,
   int>>::type' (aka 'const int')`. A class that declares a constructor and gives a member of class type no initializer
   is not asked that member's implicit default constructor's fault of a default's temporary. A namespace's anonymous
   union's bit-field is found by its bare name in every scope of the unit that no local of the name hides. A range-for
   over an array that a member or a call gives by reference is the check's `not_checked 'range_for'` still; a name's is
   taken (1.6.133).
-- C++: AN RVALUE REFERENCE BOUND TO A MEMBER OF AN XVALUE IN A FUNCTION'S BODY (the safe part's topic; found at
-  1.6.135): `double &&z = std::move(a).val;` is the safe part's `plain pointer not consumed: 'z'`, the reference's
-  pointer taken for a pointer that the function must consume; clang++ builds it, and a return of the same value builds
-  here.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
   giving both one form; an anonymous enumeration's enumerator for another enumeration is named `'int'`, an lvalue, where

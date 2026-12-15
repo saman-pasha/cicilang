@@ -468,6 +468,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.149 | the program's tables by the key function, a template's instance's linkonce; a method's volatile in its symbol, volatile overloads refused; functions over a template's instance by their Itanium names; a call's class value under a member a temporary, kept where a reference binds its member; a header's out-of-class members emitted | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 377, libcxx 24, cpp 2340, ccllib 46/245/21; 27 broken copies caught |
 | 1.6.150 | a class's secondary and virtual bases' tables one group, _ZTV, in the sub-objects' order; a static member function's address its symbol; a functional cast's member bound to a reference kept; a free prototype's method qualifiers refused; stale Not done records gone | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, cross 378, libcxx 24, cpp 2344, ccllib 46/245/21; 15 broken copies caught |
 | 1.6.151 | the VTT by the Itanium ABI, `_ZTT`, each compiler's base variants reading the other's; an override's Itanium thunks, `_ZThn` and `_ZTv`; a held virtual base's own second base the holder's; base variants declared only | the chain IN PART: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, libcxx 24 GREEN; cpp, cross and ccllib owed to the next chain; net 112/112; 26 broken copies caught |
+| 1.6.152 | covariant thunks, `_ZTc`; volatile overloads; a conditional's member; an xvalue's member; members by a typedef of a function type; a friend found through an argument's class; a reference to another record; a converting constructor's temporary; an anonymous union's line | the chain owed to the chain over 1.6.153; flow 0 findings GREEN; net 93/93; 31 of 31 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36042,3 +36043,86 @@ cap while my probes and a flow run of the next step's tree ran beside it, which 
 gate, which CLAUDE.md forbids; 364 ok. THE C++ GATE'S AND THE CCLLIB GATE'S RUNS WERE CUT by the session's restart, the
 C++ gate in its pool. These three gates, the C++ gate's link checks of the VTTs and the thunks among them, are owed to
 the next chain, which claims them; this commit claims none of them GREEN.
+
+## 1.6.152 — covariant thunks, volatile overloads, a conditional's member, function-type members, a friend by its argument
+
+**1.6.152: the owner's decision 1 of 2026-12-14 goes on -- a covariant override has its Itanium thunk, `_ZTc`, and two
+methods that differ by `volatile` alone are two overloads, chosen by the object; and nine more forms of the Not done list:
+a reference bound to a conditional's member, a member of a class prvalue, a reference to an xvalue's member, members
+declared by a typedef of a function type, a friend found only through an argument's class, a reference to a record of
+another record, a converting constructor's temporary, a free function's `volatile` and an anonymous union's line.**
+
+1. A COVARIANT OVERRIDE'S THUNK (`cpp_ita_covariant/4`, `cpp_ita_ret_code/3`, `c(Code, RC)` in `cpp_ita_call_offset/2`): an
+   override whose result is a pointer or a reference to a class that the overridden function's result is a base of, at
+   another offset or in a virtual base, has `_ZTchn16_h16_NK1E5cloneEv` and `_ZTcv0_n24_v0_n24_NK1W2mkEv`, as clang++
+   emits them; it had none, and clang++'s table of a derived class in another unit found no thunk at the link.
+   `test/cpp/link/covthunks_*.cpp`, both ways, the symbols against clang++'s object, on aarch64 too.
+2. VOLATILE OVERLOADS (`cpp_vol_viable/1`, `cpp_vol_bonus/2`, `cpp_with_obj_vol/2`, `cpp_this_type/4`, `.v` in
+   `cpp_mangle_q/5`): a method that is not volatile is no candidate on a volatile object, and of two the object's ranks
+   first; a volatile method's `this` is volatile, so `h() volatile { return f(); }` calls `f() volatile`. The pair was
+   refused by name since 1.6.149 (`volatile_overload.cpp`, gone). `volovers.cpp`.
+3. A MEMBER DEFINED OUT OF ITS CLASS KEEPS ITS VOLATILE (reader 284; `vol(Sto)` in `ccl_sto_quals/3`, `cpp_sto_quals/3`):
+   `int A::cv() const volatile { ... }` defined the plain overload's body under another name, and the volatile one was
+   undefined at the link. A FREE FUNCTION'S `volatile` IS REFUSED with its const and its ref-qualifier, `non-member function
+   cannot have 'volatile' qualifier`, a prototype's by the reader and a definition's by the desugaring (`volfree.cpp`,
+   `volfreedecl.cpp`); it was dropped with no word.
+4. A CONDITIONAL'S MEMBER BOUND TO A REFERENCE (`cpp_member_ext/7`, `cpp_ext_arm/7`): `const int &s = (c ? Q(1) : Q(2)).v;`
+   is one object, each arm's construction into it in an `if`, its destructor at the scope's end; it was `plain pointer not
+   consumed: 's'`. A CONDITIONAL OF TWO CALLS UNDER A MEMBER IS A TEMPORARY OF ITS STATEMENT (`cpp_member_prvalue/3`): its
+   value was never destroyed. A MEMBER OF A CLASS PRVALUE IS AN XVALUE (`cpp_class_prvalue_form/1`): `int &&y = Q(13).v;`
+   was `rvalue reference to type 'int' cannot bind to lvalue of type 'int'`. `condmembers.cpp`.
+5. A REFERENCE BOUND TO AN XVALUE'S MEMBER BORROWS THE MEMBER (the check's `ck_xvalue_place/2`): `double &&z =
+   std::move(a).val;` over a local was `move of a non-owner: 'a.val'`, and a second reference to a member of one object
+   through `std::move` or `static_cast<A &&>` was `plain pointer not consumed`. `xvalmembers.cpp`.
+6. MEMBERS DECLARED BY A TYPEDEF OF A FUNCTION TYPE (reader 284; `ccl_abom_note/1`, `ccl_fn_typedef/3`, `ccl_alias_rhs_//2`):
+   `typedef int F() const; struct S { F m; };` declares the member function `int m() const;`, an alias's `using H = int()
+   const &;` too, and a static one; `m` was a data member, a pointer, and the call through it crashed; the alias was
+   `expected expression`. `fntypemembers.cpp`.
+7. A FRIEND DECLARED ONLY IN ITS CLASS IS FOUND THROUGH AN ARGUMENT'S CLASS (`ccl_adl_note/3`, `ccl_friend_adl/2`,
+   `ccl_friend_fns/2` by `Name-Class`): `peek(5)` over `friend int peek(const H &)` with no declaration of `peek` before it,
+   and `look(7)` where nothing declares `look` at namespace scope, are clang++'s `use of undeclared identifier`; the first
+   was taken through the conversion and the second failed at the link. `hidfriend_conv.cpp`, `hidfriend_none.cpp`;
+   `hidfriends.cpp` keeps the calls that an argument's class finds.
+8. A REFERENCE TO A RECORD BOUND TO ANOTHER RECORD THAT NOTHING CONVERTS (`cpp_rec_tag/2`, `cpp_class_converts_any/1`,
+   `cpp_class_ctor_any/1`): `S &&r = t;` and `const S &c = t;` are `no viable conversion from 'T' to 'S'` and `... to 'const
+   S'`; they bound the reference to t's bytes. A constructor's ellipsis is kept as a mark, `ctor_va`, which the rule asks.
+   `refother_rref.cpp`, `refother_const.cpp`.
+9. A CONVERTING CONSTRUCTOR MAKES A REFERENCE'S TEMPORARY (`cpp_ctor_takes_rec/2`), A FAULT FOUND BESIDE ITEM 8: `const W &f
+   = v;` over `W(const V &)` bound the reference to v's bytes, `f.z` the V's member, and no destructor ran; it is `W(v)`,
+   living as long as the reference. `refconvs.cpp`.
+10. AN ANONYMOUS UNION'S MEMBER IN A LAMBDA IS REFUSED AT THE NAME'S LINE (`ccl_anon_line_note/2`, `ccl_anon_use_line/3`):
+   the statement's first line was named where the statement runs over several. `anonunion_capturelines.cpp`.
+
+11. A FRIEND FOUND THROUGH A CLASS OF A NAMESPACE (`ccl_adl_type_class/2`'s clause of `typedef(scoped(_, C))`): the net of
+   this step found `itadecls.cpp` refused, `use of undeclared identifier 'gpeek'`, its call's argument a `geo::G`; item 6
+   compared the friend's class with no class of a namespace.
+12. A VOLATILE OBJECT'S MEMBER THAT IS NOT VOLATILE (`cpp_vol_this_refuse/2`), through `.` and `->`: clang++'s `'this'
+   argument to member function 'f' has type 'volatile A', but function is not marked volatile` where the class has one
+   member of the name, `no matching member function for call to 'f'` where it has more; it was `no member named 'f' in
+   'volatile A'`. Found by the broken copy of item 2's viability, which no check caught: `volobj_one.cpp`,
+   `volobj_two.cpp`, `volobj_ptr.cpp`. The copy of item 2's ranking is caught by `volovers2.cpp`, the overloads in the
+   other order, and the copy of item 3's reader refusal by `volfreeproto.cpp`, a prototype alone.
+13. A CONVERSION FUNCTION TO A CLASS DERIVED FROM THE REFERENCE'S (`cpp_conv_to_derived/3`), A FAULT FOUND BESIDE ITEM 9:
+   `const C &r = d;` over `operator E()`, E derived from C, bound d's bytes, and `r.c` read d's first member; it is `E(d)`,
+   whose temporary lives as long as the reference. `refconvs2.cpp`. The guard of item 8 that let any class with a
+   conversion function pass took none that converted to C; it is gone, and the guard of a base stays. The check's clause
+   of `move(a.v)` under a reference (item 5) was dead -- the desugaring writes a scalar's move as a cast -- and is gone.
+
+THE RECORDS. A constructor with an ellipsis takes no argument for it, `no matching constructor for initialization of 'W'`,
+where clang++ calls it (a new record). A closure of an inline function by clang++'s `UlvE_`, and a lambda with no capture
+that names a static local, are still to come. Three new records: `int f() const; int f() volatile;` on a plain object,
+clang++'s ambiguity, calls the const one; a reference to a class bound to a class whose conversion function yields a
+scalar is built, where clang++ says `no viable conversion`; a pointer taken from an rvalue reference to a block's local's
+member and read after the block is built. THE NET: 93 fixtures of the C++ gate's run directory -- the fixtures of virtual bases, tables, thunks, VTTs, volatile methods, references, temporaries, friends and the Itanium names --, each built over this tree and compared with its expected output, all 93 the same.
+
+THE BROKEN COPIES: 31 copies of the rules broken on purpose, each run through the checks that should catch it. The first run caught 22 of
+27: no check saw a copy of the volatile viability (a volatile object's call of a member that is not volatile was refused
+in wrong words, item 12), of the volatile ranking (`volovers.cpp` declared the plain overload first), of the reader's
+refusal of a free prototype's volatile (`volfreedecl.cpp` met the desugaring's), of the check's clause of `move(a.v)`
+(dead, gone) and of the guard of a conversion function (gone, item 13). With the checks of items 11 to 13 and four
+copies of their own, 31 of 31 caught.
+
+THE VERSIONS. The module 1.6.152. The reader 284. The lowering 313. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN DID NOT RUN OVER THIS STEP: it is owed to the chain over 1.6.153, which claims it, with the C++, cross and ccllib
+gates that 1.6.151 owes. This commit claims GREEN only the flow gate over its tree, 0 findings (611 s).
