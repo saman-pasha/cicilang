@@ -470,6 +470,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.151 | the VTT by the Itanium ABI, `_ZTT`, each compiler's base variants reading the other's; an override's Itanium thunks, `_ZThn` and `_ZTv`; a held virtual base's own second base the holder's; base variants declared only | the chain IN PART: toolchain 17, flow 0 findings, reader 180, compile 726, driver 607, objects 29, proof, libcxx 24 GREEN; cpp, cross and ccllib owed to the next chain; net 112/112; 26 broken copies caught |
 | 1.6.152 | covariant thunks, `_ZTc`; volatile overloads; a conditional's member; an xvalue's member; members by a typedef of a function type; a friend found through an argument's class; a reference to another record; a converting constructor's temporary; an anonymous union's line | the chain owed to the chain over 1.6.153; flow 0 findings GREEN; net 93/93; 31 of 31 broken copies caught |
 | 1.6.153 | containers of borrows, each a borrow of its sources (the owner's decision of 2026-12-15): every module's element, key, value, member, alternative and object that holds a pointer it does not own; what a holder holds goes with its value; a parameter's borrow leaves only within the result's tie; of two borrows that dangle alike, the one outside the tie; a conditional's two arms | committed before its chain finished: toolchain 17, flow 0 findings, reader 180, compile 729 GREEN; driver, objects, proof, cross, libcxx, cpp and ccllib owed to the next commit, with 1.6.152's chain and 1.6.151's C++, cross and ccllib gates; net 50/50; 14 of 14 broken copies caught |
+| 1.6.154 | the chain over 1.6.153's tree GREEN, its every gate: what 1.6.151, 1.6.152 and 1.6.153 owed | toolchain 17, flow 0 findings, reader 180, compile 729, driver 607, objects 29, proof, cross 381, libcxx 24, cpp 2370, ccllib 806 GREEN |
 
 ## M5 — the C++ mode
 
@@ -36200,3 +36201,24 @@ GREEN only what had finished over its tree, each gate in a fresh home: the toolc
 s); the flow gate, 0 findings (611 s); the compile gate, 729 ok and 0 failed (62 s). The chain over this tree runs: its
 driver, objects, proof, cross, library-read, C++ and ccllib gates are owed to the next commit, which claims them, and
 with them 1.6.152's chain and the C++, cross and ccllib gates that 1.6.151 owes.
+
+## 1.6.154 — the chain over 1.6.153's tree, every gate GREEN
+
+**1.6.154: the chain that 1.6.151, 1.6.152 and 1.6.153 owed ran over 1.6.153's tree -- which holds 1.6.152's and
+1.6.151's --, each gate in a fresh home, and every gate is GREEN. No code changes; the module is 1.6.154 by the owner's
+rule that every commit raises the version.**
+
+1.6.151 committed with its C++, cross and ccllib gates owed: the session's restart cut the first and the third, and
+probes run beside the cross gate spent its memory cap. 1.6.152 committed with its chain owed to this one, and 1.6.153
+before its chain finished, the stop hook's word, with the toolchain, the reader, the flow gate and the compile gate
+GREEN. This chain claims them all: the VTTs and the thunks of 1.6.151, both ways and on aarch64; the covariant thunks,
+the volatile overloads and the references of 1.6.152; the containers of borrows of 1.6.153, the three programs in their
+three runs and the twenty refusals as C and as C++.
+
+THE VERSIONS. The module 1.6.154. The reader 284. The lowering 314. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER 1.6.153'S TREE, the same library as this commit, each gate in a fresh home: the toolchain GREEN, 17 ok (3
+s); the flow gate GREEN, 0 findings (611 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 729 ok and 0 failed (57
+s); the driver GREEN, 607 ok and 0 failed (1027 s); the objects GREEN, 29 ok (6 s); the proof GREEN (1 s); the cross gate
+GREEN, 381 ok (431 s); the library read GREEN, 24 ok (240 s); the C++ gate GREEN, 2370 ok (1857 s); the ccllib gate GREEN, 806 ok
+(2129 s), 49 programs in three runs, 247 refused and 21 alone.
