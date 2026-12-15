@@ -712,7 +712,7 @@ cpp_note_auto_local(N) :- ( atom(N), \+ catch('$cpp_autov'(N), _, fail) -> asser
 %% a callee whose result the program wrote: a function or a pointer to one that the program declares, a C header's function,
 %% no name that `auto' declares and no library's template or member, whose result a substitution gives (1.6.69)
 cpp_sure_callee(N) :- atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ),
-    ( cpp_header_c_name(N) -> true ; \+ cpp_library_function(N) ), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, R), _, fail),
+    ( cpp_header_c_name(N) -> true ; catch('$cpp_ita'(_, _, N), _, fail) -> true ; \+ cpp_library_function(N) ), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, R), _, fail),   % ... THE PROGRAM'S OWN FUNCTION BY ITS ITANIUM SYMBOL (1.6.146): declared as the library's (cpp_use_mangled/3), its calls' operands were asked nothing
     ( R = fn(Ret, _, _) -> true ; R = ptr(_, P), catch(ccl_resolve_type(P, fn(Ret, _, _)), _, fail) ), Ret \== unknown, \+ ccl_dependent_type(Ret), !.
 %% ... A STEP OF A POINTER TO VOID OR TO A FUNCTION (1.6.69; [expr.pre.incr]/1, [expr.post.incr]/1): `vp++' and `++fp' are
 %% clang++'s `arithmetic on a pointer to void' and `arithmetic on a pointer to the function type 'int ()'', where they built

@@ -462,6 +462,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.143 | the smart pointers, any and span of owners -- unique_ptr, shared_ptr, weak_ptr, any and span trusted for an object that owns; a struct that holds instances refused | flow GREEN 0 findings, compile GREEN 724, ccllib GREEN 42/211/21 over the step's copy; 20 broken copies caught |
 | 1.6.144 | the keys of owners -- set, multiset, map, multimap and the four unordered kin trusted for keys that own; a declaration of several objects with a drop split by declarator | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 43/218/21 over the step's copy; 39 broken copies caught |
 | 1.6.145 | a struct of the program that holds instances is an element, the decision of the containers done; the algorithms over elements that own read them in place or are refused by name; the function objects over instances | flow GREEN 0 findings, compile GREEN 725, ccllib GREEN 46/244/21 over the step's copy; 71 broken copies caught |
+| 1.6.146 | what 1.6.140's Itanium names broke, found by the chain over 1.6.145 (twelve failures of the driver, the cross and the C++ gates), mended; a ref-qualified method defined out of its class; a free function's ref-qualifier refused | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 725, driver 607, objects 29, proof, cross 372, libcxx 24, cpp 2321, ccllib 46/245/21; 4 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -35589,3 +35590,80 @@ THE GATES OF THIS STEP, over the copy of the tree that the step was made in, the
 gate GREEN, 0 findings (641 s); the compile gate GREEN, 725 ok and 0 failed (62 s); the ccllib gate GREEN, 46 programs
 in three runs, 244 refused, 21 alone (2004 s). The C++ gate did not run over 1.6.140 to 1.6.145, and nothing else is claimed
 GREEN.
+
+## 1.6.146 — what 1.6.140's Itanium names broke, found by the chain over 1.6.145, and a method's ref-qualifier
+
+**1.6.146: the owner's rule runs the gates when the task is finished, and the task of the containers of owners ended at
+1.6.145. The chain over the commit of 1.6.145 ran the gates that the steps of the task did not run: the toolchain, the
+reader, the objects, the proof and the library read were GREEN; the driver, the cross and the C++ gate were RED, twelve
+failures in all. Each came from 1.6.140, the Itanium names of the program's own C++ functions, a step that ran no C++
+gate. Each is mended here, and two more faults that the mends' probes found beside them.**
+
+THE CHAIN OVER 1.6.145, over a copy of its commit (`snap.145`), each gate in a fresh home: the toolchain GREEN, 17 ok
+(1 s); the reader GREEN, 180 ok (5 s); the driver RED, 606 ok and 1 failed (945 s); the objects GREEN, 29 ok (5 s); the
+proof GREEN (0 s); the cross gate RED, 371 ok and 1 failed (368 s); the library read GREEN, 24 ok (220 s); the C++ gate
+RED, 2309 ok and 10 failed (1680 s). The flow, the compile and the ccllib gates had run over the same library in the
+step (1.6.145's entry).
+
+1. A FORMAT WARNING OF A CALL OF THE PROGRAM'S OWN C++ FUNCTION (the driver's `C++: the same forms (1.6.109)`): a
+   function that the program declares with GCC's format attribute and another unit defines is named by its Itanium
+   symbol since 1.6.140, and the lowering looked for its format by that symbol, where the attribute is kept under the
+   name as written; the three warnings of `fa.cpp` were lost. `ir_fmt_member/6` finds the name as written by the
+   symbol (`'$cpp_ita'/3`).
+2. A SYMBOL OF CHARACTERS PAST ASCII (`identutf8.cpp`): `_ZN3ñs6naïveEi` was written bare in the IR, which LLVM's
+   reader does not take; the lowering quotes it, as it quotes a C name of such characters (`ir_sym_text/2` in
+   `ir_gname/3` and `ir_fn_sym/2`).
+3. A METHOD'S REF-QUALIFIER (`moveobj.cpp`): `take() &&` and `take() &` were both `_ZN1W4takeEv`, LLVM's `invalid
+   redefinition`; the symbol takes `O` and `R` after its CV-qualifiers ([nested-name] ::= N [CV] [ref] ...,
+   `cpp_ita_refq/2` over a method's own `refq/1` too): `_ZNO1W4takeEv`, `_ZNR1W4takeEv`.
+4. A C FUNCTION OF A HEADER'S `extern "C"` (the C++ gate's and the cross gate's by-value parameters): `byval.h` declares
+   `here` in an `extern "C"` block, and `byval_main.cpp` defines it; the definition took `_Z4here1T`, as the table of C
+   names was filled from the unit's own items alone, and clang++'s `call_here` found no `here`. `cpp_note_c_linkage/1`
+   walks the `extern "C"` blocks of the unit, of its namespaces and of the headers it includes.
+5. A FUNCTION WITH AN ASM LABEL (`gnumode.cpp`): `int gm_seven() asm("gm_impl");` took an Itanium symbol over its
+   label; a function that the unit names by a label keeps it (`cpp_note_itas/2` skips it, `ccl_asm_of/3`).
+6. AN UNNAMED NAMESPACE'S FUNCTIONS (`test/cpp/link/units_*.cpp`): 1.6.140's rule kept their names, but a namespace
+   inside one, and a member of a class inside one, took Itanium symbols, and the two units' `helper` and `S::get` met
+   at the link; neither takes one now (`cpp_anon_seg/1` in `cpp_note_itas/2` and `cpp_member_itas/0`).
+7. A CALL OF THE PROGRAM'S OWN FUNCTION IS A SURE CALLEE (the five `ptrop2_call*.cpp` refusals): `p == f()` over the
+   program's `int f();` declared and not defined was taken with no word, or refused in other words, as the function's
+   symbol, declared under the library's flag (`cpp_use_mangled`), read as a library function, whose result the
+   operators' rules of 1.6.69 do not trust; a symbol of the program's table is the program's (`cpp_sure_callee/1`).
+
+8. A REF-QUALIFIED METHOD DEFINED OUT OF ITS CLASS. The names fixture took a method of each ref-qualifier, and its link
+   failed: `int Acc::lv() & { ... }` defined out of its class was the plain overload's function, `_ZN3Acc2lvEv`, which
+   no declaration names, and a call of `lv()` named `_ZNR3Acc2lvEv`, which nothing defined. The reader kept an
+   out-of-class definition's `const` as `const(Sto)` in its storage slot (0.79) and dropped its ref-qualifier; it keeps
+   it as `refq(K, Sto)` now (`ccl_sto_quals/3`), which the desugaring reads (`cpp_sto_quals/3`), and the definition is
+   the `&` or the `&&` overload, `_ZNR1A2lvEv` and `_ZNKR1A2cvEv`, as clang++ names them. The reader 279.
+9. A FREE FUNCTION'S REF-QUALIFIER: `int g() && { ... }` was taken, its `&&` dropped; clang++ says `non-member function
+   cannot have '&&' qualifier`, and `int h() const & noexcept { ... }` `... 'const &' qualifier`. The check of 1.6.77
+   (`cpp_free_specs_check/2`) reads every qualifier of the storage slot now (`cpp_free_quals/2`).
+
+A METHOD'S `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile method takes the plain method's
+symbol, `_ZN3Acc3volEv` where clang++'s is `_ZNV3Acc3volEv`; the names fixture's volatile method failed its link, and it
+is a record of Not done. A free function's declaration with `const` or a ref-qualifier, `int f() &;`, is taken with no
+word where clang++ refuses it; a record too.
+
+THE FIXTURES. `test/cpp/link/names.h`, `names_helper.cpp` (by clang++) and `names_main.cpp` (by cicilang++) take a
+method of each ref-qualifier, each defined out of its class, the `&` one in the main unit and the `&&` one in the
+helper, each called from the other unit; the line that the C++ gate compares is clang++'s, `306 205 307` after the
+first. `test/cpp/spec_nmrefq.cpp` and `spec_nmconstref.cpp` are refused in clang++'s words. The twelve failures of the
+chain over 1.6.145 are each a check of a gate, and each check is the broken copy of its mend: the tree of 1.6.145
+failed it, the tree of this step passes it.
+
+THE BROKEN COPIES of the two new rules: the reader's ref-qualifier dropped, the desugaring's reading of it removed, and
+the `R` and `O` of a method's symbol removed each fail the names link (`undefined reference to 'Acc::lv() &'`, to
+`Acc::rv()`); a free function's ref-qualifier read as no qualifier builds `spec_nmrefq.cpp`. A clause of
+`cpp_free_quals/2` that looked through a noexcept's `nxif(E, Sto)` was caught by nothing: a noexcept is gone from the
+storage slot before the check (the clause of 0.199), so the clause was an equivalent program and is removed, with the
+fixture that it was written for, which 1.6.77's check refused already. 4, all caught.
+
+THE VERSIONS. The module 1.6.146. The reader 279. The lowering 307. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN,
+17 ok (1 s); the flow gate GREEN, 0 findings (549 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 725 ok and 0
+failed (56 s); the driver GREEN, 607 ok and 0 failed (950 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the
+cross gate GREEN, 372 ok and 0 failed (385 s); the library read GREEN, 24 ok (243 s); the C++ gate GREEN, 2321 ok and 0
+failed (1732 s); the ccllib gate GREEN, 46 programs in three runs, 245 refused, 21 alone (1892 s). Every gate is GREEN over
+the containers of owners (1.6.141 to 1.6.145) and 1.6.140's Itanium names.

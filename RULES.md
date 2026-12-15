@@ -639,11 +639,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `byval_main.cpp` by cicilang++, over `byval.h`; clang++ 18 and 21 and g++ print the same line); and (1.6.140) the
   program's own functions cross such a link both ways by their Itanium names, with no `extern "C"` -- overloads, of
   other results too, a nested namespace's functions, a class's methods, plain, const and static (`names_helper.cpp` by
-  clang++, `names_main.cpp` by cicilang++, over `names.h`). On a Mac the reference
+  clang++, `names_main.cpp` by cicilang++, over `names.h`), and (1.6.146) a method of each ref-qualifier, each defined
+  out of its class and called from the other unit. On a Mac the reference
   clang++ is given the SDK (`-isysroot`, `xcrun --show-sdk-path`; 0.249): Homebrew's llvm@18 found no `<stdio.h>` on the
   CI's Intel Mac, so `byval.h`'s `#include <cstdio>` failed and the check with it; and a helper that does not build says
   why under the check's FAIL (`ccl_ref_cxx`, `ccl_ref_said`). After the fixtures, `classes.cpp` builds and exits 34, and
-  `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140)
+  `templates.cpp` exits 10. (M5, 0.34, 0.35, 0.135, 0.161, 0.188, 0.192, 0.207, 0.218, 0.249, 0.250, 0.259, 1.6.140,
+  1.6.146)
 - The fixture builds assume a warm cache: a build that only reads summaries is safe in parallel, and a cold flatten
   under load is not. `CPP_JOBS=1` makes the gate serial. A HOME whose cache was copied from another tree is not warm
   (the summary cache topic, 0.217); one copied from another HOME of the same tree is warm since 0.259. (0.105, 0.217,
@@ -9778,7 +9780,10 @@ is in `test/cpp/run/`.
 
 - A const method is another function ([over.match.funcs]): its name takes `.c`, then `.r` or `.rr` for a ref-qualifier
   (`cpp_mangle_q/5`). A shipped member keeps its Itanium symbol (`cpp_shipped_member_q/4`). The out-of-class merge
-  matches constness (`cpp_member_const/2`). Why: libc++'s two `find`s shared one name. (0.79, 0.82)
+  matches constness (`cpp_member_const/2`). Why: libc++'s two `find`s shared one name. A definition out of its class
+  takes its ref-qualifier too: the reader keeps it as `refq(K, Sto)` in the storage slot, beside 0.79's `const(Sto)`
+  (`ccl_sto_quals/3`), and the desugaring reads both (`cpp_sto_quals/3`); `int A::lv() & { ... }` defined the plain
+  overload, which nothing declared, and a call of `lv()` found no definition (1.6.146). (0.79, 0.82, 1.6.146)
 - A member call carries the object's constness (`cpp_obj_const/2`, `'$cpp_obj_const'`) and value category
   (`cpp_obj_cat/2`, `'$cpp_obj_cat'`; `cpp_method_on/6`, `cpp_method_on_ptr/6`): an lvalue takes `&`, an rvalue `&&`
   ([over.match.funcs]/5). Both order the member templates too (`cpp_prefer_const/2`, `cpp_cand_const/2`). Why:
@@ -10009,7 +10014,19 @@ is in `test/cpp/run/`.
   `test/cpp/link/names_main.cpp`, built by cicilang++, with `names_helper.cpp`, built by clang++, each calling the
   other's; `test/cpp/run/itanames.cpp` calls the symbols through asm labels, and a static function's name beside a label
   of `_Z2sqi`. A function of a type macro's C text is C and keeps C's name (1.6.141, `cpp_ctext_name/1` in
-  `cpp_note_ita/5`): 1.6.140 gave ccllib's instance functions Itanium names in C++. (1.6.140, 1.6.141)
+  `cpp_note_ita/5`): 1.6.140 gave ccllib's instance functions Itanium names in C++. WHAT 1.6.140 BROKE, which the chain
+  over 1.6.145 found in the driver's, the cross and the C++ gates (1.6.146): a method's ref-qualifier is in its symbol,
+  `R` and `O` after its CV-qualifiers, `_ZNR1W4takeEv` and `_ZNO1W4takeEv`, which were one symbol, LLVM's `invalid
+  redefinition` (`cpp_ita_refq/2`); a function that the unit names by an asm label keeps the label (`ccl_asm_of/3` in
+  `cpp_note_itas/2`); a namespace inside an unnamed one, and a member of a class there, keep their names
+  (`cpp_anon_seg/1`), where two units' met at the link; a function declared in an `extern "C"` block of the unit, of a
+  namespace or of a header that the unit includes is C (`cpp_note_c_linkage/1`), where `here` of `byval.h` took
+  `_Z4here1T`; a symbol of characters past ASCII is quoted in the IR (`ir_sym_text/2`); a format warning of a call by a
+  symbol finds the format attribute under the name as written (`ir_fmt_member/6`); and a call of a function of the
+  program's table is a sure callee of the operators' rules over a pointer (`cpp_sure_callee/1`), where its symbol read
+  as a library function's. The names fixture takes a method of each ref-qualifier, each defined out of its class and
+  called from the other unit. A volatile method takes the plain method's symbol (Not done). (1.6.140, 1.6.141,
+  1.6.146)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -17562,9 +17579,12 @@ in the first topic (The ccllib gate).
   hides virtual member function` where each base's virtual of the name takes other parameters (`cpp_override_hides/3`);
   `declaration of 'f' overrides a 'final' function`, a base's at any depth; `'mutable' and 'const' cannot be mixed` at
   its initializer's line, else the class's; `constructor 'S' should not return a value [-Wreturn-mismatch]` and
-  `destructor '~S' ...`; `non-member function cannot have 'const' qualifier`; `ISO C++17 does not allow 'register'
+  `destructor '~S' ...`; `non-member function cannot have 'const' qualifier`, and `'&'`, `'&&'` and `'const &'` there
+  by every qualifier of the storage slot (`cpp_free_quals/2`; 1.6.146: a ref-qualifier was dropped with no word, and a
+  declaration's still is, Not done); `ISO C++17 does not allow 'register'
   storage class specifier [-Wregister]`. Each built. `spec_*.cpp`, `decl_register.cpp`; `declkept.cpp` keeps the forms
-  beside them, an override of one of a base's overloaded virtuals among them. (1.6.77)
+  beside them, an override of one of a base's overloaded virtuals among them; `spec_nmrefq.cpp` and `spec_nmconstref.cpp`
+  a free function's ref-qualifier (1.6.146). (1.6.77, 1.6.146)
 - ... AND A CLASS TEMPLATE'S INSTANCE'S ARE ASKED AS A CLASS'S ARE (1.6.98; lowering 262; `cpp_member_specs_check/4` in
   `cpp_instance_body_/4`, `cpp_spec_fault_word/1` in `cpp_assert_through/1`): the program's template's instance asks its
   members' specifiers over its bases once its bases are known, `int z() override` in `template <class B> struct T : B`
@@ -21928,7 +21948,9 @@ and the item below keeps what 1.6.140 left.
   a free and a member operator, a conversion function, a function template's and a class template's instance, a lambda's
   call operator and a local class's members are emitted by the names of the desugaring, so a clang++ unit that
   constructs or destroys the program's class, or calls one of these, does not link with it. Free functions, a
-  namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140.
+  namespace's functions and the methods of the program's classes take their Itanium names since 1.6.140, a method's
+  ref-qualifier since 1.6.146. A method's `volatile` is dropped by the reader (`ccl_method_quals//1`), so a volatile
+  method takes the plain method's symbol, `_ZN3Acc3volEv` where clang++'s is `_ZNV3Acc3volEv` (1.6.146).
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
@@ -22073,6 +22095,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not cure the reduction
   and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the
   reader took from `auto`.
+- A FREE FUNCTION'S DECLARATION WITH A METHOD'S QUALIFIERS (1.6.146; the rule of a class's and a free function's
+  specifiers, 1.6.77): `int f() &;` and `int m() const;`, a declaration that no definition of the name follows, are
+  taken with no word, their qualifiers dropped by the prototype's reading (`ccl_fn_quals//2`), where clang++ says
+  `non-member function cannot have '&' qualifier` and `... 'const' qualifier`; a definition is refused (1.6.77,
+  1.6.146).
 
 
 ### libc++ modules

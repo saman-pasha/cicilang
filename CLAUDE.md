@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.145 the versions are: the module 1.6.145 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 278 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 306 (`ccl_lowering_version/1`,
+At 1.6.146 the versions are: the module 1.6.146 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 279 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 307 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -1120,13 +1120,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             function's call, and refforward_lvalue.cpp, a member of std::forward of an lvalue for an
                             rvalue reference, each refused in clang++'s words (1.6.135);
                             dropclass_local.cpp and dropclass_dtor.cpp, a member that its class's destructor destroys,
-                            dropped by hand by a local's code and by the destructor's body (1.6.137)
+                            dropped by hand by a local's code and by the destructor's body (1.6.137); spec_nmrefq.cpp and
+                            spec_nmconstref.cpp, a free function's ref-qualifier, refused in clang++'s words (1.6.146)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
                             over units.h, both by cicilang++, units.expect; names_helper.cpp by clang++ and
                             names_main.cpp by cicilang++ over names.h, the program's own functions by their Itanium names
-                            both ways (1.6.140)
+                            both ways (1.6.140), a method of each ref-qualifier among them (1.6.146)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on

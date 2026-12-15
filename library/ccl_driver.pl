@@ -1539,7 +1539,7 @@ dr_value_text(igoto_assign(A), ['assigning to ''const void *'' from incompatible
 dr_value_text(xtor_returns(ctor, C), ['constructor ''', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(xtor_returns(dtor, C), ['destructor ''~', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage class specifier [-Wregister]']).
-dr_value_text(nonmember_const, ['non-member function cannot have ''const'' qualifier']).
+dr_value_text(nonmember_quals(Q), ['non-member function cannot have ''', Q, ''' qualifier']).   % its ref-qualifier too (1.6.146)
 dr_value_text(auto_twice(H, R), ['''auto'' in return type deduced as ''', H, ''' here but deduced as ''', R, ''' in earlier return statement']).   % an auto result deduced twice (1.6.76)
 dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]']).   % a step of a bool (1.6.76)
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).

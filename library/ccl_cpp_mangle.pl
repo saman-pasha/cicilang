@@ -37,11 +37,11 @@ cpp_mangled_name(F, Ps, Name) :-
 cpp_ita_function([std], [], F, _, Ps, V, Name) :- !,                                       % a function directly in std is UNSCOPED: `_ZSt19uncaught_exceptionsv', no N...E
     cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], ParamText, _), atomic_list_concat(['_ZSt', MText, ParamText], Name).
 cpp_ita_function(Path, Chain, F, Qs, Ps, V, Name) :-
-    ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ),
+    ( memberchk(const, Qs) -> CV = 'K' ; CV = '' ), cpp_ita_refq(Qs, RQ),   % ITS REF-QUALIFIER (1.6.146; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]): `take() &&' is `_ZNO1W4takeEv' and `take() &' `_ZNR1W4takeEv', which 1.6.140 named both `_ZN1W4takeEv', LLVM's `invalid redefinition'
     cpp_ita_prefix(Path, Chain, [], PText, Subs1),
     cpp_ita_member_text(F, Ps, MText),
     cpp_ita_params(Ps, V, Subs1, ParamText, _),
-    atomic_list_concat(['_ZN', CV, PText, MText, 'E', ParamText], Name).
+    atomic_list_concat(['_ZN', CV, RQ, PText, MText, 'E', ParamText], Name).
 %% ---- A FUNCTION TEMPLATE'S INSTANCE THE SHIPPED LIBRARY DEFINES (0.61's and 0.73's named not-done item) ----
 %% libc++ declares `template <class _Comp, class _RandomAccessIterator> void __sort(_RandomAccessIterator,
 %% _RandomAccessIterator, _Comp);' with NO BODY ANYWHERE and compiles the instances into libc++.dylib, listing
@@ -302,7 +302,7 @@ cpp_ita_fn(Ret, Ps, V0, Subs0, Canon, Text, Subs) :- cpp_fn_q(V0, V, Qs),
     cpp_ita_type(Ret, Subs0, RC, RT, Subs1), cpp_ita_fparams(Ps, V, Subs1, PC, PT, Subs), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
     ( memberchk(noexcept, Qs) -> DO = 'Do' ; DO = '' ),   % a noexcept function type (0.198): `[V][K] Do F ... E', `PDoFvvE' for `void (*)() noexcept'
     atomic_list_concat([CV, DO, 'F', RC, PC, RQ, 'E'], Canon), atomic_list_concat([CV, DO, 'F', RT, PT, RQ, 'E'], Text).
-cpp_ita_refq(Qs, R) :- ( memberchk('&&', Qs) -> R = 'O' ; memberchk('&', Qs) -> R = 'R' ; R = '' ).
+cpp_ita_refq(Qs, R) :- ( ( memberchk('&&', Qs) ; memberchk(refq(rvalue), Qs) ) -> R = 'O' ; ( memberchk('&', Qs) ; memberchk(refq(lvalue), Qs) ) -> R = 'R' ; R = '' ).   % a function type's words and a method's own refq/1 (1.6.146)
 %% a function type's parameters: each as the function's own would be -- an array or a function is the pointer it
 %% decays to and a by-value parameter has no top-level const ([dcl.fct]/5) -- the canonical spelling beside the text
 cpp_ita_fparams([], false, Subs, v, v, Subs) :- !.
