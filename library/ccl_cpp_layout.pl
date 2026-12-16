@@ -973,15 +973,18 @@ cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !,
 cpp_declare_members([ctor(_, Qs, Ps, _, _)|Ms], C) :- memberchk(requires(_), Qs), cpp_mangle(C, C, Ps, Name), nb_getval('$ccl_scope', S0),
     catch(( cpp_plain_params(Ps, _), fail ), _, ( nb_setval('$ccl_scope', S0), cpp_unmet_member(C, Qs, Ps, Name) )), !,   % a constrained constructor whose PARAMETER TYPES do not resolve and whose clause is unmet (0.113): transform_view's iterator `__iterator(__iterator<!_Const>) requires _Const', where `__iterator<true>' over a const filter_view has no iterator type
     cpp_declare_members(Ms, C).
-cpp_declare_members([ctor(_, _, Ps, _, _)|Ms], C) :- !,
-    cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT),
-    ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], false)), cpp_note_defaults(Name, Ps),
-    ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], false)) ; true ),   % the base variant takes its part of the VTT (0.172)
+cpp_declare_members([ctor(L, Qs, Ps, _, _)|Ms], C) :- !,
+    cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), ( cpp_ctor_va_q(Qs) -> V = true, cpp_ctor_va_twin(L, C, Ps) ; V = false ),   % a constructor with an ellipsis is variadic (1.6.155)
+    ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps),
+    ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], V)) ; true ),   % the base variant takes its part of the VTT (0.172)
     cpp_declare_members(Ms, C).
 cpp_declare_members([dtor(_, _, _)|Ms], C) :- !,
     atomic_list_concat([C, '.dtor.0'], Name), cpp_this_type(C, [], [dying], ThisT),
     ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)], false)), cpp_declare_members(Ms, C).
 cpp_declare_members([_|Ms], C) :- cpp_declare_members(Ms, C).
+%% ... and one beside a constructor of its parameters with no ellipsis, whose two functions would take one name, is refused by name
+cpp_ctor_va_twin(L, C, Ps) :- cpp_class(C, cls(_, _, Ms, _, _, _)), catch(cpp_params_key(Ps, K), _, fail), member(ctor(_, Qs2, Ps2, _, _), Ms), \+ cpp_ctor_va_q(Qs2), catch(cpp_params_key(Ps2, K), _, fail), !, cpp_refuse(L, ctor_ellipsis_twin(C)).
+cpp_ctor_va_twin(_, _, _).
 %% A STATIC MEMBER FUNCTION THE SHIPPED LIBRARY DEFINES takes no `this' there (0.127): the desugaring keeps its own null first argument, which every
 %% pass reads as the object's place, and the lowering drops it at the call and in the declaration (ir_call). `ios_base::sync_with_stdio(true)'
 %% handed the library a null in the register of its bool, and `locale::global(loc)' a null for its locale.

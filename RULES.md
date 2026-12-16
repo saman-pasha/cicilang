@@ -9398,7 +9398,12 @@ is in `test/cpp/run/`.
   reference was bound to v's bytes, `f.z` the V's first member, and no destructor ran. `refconvs.cpp`. AND A CONVERSION
   FUNCTION TO A CLASS DERIVED FROM THE REFERENCE'S (`cpp_conv_to_derived/3`): `const C &r = d;` over `operator E()`, E
   derived from C, is `E(d)`, the reference bound to its C; it bound d's bytes, and `r.c` read d's first member, a fault
-  found beside the rule. `refconvs2.cpp`. (1.6.114, 1.6.152)
+  found beside the rule. `refconvs2.cpp`. A CLASS WHOSE CONVERSION FUNCTION YIELDS A SCALAR CONVERTS TO NO OTHER CLASS
+  (1.6.155; [dcl.init.ref]/5.4.1, [over.best.ics]/4, one user conversion; `cpp_class_converts_any/1`): `const C &r = d;`
+  over `operator int()`, where C has no constructor that takes it, is clang++'s `no viable conversion from 'D' to 'const
+  C'`; it was built over d's bytes. The test asked the class's base field for `[]`, which is `none` where there is no
+  base, so every class was taken as one that converts; a base and a conversion template still may (`convrefkept.cpp`);
+  refused, `convref_scalar.cpp` and `convref_ctor.cpp`. (1.6.114, 1.6.152, 1.6.155)
 - A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES (1.6.114; [dcl.init]/17.6.2, [over.match.copy]/1.2;
   `cpp_member_conv_fits/4`, `'$cpp_conv_init'/2`): `N(Conv c) : p(c)`, `O() : p(Conv{8})` and the default member
   initializer `Plain p = Conv{4};` over `Plain(int)` and `Conv::operator Plain()` are the conversion's result, elided
@@ -10163,7 +10168,18 @@ is in `test/cpp/run/`.
   `_ZZ1fiENK3$_0cvPFiiEEv` and its static invoker `_ZZ1fiEN3$_08__invokeEi`, a local class's constructors and destructor
   with their C2 and D2 (`cpp_ita_local_class/2`, `cpp_ita_local_member/6`), each `internal`, as clang++'s are in a
   function that is not inline (`ir_odr_link/2`): two units' `static int pick()`, each with its own `struct Loc`, are two
-  classes of one symbol. ONE SYMBOL KEEPS ONE NAME (`cpp_ita_sym_put/2`): two instances of one C++ type that the
+  classes of one symbol. IN A FUNCTION THAT OTHER UNITS MAY HOLD THEY ARE ONE DEFINITION (1.6.155; Itanium 5.1.8;
+  `cpp_ita_local_odr/2`, `'$cpp_ita_odr'/1`): the members of a local class and of a closure in an inline function, in a
+  member defined in its class and in a template's instance (`cpp_lstable/1`, which names the closure `UlvE_`, `UliE_`,
+  `UlvE0_`) are `linkonce_odr`, `_ZZ1fvENKUlvE_clEv`, as clang++'s are; they were `internal`, each unit's own. AND SUCH A
+  FUNCTION'S STATIC LOCAL IS ONE OBJECT IN THE PROGRAM ([dcl.inline]/6; Itanium 5.1.6, 2.8; `ir_slocal_odr/4` in
+  `ir_static_locals/1`): a function emitted `linkonce_odr` or `weak_odr` gives its static local the local name `_ZZ <the
+  function's encoding> E <name> [<discriminator>]` and its guard `_ZGVZ ...`, of the function's linkage --
+  `_ZZ4nextvE1c`, `_ZZN1Q1nEvE1c_0` for a second `c`, `_ZZZ5twicevENKUliE_clEiE1k` in a closure, `_ZGVZ2tgIiET_S0_E1s`
+  -- where it was the unit's own `@next.c.1`, `internal`: at `-O2` a header's inline function put into its callers counted
+  on each unit's copy, `1 2` where clang++ prints `3 6`. A name that is no source name keeps the unit's own. The C++ gate
+  links `test/cpp/link/odr_main.cpp`, built by cicilang++ at `-O2`, with `odr_helper.cpp`, built by clang++ at `-O2`,
+  over `odr.h`'s inline functions, and builds the two by cicilang++ in one command; `test/cpp/run/inlinestatics.cpp`. ONE SYMBOL KEEPS ONE NAME (`cpp_ita_sym_put/2`): two instances of one C++ type that the
   desugaring holds apart, `green<Color>` and `green<ColorT>` over `typedef Color ColorT`, or `B<Color>` and `B<ColorT>`,
   took one symbol, and LLVM said `invalid redefinition of function '_Z5greenI5ColorEiv'`; the second keeps the
   desugaring's name, as both did before (`itatwins.cpp`). The C++ gate links `test/cpp/link/insts_main.cpp`, built by
@@ -10183,13 +10199,26 @@ is in `test/cpp/run/`.
   through `.` or `->`, is clang++'s `'this' argument to member function 'f' has type 'volatile A', but function is not
   marked volatile` where the class has one member of the name, and `no matching member function for call to 'f'` where it
   has more (`cpp_vol_this_refuse/2`); it was `no member named 'f' in 'volatile A'`. `volovers.cpp`, `volovers2.cpp`
-  (either order, through pointers); refused, `volobj_one.cpp`, `volobj_two.cpp`, `volobj_ptr.cpp`. A FUNCTION
+  (either order, through pointers); refused, `volobj_one.cpp`, `volobj_two.cpp`, `volobj_ptr.cpp`. TWO MEMBERS OF ONE
+  PARAMETER LIST WHOSE QUALIFIERS DO NOT ORDER ARE AMBIGUOUS (1.6.155; [over.ics.rank]/3.2.6; `cpp_member_cv_ambiguous/4`
+  in `cpp_method/5`): `int f() const; int f() volatile;` called on a plain object is clang++'s `call to member function 'f'
+  is ambiguous`, as neither qualification is a subset of the other; the const one was called. Where one's set holds the
+  other's -- `const` and `const volatile`, none and `const` -- the smaller is chosen as before (`cvoverloads.cpp`); refused,
+  `cvamb_plain.cpp` and `cvamb_arg.cpp`. A FUNCTION
   OVER A TEMPLATE'S INSTANCE (1.6.149; `'$cpp_ita_late'/6`, `cpp_ita_late_now/3`, `cpp_member_itas/0`): the notes run
   before any class is registered, where `TD<int>` is no type yet, so `int u1(const TD<int> &);` kept its name `u1`, and
   `namespace ns { int g(const X<int> &); int g(X<long> *); }` called `g` for both; such a function is noted late, its
   parameters resolved by `cpp_resolved_params/2` -- the instance made, its default arguments spelled --, at a call of a
   declaration, `_Z2u1RK2TDIicE` and `_ZN2ns1gERKNS_1XIiEE`, and after the walk for a definition, `_Z1hP1WIlE`. (1.6.140,
   1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.152)
+- A CONSTRUCTOR WITH AN ELLIPSIS TAKES MORE ARGUMENTS THAN ITS NAMED PARAMETERS (1.6.155; [dcl.fct]/3,
+  [over.match.viable]/2.2; `cpp_ctor_takes/3`, `cpp_ctor_va_of/3`): `W(...)` and `X(int c, ...)`, which the reader marks
+  `ctor_va`, take as many arguments as their named parameters ask and more; the function is variadic, so `va_start` reads
+  the rest (`cpp_ctor_fn/8`, `cpp_declare_members/2`), and its symbol is clang++'s, `_ZN1WC1Ez` and `_ZN1XC1Eiz`. `W b(1,
+  2.0);` was `no matching constructor for initialization of 'W'`. One beside a constructor of the same parameters with
+  no ellipsis would take its name, and is refused by name, `ctor_ellipsis_twin(W)` (`cpp_ctor_va_twin/3`).
+  `test/cpp/run/ctorellipsis.cpp`, a base's and a new-expression's construction among them; refused,
+  `test/cpp/ctorva_twin.cpp`. (1.6.155)
 - A FUNCTION WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
   [dcl.fct]/4, [over.load]; `cpp_fn_same_ellipsis/2` in `cpp_fn_put/4`, `cpp_fn_name_va/5`, `cpp_fn_overloaded/1`): the
   parameters' key has no ellipsis, and the note kept the first of the two -- `int f(int)` and `int f(int, ...)` were
@@ -15804,7 +15833,19 @@ in the first topic (The ccllib gate).
   `borrow_into_call_deref.c` and `borrow_after_call_arrow.c`, the first two as C++ too; `test/cpp/callborrowptr.cpp`,
   `callborrowref.cpp`, `callreplaceptr.cpp` and `callreplaceref.cpp`; `test/ccllib/alone/borrow_through_ok.c`,
   `test/c/run/ptrfields.c` and `test/cpp/run/borrowptrok.cpp` keep what stays, the last two printing what clang's and
-  clang++'s builds print. (0.303, 1.6.128)
+  clang++'s builds print. AN INDEX INTO A POINTER TO ONE OBJECT IS THAT OBJECT (1.6.155; [expr.add]/4, an index past it is
+  undefined; `ck_resolve/3`, `ck_replaced_base/3`): `growb(&bp[i], &bp[i].data[0])` over `buf *bp = &b` and an `i` of no
+  constant value built, and the callee read the buffer that it freed (`test/c/safe/borrow_into_call_any_index.c`). A
+  pointer into an array keeps its index. (0.303, 1.6.128, 1.6.155)
+- A LOCAL POINTER THAT NAMES ONE SLOT FOR GOOD IS THAT SLOT (1.6.155; the record of 0.238; `ck_note_place_aliases/2`,
+  `ck_place_alias/2` in `ck_resolve/3`): a local pointer declared once, not static, whose initializer is the address of a
+  member, of a constant element or of a pointee's member of a local, a parameter or a global, which the body never writes
+  again, steps, hands on or takes the address of, and whose pointers on the way the body never writes, names that slot:
+  `*slot`, `slot->f` and `slot[0]` are the slot. `int **slot = &h->p; *slot = &x;` stored a local's address into the
+  caller's struct, and `int **slot = &h.p; { int x; *slot = &x; } *h.p` read it after its block; each was a store
+  through a pointer that the check did not follow, and built. `test/c/safe/slot_param_store.c`, `slot_local_dangle.c`,
+  `test/cpp/slot_computed.cpp`; `test/c/run/slotaliases.c` keeps a pointer written again, a global's slot and an element.
+  (1.6.155)
 - **A RESULT TIED TO A STRUCT WITH OWN FIELDS IS A BORROW OF THEM** (0.266; `CCLLIB.md`'s phase 0.9): the result of `V
   *f(S *s, ...) tie s` -- and in C++ of a member function `V *f(...) tie this` (1.6.129; `test/cpp/run/tiethis.cpp`;
   refused, `test/cpp/tiethis_grow.cpp`, `tiethis_leaves.cpp`) -- over `&x`, over a pointer that borrows x, or over `&*p`
@@ -16512,7 +16553,9 @@ in the first topic (The ccllib gate).
   `ck_xvalue_place/2` in `ck_ref_decl/5`): `double &&z = std::move(a).val;` and `int &&k = static_cast<A &&>(a).k;` move
   nothing -- the move and the cast are taken off, and the reference borrows `a.val` and
   `a.k`; the first was `move of a non-owner: 'a.val'` over a local, and a second such reference of one object `plain
-  pointer not consumed`. `xvalmembers.cpp`.
+  pointer not consumed`. `xvalmembers.cpp`. A SCALAR'S XVALUE TOO (1.6.155): `int &&r = std::move(s.v);` is the
+  desugaring's `static_cast<int &&>(s.v)`, whose place is `s.v`, so `p = &r;` borrows s, and `*p` read after the block of s
+  is `use of a borrow after its owner was consumed` (`test/cpp/xvalue_member_ptr.cpp`); it was built.
 - IN C++ A COMMA, AN ASSIGNMENT AND A PREFIX STEP NAME THE PLACE OF THEIR INNER OPERAND (1.6.13; `ck_effect_place/2`):
   a reference bound to one and the address of one borrow that place (`ck_lvalue_form/1`, `ck_storage_base/2`,
   `ck_borrows_from/3`), the effect walked with the initializer, and a call's object through one is that place
@@ -16657,6 +16700,14 @@ in the first topic (The ccllib gate).
   `std::vector<int *> v{p}` over a parameter p was refused. Loose memory there is still `untied`. `libborrow.cpp`, and
   `libborrow2.cpp` since 0.217, build what the rules above let through and print clang++'s output over libc++ and
   libstdc++.
+- A MEMBER THROUGH A LIBRARY OBJECT'S POINTER IS IN THE OBJECT (1.6.155; the record of 0.238; `ck_resolve/3` over
+  `arrow(call(...), F)` and `deref(call(...))` by `ck_lib_holder/3`): `b->q = &x` over a local `unique_ptr<B> b` stores into
+  b, which holds the borrow and leaves its function with it, `a borrow leaves the function` where `make` returns b; it was
+  a store through a call's result, accepted (`test/cpp/held_unique_ptr.cpp`). A CLASS'S COPY OR MOVE CONSTRUCTOR CARRIES
+  WHAT ITS SOURCE HOLDS (1.6.155; `ck_copy_ctor/2` in `ck_flow_store/4`, `ck_value_held/5`): `Holder c = h; return c;` over
+  a holder whose vector took `&x` returned the borrow, as the constructor's member stores carry nothing; the new object
+  holds what the source holds, as a plain record's copy does (`test/cpp/held_copy.cpp`). `test/cpp/run/heldkept.cpp`
+  keeps each over storage that outlives it. (1.6.155)
 - A FREE LIBRARY FUNCTION THAT STORES (0.217; `ck_lib_free_store/4`), known by its template's name, the instance's name
   up to its first key (`ck_lib_base_name/2`): `std::swap(a, b)` and `std::exchange(o, n)` give each object what the
   other held; `std::fill`, `fill_n`, `replace`, `replace_if`, `uninitialized_fill` and `uninitialized_fill_n` put their
@@ -16666,7 +16717,10 @@ in the first topic (The ccllib gate).
   destination's (`ck_lib_container_of/3`: the object of a member's iterator, of `std::back_inserter`'s and
   `std::begin`'s, an array, what an iterator or a pointer borrows). `std::swap(a, b)` over a vector holding `&x` and
   another returned, `std::fill(v.begin(), v.end(), &x)` and a copy into a back inserter stored nothing until 0.217
-  (`test/cpp/freeswap.cpp`, `freefill.cpp`, `freecopy.cpp`, refused).
+  (`test/cpp/freeswap.cpp`, `freefill.cpp`, `freecopy.cpp`, refused). `std::generate` and `generate_n` put their
+  generator's borrow in the range's container where its element holds pointers (1.6.155; the record of 0.238): `[&] {
+  return &x; }` over a `vector<int *>` returned stored nothing (`test/cpp/held_generate.cpp`), and a generator of ints over
+  a `vector<int>` stores none (`heldkept.cpp`).
 - WHAT A FUNCTION OF THE PROGRAM STORES OF ITS PARAMETERS, ITS CALL STORES (0.217; `ck_flows/1`, `ck_flow_store/4`):
   before the walk, over the program's own functions, a store of a parameter's value that the function itself accepts --
   a library member's (`items.push_back(w)`), a library value's (`sv = v` over a view member) -- into an object or a slot
@@ -16790,7 +16844,11 @@ in the first topic (The ccllib gate).
   (`ck_walk_snapshot/1`). The remedy is the language's own: `defer(p) { delete p; }`, which runs on every exit, or a
   callee declared `noexcept` where it cannot throw. Why: the unwinding leaves the function through its defers, and an
   owner that none of them frees leaked, as a raw pointer does in C++, where the check called the program safe (0.193 to
-  0.236). Of the C++ run fixtures `btree.cpp` alone met it: `split_child`'s new node live across `move_upper`, now
+  0.236). A DESTRUCTOR DECLARED `noexcept(false)` IS A THROW POINT OF ITS DELETE (1.6.155; [except.spec]/8,
+  [expr.delete]/7; `ck_dtor_throw_point/2`): its throw leaves the delete-expression after the block is given back, so the
+  owners live then are asked; `delete t` over `~T() noexcept(false)` made none, and an owner beside it leaked unseen
+  (`test/cpp/dtor_throw_delete.cpp`; `test/cpp/run/dtorthrowkept.cpp` keeps a defer's owner and a plain destructor's
+  delete). The program's classes, by `cpp_dtor_nothrow/1`. Of the C++ run fixtures `btree.cpp` alone met it: `split_child`'s new node live across `move_upper`, now
   `noexcept`, and `main`'s tree across every call, now deleted by a defer. `test/cpp/run/throwdefer.cpp`; refused,
   `test/cpp/throwowner.cpp`. (0.237)
 - A HANDLER'S PARAMETER HAS A FRAME OF ITS OWN in the state as in the symbol table (0.201; `ck_catches/4`): the two are
@@ -22221,45 +22279,27 @@ in the first topic (The ccllib gate).
 
 ## Not done
 
-### The owner's decisions of 2026-12-14, each a step to come
+### The owner's decisions of 2026-12-14, all done
 
-The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision below is a rule of the language or of ccllib
-that is not done yet; the record that it closes stands in its topic below until its step is done. 1.6.137 did three of
+The owner answered eleven questions on 2026-12-14 (1.6.136). Each decision is a rule of the language or of ccllib, and
+1.6.155 did the last of them; this record keeps what each step did. 1.6.137 did three of
 them, each now a rule of the reader's topic of autodrop: a struct's drop of its members, the drop of the old value at an
 assignment through a pointer, a member or an element, and a global's drop after `main`; 1.6.138 did three more: ccllib's
 C keeps the short names alone, `push`, `pop` and `len` (the ccllib topic's rule of the names), `own(fn)` at an owner's
 declaration names its release, and a macro file's C text marks a parameter `read_first` (the language's own forms);
 1.6.139 did one more, a pointer whose roads hold new memory and a borrow has a state of its own (the safe part's topic
-of loose pointers); 1.6.140 did a part of one, the Itanium names of the program's free functions and methods (the topic
-of free functions as overload sets), and 1.6.141 to 1.6.145 another whole, the containers of owners (the ccllib topic),
-and the item below keeps what 1.6.140 left.
+of loose pointers); 1.6.140 to 1.6.152 did the Itanium names of the program's functions, tables and thunks (the topic of
+free functions as overload sets), and 1.6.141 to 1.6.145 the containers of owners (the ccllib topic); 1.6.155 did the
+last part, the closures and the static locals of a function that other units may hold, one definition in the program,
+and four forms found beside the names: a constructor with an ellipsis, two members whose qualifiers do not order, a
+reference to a class through a conversion to a scalar, and a pointer to a scalar's xvalue. The construction tables stay
+each unit's own, as the ABI allows.
 
-- THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES, WHAT 1.6.140 TO 1.6.151 LEFT (the topic of free
-  functions as overload sets): a covariant override's thunk, `_ZTchn16_h16_NK1D5cloneEv`, is the tables' own, internal, so
-  that clang++'s table of a derived class in another unit finds none where the program defines the override out of its
-  class; the construction tables are each unit's own, as the ABI allows. Free functions, a namespace's
-  functions and the methods of the program's classes take their Itanium names since 1.6.140, a method's ref-qualifier
-  since 1.6.146, the constructors, destructors, operators and conversion functions since 1.6.147, templates' instances,
-  hidden friends, local classes' and closures' members, a class's allocation functions, static data members and a
-  namespace's objects since 1.6.148, the table of a class of one table, a method's `volatile` and a function over a
-  template's instance since 1.6.149, the groups of secondary tables and of virtual bases and a static member's address
-  since 1.6.150, the VTT, `_ZTT`, by the ABI's layout and an override's thunks, `_ZThn` and `_ZTv`, since 1.6.151, and a
-  covariant override's, `_ZTc`, since 1.6.152.
-
-- A CONSTRUCTOR WITH AN ELLIPSIS TAKES NO ARGUMENT FOR IT (found at 1.6.152; [dcl.fct]/4): `W(...)` and `X(int, ...)` are
-  read with their ellipsis as a mark, `ctor_va`, and `W b(1, 2.0);` is `no matching constructor for initialization of
-  'W'`, where clang++ calls it; a free function's and a method's ellipsis are taken.
-- TWO METHODS THAT DIFFER BY `const` AND BY `volatile` ON A PLAIN OBJECT (found at 1.6.152; [over.ics.rank]/3.2.6): `int
-  f() const; int f() volatile;` and `a.f()` over a plain `A a` is clang++'s `call to member function 'f' is ambiguous`;
-  the const one is called.
-- A REFERENCE TO A CLASS BOUND TO A CLASS WHOSE CONVERSION FUNCTION YIELDS A SCALAR (found at 1.6.152; [dcl.init.ref]/5.4.1,
-  one user conversion): `const C &r = d;` over `operator int()`, where C has no constructor that takes it, is clang++'s `no
-  viable conversion from 'D' to 'const C'`; it is built.
-- A POINTER TAKEN FROM AN RVALUE REFERENCE TO A BLOCK'S LOCAL'S MEMBER (found at 1.6.152): `int &&r = std::move(s.v); p =
-  &r;` in a block over a local s, and `*p` read after the block, is built; the safe part does not follow the pointer.
-- A CLOSURE IN AN INLINE FUNCTION IS INTERNAL (found at 1.6.148; Itanium 5.1.8): a lambda's class is numbered `$_N` and
-  its members are each unit's own (`ir_odr_link/2`), where clang++ names a closure of an inline function or a template's
-  instance `UlvE_` and keeps one `linkonce_odr` copy: the program is right, each unit holds a copy of its own.
+- AN INLINE FUNCTION OR A MEMBER DEFINED IN ITS CLASS IN THE PROGRAM'S OWN `.cpp` FILE IS A STRONG DEFINITION (found at
+  1.6.155; [dcl.inline]/6): `inline G &gg() { static G g(7); return g; }` written in each of two units of cicilang++ is
+  `multiple definition of 'gg()'` at the link, where clang++ keeps one `linkonce_odr` copy; built with a clang++ unit that
+  holds the same function, the program makes two G, as each copy keeps its static local `internal`. The same function
+  in the program's own header is `linkonce` (`cpp_header_fns/1`), and its static locals one object since 1.6.155.
 
 Decided with no work to do: C++'s member call `v.push_back(3)` stays no call of an instance's function in C, the generic
 call alone, `push(v, 3)` by the short names (`CCLLIB.md`'s decision 3); and an own pointer of static storage stays an
@@ -22671,26 +22711,22 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   give, through a pointer the function computes, or into an object reached through a pointer member, is none, and a copy
   constructor's member stores carry nothing; a container, an array and a whole struct each hold one `$held` key, so what
   one element or one member of a copy holds is what all of them hold; a free library function stores by its template's
-  name, the swaps, fills and copies of `<algorithm>` and `<utility>`, and any other stores nothing; a slot reached
-  through a reference whose type the walk does not know is checked for a local's address only; a lookup is known by its
-  member's name, and another non-const member's argument counts as stored. EACH WAS PROBED AT 0.238, a program a limit:
-  a local's address stored through an own pointer's pointee and the owner returned, stored through a pointer member
-  (`s.p->q = &x`), stored through a pointer the function computes (`int **slot = &h.p; *slot = &x`), held by a copy of a
-  holder that is returned, and stored by `std::generate` -- each accepted where the borrow outlives its local; and a
-  map's one `$held` key kept the borrow of an element the program had erased, so a read after the local's end was
-  refused (`borrow_after_move`) where nothing dangled. Following an own pointer's pointee asks every move, return and
-  store of the owner to carry what it holds.
+  name, the swaps, fills, copies and generators of `<algorithm>` and `<utility>`, and any other stores nothing; a slot
+  reached through a reference whose type the walk does not know is checked for a local's address only; a lookup is known
+  by its member's name, and another non-const member's argument counts as stored. Of the five forms that 0.238 probed and
+  accepted, a store through a pointer member (`s.p->q = &x`) is refused since 0.290, and four since 1.6.155 (the safe
+  part's topic): a store through a smart pointer's member, through a pointer that names one slot for good, a holder's
+  copy returned, and `std::generate`. A pointer that the function computes and then writes again is not followed, and a
+  map's one `$held` key keeps the borrow of an element the program has erased, so a read after the local's end is
+  refused (`borrow_after_move`) where nothing dangles.
 - A `std::pmr::polymorphic_allocator`'s block and a `memory_resource`'s are borrows of the object that hands them out,
   as any library member's plain pointer result is (`ck_borrows_from`, 0.91, 0.117): only `std::allocator`'s and
   `allocator_traits`' blocks are the program's own since 0.238 (the safe part's topic).
 - The defer rule (0.237, the safe part's topic) asks of the owners a function holds: the own fields of the object a
   constructor builds are the object's, so a constructor's body that throws after it set one leaks it, as a raw pointer
   member does in C++ (a member with a destructor is C++'s remedy, and a defer would free the field on the normal path
-  too); a plain pointer that holds an allocation (`loose`) is no owner and is not asked; a destructor declared
-  `noexcept(false)` is taken as one that does not throw where a `delete` calls it.
-- A POINTER READ OUT OF A PLAIN SLOT through a pointer is not followed; one of the program's global object, freed, is
-  refused since 1.6.31 (the record of 0.294, whose conditional of static storage and new memory has a state of its own
-  since 1.6.139).
+  too); a plain pointer that holds an allocation (`loose`) is no owner and is not asked. A destructor declared
+  `noexcept(false)` is a throw point of its delete since 1.6.155.
 - THE C LIBRARY'S RESULTS, WHAT 1.6.83, 1.6.97 AND 1.6.128 LEAVE (the safe part's topic): `dirname` and POSIX's
   `basename` answer the library's "." for a path with no slash, and GNU's `strerror_r` the library's text, each taken as
   a borrow of the argument, so its return out of the argument's function is refused where it may not dangle; `scandir`'s
@@ -22708,9 +22744,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   holds the memory; in the search of a function's own flows a local that a call of another flow wrote is not followed; a
   library function that is in no table and writes memory or a place through an argument leaves the pointer an anchor.
 - A BORROW THROUGH A PLACE THAT THE CHECK DOES NOT FOLLOW (0.303; the safe part's topic of a place through a local
-  pointer): the check follows a local pointer to a local or to a parameter's pointee, a local reference, and since
-  1.6.128 a pointer to a local pointer and `pv[0]` for `*pv`. A pointer of three levels, a pointer to a pointer that is
-  a parameter's or a member's, and an index that is no constant zero are not followed: such a call builds still. A
+  pointer): the check follows a local pointer to a local or to a parameter's pointee, a local reference, since 1.6.128 a
+  pointer to a local pointer and `pv[0]` for `*pv`, a pointer of three levels, and since 1.6.155 an index of any value
+  into a pointer to one object. A pointer to a pointer that is a parameter's or a member's is not followed:
+  `growb(*pp, &(*pp)->data[0])` over a parameter `buf **pp` builds still. A
   pointer to a member of an object, `vector<item> *pv = &h.v`, borrows the object, so what is borrowed through it is the
   object's first own field in the words. An own field of a LOCAL array's element is no owner to the check, and such
   programs are refused before, `a borrow consumed` at the free; a global array's is an own slot since 1.6.128.

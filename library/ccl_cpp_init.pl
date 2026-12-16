@@ -582,13 +582,13 @@ cpp_ce_twin(L, C, B, Ds, Ps, Inits, Body) :-
     ->  atom_concat(CName, '.ce', Twin), assertz('$cpp_ownfn'(Twin, function(L1, S1, R1, Twin, P1, V1, B1))),
         ( '$cpp_cecheck'(CName, _, _) -> true ; assertz('$cpp_cecheck'(CName, Twin, C)) )
     ;   cpp_trace(consteval_ctor_unchecked(C)) ).
-cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F) :- cpp_with_fsig(fsig(ctor, C, C, none, Ps, false, [], none), cpp_ctor_fn_(L, C, B, Ds, Ps, Inits, Body, F)).   % its member initializers are its own (0.166)
-cpp_ctor_fn_(L, C, B, Ds, Ps, Inits, Body, F) :-
+cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F) :- cpp_ctor_va_of(C, Ps, V), cpp_with_fsig(fsig(ctor, C, C, none, Ps, V, [], none), cpp_ctor_fn_(L, C, B, Ds, Ps, V, Inits, Body, F)).   % its member initializers are its own (0.166); an ellipsis makes it variadic (1.6.155)
+cpp_ctor_fn_(L, C, B, Ds, Ps, V, Inits, Body, F) :-
     cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), cpp_vtt_params(C, [param(ThisT, this)|Ps1], Params),
     ccl_scope_push, ccl_declare_params(Params),                                     % the parameters are in scope while the MEMBER INITIALIZERS are built: `a_(a)' has to type `a' to pick the member's constructor
     ( catch(cpp_ctor_body(L, C, B, Ds, Inits, Body, Body0), E0, (ccl_scope_pop, throw(E0))) -> ccl_scope_pop ; ccl_scope_pop, cpp_trace(ctor_body_failed(C)), fail ),
     ( cpp_method_body(C, Params, Body0, Body1) -> true ; cpp_trace(ctor_walk_failed(C, Body0)), fail ),
-    F = function(L, none, base([], [void]), Name, Params, false, Body1).
+    F = function(L, none, base([], [void]), Name, Params, V, Body1).
 %% THE BASE-VARIANT CONSTRUCTOR AND DESTRUCTOR of a class with a table-reached virtual base (the Itanium ABI's C2 and
 %% D2, 0.110): the same body without the virtual base's construction or destruction -- a diamond's path is built by it,
 %% the complete object having built the shared base once -- and its tables those of the VTT it is handed (`$vtt', after

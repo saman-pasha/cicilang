@@ -471,6 +471,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.152 | covariant thunks, `_ZTc`; volatile overloads; a conditional's member; an xvalue's member; members by a typedef of a function type; a friend found through an argument's class; a reference to another record; a converting constructor's temporary; an anonymous union's line | the chain owed to the chain over 1.6.153; flow 0 findings GREEN; net 93/93; 31 of 31 broken copies caught |
 | 1.6.153 | containers of borrows, each a borrow of its sources (the owner's decision of 2026-12-15): every module's element, key, value, member, alternative and object that holds a pointer it does not own; what a holder holds goes with its value; a parameter's borrow leaves only within the result's tie; of two borrows that dangle alike, the one outside the tie; a conditional's two arms | committed before its chain finished: toolchain 17, flow 0 findings, reader 180, compile 729 GREEN; driver, objects, proof, cross, libcxx, cpp and ccllib owed to the next commit, with 1.6.152's chain and 1.6.151's C++, cross and ccllib gates; net 50/50; 14 of 14 broken copies caught |
 | 1.6.154 | the chain over 1.6.153's tree GREEN, its every gate: what 1.6.151, 1.6.152 and 1.6.153 owed | toolchain 17, flow 0 findings, reader 180, compile 729, driver 607, objects 29, proof, cross 381, libcxx 24, cpp 2370, ccllib 806 GREEN |
+| 1.6.155 | the owner's decisions done -- the closures and the static locals of a function that other units may hold one in the program, a constructor's ellipsis, two members whose qualifiers do not order, a reference through a conversion to a scalar, a scalar's xvalue --, and the safe part's records: a slot that a pointer names, a member through a smart pointer, a holder's copy, std::generate, an index into one object, a throwing destructor's delete | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 734, driver 607, objects 29, proof, cross 382, libcxx 24, cpp 2389, ccllib 806; 25 of 25 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36222,3 +36223,65 @@ s); the flow gate GREEN, 0 findings (611 s); the reader GREEN, 180 ok (5 s); the
 s); the driver GREEN, 607 ok and 0 failed (1027 s); the objects GREEN, 29 ok (6 s); the proof GREEN (1 s); the cross gate
 GREEN, 381 ok (431 s); the library read GREEN, 24 ok (240 s); the C++ gate GREEN, 2370 ok (1857 s); the ccllib gate GREEN, 806 ok
 (2129 s), 49 programs in three runs, 247 refused and 21 alone.
+
+## 1.6.155 — the owner's decisions done, and the safe part's records
+
+**1.6.155: THE LAST PART OF THE OWNER'S DECISIONS OF 2026-12-14 AND THE SAFE PART'S RECORDS (asked as "Do the open work
+part and the safe part"). The closures and the static locals of a function that other units may hold are one definition in
+the program, by clang++'s local names; four forms found beside the names at 1.6.152 take clang++'s meaning; and the safe
+part follows five places it did not, and asks a throwing destructor's delete. Probing found a fault no record named: a
+header's inline function with a static local counted on each unit's copy at `-O2`, `1 2` where clang++ prints `3 6`.**
+
+1. A CONSTRUCTOR WITH AN ELLIPSIS (`cpp_ctor_takes/3`, `cpp_ctor_va_of/3`): `W(...)` and `X(int c, ...)` take more
+   arguments than their named parameters; the function is variadic and its symbol is clang++'s, `_ZN1XC1Eiz`. `W b(1,
+   2.0);` was `no matching constructor for initialization of 'W'`. One beside a constructor of its parameters with no
+   ellipsis is refused by name. `ctorellipsis.cpp` prints clang++'s lines; refused, `ctorva_twin.cpp`.
+2. TWO MEMBERS WHOSE QUALIFIERS DO NOT ORDER (`cpp_member_cv_ambiguous/4`): `int f() const; int f() volatile;` on a plain
+   object is clang++'s `call to member function 'f' is ambiguous`; the const one was called. `cvoverloads.cpp`; refused,
+   `cvamb_plain.cpp`, `cvamb_arg.cpp`.
+3. A REFERENCE TO A CLASS THROUGH A CONVERSION TO A SCALAR (`cpp_class_converts_any/1`): the test asked the class's base
+   field for `[]`, which is `none` where there is no base, so every class was taken as one that converts, and `const C &r
+   = d;` over `operator int()` bound d's bytes; it is clang++'s `no viable conversion from 'D' to 'const C'` now.
+   `convrefkept.cpp`; refused, `convref_scalar.cpp`, `convref_ctor.cpp`.
+4. A POINTER TO A SCALAR'S XVALUE (`ck_xvalue_place/2`): `int &&r = std::move(s.v); p = &r;` borrows s, and `*p` after
+   the block of s is refused (`xvalue_member_ptr.cpp`).
+5. THE CLOSURES OF A FUNCTION THAT OTHER UNITS MAY HOLD (`cpp_ita_local_odr/2`, `ir_odr_link/2`): `_ZZ1fvENKUlvE_clEv` is
+   `linkonce_odr`, where it was `internal`. ITS STATIC LOCALS (`ir_slocal_odr/4`): a function emitted `linkonce_odr` or
+   `weak_odr` names its static local `_ZZ <encoding> E <name> [<discriminator>]` and the guard `_ZGVZ ...`, of its
+   linkage. `odr_main.cpp` by cicilang++ and `odr_helper.cpp` by clang++, both at `-O2`, print clang++'s `G7 3 6 7 133 3`,
+   and so do the two by cicilang++ in one command; `inlinestatics.cpp`.
+6. THE SAFE PART: a local pointer that names one slot for good is that slot (`ck_note_place_aliases/2`; `int **slot =
+   &h->p; *slot = &x;` and its local form were built); a member through a library object's pointer is in the object (`b->q
+   = &x` over a `unique_ptr`); a class's copy or move constructor carries what its source holds (`Holder c = h; return c;`);
+   `std::generate` and `generate_n` store their generator's borrow; an index of any value into a pointer to one object is
+   that object; a destructor declared `noexcept(false)` is a throw point of its delete. Each was built where the borrow
+   dangles or an owner leaks. `heldkept.cpp`, `dtorthrowkept.cpp` and `slotaliases.c` keep what stays.
+7. THE NOT DONE RECORDS: the owner's decisions are all done, and their topic keeps what each step did; the record of
+   0.294, a pointer read out of a plain slot through a pointer, is gone, as the probes are refused since 1.6.31
+   (`slot_param_free.c` holds one); the records of 0.238 and 0.303 name what is left -- a pointer computed and then
+   written again, a map's one `$held` key, a pointer to a pointer that is a parameter's or a member's. A new record: an
+   inline function or a member defined in its class in the `.cpp` file itself is a strong definition, so two units of
+   cicilang++ that each define it are refused at the link, where clang++ keeps one.
+
+THE BROKEN COPIES: 25 texts of the library, each a rule of this step broken on purpose -- the scalar's xvalue,
+the converting class's guard, the qualifiers' ambiguity, the constructor's ellipsis at its choice, its function, its
+declaration, its symbol and its twin, the closures' linkage and their note, the static locals' names, their guard's
+discriminator, their discriminator and their count's reset, the slot that a pointer names and its use, the member
+through a library object's pointer, the copy constructor's carry and its reference source, `std::generate` and its
+element's test, the index into one object at its place and at its replaced base, and the throwing destructor's delete
+and its class's test. 21 of 25 were caught at the first run; the four that were not were caught after the fixtures took
+the forms that tell them apart -- a template's two static locals of one name and the header's inner one, a pointer
+written again, a generator of ints over a block's local read after it, a plain destructor's delete beside an owner --
+and a condition that another held was taken out of the slot's rule: 25 of 25.
+
+THE VERSIONS. The module 1.6.155. The reader 284. The lowering 315. cocolog 3.82.1 (b323c42), its master unmoved.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN, 17
+ok (3 s); the flow gate GREEN, 0 findings (560 s); the reader GREEN, 180 ok (4 s); the compile gate GREEN, 734 ok and 0 failed
+(68 s); the driver GREEN, 607 ok and 0 failed (996 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the cross gate
+GREEN, 382 ok (463 s); the library read GREEN, 24 ok (238 s); the C++ gate GREEN, 2389 ok (1880 s); the ccllib gate GREEN, 806 ok (2324
+s).
+The compile gate and the cross gate ran a second time, after `slotaliases.c` took its index from a volatile object in place of
+`argc`, which the gates' runs give other values, and its expected output its `exit` line, as every run fixture's has; their
+first runs were RED by that fixture alone, 733 ok and 1 failed and 381 ok and 1 failed. The C++ gate's run fixtures took
+their `exit` line before its pool reached them.

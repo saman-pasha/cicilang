@@ -1010,7 +1010,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
     cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
-    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
+    cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_odr'/1), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
     cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/1), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
@@ -1110,8 +1110,8 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
                             \+ '$cpp_ita_sym'(MN, _) ),
                           cpp_ita_sym_put(MN, Tg)),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), cpp_ita_ctor_ps(C, Ms, Ps0, PsI), catch(cpp_mangle(C, C, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _),
-             catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail),
-             catch(cpp_ita_function(Path, Chain, '$ctor', [], Ps1, false, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$ctor2', [], Ps1, false, T2), _, fail) ),
+             catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail), cpp_ctor_va_of(C, Ps0, V),   % `z' for a constructor's ellipsis (1.6.155)
+             catch(cpp_ita_function(Path, Chain, '$ctor', [], Ps1, V, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$ctor2', [], Ps1, V, T2), _, fail) ),
            ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2) )),
     forall(( cpp_ita_prog_class(C, _, Path, Chain), atomic_list_concat([C, '.dtor.0'], MN), \+ '$cpp_ita_sym'(MN, _),
              catch(cpp_ita_function(Path, Chain, '$dtor', [], [], false, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$dtor2', [], [], false, T2), _, fail),
@@ -1121,18 +1121,18 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
            cpp_ita_sym_put(Name, Tg)),
     forall(( cpp_ita_local_class(C, Ms), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
              catch(cpp_ita_local_member(C, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _) ),
-           cpp_ita_sym_put(MN, Tg)),
+           ( cpp_ita_sym_put(MN, Tg), cpp_ita_local_odr(C, [MN]) )),
     forall(( cpp_ita_local_class(C, Ms), catch('$cpp_pf_closure'(C, _, _), _, fail), member(method(_, _, _, operator('()'), Ps0, V0, _), Ms), atomic_list_concat([C, '.fn'], IN),
              \+ '$cpp_ita_sym'(IN, _), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail), catch(cpp_ita_local_member(C, '__invoke', [], Ps1, V0, Tg), _, fail) ),
-           cpp_ita_sym_put(IN, Tg)),   % ... a closure's static invoker, which its conversion to a pointer to a function gives, clang's `__invoke'
+           ( cpp_ita_sym_put(IN, Tg), cpp_ita_local_odr(C, [IN]) )),   % ... a closure's static invoker, which its conversion to a pointer to a function gives, clang's `__invoke'
     forall(( cpp_ita_local_class(C, Ms), cpp_ita_ctor_ps(C, Ms, Ps0, PsI), catch(cpp_mangle(C, C, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _),
-             catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail),
-             catch(cpp_ita_local_member(C, '$ctor', [], Ps1, false, T1), _, fail), catch(cpp_ita_local_member(C, '$ctor2', [], Ps1, false, T2), _, fail) ),
-           ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2) )),
+             catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail), cpp_ctor_va_of(C, Ps0, V),
+             catch(cpp_ita_local_member(C, '$ctor', [], Ps1, V, T1), _, fail), catch(cpp_ita_local_member(C, '$ctor2', [], Ps1, V, T2), _, fail) ),
+           ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2), atom_concat(MN, '.nv', NV), cpp_ita_local_odr(C, [MN, NV]) )),
     forall(( cpp_ita_local_class(C, _), atomic_list_concat([C, '.dtor.0'], MN), \+ '$cpp_ita_sym'(MN, _),
              catch(cpp_ita_local_member(C, '$dtor', [], [], false, T1), _, fail), catch(cpp_ita_local_member(C, '$dtor2', [], [], false, T2), _, fail),
              catch(cpp_ita_local_member(C, '$dtor_del', [], [], false, T0), _, fail) ),
-           ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2), atomic_list_concat([C, '.dtor_del.0'], DN), cpp_ita_sym_put(DN, T0) )),
+           ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2), atomic_list_concat([C, '.dtor_del.0'], DN), cpp_ita_sym_put(DN, T0), atom_concat(MN, '.nv', NV), cpp_ita_local_odr(C, [MN, NV, DN]) )),
     forall(( catch('$cpp_thunk_plain'(Th), _, fail), atom_concat(MN, '.fn', Th), '$cpp_ita_sym'(MN, Tg), \+ '$cpp_ita_sym'(Th, _) ),   % A STATIC MEMBER FUNCTION'S ADDRESS IS ITS SYMBOL (1.6.150):
            ( assertz('$cpp_ita_sym'(Th, Tg)), assertz('$cpp_thunk_alias'(Th)) )),                                                            % its thunk `S.twice.int.fn' is the lowered member's own, `_ZN1S5twiceEi'
     forall(( catch('$cpp_type_ns'(K, _), _, fail), atom(K), \+ '$cpp_ita_sym'(K, _), catch(cpp_ita_ns_object(K, Tg), _, fail) ), cpp_ita_sym_put(K, Tg)),
@@ -1153,6 +1153,10 @@ cpp_ita_ns_object(K, Tg) :- catch(ccl_gdeclared(K, T), _, fail), \+ catch(ccl_re
 cpp_ita_sym_put(N, S) :- ( '$cpp_ita_sym'(_, S) -> true ; assertz('$cpp_ita_sym'(N, S)) ).
 %% ... AND A LOCAL CLASS'S AND A CLOSURE'S MEMBERS (1.6.148): by the class's local name (cpp_ita_local_member/6)
 cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none, Encl \= var(_).
+%% A LOCAL CLASS'S AND A CLOSURE'S MEMBERS IN A FUNCTION THAT OTHER UNITS MAY HOLD ARE ONE DEFINITION IN EVERY UNIT (1.6.155;
+%% Itanium 5.1.8, cpp_lstable/1): the closures of an inline function, of a member defined in its class and of a template's
+%% instance, `_ZZ1fvENKUlvE_clEv', are `linkonce_odr', clang++'s; they were `internal', each unit's own ('$cpp_ita_odr'/1, ir_odr_link/2)
+cpp_ita_local_odr(C, Ns) :- ( catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none, Encl \= var(_), cpp_lstable(Encl) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
 cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C),
     catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
 cpp_ita_method_name(C, M, M) :- atom(M), !, M \== C.

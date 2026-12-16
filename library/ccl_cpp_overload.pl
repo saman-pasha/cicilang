@@ -43,7 +43,7 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
     (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) ))
-    ->  cpp_member_va_ambiguous(M, [C1|Cs], Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
+    ->  cpp_member_va_ambiguous(M, [C1|Cs], Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
         cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_member_template_call(C, M, [], Args, Name) -> Hops = []                              % a member template, deduced from the arguments
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_no_clash(Ps, Args) ), Clash0), cpp_viable_mcands(M, Ms, N, Clash0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) )), cpp_member_va_ambiguous(M, [C1|Cs], Qs1-Ps1)   % THE ARITY ALONE IS THE LAST RESORT, after every template (0.63's rule, which cpp_ctor had and this road did not): basic_string's `compare(const _Tp &)' template takes a string_view, and the arity-only `compare(const basic_string &)' took it first and called itself
@@ -58,6 +58,15 @@ cpp_method(C, M, Args, Name, Hops) :-
 cpp_member_va_ambiguous(M, Cands, Qs1-Ps1) :- cpp_params_key(Ps1, K), member(Q2-P2, Cands), cpp_params_key(P2, K),
     ( memberchk(ellipsis_twin, Qs1) -> \+ memberchk(ellipsis_twin, Q2) ; memberchk(ellipsis_twin, Q2) ), !, cpp_refuse_prog(ambiguous_member(M)).
 cpp_member_va_ambiguous(_, _, _).
+%% ... AND TWO MEMBERS OF ONE PARAMETER LIST WHOSE QUALIFIERS NEITHER HOLDS THE OTHER'S (1.6.155; [over.ics.rank]/3.2.6, the
+%% implicit object parameter): `int f() const; int f() volatile;' over a plain object binds each by a qualification that the
+%% other's is not a part of, and clang++ says `call to member function 'f' is ambiguous'; the const one was called. The
+%% program's own class
+cpp_member_cv_ambiguous(C, M, Cands, Q1-P1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(static, Q1), cpp_params_key(P1, K),
+    cpp_cv_set(Q1, S1), member(Q2-P2, Cands), \+ memberchk(static, Q2), cpp_params_key(P2, K), cpp_cv_set(Q2, S2),
+    \+ subtract(S1, S2, []), \+ subtract(S2, S1, []), !, cpp_refuse_prog(ambiguous_member(M)).
+cpp_member_cv_ambiguous(_, _, _, _).
+cpp_cv_set(Qs, S) :- findall(W, ( member(W, [const, volatile]), memberchk(W, Qs) ), S).
 %% ... AND A MEMBER THAT AN ARGUMENT MISFITS IS NO CANDIDATE WHERE AN ELLIPSIS MEMBER OF THE NAME TAKES THE CALL, or where
 %% another candidate is left (1.6.53, cpp_viable_cands/3): `s.m(a)' of `m(double &)' beside `m(...)' over an `int a' took the
 %% first, and 1.6.51's rule refused it, `no matching member function for call to 'm'', where clang++ takes the ellipsis. Where
@@ -429,7 +438,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !,   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !,   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
     cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, Args, Name) :- \+ ( Args = [E], cpp_class_of_type_of(E, C) ), cpp_member_template_ctor(C, Args, Name), !.   % a constructor template, deduced -- never for the class's own value: that is the copy (implicit, or the class's own), as C++ prefers the non-template
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ; E = E0, Kind = copy ), cpp_class_of_type_of(E, C), \+ cpp_written_copy_ctor(C), !,   % THE IMPLICIT COPY (OR MOVE) CONSTRUCTOR, memberwise, made on demand ([class.copy.ctor]): optional's `__optional_iterator_base' inherits its base's constructors, which brings no copy constructor, and the memberwise copy of `optional' asked its base for one
@@ -442,9 +451,18 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_
     cpp_not_abstract(C), ( E0 = move(_) -> cpp_implicit_rvalue_kind(C, Kind) ; cpp_arg_lvalue(E) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_copy_ctor(C, Kind, Name).
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !,
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !,
     cpp_pick(Cands, Args, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name).
+%% A CONSTRUCTOR WITH AN ELLIPSIS ([dcl.fct]/3, [over.match.viable]/2.2; 1.6.155): `W(...)' and `X(int c, ...)' take as
+%% many arguments as their named parameters ask and more; its function is variadic, `va_start' reads its arguments, and its
+%% symbol is clang++'s, `_ZN1XC1Eiz'. `W b(1, 2.0);' was `no matching constructor for initialization of 'W''
+cpp_ctor_takes(Qs, Ps, N) :- cpp_ctor_va_q(Qs), !, cpp_required(Ps, Min), Min =< N.
+cpp_ctor_takes(_, Ps, N) :- cpp_arity_fits(Ps, N).
+cpp_ctor_va_q(Qs) :- is_list(Qs), memberchk(ctor_va, Qs).
+%% ... the constructor of the class's record whose parameters' key is these, by its qualifiers
+cpp_ctor_va_of(C, Ps, V) :- catch(cpp_params_key(Ps, K), _, fail), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(ctor(_, Qs, Ps1, _, _), Ms), cpp_ctor_va_q(Qs), catch(cpp_params_key(Ps1, K), _, fail), !, V = true.
+cpp_ctor_va_of(_, _, false).
 %% AN INHERITED CONSTRUCTOR THAT A PART OF THE CLASS LEAVES UNINITIALIZED IS DELETED (1.6.65; [class.inhctor.init]/1,
 %% [class.default.ctor]/2): `B b(3);' over `using A::A;' with `A(int)' and a const member is clang++'s `constructor inherited by
 %% 'B' from base class 'A' is implicitly deleted' at the object's line, where it was `constructor for 'B' must explicitly

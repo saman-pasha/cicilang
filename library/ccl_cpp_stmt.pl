@@ -1263,7 +1263,8 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
 %% a class that may convert to another one: a conversion function of its own, or a base's (1.6.152); a class that a constructor
 %% may make of any value: a constructor template, or a constructor whose parameters are not plain ones (an ellipsis); one of a
 %% parameter of another class makes it of a D through a second user conversion, which a reference's initialization takes not
-cpp_class_converts_any(D) :- cpp_class(D, cls(Bs, _, _, _, _, _)), Bs \== [], !.   % a base's conversion; D's own to C or to a class derived from C is the clause above's (1.6.152)
+cpp_class_converts_any(D) :- cpp_class(D, cls(B, _, _, _, _, _)), B \== none, !.   % a base, whose conversion may make it; D's own to C or to a class derived from C is the clause above's (1.6.152). Until 1.6.155 it asked `Bs \== []' of the base's field, which is `none' where there is no base, so every class was taken as converting, and `const C &r = d;' over `operator int()' bound d's bytes
+cpp_class_converts_any(D) :- catch('$cpp_mt'(D, operator(conv(_)), _, _), _, fail), !.   % ... and a conversion template, which conv_result does not ask
 cpp_class_ctor_any(C) :- catch('$cpp_mt'(C, ctor, _, _), _, fail), !.
 cpp_class_ctor_any(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), ( is_list(Qs), memberchk(ctor_va, Qs) -> true ; \+ ( is_list(Ps), forall(member(P, Ps), ( P = param(_, _) ; P = param(_, _, _) )) ) ), !.
 %% A CONVERSION FUNCTION OF D TO A CLASS E DERIVED FROM C (1.6.152; [dcl.init.ref]/5.4.1, [over.match.ref]): `const C &r = d;' over

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.154 the versions are: the module 1.6.154 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 284 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 314 (`ccl_lowering_version/1`,
+At 1.6.155 the versions are: the module 1.6.155 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 284 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 315 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -164,7 +164,9 @@ In `RULES.md`:
   by the ABI's layout, and an override's thunks, `_ZThn` and `_ZTv`, in the unit that defines it; a covariant override's
   thunk, `_ZTc`, is still to come, and the construction tables stay each unit's own, as the ABI allows. DONE IN 1.6.152, IN
   PART: a covariant override's thunk, `_ZTc`, and two methods that differ by `volatile` alone are two overloads, chosen
-  by the object; a closure of an inline function by clang++'s `UlvE_` is still to come.
+  by the object; a closure of an inline function by clang++'s `UlvE_` is still to come. DONE IN 1.6.155: the closures and
+  the static locals of a function that other units may hold are one definition in the program, `linkonce_odr` by clang++'s
+  local names; the decisions of 2026-12-14 are all done.
 - THE OWNER'S DECISION OF 2026-12-15 (1.6.153; `CCLLIB.md`'s open decision 2, its last part): a container of borrowed
   pointers -- `vector<const char *> v; push(v, name);` -- is a borrow of each source that it is given, as a local record
   has been since 1.6.127; it is refused where a source ends, is freed or is moved before the container's last use, and a
@@ -820,7 +822,7 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             as C and as C++ (1.6.142); declarators.c, declarations of several strings and vectors,
                             each declarator with its drop, built as C and as C++ (1.6.144); anonholders.c, structs of
                             no tag and no typedef that hold instances, each with its drop, built as C and as C++
-                            (1.6.147)
+                            (1.6.147); slotaliases.c, the slots and the indexes that 1.6.155's rules keep (1.6.155)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -925,7 +927,10 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             tie_cond_arm.c, a conditional of two parameters returned under a tie to one,
                             cond_inner_arm.c, a conditional whose second arm is a block's local, used after the block,
                             and record_moved_held.c, a record moved whole after a function stored a borrow into it
-                            (1.6.153)
+                            (1.6.153); slot_param_store.c and slot_local_dangle.c, a local pointer that names one slot
+                            for good, stored through, borrow_into_call_any_index.c, an index of no constant into a
+                            pointer to one object, and slot_param_free.c, a pointer read out of a plain slot through a
+                            parameter, freed (1.6.155)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,
@@ -1156,7 +1161,14 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             that nothing converts, anonunion_capturelines.cpp, an anonymous union's member named in a
                             lambda's statement of several lines, volobj_one.cpp, volobj_two.cpp and volobj_ptr.cpp, a
                             volatile object's member that is not volatile, and volfreeproto.cpp, a free prototype's
-                            volatile, each refused in clang++'s words (1.6.152)
+                            volatile, each refused in clang++'s words (1.6.152); cvamb_plain.cpp and cvamb_arg.cpp, two
+                            members whose qualifiers do not order, convref_scalar.cpp and convref_ctor.cpp, a reference
+                            to a class through a conversion to a scalar, each refused in clang++'s words, ctorva_twin.cpp,
+                            a constructor with an ellipsis beside one of its parameters, refused by name, and
+                            xvalue_member_ptr.cpp, held_unique_ptr.cpp, held_copy.cpp, held_generate.cpp,
+                            slot_computed.cpp and dtor_throw_delete.cpp, a pointer to a scalar's xvalue, a member stored
+                            through a smart pointer, a holder's copy, std::generate, a slot named for good and a
+                            throwing destructor's delete, each refused by the safe part (1.6.155)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1181,7 +1193,9 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             each over the other's overrides through the thunks' Itanium names, the cross gate's too
                             (1.6.151); covthunks_helper.cpp by clang++ and covthunks_main.cpp by cicilang++ over
                             covthunks.h, covariant overrides through each other's tables by the `_ZTc' thunks, the
-                            cross gate's too (1.6.152)
+                            cross gate's too (1.6.152); odr_helper.cpp by clang++ and odr_main.cpp by cicilang++ over
+                            odr.h, a header's inline functions' static locals and closures, one in the program at -O2
+                            (1.6.155)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1420,7 +1434,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             hidfriends.cpp, friends found through an argument's class, refconvs.cpp, references
                             bound through a conversion function, a base and a converting constructor, volovers2.cpp,
                             volatile overloads in either order and through pointers, and refconvs2.cpp, references bound
-                            through a conversion function to a derived class (1.6.152)
+                            through a conversion function to a derived class (1.6.152); ctorellipsis.cpp, constructors with
+                            an ellipsis, cvoverloads.cpp, members whose qualifiers order, convrefkept.cpp, references
+                            through a conversion template and a base's conversion, heldkept.cpp, what the safe part's
+                            rules of 1.6.155 keep, dtorthrowkept.cpp, a throwing destructor's delete beside a defer, and
+                            inlinestatics.cpp, the static locals of inline functions, members, closures and templates'
+                            instances (1.6.155)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
