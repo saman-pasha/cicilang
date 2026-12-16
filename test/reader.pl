@@ -901,16 +901,19 @@ k171 :- check('GCC\'s cleanup attribute is refused at its object\'s line with cl
           r('mode_attr.c', 3, 'not lowered yet: the \'mode\' attribute, a type of a machine mode\'s size')]),
         ( redef_refused(F, F, L, 17, M), redef_refused(F, F, L, 17, M) ))).
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3): at least 1 unsigned and 2 signed, at most BITINT_MAXWIDTH -- 8388608 on
-%% x86-64, 128 on arm64, where bitint_arm.c is read for the machine and refused, and read whole for x86-64
+%% x86-64, 128 on arm64, where bitint_arm.c is read for the machine and refused, and read whole for x86-64; each file read for
+%% the machine of its limit, whatever the host, arm64's first: the process serves a whole read again, a refused one not (1.6.160)
 k173 :- check('a _BitInt\'s width is refused past its limits, in clang\'s words at its line: a signed one of one bit, an unsigned one of none in a cast, one past 8388608 bits by an enumerator, and one past 128 bits for arm64 alone',
-    ( forall(member(r(F, L, M), [
-          r('bitint_narrow.c', 3, 'signed _BitInt must have a bit size of at least 2'),
-          r('bitint_zero.c', 3, 'unsigned _BitInt must have a bit size of at least 1'),
-          r('bitint_wide.c', 3, 'signed _BitInt of bit sizes greater than 8388608 not supported')]),
-        redef_refused(F, F, L, 23, M)),
-      pp_arch(A0), nb_setval('$pp_arch', arm64),
+    ( pp_arch(A0), nb_setval('$pp_arch', arm64),   % arm64's refusal first: a read that is refused keeps nothing, and the process keeps a whole one
       ( redef_refused('bitint_arm.c', 'bitint_arm.c', 3, 23, 'unsigned _BitInt of bit sizes greater than 128 not supported') -> R = yes ; R = no ),
-      nb_setval('$pp_arch', A0), R == yes, c('bitint_arm.c', P), redef_read(P, 23, RX), var(RX) )).
+      nb_setval('$pp_arch', x86_64),   % x86-64's limits by name: an arm64 host's stop at 128 bits first (the mac job, 1.6.158)
+      ( forall(member(r(F, L, M), [
+            r('bitint_narrow.c', 3, 'signed _BitInt must have a bit size of at least 2'),
+            r('bitint_zero.c', 3, 'unsigned _BitInt must have a bit size of at least 1'),
+            r('bitint_wide.c', 3, 'signed _BitInt of bit sizes greater than 8388608 not supported')]),
+          redef_refused(F, F, L, 23, M)),
+        c('bitint_arm.c', P), redef_read(P, 23, RX), var(RX) -> R1 = yes ; R1 = no ),
+      nb_setval('$pp_arch', A0), R1 == yes, R == yes )).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf

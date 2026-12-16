@@ -57,14 +57,16 @@ ci_llvm() {
   if [ ! -d "$ci_bp/opt/llvm@$1" ] && [ -x "$ci_bp/opt/llvm/bin/llvm-config" ] && [ "$("$ci_bp/opt/llvm/bin/llvm-config" --version | cut -d. -f1)" = "$1" ]; then echo "$ci_bp/opt/llvm"
   else echo "$ci_bp/opt/llvm@$1"; fi
 }
-# THE PLAIN NAMES ON LINUX ARE LLVM_MAJOR'S (1.6.21): the gates call clang, clang++ and llvm-dwarfdump by their plain
-# names, and a distribution's are its own LLVM's (Ubuntu 24.04's are 18's), so they are linked to LLVM_MAJOR's tree in a
-# directory of the job's own at the front of PATH, as a Mac's timeout is; a Mac's clang stays Apple's. Asked again after
-# the packages, which bring the tree to a fresh box
+# THE PLAIN NAMES ARE LLVM_MAJOR'S (1.6.21; ON A MAC TOO, 1.6.160): the gates call clang, clang++ and llvm-dwarfdump by their
+# plain names and hold the compiler's words to clang 23's, and a distribution's are its own LLVM's (Ubuntu 24.04's are 18's),
+# a Mac's Apple's (clang 17 on macOS 15: the mac job of 1.6.158 held the driver gate's words to its older groups and notes),
+# so they are linked to LLVM_MAJOR's tree in a directory of the job's own at the front of PATH, as a Mac's timeout is;
+# Homebrew's clang finds the SDK by its configuration file. Asked again after the packages, which bring the tree to a fresh box
 ci_llvm_names() {
-  [ "$CI_OS" = linux ] && [ -x "/usr/lib/llvm-$LLVM_MAJOR/bin/clang" ] || return 0
+  ci_lb=$(ci_llvm "$LLVM_MAJOR")/bin
+  [ -x "$ci_lb/clang" ] || return 0
   mkdir -p "$CI_ROOT/.ci-bin" || ci_die "mkdir $CI_ROOT/.ci-bin"
-  for ci_t in clang clang++ llvm-dwarfdump; do ln -sf "/usr/lib/llvm-$LLVM_MAJOR/bin/$ci_t" "$CI_ROOT/.ci-bin/$ci_t" || ci_die "ln $ci_t"; done
+  for ci_t in clang clang++ llvm-dwarfdump; do ln -sf "$ci_lb/$ci_t" "$CI_ROOT/.ci-bin/$ci_t" || ci_die "ln $ci_t"; done
   case ":$PATH:" in *":$CI_ROOT/.ci-bin:"*) ;; *) PATH="$CI_ROOT/.ci-bin:$PATH"; export PATH ;; esac
 }
 ci_timeout() {   # a Mac's timeout: gtimeout under that name, first on PATH, where no timeout is there already
@@ -75,7 +77,7 @@ ci_timeout() {   # a Mac's timeout: gtimeout under that name, first on PATH, whe
   mkdir -p "$CI_ROOT/.ci-bin" && ln -sf "$ci_gt" "$CI_ROOT/.ci-bin/timeout" && PATH="$CI_ROOT/.ci-bin:$PATH" && export PATH
 }
 ci_timeout
-ci_llvm_names
+{ [ "$CI_OS" = linux ] || [ "$PHASE" = gates ]; } && ci_llvm_names   # a Mac's once cocolog's installer has built with Apple's
 # ONE LIBC++ TREE BESIDE THE OTHERS (0.227): every libc++-N-dev package, Ubuntu's and apt.llvm.org's, provides and conflicts
 # with libc++-x.y-dev, and apt.llvm.org's runtimes are one package, libc++1, so apt holds one tree at a time -- the full job's
 # one install of 18's and 21's could not be made, and 22's install here removed 21's. Every tree but LLVM_MAJOR's is unpacked:
@@ -232,6 +234,7 @@ ci_nopk=1; [ "${CI_PACKAGES:-0}" = 1 ] && ci_nopk=0   # the installer's own pack
 # second copy of them here (cocolog's CI does so)
 grep -E '^   export [A-Za-z_][A-Za-z0-9_]*=' "$CI_LOGS/install.out" | sed 's/^   //' > "$CI_LOGS/exports.sh"
 echo "the installer's exports: $(sed 's/^export //; s/=.*//' "$CI_LOGS/exports.sh" | tr '\n' ' ')"
+ci_llvm_names   # a Mac's plain names after the installer, whose build is Apple's clang's (1.6.160)
 . "$CI_LOGS/exports.sh"
 
 ci_step "this checkout's two modules"

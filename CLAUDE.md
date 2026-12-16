@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.159 the versions are: the module 1.6.159 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 287 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 318 (`ccl_lowering_version/1`,
+At 1.6.160 the versions are: the module 1.6.160 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 288 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 319 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -282,6 +282,9 @@ In `RULES.md`:
 - A path in a query goal is single-quoted: a segment that starts with a digit is no atom
   (`cocolog: could not read the goal`). (0.46)
 - Never edit a gate script while it runs: sh resumes at the old byte offset, which is now inside the new text. (0.105)
+- A `case` inside `$(...)` in a gate script writes each pattern's leading parenthesis, `case $f in (*.cpp) ...`: a Mac's
+  `/bin/sh` is bash 3.2, which closes the substitution at a bare pattern's `)` -- 15 of the driver gate's checks broke on the
+  Mac's first job (1.6.158) --; bash 3.2 built from GNU's source checks a script that adds one. (1.6.160)
 - sh has no local variables, so a helper that a pool job calls uses names that no job uses (`ccl_needs_met` uses
   `_nd_cond`, `_nd_f`, `_nd_r`). (0.107)
 
@@ -578,8 +581,10 @@ test/cclhdrs.awk            each definition of ccllib's C headers and its guard,
 test/objects.sh             the objects layer's gate
 test/cross.sh               another machine's gate: every C run fixture and the ABI on aarch64 Linux, under qemu
 test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fixtures and test/cpp/link's twelve ABI
-                            pairs, built natively by cicilang++ and by clang++ and compared; the CI's mac job runs it
-                            on Apple silicon, and it SKIPs off a Mac (MAC_ON_ANY=1 runs it anywhere)
+                            pairs, built natively by cicilang++ and by clang++ and compared, then the C library of the
+                            Mac (1.6.160): each SDK header that clang reads, read by cicilang, and the macros of -E -dM
+                            held to clang's; the CI's mac job runs it on Apple silicon, and it SKIPs off a Mac
+                            (MAC_ON_ANY=1 runs it anywhere)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as

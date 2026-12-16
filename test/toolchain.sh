@@ -137,13 +137,14 @@ fi
 tc_tree_l=$(tc_llvm "$LLVM_MAJOR")
 if [ -x "$tc_tree_l/bin/llvm-config" ]; then tc_ok "llvm-config" "$("$tc_tree_l/bin/llvm-config" --version) at $tc_tree_l (module/build-llvm.sh)"
 else tc_missing "llvm-config" "no $tc_tree_l/bin/llvm-config ($(tc_get "llvm-$LLVM_MAJOR-dev" "llvm@$LLVM_MAJOR")): module/build-llvm.sh builds against it"; fi
-for t in clang clang++; do   # a Mac's are Apple's, the system's own C and C++ compilers, as clang is Linux's
-  # LINUX'S PLAIN NAMES ARE LLVM_MAJOR'S (1.6.21): a distribution's own clang is its LLVM's (Ubuntu 24.04's 18), and a gate
-  # that holds the compiler to clang holds it to the pin's (test/ci.sh's ci_llvm_names links them first on PATH)
-  if command -v "$t" >/dev/null 2>&1 && [ "$tc_os" = linux ] && [ "$(tc_major "$("$t" --version 2>&1 | head -1)")" != "$LLVM_MAJOR" ]; then
+for t in clang clang++; do
+  # THE PLAIN NAMES ARE LLVM_MAJOR'S (1.6.21; A MAC'S TOO, 1.6.160): a distribution's own clang is its LLVM's (Ubuntu 24.04's
+  # 18) and a Mac's Apple's (17 on macOS 15), and a gate that holds the compiler to clang holds it to the pin's (test/ci.sh's
+  # ci_llvm_names links them first on PATH)
+  if command -v "$t" >/dev/null 2>&1 && [ "$(tc_major "$("$t" --version 2>&1 | head -1)")" != "$LLVM_MAJOR" ]; then
     tc_differs "$t" "$("$t" --version 2>&1 | head -1) at $(command -v "$t"), the pin is $LLVM_MAJOR: put $tc_tree_l/bin's first on PATH"
   elif command -v "$t" >/dev/null 2>&1; then tc_ok "$t" "$("$t" --version 2>&1 | head -1)"
-  elif [ "$tc_os" = macos ]; then tc_missing "$t" "not on PATH (the Xcode command line tools: xcode-select --install): the gates hold the compiler to it"
+  elif [ "$tc_os" = macos ]; then tc_missing "$t" "not on PATH (brew install llvm@$LLVM_MAJOR, its bin first on PATH): the gates hold the compiler to it"
   else tc_missing "$t" "not on PATH (apt-get install clang-$LLVM_MAJOR): the gates hold the compiler to it"; fi
 done
 # a Mac's C library is the SDK's: the first of the directories the compiler reads it from (ccl_sdk_dirs/1)
@@ -152,7 +153,7 @@ if [ "$tc_os" = macos ]; then
   for d in "${SDKROOT:+$SDKROOT/usr/include}" /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include; do
     [ -n "$d" ] && [ -f "$d/stdio.h" ] && { tc_sdk=$d; break; }
   done
-  if [ -n "$tc_sdk" ]; then tc_ok "SDK" "$tc_sdk (macOS $(sw_vers -productVersion 2>/dev/null), the SDK $(xcrun --show-sdk-version 2>/dev/null) for Apple's clang)"
+  if [ -n "$tc_sdk" ]; then tc_ok "SDK" "$tc_sdk (macOS $(sw_vers -productVersion 2>/dev/null), the SDK $(xcrun --show-sdk-version 2>/dev/null))"
   else tc_missing "SDK" "no stdio.h in \$SDKROOT/usr/include, the command line tools' SDK or Xcode's: xcode-select --install"; fi
 fi
 if command -v llvm-dwarfdump >/dev/null 2>&1 || [ -x "$tc_tree_l/bin/llvm-dwarfdump" ]; then tc_ok "llvm-dwarfdump" "for the driver gate's -g checks"

@@ -465,7 +465,7 @@ pp_predef_macro(N, obj, Cs) :-
     ;   \+ nb_current('$ccl_iso', yes), pp_gnu_table(Tab), pp_predef(N, Tab, T) -> true    % a GNU mode's own (0.214): linux and unix, C++'s __GLIBCXX_TYPE_INT_N_0
     ;   ccl_lang(cpp), pp_predef(N, cpp, T)
     ;   ccl_lang(c), pp_predef(N, c, T) ),                                            % C's own beyond the levels' (0.117): __SIZEOF_INT128__
-    ( T = '$version'(W) -> pp_version_text(W, Cs) ; atom_codes(T, Cs) ).
+    ( T = '$version'(W) -> pp_version_text(W, Cs) ; T == '$macos_min' -> pp_macos_min(Cs) ; atom_codes(T, Cs) ).
 %% A FUNCTION-LIKE PREDEFINED MACRO (0.194), `__INT64_C(c)' and kin, is the fact whose name holds its parameter list as
 %% clang writes it, `'__INT64_C(c)'': asked by the name alone where no object-like one is, through the same tables. They
 %% were facts no lookup reached, and `__INT64_C(5)' was a call of an undeclared function
@@ -475,6 +475,22 @@ pp_predef_macro(N, [c], Cs) :- atom_concat(N, '(c)', FN), pp_predef_macro(FN, ob
 %% clang's own name its distribution's build; both were no macros, and a program that prints one did not build
 pp_version_text(W, Cs) :- ( catch(ccl_version(V), _, fail) -> true ; V = '1' ),
     ( W == clang -> format(codes(Cs), '"23.1.6 (cicilang ~w)"', [V]) ; format(codes(Cs), '"cicilang ~w (Clang 23.1.6 compatible)"', [V]) ).
+%% THE DEPLOYMENT TARGET OF A DARWIN TRIPLE (1.6.160; clang's Triple::getMacOSXVersion and its Darwin target's
+%% __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ and __ENVIRONMENT_OS_VERSION_MIN_REQUIRED__): `darwinN' is macOS 10.(N-4) to
+%% Darwin 19 and N-9 from Darwin 20, `macosxX.Y' and `macosX.Y' X.Y, no version 10.4; written 1040 below 10.10, else MMmmpp --
+%% 150000 for the Mac job's arm64-apple-darwin24, the embedded LLVM's own triple there. libc++'s availability marks read it:
+%% with none, libc++ 23's headers took every feature for the system's library, and the link of an unordered map missed
+%% `std::__1::__hash_memory', which macOS 15's libc++ has not (the mac job, 1.6.158)
+pp_macos_min(Cs) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch(ccl_llvm_triple(T), _, fail) -> true ; T = '' ),
+    (   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
+    ;   pp_triple_version(T, macos, V0), V0 \== [] -> V = V0
+    ;   V = [10, 4] ),
+    append(V, [0, 0, 0], [Mj, Mn, Sb|_]),
+    (   Mj * 100 + Mn < 1010 -> D1 is Mj // 10, D2 is Mj mod 10, D3 is min(Mn, 9), D4 is min(Sb, 9), format(codes(Cs), '~d~d~d~d', [D1, D2, D3, D4])
+    ;   N is Mj * 10000 + Mn * 100 + Sb, format(codes(Cs), '~d', [N]) ).
+pp_triple_version(T, K, Ns) :- atom(T), atomic_list_concat(Ps, '-', T), member(P, Ps),
+    ( K == darwin -> atom_concat(darwin, Vs, P) ; atom_concat(macosx, Vs, P) -> true ; atom_concat(macos, Vs, P) ), !,
+    ( Vs == '' -> Ns = [] ; atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) ).
 pp_target_table(TT) :- pp_os(O), pp_arch(A), atomic_list_concat([O, '_', A], TT).
 %% C's levels, the newest first: what -std=c23 answers where C17's table would -- and C11's and C99's own `__STDC_VERSION__'
 %% (0.221; C11 6.10.8.1, C99 6.10.8): C17's 201710L answered -std=c11, and -std=c99, taken for C23 by `S >= 23', C23's 202311L
@@ -1841,6 +1857,8 @@ pp_predef('TARGET_OS_WINDOWS', darwin, '0').
 pp_predef('_LP64', any, '1').
 pp_predef('__APPLE_CC__', darwin, '6000').
 pp_predef('__APPLE__', darwin, '1').
+pp_predef('__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__', darwin, '$macos_min').   % the triple's deployment target (pp_macos_min/1, 1.6.160)
+pp_predef('__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__', darwin, '$macos_min').
 pp_predef('__ATOMIC_ACQUIRE', any, '2').
 pp_predef('__ATOMIC_ACQ_REL', any, '4').
 pp_predef('__ATOMIC_CONSUME', any, '1').
@@ -2271,10 +2289,11 @@ pp_predef('__WINT_MIN__', any, '(-__WINT_MAX__ - 1)').
 pp_predef('__WINT_TYPE__', any, 'int').
 pp_predef('__WINT_WIDTH__', any, '32').
 pp_predef('__block', darwin, '__attribute__((__blocks__(byref)))').
-%% the plainest path through the SDK's string and stdio headers: no fortified
-%% forms (strcpy stays the function, not __builtin___strcpy_chk), as with the
-%% features and attributes answered 0
-pp_predef('_FORTIFY_SOURCE', any, '0').
+%% NO _FORTIFY_SOURCE (1.6.160), as clang predefines none on any target: it was 0, the plainest path through Apple's string
+%% and stdio headers, and Apple's <secure/_common.h> makes it 2 where it is not defined -- the mac job of 1.6.158 held the
+%% fortify family's words, the deprecation of sprintf and the notes of strcpy's macro, to clang's over those forms
+pp_predef('__clang_literal_encoding__', any, '"UTF-8"').   % every target's, Darwin's too (1.6.160)
+pp_predef('__clang_wide_literal_encoding__', any, '"UTF-32"').
 pp_predef('__clang__', any, '1').
 pp_predef('__clang_major__', any, '23').
 pp_predef('__clang_minor__', any, '1').
@@ -2383,7 +2402,6 @@ pp_predef('__FP_FAST_FMA', arm64, '1').
 pp_predef('__FP_FAST_FMAF', arm64, '1').
 pp_predef('__FUNCTION_MULTI_VERSIONING_SUPPORT_LEVEL', arm64, '202430').
 pp_predef('__GCC_DESTRUCTIVE_SIZE', arm64, '128').
-pp_predef('__HAVE_FUNCTION_MULTI_VERSIONING', arm64, '1').
 pp_predef('__LDBL_DECIMAL_DIG__', arm64, '17').
 pp_predef('__LDBL_DENORM_MIN__', arm64, '4.9406564584124654e-324L').
 pp_predef('__LDBL_DIG__', arm64, '15').
@@ -2427,7 +2445,6 @@ pp_predef('__ARM_FEATURE_SHA512', linux_arm64, '$undef').
 pp_predef('__ARM_NEON__', linux_arm64, '$undef').
 pp_predef('__BIGGEST_ALIGNMENT__', linux_arm64, '16').
 pp_predef('__CHAR_UNSIGNED__', linux_arm64, '1').
-pp_predef('__HAVE_FUNCTION_MULTI_VERSIONING', linux_arm64, '$undef').
 pp_predef('__LDBL_DECIMAL_DIG__', linux_arm64, '36').
 pp_predef('__LDBL_DENORM_MIN__', linux_arm64, '6.47517511943802511092443895822764655e-4966L').
 pp_predef('__LDBL_DIG__', linux_arm64, '33').
@@ -2489,8 +2506,6 @@ pp_predef('__WINT_MAX__', linux_arm64, '4294967295U').
 pp_predef('__WINT_MIN__', linux_arm64, '0U').
 pp_predef('__WINT_TYPE__', linux_arm64, 'unsigned int').
 pp_predef('__WINT_UNSIGNED__', linux_arm64, '1').
-pp_predef('__clang_literal_encoding__', linux_arm64, '"UTF-8"').
-pp_predef('__clang_wide_literal_encoding__', linux_arm64, '"UTF-32"').
 pp_predef('__nonnull', linux_arm64, '$undef').
 pp_predef('__null_unspecified', linux_arm64, '$undef').
 pp_predef('__nullable', linux_arm64, '$undef').
@@ -2546,8 +2561,6 @@ pp_predef('__WINT_MAX__', linux_x86_64, '4294967295U').
 pp_predef('__WINT_MIN__', linux_x86_64, '0U').   % clang 23's (1.6.126): wint_t is unsigned on Linux
 pp_predef('__WINT_TYPE__', linux_x86_64, 'unsigned int').
 pp_predef('__WINT_UNSIGNED__', linux_x86_64, '1').
-pp_predef('__clang_literal_encoding__', linux_x86_64, '"UTF-8"').
-pp_predef('__clang_wide_literal_encoding__', linux_x86_64, '"UTF-32"').
 pp_predef('__core2', linux_x86_64, '$undef').
 pp_predef('__core2__', linux_x86_64, '$undef').
 pp_predef('__k8', linux_x86_64, '1').

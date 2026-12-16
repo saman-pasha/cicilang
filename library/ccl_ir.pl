@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
+ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
+%% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
 %% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
 %% ccl_lowering_version(316).   % 316 (1.6.156): an inline function and an in-class member of the `.cpp' file are linkonce_odr, as clang++'s; a call of the program's `noexcept' function that no unit defines is plain, its `error' attribute said; a declared function over a library typedef takes its Itanium symbol; a library header's `static' function defined again, a union's variant member of a library class, and a narrowing in an instance at its line and of a braced pack are refused
 %% ccl_lowering_version(315).   % 315 (1.6.155): a constructor with an ellipsis is variadic, its symbol with `z'; the closures of a function that other units may hold are linkonce_odr, and such a function's static locals and their guards take clang++'s local names, linkonce_odr; the check follows a local pointer that names one slot for good, a member through a library object's pointer, a holder's copy constructor, std::generate, an index into a pointer to one object, a scalar's xvalue, and a throwing destructor's delete
@@ -2291,7 +2292,9 @@ ir_lit_conv(E, T, W) :- ir_float_lit(E, V, S, P), ccl_resolve_type(T, R), ccl_is
 ir_lit_bounds(R, Lo, Hi) :- ccl_size_align(R, Sz, _), N is Sz * 8, ( ir_signed(R) -> Lo is -(2.0 ** (N - 1)), Hi is 2.0 ** (N - 1) - 1.0 ; Lo = 0.0, Hi is 2.0 ** N - 1.0 ).
 ir_float_lit(float(F), F, double, 16) :- number(F), !.
 ir_float_lit(cast(base([], [float]), float(F)), F, float, 8) :- number(F), !.
-ir_float_lit(cast(base([], [long, double]), ldbl(A)), F, 'long double', 16) :- ( atom(A) -> atom_codes(A, Cs0) ; is_list(A), Cs0 = A ), exclude([C]>>memberchk(C, `lL`), Cs0, Cs), catch(number_codes(F0, Cs), _, fail), F is float(F0), !.
+ir_float_lit(cast(base([], [long, double]), ldbl(A)), F, 'long double', 16) :- ( atom(A) -> atom_codes(A, Cs0) ; is_list(A), Cs0 = A ), exclude([C]>>memberchk(C, `lL`), Cs0, Cs),
+    ( catch(number_codes(F0, Cs), _, fail) -> F is float(F0)
+    ; Cs = [0'0, 0'x|_], atom_codes(H, Cs), catch(ir_ld_value(H, V), _, fail), number(V) -> F = V ), !.   % a hexadecimal one where long double is a double, Apple's arm64 (1.6.160): `0x1.9p1L', which number_codes reads not
 ir_float_lit(neg(X), F, S, P) :- ir_float_lit(X, F0, S, P), F is -F0.
 %% a value's text to P digits: the shortest decimal of its rounding, in plain digits where no more than three zeros lead its
 %% fraction, else `2.5E-4' (APFloat's toString, its padding 3); ir_fp_text/3 is a constant's text for its LLVM type, another rule
@@ -4489,6 +4492,7 @@ ir_fmt_m(cstr, A, M) :- !, ( A = ptr(P, _), memberchk(P, [char, schar, uchar]) -
 ir_fmt_m(wcstr, A, M) :- !, ( A = ptr(P, _), ir_fmt_wchar(P) -> M = match ; M = nomatch ).
 ir_fmt_m(voidp, A, M) :- !, ( ( A = ptr(_, _) ; A == nullptr ) -> M = match ; M = nomatch ).
 ir_fmt_m(ptrto(T), A, M) :- !, ( A = ptr(P, Q), Q \== const, ir_fmt_pointee(T, P) -> M = match ; M = nomatch ).
+ir_fmt_m(wint, A, M) :- !, ( memberchk(A, [int, bool, char, schar, uchar, short, ushort, wchar]) -> M = match ; M = nomatch ).   % a signed wint_t, Darwin's (1.6.160): its own type or one that promotes to it, clang's WIntTy -- an unsigned int is no match
 ir_fmt_m(T, A, M) :- ( A == T -> M = match ; ir_fmt_twin(A, T) -> M = match ; ir_fmt_m_(A, T, M) -> true ; M = nomatch ).
 ir_fmt_m_(A, T, M) :- memberchk(A, [bool, char, schar, uchar]), memberchk(T, [short, ushort]), !, M = tc.
 ir_fmt_m_(A, T, match) :- memberchk(A, [bool, char, schar, uchar]), memberchk(T, [schar, uchar]), !.
@@ -4542,12 +4546,13 @@ ir_fmt_kind_s(S, K) :- ccl_count(long, S, 2), !, ( memberchk(unsigned, S) -> K =
 ir_fmt_kind_s(S, K) :- memberchk(long, S), !, ( memberchk(unsigned, S) -> K = ulong ; K = long ).
 ir_fmt_kind_s(S, K) :- ( memberchk(int, S) ; memberchk(unsigned, S) ; memberchk(signed, S) ), !, ( memberchk(unsigned, S) -> K = uint ; K = int ).
 %% ... the type that a conversion and its length modifier name, and its words, as clang's getArgType has them on an LP64
-%% target -- intmax_t, ssize_t, ptrdiff_t and size_t a long's, wint_t an unsigned int, wchar_t an int --; none where it
+%% target -- intmax_t, ssize_t, ptrdiff_t and size_t a long's, wint_t an unsigned int (Darwin's an int), wchar_t an int, int_fast64_t
+%% a long (Darwin's a long long, 1.6.160) --; none where it
 %% names none, a length modifier that the conversion does not take leaving it as it is
 ir_fmt_want(printf, Ch, LM, W) :- memberchk(Ch, `di`), !, ir_fmt_lm_name(LM, M), ( ir_fmt_sint(M, E, Rep) -> W = want(E, Rep) ; W = none ).
 ir_fmt_want(printf, Ch, LM, W) :- memberchk(Ch, `ouxXbB`), !, ir_fmt_lm_name(LM, M), ( ir_fmt_uint(M, E, Rep) -> W = want(E, Rep) ; W = none ).
-ir_fmt_want(printf, 0'c, LM, W) :- !, ( ( LM = lm(l, _) ; LM = lm(w, _) ) -> W = want(uint, '\'wint_t\' (aka \'unsigned int\')') ; LM == none -> W = want(int, '\'int\'') ; W = none ).
-ir_fmt_want(printf, 0'C, _, want(int, '\'wchar_t\' (aka \'int\')')) :- ccl_lang(c), !.
+ir_fmt_want(printf, 0'c, LM, W) :- !, ( ( LM = lm(l, _) ; LM = lm(w, _) ) -> ( catch(pp_os(darwin), _, fail) -> W = want(wint, '\'wint_t\' (aka \'int\')') ; W = want(uint, '\'wint_t\' (aka \'unsigned int\')') ) ; LM == none -> W = want(int, '\'int\'') ; W = none ).   % Darwin's wint_t an int (1.6.160)
+ir_fmt_want(printf, 0'C, _, want(K, R)) :- ccl_lang(c), !, ir_fmt_wchar_t(K, A), atomic_list_concat(['\'wchar_t\' (aka \'', A, '\')'], R).
 ir_fmt_want(printf, 0'C, _, want(wchar, '\'wchar_t\'')) :- !.
 ir_fmt_want(printf, 0's, LM, W) :- !, ( ( LM = lm(l, _) ; LM = lm(w, _) ) -> ir_fmt_wcstr(W) ; W = want(cstr, '\'char *\'') ).
 ir_fmt_want(printf, 0'S, _, W) :- !, ir_fmt_wcstr(W).
@@ -4563,8 +4568,10 @@ ir_fmt_want(scanf, 0'p, _, want(ptrto(anyptr), '\'void **\'')) :- !.
 ir_fmt_want(_, _, _, none).
 ir_fmt_lm_name(none, none) :- !.
 ir_fmt_lm_name(lm(M, _), M).
+ir_fmt_sint(wf64, llong, '\'int_fast64_t\' (aka \'long long\')') :- catch(pp_os(darwin), _, fail), !.   % Darwin's int_fast64_t a long long, its int64_t, intmax_t and size_t a long, as clang's target has them (1.6.160)
 ir_fmt_sint(M, E, Rep) :- memberchk(M-E-Rep, [none-int-'\'int\'', hh-anychar-'\'char\'', h-short-'\'short\'', l-long-'\'long\'', ll-llong-'\'long long\'', q-llong-'\'long long\'',
     'L'-llong-'\'long long\'', 'I64'-llong-'\'__int64\' (aka \'long long\')', 'I'-llong-'\'__int64\' (aka \'long long\')', 'I32'-int-'\'__int32\' (aka \'int\')', w8-schar-'\'int8_t\' (aka \'signed char\')', w16-short-'\'int16_t\' (aka \'short\')', w32-int-'\'int32_t\' (aka \'int\')', w64-long-'\'int64_t\' (aka \'long\')', w128-i128-'\'int128_t\' (aka \'__int128\')', wf8-schar-'\'int_fast8_t\' (aka \'signed char\')', wf16-short-'\'int_fast16_t\' (aka \'short\')', wf32-int-'\'int_fast32_t\' (aka \'int\')', wf64-long-'\'int_fast64_t\' (aka \'long\')', j-long-'\'intmax_t\' (aka \'long\')', z-long-'\'signed size_t\' (aka \'long\')', t-long-'\'ptrdiff_t\' (aka \'long\')']), !.
+ir_fmt_uint(wf64, ullong, '\'uint_fast64_t\' (aka \'unsigned long long\')') :- catch(pp_os(darwin), _, fail), !.
 ir_fmt_uint(M, E, Rep) :- memberchk(M-E-Rep, [none-uint-'\'unsigned int\'', hh-uchar-'\'unsigned char\'', h-ushort-'\'unsigned short\'', l-ulong-'\'unsigned long\'', ll-ullong-'\'unsigned long long\'',
     q-ullong-'\'unsigned long long\'', 'L'-ullong-'\'unsigned long long\'', 'I64'-ullong-'\'unsigned __int64\' (aka \'unsigned long long\')', 'I'-ullong-'\'unsigned __int64\' (aka \'unsigned long long\')', 'I32'-uint-'\'unsigned __int32\' (aka \'unsigned int\')', w8-uchar-'\'uint8_t\' (aka \'unsigned char\')', w16-ushort-'\'uint16_t\' (aka \'unsigned short\')', w32-uint-'\'uint32_t\' (aka \'unsigned int\')', w64-ulong-'\'uint64_t\' (aka \'unsigned long\')', w128-u128-'\'uint128_t\' (aka \'unsigned __int128\')', wf8-uchar-'\'uint_fast8_t\' (aka \'unsigned char\')', wf16-ushort-'\'uint_fast16_t\' (aka \'unsigned short\')', wf32-uint-'\'uint_fast32_t\' (aka \'unsigned int\')', wf64-ulong-'\'uint_fast64_t\' (aka \'unsigned long\')', j-ulong-'\'uintmax_t\' (aka \'unsigned long\')', z-ulong-'\'size_t\' (aka \'unsigned long\')',
     t-ulong-'\'unsigned ptrdiff_t\' (aka \'unsigned long\')']), !.
@@ -4572,7 +4579,10 @@ ir_fmt_ptr_rep(E0, Rep0, want(ptrto(E), Rep)) :- ( E0 == anychar -> E = schar ; 
     (   E0 == anychar -> Rep = '\'signed char *\''
     ;   sub_atom(Rep0, B, _, A, '\' (aka \'') -> sub_atom(Rep0, 0, B, _, R1), sub_atom(Rep0, _, A, 0, R2), sub_atom(R2, 0, _, 2, R3), atomic_list_concat([R1, ' *\' (aka \'', R3, ' *\')'], Rep)
     ;   sub_atom(Rep0, 0, _, 1, R1), atomic_list_concat([R1, ' *\''], Rep) ).
-ir_fmt_wcstr(want(wcstr, Rep)) :- ( ccl_lang(cpp) -> Rep = '\'wchar_t *\'' ; Rep = '\'wchar_t *\' (aka \'int *\')' ).
+ir_fmt_wcstr(want(wcstr, Rep)) :- ( ccl_lang(cpp) -> Rep = '\'wchar_t *\'' ; ir_fmt_wchar_t(_, A), atomic_list_concat(['\'wchar_t *\' (aka \'', A, ' *\')'], Rep) ).
+%% ... C's wchar_t by the target (1.6.160): an unsigned int on Linux's aarch64, an int elsewhere
+ir_fmt_wchar_t(uint, 'unsigned int') :- catch(( pp_os(linux), pp_arch(arm64) ), _, fail), !.
+ir_fmt_wchar_t(int, int).
 %% ... AND IN C++ THE FORMAT'S TYPE OF A VOID ARGUMENT (1.6.27, ir_void_vararg/2), as clang++ adds it: `printf("%d", f())' is
 %% `cannot pass expression of type 'void' to variadic function; expected type from format string was 'int'' -- the call's
 %% callee and arguments are the lowering's while it lowers them (ir_with_call/3), and the argument's type is the one that the
@@ -7571,6 +7581,44 @@ ir_dep_decl(_, _, _).
 ir_fattr_obj_warns(Vs, GL) :- ccl_lang(c), integer(GL), !,
     forall(( member(var(N, T, _), Vs), atom(N), compound(T), T = base(Q, _), is_list(Q), member(gattr(fattr(A)), Q), memberchk(A, [pure, const]) ), ir_warn_file(attr_fn_only(A), N, GL)).
 ir_fattr_obj_warns(_, _).
+%% THE DARWIN TARGET'S OWN RULES OF GCC'S ATTRIBUTES (1.6.160; clang's Sema, under -fsyntax-only too): an alias is no definition
+%% there, `aliases are not supported on darwin' -- `#pragma weak A = B' is clang's alias still, its gattr `pweak' (the reader 288)
+%% --, and a section is Mach-O's `segment,section[,type[,attributes[,stub size]]]', each fault in the words of LLVM's
+%% MCSectionMachO::ParseSectionSpecifier after clang's `argument to 'section' attribute is not valid for this target: '
+%% (ir_macho_section_fault/2), where the name went to LLVM, whose abort ended the build and the compile gate's whole run (the
+%% mac job of 1.6.158: `section(".text.hot")'). Each at its declaration's line
+ir_darwin_attrs(Ts, L) :- catch(pp_os(darwin), _, fail), integer(L), L > 0, !,
+    forall(( member(T, Ts), compound(T) ), ( ir_darwin_alias(T, L), ir_darwin_section(T, L) )).
+ir_darwin_attrs(_, _).
+ir_darwin_alias(T, L) :- ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, pweak), !, throw(error(not_lowered(alias_darwin), where(file, line(L)))).
+ir_darwin_alias(_, _).
+ir_darwin_section(T, L) :- ccl_gattr_of(T, section(S)), ir_macho_section_fault(S, W), !, throw(error(not_lowered(macho_section(W)), where(file, line(L)))).
+ir_darwin_section(_, _).
+%% ... the specifier split at each comma, each part trimmed; the section present and of 16 characters at most; a type, where one
+%% is given, of LLVM's names; the attributes, `+' between them and an empty one dropped, of LLVM's names; a stub size where the
+%% type is `symbol_stubs' and its attributes add none, and only there, a number of LLVM's getAsInteger(0) that 32 bits hold
+ir_macho_section_fault(S0, W) :- ( atom(S0) -> S = S0 ; atom_codes(S, S0) ), atomic_list_concat(Ps0, ',', S), findall(P, ( member(P0, Ps0), ir_macho_trim(P0, P) ), Ps),
+    ir_macho_part(2, Ps, Sec), ir_macho_part(3, Ps, Ty), ir_macho_part(4, Ps, At), ir_macho_part(5, Ps, Stub),
+    (   Sec == '' -> W = 'mach-o section specifier requires a segment and section separated by a comma'
+    ;   atom_length(Sec, N), N > 16 -> W = 'mach-o section specifier requires a section whose length is between 1 and 16 characters'
+    ;   Ty == '' -> fail
+    ;   \+ ir_macho_type(Ty) -> W = 'mach-o section specifier uses an unknown section type'
+    ;   At == '' -> Ty == symbol_stubs, W = 'mach-o section specifier of type ''symbol_stubs'' requires a size specifier'
+    ;   atomic_list_concat(As0, '+', At), findall(A, ( member(A0, As0), A0 \== '', ir_macho_trim(A0, A) ), As),
+        (   member(A, As), \+ ir_macho_attr(A, _) -> W = 'mach-o section specifier has invalid attribute'
+        ;   Stub == '' -> Ty == symbol_stubs, \+ ( member(A, As), ir_macho_attr(A, F), F \== 0 ), W = 'mach-o section specifier of type ''symbol_stubs'' requires a size specifier'
+        ;   Ty \== symbol_stubs -> W = 'mach-o section specifier cannot have a stub size specified because it does not have type ''symbol_stubs'''
+        ;   \+ ir_macho_stub(Stub) -> W = 'mach-o section specifier has a malformed stub size' ) ).
+ir_macho_trim(A0, A) :- atom_codes(A0, Cs0), ccl_trim(Cs0, Cs), atom_codes(A, Cs).
+ir_macho_part(I, Ps, P) :- ( nth1(I, Ps, P0) -> P = P0 ; P = '' ).
+ir_macho_type(T) :- memberchk(T, [regular, zerofill, cstring_literals, '4byte_literals', '8byte_literals', literal_pointers, non_lazy_symbol_pointers, lazy_symbol_pointers, symbol_stubs, mod_init_funcs, mod_term_funcs, coalesced, interposing, '16byte_literals', thread_local_regular, thread_local_zerofill, thread_local_variables, thread_local_variable_pointers, thread_local_init_function_pointers]).
+ir_macho_attr(A, F) :- memberchk(A-F, [pure_instructions-1, no_toc-2, strip_static_syms-3, no_dead_strip-4, live_support-5, self_modifying_code-6, debug-7, none-0]).
+ir_macho_stub(S) :- atom_codes(S, Cs),   % LLVM's getAsInteger(0, unsigned): 0x hexadecimal, 0b binary, 0o and a leading 0 octal
+    (   Cs = [0'0, X|Ds], memberchk(X, [0'x, 0'X]) -> R = 16 ; Cs = [0'0, X|Ds], memberchk(X, [0'b, 0'B]) -> R = 2 ; Cs = [0'0, X|Ds], memberchk(X, [0'o, 0'O]) -> R = 8
+    ;   Cs = [0'0, D|Ds0], D >= 0'0, D =< 0'9 -> R = 8, Ds = [D|Ds0] ; Ds = Cs, R = 10 ),
+    Ds \== [], ir_macho_digits(Ds, R, 0, V), V =< 4294967295.
+ir_macho_digits([], _, V, V).
+ir_macho_digits([C|Cs], R, V0, V) :- ( C >= 0'0, C =< 0'9 -> W is C - 0'0 ; C >= 0'a, C =< 0'f -> W is C - 0'a + 10 ; C >= 0'A, C =< 0'F -> W is C - 0'A + 10 ), W < R, !, V1 is V0 * R + W, ir_macho_digits(Cs, R, V1, V).
 ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
     ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
 ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
@@ -7821,7 +7869,7 @@ ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_thunk_alias
 ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_consteval'(Name), _, fail), !.   % AN IMMEDIATE FUNCTION IS NOT EMITTED (0.234; [dcl.constexpr]/2): every call of it is folded where it stands (cpp_free_call/5, cpp_consteval_fold/2) or refused, as clang emits none -- libc++'s `__buffer_size' and `__determine_arg_t' were dead functions, and libc++ 22's `is_within_lifetime' holds a builtin no run time has
 ir_item(function(FL, _, Ret, Name, Ps, Var, none)) :- atom(Name), !, ir_fdecl_note(Name, FL), ir_seen_fn_note(Name, fn(Ret, Ps, Var), FL, declaration).                 % a PROTOTYPE: nothing to define, and its `declare' line comes from the externals a call names (declval and kin, declared and never defined)
 ir_item(function(FL, nxif(_, Sto), Ret, Name, Params0, Var, Body)) :- !, ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)).   % a noexcept condition the desugaring left (0.199): the storage alone
-ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ir_fdecl_note(Name, FL), ir_noproto_note(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
+ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ir_darwin_attrs([Ret], FL), ir_fdecl_note(Name, FL), ir_noproto_note(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
     ( Name == '$cpp_ginit' -> nb_setval('$ir_cpp_ginit', yes) ; atom(Name), atom_concat('$cpp_ginit.', PA, Name), atom_number(PA, P) -> nb_getval('$ir_inits', Es0), append(Es0, [init(ctor, P, Name)], Es1), nb_setval('$ir_inits', Es1) ; true ),   % C++'s dynamic initialization of the unit's globals, run before main (0.112), the last constructor of the unit's list (1.6.8, ir_inits_emit/0); one of an init_priority at its priority (1.6.103, cpp_ginit_put/4)
     (   Params0 = [P0|Params], ( P0 = param(TT, this) ; P0 = param(TT, this, _) ), catch('$cpp_static_abi'(Name), _, fail)   % A STATIC MEMBER FUNCTION of the program is defined with no `this' (0.160), as it is called (ir_call) ...
     ->  ( Body = block(Is), ir_names_this(Is) -> Body1 = block([declaration(FL, none, TT, [var(this, TT, nullptr)])|Is]) ; Body1 = Body )   % ... and a body that still NAMES it -- a lambda made there that captured it, libc++'s variant `__make_fmatrix_impl' -- has the null the desugaring kept, as a local
@@ -7829,7 +7877,7 @@ ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_f
     ir_arr_params_note(Name, FL, Params), ir_nx_guard(Name, FL, Body1, Body2), ir_warn_mark(WM0), nb_setval('$ir_fn_wmark', WM0), nb_setval('$ir_cg_fail', none), ir_function(Sto, Ret, Name, Params, Var, Body2, Text), ir_warn_order(WM0, Name), ir_cg_fail_now,
     ir_add_fdef(Text),
     ir_fn_sym(Name, Sym), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [Sym|Ds]), ir_inits_note(Name, Ret, Sym).
-ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), ir_fattr_obj_warns(Vs, GL), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto), ir_gdrops_note(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
+ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), ir_fattr_obj_warns(Vs, GL), findall(T, ( member(var(_, T, _), Vs) ; T = GB ), DTs), ir_darwin_attrs(DTs, GL), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto), ir_gdrops_note(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
 ir_item(extern_c(_, Is)) :- !, ir_items(Is).                              % C++ (M6): C linkage is what every name has
 ir_item(namespace(_, _, Is)) :- !, ir_items(Is).                          % a namespace flattens to bare names (the symbol table's view too)
 ir_item(using(_, _)) :- !.
@@ -8587,7 +8635,13 @@ ir_inits_emit :-
     (   Ds == [] -> Cs = Cs1
     ;   catch(pp_os(darwin), _, fail) -> ir_dtor_regs(Ds, Rs), append(Cs1, Rs, Cs)
     ;   Cs = Cs1, ir_xtors_line('llvm.global_dtors', Ds) ),
-    ( Cs == [] -> true ; ir_xtors_line('llvm.global_ctors', Cs) ).
+    ( Cs == [] -> true ; catch(pp_os(darwin), _, fail) -> ir_xtors_macho(Cs, MCs), ir_xtors_line('llvm.global_ctors', MCs) ; ir_xtors_line('llvm.global_ctors', Cs) ).
+%% ... MACH-O'S ORDER (1.6.160): LLVM's C interface makes a target machine with no init array, so its printer sorts the list by
+%% priority and then reverses it, the order of ELF's .ctors, which run from the end; Mach-O's __mod_init_func runs from the
+%% start, and the program's constructors ran the highest priority first, its globals' before them (the mac job of 1.6.158:
+%% init_priority's 234 was 432). Its linker keeps no priority past the unit, so the list goes in the reverse of clang's order,
+%% each entry at 65535, which the sort keeps and the reversal turns: the lowest priority first, equal ones as written
+ir_xtors_macho(Cs, MCs) :- findall(P-I-S, nth1(I, Cs, P-S), L), msort(L, Sorted), reverse(Sorted, R), findall(65535-S, member(_-_-S, R), MCs).
 %% A GLOBAL OF AN INSTANCE'S TYPE IS DROPPED AFTER `main' (1.6.137; library(ccl_syntax)'s ccl_global_inits/2): each
 %% object that the unit defines at file scope, not extern and no type macro's (whose objects are linkonce), of a type
 %% with a drop, or an array of such, is noted once, by its symbol, in the order of the definitions; one internal function

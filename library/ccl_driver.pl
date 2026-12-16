@@ -74,11 +74,17 @@ dr_setup(Options, Flags) :-
 %% `cortex-a72+crypto' -- is refused by name, since no table here holds its features. Until 1.6.47 a -march= on aarch64
 %% named nothing, a -mcpu= on x86 was dropped, and `cortex-a72+crypto' was a CPU's name that LLVM did not know
 dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs), ( dr_cpu_x86 -> dr_cpu_x86_flags(Xs, Fs) ; dr_cpu_arm_flags(Xs, Fs) ).
+%% ... IN CLANG'S ORDER, ONE FAULT A RUN (1.6.160): on x86-64 a -mcpu= is the driver's refusal, which stops the run before the
+%% target is made; then the CPU of -march=, whose fault stops it before the tuning CPU is asked; then -mtune='s. On aarch64
+%% -march=, or -mcpu= where no -march= is given, names the architecture, and its fault stops the run; then -mtune=, or else
+%% -mcpu=, names the micro-architecture (clang's getAArch64TargetFeatures). Both were said, -mtune='s first (the mac job of
+%% 1.6.158: `-march=haswell -mtune=skylake' on Apple's arm64)
 dr_cpu_x86_flags(Xs, Fs) :-
     forall(( member(X, Xs), atom_concat('-mcpu=', _, X) ), ( dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option('-mcpu=', T), cicilang)) )),
-    ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(x86_64, mtune, TN) -> dr_cpu_unknown(x86_64, mtune, TN) ; true ),
-    (   dr_cpu_last('-march=', Xs, N) -> ( N \== native, \+ dr_cpu_known(x86_64, march, N) -> dr_cpu_unknown(x86_64, march, N), Fs = [] ; atom_concat('--cpu=', N, F), Fs = [F] )
-    ;   Fs = [] ).
+    (   member(X, Xs), atom_concat('-mcpu=', _, X) -> Fs = []
+    ;   dr_cpu_last('-march=', Xs, N), N \== native, \+ dr_cpu_known(x86_64, march, N) -> dr_cpu_unknown(x86_64, march, N), Fs = []
+    ;   ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(x86_64, mtune, TN) -> dr_cpu_unknown(x86_64, mtune, TN) ; true ),
+        ( dr_cpu_last('-march=', Xs, N) -> atom_concat('--cpu=', N, F), Fs = [F] ; Fs = [] ) ).
 %% A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; library/ccl_cpus.pl, clang 23's own lists, loaded at a
 %% run's first CPU flag): `-march=nosuch' and `-mtune=nosuch' on x86-64 are `unknown target CPU 'nosuch'' with the note of
 %% the valid names in clang's order, and `-mcpu=nosuch' on aarch64 `unsupported argument 'nosuch' to option '-mcpu=''. The
@@ -87,10 +93,19 @@ dr_cpu_x86_flags(Xs, Fs) :-
 dr_cpu_known(A, Fl, N) :- catch(ensure_loaded(library(ccl_cpus)), _, fail), catch(ccl_cpu(A, Fl, N), _, fail), !.
 dr_cpu_unknown(A, Fl, N) :- findall(X, catch(ccl_cpu(A, Fl, X), _, fail), Ns), atomic_list_concat(Ns, ', ', L), dr_report(cicilang, error(unknown_cpu(N, L), cicilang)).
 dr_cpu_arm_flags(Xs, Fs) :-
-    ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(aarch64, mcpu, TN) -> dr_report(cicilang, error(unsupported_argument(TN, '-mtune='), cicilang)) ; true ),   % 1.6.126
-    ( dr_cpu_last('-mcpu=', Xs, C) -> dr_cpu_arm_name(C, Fs1) ; Fs1 = [] ),
-    ( dr_cpu_last('-march=', Xs, A) -> dr_cpu_arm_arch(A, Fs2) ; Fs2 = [] ),
-    append(Fs1, Fs2, Fs).
+    (   dr_cpu_last('-march=', Xs, A) -> dr_cpu_arm_arch(A, Fs2), ( dr_arm_march_ok(A) -> Ok = yes ; Ok = no )
+    ;   dr_cpu_last('-mcpu=', Xs, C0) -> Fs2 = [], ( dr_arm_mcpu_ok(C0) -> Ok = yes ; dr_cpu_arm_name(C0, _), Ok = no )
+    ;   Fs2 = [], Ok = yes ),
+    (   Ok == no -> Fs = []
+    ;   dr_cpu_last('-mtune=', Xs, TN) -> ( dr_arm_mtune_ok(TN) -> true ; dr_report(cicilang, error(unsupported_argument(TN, '-mtune='), cicilang)) ),   % 1.6.126
+        ( dr_cpu_last('-mcpu=', Xs, C), dr_arm_mcpu_ok(C) -> dr_cpu_arm_name(C, Fs1) ; Fs1 = [] ), append(Fs1, Fs2, Fs)
+    ;   dr_cpu_last('-mcpu=', Xs, C) -> dr_cpu_arm_name(C, Fs1), append(Fs1, Fs2, Fs)
+    ;   Fs = Fs2 ).
+dr_arm_march_ok(A) :- A == native, !, \+ dr_cpu_other_arch.
+dr_arm_march_ok(A) :- \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _).
+dr_arm_mcpu_ok(C) :- C == native, !, \+ dr_cpu_other_arch.
+dr_arm_mcpu_ok(C) :- \+ sub_atom(C, _, _, _, '+'), ( C == generic ; dr_cpu_known(aarch64, mcpu, C) ), !.
+dr_arm_mtune_ok(T) :- ( memberchk(T, [native, generic]) ; dr_cpu_known(aarch64, mcpu, T) ), !.
 dr_cpu_arm_name(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-mcpu='), Fs = [] ; Fs = ['--cpu=native'] ).
 dr_cpu_arm_name(C, []) :- sub_atom(C, _, _, _, '+'), !, atom_concat('-mcpu=', C, O), dr_report(cicilang, error(cpu_extension(O), cicilang)).
 dr_cpu_arm_name(C, []) :- C \== generic, \+ dr_cpu_known(aarch64, mcpu, C), !, dr_report(cicilang, error(unsupported_argument(C, '-mcpu='), cicilang)).   % a name that clang does not know (1.6.126)
@@ -1658,6 +1673,8 @@ dr_value_text(named_cast_not_allowed(K, A, B), [K, '_cast from ''', A, ''' to ''
 dr_value_text(record_to_pointer_cast(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).
 dr_value_text(record_no_conversion_operator(A, B), ['cannot convert ''', A, ''' to ''', B, ''' without a conversion operator']).
 dr_value_text(alias_undefined, ['alias must point to a defined variable or function']).   % GCC's alias of nothing that the unit defines (1.6.58)
+dr_value_text(alias_darwin, ['aliases are not supported on darwin']).   % GCC's alias on a Darwin target (1.6.160)
+dr_value_text(macho_section(W), ['argument to ''section'' attribute is not valid for this target: ', W]).   % a section that Mach-O's form refuses (1.6.160)
 dr_value_text(nonstatic_no_object, ['call to non-static member function without an object argument']).   % C++ (1.6.26)
 dr_value_text(static_this, ['invalid use of ''this'' outside of a non-static member function']).   % C++ (1.6.28)
 dr_value_text(static_member_use(N), ['invalid use of member ''', N, ''' in static member function']).   % C++ (1.6.28)
