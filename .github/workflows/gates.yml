@@ -9,6 +9,11 @@
 #   macos-intel  macos-26-intel (x86-64, 4 CPUs, 14 GB)   install/install-macos.sh, LLVM 23 and libc++ 23 from Homebrew
 #   macos-arm    macos-15 (arm64, 3 CPUs, 7 GB)           install/install-macos.sh, LLVM 23 and libc++ 23 from Homebrew
 #
+# THE MAC JOB (1.6.158; the owner's rule: "For Mac tests use github CI specific for these tests") is the tests that a Mac
+# alone proves, on request, on Apple silicon: the reader, compile, driver and objects gates and the proof, then the Mac's
+# gate (test/mac.sh) -- the C++ fixtures of another machine and the C++ ABI's pairs, built here by cicilang++ and by
+# clang++ and compared. The Intel Mac is not in it: its setup stops where Homebrew's LLVM 23 has no Intel bottle.
+#
 # LLVM 23 SINCE 1.6.21 (LLVM 18 until then, Ubuntu's own): test/toolchain.pins' LLVM_MAJOR. Homebrew's LLVM 23 is its
 # formula llvm, 23.1.6, whose bottles are Apple silicon's and Linux's alone: the Intel Mac's setup stops at its check
 # that the formula data names an Intel bottle (test/ci.sh), as LLVM from source is hours.
@@ -33,10 +38,10 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: 'smoke, full or cpp'
+        description: 'smoke, full, cpp or mac'
         default: 'full'
         type: choice
-        options: [smoke, full, cpp]
+        options: [smoke, full, cpp, mac]
 # the jobs read the repository and write nothing to it
 permissions:
   contents: read
@@ -146,6 +151,52 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: gates-logs-full-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/logs
+          retention-days: 14
+          if-no-files-found: warn
+  mac:
+    name: mac, macOS 15 (Apple silicon)
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'mac'
+    runs-on: macos-15
+    timeout-minutes: 300
+    concurrency:
+      group: gates-mac-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Quicklisp, from the cache
+        id: quicklisp
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/quicklisp
+          key: quicklisp-${{ runner.os }}-${{ hashFiles('test/toolchain.pins') }}
+          restore-keys: quicklisp-${{ runner.os }}-
+      - name: The packages, the neighbours at their pins, the two modules, the toolchain
+        run: CI_PACKAGES=1 sh test/ci.sh mac setup
+        env:
+          CI_LOGS: ${{ runner.temp }}/logs
+      - name: Quicklisp, into the cache
+        if: steps.quicklisp.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/quicklisp
+          key: ${{ steps.quicklisp.outputs.cache-primary-key }}
+      - name: The C side on this Mac, then the Mac's gate
+        run: sh test/ci.sh mac gates
+        env:
+          CI_LOGS: ${{ runner.temp }}/logs
+      - name: Keep the logs
+        if: ${{ always() }}
+        continue-on-error: true   # the gates' step decides the job: a failed upload (0.250's ENOTFOUND on the Intel Mac) loses the logs only
+        uses: actions/upload-artifact@v7
+        with:
+          name: gates-logs-mac-${{ github.run_attempt }}
           path: ${{ runner.temp }}/logs
           retention-days: 14
           if-no-files-found: warn

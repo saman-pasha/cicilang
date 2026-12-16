@@ -12,7 +12,7 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.157 the versions are: the module 1.6.157 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+At 1.6.158 the versions are: the module 1.6.158 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
 the reader 286 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 317 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
@@ -338,10 +338,17 @@ In `RULES.md`:
   there. (from the start, 0.101)
 - THE CI DOES NOT RUN AFTER EACH CHANGE, NOR AT NIGHT (owner's rules, 0.271: "Do not run github CI after each change",
   then "disable nightly run"): a push starts no job and no night does -- `.github/workflows/gates.yml` has no `push` and
-  no `schedule` event -- and no step starts one by hand. The smoke job runs on a pull request and on request, the full
-  job and the C++ job on request. The proof of the work is the chain on this box. From 0.223 to 0.270 each push ran the
+  no `schedule` event -- and no step starts one by hand but the mac job (below). The smoke job runs on a pull request and
+  on request, the full job and the C++ job on request. The proof of the work is the chain on this box. From 0.223 to 0.270 each push ran the
   smoke job on three machines and each night the full job and the C++ job, and each step's entry recorded its runs.
   (0.271)
+- THE MAC'S TESTS RUN ON THE CI, IN A JOB OF THEIR OWN (owner's rule, 1.6.158: "For Mac tests use github CI specific for
+  these tests"): a test that a Mac alone proves is a check of the Mac's gate, `test/mac.sh`, or of a gate's Mac part, and
+  the CI's `mac` job runs them on Apple silicon (`test/ci.sh mac`: the reader, compile, driver and objects gates, the
+  proof, then the Mac's gate). A step that changes a Mac's rule starts the job by hand on its pushed commit (`gh api -X
+  POST repos/saman-pasha/cicilang/actions/workflows/gates.yml/dispatches -f ref=main -f 'inputs[job]=mac'`), and the run's
+  verdict is that step's entry's or the next one's. The Intel Mac is not in it: its setup stops where Homebrew's LLVM 23
+  has no Intel bottle. (1.6.158)
 - THE GATES RUN WHEN THE TASK IS FINISHED (owner's rule, 0.271: "just try to finish ccllib task then gates"): the steps
   of the ccllib task are each committed and pushed with their probes, their nets and the flow gate, each saying that
   its chain did not run and claiming nothing GREEN but those; the chain runs over the finished task, and its commit
@@ -363,7 +370,8 @@ CCLLIB.md                   the plan of ccllib, the standard library of cicilang
 .gitignore                  the build output and the scratch that are never committed
 .github/workflows/gates.yml the CI jobs: test/ci.sh's smoke on each pull request and on request, on Ubuntu 24.04, an
                             Intel Mac (macOS 26, 0.224) and Apple silicon (macOS 15, 0.246); on request its full job
-                            on Linux and its C++ job on the Intel Mac (0.246); no job on a push or at night (0.271)
+                            on Linux and its C++ job on the Intel Mac (0.246), and its mac job on Apple silicon, the
+                            Mac's tests (1.6.158); no job on a push or at night (0.271)
 
 bin/cicilang                the command: clang's arguments, one cocolog run of ccl_drive/2 over ~/.cicilang/KB
 bin/cicilang++              cicilang for C++: CICILANG_LANG=cpp, --no-kb (in memory), every input C++, linked by c++
@@ -554,7 +562,8 @@ test/ci.sh                  the CI jobs' steps, on Linux or a Mac: the neighbour
                             modules, the gates
 test/gates.sh               every gate in one chain
 test/parlib.sh              the memory-gated pool: ccl_pool, ccl_cocolog_rss, ccl_lpt_order, ccl_time_record,
-                            ccl_pool_said (0.249)
+                            ccl_pool_said (0.249); ccl_xcapped and ccl_xkill, one build under a time cap and a
+                            memory cap, the cross gate's and the Mac's (1.6.158)
 test/flow.pl, flow.sh       the flow gate: every library file charted by cocolog's library(flow/chart), nothing run,
                             a chart's stack 2 GB (1.6.13); every Prolog file of the repository linted by cocolog's
                             cocolint, one run (1.6.12)
@@ -568,6 +577,9 @@ test/abisig.awk             an IR text's calling conventions, a line a function,
 test/cclhdrs.awk            each definition of ccllib's C headers and its guard, for the ccllib gate (1.6.7)
 test/objects.sh             the objects layer's gate
 test/cross.sh               another machine's gate: every C run fixture and the ABI on aarch64 Linux, under qemu
+test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fixtures and test/cpp/link's twelve ABI
+                            pairs, built natively by cicilang++ and by clang++ and compared; the CI's mac job runs it
+                            on Apple silicon, and it SKIPs off a Mac (MAC_ON_ANY=1 runs it anywhere)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -938,6 +950,7 @@ test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expec
                             for good, stored through, borrow_into_call_any_index.c, an index of no constant into a
                             pointer to one object, and slot_param_free.c, a pointer read out of a plain slot through a
                             parameter, freed (1.6.155)
+test/cpp/abi.list           the C++ fixtures of another machine, a path a line: the cross gate's and the Mac's (1.6.158)
 test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cppm for modhidden.cpp; unread_cpp.cpp,
                             an argument taken unread in C++ (0.264, read since 0.270); lit_cpp.cpp, list and map
                             literals beside the lambdas in C++ (0.269); callreplace.cpp, refreplace.cpp,

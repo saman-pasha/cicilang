@@ -72,17 +72,7 @@ check "vectors by value: gcc's main over cicilang's helper" "$(cd "$D" && "$CC" 
 # the tree is not there: the C part above stands alone.
 XR=${LLVM:-$(ls -d /usr/lib/llvm-* 2>/dev/null | sort -t- -k2 -n | tail -1)}; XS="$SYS$XR"; CXX="$ROOT/bin/cicilang++"
 . "$HERE/parlib.sh"   # ccl_cocolog_rss: every cocolog query and run on the box, summed, as the pool sums them
-XSECS=${CROSS_SECS:-1800}; XMB=${CROSS_MB:-2800}   # each C++ build's caps: a cold read of that machine's headers (its summaries are its own, keyed by the target)
-ccl_xkill() { for _xc in $(pgrep -P "$1" 2>/dev/null); do ccl_xkill "$_xc"; done; kill -9 "$1" 2>/dev/null; }
-ccl_xcapped() {   # ccl_xcapped CMD...: one build under the time cap XSECS and the memory cap XMB; past either its tree is killed, a line says which, and the status is 124
-  "$@" & _xp=$!; _xt=0; _xr=0
-  while kill -0 "$_xp" 2>/dev/null; do
-    sleep 1; _xt=$((_xt + 1))
-    if [ "$_xt" -ge "$XSECS" ]; then ccl_xkill "$_xp"; echo "error: TIMEOUT after ${XSECS} s"; _xr=124; break; fi
-    if [ "$(ccl_cocolog_rss)" -gt "$XMB" ]; then ccl_xkill "$_xp"; echo "error: KILLED past ${XMB} MB"; _xr=124; break; fi
-  done
-  wait "$_xp" 2>/dev/null; _xw=$?; [ "$_xr" -ne 0 ] && return "$_xr"; return "$_xw"
-}
+XSECS=${CROSS_SECS:-1800}; XMB=${CROSS_MB:-2800}   # each C++ build's caps (ccl_xcapped, parlib.sh): a cold read of that machine's headers (its summaries are its own, keyed by the target)
 CLANGXX=$(command -v "$XR/bin/clang++" || command -v clang++)
 if [ -f "$XS/include/c++/v1/vector" ] && [ -f "$XS/lib/libc++.so.1" ] && [ -n "$CLANGXX" ] && command -v aarch64-linux-gnu-g++ > /dev/null 2>&1; then
   echo "-- C++ for aarch64 Linux over $XS, run under qemu beside clang++'s build"
@@ -90,14 +80,7 @@ if [ -f "$XS/include/c++/v1/vector" ] && [ -f "$XS/lib/libc++.so.1" ] && [ -n "$
   # its libc++.so is the library itself, so `__cxa_throw' was `DSO missing from command line', as ccl_cxxabi_lib/2 says
   XABI=""; [ -e "$XS/lib/libc++abi.so" ] && XABI=-lc++abi
   XREF="$CLANGXX $T -stdlib=libc++ -nostdinc++ -isystem $XS/include/c++/v1 -w -L$XS/lib -Wl,-rpath-link,$XS/lib -Wl,-rpath,$XR/lib $XABI"
-  CR="$ROOT/test/cpp/run"
-  for src in "$ROOT/test/cpp/hello.cpp" "$ROOT/test/cpp/classes.cpp" "$ROOT/test/cpp/templates.cpp" "$CR/counter.cpp" "$CR/shapes.cpp" \
-             "$CR/lambdas.cpp" "$CR/bag.cpp" "$CR/stdvector.cpp" "$CR/stdstring.cpp" "$CR/stdmap.cpp" "$CR/stdunorderedmap.cpp" \
-             "$CR/exceptions.cpp" "$CR/rtti.cpp" "$CR/virtualbase.cpp" "$CR/multibase3.cpp" "$CR/memfnptr.cpp" "$CR/memfnadj.cpp" \
-             "$CR/ldouble.cpp" "$CR/charpromote.cpp" "$CR/int128.cpp" "$CR/cogenerator.cpp" "$CR/stdvariant.cpp" "$CR/memptrnull.cpp" \
-             "$CR/vector.cpp" "$CR/gnuasm.cpp" "$CR/asmgoto.cpp" "$CR/vbtailpad.cpp" "$CR/vbempty.cpp" "$CR/vbtables.cpp" \
-             "$CR/emptybaseorder.cpp" "$CR/vbasens.cpp" "$CR/lambdanames.cpp" "$CR/localnames.cpp" "$CR/closureident.cpp" \
-             "$CR/abitagnames.cpp" "$CR/throwdefer.cpp"; do
+  for src in $(sed -e 's/#.*//' -e '/^ *$/d' -e "s|^|$ROOT/test/cpp/|" "$ROOT/test/cpp/abi.list"); do   # the list the Mac's gate builds too (1.6.158)
     n=$(basename "$src" .cpp); dir=$(dirname "$src"); fl=""; [ -f "$dir/$n.flags" ] && fl=$(cat "$dir/$n.flags")
     inp="$dir/$n.stdin"; [ -f "$inp" ] || inp=/dev/null
     ( cd "$dir" && ccl_xcapped "$CXX" $T $fl "$src" -o "$D/x$n" ) > "$D/x$n.log" 2>&1 < /dev/null

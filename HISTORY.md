@@ -474,6 +474,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.155 | the owner's decisions done -- the closures and the static locals of a function that other units may hold one in the program, a constructor's ellipsis, two members whose qualifiers do not order, a reference through a conversion to a scalar, a scalar's xvalue --, and the safe part's records: a slot that a pointer names, a member through a smart pointer, a holder's copy, std::generate, an index into one object, a throwing destructor's delete | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 734, driver 607, objects 29, proof, cross 382, libcxx 24, cpp 2389, ccllib 806; 25 of 25 broken copies caught |
 | 1.6.156 | the inline record and the audit's records -- a .cpp file's inline functions and in-class members linkonce_odr, a declared noexcept function's plain call and GCC's error on it, a declared function over std::string by its Itanium symbol, a library header's static function defined again in C and C++, a union's variant member of a library class, a braced pack's narrowing, a narrowing in an instance at its line, a class's value elided into a record member | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 609, objects 29, proof, cross 383, libcxx 24, cpp 2398, ccllib 806; 22 of 22 broken copies caught |
 | 1.6.157 | the audit's records and the C++ language's records -- a library class's member with no default constructor, an unnamed record by its typedef and its key's place, an excess item at its line, a clash in a file put in place, a base named by a typedef or an alias, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 612, objects 29, proof, cross 383, libcxx 24, cpp 2405, ccllib 806; 28 of 28 broken copies caught |
+| 1.6.158 | the Mac's gate and the CI's mac job -- the owner's rule "For Mac tests use github CI specific for these tests": test/mac.sh builds the cross gate's C++ fixtures and the C++ ABI's twelve link pairs natively on a Mac by cicilang++ and by clang++, test/cpp/abi.list and test/parlib.sh's ccl_xcapped shared with the cross gate, test/ci.sh's and the workflow's mac job on Apple silicon | the Mac's gate with MAC_ON_ANY=1 on this box GREEN, 48 ok; the cross gate GREEN, 383 ok; no library file changed, the chain did not run; the mac job runs on the pushed commit |
 
 ## M5 — the C++ mode
 
@@ -36417,3 +36418,29 @@ instance's operand. 26 of 28 were caught at the first run. The two that were not
 characters of the words that the run compared; with the words whole, the closing `>' was caught, and the `St' test was found
 dead -- `St' begins with `S', which the substitution's test takes already --, so it went with its code, and its copy became the
 substitution's own test, caught: 28 of 28.
+
+## 1.6.158 — the Mac's gate and the CI's mac job
+
+**1.6.158: THE MAC'S TESTS RUN ON THE CI, IN A JOB OF THEIR OWN (the owner's rule, given while group C of the Not done records
+was probed: "For Mac tests use github CI specific for these tests").** Five of group C's records ask what a Mac alone proves --
+Apple's arm64 run, the Mac's link of C++, `-g` on a Mac, Apple's math functions, the CPU macros of Apple's triples -- and since
+0.271 no step had started a job by hand. The Mac jobs last ran at 0.270 (42531798092, on `323cd38`, 2026-11-08): the smoke job
+GREEN on the Intel Mac and on Apple silicon; since 1.6.21, whose LLVM 23 Homebrew bottles for Apple silicon and Linux alone,
+the Intel Mac's setup stops at its check, and no job has run on a Mac.
+
+1. THE MAC'S GATE, `test/mac.sh`: natively on a Mac, the 36 C++ fixtures that the cross gate builds for aarch64 Linux, each by
+   cicilang++ and by the tree's clang++ over the SDK and the libc++ that cicilang++ reads, both run and compared, then twelve
+   ABI pairs of `test/cpp/link` -- abi, memptr, byval, names, specials, insts, tables, statics, vtts, thunks, covthunks, odr
+   --, each helper by clang++ and each main by cicilang++, linked and run beside clang++'s build of both units, the outputs
+   held whole to the reference's. Off a Mac it SKIPs; `MAC_ON_ANY=1` runs it on any box.
+2. THE LIST ONCE: the cross gate's 36 fixtures are `test/cpp/abi.list`, which both gates read, and the cross gate's
+   `ccl_xcapped` and `ccl_xkill`, one build under a time cap and a memory cap, are `test/parlib.sh`'s, which both source.
+3. THE JOB: `test/ci.sh mac`, on a Mac alone -- the reader, compile, driver and objects gates and the proof, as the smoke job
+   runs them, then the Mac's gate; the workflow's `mac` job runs it on request on Apple silicon (`macos-15`, 300 minutes),
+   the Intel Mac left out. A step that changes a Mac's rule starts it on its pushed commit, and the run's verdict is that
+   step's entry's or the next one's.
+
+THE GATES OF THIS STEP, over its tree in a fresh home: the Mac's gate with `MAC_ON_ANY=1` on this box (Linux on x86-64,
+libc++ 23, clang 23) GREEN, 48 ok (139 s); the cross gate, whose list and caps moved, GREEN, 383 ok (367 s), as before. No library file changed: the chain did not run, and the
+reader and the lowering keep their versions (286, 317). The mac job is started on this commit after its push; its verdict is
+1.6.159's entry's.

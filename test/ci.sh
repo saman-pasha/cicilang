@@ -10,6 +10,7 @@
 #   sh test/ci.sh smoke     # the flow, reader, compile, driver and objects gates and the proof, over LLVM_MAJOR's libc++
 #   sh test/ci.sh full      # all ten over LLVM_MAJOR's libc++, then the library read and the C++ gate over each other tree (Linux)
 #   sh test/ci.sh cpp       # the library read and the C++ gate over LLVM_MAJOR's libc++, under caps that fit a Mac (0.246)
+#   sh test/ci.sh mac       # on a Mac: the reader, compile, driver and objects gates, the proof and the Mac's gate (1.6.158)
 #   sh test/ci.sh JOB setup # the setup alone (the packages, the neighbours, the modules, the check), then
 #   sh test/ci.sh JOB gates # the job's gates alone: the workflow keeps Quicklisp in its cache between the two
 #   CI_PACKAGES=1 ...       # the system packages first: apt-get, through sudo where the user is not root, or Homebrew
@@ -34,10 +35,11 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 JOB=${1:-smoke}; PHASE=${2:-all}
-case "$JOB" in smoke|full|cpp) ;; *) echo "test/ci.sh: the job is smoke, full or cpp, not '$JOB'" >&2; exit 2 ;; esac
+case "$JOB" in smoke|full|cpp|mac) ;; *) echo "test/ci.sh: the job is smoke, full, cpp or mac, not '$JOB'" >&2; exit 2 ;; esac
 case "$PHASE" in all|setup|gates) ;; *) echo "test/ci.sh: the phase is setup, gates or all, not '$PHASE'" >&2; exit 2 ;; esac
 case "$(uname -s)" in Linux) CI_OS=linux ;; Darwin) CI_OS=macos ;; *) echo "test/ci.sh: no CI job for $(uname -s)" >&2; exit 2 ;; esac
 [ "$CI_OS" = macos ] && [ "$JOB" = full ] && { echo "test/ci.sh: the full job runs on Linux, where the cross gate's qemu-user and aarch64 sysroot are" >&2; exit 2; }
+[ "$CI_OS" = linux ] && [ "$JOB" = mac ] && { echo "test/ci.sh: the mac job runs on a Mac: its gate proves what a Mac alone proves (test/mac.sh)" >&2; exit 2; }
 . "$HERE/toolchain.pins"
 CI_ROOT=${CI_ROOT:-$HOME/Projects/GitHub}; mkdir -p "$CI_ROOT"; CI_ROOT=$(cd "$CI_ROOT" && pwd)   # absolute: ASDF takes no other
 CI_LOGS=${CI_LOGS:-${TMPDIR:-/tmp}/cicilang-ci}; mkdir -p "$CI_LOGS"; CI_LOGS=$(cd "$CI_LOGS" && pwd)
@@ -280,6 +282,15 @@ if [ "$JOB" = smoke ]; then
   # shellcheck disable=SC2086
   for g in flow reader compile driver objects; do ci_run "$g" env LLVM="$(ci_llvm "$LLVM_MAJOR")" $ci_pool sh "$HERE/$g.sh"; done
   ci_run proof sh "$ROOT/proof/run.sh"
+elif [ "$JOB" = mac ]; then
+  # THE MAC JOB (1.6.158; the owner's rule: "For Mac tests use github CI specific for these tests"): the C side on this Mac --
+  # the reader, compile, driver and objects gates and the proof, as the smoke job runs them, the flow gate left to it (no
+  # chart depends on the machine) -- then the Mac's gate: the C++ fixtures of another machine built here by cicilang++ and
+  # by the tree's clang++, and the C++ ABI's pairs against clang++, one build at a time under 2800 MB (Apple silicon's 7 GB)
+  ci_step "the C side on this Mac, then the Mac's gate"
+  for g in reader compile driver objects; do ci_run "$g" env LLVM="$(ci_llvm "$LLVM_MAJOR")" sh "$HERE/$g.sh"; done
+  ci_run proof sh "$ROOT/proof/run.sh"
+  ci_run mac env LLVM="$(ci_llvm "$LLVM_MAJOR")" sh "$HERE/mac.sh"
 elif [ "$JOB" = cpp ]; then
   # THE C++ JOB (0.246): the C++ gates on a Mac, where they had not run since 0.90 -- the library read, then the C++ gate,
   # over LLVM_MAJOR's libc++ (Homebrew's keg), each pool under caps that fit the runner's 14 GB: three lanes, a launch below

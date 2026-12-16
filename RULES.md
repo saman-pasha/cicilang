@@ -95,7 +95,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   libc++, 23 since 1.6.21 and 18 before, the cross gate's C++ part among them since 0.246 and the ccllib gate the tenth
   since 0.273, valgrind among the job's packages for it, then the library read and the C++ gate over each other tree,
   0.227); `cpp` on the Intel Mac on request (0.246: the library read and the C++ gate over LLVM_MAJOR's libc++, three lanes, a
-  launch below 6000 MB summed, the pool killed past 10000, caps that fit 14 GB). `test/ci.sh JOB setup` installs the
+  launch below 6000 MB summed, the pool killed past 10000, caps that fit 14 GB); `mac` on Apple silicon on request (1.6.158:
+  THE MAC'S GATE AND THE MAC JOB, below). `test/ci.sh JOB setup` installs the
   packages where asked (`CI_PACKAGES=1`: apt-get,
   LLVM_MAJOR's from apt.llvm.org where the distribution ships none -- 23, which Ubuntu 24.04 has not (1.6.21) -- each
   other libc++ tree unpacked, a distribution's (Ubuntu's 18) and apt.llvm.org's alike (The libc++ trees, the
@@ -270,6 +271,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 ### The chain
 
+- THE MAC'S GATE AND THE MAC JOB (1.6.158; the owner's rule: "For Mac tests use github CI specific for these tests").
+  `test/mac.sh` proves natively what a Mac alone proves. First the 36 C++ fixtures of `test/cpp/abi.list` -- the list that
+  the cross gate builds for aarch64 Linux, a file of its own since this step and read by both gates --, each built by
+  cicilang++ and by the tree's clang++ (`$LLVM/bin/clang++` over the SDK, `-stdlib=libc++`: the headers that cicilang++
+  reads), both run and compared, a fixture in the language's own forms held to its `.expect`. Then twelve pairs of
+  `test/cpp/link` -- abi, memptr, byval, names, specials, insts at -O2, tables at -O2, statics, vtts, thunks, covthunks
+  and odr at -O2 --, each helper built by clang++ and each main by cicilang++, linked and run beside clang++'s build of
+  both units, each output held whole to the reference's, where the C++ gate holds each to a written line. Each build is
+  capped as the cross gate's (`ccl_xcapped` and `ccl_xkill`, in `test/parlib.sh` since this step: 1800 s and 2800 MB of
+  every cocolog on the box). Off a Mac the gate SKIPs, and `MAC_ON_ANY=1` runs it on any box, a proof of the gate itself:
+  on this box, over libc++ 23 and clang 23, GREEN in 139 s, 48 ok: the 36 fixtures and the 12 pairs. `sh test/ci.sh mac` is its job, on a Mac alone: the reader, compile,
+  driver and objects gates and the proof, as the smoke job runs them -- the flow gate left to the smoke job, as no chart
+  depends on the machine --, then the Mac's gate. The workflow's `mac` job runs it on request on Apple silicon
+  (`macos-15`, 300 minutes); the Intel Mac is left out, its setup stopping where Homebrew's LLVM 23 has no Intel bottle
+  (THE MAC'S JOB). A step that changes a Mac's rule starts the job on its pushed commit, and the run's verdict is that
+  step's entry's or the next one's. (1.6.158)
 - `sh test/gates.sh` runs the toolchain check first (0.223), then the flow gate (`test/flow.sh`), then the reader,
   compile, driver and objects gates, the proof and the cross gate one after another, then the library read
   (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): ten gates

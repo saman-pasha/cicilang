@@ -14,6 +14,20 @@
 
 ccl_cocolog_rss() { ps -eo rss,args 2>/dev/null | awk '/[c]ocolog .*(query|run )/ { s += $1 } END { print int(s / 1024) }'; }
 
+# ONE BUILD UNDER A TIME CAP AND A MEMORY CAP (0.161, here since 1.6.158, where the Mac's gate took them beside the cross
+# gate): ccl_xcapped CMD... runs CMD under XSECS seconds and XMB megabytes of every cocolog on the box (ccl_cocolog_rss);
+# past either its tree is killed, a line says which, and the status is 124
+ccl_xkill() { for _xc in $(pgrep -P "$1" 2>/dev/null); do ccl_xkill "$_xc"; done; kill -9 "$1" 2>/dev/null; }
+ccl_xcapped() {   # ccl_xcapped CMD...: one build under the time cap XSECS and the memory cap XMB; past either its tree is killed, a line says which, and the status is 124
+  "$@" & _xp=$!; _xt=0; _xr=0
+  while kill -0 "$_xp" 2>/dev/null; do
+    sleep 1; _xt=$((_xt + 1))
+    if [ "$_xt" -ge "$XSECS" ]; then ccl_xkill "$_xp"; echo "error: TIMEOUT after ${XSECS} s"; _xr=124; break; fi
+    if [ "$(ccl_cocolog_rss)" -gt "$XMB" ]; then ccl_xkill "$_xp"; echo "error: KILLED past ${XMB} MB"; _xr=124; break; fi
+  done
+  wait "$_xp" 2>/dev/null; _xw=$?; [ "$_xr" -ne 0 ] && return "$_xr"; return "$_xw"
+}
+
 ccl_pool_alive() {   # keep only still-running PIDs in $_pids, set _running to the count
   _live=""; _running=0
   for _p in $_pids; do
