@@ -210,6 +210,14 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   if [ "$got" = "G7 3 6 7 133 3 " ]; then echo "ok   a header's inline functions' static locals and closures are one with clang++'s at -O2, by clang++'s local names"; else echo "FAIL a header's inline statics against clang++'s (test/cpp/link/odr_*.cpp)"; echo "     got  $got"; ccl_ref_said odr_helper; failures=$((failures + 1)); fi
   got=$("$ROOT/bin/cicilang++" -O2 "$ROOT/test/cpp/link/odr_main.cpp" "$ROOT/test/cpp/link/odr_helper.cpp" -o odr2 2>&1 && ./odr2 | tr '\n' ' ')
   if [ "$got" = "G7 3 6 7 133 3 " ]; then echo "ok   a header's inline functions' static locals and closures are one across two units of cicilang++ at -O2"; else echo "FAIL a header's inline statics across two units (test/cpp/link/odr_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
+  # ... AND THE INLINE FUNCTIONS AND IN-CLASS MEMBERS OF A .cpp FILE ARE ONE DEFINITION IN THE PROGRAM (1.6.156): inline_a.cpp and
+  # inline_b.cpp define them both, linkonce_odr as clang++'s, both by cicilang++ at -O0, then inline_b.cpp by clang++; inline_a.cpp's
+  # declared function over std::string & and its noexcept function are inline_b.cpp's by their Itanium symbols
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/inline_a.cpp" "$ROOT/test/cpp/link/inline_b.cpp" -o inlines 2>&1 && ./inlines | tr '\n' ' ')
+  if [ "$got" = "8 6 3 7 1 13 3 4 7 caught 34 6 3 6 ~D 9 " ]; then echo "ok   a .cpp file's inline functions and in-class members, defined in two units of cicilang++, are one in the program"; else echo "FAIL the inline functions of two units (test/cpp/link/inline_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
+  "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -stdlib=libc++ -std=c++17 -w -O2 -c "$ROOT/test/cpp/link/inline_b.cpp" -o inline_b.o > inline_b.log 2>&1   # libc++, whose std::string is cicilang++'s
+  got=$("$ROOT/bin/cicilang++" -O2 "$ROOT/test/cpp/link/inline_a.cpp" inline_b.o -o inlines2 2>&1 && ./inlines2 | tr '\n' ' ')
+  if [ "$got" = "8 6 3 7 1 13 3 4 7 caught 34 6 3 6 ~D 9 " ]; then echo "ok   a .cpp file's inline functions and in-class members are one with clang++'s at -O2, a declared function over std::string & by its symbol"; else echo "FAIL the inline functions against clang++'s (test/cpp/link/inline_*.cpp)"; echo "     got  $got"; ccl_ref_said inline_b; failures=$((failures + 1)); fi
 else echo "SKIP the class layout, the member pointers and the by-value parameters against clang++'s: no clang++"; fi
 echo "-- M6, in steps: C++ that is C with names, classes, virtual, templates, lambdas, the B-tree the C++ way, a bag of names, members of class type, C++20, C++23, template template parameters, overloads as C++ chooses, libc++'s std::swap -- built and run (test/cpp/run/NAME.cpp against NAME.expect), in parallel over the pool"
 # A FIXTURE'S BUILD HAS A TIME CAP (0.93): on libc++ 18 two <algorithm> fixtures ran past thirty minutes, and a gate with no
@@ -848,6 +856,16 @@ for pair in "cvamb_plain:cvamb_plain.cpp:2: error: call to member function 'f' i
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$what"*"exit 1"*) if ccl_words_end "$got" "$what" "$what"; then echo "ok   $n.cpp is refused: $what"; else echo "FAIL $n.cpp's words go on past '$what'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
+echo "-- a call of a noexcept function that GCC's error attribute marks, a union's variant member of a library class, a narrowing in"
+echo "   a function template's instance and of a braced pack, in clang++'s words (1.6.156; a library header's static function, the driver gate's)"
+_l156="nxerr_call:nxerr_call.cpp:3: error: call to 'g()' declared with 'error' attribute: no call|unionlib_default:unionlib_default.cpp:3: error: call to implicitly-deleted default constructor of 'U'|unionlib_dtor:unionlib_dtor.cpp:3: error: attempt to use a deleted function|narrowpack_member:narrowpack_member.cpp:1: error: type 'double' cannot be narrowed to 'int' in initializer list [-Wc++11-narrowing]|narrowinst_decl:narrowinst_decl.cpp:1: error: type 'double' cannot be narrowed to 'int' in initializer list [-Wc++11-narrowing]|narrowinst_pack:narrowinst_pack.cpp:2: error: type 'double' cannot be narrowed to 'int' in initializer list [-Wc++11-narrowing]"
+_ifs156=$IFS; IFS='|'; set -f
+for pair in $_l156; do IFS=$_ifs156
+  n=${pair%%:*}; what=${pair#*:}
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$what"*"exit 1"*) if ccl_words_end "$got" "$what" "$what"; then echo "ok   $n.cpp is refused: $what"; else echo "FAIL $n.cpp's words go on past '$what'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
+IFS=$_ifs156; set +f
 echo "-- a condition's or an init-statement's name declared again in its body, a member's auto result deduced twice, a parameter"
 echo "   of an abstract class type and functions that differ in their result alone, in clang++'s words (1.6.78)"
 for pair in "autotwice_member:autotwice_member.cpp:1: error: 'auto' in return type deduced as 'int' here but deduced as 'unsigned int' in earlier return statement" "redef_whilecond:redef_whilecond.cpp:2: error: redefinition of 'x'" "redef_ifcond:redef_ifcond.cpp:2: error: redefinition of 'x'" "redef_ifcondelse:redef_ifcondelse.cpp:6: error: redefinition of 'x'" "redef_ifinit:redef_ifinit.cpp:1: error: redefinition of 'x'" "redef_ifelse:redef_ifelse.cpp:1: error: redefinition of 'x'" "redef_rangefor:redef_rangefor.cpp:1: error: redefinition of 'x'" "redef_switchcond:redef_switchcond.cpp:2: error: redefinition of 'x'" "redef_forcond:redef_forcond.cpp:1: error: redefinition of 'x'" "abstract_param:abstract_param.cpp:2: error: parameter type 'A' is an abstract class" "abstract_mparam:abstract_mparam.cpp:2: error: parameter type 'A' is an abstract class" "retonly_decl:retonly_decl.cpp:2: error: functions that differ only in their return type cannot be overloaded"; do

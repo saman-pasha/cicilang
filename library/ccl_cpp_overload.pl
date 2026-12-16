@@ -222,12 +222,18 @@ cpp_part_union(MT, Ms) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = a
 %% `attempt to use a deleted function'
 cpp_union_default_gone(Ms) :- \+ memberchk(default_init(_, _), Ms), member(member(MT, N, _), Ms), atom(N), cpp_variant_default_gone(MT), !.
 cpp_union_default_gone(Ms) :- findall(MT, ( member(member(MT, N, _), Ms), atom(N) ), Ts), Ts \== [], forall(member(MT, Ts), cpp_const_part(MT)), !.
-cpp_variant_default_gone(MT) :- cpp_part_class(MT, MC), ( \+ cpp_trivial_default(MC) -> true ; cpp_default_fault(MC, _) ), !.
+cpp_variant_default_gone(MT) :- cpp_variant_class(MT, MC), ( \+ cpp_trivial_default(MC) -> true ; cpp_default_fault(MC, _) ), !.
 cpp_variant_default_gone(MT) :- cpp_part_struct(MT, Ms), ( memberchk(default_init(_, _), Ms) -> true ; member(member(T, N, _), Ms), atom(N), cpp_variant_default_gone(T) ), !.
 cpp_const_part(MT) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ), ( E = base(Q, _) ; E = ptr(Q, _) ), memberchk(const, Q), !.
 cpp_union_dtor_gone(Ms) :- member(member(MT, N, _), Ms), atom(N), cpp_variant_dtor_kept(MT), !.
-cpp_variant_dtor_kept(MT) :- cpp_part_class(MT, MC), ( cpp_dtor(MC, _) -> true ; cpp_dtor_fault(MC, _) ), !.
+cpp_variant_dtor_kept(MT) :- cpp_variant_class(MT, MC), ( cpp_dtor(MC, _) -> true ; cpp_dtor_fault(MC, _) ), !.
 cpp_variant_dtor_kept(MT) :- cpp_part_struct(MT, Ms), member(member(T, N, _), Ms), atom(N), cpp_variant_dtor_kept(T), !.
+%% A VARIANT MEMBER OF A LIBRARY'S CLASS (1.6.156): `std::string s;', whose type the reader's table does not resolve, by the
+%% desugaring's name of its instance (cpp_type/2): `union U { std::string s; int i; }; U u;' built, where clang++ says `call to
+%% implicitly-deleted default constructor of 'U''
+cpp_variant_class(MT, MC) :- cpp_part_class(MT, MC), !.
+cpp_variant_class(MT, MC) :- cpp_term_mentions_functor(MT, scoped), catch(cpp_type(MT, R), _, fail), ( R = arr(_, E0) -> catch(cpp_type(E0, E), _, fail) ; E = R ),
+    catch(cpp_class_of_type(E, MC), error(not_lowered(_), _), fail), atom(MC).
 %% the class of a data member, or of an array member's element
 cpp_part_class(MT, MC) :- catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail) ; E = R ), catch(cpp_class_of_type(E, MC), error(not_lowered(_), _), fail), atom(MC).
 %% THE DESTRUCTOR OF THE PROGRAM'S CLASS THAT IS NOT THERE (1.6.55; [class.dtor]/7, [dcl.fct.def.delete]/2): declared deleted, or

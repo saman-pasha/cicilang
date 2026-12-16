@@ -1248,6 +1248,11 @@ errattr_call.c 0
 errattr_call.cpp 0
 c/errattr_call.c:2: error: call to 'bad' declared with 'error' attribute: no
 cpp/errattr_call.cpp:2: error: call to 'bad()' declared with 'error' attribute: no"
+# A `static' FUNCTION OF A LIBRARY HEADER DEFINED AGAIN BY THE PROGRAM (1.6.156; ir_hdr_lib_redef/2, cpp_redef_lib_units/1) is clang's
+# `redefinition of '__bswap_32'' at the program's line, in C and in C++, where the program's body was taken with no word; glibc's
+# <byteswap.h>, on a box that has it
+check "a static function of a library header defined again by the program is refused at its line in clang's words, in C and in C++ (1.6.156)" "$(if [ -f /usr/include/byteswap.h ]; then for f in "$R/libredef_static.c" "$ROOT/test/cpp/libredef_static.cpp"; do case "$f" in *.cpp) cc="$ROOT/bin/cicilang++" ;; *) cc="$CICILI" ;; esac; "$cc" -c "$f" -o lr.o 2>&1 | head -1 | sed "s|^$ROOT/test/||"; done; else echo none; fi)" "$(if [ -f /usr/include/byteswap.h ]; then printf '%s\n' "c/libredef_static.c:3: error: redefinition of '__bswap_32'" "cpp/libredef_static.cpp:3: error: redefinition of '__bswap_32'"; else echo none; fi)"
+check "... and a unit that includes no such header, built in one command after one that does, builds and runs (1.6.156)" "$(if [ -f /usr/include/byteswap.h ]; then rm -f lr2.x; "$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/libredef_a.cpp" "$ROOT/test/cpp/link/libredef_b.cpp" -o lr2.x 2>&1 | head -2; [ -x lr2.x ] && ./lr2.x; else echo none; fi)" "$(if [ -f /usr/include/byteswap.h ]; then echo '4030201 23'; else echo none; fi)"
 # AN OBJECT OF AN INCOMPLETE STRUCT IS CLANG'S WORDS AT ITS LINE (1.6.61; ir_incomplete_type/2, ir_incomplete_vars/3,
 # ir_incomplete_sig/2, ir_sizeof_refuse/1): a local and a parameter `variable has incomplete type', a global and a static one
 # `tentative definition ... never completed', a result `incomplete result type', sizeof's `invalid application', each `not

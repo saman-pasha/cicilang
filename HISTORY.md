@@ -472,6 +472,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.153 | containers of borrows, each a borrow of its sources (the owner's decision of 2026-12-15): every module's element, key, value, member, alternative and object that holds a pointer it does not own; what a holder holds goes with its value; a parameter's borrow leaves only within the result's tie; of two borrows that dangle alike, the one outside the tie; a conditional's two arms | committed before its chain finished: toolchain 17, flow 0 findings, reader 180, compile 729 GREEN; driver, objects, proof, cross, libcxx, cpp and ccllib owed to the next commit, with 1.6.152's chain and 1.6.151's C++, cross and ccllib gates; net 50/50; 14 of 14 broken copies caught |
 | 1.6.154 | the chain over 1.6.153's tree GREEN, its every gate: what 1.6.151, 1.6.152 and 1.6.153 owed | toolchain 17, flow 0 findings, reader 180, compile 729, driver 607, objects 29, proof, cross 381, libcxx 24, cpp 2370, ccllib 806 GREEN |
 | 1.6.155 | the owner's decisions done -- the closures and the static locals of a function that other units may hold one in the program, a constructor's ellipsis, two members whose qualifiers do not order, a reference through a conversion to a scalar, a scalar's xvalue --, and the safe part's records: a slot that a pointer names, a member through a smart pointer, a holder's copy, std::generate, an index into one object, a throwing destructor's delete | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 734, driver 607, objects 29, proof, cross 382, libcxx 24, cpp 2389, ccllib 806; 25 of 25 broken copies caught |
+| 1.6.156 | the inline record and the audit's records -- a .cpp file's inline functions and in-class members linkonce_odr, a declared noexcept function's plain call and GCC's error on it, a declared function over std::string by its Itanium symbol, a library header's static function defined again in C and C++, a union's variant member of a library class, a braced pack's narrowing, a narrowing in an instance at its line, a class's value elided into a record member | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 609, objects 29, proof, cross 383, libcxx 24, cpp 2398, ccllib 806; 22 of 22 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36285,3 +36286,66 @@ The compile gate and the cross gate ran a second time, after `slotaliases.c` too
 `argc`, which the gates' runs give other values, and its expected output its `exit` line, as every run fixture's has; their
 first runs were RED by that fixture alone, 733 ok and 1 failed and 381 ok and 1 failed. The C++ gate's run fixtures took
 their `exit` line before its pool reached them.
+
+## 1.6.156 — the inline record, and the audit's records of the library, the noexcept call and narrowing
+
+**1.6.156: THE NOT DONE RECORD THAT 1.6.155 ADDED, AND THE AUDIT'S RECORDS BESIDE IT (asked as "Next"). An inline
+function and a member defined in its class in the program's own `.cpp` file are one definition in the program; a call of
+a function declared `noexcept` is plain, so GCC's `error` on it is said; a library header's `static` function defined
+again, a union's variant member of a library class, a braced pack's narrowing and a narrowing in an instance are clang's
+words at their lines; a class's value that no conversion makes a record member is elided into it; and a declared function
+over `std::string &` takes clang++'s symbol. Each form was probed against clang 23 first.**
+
+1. AN INLINE FUNCTION AND AN IN-CLASS MEMBER OF THE `.cpp` FILE (`cpp_note_inline_defs/1`, `'$cpp_inline_def'/1`,
+   `ir_cpp_inline_sto/4`): a function written `inline`, a member defined in its class and its base variant, a friend
+   defined there, and a `constexpr` function of one definition (the reader's set `'$ccl_cxfns'`, `ccl_note_cxfn/2`, since the
+   reader takes the word off the result) are `linkonce_odr` by their Itanium symbols. Two units of cicilang++ that wrote
+   `inline G &gg()` were `multiple definition of 'gg()'`. `test/cpp/link/inline_a.cpp` and `inline_b.cpp` link both
+   ways, at `-O0` by cicilang++ and at `-O2` with clang++'s unit, and print clang++'s lines.
+2. A CALL OF THE PROGRAM'S `noexcept` FUNCTION THAT NO UNIT OF THE READ DEFINES (a clause of `ir_nothrow_callee/1`):
+   the call names the Itanium symbol, so the reader's set by name (`ccl_nothrow/1`) was never asked; the symbol is
+   mapped back by `'$cpp_ita'/3`. One declaration of the name alone, and no condition: `noexcept(sizeof(int) > 8)` joins
+   `'$ccl_nxconds'` too and keeps its invoke, as do two overloads of which one is `noexcept`. GCC's `error` on such a
+   function was a link error, where clang++ says it (`nxerr_call.cpp`).
+3. A DECLARED FUNCTION OVER A TYPEDEF OF A LIBRARY INSTANCE (`cpp_note_ita_/6`): `int h1(std::string &);` kept its name
+   `h1`, since the notes run before the instance is made; it is noted late, as a template-id's parameter is, and takes
+   `_Z2h1RNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE`.
+4. A LIBRARY HEADER'S `static` FUNCTION DEFINED AGAIN (`ir_hdr_lib_redef/2` in C, `cpp_redef_lib_units/1` in C++): the
+   program's `static __inline __uint32_t __bswap_32(...)` after `<byteswap.h>` built with the program's body and no word;
+   it is clang's `redefinition of '__bswap_32'` at the program's line. C asks the definitions that the run keeps (a raw
+   read's through the header read preprocessed); C++ asks the unit's own headers at the global scope's path, the AST file
+   beside each one's summary, so a unit whose headers hold no such function, built in one command after one that has it,
+   builds (`libredef_a.cpp`, `libredef_b.cpp`).
+5. A UNION'S VARIANT MEMBER OF A LIBRARY CLASS (`cpp_variant_class/2`): `union U { std::string s; int i; }; U u;` is
+   `call to implicitly-deleted default constructor of 'U'`, and with its own constructor alone `attempt to use a deleted
+   function`; the reader's table does not resolve `std::string`, and the desugaring's name of the instance does.
+6. A BRACED PACK'S NARROWING (the reader's `'$braced'(pack(X))`, a clause of `cpp_subst_elems/3`): `S(T... t) : a{t...}`
+   over one double built; the mark goes through the expansion, one item keeps it, and more items or none go as before.
+   0.79's chain met a mark over the pack that kept it from its expansion (`stdmdspan.cpp`, `ftm26b.cpp`); both build.
+7. A NARROWING IN A FUNCTION TEMPLATE'S INSTANCE AT ITS LINE (`dr_site_word/1`): `int a{t};` in an instance was said at
+   no line, `p8d.cpp: error:` and a note at line 0.
+8. A CLASS'S VALUE ELIDED INTO A RECORD MEMBER (a clause of `ccl_record_elided/2`): `O o = { X(), 2 };` over `struct O {
+   I i; int b; }` and X's `operator int()` was `no viable conversion from 'X' to 'I'`; X is no I, and no conversion makes
+   one, so the braces are elided and `i.a` takes the 5, as clang++ gives it. A global's list is a record of Not done: the
+   lowering refuses its item `no viable conversion from 'X' to 'int'`.
+
+What the probes found beside, now records of Not done: a C++ declaration again, with no body, of a library header's
+`static` function makes its call a call of nothing at the link; a library header's inline function that is not `static`
+is not asked again; a library class as a parameter is `?` in GCC's `error` words; a header in a namespace's braces
+is named at the `#include`'s line; an unnamed struct's aka has no column; a list's excess items are named at the
+declaration's line; a format macro in a template's body over a dependent argument is the macro's.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN, 17
+ok (2 s); the flow gate GREEN, 0 findings (607 s); the reader GREEN, 180 ok (5 s); the compile gate GREEN, 735 ok and 0 failed
+(57 s); the driver GREEN, 609 ok and 0 failed (1082 s); the objects GREEN, 29 ok (7 s); the proof GREEN (0 s); the cross gate
+GREEN, 383 ok (438 s); the library read GREEN, 24 ok (258 s); the C++ gate GREEN, 2398 ok (2098 s); the ccllib gate GREEN, 806 ok (2234
+s).
+THE BROKEN COPIES: 22 texts of the library, each a rule of this step broken on purpose -- the inline functions' linkage, the
+in-class members' note, a member's storage, a friend's note, the constexpr functions' note and the reader's set of them,
+the noexcept call's one declaration, its condition's exclusion and the reader's set of conditions, its Itanium symbol, the
+typedef's late name, the C refusal and its library mark, the C++ refusal, its unit's own headers and its `static` test,
+the library class of a variant member, the narrowing's site word, the reader's pack mark and its expansion, the elision
+of a class's value and its conversion test. 21 of 22 were caught at the first run; the one that was not, the unit's own
+headers, was caught once the second unit included the header of the parameter's typedef, <cstdint>, so that the process's
+item of the first unit compared. Two copies went with their code: the base variant's note, which the class's list made
+already, and the road of a header read in the process with no summary, which no gate reaches: 22 of 22.
