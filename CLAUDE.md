@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.158 the versions are: the module 1.6.158 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 286 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 317 (`ccl_lowering_version/1`,
+At 1.6.159 the versions are: the module 1.6.159 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 287 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 318 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -645,7 +645,14 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             of a struct, a union, a scalar and an array, elided and local, at their own lines,
                             anonconst_aka.c, anonvol_ptr.c, anonnamed_ptr.c and anonnamed_typedef.c, unnamed records by
                             their typedef and their key's place, and splicemember.c over splicemember_h.h, a duplicate
-                            member in a file put in place, at the file's line, for the driver gate (1.6.157)
+                            member in a file put in place, at the file's line, for the driver gate (1.6.157);
+                            bitfield_anon.c, bitfield_anonq.c and bitfield_anontd.c, a bit-field of a record of no name
+                            by the key's place, its qualifiers and a typedef's name, pknote_push.c, pknote_pushv.c,
+                            pknote_set.c, pknote_order.c and pknote_reset.c over their headers, #pragma pack's notes and
+                            order, libredecl_noproto.c, libredecl_size.c, libredecl_restrict.c, libredecl_noreturn.c,
+                            libredecl_promote.c and libredecl_fits.c, a library function declared again, attrobj.c, pure
+                            and const on an object, mathcalls_ir.c and fmodconst.c, the math functions' calls as clang's IR
+                            has them on two machines, for the driver gate (1.6.159)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -841,7 +848,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             no tag and no typedef that hold instances, each with its drop, built as C and as C++
                             (1.6.147); slotaliases.c, the slots and the indexes that 1.6.155's rules keep (1.6.155);
                             libredefok.c, the C library's static functions called, one declared again, and the
-                            program's own static function beside them (1.6.156)
+                            program's own static function beside them (1.6.156); mathcalls.c, the math functions called
+                            as LLVM's intrinsics, their values (1.6.159)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1200,7 +1208,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             library instance's pointer beside a pointer of another type, each refused in clang++'s words,
                             and anonconst_aka.cpp, an unnamed const record's typedef, and nsheader_clash.cpp over
                             nsheader_h.h, a redefinition in a header put in a namespace's braces, for the driver gate
-                            (1.6.157)
+                            (1.6.157); bitfield_anon.cpp, a bit-field of a record of no name, anonenum_scoped.cpp and
+                            anonenum_bare.cpp, an enumerator of an enumeration of no name for another enumeration, each in
+                            clang++'s words, and arrargs.cpp, arrays for a template's pointer parameter by clang++'s
+                            symbols, for the driver gate (1.6.159)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1482,7 +1493,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             values converted into a record's members at file scope and in a static local, a static
                             local's record of run-time items, _Float16 constants, library instances' pointers and a
                             library class's members that construct, and libredeclok.cpp, a static function of a library
-                            header declared again, the header's called (1.6.157)
+                            header declared again, the header's called (1.6.157); rangecalls.cpp, range-fors over the
+                            arrays that a member function and a function give by reference (1.6.159)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

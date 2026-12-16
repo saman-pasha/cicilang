@@ -584,7 +584,15 @@ cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :-
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
-cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+%% ... AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang++'s `(unnamed enum at F:L:C)'): `E e = N::A;' of
+%% `namespace N { enum { A, B }; }' is `... with an rvalue of type 'N::(unnamed enum at c23a.cpp:2:3)'', where the words said
+%% `'int'' -- the desugaring folds the enumerator to its value, and the value's form as written ('$cpp_enum_raw') names it. The
+%% place is the `enum' whose braces hold the name in the file's tokens, one that no typedef names (ir_anon_enum_loc/3); a name
+%% written bare is the file scope's enumeration's alone
+cpp_anon_enum_source(W) :- nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, R),
+    (   R = scoped(P, A), is_list(P), P \== [], forall(member(X, P), atom(X)), atom(A) -> ir_anon_enum_loc(A, _, Loc), atomic_list_concat(P, '::', PS), atomic_list_concat([PS, '::(unnamed enum at ', Loc, ')'], W)
+    ;   R = id(A), atom(A), ir_anon_enum_loc(A, 0, Loc), atomic_list_concat(['(unnamed enum at ', Loc, ')'], W) ).
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
 cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).

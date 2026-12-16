@@ -2309,9 +2309,10 @@ dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1) ; true ).   % confirmed by the file's tokens (1.6.107)
 dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
-    ( F == Last, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), dr_warn_level(Fl, K, Fl1),   % a warning or, by -Werror, an error (1.6.120)
+    ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
     write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
+dr_warn_note(lib_redecl(N, W), F, L) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
 dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
@@ -2324,7 +2325,7 @@ dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
 dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
 dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
-dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
+dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
 dr_warn_note(sizeof_ptr_said(_, Nm, Note), F, _) :- !, dr_decl_note(Note, F, ['pointer \'', Nm, '\' declared here']).
@@ -2355,6 +2356,7 @@ dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL)
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, write(F), write(':'), write(L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, write(F), write(':'), write(L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
 dr_warn_note(_, _, _).
+dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
 dr_note_line(F, L, Ws) :- write(F), write(':'), write(L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
 dr_never_null_words(array, N, W) :- !, atomic_list_concat(['array \'', N, '\''], W).
@@ -2692,6 +2694,8 @@ dr_warn_words(noproto_args(none), 'passing arguments to a function without a pro
 dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
 dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
     atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
+dr_warn_words(attr_fn_only(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['\'', A, '\' attribute only applies to functions'], W).   % 1.6.159 (ir_fattr_obj_warns/2)
+dr_warn_words(lib_redecl(N, _), W, ' [-Wincompatible-library-redeclaration]') :- !, atomic_list_concat(['incompatible redeclaration of library function \'', N, '\''], W).   % 1.6.159
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).

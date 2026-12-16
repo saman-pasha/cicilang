@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
+ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
+%% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
 %% ccl_lowering_version(316).   % 316 (1.6.156): an inline function and an in-class member of the `.cpp' file are linkonce_odr, as clang++'s; a call of the program's `noexcept' function that no unit defines is plain, its `error' attribute said; a declared function over a library typedef takes its Itanium symbol; a library header's `static' function defined again, a union's variant member of a library class, and a narrowing in an instance at its line and of a braced pack are refused
 %% ccl_lowering_version(315).   % 315 (1.6.155): a constructor with an ellipsis is variadic, its symbol with `z'; the closures of a function that other units may hold are linkonce_odr, and such a function's static locals and their guards take clang++'s local names, linkonce_odr; the check follows a local pointer that names one slot for good, a member through a library object's pointer, a holder's copy constructor, std::generate, an index into a pointer to one object, a scalar's xvalue, and a throwing destructor's delete
 %% ccl_lowering_version(314).   % 314 (1.6.153): a ccllib instance whose elements borrow is taken, and the check holds each borrow that a call of its functions hands it, refuses a read of it after a source ended or was freed, its return with a borrow of a local and a global's of one, and gives an element read out of it the borrow that dangles first. 313 (1.6.152): an override whose result a covariant return adjusts has its `_ZTc' thunk, a volatile overload is chosen by its object, a volatile method's this is volatile, a reference to a conditional's or a call's member keeps its temporary, a converting constructor makes a reference's temporary, and the check binds a reference to an xvalue's member as its place. 312 (1.6.151): a class's VTT is laid as the Itanium ABI's 2.6.2 lays it, `_ZTT' with its tables' linkage, each class's with a virtual base, a base inside a virtual base stored from it (cpp_vtt_items/2, cpp_abi_secs/2); a held virtual base's own secondary sub-objects take the holder's tables (cpp_held_poly_extras/1); a base variant declared only and an out-of-class destructor's D2 (cpp_nv_decl/3); a table's member in a global's initializer by its symbol (ir_gconst/3); an override defined out of its class has its Itanium thunks, `_ZThn' and `_ZTv', strong (cpp_ita_thunks/3). 311 (1.6.150): a class's tables of secondary tables or virtual bases are one global, its virtual table group `_ZTV', its secondaries' names aliases into it, in the sub-objects' order (cpp_vt_group_secs/2, ir_flush_vt_groups/0); a static member function's address is its symbol, its thunk not emitted (cpp_member_itas/0, '$cpp_thunk_alias'); a functional cast's temporary whose member a reference binds lives to the scope's end (cpp_member_ext/7). 310 (1.6.149): a class of the program with one table and no virtual base has its Itanium table, `_ZTV1B', strong where the unit defines its key function, `linkonce_odr' where it has none or is a template's instance, and internal where another unit defines it (cpp_table_links/2); a method's volatile is `V' in its symbol (cpp_ita_cv/2); a function over a template's instance by its Itanium symbol, spelled once the instance is made (cpp_ita_late_now/3, cpp_member_itas/0); a call's class value under a member access and a member call is a temporary of its statement (cpp_prvalue_temp/5), kept to its scope's end where a reference binds its member (cpp_member_ext/5). 309 (1.6.148): a function template's instance, a hidden friend and a friend declared only in its class, a local class's and a closure's members (internal), a member allocation function, a namespace's object and a static data member by their Itanium symbols; an explicit instantiation's instances weak_odr (ir_odr_link/2); a free operator's prototype by its internal name; a mutable static no constant. 308 (1.6.147): the program's constructors, destructors, operators and conversion functions by their Itanium symbols, the base object's C2 and D2 aliases of the complete one's (ir_ita_alias/6), the deleting destructor linkonce. 307 (1.6.146): what 1.6.140's Itanium names broke -- a format warning of a call of a C++ function named by its Itanium symbol is found by its name as written (ir_fmt_member/6); a symbol of characters past ASCII is quoted (ir_sym_text/2 in ir_gname/3 and ir_fn_sym/2); a method's ref-qualifier is in its symbol, `R' and `O', its definition out of its class too; a function with an asm label, an unnamed namespace's and a C function of a header's or a namespace's `extern "C"' keep their names. 306 (1.6.145): a struct of the program that holds instances is an element, a value and an object of ccllib's containers, dropped by its drop's C name, `__ccl_drop_struct_<tag>' (ccl_sdrop_name/2), its copy refused   % 305 (1.6.144): the keys of a set, a map and their kin that own, an instance's object in a union of one member (ccllib_key_holes/3), moved in by insert, found by their address, dropped where their entry leaves, copied by clone, hashed by their type's hash; a key's place a borrow tied to its container   % 304 (1.6.143): a unique_ptr's, a shared_ptr's and a weak_ptr's object, an any's value and a span's element that own (ccllib_object_element/3; the object dropped before its block's free, the last strong handle's drop after the lock), an any's tag by its value's resolved type, and a struct of the program that holds instances refused as an element   % 303 (1.6.142): the rest of the containers trusted for their owning elements -- list, forward_list, array, optional, pair, tuple and variant (ccllib_element/3) --, a literal's elements moved into their container (ck_lit_from/1, ccllib_from_moves/1), a type with a drop owns a fresh value (ck_no_owner_behind/4) and moves whole (ck_moves_library/1, ir_inst_drop/1, cpp_holds_owners/1), a member whose type has a drop takes a value whole (ck_handed_whole/5)   % 302 (1.6.141): a type macro's C text is trusted for its owning elements (ck_trusted_fn/1, ccllib_element/3), a static helper of an instance is C text (ccl_ctext_fn/2), a value that owns copied out of a borrowed place is refused (ck_borrowed_owner/2), the C text keeps C's names in C++ (cpp_note_ita/5)   % 301 (1.6.140): the program's own C++ functions and methods by their Itanium names (cpp_note_itas/2, cpp_member_itas/0, ir_gname/3, ir_fn_sym/2)   % 300 (1.6.139): a pointer whose roads hold new memory and a borrow has a state of its own, `mixed(P)' (ck_merge_state/3, ck_mixed_value/3), refused at a free and at its end   % 299 (1.6.138): a store over an element of an owner whose `own(fn)' names its release, its drain and a hand release call fn (ir_release_calls/3); a borrow handed to a parameter marked `read_first' is taken (ck_read_first_param/2)   % 298 (1.6.137): an assignment of the program's code over an instance's object through a pointer, a member, an element or a global's name drops the old value first (ir_place_drop/2), an initialization that the desugaring writes as a store is `'$init'(Place)'; a global of an instance's type is dropped after main, the last defined first (ir_gdrops_note/2, ir_gdrops_emit/0); a C++ class's member that holds an instance's object is destroyed by its destructor (cpp_member_dtor/4); the check's drop of the old value at such an assignment (ck_place_over/2) and of a part of an object whose drop drops it dropped by hand (ck_hand_root/3)
@@ -306,7 +307,7 @@ ir_refs_([], R, R).
 ir_refs_([A|As], R0, R) :- ir_refs(A, R0, R1), ir_refs_(As, R1, R).
 
 ir_units([]).
-ir_units([unit(Is)|Us]) :- ir_items(Is), ir_units(Us).
+ir_units([unit(Is)|Us]) :- findall(N, ( member(function(_, _, _, N, _, _, B), Is), B \== none ), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own functions, whom no library builtin's call takes (1.6.159, ir_math_call/3)
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
     ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
@@ -2205,6 +2206,21 @@ ir_anon_tdname([tok(p, X, _)|_], _) :- X == ';', !, fail.
 ir_anon_tdname([_|R], N) :- ir_anon_tdname(R, N).
 ir_anon_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C is C0 + 1,
     ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ), !.
+%% ... AND A MEMBER'S RECORD OF NO NAME (1.6.159): the key whose closing brace the member's name and a `:' follow, a bit-field's
+%% (ccl_mf_record_text/3)
+ir_anon_member_loc(N, K, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
+    append(_, [tok(kw, K, L), tok(p, '{', _)|R], Ts), ir_anon_bits_after(R, 1, N), !, catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+ir_anon_bits_after([tok(p, '}', _)|R], 1, N) :- !, R = [tok(id, N0, _), tok(p, ':', _)|_], N0 == N.
+ir_anon_bits_after([T|R], D, N) :- dr_tok_depth(T, D, D1), ir_anon_bits_after(R, D1, N).
+%% ... AND AN ENUMERATION OF NO NAME BY AN ENUMERATOR (1.6.159): the `enum' that a `{' follows, no typedef before it, whose braces hold
+%% the name at their top, and the brace depth of its place, the file scope's 0 (cpp_anon_enum_source/1)
+ir_anon_enum_loc(A, D0, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
+    ir_anon_enum_find(Ts, 0, none, A, L, D0), !, catch(ir_anon_col(F, L, enum, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+ir_anon_enum_find([tok(kw, enum, L), tok(p, '{', _)|R], D, Prev, A, L, D) :- Prev \= tok(kw, typedef, _), ir_anon_enum_holds(R, A), !.
+ir_anon_enum_find([T|R], D, _, A, L, D0) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ir_anon_enum_find(R, D1, T, A, L, D0).
+ir_anon_enum_holds([tok(p, '}', _)|_], _) :- !, fail.
+ir_anon_enum_holds([tok(id, A0, _)|_], A) :- A0 == A, !.
+ir_anon_enum_holds([_|R], A) :- ir_anon_enum_holds(R, A).
 ir_aka_typedef(N, T0) :- catch(ccl_typedef_of(N, T0), _, fail).
 ir_qualify(T, [], T) :- !.
 ir_qualify(base(Q0, S), Q, base(Q1, S)) :- !, union(Q, Q0, Q1).
@@ -5432,9 +5448,16 @@ ir_call(id(B), Args, V, RT) :- memberchk(B, ['__builtin_alloca', '__builtin_allo
     ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; Al = 16 ),
     ir_expr(A, V0, T0), ir_convert(V0, T0, PT, V1), ir_fresh(V), ir_ins([V, ' = alloca i8, i64 ', V1, ', align ', Al]).
 ir_call(id(B), Args, V, RT) :- ccl_lang(c), atom(B), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),
-    ( ir_lib_intrinsic(F, RT, I) -> atom_concat('@', I, Addr), ir_note_extern(I, fn(RT, Ps, Var)) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)) ),
-    ir_call_(Addr, RT, Ps, Var, Args, V),
+    ( ir_math_intrinsic(F, fn(RT, Ps, Var), I) -> ir_math_call_emit(I, RT, Ps, Var, Args, V) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V) ),
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).   % `__builtin_abort()' ends its block, as clang's
+%% ... AND THE LIBRARY'S MATH FUNCTION CALLED BY ITS NAME (1.6.159; clang 23's CGBuiltin over a library builtin): `floor(x)' of
+%% <math.h>'s, or of the program's own declaration that fits clang's builtin (ir_lib_fits/2), is `llvm.floor.f64' as the builtin's
+%% is, and where errno is no math function's -- Apple's triples, whose math functions set no errno -- sqrt, pow, exp, exp2, log,
+%% log2, log10, the trigonometric and hyperbolic ones, atan2, lrint, llrint, lround and llround are LLVM's intrinsics too,
+%% `llvm.sqrt.f64', `llvm.lround.i64.f64', and fmod is LLVM's `frem'. They were the library's calls, of the same values: clang's
+%% IR and this one's now name the same intrinsics. A function that the unit defines is its own, and a block's declaration the
+%% block's
+ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), ir_math_call(N, FT, I), !, FT = fn(RT, Ps, Var), ir_arg_count(callee(N), Ps, Var, Args), ir_math_call_emit(I, RT, Ps, Var, Args, V).
 ir_call(id(N), Args, V, RT) :-
     ir_lookup(N, loc(Addr, T0)), ccl_resolve_type(T0, fn(RT, Ps0, Var0)), !, ( ir_file_fn_addr(Addr), \+ ir_block_declared(N) -> ir_seen_fn_type(N, Ps0, Var0, Ps, Var) ; Ps = Ps0, Var = Var0 ), ir_arg_count(callee(N), Ps, Var, Args),   % the file's function by the declarations before the call (1.6.126); a block's own declaration of it is the one in scope (1.6.127, ir_block_declared/1)
     ( ir_nothrow_callee(N) -> Callee = nothrow(Addr) ; Callee = Addr ), ir_call_(Callee, RT, Ps, Var, Args, V),
@@ -5465,6 +5488,16 @@ ir_uncallable(F, B) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), T0 \== un
 %% a library builtin's LLVM intrinsic, by its stem and its floating type (1.6.47, ir_call/4's clause of the library builtins)
 ir_alloca_align(Bits, Al) :- ( catch(ccl_const_eval(Bits, N0), _, fail), integer(N0) -> N = N0 ; ir_fail(alloca_align_const) ),
     ( N > 0, N /\ (N - 1) =:= 0 -> true ; ir_fail(alloca_align_pow2) ), ( N >= 8 -> true ; ir_fail(alloca_align_min) ), Al is N // 8.
+ir_math_call(N, FT, I) :- \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), \+ ir_block_declared(N), ir_lookup(N, loc(Addr, T0)), ir_file_fn_addr(Addr),
+    catch(ccl_lib_builtin_fn(N, BT), _, fail), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT), ir_math_intrinsic(N, FT, I).
+ir_math_intrinsic(F, fn(RT, _, _), I) :- ir_lib_intrinsic(F, RT, I), !.
+ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_math_stem(F, Stem, _),
+    (   Stem == fmod -> I = frem
+    ;   memberchk(Stem, [acos, asin, atan, atan2, cos, cosh, exp, exp2, log, log10, log2, pow, sin, sinh, sqrt, tan, tanh]) -> ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', Stem, '.', X], I)
+    ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I) ).
+ir_math_call_emit(frem, RT, [param(PA, _), param(PB, _)], _, [A, B], V) :- !, ir_expr(A, VA0, TA), ir_convert(VA0, TA, PA, VA), ir_expr(B, VB0, TB), ir_convert(VB0, TB, PB, VB),
+    ir_type(RT, L), ir_fresh(V), ir_ins([V, ' = frem ', L, ' ', VA, ', ', VB]).
+ir_math_call_emit(I, RT, Ps, Var, Args, V) :- atom_concat('@', I, Addr), ir_note_extern(I, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V).
 ir_lib_intrinsic(F, RT, I) :- cpp_math_stem(F, Stem, _), ir_lib_intrinsic_stem(Stem, S), ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', S, '.', X], I).
 ir_lib_intrinsic_stem(fabs, fabs).  ir_lib_intrinsic_stem(copysign, copysign).  ir_lib_intrinsic_stem(floor, floor).  ir_lib_intrinsic_stem(ceil, ceil).
 ir_lib_intrinsic_stem(trunc, trunc).  ir_lib_intrinsic_stem(rint, rint).  ir_lib_intrinsic_stem(nearbyint, nearbyint).  ir_lib_intrinsic_stem(round, round).
@@ -5535,8 +5568,40 @@ ir_seen_fn_note(Name, T, FL, Kind) :- atom(Name), ccl_lang(c), integer(FL), FL >
         ;   V == q(false, [noproto]), Kind == declaration, V0 \== q(false, [noproto]), P0 \== [] -> ir_warn_file(noproto_conflict(previous, K0, note(L0)), Name, FL)
         ;   true )
     ;   true ),
-    nb_setval('$ir_seen_fns', [s(Name, T, FL, Kind)|Ss]).
+    ir_lib_redecl(Name, T, FL, Ss), nb_setval('$ir_seen_fns', [s(Name, T, FL, Kind)|Ss]).
 ir_seen_fn_note(_, _, _, _).
+%% ... AND THE PROGRAM'S FIRST DECLARATION OF A LIBRARY FUNCTION OF ANOTHER TYPE (1.6.159; clang's -Wincompatible-library-redeclaration,
+%% C17 6.7.6.3/15's compatible function types): `int printf();', `int malloc(int);', `float sqrtf();' with no header that declares
+%% them are `incompatible redeclaration of library function 'malloc'', with the note `'malloc' is a builtin with type 'void
+%% *(__size_t)' (aka 'void *(unsigned long)')' -- the types of clang's builtins (ccl_lib_builtin_fn/2), spelled as clang 23 spells
+%% them: size_t as `__size_t', a format's and a buffer's pointer `restrict' in the scanf and sprintf families, abort's
+%% `__attribute__((noreturn))'. A declaration with no prototype fits where the builtin has no ellipsis and no parameter that the
+%% default promotions change. It built with no word. A builtin over a va_list, whose type is the target's, and the _chk forms,
+%% which are no library function's name, say none
+ir_lib_redecl(Name, T, FL, Ss) :- \+ memberchk(s(Name, _, _, _), Ss), \+ sub_atom(Name, 0, 2, _, '__'), \+ memberchk(Name, [alloca_uninitialized, alloca_with_align]),
+    \+ ( ccl_lib_proto(Name, _, Cs, _), memberchk(l, Cs) ), catch(ccl_lib_builtin_fn(Name, BT), _, fail), \+ ir_lib_fits(T, BT), catch(ir_lib_type_words(Name, BT, W), _, fail), !,
+    ir_warn_file(lib_redecl(Name, W), Name, FL).
+ir_lib_redecl(_, _, _, _).
+ir_lib_fits(fn(R, Ps, V), fn(BR, BPs, BV)) :- ir_lib_same(R, BR),
+    (   V == q(false, [noproto]) -> BV \== true, forall(member(param(BP, _), BPs), \+ ir_lib_narrow(BP))
+    ;   ( ir_variadic(V) -> BV == true ; BV \== true ), length(Ps, N), length(BPs, N), maplist(ir_lib_param_same, Ps, BPs) ).
+ir_lib_param_same(param(A, _), param(B, _)) :- ir_lib_same(A, B).
+ir_lib_same(A, B) :- ir_lib_decay(A, A1), ir_lib_decay(B, B1), catch(( ccl_type_canon(A1, KA), ccl_type_canon(B1, KB) ), _, fail), KA =@= KB.
+ir_lib_decay(T, U) :- catch(ccl_resolve_type(T, R), _, fail), !, ( R = arr(_, E) -> U = ptr([], E) ; R = fn(_, _, _) -> U = ptr([], R) ; ir_unqual(R, U) -> true ; U = R ).
+ir_lib_decay(T, T).
+ir_lib_narrow(T) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), member(X, [float, char, short, '_Bool', bool]), memberchk(X, S), !.
+%% the builtin's type as clang 23 spells it: by the table's codes, and a math function's by its types
+ir_lib_type_words(Name, _, W) :- ccl_lib_proto(Name, R, Cs, Var), !, ( memberchk(Name, [scanf, sscanf, sprintf, snprintf]) -> Rs = yes ; Rs = no ),
+    ir_lib_code_text(R, no, RT, RA), findall(PT-PA, ( member(C, Cs), ir_lib_code_text(C, Rs, PT, PA) ), PTs),
+    findall(X, member(X-_, PTs), Xs), findall(Y, member(_-Y, PTs), Ys), ( R == n -> Sfx = ' __attribute__((noreturn))' ; Sfx = '' ),
+    ir_lib_fn_text(RT, Xs, Var, Sfx, Sp), ir_lib_fn_text(RA, Ys, Var, Sfx, Ak), ( Sp == Ak -> atomic_list_concat(['\'', Sp, '\''], W) ; atomic_list_concat(['\'', Sp, '\' (aka \'', Ak, '\')'], W) ).
+ir_lib_type_words(_, fn(R, Ps, Var), W) :- ir_type_text(R, RT), findall(PT, ( member(param(P, _), Ps), ir_type_text(P, PT) ), PTs), ir_lib_fn_text(RT, PTs, Var, '', Sp), atomic_list_concat(['\'', Sp, '\''], W).
+ir_lib_fn_text(RT, Ps, Var, Sfx, Text) :- ( Ps == [], Var \== true -> As = void ; atomic_list_concat(Ps, ', ', As0), ( Var == true -> atomic_list_concat([As0, ', ...'], As) ; As = As0 ) ),
+    ( sub_atom(RT, _, 1, 0, '*') -> Sep = '' ; Sep = ' ' ), atomic_list_concat([RT, Sep, '(', As, ')', Sfx], Text).
+ir_lib_code_text(z, _, '__size_t', 'unsigned long') :- !.
+ir_lib_code_text(s, yes, 'char *restrict', 'char *restrict') :- !.
+ir_lib_code_text(c, yes, 'const char *restrict', 'const char *restrict') :- !.
+ir_lib_code_text(C, _, T, T) :- memberchk(C-T, [v-void, n-void, i-int, p-'void *', q-'const void *', s-'char *', c-'const char *', d-double, f-float, e-'long double', dx-'_Complex double', fx-'_Complex float', ex-'_Complex long double']), !.
 ir_warn_file(W, Name, L) :- ( catch('$ir_hfile'(Name, P), _, fail), atom(P) -> true ; P = none ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(W, P, L)|Ws]).
 ir_noproto_note(Name, FL, Params, Var) :- atom(Name), Var == q(false, [noproto]), ccl_lang(c), !,
     ( nb_current('$ir_noproto_defs', Ds) -> true ; Ds = [] ), nb_setval('$ir_noproto_defs', [Name|Ds]),
@@ -7500,6 +7565,12 @@ ir_dep_any :- ( ir_dep_table(Ds), ( memberchk('$dt'(_)-_, Ds) ; memberchk('$dm'(
 ir_dep_decl(Base, Vs, Mode) :- ccl_lang(c), ( ir_dep_any -> true ; Mode == init ), \+ ir_in_deprecated_fn, !,
     ( ir_dep_any -> ir_dep_defs(Base) ; true ), ir_dep_vars(Vs, Base, first, Mode).
 ir_dep_decl(_, _, _).
+%% ... A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): `__attribute__((pure)) int y;' and GNU's `const'
+%% there are `'pure' attribute only applies to functions', at the declaration's line; the reader keeps each on the object's type,
+%% `gattr(fattr(pure))', and it built with no word. C's, at file scope
+ir_fattr_obj_warns(Vs, GL) :- ccl_lang(c), integer(GL), !,
+    forall(( member(var(N, T, _), Vs), atom(N), compound(T), T = base(Q, _), is_list(Q), member(gattr(fattr(A)), Q), memberchk(A, [pure, const]) ), ir_warn_file(attr_fn_only(A), N, GL)).
+ir_fattr_obj_warns(_, _).
 ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
     ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
 ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
@@ -7758,7 +7829,7 @@ ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_f
     ir_arr_params_note(Name, FL, Params), ir_nx_guard(Name, FL, Body1, Body2), ir_warn_mark(WM0), nb_setval('$ir_fn_wmark', WM0), nb_setval('$ir_cg_fail', none), ir_function(Sto, Ret, Name, Params, Var, Body2, Text), ir_warn_order(WM0, Name), ir_cg_fail_now,
     ir_add_fdef(Text),
     ir_fn_sym(Name, Sym), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [Sym|Ds]), ir_inits_note(Name, Ret, Sym).
-ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto), ir_gdrops_note(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
+ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), ir_fattr_obj_warns(Vs, GL), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto), ir_gdrops_note(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)
 ir_item(extern_c(_, Is)) :- !, ir_items(Is).                              % C++ (M6): C linkage is what every name has
 ir_item(namespace(_, _, Is)) :- !, ir_items(Is).                          % a namespace flattens to bare names (the symbol table's view too)
 ir_item(using(_, _)) :- !.

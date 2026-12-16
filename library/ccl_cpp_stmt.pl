@@ -288,6 +288,8 @@ cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1
     ( cpp_lvalue(R1) -> true ; cpp_refuse(L, range_for_over_a_value(array)) ), ccl_gensym('$i', Ix),
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([bindings(L, Ref, Ns, index(R, id(Ix))), S])),
     cpp_stmt(Ctx, For, Out).
+cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none, !,   % ... AND OVER A CALL'S ARRAY BY REFERENCE (1.6.159): `for (auto &x : s.get())' of `int (&get())[3]' binds the call's array to a reference of its own, `auto &$range = s.get();', and walks it as the case below; its reference variable was the iterator's plain pointer, `plain pointer not consumed: 'x'', where clang++ builds it
+    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R = id(Rn), atom(Rn), ccl_locals(Fs), once(( member(F, Fs), memberchk(Rn-RT0, F) )), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, ET)) ), _, fail), NE \== none, !,   % A RANGE-FOR OVER A REFERENCE TO AN ARRAY (1.6.133; [stmt.ranged]/1): `auto &o = arr; for (auto &x : o)' and `int (&q)[2] = arr;' -- by the bound, as a binding's is above; it was the check's `not_checked 'range_for''
     cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_gensym('$i', Ix),
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, ET, [var(N, T1, index(R, id(Ix)))]), S])),
@@ -2124,3 +2126,7 @@ cpp_copy_temp(C, A, stmt_expr(block([declaration(0, none, T, [var(Tmp, T, none)]
     T = base([], [typedef(C)]), cpp_ctor(C, [A], CName), ccl_gensym('$copy', Tmp).
 cpp_move_temp(C, X, stmt_expr(block([declaration(0, none, T, [var(Tmp, T, none)]), expr(0, call(id(CName), [addr(id(Tmp)), X])), expr(0, id(Tmp))]))) :-   % the move constructor chosen over `move(x)', the object itself handed to its reference parameter
     T = base([], [typedef(C)]), cpp_ctor(C, [move(X)], CName), ccl_gensym('$copy', Tmp).
+%% a call's declared result, read with no walk of the call (1.6.159, the range-for over a call's array): a member function's by its
+%% object's class, a function's by its name where one function has it
+cpp_call_ret_type(call(member(O, M), As), Ret) :- !, atom(M), ccl_type_of(O, OT), cpp_class_of_type(OT, C), cpp_method(C, M, As, Fn, _), ccl_declared(Fn, fn(Ret, _, _)).
+cpp_call_ret_type(call(id(F), _), Ret) :- atom(F), findall(T, ccl_declared(F, T), [fn(Ret, _, _)]).

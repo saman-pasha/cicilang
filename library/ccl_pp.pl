@@ -358,7 +358,7 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
+    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
     nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no).   % the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
@@ -1148,8 +1148,23 @@ pp_pack_note(As, L) :-
     ;   As == [] -> C1 = none, St1 = St
     ;   As = [N], integer(N) -> C1 = N, St1 = St
     ;   C1 = Cur, St1 = St ),
-    nb_setval('$pp_packst', pk(C1, St1)).
-pp_pack_end :- ( nb_current('$pp_packst', pk(_, St)) -> reverse(St, Ps), forall(member(p(_, F, L), Ps), pp_warn(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]')) ; true ).
+    nb_setval('$pp_packst', pk(C1, St1)), pp_pack_at_note(As, F, L).
+%% ... THE PLACE OF THE DIRECTIVE THAT SET THE CURRENT VALUE (1.6.159; clang's PragmaStack, its CurrentPragmaLocation): a value set, a
+%% push with a value and a reset are their own place, a push keeps the place before it on its stack and a pop takes it back;
+%% `'$pp_pack_at'', at(F, L) or none, the notes' place below
+pp_pack_at_note(As, F, L) :- ( nb_current('$pp_pack_at', A0) -> true ; A0 = none ), ( nb_current('$pp_pack_ats', As0) -> true ; As0 = [] ),
+    (   As == [show] -> true
+    ;   As = [push|R] -> nb_setval('$pp_pack_ats', [A0|As0]), ( last(R, N), integer(N) -> nb_setval('$pp_pack_at', at(F, L)) ; true )
+    ;   As = [pop|_] -> ( As0 = [A1|As1] -> nb_setval('$pp_pack_at', A1), nb_setval('$pp_pack_ats', As1) ; true )
+    ;   ( As == [] ; As = [N], integer(N) ) -> nb_setval('$pp_pack_at', at(F, L))
+    ;   true ).
+%% A PUSH LEFT AT THE RUN'S END (1.6.103), the newest first as clang says them (1.6.159; Sema's DiagnoseUnterminatedPragmaAlignPack),
+%% and under the newest one, where the value is the default again, clang's note `did you intend to use '#pragma pack (pop)' instead
+%% of '#pragma pack()'?' at the directive that set it, or with no place where none did (`#pragma pack(push)' alone)
+pp_pack_end :- ( nb_current('$pp_packst', pk(Cur, St)) -> forall(nth1(I, St, p(_, F, L)), pp_pack_end_say(I, Cur, F, L)) ; true ).
+pp_pack_end_say(1, none, F, L) :- !, ( nb_current('$pp_pack_at', at(NF, NL)) -> true ; NF = none, NL = none ),
+    pp_warn_note(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]', note(NF, NL, 'did you intend to use \'#pragma pack (pop)\' instead of \'#pragma pack()\'?')).
+pp_pack_end_say(_, _, F, L) :- pp_warn(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]').
 %% THE PREPROCESSOR'S OWN WARNINGS OF A MACRO AND OF A DIRECTIVE'S END (1.6.123; clang's HandleDefineDirective, CheckMacroName and
 %% CheckEndOfDirective), in the file's run:
 %% - a #define of a name that the run's files defined before, with other parameters or another body -- the bodies compared as
@@ -1322,7 +1337,9 @@ pp_pack_inc(A) :- ( A = Path-P -> true ; Path = A, P = pk(none, []) ), ( nb_curr
 pp_pack_after(P0, L, Out1, Out) :- ( nb_current('$pp_packst', P1) -> true ; P1 = pk(none, []) ),
     (   P1 == P0 -> Out1 = Out
     ;   Out1 = [tok(pragma, pack_state(P1), L)|Out],
-        ( nb_current('$pp_own_text', yes) -> true ; pp_current_file(F), pp_warn(F, L, ['the current #pragma pack alignment value is modified in the included file'], ' [-Wpragma-pack]') ) ).
+        ( nb_current('$pp_own_text', yes) -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
+        ; pp_current_file(F), W = ['the current #pragma pack alignment value is modified in the included file'],
+          ( nb_current('$pp_pack_at', at(NF, NL)) -> pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ; pp_warn(F, L, W, ' [-Wpragma-pack]') ) ) ).
 pp_pack_items(Cs0, []) :- pp_ws(Cs0, [0')|_]), !.
 pp_pack_items(Cs0, [A|As]) :- pp_ws(Cs0, Cs1), pp_pack_item(Cs1, A, Cs2), pp_ws(Cs2, Cs3), ( Cs3 = [0',|Cs4] -> pp_pack_items(Cs4, As) ; Cs3 = [0')|_], As = [] ).
 pp_pack_item([C|Cs], N, Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits([C|Cs], Ds, Rest), number_codes(N, Ds).

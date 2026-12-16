@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(286).   % 286 (1.6.157): a C++ class's base named by a typedef or an alias brings its class's names and its members' types to the class's scan (ccl_cls_alias_key/3), so a read of the global macros changes
+ccl_reader_version(287).   % 287 (1.6.159): a bit-field of a record of no name is refused by the key's place (ccl_mf_record_text/3), where a read that took it is kept; #pragma pack's words and notes changed (pp_pack_at_note/3, pp_pack_end_say/4)
+%% ccl_reader_version(286).   % 286 (1.6.157): a C++ class's base named by a typedef or an alias brings its class's names and its members' types to the class's scan (ccl_cls_alias_key/3), so a read of the global macros changes
 %% ccl_reader_version(285).   % 285 (1.6.156): a braced mem-initializer of a pack, `a{t...}', is marked braced (`'$braced'(pack(X))', cpp_subst_elems/3), and a name of a conditional noexcept joins `'$ccl_nxconds'' (ccl_note_nx/1)
 %% ccl_reader_version(284).   % 284 (1.6.152): a method's `volatile' after an out-of-class definition's parameters is kept as `vol(Sto)' (ccl_sto_quals/3), and a free prototype's volatile is refused with its const and its ref-qualifier. 283 (1.6.150): a free function's prototype with a method's const or ref-qualifier is refused by the reader in clang++'s words (ccl_free_quals_refuse/1), where it was read and its qualifiers dropped. 282 (1.6.149): a method's `volatile' is kept among its qualifiers (ccl_method_quals//1), where a kept read of a C++ summary would serve it dropped. 281 (1.6.148): a call of a friend declared only in its class is no use of an undeclared name (ccl_friend_named/1), where the read refused it. 280 (1.6.147): a struct of no tag and no typedef that holds instances has a drop, `__ccl_drop_anon_<n>', its record sdrop(anon(Ms), D) beside the unit's instances, which a kept read would serve without. 279 (1.6.146): an out-of-class definition's ref-qualifier is kept as `refq(K, Sto)' in its storage slot (ccl_sto_quals/3), which a kept read of a C++ summary would serve without. 278 (1.6.145): a struct's drop that holds instances is named `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (ccl_sdrop_name/2), which a kept read would serve with its old name   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
@@ -4227,7 +4228,7 @@ ccl_mf_fam_note(M, Sp) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), is_l
 ccl_mf_fam_note(_, _).
 %% ... A BIT-FIELD'S WIDTH AND TYPE (1.6.90; C17 6.7.2.1/4-/5, [class.bit]/1): an integer type, an enumeration's or a bool's; a width that
 %% folds, not negative, not zero where it has a name, and in C no wider than its type ('1 bit' for a bool)
-ccl_mf_bits(T, N, _, ['bit-field ''', N, ''' has non-integral type ''', A, '''']) :- \+ catch(ccl_is_integer(T), _, fail), catch(ccl_resolve_type(T, R), _, fail), ccl_mf_known(R), \+ ccl_mf_anon_record(T), !, ccl_mf_text(T, A).
+ccl_mf_bits(T, N, _, ['bit-field ''', N, ''' has non-integral type ''', A, '''']) :- \+ catch(ccl_is_integer(T), _, fail), catch(ccl_resolve_type(T, R), _, fail), ccl_mf_known(R), ccl_mf_record_text(T, N, A), !.
 ccl_mf_bits(T, N, Bf, W) :- catch(ccl_const_eval(Bf, V), _, fail), integer(V),
     (   V < 0 -> W = ['bit-field ''', N, ''' has negative width (', V, ')']
     ;   V =:= 0 -> W = ['named bit-field ''', N, ''' has zero width']
@@ -4238,7 +4239,17 @@ ccl_mf_bits(T, N, Bf, W) :- catch(ccl_const_eval(Bf, V), _, fail), integer(V),
 ccl_mf_known(R) :- compound(R), ( R = ptr(_, _) ; R = arr(_, _) ; R = fn(_, _, _) ; R = base(_, Ss), is_list(Ss), ( member(X, [float, double, void]), memberchk(X, Ss) ; Ss = [S], compound(S), S =.. [K, Tg|_], memberchk(K, [struct, union]), atom(Tg) ) ), !.
 ccl_mf_plural(1, bit) :- !.
 ccl_mf_plural(_, bits).
-ccl_mf_anon_record(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [_, anon|_].   % clang names an unnamed record by its place, which the words here do not hold
+%% ... A RECORD OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang's `(unnamed at F:L:C)', C's and C++'s alike): `struct { int b; } v : 3;'
+%% is `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)'', its qualifiers before the key, `'const struct
+%% (unnamed at ...)''; the place is the key's in the file's tokens, the one whose closing brace the member's name and a `:'
+%% follow (ir_anon_member_loc/3). It was taken: the tokens held no column. A typedef of such a record is named by the typedef,
+%% `'TB'', and a record of a header, whose tokens are not the file's, is taken as before
+ccl_mf_record_text(T, N, A) :- compound(T), T = base(Q, [S]), compound(S), S =.. [K, anon|_], !, memberchk(K, [struct, union]), atom(N),
+    ir_anon_member_loc(N, K, Loc), findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Qs), append(Qs, [K, ' (unnamed at ', Loc, ')'], Ps0),
+    ccl_mf_spaced(Ps0, Ps), atomic_list_concat(Ps, A).
+ccl_mf_record_text(T, _, A) :- ccl_mf_text(T, A).
+ccl_mf_spaced([X, Y|R], [X, ' '|R1]) :- memberchk(X, [const, volatile]), !, ccl_mf_spaced([Y|R], R1).
+ccl_mf_spaced(R, R).
 ccl_mf_fault(T, N, M, at_first(['''mutable'' and ''const'' cannot be mixed'])) :- ccl_lang(cpp), memberchk(mutable(N), M), compound(T), T = base(Q, _), is_list(Q), memberchk(const, Q), !.
 ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_mf_void(T), !, ccl_mf_text(T, A).
 ccl_mf_fault(fn(_, _, _), N, _, ['field ''', N, ''' declared as a function']) :- ccl_lang(c), !.

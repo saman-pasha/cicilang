@@ -475,6 +475,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.156 | the inline record and the audit's records -- a .cpp file's inline functions and in-class members linkonce_odr, a declared noexcept function's plain call and GCC's error on it, a declared function over std::string by its Itanium symbol, a library header's static function defined again in C and C++, a union's variant member of a library class, a braced pack's narrowing, a narrowing in an instance at its line, a class's value elided into a record member | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 609, objects 29, proof, cross 383, libcxx 24, cpp 2398, ccllib 806; 22 of 22 broken copies caught |
 | 1.6.157 | the audit's records and the C++ language's records -- a library class's member with no default constructor, an unnamed record by its typedef and its key's place, an excess item at its line, a clash in a file put in place, a base named by a typedef or an alias, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 612, objects 29, proof, cross 383, libcxx 24, cpp 2405, ccllib 806; 28 of 28 broken copies caught |
 | 1.6.158 | the Mac's gate and the CI's mac job -- the owner's rule "For Mac tests use github CI specific for these tests": test/mac.sh builds the cross gate's C++ fixtures and the C++ ABI's twelve link pairs natively on a Mac by cicilang++ and by clang++, test/cpp/abi.list and test/parlib.sh's ccl_xcapped shared with the cross gate, test/ci.sh's and the workflow's mac job on Apple silicon | the Mac's gate with MAC_ON_ANY=1 on this box GREEN, 48 ok; the cross gate GREEN, 383 ok; no library file changed, the chain did not run; the mac job runs on the pushed commit |
+| 1.6.159 | the ABI and hosts records (group C) -- a bit-field of an unnamed record, #pragma pack's notes and order, a library function declared again with another type, pure and const on an object, the math functions as LLVM's intrinsics (Apple's errno-free set and frem), a range-for over a call's array by reference, an array for a template's pointer parameter, an enumerator of an unnamed enumeration; the mac job's first run | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 736, driver 620, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 31 of 31 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36444,3 +36445,61 @@ THE GATES OF THIS STEP, over its tree in a fresh home: the Mac's gate with `MAC_
 libc++ 23, clang 23) GREEN, 48 ok (139 s); the cross gate, whose list and caps moved, GREEN, 383 ok (367 s), as before. No library file changed: the chain did not run, and the
 reader and the lowering keep their versions (286, 317). The mac job is started on this commit after its push; its verdict is
 1.6.159's entry's.
+
+
+## 1.6.159 — the ABI and hosts records (group C)
+
+**1.6.159: THE NOT DONE RECORDS OF THE ABI AND THE HOSTS (asked as "Next do C's tasks"; while they were probed the owner gave
+the rule "For Mac tests use github CI specific for these tests", which 1.6.158 made the Mac's gate and the CI's mac job).** Each
+record's forms were probed against clang 23 and clang++ 23 first; eight repairs, two records found already met, the rest
+narrowed.
+
+1. A BIT-FIELD OF A RECORD OF NO NAME (ccl_mf_record_text/3, ir_anon_member_loc/3): `struct { int b; } v : 3;` was taken; it is
+   clang's `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)'`, its qualifiers before the key, by a typedef's
+   name where one names the record, in C and C++.
+2. #pragma pack's NOTES AND ORDER (pp_pack_at_note/3, pp_pack_end_say/4): the place of the directive that set the value is kept
+   beside the state; the warning of a header's change is said where the value differs alone, with clang's note at that place;
+   the pushes left are said newest first, the newest with clang's note of a reset meant as a pop, at the reset or with no place.
+   Beside it the command's filter kept no note of no place (`^note: ` in `bin/cicilang`), and a note in a header was no last
+   place for the chain of the next word (`'$dr_note_file'`).
+3. A LIBRARY FUNCTION DECLARED AGAIN WITH ANOTHER TYPE (ir_lib_redecl/4): `int printf();`, `int malloc(int);` and kin are
+   clang's -Wincompatible-library-redeclaration with its note of the builtin's type as clang 23 spells it, `__size_t`, `restrict`
+   and abort's `__attribute__((noreturn))` among them; a declaration that fits says nothing.
+4. GNU'S pure AND const ON AN OBJECT (ir_fattr_obj_warns/2): `'pure' attribute only applies to functions`.
+5. THE MATH FUNCTIONS AS LLVM'S INTRINSICS (ir_math_call/3, ir_math_intrinsic/3): a C call of floor, fabs, fmin and kin by its
+   name is clang's intrinsic, as the `__builtin_` form's was, and on Apple's triples, where errno is no math function's, sqrt,
+   pow, exp, log, the trigonometric functions, lround and kin are intrinsics and fmod LLVM's `frem` -- the same calls as clang's IR
+   on x86-64 Linux (34) and on Apple's arm64 (33), the same values.
+6. A RANGE-FOR OVER A CALL'S ARRAY BY REFERENCE (cpp_call_ret_type/2): `for (auto &x : s.get())` was the safe part's `plain
+   pointer not consumed: 'x'`; it binds the call's array to a reference and walks it as 1.6.133's.
+7. AN ARRAY FOR A TEMPLATE'S POINTER PARAMETER (cpp_ita_value/3): `t<arr>` kept this compiler's name `t.arr`; it is clang++'s
+   `_Z1tIXadsoiL_Z3arrEEEEvv`, a namespace's array too.
+8. AN ENUMERATOR OF AN ENUMERATION OF NO NAME (cpp_anon_enum_source/1, ir_anon_enum_loc/3): `E e = N::A;` said `'int'`; it is
+   clang++'s `'N::(unnamed enum at c23a.cpp:2:3)'`, and a bare one of the file scope's enumeration an rvalue.
+
+FOUND MET: the C++ program's `int printf(const char *, ...);` with no `extern "C"` is `printf(char const*, ...)` and the link
+fails as clang++'s (1.6.140's names); a range-for over a member array by value and by reference builds. NARROWED, each probed:
+the IR's spelling of an eightbyte of one pointer and of an int with padding after it (clang's `ptr` and `i32`, the same
+registers); an internal array's address as a template argument (clang++'s `L_ZL`); a lambda in a default member initializer;
+a static local named by a lambda (`no viable conversion` to a pointer to a function); `'struct Fo'` of a class written with its
+key (the desugaring makes both spellings one struct); `(void *)0L` beside `__null`'s form; a C17 digit separator; `noreturn`,
+`hot` and `cold` on an object and unknown attributes; `vprintf`'s builtin type; and a new record: an in-class member function
+that returns a reference to an array with qualifiers after its parameters is not read.
+
+THE MAC JOB ON 1.6.158's COMMIT: run 49873367167 on `96fb73e`, the first job on a Mac since 0.270 (2026-12-16, 59 minutes on Apple silicon): the setup GREEN in 14 minutes -- cocolog, ZiguratIP and Cicili at their pins, the two modules, the toolchain --; the objects gate GREEN (29), the proof GREEN, and the Mac's gate RED by one check of 48: the 36 C++ fixtures built natively by cicilang++ and by clang++ 23 over the SDK ran alike but `stdunorderedmap`, whose link missed a symbol, and the twelve ABI pairs crossed both ways as on this box. The reader RED (9 failures, 8 of them the one read of `tvhdr2.h`, whose preprocessed read over Apple's `<stdlib.h>` does not reach `lsum`; the ninth the check of a `_BitInt`'s width, which read x86-64's limits for the host's machine), the compile gate stopped (GCC's section `.text.hot` went to LLVM's Mach-O writer, whose abort ended the gate's process; `formatkept.c` names `intmax_t`, which the read of Apple's `<stdint.h>` did not give it, and `fortkept.c` GNU's `mempcpy`) and the driver RED (75 failures of 620). Their causes, read from the job's logs: the gates held the compiler's words to the Mac's own clang, Apple's clang 17, whose groups and notes are older than clang 23's (`test/ci.sh` linked LLVM 23's names on Linux alone); a Mac's `/bin/sh`, bash 3.2, reads no `case` inside `$(...)`, and 15 of the driver gate's checks broke on it; checks that hold glibc's or x86-64's forms (GNU's `mempcpy`, x86-64's wide `_BitInt`, glibc's parameter names); and the compiler's own faults on Darwin -- no deployment target macro, so that libc++ 23's headers called `__hash_memory`, which macOS 15's libc++ has not (`stdunorderedmap`); GCC's alias and an ELF section name given to LLVM; and the format and fortify families over Apple's headers apart from clang's words, whose cause the next run is to show. They are 1.6.160's, and the job's next run that step's.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN, 17
+ok (1 s); the flow gate GREEN, 0 findings (527 s); the reader GREEN, 180 ok (4 s); the compile gate GREEN, 736 ok and 0 failed
+(51 s); the driver GREEN, 620 ok and 0 failed (934 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the cross gate
+GREEN, 384 ok (368 s); the library read GREEN, 24 ok (208 s); the C++ gate GREEN, 2406 ok (1726 s); the ccllib gate GREEN, 806 ok (1893
+s).
+
+THE BROKEN COPIES: 31 texts of the library, each a rule of this step broken on purpose -- the unnamed record's text, its qualifiers, its
+place and the bit-field's name after its brace; the pack's place kept at a push, at a push of a value and at a set, its pop,
+the note of a reset, the order of the pushes left and the compare of the values alone; the library redeclaration's test, its
+fit of no prototype, its promotions, its `__size_t', its `restrict', its noreturn and the builtins over a va_list; the
+attribute on an object; the math call's test of the unit's own definition and of a block's declaration, Apple's errno-free
+set, `frem' and its operands, and the rounding functions' two types; the range-for's call type; the array argument's `so';
+the enumeration of no name's words and its rvalue; and the chain's note file. 30 of 31 were caught at the first run. The one
+that was not, `frem' with its operands in the other order, gave the same calls in the driver gate's check of the math calls'
+names; `fmodconst.c' and the driver gate's check of `frem''s operands were added, and the copy was caught: 31 of 31.
