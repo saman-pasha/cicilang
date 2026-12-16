@@ -1252,7 +1252,11 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
             Pieces = [declaration(L, none, XT, [var(X, XT, I2)])|P0],
             ( XD \== none -> cpp_scope_end(L, N, LX), P0 = [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, id(X))])|P1] ; P0 = [declaration(L, Sto, B, [var(N, T, id(X))])|P1] )
         ;   ( cpp_class_of_type(T, C1), cpp_dtor(C1, _) -> cpp_temp_elide(I1, I2) ; I2 = I1 ),   % a temporary of a class without constructors -- a closure built member by member -- IS the local ([class.copy.elision]), destroyed once, by the local's defer
-            (   Sto == static, \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), \+ T = ref(_, _), \+ T = rref(_, _), \+ cpp_thread_local_q(T), \+ cpp_thread_local_q(B),
+            (   Sto == static, I2 = init(_), ccl_resolve_type(T, base(_, [R3])), compound(R3), functor(R3, K3, 2), memberchk(K3, [struct, union]),
+                \+ ( cpp_class_of_type(T, C3), ( cpp_has_ctors(C3) ; cpp_dtor(C3, _) ) ), \+ cpp_thread_local_q(T), \+ cpp_thread_local_q(B), cpp_runtime_init(I2)   % A PLAIN RECORD'S BRACED LIST OF RUN-TIME ITEMS (1.6.157), the record a compound literal: `static O s = { f(), 5, 2 };' was `not lowered yet: expr(init(...))'
+            ->  cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort),
+                Pieces = [declaration(L, static, B, [var(N, T, none)]), declaration(L, static, GT, [var(G, GT, none)]), if(L, Acq, block([Abort, expr(L, assign('=', id(N), compound_lit(T, I2))), Rel]), none)|P1]
+            ;   Sto == static, \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), \+ T = ref(_, _), \+ T = rref(_, _), \+ cpp_thread_local_q(T), \+ cpp_thread_local_q(B),
                 cpp_runtime_init(I2)   % A FUNCTION-LOCAL STATIC SCALAR WITH A RUN-TIME INITIALIZER ([stmt.dcl]/3; 0.201): zero, then given its value the first time control passes its declaration, under the Itanium guard, aborted where the initializer throws -- `static int x = f();' was refused, `global_init(call(id(f), []))'
             ->  cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort),
                 Pieces = [declaration(L, static, B, [var(N, T, none)]), declaration(L, static, GT, [var(G, GT, none)]), if(L, Acq, block([Abort, expr(L, assign('=', id(N), I2)), Rel]), none)|P1]

@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(316).   % 316 (1.6.156): an inline function and an in-class member of the `.cpp' file are linkonce_odr, as clang++'s; a call of the program's `noexcept' function that no unit defines is plain, its `error' attribute said; a declared function over a library typedef takes its Itanium symbol; a library header's `static' function defined again, a union's variant member of a library class, and a narrowing in an instance at its line and of a braced pack are refused
+ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
+%% ccl_lowering_version(316).   % 316 (1.6.156): an inline function and an in-class member of the `.cpp' file are linkonce_odr, as clang++'s; a call of the program's `noexcept' function that no unit defines is plain, its `error' attribute said; a declared function over a library typedef takes its Itanium symbol; a library header's `static' function defined again, a union's variant member of a library class, and a narrowing in an instance at its line and of a braced pack are refused
 %% ccl_lowering_version(315).   % 315 (1.6.155): a constructor with an ellipsis is variadic, its symbol with `z'; the closures of a function that other units may hold are linkonce_odr, and such a function's static locals and their guards take clang++'s local names, linkonce_odr; the check follows a local pointer that names one slot for good, a member through a library object's pointer, a holder's copy constructor, std::generate, an index into a pointer to one object, a scalar's xvalue, and a throwing destructor's delete
 %% ccl_lowering_version(314).   % 314 (1.6.153): a ccllib instance whose elements borrow is taken, and the check holds each borrow that a call of its functions hands it, refuses a read of it after a source ended or was freed, its return with a borrow of a local and a global's of one, and gives an element read out of it the borrow that dangles first. 313 (1.6.152): an override whose result a covariant return adjusts has its `_ZTc' thunk, a volatile overload is chosen by its object, a volatile method's this is volatile, a reference to a conditional's or a call's member keeps its temporary, a converting constructor makes a reference's temporary, and the check binds a reference to an xvalue's member as its place. 312 (1.6.151): a class's VTT is laid as the Itanium ABI's 2.6.2 lays it, `_ZTT' with its tables' linkage, each class's with a virtual base, a base inside a virtual base stored from it (cpp_vtt_items/2, cpp_abi_secs/2); a held virtual base's own secondary sub-objects take the holder's tables (cpp_held_poly_extras/1); a base variant declared only and an out-of-class destructor's D2 (cpp_nv_decl/3); a table's member in a global's initializer by its symbol (ir_gconst/3); an override defined out of its class has its Itanium thunks, `_ZThn' and `_ZTv', strong (cpp_ita_thunks/3). 311 (1.6.150): a class's tables of secondary tables or virtual bases are one global, its virtual table group `_ZTV', its secondaries' names aliases into it, in the sub-objects' order (cpp_vt_group_secs/2, ir_flush_vt_groups/0); a static member function's address is its symbol, its thunk not emitted (cpp_member_itas/0, '$cpp_thunk_alias'); a functional cast's temporary whose member a reference binds lives to the scope's end (cpp_member_ext/7). 310 (1.6.149): a class of the program with one table and no virtual base has its Itanium table, `_ZTV1B', strong where the unit defines its key function, `linkonce_odr' where it has none or is a template's instance, and internal where another unit defines it (cpp_table_links/2); a method's volatile is `V' in its symbol (cpp_ita_cv/2); a function over a template's instance by its Itanium symbol, spelled once the instance is made (cpp_ita_late_now/3, cpp_member_itas/0); a call's class value under a member access and a member call is a temporary of its statement (cpp_prvalue_temp/5), kept to its scope's end where a reference binds its member (cpp_member_ext/5). 309 (1.6.148): a function template's instance, a hidden friend and a friend declared only in its class, a local class's and a closure's members (internal), a member allocation function, a namespace's object and a static data member by their Itanium symbols; an explicit instantiation's instances weak_odr (ir_odr_link/2); a free operator's prototype by its internal name; a mutable static no constant. 308 (1.6.147): the program's constructors, destructors, operators and conversion functions by their Itanium symbols, the base object's C2 and D2 aliases of the complete one's (ir_ita_alias/6), the deleting destructor linkonce. 307 (1.6.146): what 1.6.140's Itanium names broke -- a format warning of a call of a C++ function named by its Itanium symbol is found by its name as written (ir_fmt_member/6); a symbol of characters past ASCII is quoted (ir_sym_text/2 in ir_gname/3 and ir_fn_sym/2); a method's ref-qualifier is in its symbol, `R' and `O', its definition out of its class too; a function with an asm label, an unnamed namespace's and a C function of a header's or a namespace's `extern "C"' keep their names. 306 (1.6.145): a struct of the program that holds instances is an element, a value and an object of ccllib's containers, dropped by its drop's C name, `__ccl_drop_struct_<tag>' (ccl_sdrop_name/2), its copy refused   % 305 (1.6.144): the keys of a set, a map and their kin that own, an instance's object in a union of one member (ccllib_key_holes/3), moved in by insert, found by their address, dropped where their entry leaves, copied by clone, hashed by their type's hash; a key's place a borrow tied to its container   % 304 (1.6.143): a unique_ptr's, a shared_ptr's and a weak_ptr's object, an any's value and a span's element that own (ccllib_object_element/3; the object dropped before its block's free, the last strong handle's drop after the lock), an any's tag by its value's resolved type, and a struct of the program that holds instances refused as an element   % 303 (1.6.142): the rest of the containers trusted for their owning elements -- list, forward_list, array, optional, pair, tuple and variant (ccllib_element/3) --, a literal's elements moved into their container (ck_lit_from/1, ccllib_from_moves/1), a type with a drop owns a fresh value (ck_no_owner_behind/4) and moves whole (ck_moves_library/1, ir_inst_drop/1, cpp_holds_owners/1), a member whose type has a drop takes a value whole (ck_handed_whole/5)   % 302 (1.6.141): a type macro's C text is trusted for its owning elements (ck_trusted_fn/1, ccllib_element/3), a static helper of an instance is C text (ccl_ctext_fn/2), a value that owns copied out of a borrowed place is refused (ck_borrowed_owner/2), the C text keeps C's names in C++ (cpp_note_ita/5)   % 301 (1.6.140): the program's own C++ functions and methods by their Itanium names (cpp_note_itas/2, cpp_member_itas/0, ir_gname/3, ir_fn_sym/2)   % 300 (1.6.139): a pointer whose roads hold new memory and a borrow has a state of its own, `mixed(P)' (ck_merge_state/3, ck_mixed_value/3), refused at a free and at its end   % 299 (1.6.138): a store over an element of an owner whose `own(fn)' names its release, its drain and a hand release call fn (ir_release_calls/3); a borrow handed to a parameter marked `read_first' is taken (ck_read_first_param/2)   % 298 (1.6.137): an assignment of the program's code over an instance's object through a pointer, a member, an element or a global's name drops the old value first (ir_place_drop/2), an initialization that the desugaring writes as a store is `'$init'(Place)'; a global of an instance's type is dropped after main, the last defined first (ir_gdrops_note/2, ir_gdrops_emit/0); a C++ class's member that holds an instance's object is destroyed by its destructor (cpp_member_dtor/4); the check's drop of the old value at such an assignment (ck_place_over/2) and of a part of an object whose drop drops it dropped by hand (ck_hand_root/3)
 %% ccl_lowering_version(297).   % 297 (1.6.135): a reference to void is not asked by a reference's initializer's rule (cpp_ref_init_unasked/1), and a function's name, qualified too, is no rvalue of the misfit's pair (cpp_rvalue_lref_pair/2); `std::forward<T>(x)' with T no lvalue reference, and a member of it, is an xvalue for an rvalue reference (cpp_forward_xvalue/1); an initializer's undeduced `auto' says nothing
@@ -2153,11 +2154,24 @@ ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Te
 %% name, `'P'', as clang spells it -- it has no spelling of its own (ck_c_spec_text/2) --, and a C++ class's name is no
 %% typedef (1.6.25: the two guards for them were dead, their broken copies caught by nothing). The words of cicilang's
 %% own, `no conversion from', keep the type as written
-ir_type_aka(T, Text) :- ir_type_text(T, Text0),
+ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
     ( atom(Text0), catch(ir_aka_text(T, Text0, A), _, fail) -> char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text) ; Text = Text0 ).   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+%% ... A QUALIFIED UNNAMED RECORD BY ITS TYPEDEF (1.6.157): `&v' of `typedef volatile struct { int a; } VS; VS v;' is clang's `'VS *' (aka
+%% 'volatile struct (unnamed at a7f.c:1:18) *')': the value's type keeps the record, the typedef resolved away, and the typedef of that
+%% very record and qualifiers names it again. It was printed as the raw term
+ir_anon_qualified(T) :- compound(T), ( T = base(Q, [R]) -> Q \== [], compound(R), functor(R, K, 2), memberchk(K, [struct, union, enum]), arg(1, R, anon) ; T =.. [_|As], member(A, As), ir_anon_qualified(A) ), !.
+ir_anon_resugar(base(Q, [R]), T) :- Q \== [], compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), !, msort(Q, Qs),
+    ( R0 =.. [K, anon, Ms0], catch(ccl_tab_member('$ccl_typedefs', N, base(Q0, [R0])), _, fail), Ms0 == Ms, msort(Q0, Qs), atom(N) -> T = base([], [typedef(N)]) ; T = base(Q, [R]) ).
+ir_anon_resugar(ptr(Q, X), ptr(Q, Y)) :- !, ir_anon_resugar(X, Y).
+ir_anon_resugar(arr(N, X), arr(N, Y)) :- !, ir_anon_resugar(X, Y).
+ir_anon_resugar(ref(Q, X), ref(Q, Y)) :- !, ir_anon_resugar(X, Y).
+ir_anon_resugar(rref(Q, X), rref(Q, Y)) :- !, ir_anon_resugar(X, Y).
+ir_anon_resugar(T, T).
 ir_aka_text(T, Text0, A) :- ir_has_typedef(T), ir_desugar(T, D), ck_c_type_text(D, A), atom(A), A \== Text0.
 ir_has_typedef(base(_, S)) :- !, is_list(S), memberchk(typedef(_), S).
 ir_has_typedef(T) :- compound(T), T =.. [_|As], member(A, As), compound(A), ir_has_typedef(A), !.
+ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), T0 = base(Q0, [R]), compound(R), functor(R, K, 2), memberchk(K, [struct, union, enum]), arg(1, R, anon), !,   % AN UNNAMED RECORD THAT A TYPEDEF NAMES (1.6.157), below
+    ( Q0 == [] -> D = base(Q, [typedef(N)]) ; ir_anon_loc(N, K, Loc), atomic_list_concat([K, ' (unnamed at ', Loc, ')'], X), ir_qualify(base(Q0, [typedef(X)]), Q, D) ).
 ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), !, ir_qualify(T0, Q, T1), ir_desugar(T1, D).
 ir_desugar(base(Q, [decltype(E)]), D) :- catch(ccl_resolve_type(base(Q, [decltype(E)]), D0), _, fail), \+ D0 = base(_, [decltype(_)]), !, ir_desugar(D0, D).   % a decltype's type: libc++'s `size_t', `decltype(sizeof(int))', is `'size_t' (aka 'unsigned long')' (1.6.69)
 ir_desugar(base(Q, S), base(Q, S)) :- !.
@@ -2172,6 +2186,25 @@ ir_desugar(T, T).
 ir_desugar_param(param(X, N), param(D, N)) :- !, ir_desugar(X, D).
 ir_desugar_param(param(X, N, M), param(D, N, M)) :- !, ir_desugar(X, D).
 ir_desugar_param(P, P).
+%% AN UNNAMED RECORD THAT A TYPEDEF NAMES (1.6.157; clang's TypePrinter, [dcl.typedef]/9): a typedef of the record itself names it,
+%% `typedef struct { int b; } NP;' is `'NP *'' with no aka, as clang says it; a typedef of a qualified one does not, and clang names
+%% the record by the place of its key, `typedef const struct { int a; } CP;' `'CP' (aka 'const struct (unnamed at a7.cpp:1:15)')', C's
+%% and C++'s alike. It was `'CP'' alone: the record's key keeps no place in the read. The place is found in the file's tokens, the
+%% compiler's file as it was given (`'$ccl_src_file''): the typedef whose declarator is the name, the key at its top that a `{'
+%% follows, and the key's column in its line's text, each tab one column, as clang counts them. A typedef of a header keeps the words
+%% with no aka
+ir_anon_loc(N, K, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
+    append(_, [tok(kw, typedef, _)|R], Ts), ir_anon_decl(R, 0, N, K, L), !, catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+ir_anon_decl([tok(kw, K, L), tok(p, '{', _)|R], 0, N, K, L) :- !, ir_anon_after(R, 1, N).
+ir_anon_decl([tok(p, X, _)|_], 0, _, _, _) :- memberchk(X, [';', '{', '}']), !, fail.
+ir_anon_decl([tok(kw, Q, _)|R], 0, N, K, L) :- memberchk(Q, [const, volatile, restrict]), !, ir_anon_decl(R, 0, N, K, L).
+ir_anon_after([tok(p, '}', _)|R], 1, N) :- !, ir_anon_tdname(R, N).
+ir_anon_after([T|R], D, N) :- dr_tok_depth(T, D, D1), ir_anon_after(R, D1, N).
+ir_anon_tdname([tok(id, N0, _)|R], N) :- N0 == N, !, R = [tok(p, X, _)|_], memberchk(X, [';', ',']).
+ir_anon_tdname([tok(p, X, _)|_], _) :- X == ';', !, fail.
+ir_anon_tdname([_|R], N) :- ir_anon_tdname(R, N).
+ir_anon_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C is C0 + 1,
+    ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ), !.
 ir_aka_typedef(N, T0) :- catch(ccl_typedef_of(N, T0), _, fail).
 ir_qualify(T, [], T) :- !.
 ir_qualify(base(Q0, S), Q, base(Q1, S)) :- !, union(Q, Q0, Q1).
@@ -5001,7 +5034,8 @@ ir_cg_fail_now :- nb_current('$ir_cg_fail', f(What, W)), !, nb_setval('$ir_cg_fa
 ir_cg_fail_now.
 ir_error_attr_call(_) :- ir_codegen_off, !.
 ir_error_attr_call(id(N)) :- ccl_lang(c), atom(N), \+ nb_getval('$ir_dead', yes), ir_fn_result_quals(N, Q), memberchk(error_attr(M), Q), !, ir_fail(error_attr_call(N, M)).
-ir_error_attr_call(id(N)) :- ccl_lang(cpp), atom(N), \+ nb_getval('$ir_dead', yes), ir_fn_result_quals(N, Q), memberchk(error_attr(M, S), Q), \+ ( ir_invoke_needed, \+ ir_nothrow_callee(N) ), !, ir_fail(error_attr_call(S, M)).   % C++'s by its spelling (1.6.44, cpp_error_attr_units/2), below
+ir_error_attr_call(id(N)) :- ccl_lang(cpp), atom(N), \+ nb_getval('$ir_dead', yes), ir_fn_result_quals(N, Q), memberchk(error_attr(M, S0), Q), \+ ( ir_invoke_needed, \+ ir_nothrow_callee(N) ), !,   % C++'s by its spelling (1.6.44, cpp_error_attr_units/2), below
+    ( sub_atom(S0, _, _, _, '?'), catch(cpp_demangle(N, S1), _, fail) -> S = S1 ; S = S0 ), ir_fail(error_attr_call(S, M)).   % ... a library class's parameter by the symbol, demangled (1.6.157, cpp_demangle/2)
 %% ... AND ONLY A PLAIN CALL, AS CLANG++'S (1.6.44): its back end marks the callee `dontcall-error' and asks the calls alone,
 %% so that an invoke -- a call that may throw where a try or a destructor waits (ir_invoke_needed/0) -- builds: `D d;
 %% k();' builds, and `k();' before `D d;' does not   % ... in a branch that clang's code generation emits (1.6.39, ir_dead_branch/3)
@@ -6389,8 +6423,8 @@ ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), T1 = base(_, [ve
 %% aggregate's list it asked a scalar for its members and refused initializer(0, int)
 ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), \+ T1 = arr(_, _), \+ ( T1 = base(_, S), ccl_members_of(base([], S), _) ), !,   % the resolver's FIRST answer (0.99): on backtracking it answered the element, and `int arr[9] = {}' became `sext i32 0 to [9 x i32]'
     (   Items = [] -> ir_init(Slot, T, int(0)) ; Items = [item([], V)] -> ( nonvar(V), V = init([item([], _)]) -> ir_warn(many_braces) ; true ), ir_init(Slot, T, V)   % a second pair of braces (1.6.122, ir_gbraced/3)
-    ;   Items = [item([], V1), _|_], \+ ccl_is_complex(T1), ccl_lang(c) -> ir_excess_warn(excess_elements(scalar)), ir_init(Slot, T, V1)   % C's warning, the first item's value (1.6.104, ir_excess_warn/1)
-    ;   Items = [item([], _), _|_], \+ ccl_is_complex(T1) -> ir_init_refuse(excess_elements(scalar))   % `int x = {1, 2}' (0.302, ir_init_refuse/1)
+    ;   Items = [item([], V1), _|_], \+ ccl_is_complex(T1), ccl_lang(c) -> Items = [_|XR], ir_excess_of(scalar, XR, XW), ir_excess_warn(XW), ir_init(Slot, T, V1)   % C's warning, the first item's value (1.6.104, ir_excess_warn/1)
+    ;   Items = [item([], _), _|_], \+ ccl_is_complex(T1) -> Items = [_|XR], ir_excess_of(scalar, XR, XW), ir_init_refuse(XW)   % `int x = {1, 2}' (0.302, ir_init_refuse/1)
     ;   ir_fail(initializer_of_a_scalar(T)) ).
 %% A STRING LITERAL IN BRACES INITIALIZES AN ARRAY OF ITS CHARACTERS as the literal alone does (C17 6.7.9/14-15, "optionally
 %% enclosed in braces"; [dcl.init.string]/1; 0.302): `char s[4] = {"abc"}' was an array's list of one item, and the literal's
@@ -6472,6 +6506,22 @@ ir_init_refuse(What) :-
 %% C++ refuses each in clang++'s words, as before
 ir_init_excess(What) :- ccl_lang(c), !, throw(ir_excess(What)).
 ir_init_excess(What) :- ir_init_refuse(What).
+%% ... AT THE EXCESS ITEM'S LINE (1.6.157; clang's caret is the first excess item's): the words carry the items from the excess one on
+%% in their list, `excess_at(K, d(Shape, Lit), R)' -- R of them, the first a braced list or a scalar, and its first literal, a number
+%% or a string --, and the driver finds the list among the declaration's tokens whose item R from its end has that shape and that
+%% literal (dr_excess_line/5): `int a[2] = { 1, 2,\n 3, 4 };' and a table's third row, `{"c", 3},' on its own line, are said at the
+%% item's line. They were said at the declaration's: the items of a braced list carry no line. A local's list hands its items to the
+%% slot by `'$ir_excess_rest'', set where each slot is made (ir_init_items/4)
+ir_excess_rest_of(K, W) :- ( nb_current('$ir_excess_rest', r(Rest)) -> ir_excess_of(K, Rest, W) ; W = excess_elements(K) ).
+ir_excess_of(K, Rest, W) :- ( is_list(Rest), Rest = [item(_, V)|_], length(Rest, R), ir_excess_desc(V, D) -> W = excess_at(K, D, R) ; W = excess_elements(K) ).
+ir_excess_desc(init([item(_, V)|_]), d(list, X)) :- !, ir_excess_lit(V, X).
+ir_excess_desc(init(_), d(list, none)) :- !.
+ir_excess_desc(V, d(scalar, X)) :- ir_excess_lit(V, X).
+ir_excess_lit(init([item(_, V)|_]), X) :- !, ir_excess_lit(V, X).
+ir_excess_lit(neg(V), num(N)) :- ir_excess_lit(V, num(N0)), !, N is -N0.
+ir_excess_lit(V, num(N)) :- compound(V), V =.. [F, N], memberchk(F, [int, uint, long, ulong, llong, ullong, float]), number(N), !.
+ir_excess_lit(str(S), str(S)) :- is_list(S), !.
+ir_excess_lit(_, none).
 ir_init_list(Items0, Addr, T) :- ccl_lang(c), !, ( nb_current('$ir_elided', yes), \+ ir_own_list(Items0) -> E = yes ; E = no ),   % a list that elision made, or the program's own (1.6.117)
     ir_io_ranges(local, Items0, ItemsR), ir_io_deep(T, ItemsR, ItemsD), ir_sem_order(T, ItemsD, Items), ( E == no -> ir_char_list_mode(T, Mode) ; Mode = no ),
     ir_with_flag('$ir_char_list', Mode, ir_with_flag('$ir_elided', E, catch(ir_init_items(Items, Addr, T, 0), ir_excess(What), ir_excess_warn(What)))).   % a positional item after a deep designator in its place (1.6.115)
@@ -6672,7 +6722,7 @@ ir_warn_order(_, _).
 ir_warn_split([], [], []).
 ir_warn_split([W|Ws], Now, Late) :- ( ir_warn_at_once(W) -> Now = [W|Now1], Late = Late1 ; Now = Now1, Late = [W|Late1] ), ir_warn_split(Ws, Now1, Late1).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -6739,7 +6789,7 @@ ir_init_chars([C|Cs], EL, Addr, I) :- ir_fresh(P), ir_ins([P, ' = getelementptr 
 ir_init_items([], _, _, _).
 %% A UNION TAKES ONE ITEM BY ITS PLACE, ITS FIRST MEMBER's (C17 6.7.9/17; 0.302): an item with no designator after the first
 %% is excess (ir_init_refuse/1) -- `union u x = {1, 2}' stored the 2 into the second member over the first
-ir_init_items([item([], _)|_], _, T, I) :- I > 0, ccl_resolve_type(T, base(_, [union(_, _)])), !, ir_init_excess(excess_elements(union)).
+ir_init_items([item([], X)|Xs], _, T, I) :- I > 0, ccl_resolve_type(T, base(_, [union(_, _)])), !, ir_excess_of(union, [item([], X)|Xs], W), ir_init_excess(W).
 %% BRACE ELISION ([dcl.init.aggr]/15, and C's own rule): a STRUCT member that is an ARRAY, given an item
 %% that is no braced list of its own, takes as many of the items that FOLLOW as it has elements --
 %% `struct S { int a[4]; } s = {1, 2, 3, 4}' in C, and every `std::array<T, N>' in C++, which libc++
@@ -6752,30 +6802,30 @@ ir_init_items([item([], _)|_], _, T, I) :- I > 0, ccl_resolve_type(T, base(_, [u
 ir_init_items([item([], V)|Is], Addr, T, I) :- V \= init(_),
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), I1 is I + 1,
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
-    ccl_elem_elided(ET, V), !,
+    ccl_elem_elided(ET, V), !, b_setval('$ir_excess_rest', r([item([], V)|Is])),
     ccl_elide_elems(K, ET, [item([], V)|Is], Sub, Rest),
     ir_elided_walk(Is, ir_init_slot(Addr, T1, I, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item([], V)|Is], Addr, T, I) :- V \= init(_),
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), I1 is I + 1,
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
     ( K > 1, length(Ms, NM), length(Is, NI), NI > NM - I1 -> true ; ccl_elided_item(V, ET) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
-    K1 is K - 1, ir_elide_take(K1, Is, More, Rest),
+    b_setval('$ir_excess_rest', r([item([], V)|Is])), K1 is K - 1, ir_elide_take(K1, Is, More, Rest),
     findall(item([], W), member(W, [V|More]), Sub),
     ir_with_flag('$ir_elided', yes, ir_init_slot(Addr, T1, I, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and a STRUCT OR UNION member given a scalar or a string (0.194): the items its members need (ccl_elide_record/4),
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), ir_elide_at(Ds, T1, I, I0), I1 is I0 + 1,   % its own designator too (6.7.9/17)
-    ccl_nth(I1, Ms, member(MT, _, _)), ccl_record_elided(MT, V), !,
+    ccl_nth(I1, Ms, member(MT, _, _)), ccl_record_elided(MT, V), !, b_setval('$ir_excess_rest', r([item(Ds, V)|Is])),
     ccl_elide_record(MT, [item([], V)|Is], Sub, Rest),
     ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and an ARRAY's element that is a record or an array (0.194): `int a[2][2] = {1, 2, 3, 4};' (ccl_elem_elided/2)
-    ccl_resolve_type(T, T1), T1 = arr(_, El), ir_elide_at(Ds, T1, I, I0), ccl_elem_elided(El, V), !,
+    ccl_resolve_type(T, T1), T1 = arr(_, El), ir_elide_at(Ds, T1, I, I0), ccl_elem_elided(El, V), !, b_setval('$ir_excess_rest', r([item(Ds, V)|Is])),
     ccl_elide_one(El, V, Is, W, Rest), ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], W)), I1 is I0 + 1, ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :-
     ccl_resolve_type(T, T1),
     (   Ds = [at(X)|Rest] -> ir_at_index(T1, X, I0), Ds1 = Rest   % any constant expression, within the bounds (0.302, ir_at_index/3)
     ;   Ds = [field(_)|_], ccl_init_route(T1, Ds, [field(F)|Rest]) -> ir_member_index(T1, F, I0, _), Ds1 = Rest, ir_reorder_warn(T1, F, I0, I)   % through an anonymous member (0.108); C++'s order (1.6.122)
     ;   I0 = I, Ds1 = [] ),
-    ir_init_slot(Addr, T1, I0, Ds1, V), I1 is I0 + 1, ir_init_items(Is, Addr, T, I1).
+    b_setval('$ir_excess_rest', r([item(Ds, V)|Is])), ir_init_slot(Addr, T1, I0, Ds1, V), I1 is I0 + 1, ir_init_items(Is, Addr, T, I1).
 %% the position an item begins at: the next one, or the one its single designator names (`[1] = 7, 8, 9', `.q = 1, 2')
 %% C++: DESIGNATORS OUT OF THE DECLARATION'S ORDER (1.6.122; [dcl.init.aggr]/3.1, clang's ext_designated_init_reordered in
 %% CheckDesignatedInitializer): a designator that names a member before the one initialized last is `ISO C++ requires field
@@ -6794,13 +6844,13 @@ ir_elide_take(0, Is, [], Is) :- !.
 ir_elide_take(_, [], [], []) :- !.
 ir_elide_take(K, [item(_, W)|Is], [W|More], Rest) :- K1 is K - 1, ir_elide_take(K1, Is, More, Rest).
 ir_init_slot(Addr, arr(NE, El), I, Ds, V) :- !,
-    ( ir_arr_count(NE, K), I >= K -> ir_init_excess(excess_elements(array)) ; true ),   % an element past the bound (0.302): it was written past the array
+    ( ir_arr_count(NE, K), I >= K -> ir_excess_rest_of(array, W), ir_init_excess(W) ; true ),   % an element past the bound (0.302): it was written past the array
     ir_type(El, LL), ir_fresh(P), ir_ins([P, ' = getelementptr inbounds ', LL, ', ptr ', Addr, ', i64 ', I]),
     ( nb_current('$ir_char_list', yes), Ds == [], V \= init(_), ir_char_item_ok(El, V) -> ir_with_flag('$ir_quiet', yes, ir_init_as(element, ir_init_sub(P, El, Ds, V))) ; ir_init_as(element, ir_init_sub(P, El, Ds, V)) ).
 ir_init_slot(Addr, ST, I, Ds, V) :-
     ( ccl_members_of(ST, Ms) -> true ; Ms = [] ), I1 is I + 1,
     (   ccl_nth(I1, Ms, member(_, N, _)) -> true
-    ;   Ms \== [] -> ( ccl_resolve_type(ST, base(_, [union(_, _)])) -> RK = union ; RK = struct ), ir_init_excess(excess_elements(RK))   % a member past the last (0.302)
+    ;   Ms \== [] -> ( ccl_resolve_type(ST, base(_, [union(_, _)])) -> RK = union ; RK = struct ), ir_excess_rest_of(RK, W), ir_init_excess(W)   % a member past the last (0.302)
     ;   ir_fail(initializer(I, ST)) ),   % which TYPE has no such member: `initializer(0)' alone named nothing
     ir_member_slot(Addr, ST, N, Slot, MT), ir_with_flag('$ir_bf_name', item(N, I), ir_init_as(member, ir_init_sub(Slot, MT, Ds, V))).   % the member's name and its place, for a one-bit field's word (1.6.121)   % the SLOT's type (0.203): a packed member's carries the alignment of its place, ualign(K), and a volatile object's member is volatile
 %% A REFERENCE MEMBER OF AN AGGREGATE BINDS ITS ITEM (0.121; [dcl.init.aggr]/4.2, [dcl.init.ref]): the slot holds the item's ADDRESS, as a constructor's member initializer stores it (ir_bind_ref); the item
@@ -8052,8 +8102,8 @@ ir_gconst(init([]), T, Z) :- ccl_resolve_type(T, T1), \+ T1 = base(_, [struct(_,
 %% A SCALAR'S BRACED VALUE (C17 6.7.9/11, "optionally enclosed in braces"; 0.302): its one item, as a local's is (ir_init/3) --
 %% `static int g = {5};' was refused, global_init -- and a second item is excess (ir_init_refuse/1)
 ir_gconst(init([item([], V)]), T, C) :- ccl_resolve_type(T, T1), ir_gscalar(T1), !, ir_gconst(V, T, C).
-ir_gconst(init([item([], V), _|_]), T, C) :- ccl_lang(c), ccl_resolve_type(T, T1), ir_gscalar(T1), !, ir_excess_warn(excess_elements(scalar)), ir_gconst(V, T, C).   % C's warning, the first item's constant (1.6.104)
-ir_gconst(init([item([], _), _|_]), T, _) :- ccl_resolve_type(T, T1), ir_gscalar(T1), !, ir_init_refuse(excess_elements(scalar)).
+ir_gconst(init([item([], V), X|Xs]), T, C) :- ccl_lang(c), ccl_resolve_type(T, T1), ir_gscalar(T1), !, ir_excess_of(scalar, [X|Xs], W), ir_excess_warn(W), ir_gconst(V, T, C).   % C's warning, the first item's constant (1.6.104)
+ir_gconst(init([item([], _), X|Xs]), T, _) :- ccl_resolve_type(T, T1), ir_gscalar(T1), !, ir_excess_of(scalar, [X|Xs], W), ir_init_refuse(W).
 ir_gconst(init(Items0), T, C) :- !,
     ccl_resolve_type(T, T1),   % a designated list made positional (0.108), in ir_gconst_agg/5
     (   ir_gconst_aggregate(T1) -> ir_type(T1, LL0), ir_gconst_agg(T1, Items0, LL0, _, C)   % the type is written by whoever holds the constant (ir_gconst_t/5)
@@ -8280,8 +8330,8 @@ ir_gconst_aggregate(arr(NE, _)) :- ir_arr_count(NE, _).
 ir_gconst_aggregate(base(_, [struct(_, _)])).
 ir_gconst_aggregate(base(_, [union(_, _)])).
 ir_gconst_agg(T1, Items0, _, LL, C) :- T1 = base(_, [union(_, _)]), !,
-    ( append(Pre, [item([], _)|_], Items0), Pre = [_|_], ccl_lang(c) -> ir_excess_warn(excess_elements(union)), Items1 = Pre   % C's warning, the items before the excess one (1.6.104)
-    ; append(_, [_, item([], _)|_], Items0) -> ir_init_refuse(excess_elements(union)) ; Items1 = Items0 ),   % one item by its place, the first (0.302, as a local's): the rest were dropped
+    ( append(Pre, [item([], X)|Xs], Items0), Pre = [_|_], ccl_lang(c) -> ir_excess_of(union, [item([], X)|Xs], W), ir_excess_warn(W), Items1 = Pre   % C's warning, the items before the excess one (1.6.104)
+    ; append(_, [_, item([], X)|Xs], Items0) -> ir_excess_of(union, [item([], X)|Xs], W), ir_init_refuse(W) ; Items1 = Items0 ),   % one item by its place, the first (0.302, as a local's): the rest were dropped
     ccl_init_norm(T1, Items1, Items), ir_gunion(Items, T1, LL, C).
 ir_gconst_agg(T1, Items0, LL0, LL, C) :- T1 = base(_, [struct(_, _)]), !, ir_reorder_list(T1, Items0), ir_gelide_pre(T1, Items0, ItemsP), ir_gexcess_cut(T1, ItemsP, ItemsC), ccl_init_norm(T1, ItemsC, Items), ir_gstruct_t(Items, T1, LL0, LL, C).
 ir_gconst_agg(arr(NE, E), Items0, LL0, LL, C) :- ir_arr_count(NE, K),
@@ -8295,7 +8345,7 @@ ir_gconst_agg(arr(NE, E), Items0, LL0, LL, C) :- ir_arr_count(NE, K),
 %% g[0] 1 -- and the list made positional (ccl_init_norm/3) had placed the designator before the bound was met. A list whose
 %% items are elided into its elements' braces is counted by no such walk and goes on as before (ir_gitems/5, ir_gvalues/4)
 ir_gexcess_cut(T1, Items0, Items) :- ccl_lang(c), member(item([_|_], _), Items0), ir_gcut_shape(T1, K, Ms, RK),
-    catch(ir_gcut(Items0, T1, K, Ms, 0, Pre), _, fail), Pre \== Items0, !, ir_excess_warn(excess_elements(RK)), Items = Pre.
+    catch(ir_gcut(Items0, T1, K, Ms, 0, Pre), _, fail), Pre \== Items0, !, ( append(Pre, XR, Items0) -> ir_excess_of(RK, XR, W) ; W = excess_elements(RK) ), ir_excess_warn(W), Items = Pre.
 ir_gexcess_cut(_, Items, Items).
 %% ... AND A LIST WHOSE POSITIONAL ITEMS ARE ELIDED INTO ITS ELEMENTS' OR MEMBERS' BRACES BEFORE A DESIGNATOR (1.6.113; C17 6.7.9/17,
 %% /20): the items before the first designator are braced first, each element or member taking the items that it needs
@@ -8328,8 +8378,8 @@ ir_galign(T, Al) :- ccl_resolve_type(T, T1),
     ;   Al = '' ).
 %% an array's elements, each `ElementType-ConstantType-Constant'
 ir_gitems([], 0, _, _, []) :- !.
-ir_gitems([_|_], 0, _, _, []) :- ccl_lang(c), !, ir_excess_warn(excess_elements(array)).   % C's warning, the items past the bound dropped (1.6.104)
-ir_gitems([_|_], 0, _, _, _) :- !, ir_init_refuse(excess_elements(array)).   % AN ITEM PAST THE BOUND (0.302): the count went below zero, and the clause below made zeros until the stack was gone -- finding 33, two minutes and 1.3 GB for `defs[2] = {{"a", 0}, {"b", 1}, {"c", 0}}'
+ir_gitems([X|Xs], 0, _, _, []) :- ccl_lang(c), !, ir_excess_of(array, [X|Xs], W), ir_excess_warn(W).   % C's warning, the items past the bound dropped (1.6.104)
+ir_gitems([X|Xs], 0, _, _, _) :- !, ir_excess_of(array, [X|Xs], W), ir_init_refuse(W).   % AN ITEM PAST THE BOUND (0.302): the count went below zero, and the clause below made zeros until the stack was gone -- finding 33, two minutes and 1.3 GB for `defs[2] = {{"a", 0}, {"b", 1}, {"c", 0}}'
 ir_gitems([], K, E, EL, [EL-EL-Z|Zs]) :- ir_type(E, _), ir_null_const(E, EL, Z), K1 is K - 1, ir_gitems([], K1, E, EL, Zs).
 ir_gitems([item(_, V)|Is], K, E, EL, [EL-L-C|Ps]) :- ir_gconst_t(V, E, EL, L, C), K1 is K - 1, ir_gitems(Is, K1, E, EL, Ps).
 %% a struct constant over its shape: a plain member's constant, a run of
@@ -8371,10 +8421,10 @@ ir_gelide([item([], V)|Is], Ms, I, [item([], init(Sub))|Out]) :- I1 is I + 1,   
     ccl_elide_record(MT, [item([], V)|Is], Sub, Rest), ir_gelide(Rest, Ms, I1, Out).
 ir_gelide([It|Is], Ms, I, [It|Out]) :- I1 is I + 1, ir_gelide(Is, Ms, I1, Out).
 ir_gvalues([], _, _, []).
-ir_gvalues([item([], _)|_], Ms, I, []) :- ccl_lang(c), I1 is I + 1, \+ ccl_nth(I1, Ms, _), !, ir_excess_warn(excess_elements(struct)).   % C's warning, the items past the last member dropped (1.6.104)
+ir_gvalues([item([], X)|Xs], Ms, I, []) :- ccl_lang(c), I1 is I + 1, \+ ccl_nth(I1, Ms, _), !, ir_excess_of(struct, [item([], X)|Xs], W), ir_excess_warn(W).   % C's warning, the items past the last member dropped (1.6.104)
 ir_gvalues([item(Ds, V)|Is], Ms, I, [N-V|Vs]) :-
     (   Ds = [field(F)|_] -> N = F, ir_member_index_(Ms, F, 0, I0, _), I1 is I0 + 1
-    ;   I1 is I + 1, ( ccl_nth(I1, Ms, member(_, N, _)) -> true ; ir_init_refuse(excess_elements(struct)) ) ),   % a member past the last (0.302): the constant failed with no name
+    ;   I1 is I + 1, ( ccl_nth(I1, Ms, member(_, N, _)) -> true ; ir_excess_of(struct, [item(Ds, V)|Is], W), ir_init_refuse(W) ) ),   % a member past the last (0.302): the constant failed with no name
     ir_gvalues(Is, Ms, I1, Vs).
 %% a shape's elements, each `ElementType-ConstantType-Constant'
 ir_gelems([], _, _, _, []).

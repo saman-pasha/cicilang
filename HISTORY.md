@@ -473,6 +473,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.154 | the chain over 1.6.153's tree GREEN, its every gate: what 1.6.151, 1.6.152 and 1.6.153 owed | toolchain 17, flow 0 findings, reader 180, compile 729, driver 607, objects 29, proof, cross 381, libcxx 24, cpp 2370, ccllib 806 GREEN |
 | 1.6.155 | the owner's decisions done -- the closures and the static locals of a function that other units may hold one in the program, a constructor's ellipsis, two members whose qualifiers do not order, a reference through a conversion to a scalar, a scalar's xvalue --, and the safe part's records: a slot that a pointer names, a member through a smart pointer, a holder's copy, std::generate, an index into one object, a throwing destructor's delete | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 734, driver 607, objects 29, proof, cross 382, libcxx 24, cpp 2389, ccllib 806; 25 of 25 broken copies caught |
 | 1.6.156 | the inline record and the audit's records -- a .cpp file's inline functions and in-class members linkonce_odr, a declared noexcept function's plain call and GCC's error on it, a declared function over std::string by its Itanium symbol, a library header's static function defined again in C and C++, a union's variant member of a library class, a braced pack's narrowing, a narrowing in an instance at its line, a class's value elided into a record member | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 609, objects 29, proof, cross 383, libcxx 24, cpp 2398, ccllib 806; 22 of 22 broken copies caught |
+| 1.6.157 | the audit's records and the C++ language's records -- a library class's member with no default constructor, an unnamed record by its typedef and its key's place, an excess item at its line, a clash in a file put in place, a base named by a typedef or an alias, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 735, driver 612, objects 29, proof, cross 383, libcxx 24, cpp 2405, ccllib 806; 28 of 28 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36349,3 +36350,70 @@ of a class's value and its conversion test. 21 of 22 were caught at the first ru
 headers, was caught once the second unit included the header of the parameter's typedef, <cstdint>, so that the process's
 item of the first unit compared. Two copies went with their code: the base variant's note, which the class's list made
 already, and the road of a header read in the process with no summary, which no gate reaches: 22 of 22.
+
+## 1.6.157 — the audit's records and the C++ language's records
+
+**1.6.157: THE NOT DONE RECORDS OF THE AUDIT OF C17 TO C23 AND C++17 TO C++26, AND OF THE C++ LANGUAGE (asked as "Do A and B's
+tasks"). Each record's forms were probed against clang 23 first; twelve repairs, each now clang's words, clang's line or
+clang++'s value, and the records narrowed to what is left.**
+
+1. A LIBRARY CLASS'S MEMBER WITH NO DEFAULT CONSTRUCTOR (`cpp_lib_default_none/1`): `struct W { std::reference_wrapper<int> r;
+   W() {} };` was `not lowered yet: member_not_constructed(r, 'reference_wrapper.int', 0)`; it is clang++'s `constructor for 'W'
+   must explicitly initialize the member 'r' which does not have a default constructor`.
+2. AN UNNAMED QUALIFIED RECORD BY ITS TYPEDEF AND ITS KEY'S PLACE (`ir_anon_loc/3` in `ir_desugar/2`): `typedef const struct {
+   int a; } CP;` is `'CP' (aka 'const struct (unnamed at a7.cpp:1:15)')`, C's and C++'s, the key's place found among the file's
+   tokens and its column in its line's text.
+3. AN UNNAMED RECORD THAT A TYPEDEF NAMES (`ck_anon_typedef/3`, `ir_anon_resugar/2`): `&n` of `NP n` was printed as the raw term
+   `'ptr([],base([],[struct(anon,...)]))'`; it is `'NP *'`, and a qualified one `'VS *' (aka 'volatile struct (unnamed at
+   ...) *')`. Found beside the record of 2.
+4. AN EXCESS ITEM AT ITS OWN LINE (`ir_excess_of/3`, `dr_excess_line/5`): the words carry the items from the excess one on and
+   the first one's shape and literal, and the driver finds the item among the declaration's braced lists; a table's third row
+   on its own line, a struct's, a union's, a scalar's and an array's excess item, local and global, C's warning and C++'s
+   error, are said at the item's line.
+5. A CLASH IN A FILE PUT IN PLACE (`dr_spliced_place/5`): `namespace N { #include "h.h" }` over two `int x;` and a struct's
+   members put in place are said at the file's own line after `In file included from`.
+6. A BASE NAMED BY A TYPEDEF OR AN ALIAS (`ccl_cls_alias_key/3`): its class's names and its members' types are the class's, so
+   `print(n)` calls B's member and `println("{}", n)` formats B's n; they were the macro's, `macro 'print' failed` and
+   `cannot_format(id(n))`.
+7. A LIBRARY `static` FUNCTION DECLARED AGAIN WITH NO BODY IN C++ (`cpp_redef_lib_drops/2`): the program's declaration is
+   taken out of its items before the registration, and the call finds the header's function; it was `undefined reference to
+   '__bswap_16'` at the link (a record of 1.6.156).
+8. A STATIC LOCAL'S PLAIN RECORD OF RUN-TIME ITEMS (the plain road of `cpp_decl_pieces/6`): `static O s = { f(), 5, 2 };` was
+   `not lowered yet: expr(init(...))`; it is assigned its list as a compound literal under the Itanium guard. Found beside the
+   global's record of 9.
+9. A GLOBAL'S CLASS VALUE CONVERTED INTO A RECORD'S MEMBER (`cpp_init_has_conv/1` in `cpp_dyn_scalar/8`): `O g = { X(), 6, 1 };`
+   and `I gs = { X(), 6 };` take the list the walk converted; the written one reached the lowering, `no viable conversion
+   from 'X' to 'int'` (a record of 1.6.156).
+10. GCC'S `error` OVER A LIBRARY CLASS BY THE DEMANGLED SYMBOL (`cpp_demangle/2`, a demangler of the Itanium forms the
+    program's functions take, LLVM's spelling): `'h(?, int)'` is `'h(std::__1::vector<int, std::__1::allocator<int>>
+    const&, int)'`, as clang++ says it.
+11. A `_Float16` IN THE CONSTANT EVALUATOR (`cpp_eval_float_kind/2`'s `half`): rounded to its 11 bits where one is made, its
+    arithmetic a float's as clang's x86-64 default folds it; `static_assert(h + h == 4)` was refused.
+12. A LIBRARY FUNCTION TEMPLATE'S INSTANCE WITH A POINTER RESULT AS AN OPERAND (`cpp_lib_sure_instance/1`): `p -
+    std::to_address(q)` over an `int *` and a `long *` is clang++'s `'int *' and 'long *' are not pointers to compatible
+    types`; it built over the operands' bits.
+
+What stays a record, narrowed: the ISO modes and macOS; an excess item of no literal whose list is not alone; a name used before
+its declaration (the program's own header, the correction's words, the format macro in a template's body, the library names past
+the 411); the global macros through a template's argument and a library base; a library inline function that is not `static`, a
+macro file's C header and an instance's `linkonce` function; a call of one of two overloads, one `noexcept`, whose declaration's
+type keeps no `noexcept`; a closure's place in a header; a typedef of a header's unnamed record; a library class's destructor as
+a member; any other word of a file put in place; the narrowing in a library's body; and the C++ language's records but the
+`_Float16` and the library instance's operand. Probed and found as clang has it now: `println` before its declaration has no
+correction in clang++ 23's words either.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the toolchain GREEN, 17
+ok (1 s); the flow gate GREEN, 0 findings (531 s); the reader GREEN, 180 ok (4 s); the compile gate GREEN, 735 ok and 0 failed
+(53 s); the driver GREEN, 612 ok and 0 failed (937 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the cross gate
+GREEN, 383 ok (427 s); the library read GREEN, 24 ok (232 s); the C++ gate GREEN, 2405 ok (1815 s); the ccllib gate GREEN, 806 ok (1935
+s).
+THE BROKEN COPIES: 28 texts of the library, each a rule of this step broken on purpose -- the library member's words and its
+constructors' test, the unnamed record's place, its column and the typedef of the record itself, the typedef that names a
+record and the qualified one named again, the excess item's warning and error, its list's rest, the elided list's first
+scalar and the item's index, the file put in place and its declarator, the base by a typedef, its members' types and the
+typedef's chain, the library static's drop and its declaration's form, the static local's record, the global's converted
+list, the demangled spelling, its `St', its closing `>' and its `const', the _Float16's kind and its rounding, and the library
+instance's operand. 26 of 28 were caught at the first run. The two that were not, the demangler's, differed past the 160
+characters of the words that the run compared; with the words whole, the closing `>' was caught, and the `St' test was found
+dead -- `St' begins with `S', which the substitution's test takes already --, so it went with its code, and its copy became the
+substitution's own test, caught: 28 of 28.

@@ -1397,6 +1397,7 @@ dr_diag(F, not_lowered(incompatible_pointers(A, B)), where(_, line(L))) :- !, dr
 %% and a C++ program's errors, and the text of C++'s literal its own
 dr_diag(F, not_lowered(gnu_range_effects), where(_, line(L))) :- !, dr_error(F, L, ['cannot compile this GNU array range designator extension yet']).   % 1.6.115, ir_io_ranges/3
 dr_diag(F, not_lowered(excess_elements(K)), where(_, line(L))) :- !, dr_error(F, L, ['excess elements in ', K, ' initializer']).
+dr_diag(F, not_lowered(excess_at(K, D, R)), where(_, line(L))) :- !, ( catch(dr_excess_line(F, L, D, R, L1), _, fail) -> true ; L1 = L ), dr_error(F, L1, ['excess elements in ', K, ' initializer']).   % ... at the excess item's line (1.6.157, dr_excess_line/5)
 dr_diag(F, not_lowered(string_too_long), where(_, line(L))) :- !, dr_error(F, L, ['initializer-string for char array is too long']).
 dr_diag(F, not_lowered(string_too_long(K, N)), where(_, line(L))) :- !,
     dr_error(F, L, ['initializer-string for char array is too long, array size is ', K, ' but initializer has size ', N, ' (including the null terminating character)']).
@@ -1994,6 +1995,8 @@ dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_valued(X, V), ( P == none -> F 
     nb_setval('$dr_mnote', N), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(reorder_init(Prev, Cur), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_reorder_lines(F, L, Prev, Cur, L1, LN), _, fail), !,   % C++'s designators' lines (1.6.122)
     dr_ir_warning(F, Last, reorder_at(Prev, Cur, LN), L1), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(excess_at(K, D, R), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_excess_line(F, L, D, R, L1), _, fail), !,   % the excess item's line (1.6.157)
+    dr_ir_warning(F, Last, excess_at(K, D, R), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(str_plus(S), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a string plus an integer that a macro writes (1.6.115)
     ( catch(dr_str_plus_note(F, L, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),
     dr_ir_warning(F, Last, str_plus(S), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
@@ -2143,6 +2146,28 @@ dr_reorder_lines(F, L, Prev, Cur, L1, LN) :- integer(L), dr_tok_file(F, Ts), onc
     dr_vl_next(F, L, ro(Prev, Cur), K), ( nth1(K, Ps, LN-L1) -> true ; last(Ps, LN-L1) ), integer(L1), integer(LN).
 dr_skip_value([tok(p, ',', _)|R], 0, R) :- !.
 dr_skip_value([T|Ts], D, R) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_skip_value(Ts, D1, R).
+%% THE FIRST EXCESS ITEM'S LINE (1.6.157; clang's caret of `excess elements in array initializer'): the declaration that begins at the
+%% words' line, each braced list among its tokens split into its items, and the list whose item R from its end has the excess item's
+%% shape -- a braced list or a scalar -- and first literal (ir_excess_of/3): that item's first line. An item of no literal is found
+%% where one list alone fits; a list that brace elision fills is no list of the tokens, and its words stay at the declaration's line
+dr_excess_line(F, L, d(Shape, X), R, L1) :- integer(L), integer(R), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_line_stmts(Run, L, Sts),
+    member(St, Sts), dr_ex_lists(St, Lists), dr_ex_cands(Lists, R, Shape, X, Cs0),
+    ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, R, scalar, X, Cs) ; Cs = Cs0 ),   % a list that elision made of the scalars that follow: its first
+    ( X == none -> Cs = [L1] ; Cs = [L1|_] ), !, integer(L1), L1 > L.
+dr_ex_cands(Lists, R, Shape, X, Cs) :- findall(LI, ( member(Items, Lists), length(Items, N), N >= R, I is N - R + 1, nth1(I, Items, It), dr_ex_fits(It, Shape, X), It = [tok(_, _, LI)|_] ), Cs).
+dr_ex_lists(St, Lists) :- findall(Items, ( append(_, [tok(p, '{', _)|After], St), dr_ex_items(After, 0, [], [], Items) ), Lists).
+dr_ex_items([tok(p, '}', _)|_], 0, Cur, Acc, Items) :- !, dr_ex_push(Cur, Acc, Acc1), reverse(Acc1, Items).
+dr_ex_items([tok(p, ',', _)|Ts], 0, Cur, Acc, Items) :- !, dr_ex_push(Cur, Acc, Acc1), dr_ex_items(Ts, 0, [], Acc1, Items).
+dr_ex_items([T|Ts], D, Cur, Acc, Items) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_ex_items(Ts, D1, [T|Cur], Acc, Items).
+dr_ex_push([], Acc, Acc) :- !.
+dr_ex_push(Cur, Acc, [It|Acc]) :- reverse(Cur, It).
+dr_ex_fits(It0, Shape, X) :- ( It0 = [tok(p, P, _)|_], memberchk(P, ['.', '[']), append(_, [tok(p, '=', _)|It], It0) -> true ; It = It0 ),   % past a designator
+    ( Shape == list -> It = [tok(p, '{', _)|_] ; \+ It = [tok(p, '{', _)|_] ),
+    ( X == none -> true ; dr_ex_first(It, T), dr_ex_lit(T, X) ).
+dr_ex_first([tok(p, P, _)|Ts], T) :- memberchk(P, ['{', '(', '-', '+']), !, dr_ex_first(Ts, T).
+dr_ex_first([T|_], T).
+dr_ex_lit(T, num(V)) :- dr_value_tok(T, V).
+dr_ex_lit(tok(str, Cs, _), str(S)) :- Cs == S.
 %% A CONVERSION'S WORD AT ITS VALUE'S LINE (1.6.122; clang's caret of -Wconstant-conversion, -Wliteral-conversion and an
 %% initializer's bit-field word is the value's own): where the statement that begins at the word's line runs over several lines,
 %% the word is said at the line of the value's token -- the K-th literal of the value in the statement for the K-th word of that
@@ -2670,6 +2695,7 @@ dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- 
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
+dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
 dr_warn_words(braced_scalar, 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % 1.6.122 (ir_gbraced/3, cpp_warn/1)
 dr_warn_words(braced_scalar(_, _), 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % an argument's and a return's, each by its place (cpp_warn/1)
@@ -2857,9 +2883,23 @@ dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', 
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(F, L, K, Parts) :-
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
-    dr_included_from(F), write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': '), write(K), write(': '), dr_parts_text(Parts, M), write(M), nl,
-    ( L > 0 -> dr_note_expansion(F, L) ; true ),
+    dr_included_from(F), ( integer(L), L > 0, catch(dr_spliced_place(F, L, Parts, P, LH), _, fail) -> write('In file included from '), write(F), write(':'), write(L), write(':'), nl, F1 = P, L1 = LH ; F1 = F, L1 = L ),
+    write(F1), ( L1 > 0 -> write(':'), write(L1) ; true ), write(': '), write(K), write(': '), dr_parts_text(Parts, M), write(M), nl,
+    ( L1 > 0, F1 == F -> dr_note_expansion(F, L) ; true ),
     dr_why_stop(F, L, Parts).
+%% A CLASH IN A FILE PUT IN PLACE IS SAID AT THE FILE'S LINE (1.6.157; clang names the header's own line after `In file included
+%% from'): a file that an #include inside braces puts in place (0.310) has its tokens at the #include's line, so a clash among its
+%% names -- `namespace N { #include "h.h" }' over h.h's `int x; int x;', a struct's members in `struct S { #include "m.h" };' -- was
+%% said at the #include's line. Where the words' line is such an #include of a file beside the includer, and the words are a
+%% redefinition's or a duplicate member's, the name's declarators among the file's tokens give the line: the second of them, or
+%% the one where the file holds one (the first declaration then the includer's)
+dr_spliced_place(F, L, Parts, P, LH) :- dr_parts_text(Parts, M), ( sub_atom(M, 0, _, _, 'redefinition of ''') ; sub_atom(M, 0, _, _, 'duplicate member ''') ), !,
+    sub_atom(M, B, 1, _, ''''), !, B1 is B + 1, sub_atom(M, B1, _, 0, R), sub_atom(R, E, 1, _, ''''), !, sub_atom(R, 0, E, _, N),
+    dr_src_line(F, L, Cs), atom_codes(A, Cs), sub_atom(A, I0, _, _, include), sub_atom(A, 0, I0, _, Pre), atom_codes(Pre, PCs), forall(member(C, PCs), memberchk(C, [0' , 0'\t, 0'#])),
+    sub_atom(A, Q1, 1, _, '"'), !, Q2 is Q1 + 1, sub_atom(A, Q2, _, 0, R2), sub_atom(R2, E2, 1, _, '"'), !, sub_atom(R2, 0, E2, _, Name),
+    file_directory_name(F, D), atomic_list_concat([D, '/', Name], P), exists_file(P),
+    dr_file_tokens(P, Ts), findall(LI, ( append(_, [tok(id, N0, LI), tok(p, X, _)|_], Ts), N0 == N, memberchk(X, [';', ',', '=', '(', '[', ':', '{']) ), LIs),
+    ( LIs = [_, LH|_] -> true ; LIs = [LH] ), integer(LH).
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from
 %% main.c:1:', the outermost first, a line for each header between -- the chain of each header of the unit, noted after
 %% the read (dr_note_includes/2) from the AST's include nodes, each at the line of its #include in the file that holds it

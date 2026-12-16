@@ -183,7 +183,12 @@ cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
 cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
     atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
     cpp_in_class_if(Ctx, cpp_dyn_record_type(T)),
-    cpp_runtime_init(I), cpp_dyn_record_value(T, I0, E).
+    cpp_runtime_init(I), ( I = init(_), cpp_init_has_conv(I) -> E = '$cpp_walked'(compound_lit(T, I)) ; cpp_dyn_record_value(T, I0, E) ).   % a list whose class values the walk converted, as walked (1.6.157, below)
+%% ... THE LIST AS THE WALK CONVERTED IT (1.6.157; [dcl.init.aggr]/4.2): a class's value for a scalar member is the member's by the class's
+%% conversion function (cpp_init_convs/3), so `I gs = {X(), 6};' and `O g = { X(), 6, 1 };' over `X::operator int()' take the walked list,
+%% where the written one reached the lowering, `no viable conversion from 'X' to 'int''
+cpp_init_has_conv(I) :- cpp_term_mentions_functor(I, call), cpp_sub_conv_call(I), !.
+cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, _, _, _, '.op.conv_') -> true ; T =.. [_|As], member(A, As), cpp_sub_conv_call(A) ), !.
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
@@ -789,7 +794,14 @@ cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults,
     (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> W = ctor_init_ref(C, N)
     ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> W = ctor_init_const(C, N)
     ;   Named \== args, cpp_part_class(MT, MC), cpp_default_fault(MC, F) -> cpp_part_fault_words(F, Named, member(C, N, MC), W)
+    ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> W = ctor_init_member(C, N)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
     ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = deleted_use ), !.
+%% A MEMBER OF A LIBRARY CLASS WITH NO DEFAULT CONSTRUCTOR ([class.base.init]/9, [class.default.ctor]; 1.6.157): a constructor of the
+%% program's class that names no initializer of it, `struct W { std::reference_wrapper<int> r; W() {} };', is clang++'s `constructor
+%% for 'W' must explicitly initialize the member 'r' which does not have a default constructor'. It was `not lowered yet:
+%% member_not_constructed(r, 'reference_wrapper.int', 0)': a library class's own faults are not asked (cpp_default_fault/2), and
+%% here its constructors are: none takes no argument, and it is no class of nothing to construct (cpp_member_inits/6's roads)
+cpp_lib_default_none(MC) :- atom(MC), cpp_lib_class(MC), cpp_has_ctors(MC), \+ cpp_trivial_default(MC), \+ catch(cpp_ctor(MC, [], _), _, fail).
 %% how an initializer names the base: `args', `empty' for `: B()', `no' for none -- by its name, an alias, or its slot
 cpp_base_named(C, Base, B, Inits, Named) :-
     (   memberchk(init(Base, As), Inits) -> true

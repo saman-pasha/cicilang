@@ -651,3 +651,91 @@ cpp_unnamed_types([_|Ms], Us0, Us) :- cpp_unnamed_types(Ms, Us0, Us).
 cpp_ita_extname(G, X) :- catch(ccl_type_of(id(G), T), _, fail), T = fn(_, Ps, V), !, ( cpp_c_name(G) -> cpp_last_segment(G, S), ccl_byte_length(S, L), atomic_list_concat([L, S], X) ; cpp_lenc_free(G, none, Ps, V, [], none, [], X, _) ).
 cpp_ita_extname(G, X) :- cpp_lenc_path(G, Path, S), ccl_byte_length(S, L), ( Path == [] -> atomic_list_concat([L, S], X) ; cpp_ita_ns(Path, '', '', [], _, T0, _), atomic_list_concat(['N', T0, L, S, 'E'], X) ).
 cpp_ita_scoped_name(P, G, X) :- forall(member(S, P), atom(S)), ccl_byte_length(G, L), cpp_ita_ns(P, '', '', [], _, T0, _), atomic_list_concat(['N', T0, L, G, 'E'], X).
+%% A SYMBOL DEMANGLED AS LLVM'S DEMANGLER SPELLS IT (1.6.157; the Itanium ABI's 5.1, llvm::demangle): clang++'s back end names the
+%% callee of GCC's `error' by its symbol demangled -- `call to 'h(std::__1::vector<int, std::__1::allocator<int>> const&, int)' declared
+%% with 'error' attribute' --, where the desugaring's spelling named a library class `?' (cpp_ea_type/2). The forms the program's
+%% functions take: a nested name and its qualifiers, a source name, a template's arguments and its literals, the builtin types, a
+%% const, a volatile, a pointer, a reference, an rvalue reference, an array, a pointer to a function, and the substitutions -- each
+%% prefix of a nested name but the last, each template name and each type that is no builtin one, in the order the symbol reads
+%% them. A form past these (a template's parameter, a member pointer, a local name, an operator's name) fails, and the caller keeps
+%% its own spelling
+cpp_demangle(Sym, Text) :- atom(Sym), atom_codes(Sym, [0'_, 0'Z|Cs]), catch(cpp_dm_encoding(Cs, [], [], _, Text), _, fail), !.
+cpp_dm_encoding(Cs, Rest, S0, S, Text) :- cpp_dm_name(Cs, C1, S0, S1, Name, Tm, CV),
+    ( Tm == yes -> cpp_dm_type(C1, C2, S1, S2, RT), atom_concat(RT, ' ', Pre) ; C2 = C1, S2 = S1, Pre = '' ),   % a template's instance with its result first
+    ( C2 = [0'v] -> Rest = [], S = S2, Ps = [] ; cpp_dm_params(C2, Rest, S2, S, Ps) ),
+    atomic_list_concat(Ps, ', ', PT), atomic_list_concat([Pre, Name, '(', PT, ')', CV], Text).
+cpp_dm_params([], [], S, S, []) :- !.
+cpp_dm_params(Cs, Rest, S0, S, [T|Ts]) :- cpp_dm_type(Cs, C1, S0, S1, T), cpp_dm_params(C1, Rest, S1, S, Ts).
+%% a name: nested, `std::' and an unqualified one, or an unqualified one, each with its template's arguments
+cpp_dm_name([0'N|Cs], Rest, S0, S, Name, Tm, CV) :- !, cpp_dm_quals(Cs, C1, CV), cpp_dm_nested(C1, Rest, S0, S, '', Name, Tm).
+cpp_dm_name([0'S, 0't|Cs], Rest, S0, S, Name, Tm, '') :- !, cpp_dm_unq(Cs, C1, U), atom_concat('std::', U, N0), cpp_dm_targs_opt(C1, Rest, S0, S, N0, Name, Tm).
+cpp_dm_name(Cs, Rest, S0, S, Name, Tm, '') :- cpp_dm_unq(Cs, C1, U), cpp_dm_targs_opt(C1, Rest, S0, S, U, Name, Tm).
+cpp_dm_targs_opt([0'I|Cs], Rest, S0, S, N0, Name, yes) :- !, cpp_dm_add(S0, N0, S1), cpp_dm_targs(Cs, Rest, S1, S, A), atom_concat(N0, A, Name).
+cpp_dm_targs_opt(Cs, Cs, S, S, N, N, no).
+cpp_dm_quals([0'K|Cs], R, CV) :- !, cpp_dm_quals(Cs, R, CV0), atom_concat(' const', CV0, CV).
+cpp_dm_quals([0'V|Cs], R, CV) :- !, cpp_dm_quals(Cs, R, CV0), atom_concat(' volatile', CV0, CV).
+cpp_dm_quals([0'R|Cs], Cs, ' &') :- !.
+cpp_dm_quals([0'O|Cs], Cs, ' &&') :- !.
+cpp_dm_quals(Cs, Cs, '').
+%% a nested name's components: each prefix but the last a substitution, a template name too, then its arguments
+cpp_dm_nested([0'E|Cs], Cs, S, S, P, P, no) :- !, P \== ''.
+cpp_dm_nested(Cs, Rest, S0, S, P0, Name, Tm) :- cpp_dm_component(Cs, C1, S0, S1, P0, P1),
+    (   C1 = [0'I|C2] -> cpp_dm_add(S1, P1, S2), cpp_dm_targs(C2, C3, S2, S3, A), atom_concat(P1, A, P2),
+        ( C3 = [0'E|C4] -> Rest = C4, S = S3, Name = P2, Tm = yes ; cpp_dm_add(S3, P2, S4), cpp_dm_nested(C3, Rest, S4, S, P2, Name, Tm) )
+    ;   C1 = [0'E|C2] -> Rest = C2, S = S1, Name = P1, Tm = no
+    ;   Cs = [0'S|_] -> cpp_dm_nested(C1, Rest, S1, S, P1, Name, Tm)   % `St' and a substitution are no new candidates
+    ;   cpp_dm_add(S1, P1, S2), cpp_dm_nested(C1, Rest, S2, S, P1, Name, Tm) ).
+cpp_dm_component([0'S, 0't|Cs], Cs, S, S, '', std) :- !.
+cpp_dm_component([0'S|Cs], Rest, S, S, '', P) :- !, cpp_dm_sub([0'S|Cs], Rest, S, P).
+cpp_dm_component([0'C, D|Cs], Cs, S, S, P0, P) :- memberchk(D, [0'1, 0'2, 0'3]), !, cpp_dm_last(P0, L), atomic_list_concat([P0, '::', L], P).
+cpp_dm_component([0'D, D|Cs], Cs, S, S, P0, P) :- memberchk(D, [0'0, 0'1, 0'2]), !, cpp_dm_last(P0, L), atomic_list_concat([P0, '::~', L], P).
+cpp_dm_component(Cs, Rest, S, S, P0, P) :- cpp_dm_unq(Cs, Rest, U), ( P0 == '' -> P = U ; atomic_list_concat([P0, '::', U], P) ).
+cpp_dm_last(P, L) :- atomic_list_concat(Ps, '::', P), last(Ps, L0), ( sub_atom(L0, B, _, _, '<') -> sub_atom(L0, 0, B, _, L) ; L = L0 ).
+cpp_dm_unq(Cs, Rest, U) :- cpp_dm_digits(Cs, C1, Ds), Ds \== [], number_codes(N, Ds), length(Id, N), append(Id, Rest, C1), atom_codes(U, Id).
+cpp_dm_digits([D|Cs], R, [D|Ds]) :- code_type(D, digit), !, cpp_dm_digits(Cs, R, Ds).
+cpp_dm_digits(Cs, Cs, []).
+%% the substitutions: S_ the first, S<base 36>_ the later ones, and the ABI's abbreviations
+cpp_dm_sub([0'S, 0'_|Cs], Cs, S, T) :- !, nth0(0, S, T).
+cpp_dm_sub([0'S, 0'a|Cs], Cs, _, 'std::allocator') :- !.
+cpp_dm_sub([0'S, 0'b|Cs], Cs, _, 'std::basic_string') :- !.
+cpp_dm_sub([0'S, 0's|Cs], Cs, _, 'std::string') :- !.
+cpp_dm_sub([0'S, 0'i|Cs], Cs, _, 'std::istream') :- !.
+cpp_dm_sub([0'S, 0'o|Cs], Cs, _, 'std::ostream') :- !.
+cpp_dm_sub([0'S, 0'd|Cs], Cs, _, 'std::iostream') :- !.
+cpp_dm_sub([0'S|Cs], Rest, S, T) :- cpp_dm_seq(Cs, [0'_|Rest], 0, K), K1 is K + 1, nth0(K1, S, T).
+cpp_dm_seq([C|Cs], R, A, K) :- ( code_type(C, digit) -> V is C - 0'0 ; C >= 0'A, C =< 0'Z -> V is C - 0'A + 10 ), !, A1 is A * 36 + V, ( Cs = [0'_|_] -> R = Cs, K = A1 ; cpp_dm_seq(Cs, R, A1, K) ).
+cpp_dm_add(S0, T, S) :- append(S0, [T], S).
+%% a template's arguments, `<a, b>', as LLVM closes them with no space between two `>'
+cpp_dm_targs(Cs, Rest, S0, S, Text) :- cpp_dm_targ_list(Cs, Rest, S0, S, As), atomic_list_concat(As, ', ', A), atomic_list_concat(['<', A, '>'], Text).
+cpp_dm_targ_list([0'E|Cs], Cs, S, S, []) :- !.
+cpp_dm_targ_list([0'L|Cs], Rest, S0, S, [A|As]) :- !, cpp_dm_literal(Cs, C1, A), cpp_dm_targ_list(C1, Rest, S0, S, As).
+cpp_dm_targ_list(Cs, Rest, S0, S, [A|As]) :- cpp_dm_type(Cs, C1, S0, S1, A), cpp_dm_targ_list(C1, Rest, S1, S, As).
+cpp_dm_literal([0'b, 0'0, 0'E|Cs], Cs, false) :- !.
+cpp_dm_literal([0'b, 0'1, 0'E|Cs], Cs, true) :- !.
+cpp_dm_literal([K|Cs], Rest, A) :- memberchk(K-Sf, [0'i-'', 0'j-'u', 0'l-'l', 0'm-'ul', 0'x-'ll', 0'y-'ull']), ( Cs = [0'n|C1] -> Neg = '-' ; C1 = Cs, Neg = '' ),
+    cpp_dm_digits(C1, [0'E|Rest], Ds), Ds \== [], atom_codes(N, Ds), atomic_list_concat([Neg, N, Sf], A).
+%% a type
+cpp_dm_type([C|Cs], Cs, S, S, T) :- cpp_dm_builtin(C, T), !.
+cpp_dm_type([0'D, C|Cs], Cs, S, S, T) :- memberchk(C-T, [0'n-'std::nullptr_t', 0's-char16_t, 0'i-char32_t, 0'u-char8_t]), !.
+cpp_dm_type([0'K|Cs], Rest, S0, S, T) :- !, cpp_dm_type(Cs, Rest, S0, S1, X), atom_concat(X, ' const', T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'V|Cs], Rest, S0, S, T) :- !, cpp_dm_type(Cs, Rest, S0, S1, X), atom_concat(X, ' volatile', T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'P, 0'F|Cs], Rest, S0, S, T) :- !, cpp_dm_fn(Cs, Rest, S0, S1, R, Ps), atomic_list_concat([R, ' (*)(', Ps, ')'], T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'P|Cs], Rest, S0, S, T) :- !, cpp_dm_type(Cs, Rest, S0, S1, X), atom_concat(X, '*', T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'R|Cs], Rest, S0, S, T) :- !, cpp_dm_type(Cs, Rest, S0, S1, X), cpp_dm_ref(X, '&', T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'O|Cs], Rest, S0, S, T) :- !, cpp_dm_type(Cs, Rest, S0, S1, X), cpp_dm_ref(X, '&&', T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'A|Cs], Rest, S0, S, T) :- !, cpp_dm_digits(Cs, [0'_|C1], Ds), Ds \== [], atom_codes(N, Ds), cpp_dm_type(C1, Rest, S0, S1, X), atomic_list_concat([X, ' [', N, ']'], T), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'N|Cs], Rest, S0, S, T) :- !, cpp_dm_nested(Cs, Rest, S0, S1, '', T, _), cpp_dm_add(S1, T, S).
+cpp_dm_type([0'S, 0't|Cs], Rest, S0, S, T) :- !, cpp_dm_unq(Cs, C1, U), atom_concat('std::', U, N0), cpp_dm_type_targs(C1, Rest, S0, S, N0, T).
+cpp_dm_type([0'S|Cs], Rest, S0, S, T) :- !, cpp_dm_sub([0'S|Cs], C1, S0, N0), ( C1 = [0'I|_] -> cpp_dm_type_targs(C1, Rest, S0, S, N0, T) ; Rest = C1, S = S0, T = N0 ).
+cpp_dm_type([D|Cs], Rest, S0, S, T) :- code_type(D, digit), !, cpp_dm_unq([D|Cs], C1, U), cpp_dm_type_targs(C1, Rest, S0, S, U, T).
+cpp_dm_ref(X, R, T) :- ( sub_atom(X, B, 2, _, ' ['), sub_atom(X, _, 1, 0, ']') -> sub_atom(X, 0, B, _, E), B1 is B + 1, sub_atom(X, B1, _, 0, D), atomic_list_concat([E, ' (', R, ') ', D], T) ; atom_concat(X, R, T) ).   % a reference to an array, `int (&) [3]'
+cpp_dm_type_targs([0'I|Cs], Rest, S0, S, N0, T) :- !, cpp_dm_add(S0, N0, S1), cpp_dm_targs(Cs, Rest, S1, S2, A), atom_concat(N0, A, T), cpp_dm_add(S2, T, S).
+cpp_dm_type_targs(Cs, Cs, S0, S, N0, N0) :- cpp_dm_add(S0, N0, S).
+cpp_dm_fn(Cs, Rest, S0, S, R, PT) :- cpp_dm_type(Cs, C1, S0, S1, R), ( C1 = [0'v, 0'E|Rest] -> S = S1, PT = '' ; cpp_dm_fn_params(C1, Rest, S1, S, Ps), atomic_list_concat(Ps, ', ', PT) ).
+cpp_dm_fn_params([0'E|Cs], Cs, S, S, []) :- !.
+cpp_dm_fn_params(Cs, Rest, S0, S, [T|Ts]) :- cpp_dm_type(Cs, C1, S0, S1, T), cpp_dm_fn_params(C1, Rest, S1, S, Ts).
+cpp_dm_builtin(0'v, void). cpp_dm_builtin(0'b, bool). cpp_dm_builtin(0'c, char). cpp_dm_builtin(0'a, 'signed char'). cpp_dm_builtin(0'h, 'unsigned char').
+cpp_dm_builtin(0's, short). cpp_dm_builtin(0't, 'unsigned short'). cpp_dm_builtin(0'i, int). cpp_dm_builtin(0'j, 'unsigned int'). cpp_dm_builtin(0'l, long).
+cpp_dm_builtin(0'm, 'unsigned long'). cpp_dm_builtin(0'x, 'long long'). cpp_dm_builtin(0'y, 'unsigned long long'). cpp_dm_builtin(0'n, '__int128').
+cpp_dm_builtin(0'o, 'unsigned __int128'). cpp_dm_builtin(0'f, float). cpp_dm_builtin(0'd, double). cpp_dm_builtin(0'e, 'long double').
+cpp_dm_builtin(0'g, '__float128'). cpp_dm_builtin(0'w, wchar_t). cpp_dm_builtin(0'z, '...').

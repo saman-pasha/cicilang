@@ -710,10 +710,16 @@ cpp_sure_operand(X) :- X =.. [F, Y], memberchk(F, [neg, pos, bitnot]), !, cpp_su
 cpp_sure_operand(ccast(_, _, _)) :- !.
 cpp_sure_operand(X) :- X =.. [F, Y|_], memberchk(F, [addr, deref, index, member, arrow]), !, cpp_sure_operand(Y).
 cpp_note_auto_local(N) :- ( atom(N), \+ catch('$cpp_autov'(N), _, fail) -> assertz('$cpp_autov'(N)) ; true ).
+%% ... AND A LIBRARY FUNCTION TEMPLATE'S INSTANCE THAT THE PROGRAM'S CODE CALLS (1.6.157; [expr.add]/2): its result is the substitution's,
+%% a pointer to the instance's argument, so `p - std::to_address(q)' over an `int *p' and a `long *q' is clang++'s `'int *' and 'long *'
+%% are not pointers to compatible types', where it built over the operands' bits. An instance whose result is a pointer, made in the
+%% program's code; a library's own body keeps its road (cpp_cxx_strict/0)
+cpp_lib_sure_instance(N) :- nb_getval('$cpp_in_lib', no), sub_atom(N, _, _, _, '.'), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, fn(Ret, _, _)), _, fail),
+    catch(ccl_resolve_type(Ret, ptr(_, _)), _, fail), !.   % an instance's name, `to_address.c1.long'
 %% a callee whose result the program wrote: a function or a pointer to one that the program declares, a C header's function,
 %% no name that `auto' declares and no library's template or member, whose result a substitution gives (1.6.69)
 cpp_sure_callee(N) :- atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ),
-    ( cpp_header_c_name(N) -> true ; catch('$cpp_ita'(_, _, N), _, fail) -> true ; \+ cpp_library_function(N) ), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, R), _, fail),   % ... THE PROGRAM'S OWN FUNCTION BY ITS ITANIUM SYMBOL (1.6.146): declared as the library's (cpp_use_mangled/3), its calls' operands were asked nothing
+    ( cpp_header_c_name(N) -> true ; catch('$cpp_ita'(_, _, N), _, fail) -> true ; \+ cpp_library_function(N) -> true ; cpp_lib_sure_instance(N) ), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, R), _, fail),   % ... THE PROGRAM'S OWN FUNCTION BY ITS ITANIUM SYMBOL (1.6.146): declared as the library's (cpp_use_mangled/3), its calls' operands were asked nothing
     ( R = fn(Ret, _, _) -> true ; R = ptr(_, P), catch(ccl_resolve_type(P, fn(Ret, _, _)), _, fail) ), Ret \== unknown, \+ ccl_dependent_type(Ret), !.
 %% ... A STEP OF A POINTER TO VOID OR TO A FUNCTION (1.6.69; [expr.pre.incr]/1, [expr.post.incr]/1): `vp++' and `++fp' are
 %% clang++'s `arithmetic on a pointer to void' and `arithmetic on a pointer to the function type 'int ()'', where they built

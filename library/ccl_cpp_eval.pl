@@ -673,11 +673,11 @@ cpp_eval_static_class(E, Env, C) :- cpp_eval_type_of(E, Env, T), cpp_eval_target
 %% store of a floating type make one; the four operations, the comparisons, `-', `!' and the conversions take them -- the operands
 %% converted to their common type, the operation exact and rounded to that type (the lowering's own fold: ir_fp_op/4, ir_fp_to/3),
 %% a floating value to an integer truncated toward zero (ccl_w_cast/3), a floating zero false. A division by zero and a NaN are no
-%% constant, as clang++ refuses them, and an overflow is the infinity clang++ folds; a `long double' or a `_Float16' is no value here (`wide'), and a
+%% constant, as clang++ refuses them, and an overflow is the infinity clang++ folds; a `long double' is no value here (`wide'), and a
 %% fold over one fails. 0.257 held a floating value and computed with none: `constexpr double area(double r) { return 3.14159 * r * r;
 %% }' did not fold, a static assertion over it was refused, and a double parameter bound to `2' kept the integer
 cpp_eval_float_kind(T, K) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), \+ memberchk('_Complex', S),
-    ( memberchk(float, S) -> K = float ; memberchk(double, S) -> ( memberchk(long, S) -> K = wide ; K = double ) ; memberchk('_Float16', S) -> K = wide ), !.
+    ( memberchk(float, S) -> K = float ; memberchk(double, S) -> ( memberchk(long, S) -> K = wide ; K = double ) ; memberchk('_Float16', S) -> K = half ), !.   % a _Float16 a value since 1.6.157, below
 cpp_eval_int_type(T) :- catch(ccl_resolve_type(T, RT), _, fail), ccl_cast_shape(RT, _, _), !.
 cpp_eval_float_term('$val'(flt(_, _))) :- !.
 cpp_eval_float_term(E) :- ccl_float_shaped(E).
@@ -692,10 +692,15 @@ cpp_eval_fnum(R, int, X) :- cpp_eval_value(R, V), ( integer(V) -> X is float(V) 
 cpp_eval_fconst(float(X0), double, X) :- !, float(X0), X = X0.
 cpp_eval_fconst(R, K, X) :- ccl_float_shaped(R), catch(ccl_type_of(R, T), _, fail), cpp_eval_float_kind(T, K), K \== wide, catch(ccl_float_operand(R, X0), _, fail), float(X0), cpp_eval_round(K, X0, X).
 cpp_eval_round(float, X0, X) :- !, catch(ir_fp_to(float, X0, X), _, fail), cpp_eval_number(X).
+cpp_eval_round(half, X0, X) :- !, catch(ir_fp_to(half, X0, X), _, fail), cpp_eval_number(X).
 cpp_eval_round(double, X0, X) :- !, ( float(X0) -> X = X0 ; X is float(X0) ), cpp_eval_number(X).
 cpp_eval_round(int, X0, X) :- cpp_eval_round(double, X0, X).
 cpp_eval_number(X) :- float(X), X =:= X.   % an infinity is a value, as clang++ takes `1e308 * 10'; a NaN is none
 cpp_eval_fkind(KA, KB, K) :- ( ( KA == double ; KB == double ) -> K = double ; K = float ).
+%% A `_Float16' VALUE (1.6.157; clang's x86-64 default, -ffloat16-excess-precision=standard): flt(half, X), X the double it is, rounded to
+%% its 11 bits where a _Float16 is made -- a cast, an initialization, a parameter; its arithmetic is a float's, as clang folds it, its
+%% operands promoted and its result rounded to a _Float16 where it is stored. `constexpr _Float16 h = 2; static_assert(h + h == 4);' was
+%% refused, `static assertion expression is not an integral constant expression'
 cpp_eval_fbin(Op, A, B, V) :- cpp_eval_fnum(A, KA, XA0), cpp_eval_fnum(B, KB, XB0), ( KA \== int ; KB \== int ), !, cpp_eval_fkind(KA, KB, K),
     cpp_eval_round(K, XA0, XA), cpp_eval_round(K, XB0, XB),
     (   memberchk(Op, ['+', '-', '*', '/']) -> \+ ( Op == '/', XB =:= 0.0 ), catch(ir_fp_op(Op, XA, XB, X0), _, fail), cpp_eval_round(K, X0, X), V = flt(K, X)   % a division by zero is no constant

@@ -4024,6 +4024,7 @@ ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ bl
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_member_enum(N, S0), !, S = S0.   % a class's enumeration, `S::E' (1.6.74)
 ck_c_spec_text([typedef(N)], N) :- atom(N), !.
+ck_c_spec_text([R], N) :- compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), ck_anon_typedef(K, Ms, N), !.   % an unnamed record that a typedef names, by the typedef's name (1.6.157, ck_anon_typedef/3)
 ck_c_spec_text([struct(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('struct ', Tag, T).
 ck_c_spec_text([union(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('union ', Tag, T).
 ck_c_spec_text([enum(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('enum ', Tag, T).   % `enum e', as clang spells it (0.302): its words were the raw term
@@ -4032,6 +4033,10 @@ ck_c_spec_text(S, T) :- select(bitint(E), S, S1), ck_all_atoms(S1), catch(ccl_bi
 ck_c_spec_text(['_Bool'], bool) :- ccl_lang(c), ( ccl_c23_ ; catch(pp_macro(bool, obj, [B]), _, fail), arg(2, B, '_Bool') ), !.   % C's _Bool as clang spells it (1.6.119): `bool' at C23 and where the macro bool is _Bool, its state at the file's end
 ck_c_spec_text(S, T) :- ck_all_atoms(S), ck_int_spelling(S, T), !.
 ck_c_spec_text(S, T) :- ck_all_atoms(S), atomic_list_concat(S, ' ', T).
+%% AN UNNAMED RECORD THAT A TYPEDEF NAMES ([dcl.typedef]/9, C17 6.7.8; 1.6.157): a typedef of the record itself gives it its name, and
+%% clang spells the record by it -- `&n' of `typedef struct { int b; } NP; NP n;' is `'NP *''. The record's type, the typedef
+%% resolved away, was printed as the raw term, `'ptr([],base([],[struct(anon,[member(...)])]))''
+ck_anon_typedef(K, Ms, N) :- R0 =.. [K, anon, Ms0], catch(ccl_tab_member('$ccl_typedefs', N, base([], [R0])), _, fail), Ms0 == Ms, atom(N), !.
 %% a C++ block's typedef, the unit's under a name of its own (1.6.67, cpp_blktd_named/3): the name its block wrote
 ck_blktd_name(K, N) :- sub_atom(K, B, _, _, '.blktd_'), !, sub_atom(K, 0, B, _, N).
 %% a class's enumeration as clang++ spells it (1.6.74): its key `S.E' is `S::E', the class as its own words spell it

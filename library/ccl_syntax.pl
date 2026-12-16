@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(285).   % 285 (1.6.156): a braced mem-initializer of a pack, `a{t...}', is marked braced (`'$braced'(pack(X))', cpp_subst_elems/3), and a name of a conditional noexcept joins `'$ccl_nxconds'' (ccl_note_nx/1)
+ccl_reader_version(286).   % 286 (1.6.157): a C++ class's base named by a typedef or an alias brings its class's names and its members' types to the class's scan (ccl_cls_alias_key/3), so a read of the global macros changes
+%% ccl_reader_version(285).   % 285 (1.6.156): a braced mem-initializer of a pack, `a{t...}', is marked braced (`'$braced'(pack(X))', cpp_subst_elems/3), and a name of a conditional noexcept joins `'$ccl_nxconds'' (ccl_note_nx/1)
 %% ccl_reader_version(284).   % 284 (1.6.152): a method's `volatile' after an out-of-class definition's parameters is kept as `vol(Sto)' (ccl_sto_quals/3), and a free prototype's volatile is refused with its const and its ref-qualifier. 283 (1.6.150): a free function's prototype with a method's const or ref-qualifier is refused by the reader in clang++'s words (ccl_free_quals_refuse/1), where it was read and its qualifiers dropped. 282 (1.6.149): a method's `volatile' is kept among its qualifiers (ccl_method_quals//1), where a kept read of a C++ summary would serve it dropped. 281 (1.6.148): a call of a friend declared only in its class is no use of an undeclared name (ccl_friend_named/1), where the read refused it. 280 (1.6.147): a struct of no tag and no typedef that holds instances has a drop, `__ccl_drop_anon_<n>', its record sdrop(anon(Ms), D) beside the unit's instances, which a kept read would serve without. 279 (1.6.146): an out-of-class definition's ref-qualifier is kept as `refq(K, Sto)' in its storage slot (ccl_sto_quals/3), which a kept read of a C++ summary would serve without. 278 (1.6.145): a struct's drop that holds instances is named `__ccl_drop_struct_<tag>' or `__ccl_drop_typedef_<name>' (ccl_sdrop_name/2), which a kept read would serve with its old name   % 277 (1.6.144): a declaration of several objects that the autodrop drops is one a declarator, each followed by its drop (ccl_autodrop_split/6), which a kept read would serve   % 276 (1.6.138): `own(fn)' at an owner's declaration reads `release(fn)' beside `own' (ccl_specs/10), a macro file's C text reads `read_first' before a parameter's type, and ccllib's C keeps push, pop and len alone   % 275 (1.6.137): a struct that holds instances has a drop that the read makes and hoists, `struct.<tag>.drop' (ccl_sdrop/4), a block's array of such objects a defer marked `'$autodrops'(V)', a global's literal at file scope a constructor of its own in C (ccl_global_inits/2), a C++ class's member's struct's drop made where the member is read (ccl_member_drops/1)
 %% ccl_reader_version(274).   % 274 (1.6.135): a type macro's fact `item_bit_<macro>' keeps a compound assignment of its element refused (ccl_item_bit/1), the bitset's `b[i] |= x'
 %% ccl_reader_version(273).   % 273 (1.6.134): a structured binding's const head is kept, bindings/4's `c(Ref)', and the names that the reader types are const (ccl_binding_head//1, ccl_bind_consts/2)
@@ -4064,7 +4065,16 @@ ccl_scan_enumerators([tok(p, P, _)|Ts], D, X, Es, R) :- memberchk(P, [')', ']', 
 ccl_scan_enumerators([_|Ts], D, X, Es, R) :- ccl_scan_enumerators(Ts, D, X, Es, R).
 %% a base's names are the class's (its bare name's entry: a base that the program's text has not defined brings none)
 ccl_cls_bases([], Ns, Ns).
-ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :- ( \+ ccl_dep_base(Q), ccl_cls_key_enc(E), ccl_cls_path_of(Q, L), ccl_cls_known_path(E, L, Ms, _) -> append(Ms, Ns0, Ns1) ; Ns1 = Ns0 ), ccl_cls_bases(Bs, Ns1, Ns).
+ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :-
+    (   \+ ccl_dep_base(Q), ccl_cls_key_enc(E), ccl_cls_path_of(Q, L), ccl_cls_known_path(E, L, Ms, _) -> append(Ms, Ns0, Ns1)
+    ;   \+ ccl_dep_base(Q), ccl_cls_path_of(Q, L), last(L, A), ccl_cls_alias_key(A, 0, K), ccl_cls_known(K, Ms) -> append(Ms, Ns0, Ns1)   % ... and one named by a typedef or an alias (1.6.157)
+    ;   Ns1 = Ns0 ), ccl_cls_bases(Bs, Ns1, Ns).
+%% A BASE NAMED BY A TYPEDEF OR AN ALIAS ([class.derived]/2, [dcl.typedef]/2; 1.6.157): `typedef B BB; struct D : BB { ... print(4); }'
+%% over `B::print' calls the member, as clang++ does; the base's names were looked up by the typedef's name, which no class has,
+%% and the call was the global macro's, `macro 'print' failed'. The typedef's type is followed, a few typedefs deep, to the class
+ccl_cls_alias_key(A, D, K) :- D < 4, atom(A), \+ ccl_cls_known(A, _), catch(ccl_typedef_of(A, T), _, fail), nonvar(T), T = base(_, [S]), D1 is D + 1,
+    (   S = typedef(A1), atom(A1) -> ( ccl_cls_known(A1, _) -> K = A1 ; ccl_cls_alias_key(A1, D1, K) )
+    ;   compound(S), ( S = struct(K0, _) ; S = class(_, K0, _, _) ; S = union(K0, _) ), atom(K0), K0 \== anon, ccl_cls_known(K0, _) -> K = K0 ).
 ccl_cls_known(K, Ms) :- atom(K), nb_current('$ccl_cls_names', L), memberchk(K-Ms, L).
 %% A CLASS'S NAMES ARE KEPT BY ITS QUALIFIED NAME TOO (1.6.74): `::b::S', its namespaces' and its enclosing classes' names before
 %% its own, and by its bare name, which two classes of one bare name share; a base and a member defined out of its class find the
@@ -4106,7 +4116,7 @@ ccl_cls_leave(old(F0, TF0)) :- nb_setval('$ccl_cls_frame', f(F0)), ccl_cls_types
 %% out of it; `println("{} {}", n, d)' in a member's body, and `this->n', was `macro: cannot_format(id(n))' -- the macro
 %% asks its argument's type, which no scope of the reader's holds (ccl_cls_member_type/2, under the macro's flag alone)
 ccl_cls_types_open(E, K, Bs) :- findall(T, ( member(base(_, Q), Bs), ccl_cls_path_of(Q, L), ccl_cls_typed_path(E, L, BT), member(T, BT) ), Ts), nb_setval('$ccl_cls_types', f(K, Ts)).
-ccl_cls_typed_path(E, L, Ts) :- ( ccl_cls_find('$ccl_cls_typed', E, L, QK) -> ccl_cls_typed_of(QK, Ts) ; last(L, K), ccl_cls_typed_of(K, Ts) ).   % by the qualified name first (1.6.74)
+ccl_cls_typed_path(E, L, Ts) :- ( ccl_cls_find('$ccl_cls_typed', E, L, QK) -> ccl_cls_typed_of(QK, Ts) ; last(L, K), ccl_cls_typed_of(K, Ts0) -> Ts = Ts0 ; last(L, A), ccl_cls_alias_key(A, 0, K), ccl_cls_typed_of(K, Ts) ).   % by the qualified name first (1.6.74), a typedef's class last (1.6.157)
 ccl_cls_typed_of(K, Ts) :- atom(K), nb_current('$ccl_cls_typed', L), memberchk(K-Ts, L), !.
 ccl_cls_types_keep :- ( nb_current('$ccl_cls_types', f(K, Ts)), atom(K), K \== anon -> ( nb_current('$ccl_cls_typed', L0) -> true ; L0 = [] ), ( select(K-_, L0, L1) -> true ; L1 = L0 ),
     ( atomic_list_concat(Parts, '::', K), last(Parts, B), B \== K, B \== '' -> ( select(B-_, L1, L2) -> true ; L2 = L1 ), nb_setval('$ccl_cls_typed', [K-Ts, B-Ts|L2]) ; nb_setval('$ccl_cls_typed', [K-Ts|L1]) ) ; true ).   % by its bare name too (1.6.74)

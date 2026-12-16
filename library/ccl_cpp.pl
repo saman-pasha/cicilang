@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, cpp_run_units(Units0, Units0q), cpp_qual_defs(Units0q, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_register_units(Units1), cpp_redef_lib_units(Units1), cpp_units(Units1, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the
@@ -1048,6 +1048,25 @@ cpp_redef_lib_item(function(L, Sto, _, N, Ps, V, block(_)), Ss) :- atom(N), N \=
     member(S, Ss), cpp_redef_lib_in(S, N, Sig), !, cpp_redef_throw(redefinition(N), L).
 cpp_redef_lib_item(_, _).
 cpp_redef_lib_static(N, Sig, function(_, static, _, N, Ps2, V2, B2)) :- B2 \== none, catch(cpp_redef_sig(Ps2, V2, Sig2), _, fail), Sig2 == Sig.
+%% ... AND ONE DECLARED AGAIN WITH NO BODY IS THE HEADER'S ([dcl.link]/6: a function declared again with no linkage specification keeps
+%% the linkage of its first declaration; [basic.def.odr]; 1.6.157): `static __inline __uint16_t __bswap_16(__uint16_t x);' after
+%% `<byteswap.h>' made its call a call of nothing, `undefined reference to '__bswap_16'' at the link, where clang++ calls the header's.
+%% The program's declaration is taken out of its items before they are registered, and the call finds the header's function
+cpp_redef_lib_drops(Us0, Us) :- maplist(cpp_redef_lib_drop_unit, Us0, Us).
+cpp_redef_lib_drop_unit(unit(Is0), unit(Is)) :- \+ ( member(I, Is0), cpp_redef_lib_proto(I, N, _, _), \+ cpp_redef_lib_defined(Is0, N) ), !, Is = Is0.
+cpp_redef_lib_drop_unit(unit(Is0), unit(Is)) :- !, cpp_redef_lib_srcs(Is0, Ss, []), ( Ss == [] -> Is = Is0 ; cpp_redef_lib_drop_items(Is0, Is0, Ss, Is) ).
+cpp_redef_lib_drop_unit(U, U).
+cpp_redef_lib_drop_items([], _, _, []).
+cpp_redef_lib_drop_items([I|Is], All, Ss, Out) :-
+    (   I = extern_c(X, Js), is_list(Js) -> cpp_redef_lib_drop_items(Js, All, Ss, Js1), Out = [extern_c(X, Js1)|Out1]
+    ;   cpp_redef_lib_proto(I, N, Ps, V), \+ cpp_redef_lib_defined(All, N), catch(cpp_redef_sig(Ps, V, Sig), _, fail), member(S, Ss), cpp_redef_lib_in(S, N, Sig) -> Out = Out1
+    ;   Out = [I|Out1] ),
+    cpp_redef_lib_drop_items(Is, All, Ss, Out1).
+%% a `static' declaration of a function with no body, at file scope or in an `extern "C"' block; and a definition of the name in the unit
+cpp_redef_lib_proto(function(_, static, _, N, Ps, V, none), N, Ps, V) :- atom(N).
+cpp_redef_lib_proto(declaration(_, static, _, [var(N, fn(_, Ps, V), none)]), N, Ps, V) :- atom(N).
+cpp_redef_lib_proto(extern_c(_, Js), N, Ps, V) :- is_list(Js), member(J, Js), cpp_redef_lib_proto(J, N, Ps, V).
+cpp_redef_lib_defined(Is, N) :- member(I, Is), ( I = function(_, _, _, N0, _, _, B), B \== none, N0 == N -> true ; I = extern_c(_, Js), is_list(Js), cpp_redef_lib_defined(Js, N) ), !.
 %% the unit's library headers, the AST file beside each one's summary, ast(F) -- a header whose summary the read did not write is not
 %% asked --; a header of the program's own is walked for the headers that it includes
 cpp_redef_lib_srcs([], Ss, Ss).

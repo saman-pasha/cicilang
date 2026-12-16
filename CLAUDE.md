@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.156 the versions are: the module 1.6.156 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 285 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 316 (`ccl_lowering_version/1`,
+At 1.6.157 the versions are: the module 1.6.157 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 286 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 317 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -629,7 +629,11 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             file, a macro file's clause for a predicate that exists already (1.6.130); mfiles_two.c, one
                             unit over two macro files that define one predicate, refused, and mfiles_after.c, a unit
                             over the second file read after it (1.6.130); libredef_static.c, a static function of a
-                            library header defined again, for the driver gate (1.6.156)
+                            library header defined again, for the driver gate (1.6.156); excess_lines.c, the excess items
+                            of a struct, a union, a scalar and an array, elided and local, at their own lines,
+                            anonconst_aka.c, anonvol_ptr.c, anonnamed_ptr.c and anonnamed_typedef.c, unnamed records by
+                            their typedef and their key's place, and splicemember.c over splicemember_h.h, a duplicate
+                            member in a file put in place, at the file's line, for the driver gate (1.6.157)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -1177,7 +1181,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             braced pack's narrowing, narrowinst_decl.cpp and narrowinst_pack.cpp, a narrowing in a
                             function template's instance at its line, each refused in clang++'s words, and
                             libredef_static.cpp, a static function of a library header defined again, for the driver
-                            gate (1.6.156)
+                            gate (1.6.156); libmember_default.cpp, a library class's member with no default constructor,
+                            excess_line.cpp, an excess item at its line, errattr_libclass.cpp and errattr_libref.cpp, GCC's
+                            error over a library class's parameter by the demangled symbol, and ptrop_libinst.cpp, a
+                            library instance's pointer beside a pointer of another type, each refused in clang++'s words,
+                            and anonconst_aka.cpp, an unnamed const record's typedef, and nsheader_clash.cpp over
+                            nsheader_h.h, a redefinition in a header put in a namespace's braces, for the driver gate
+                            (1.6.157)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1454,7 +1464,12 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             inlinestatics.cpp, the static locals of inline functions, members, closures and templates'
                             instances (1.6.155); libkept.cpp, what the rules of 1.6.156 keep: unions of library classes
                             with their own special members, braced packs, a class's value elided into a record member,
-                            the C library's static functions and an overload set of which one is noexcept (1.6.156)
+                            the C library's static functions and an overload set of which one is noexcept (1.6.156);
+                            libkept2.cpp, what the rules of 1.6.157 keep: a base named by a typedef or an alias, class
+                            values converted into a record's members at file scope and in a static local, a static
+                            local's record of run-time items, _Float16 constants, library instances' pointers and a
+                            library class's members that construct, and libredeclok.cpp, a static function of a library
+                            header declared again, the header's called (1.6.157)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

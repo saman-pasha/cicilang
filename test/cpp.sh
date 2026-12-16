@@ -866,6 +866,16 @@ for pair in $_l156; do IFS=$_ifs156
   case "$got" in *"$what"*"exit 1"*) if ccl_words_end "$got" "$what" "$what"; then echo "ok   $n.cpp is refused: $what"; else echo "FAIL $n.cpp's words go on past '$what'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
 IFS=$_ifs156; set +f
+echo "-- a library class's member with no default constructor, an excess item's line, GCC's error over a library class's parameter"
+echo "   and a library instance's pointer beside a pointer of another type, each in clang++'s words (1.6.157)"
+_l157="libmember_default:libmember_default.cpp:2: error: constructor for 'W' must explicitly initialize the member 'r' which does not have a default constructor|excess_line:excess_line.cpp:2: error: excess elements in array initializer|errattr_libclass:errattr_libclass.cpp:4: error: call to 'g(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>*)' declared with 'error' attribute: no|errattr_libref:errattr_libref.cpp:4: error: call to 'h(std::__1::vector<int, std::__1::allocator<int>> const&, int)' declared with 'error' attribute: no|ptrop_libinst:ptrop_libinst.cpp:3: error: 'int *' and 'long *' are not pointers to compatible types"
+_ifs157=$IFS; IFS='|'; set -f
+for pair in $_l157; do IFS=$_ifs157
+  n=${pair%%:*}; what=${pair#*:}
+  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$what"*"exit 1"*) if ccl_words_end "$got" "$what" "$what"; then echo "ok   $n.cpp is refused: $what"; else echo "FAIL $n.cpp's words go on past '$what'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got"; failures=$((failures + 1)) ;; esac
+done
+IFS=$_ifs157; set +f
 echo "-- a condition's or an init-statement's name declared again in its body, a member's auto result deduced twice, a parameter"
 echo "   of an abstract class type and functions that differ in their result alone, in clang++'s words (1.6.78)"
 for pair in "autotwice_member:autotwice_member.cpp:1: error: 'auto' in return type deduced as 'int' here but deduced as 'unsigned int' in earlier return statement" "redef_whilecond:redef_whilecond.cpp:2: error: redefinition of 'x'" "redef_ifcond:redef_ifcond.cpp:2: error: redefinition of 'x'" "redef_ifcondelse:redef_ifcondelse.cpp:6: error: redefinition of 'x'" "redef_ifinit:redef_ifinit.cpp:1: error: redefinition of 'x'" "redef_ifelse:redef_ifelse.cpp:1: error: redefinition of 'x'" "redef_rangefor:redef_rangefor.cpp:1: error: redefinition of 'x'" "redef_switchcond:redef_switchcond.cpp:2: error: redefinition of 'x'" "redef_forcond:redef_forcond.cpp:1: error: redefinition of 'x'" "abstract_param:abstract_param.cpp:2: error: parameter type 'A' is an abstract class" "abstract_mparam:abstract_mparam.cpp:2: error: parameter type 'A' is an abstract class" "retonly_decl:retonly_decl.cpp:2: error: functions that differ only in their return type cannot be overloaded"; do
