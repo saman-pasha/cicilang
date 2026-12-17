@@ -196,11 +196,11 @@ dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,           
 dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say,   % the -W flags that name no group, at each input's start (1.6.120)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
-    (   dr_catch(cicilang_ast(F, AST), E1, (dr_pp_warnings, dr_report(F, E1), fail))
+    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, dr_report(F, E1), fail))
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
-        ;   memberchk(ast, Options) -> writeq(AST), nl, Objs = Objs1
+        ;   memberchk(ast, Options) -> ccl_presumed_tree(F, AST, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162)
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
@@ -647,11 +647,11 @@ dr_gnu_mode :- \+ nb_current('$ccl_iso', yes).   % a GNU mode: no -std=c17, c23,
 %% builds are their fixtures' own
 dr_ir(F, AST, IR) :- ccl_lang(cpp), dr_cxx_ir_on, dr_cxx_ir_file(F, AST, P), !,
     (   catch(dr_cxx_ir_read(P, IR0), _, fail) -> dr_say(['served ', F, ' from the IR cache']), IR = IR0
-    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( dr_ir_warned -> true ; catch(dr_cxx_ir_write(P, IR), _, true) ) ).   % ... and a C++ file's not (1.6.120): a second build said none
+    ;   dr_say(['check and lower ', F]), ccl_ir_units([AST], IR), ( dr_ir_warned -> true ; catch(dr_cxx_ir_write(P, IR), _, true) ) ).   % ... and a C++ file's not (1.6.120): a second build said none
 dr_ir(F, AST, IR) :-
     dr_ir_ready, dr_ir_sig(F, AST, Sig),
     (   dr_ir_cached(F, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
-    ;   dr_say(['check and lower ', F]), cicilang_ir([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
+    ;   dr_say(['check and lower ', F]), ccl_ir_units([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
 dr_ir_warned :- nb_current('$ir_warnings', [_|_]), !.   % a body's end's word is among them by then (ir_warn_order/2)
 dr_ir_warned :- nb_current('$cpp_warns', [_|_]).   % ... and the desugaring's own (1.6.122, cpp_warn/1)
 dr_ir_ready :- ccl_kb_ready, dynamic('$ccl_irmeta'/3).                % cheap; an unset global would throw
@@ -779,8 +779,7 @@ dr_report(F, E) :- once(dr_error(F, 0, [E])).
 %% header gives ('$ir_hfile'/2, ir_hdr_take/6, for the debug information), a library header's too, as clang names it.
 %% It was the user's file with the header's line: `main.c:5: error: plain pointer not consumed' for line
 %% 5 of `leak.h', where clang names `./leak.h:5'
-dr_where_file(_, _, P) :- nb_current('$ir_fail_file', P), atom(P), P \== none, !.   % a declaration of the header that the lowering named (ir_unknown_types/1)
-dr_where_file(_, where(Fn, _), P) :- atom(Fn), catch('$ir_hfile'(Fn, P), _, fail), atom(P), !.
+dr_where_file(_, W, P) :- ccl_where_hfile(W, P), !.   % the header that the lowering named (ir_unknown_types/1), or the one that defines the function
 dr_where_file(F, _, F).
 %% A REPORT THAT RAISES AN ERROR OF ITS OWN STILL COUNTS ITS ERROR (0.302): the error and the report's own are said as they are.
 %% It ran out through the driver, which printed no count, and the command took the text of the verdict in cocolog's trace
@@ -2913,12 +2912,10 @@ dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W =
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): a diagnostic's file and line are those that
 %% the last `#line N "F"' or GNU linemarker `# N "F"' above the line gives -- `orig.c:40' for the second line after
-%% `#line 40 "orig.c"', where it said `ln.c:2'. The preprocessor keeps each mapping from its line on ('$pp_linesegs',
+%% `#line 40 "orig.c"', where it said `ln.c:2' (ccl_presumed/4). The preprocessor keeps each mapping from its line on ('$pp_linesegs',
 %% pp_do_line/3), and a file that holds one is kept in no store (ccl_kb_remember/3), so that each build reads it; a line of
 %% no place, 0, is the file alone. `__FILE__' and `__LINE__' followed #line before; the tree's lines are the file's own
-dr_place(F, L) :- ( integer(L), L > 0 -> ( dr_presumed(F, L, PF, PL) -> true ; PF = F, PL = L ), write(PF), write(':'), write(PL) ; write(F) ).
-dr_presumed(F, L, PF, PL) :- atom(F), nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(F, A), _, fail),
-    member(F0-seg(From, D, FN), Ss), From =< L, catch(absolute_file_name(F0, A0), _, fail), A0 == A, !, PL is L + D, PF = FN.
+dr_place(F, L) :- ( integer(L), L > 0 -> ( ccl_presumed(F, L, PF, PL) -> true ; PF = F, PL = L ), write(PF), write(':'), write(PL) ; write(F) ).
 %% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
 %% (library/ccl_wgroups.pl, loaded at a run's first -W flag) or `everything', and `-WNAME' over it on again, the last of the
 %% flags over it deciding; `-Wno-unused-value -Wunused-comparison' says the comparisons' words alone. A WARNING MADE AN ERROR

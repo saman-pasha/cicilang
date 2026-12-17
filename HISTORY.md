@@ -478,6 +478,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.159 | the ABI and hosts records (group C) -- a bit-field of an unnamed record, #pragma pack's notes and order, a library function declared again with another type, pure and const on an object, the math functions as LLVM's intrinsics (Apple's errno-free set and frem), a range-for over a call's array by reference, an array for a template's pointer parameter, an enumerator of an unnamed enumeration; the mac job's first run | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 736, driver 620, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 31 of 31 broken copies caught |
 | 1.6.160 | the mac job's failures mended -- the gates' clang on a Mac LLVM 23's, the case patterns for bash 3.2, checks that name their system, a Darwin triple's deployment target, GCC's alias and Mach-O's sections on Darwin, no _FORTIFY_SOURCE, Mach-O's constructor order, the format's types, the CPU flags' order and a hexadecimal long double by the target, the Mac's C library in the Mac's gate | flow 0 findings, toolchain 17, reader 180, compile 736, driver 624, objects 29, proof, cross 384, libcxx 24; owed: cpp, ccllib; 35 of 35 broken copies caught |
 | 1.6.161 | a report of another program's author and the forms beside it -- the store's key of a read's macros, #line's places, -O's macros, -O and -Og, -ansi, -dM after an #undef, a predefined macro of three parameters, the attributes' and features' answers, an old deployment target's macros and deletes, a named CPU's macros; 1.6.160's last two gates and the mac job's verdict: the deployment target with no --target, an alloca's alignment, clang's every library builtin, a Darwin attribute in an own header, Apple's features and hint attributes, the gates on a Mac and the texts they keep | the chain GREEN: flow 0 findings, toolchain 17, reader 181, compile 736, driver 634, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 1.6.160's C++ gate and ccllib gate GREEN; 38 of 38 broken copies caught |
+| 1.6.162 | #line's places in the doors' error terms and tree, the second report of another program's author -- a syntax error's, an #error's, a refusal's and a check's where, each mapping kept with its read's top file, the command's words mapped once, the tree's lines and -ast-dump's (the owner's decision); C++'s calls of the math functions LLVM's intrinsics, called and never invoked; a unit's external definition of a math function clang's builtin still; the nullability and availability features on every target | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 637, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 25 of 25 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36695,3 +36696,73 @@ store named --target, under which a build keeps no store; its builds dropped it 
 header, Apple's features, the hint attributes, the extensions and C++'s strong enums, the GNU mode of the library builtins and
 two of their names -- were each caught at their first run: 38 of 38 in all. A copy of the deployment target that loads no
 LLVM is caught on a Mac alone, by the Mac's gate's -E -dM, as no Linux read asks it.
+
+## 1.6.162 — #line's places in the doors' error terms and tree, and the C++ math calls
+
+**1.6.162: THE SECOND REPORT OF ANOTHER PROGRAM'S AUTHOR, RUN FROM ITS REDUCTION, ITS CAUSE FOUND HERE AND THE FORMS BESIDE IT
+PROBED (CLAUDE.md's rule of 0.290).** The author's word on 1.6.161: the store's key is right -- one file gives one function with
+no macro, three under `-DWITH_FNS` and one again, in one run and the next --, and `#line` is not: the error term that the read
+throws names `ln.c`, line 3, where clang says `orig.c:40`. 1.6.161 had moved the places of the command's words alone
+(`dr_place/2`); the doors' terms kept the file's own place. The author's question, whether a tree that carried `#line`'s lines
+would cure it, has the answer no: the tree's items hold a line and no file, and a term takes its file from the path that the
+read was given; the term itself must hold the presumed place. The owner then decided that the tree carries `#line`'s lines
+too (item 6), and the step's first chain was stopped at its flow gate so that one chain proves both.
+
+1. THE DOORS' ERROR TERMS ARE AT `#line`'S PLACE (`ccl_presumed_error/2`, `ccl_ir_presumed_throw/2`): `cicilang_ast/2,3` answer
+   `syntax_error(cicilang_ast('orig.c', line(40), near(40)))` where they answered `ln.c`, 3, and each `here(F, L)` and `here(F,
+   L, In)` of an `#error`, a refusal, a static assertion or a macro's fault likewise; `cicilang_ir/2` answers `where(bad,
+   here('orig.c', 40))` where `#line` names another file and `where(bad, line(40))` under `#line 40` alone. A where's file is the
+   header that the lowering names, else the one unit's file, found by the print that its read noted -- the count of its items
+   and the heads of its first and last eight; two files of one text give one print, and the newer read's is found, as the
+   probe of `#line 40 "orig.c"` beside `#line 40` over one text showed (`orig.c` answered for both before). The command reads
+   the raw terms through `ccl_read_whole/2` and `ccl_ir_units/2`, so its words are mapped once: the driver gate's `#line` check
+   holds a syntax error and an `#error` after `#line 100` alone, which a second mapping would move. Reader `k181`.
+2. EACH MAPPING STAYS WITH ITS READ'S TOP FILE (`pp_do_line/3`, `ccl_linesegs_drop/1`, `ccl_presumed/4`, written once where
+   `dr_presumed/4` was the driver's): each run of the preprocessor emptied the list of mappings, a header's run too, so a unit
+   read before another file lost its places before its lowering; a top read now drops its own file's old mappings and no
+   other's. A file read under `-DWITH_LINE`, whose `#line` maps its error, and again under none gives the file's own line.
+3. THE C++ CALLS OF THE MATH FUNCTIONS ARE LLVM'S INTRINSICS, AS CLANG++'S (`ir_math_call/3`, lowering 321): `floor(x)` and
+   `std::floor(x)` over the C library's function were the library's calls in C++, and are `llvm.floor.f64` as in C since
+   1.6.159. The first probe of the change failed a build: libc++'s `noexcept` `std::floor(float)` invoked `llvm.floor.f32` under
+   C++'s rules of exceptions, which LLVM refuses (`Cannot invoke an intrinsic`); an intrinsic and a math function are called,
+   never invoked (`ir_math_call_emit/6`), and a math function that clang's builtin names is a callee that does not throw
+   (`ir_nothrow_callee/1`, `ir_math_call_fits/1,2`), as clang++'s nounwind builtin is -- `sqrt`, `sqrtf` and `fmod` were invoked
+   in a `noexcept` function on x86-64. The driver gate holds `test/cpp/mathcalls_ir.cpp`'s calls, its `noexcept` function's
+   among them, to clang++'s on x86-64 Linux and Apple's arm64, and the C++ gate builds and runs `test/cpp/run/mathstd.cpp`.
+4. THE NULLABILITY AND AVAILABILITY FEATURES ON EVERY TARGET (`pp_apple_feature/2`, reader 290): `__has_feature(nullability)`
+   and the availability attribute's features answer 1 off a Darwin target too, as clang's; libc++'s `_LIBCPP_DIAGNOSE_NULLPTR`
+   is `_Nonnull` on Linux, as in clang++'s read. The driver gate's check of Apple's features runs on x86-64 Linux too.
+5. A UNIT'S EXTERNAL DEFINITION OF A MATH FUNCTION IS CLANG'S BUILTIN STILL (`ir_units/1`, `ir_math_call_fits/2`): 1.6.159 took
+   any function that the unit defines as the unit's own, `double floor(double x) { ... }` called as `@floor`, where clang calls
+   `llvm.floor.f64` -- a program whose own `fabs` adds 100 returned 105 here and 5 by clang's build --; a static definition alone
+   is the unit's, `@fabs` by both. Found by a broken copy of this step's own refactoring, which no check caught: no fixture
+   defined a math function. The driver gate holds `test/c/mathowns_ir.c`'s calls to clang's on x86-64 Linux and Apple's arm64.
+6. THE TREE'S LINES ARE `#line`'S (THE OWNER'S DECISION of 2026-12-17; `ccl_door_ast/2,3`, `ccl_door_ir/2`, `ccl_presumed_tree/3`,
+   `ccl_line_form/2`): the tree that `cicilang_ast/2,3` answers, and `-ast-dump`'s, carries the presumed line in each item
+   and statement -- `hok` at 70 by its header's `#line 70 "hdr_orig.h"`, `ok` at 3, `bad` at 40 and its return at 41, `last`
+   at 10 after `#line 10`, each function where clang 23's tree dump has it --, and `cicilang_ast/3`'s tokens left unread too.
+   The passes keep the file's own lines, by which they order declarations and read the file's text: the door keeps the
+   read's own tree by the answered tree's print, and `cicilang_ir/2` lowers that. A line is the first argument of 54 forms
+   that the reader writes with its line first, gathered from the trees of the C fixtures and of a quarter of the C++ ones and
+   from the reader's text; ten forms whose first argument is an integer are values (`int/1`, `chr/1`, `wchr/1` ...). Reader
+   `k182`; the driver gate holds `-ast-dump`'s functions to clang's dump.
+
+FOUND BY THE STEP'S PROBES, IN NOT DONE: a `noexcept` function's terminate handler stands where none of its calls may throw,
+`_ZSt9terminatev`, `__cxa_begin_catch` and `__cxa_end_catch` named where clang++ names none; libc++'s inline `std::floor(float)`
+is `floor.float`, where clang++'s symbol is `_ZSt5floorf`.
+
+THE MAC JOB OVER 1.6.161: RED, its first run with the texts that a failure keeps (run 49950651706 on 1.6.161's commit): the reader 169 ok and 12 failures, the compile gate 550 ok and 163 failed, the driver 563 ok and 65 failed, the objects and the proof GREEN, the Mac's gate 37 ok and 13 failures -- where 1.6.160's run had 10 compile failures. ITS CAUSE WAS 1.6.161'S OWN, found in its logs and reproduced here with one line: the availability attribute's features that 1.6.161 answered on a Darwin target made Apple's headers write `__attribute__((availability(macos,introduced=10.15.4)))` in each `API_AVAILABLE(...)`, and 1.6.85's check of a pp-number refused the version as `invalid suffix '.4' on floating constant` -- each read of <stdlib.h> stopped at <_stdlib.h>'s line 241, malloc, free, strlen and calloc were undeclared in the builds, libc++'s <cstring> and <string> lost theirs, and -E -dM stopped before 6168 of the headers' macros. This step changes no Darwin read; the mend is 1.6.163's, whose commit the job runs over, as a run over this one would fail the same way
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (617 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 183 ok (4 s); the compile gate GREEN, 736 ok and 0 failed (60 s); the driver GREEN, 637 ok and 0 failed (1049 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 50 ok (238 s); the cross gate GREEN, 384 ok (432 s); the library read GREEN, 24 ok (241 s); the C++ gate GREEN, 2407 ok (1900 s); the ccllib gate GREEN, 806 ok (2018 s). The C++ gate's first run was RED by one fixture of 2407, the step's own: `mathstd.expect` held the program's lines and not the `exit 0` line that the gate adds after a run, as the probe that saw it pass had compared the output alone; the line added, the gate ran again over the same library, and its line is the one above.
+
+THE BROKEN COPIES: 25 texts of the library, each a rule of this step broken on purpose -- the doors' mapping, its here/2, its syntax error and
+the last argument of a formal; the drop of a file's old mappings, a run that empties them again and a mapping's top file; the
+one unit's print, its newest first and the same file's where; the command's raw read and raw lowering; a math call that may be
+invoked, the math functions that do not throw, C++'s math calls, the features' Darwin guard, the unit's own math function and
+its static test; the doors' tree, the read's own tree lowered, a form of a line, a header's lines, the tokens left unread, the
+tree read before a stop and -ast-dump's tree. 22 of 25 were caught at their first run. Three were not, each for want of a
+form: a run that empties the mappings again, as the fifth part of k181 read hello.c after the file, which the store served with
+no run, and reads lineterm.c now; the command's read through the door, as the driver's #line check held no error of the read
+whose words take the term's line -- a syntax error after `#line 100` alone did not do it either, its words reading the stuck
+tokens' lines, and an `#error` there did; and the unit's own math function, as no fixture defined one, which found item 5.
+Each was caught after its form was added: 25 of 25.

@@ -358,7 +358,7 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []), nb_setval('$pp_linesegs', []),
+    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
     nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no).   % the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
@@ -1412,8 +1412,22 @@ pp_do_line(W, R, L) :- W \== [], number_codes(N, W), pp_current_file(F0), nb_get
     ( memberchk(F0-lm(_, FOld), M0) -> true ; FOld = F0 ),
     pp_ws(R, R1), ( R1 = [34|R2], append(NCs, [34|_], R2) -> atom_codes(FN, NCs) ; FN = FOld ),
     D is N - (L + 1), ( select(F0-_, M0, M1) -> true ; M1 = M0 ), nb_setval('$pp_linemap', [F0-lm(D, FN)|M1]),
-    From is L + 1, ( nb_current('$pp_linesegs', S0) -> true ; S0 = [] ), nb_setval('$pp_linesegs', [F0-seg(From, D, FN)|S0]), !.   % each mapping from its line on, the newest first: the diagnostics' places (dr_presumed/4, 1.6.161)
+    From is L + 1, ( nb_current('$pp_linesegs', S0) -> true ; S0 = [] ), pp_seg_top(Top), nb_setval('$pp_linesegs', [F0-seg(From, D, FN, Top)|S0]), !.   % each mapping from its line on, the newest first, with its read's top file: the diagnostics' places and the doors' (ccl_presumed/4, 1.6.161, 1.6.162)
 pp_do_line(_, _, _).
+%% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): the file and line that the last `#line N "F"',
+%% `#line N' or GNU linemarker `# N "F"' above line L of file F gives -- `orig.c', 40 for the second line after `#line 40
+%% "orig.c"' --; it fails where no mapping covers the line. EACH MAPPING STAYS WITH ITS READ'S TOP FILE (1.6.162): a read of
+%% that file drops its old mappings (ccl_linesegs_drop/1) and no other run does, so that the lowering's words of a unit read
+%% before another one keep their places -- each run of the preprocessor, a header's run too, emptied the list, and a C++
+%% desugaring that read a header after the file lost the file's mappings. The driver's words (dr_place/2) and the doors'
+%% error terms (ccl_presumed_error/2) read it, and a file that holds one is kept in no store (ccl_kb_linemapped/1)
+ccl_presumed(F, L, PF, PL) :- integer(L), L > 0, atom(F), nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(F, A), _, fail),
+    member(F0-seg(From, D, FN, _), Ss), From =< L, catch(absolute_file_name(F0, A0), _, fail), A0 == A, !, PL is L + D, PF = FN.
+pp_seg_top(T) :- nb_current('$ccl_src_file', T0), atom(T0), catch(absolute_file_name(T0, T), _, fail), !.
+pp_seg_top(none).
+ccl_linesegs_drop(File) :- nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(File, A), _, fail), !,
+    findall(S, ( member(S, Ss), \+ S = _-seg(_, _, _, A) ), Ks), nb_setval('$pp_linesegs', Ks).
+ccl_linesegs_drop(_).
 pp_ws([C|Cs], R) :- ( C =:= 32 ; C =:= 9 ), !, pp_ws(Cs, R).
 pp_ws(Cs, Cs).
 %% A UNIVERSAL CHARACTER NAME IN A MACRO'S NAME is the character it names (C17 6.4.3, 6.4.2.1; 0.213), as the lexers read
@@ -1779,7 +1793,8 @@ pp_builtin_answer('__has_extension', [tok(_, datasizeof, _)], 1) :- !.
 %% compiler's words do since 1.6.125; glibc's `__attribute_deprecated_msg__' was the plain `deprecated', the Mac's gate's
 %% C library part found it
 pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), memberchk(F, [attribute_deprecated_with_message, attribute_unavailable_with_message, enumerator_attributes]), !.   % `__x__' as x, as clang reads a feature's name
-%% ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td): on a Darwin target
+%% ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td): on every target
+%% since 1.6.162, as clang answers them -- libc++'s `_LIBCPP_DIAGNOSE_NULLPTR' is `_Nonnull' on Linux too --, on a Darwin target before:
 %% `__has_feature' and `__has_extension' of the nullability qualifiers (`_Nonnull' and kin, which the reader takes and drops),
 %% of `assume_nonnull' and of the availability attribute and its messages are 1; on every target `__has_extension' of C's fixed
 %% enum type and of `#pragma clang attribute' push and pop, and in C++ both of `cxx_strong_enums'; and `__has_attribute' of
@@ -1805,7 +1820,7 @@ pp_gnu_attribute(N) :- pp_hint_attribute(N), !.
 pp_apple_feature(_, F) :- memberchk(F, [nullability, nullability_on_arrays, nullability_on_classes, nullability_nullable_result, assume_nonnull,
     attribute_availability, attribute_availability_with_message, attribute_availability_app_extension, attribute_availability_swift,
     attribute_availability_with_strict, attribute_availability_with_replacement, attribute_availability_tvos, attribute_availability_watchos,
-    attribute_availability_driverkit, attribute_availability_in_templates, attribute_availability_with_version_underscores]), catch(pp_os(darwin), _, fail).
+    attribute_availability_driverkit, attribute_availability_in_templates, attribute_availability_with_version_underscores]).
 pp_apple_feature('__has_extension', F) :- memberchk(F, [cxx_fixed_enum, pragma_clang_attribute_external_declaration]).
 pp_apple_feature(_, cxx_strong_enums) :- ccl_lang(cpp).
 pp_hint_attribute(N) :- memberchk(N, [swift_name, swift_private, swift_attr, swift_async, swift_error, swift_bridge, swift_newtype, swift_async_name,

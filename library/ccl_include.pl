@@ -58,6 +58,8 @@
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- dynamic ccl_include_dir/1.
+:- dynamic '$ccl_lm_unit'/2.   % the unit of a top read that #line maps, by its print (ccl_lm_note/2, 1.6.162)
+:- dynamic '$ccl_lm_raw'/3.   % the read's own tree of a tree at #line's lines that a door answered, by its print (ccl_door_tree/3, 1.6.162)
 
 %% ---- what lives only in this process ----------------------------------------
 %% A `:- dynamic' here PERSISTS under the store (see RULES.md), so the units
@@ -174,7 +176,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, retractall('$ccl_ast'(Path, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(Path, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -242,7 +244,7 @@ ccl_kb_forget_each([P|Ps]) :- ccl_kb_forget_items(P), ccl_kb_forget_each(Ps).
 %% build read it again (the reader gate's later process, 18 s over Apple's headers)
 ccl_kb_remember(Path, What0, Unit) :-
     ccl_kb_ready,
-    (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (dr_presumed/4)
+    (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
     ;   ccl_kb_key(Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), retractall('$ccl_ast'(Path, key(_, V), _)), ccl_kb_forget_level(Path, V),
@@ -258,6 +260,78 @@ ccl_kb_remember(Path, What0, Unit) :-
 ccl_kb_linemapped(Path) :- nb_current('$pp_linesegs', [_|_]), nb_getval('$pp_linesegs', Ss), catch(absolute_file_name(Path, A), _, fail),
     member(F0-_, Ss), catch(absolute_file_name(F0, A0), _, fail), A0 == A, !.
 ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), retractall(T).
+%% THE DOORS' ERROR TERMS ARE AT #line'S PLACE (1.6.162), as clang's diagnostics are and the command's words have been since
+%% 1.6.161: cicilang_ast/2 and /3 answer `syntax_error(cicilang_ast(F, line(L), near(N)))', its lexical forms and each
+%% `here(F, L)' and `here(F, L, In)' with the file and line that ccl_presumed/4 gives -- `orig.c', 40 where they said `ln.c',
+%% 3 under `#line 40 "orig.c"' --, and cicilang_ir/2 answers `where(Fn, line(L))' with the presumed line, or
+%% `where(Fn, here(F, L))' where #line names another file. A where's file is the header that the lowering names, else the
+%% file of the one unit that the door was given, by the print that its read noted ('$ccl_lm_unit'/2, ccl_lm_note/2); given
+%% several units, a where of a unit's own function keeps the file's line. The command reads the raw terms
+%% (ccl_read_whole/2, ccl_ir_units/2), and its words are mapped once, by dr_place/2. The doors' tree carries the presumed lines too (below)
+ccl_read_whole(File, AST) :- ccl_read_file(File, AST, Rest),
+    ( Rest == [] -> true ; Rest = [tok(_, _, L)|_], ccl_farthest(Far), throw(error(syntax_error(cicilang_ast(File, line(L), near(Far))), cicilang_ast(File, AST))) ).
+ccl_presumed_throw(E) :- ccl_presumed_error(E, E1), throw(E1).
+ccl_presumed_error(error(F0, C0), error(F, C)) :- !, ccl_presumed_part(F0, F), ccl_presumed_part(C0, C).
+ccl_presumed_error(E, E).
+ccl_presumed_part(here(F, L), here(PF, PL)) :- !, ccl_presumed_or(F, L, PF, PL).
+ccl_presumed_part(cicilang_ast(F, A0), cicilang_ast(F, A)) :- nonvar(A0), A0 = unit(_), !, ccl_presumed_tree(F, A0, A).   % the tree read before the stop, at #line's lines
+ccl_presumed_part(here(F, L, In), here(PF, PL, In)) :- !, ccl_presumed_or(F, L, PF, PL).
+ccl_presumed_part(syntax_error(cicilang_ast(F, line(L), near(N))), syntax_error(cicilang_ast(PF, line(PL), near(PN)))) :- !,
+    ccl_presumed_or(F, L, PF, PL), ccl_presumed_or(F, N, _, PN).
+ccl_presumed_part(syntax_error(cicilang_ast(F, K, line(L))), syntax_error(cicilang_ast(PF, K, line(PL)))) :- !, ccl_presumed_or(F, L, PF, PL).
+ccl_presumed_part(T0, T) :- compound(T0), T0 =.. [N|As0], append(Bs, [H0], As0), nonvar(H0), ( H0 = here(_, _) ; H0 = here(_, _, _) ), !,
+    ccl_presumed_part(H0, H), append(Bs, [H], As), T =.. [N|As].   % refusal(M, here(F, L)), macro_error(M, here(F, L)) and their kin
+ccl_presumed_part(T, T).
+ccl_presumed_or(F, L, PF, PL) :- ( ccl_presumed(F, L, PF0, PL0) -> PF = PF0, PL = PL0 ; PF = F, PL = L ).
+ccl_ir_presumed_throw(Units, error(E, where(Fn, line(L)))) :- ccl_ir_where_file(Units, where(Fn, line(L)), P), ccl_presumed(P, L, PF, PL), !,
+    ( catch(absolute_file_name(PF, A), _, fail), catch(absolute_file_name(P, A), _, fail) -> W = where(Fn, line(PL)) ; W = where(Fn, here(PF, PL)) ), throw(error(E, W)).
+ccl_ir_presumed_throw(_, E) :- ccl_presumed_throw(E).
+ccl_ir_where_file(_, W, P) :- ccl_where_hfile(W, P), !.
+ccl_ir_where_file([U], _, P) :- '$ccl_lm_unit'(_, _), !, ccl_unit_print(U, K), '$ccl_lm_unit'(K, P), !.
+%% a where's header: the one whose declaration the lowering named ('$ir_fail_file', ir_unknown_types/1), else the header that
+%% defines the function ('$ir_hfile'/2); the command's words read it too (dr_where_file/3)
+ccl_where_hfile(_, P) :- nb_current('$ir_fail_file', P), atom(P), P \== none, !.
+ccl_where_hfile(where(Fn, _), P) :- atom(Fn), catch('$ir_hfile'(Fn, P), _, fail), atom(P), !.
+%% a top read of a file that #line maps notes its unit's print: its count of items and the heads of its first and last eight;
+%% two files of one text give one print, and the newer read's file is the one found
+ccl_lm_note(File, AST) :- nb_current('$ccl_reading', []), ccl_kb_linemapped(File), catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
+    retractall('$ccl_lm_unit'(_, A)), asserta('$ccl_lm_unit'(K, A)).   % the newest first: two files of one text have one print, and the door lowers the last read
+ccl_lm_note(_, _).
+ccl_unit_print(unit(Is), p(N, Hs)) :- is_list(Is), length(Is, N),
+    findall(F/Ar-X, ( nth1(K, Is, I), ( K =< 8 ; K > N - 8 ), functor(I, F, Ar), ( Ar > 0, arg(1, I, X), atomic(X) -> true ; X = none ) ), Hs).
+%% THE TREE'S LINES ARE #line'S (1.6.162, THE OWNER'S DECISION of 2026-12-17; clang's tree dump shows the presumed places):
+%% the doors answer a tree whose items and statements carry the line that ccl_presumed/4 gives -- `bad' at 40 under `#line 40
+%% "orig.c"', a header's items by the header's own mappings, as clang's dump has them --, and the passes read the file's
+%% own lines, by which they order declarations and read the file's text: cicilang_ir/2 lowers the read's own tree, which the
+%% door kept by the answered tree's print ('$ccl_lm_raw'/3); a tree that the caller changed is lowered as given. A line is
+%% the first argument of a form of ccl_line_form/2 -- each form that the reader writes with its line first, found over the
+%% fixtures' trees --; a value's integer, int(1) or chr(65), is none. cicilang_ast/3's tokens left unread carry them too
+ccl_door_ast(File, AST) :- catch(ccl_read_whole(File, AST0), E, ccl_presumed_throw(E)), ccl_door_tree(File, AST0, AST).
+ccl_door_ast(File, AST, Rest) :- catch(ccl_read_file(File, AST0, Rest0), E, ccl_presumed_throw(E)), ccl_door_tree(File, AST0, AST),
+    ( ccl_lines_mapped(File) -> findall(tok(K, V, PL), ( member(tok(K, V, L), Rest0), ccl_presumed_or(File, L, _, PL) ), Rest) ; Rest = Rest0 ).
+ccl_door_ir(Units0, IR) :- ccl_door_raws(Units0, Units), catch(ccl_ir_units(Units, IR), E, ccl_ir_presumed_throw(Units, E)).
+ccl_door_tree(File, AST0, AST) :- ccl_presumed_tree(File, AST0, AST), AST \== AST0, catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
+    retractall('$ccl_lm_raw'(_, A, _)), asserta('$ccl_lm_raw'(K, A, AST0)).
+ccl_door_tree(_, AST, AST).
+ccl_door_raws(Us, Us) :- \+ '$ccl_lm_raw'(_, _, _), !.
+ccl_door_raws([], []).
+ccl_door_raws([U|Us], [R|Rs]) :- ( ccl_unit_print(U, K), '$ccl_lm_raw'(K, _, R0) -> R = R0 ; R = U ), ccl_door_raws(Us, Rs).
+ccl_presumed_tree(File, unit(Is0), unit(Is)) :- ccl_lines_mapped(File), !, ccl_presumed_walk(File, Is0, Is).
+ccl_presumed_tree(_, AST, AST).
+%% a read whose run took a #line, the file's or a header's ('$pp_linesegs', each entry with its read's top file)
+ccl_lines_mapped(File) :- nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(File, A), _, fail), memberchk(_-seg(_, _, _, A), Ss), !.
+ccl_presumed_walk(_, T, T) :- \+ compound(T), !.
+ccl_presumed_walk(F, [X0|Xs0], [X|Xs]) :- !, ccl_presumed_walk(F, X0, X), ccl_presumed_walk(F, Xs0, Xs).
+ccl_presumed_walk(F, include(L0, S, file(P, H, U0)), include(L, S, file(P, H, U))) :- !, ccl_presumed_or(F, L0, _, L),
+    ( atom(P), ccl_kb_linemapped(P) -> ccl_presumed_walk(P, U0, U) ; U = U0 ).   % a header's items by its own mappings, one with none whole
+ccl_presumed_walk(F, T0, T) :- T0 =.. [N, L0|As0], integer(L0), functor(T0, N, Ar), ccl_line_form(N, Ar), !, ccl_presumed_or(F, L0, _, L),
+    ccl_presumed_walk(F, As0, As), T =.. [N, L|As].
+ccl_presumed_walk(F, T0, T) :- T0 =.. [N|As0], ccl_presumed_walk(F, As0, As), T =.. [N|As].
+ccl_line_form(N, Ar) :- memberchk(N/Ar, [include/3, directive/2, static_assert/3, function/7, declaration/4, typedef/2, declare/2, expansion/3,
+    if/4, while/3, do/3, for/5, return/1, return/2, break/1, continue/1, goto/2, switch/3, case/3, default/2, label/3, expr/2, defer/3,
+    cocolog/2, gnu_asm/2, gnu_asm_file/2, igoto/2, label_addr/2, list_lit/3, tagdef/2, deprecated/2, unavailable/3,
+    assume/2, at/2, bindings/4, co_return/2, concept/3, ctor/5, ctor_def/6, deduction_guide/4, dtor/3, dtor_def/4, explicit_instantiation/2,
+    extern_c/2, extern_template/2, for_each/4, friend/2, if_consteval/4, if_constexpr/4, method/7, namespace/3, template/3, try/3, using/2]).
 %% A READ WHOSE BUILD SAID A WARNING IS NOT KEPT (1.6.122; the driver's dr_ir_warnings/1), as a read whose run said a #warning is
 %% none (1.6.102) and an IR whose lowering said a warning (1.6.104): a warning's words read the file's macros -- C's `_Bool' is
 %% `bool' where the macro bool is _Bool, a value that a macro writes has clang's note `expanded from macro', stdbool's `true'

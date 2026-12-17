@@ -1749,13 +1749,39 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `dr_error/3` throws `ccl_why(File, Line, Parts)` after it writes an error the driver says (`dr_why_stop/3`). A
   build reads the global once per report site and once per error it reports. (0.144, 0.146)
 - A PLACE AS `#line` GIVES IT (1.6.161, a report of another program's author; C17 6.10.4, clang's presumed location;
-  `dr_place/2`, `dr_presumed/4`): a diagnostic's file and line, and an `In file included from` line's, are those that the
+  `dr_place/2`, `ccl_presumed/4`): a diagnostic's file and line, and an `In file included from` line's, are those that the
   last `#line N "F"`, `#line N` or GNU linemarker `# N "F"` above the line gives -- `orig.c:40` for the line after `#line 40
   "orig.c"`, where it said the file's own `ln.c:2` --, the preprocessor keeping each mapping from its line on
-  (`'$pp_linesegs'`, `pp_do_line/3`). `__FILE__` and `__LINE__` followed `#line` before. THE TREE'S LINES ARE THE FILE'S OWN
-  (cicilang_ast/2,3 and the thrown error's `here(File, Line)`): the passes order declarations by them and read the file's text
-  by them; clang's tree dump shows the presumed lines (Not done). The driver gate holds five files' first errors, a header's
-  among them, and a second build over the store, to clang 23's.
+  (`'$pp_linesegs'`, `pp_do_line/3`). `__FILE__` and `__LINE__` followed `#line` before. The passes read the file's own lines,
+  by which they order declarations and read the file's text; the tree that the doors answer carries the presumed lines since
+  1.6.162 (below). The driver gate holds five files' first errors, a header's among them, a line alone after a
+  file, which a second mapping would move, and a second build over the store, to clang 23's. (1.6.161, 1.6.162)
+- EACH MAPPING STAYS WITH ITS READ'S TOP FILE (1.6.162; `pp_do_line/3`, `ccl_linesegs_drop/1`): an entry of
+  `'$pp_linesegs'` holds the top file of the read that ran its `#line`, a top read of a file drops that file's old entries,
+  and no run of the preprocessor empties the list -- each run did, a header's run too, so a unit read before another file
+  lost its mappings before its lowering. Reader `k181` reads a file under `-DWITH_LINE`, whose `#line` maps its error, and
+  again under none, whose error is at its own line.
+- THE DOORS' ERROR TERMS ARE AT `#line`'S PLACE (1.6.162, the second report of another program's author; clang's presumed
+  location; `ccl_presumed_error/2`, `ccl_ir_presumed_throw/2`): `cicilang_ast/2,3` answer `syntax_error(cicilang_ast(F,
+  line(L), near(N)))`, the lexical forms and each `here(F, L)` and `here(F, L, In)` with the file and the line that
+  `ccl_presumed/4` gives -- `orig.c`, 40 where the term said `ln.c`, 3 under `#line 40 "orig.c"` --, and `cicilang_ir/2`
+  answers `where(Fn, line(L))` with the presumed line, or `where(Fn, here(F, L))` where `#line` names another file. A
+  where's file is the header that the lowering names (`ccl_where_hfile/2`, which the command reads too), else the file of
+  the one unit that the door was given, found by the print that its read noted (`'$ccl_lm_unit'/2`, `ccl_lm_note/2`: its
+  count of items and the heads of its first and last eight; of two files of one text, the newer read's). Given several
+  units, a where of a unit's own function keeps the file's line. The command reads the raw terms (`ccl_read_whole/2`,
+  `ccl_ir_units/2`) and maps its words once (`dr_place/2`). Reader `k181`: a syntax error, an `#error`, a check's error,
+  `#line 40` alone, a unit read before another file, a read again under no `-D`, and a refusal's `here(F, L)`.
+- THE TREE'S LINES ARE `#line`'S (1.6.162, THE OWNER'S DECISION of 2026-12-17; clang's tree dump shows the presumed places;
+  `ccl_door_ast/2,3`, `ccl_door_ir/2`, `ccl_presumed_tree/3`, `ccl_line_form/2`): the tree that `cicilang_ast/2,3` answers, and
+  `-ast-dump`'s, carries in each item and statement the line that `ccl_presumed/4` gives -- `bad` at 40 and its return at 41
+  under `#line 40 "orig.c"`, a header's items by the header's own mappings --, and `cicilang_ast/3`'s tokens left unread
+  too; the item holds a line and no file, and a `#line` of a header stays its `directive/2` item. A line is the first argument
+  of a form that the reader writes with its line first (`ccl_line_form/2`, found over the fixtures' trees); a value's integer,
+  `int(1)` or `chr(65)`, is none. The passes read the file's own lines: `cicilang_ir/2` lowers the read's own tree, which the
+  door kept by the answered tree's print (`'$ccl_lm_raw'/3`), and a tree that the caller changed is lowered as given. A file
+  with no `#line` in its read is answered as read. Reader `k182` (`linetree.c` over `linetree_h.h`: `hok` at 70, `ok` at 3,
+  `bad` at 40, `last` at 10, as clang 23's dump); the driver gate holds `-ast-dump`'s functions to clang's dump.
 
 ### Compile and link
 
@@ -2646,7 +2672,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `enumerator_attributes` ARE 1 (1.6.161), at every level of both languages, `__x__` read as x, as clang's: glibc's
   `__attribute_deprecated_msg__(msg)` dropped its message. The driver gate holds 27 attributes and 4 features to clang's in
   C and C++. ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td;
-  `pp_apple_feature/2`, `pp_hint_attribute/1`): on a Darwin target `__has_feature` and `__has_extension` of the nullability
+  `pp_apple_feature/2`, `pp_hint_attribute/1`): on every target (1.6.162; on a Darwin target alone before, where libc++'s
+  `_LIBCPP_DIAGNOSE_NULLPTR` was nothing on Linux and clang++'s `_Nonnull`) `__has_feature` and `__has_extension` of the nullability
   qualifiers (`_Nonnull` and kin, which the reader takes and drops), of `assume_nonnull` and of the availability attribute
   and its messages are 1; on every target `__has_extension` of C's fixed enum type (`cxx_fixed_enum`) and of `#pragma clang
   attribute` (`pragma_clang_attribute_external_declaration`), and in C++ both of `cxx_strong_enums`; and `__has_attribute`
@@ -2979,7 +3006,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 - `cicilang_ast(+File, -AST)` mirrors `phrase/2`: the whole file, else `error(syntax_error(cicilang_ast(File, line(L),
   near(Far))), _)`, L where the unread tokens start, Far the farthest line reached. `cicilang_ast/3` mirrors `phrase/3`.
-  A lexical error is `syntax_error(cicilang_ast(File, lexical, line(L)))`. Reader `k69` to `k71`. (M1)
+  Under `#line` the tree's lines are the presumed ones (1.6.162, the owner's decision; the Driver topic's rule).
+  A lexical error is `syntax_error(cicilang_ast(File, lexical, line(L)))`. Reader `k69` to `k71`. (M1) Under `#line` the
+  error's file and line are the presumed ones (1.6.162; the Driver topic's rule of the doors' error terms).
 - `ccl_read_file/3` sets the language (`ccl_set_lang/1`), serves the store's read (`ccl_kb_cached/3`), else runs
   `ccl_pp_top/3` and `ccl_unit/3` inside `ccl_with_file/2` and stores a whole read. (M5)
 - `ccl_unit/3` seeds the typedef names, resets `'$ccl_far'`, `'$ccl_macros'` and `'$ccl_expansions'`, registers the
@@ -20396,8 +20425,10 @@ in the first topic (The ccllib gate).
   in `llvm-config --libdir` (Homebrew), else `-lLLVM` (Debian, Ubuntu). Rebuild it after a change to
   `module/ccl_llvm.cicili` and after a cocolog update. (0.87)
 - THE LIBRARY'S MATH FUNCTIONS AS LLVM'S INTRINSICS (1.6.159; clang 23's CGBuiltin over a library builtin): a C call of a math
-  function by its name -- `floor(x)' of <math.h>'s declaration or of the program's own that fits clang's builtin
-  (ir_lib_fits/2), and no function that the unit defines (`'$ir_unit_defs'`) -- is the intrinsic that the builtin's call is,
+  function, and a C++ call since 1.6.162 (`floor(x)` and `std::floor(x)` over the C library's double function, as clang++'s; a
+  C++ call was the library's call), by its name -- `floor(x)' of <math.h>'s declaration or of the program's own that fits clang's builtin
+  (ir_lib_fits/2), and no static function that the unit defines (`'$ir_unit_defs'`; an external definition of the name is
+  clang's builtin still, 1.6.162, where any definition was the unit's own before) -- is the intrinsic that the builtin's call is,
   `llvm.floor.f64', `llvm.minnum.f32'; and where errno is no math function's, on Apple's triples, sqrt, pow, exp, exp2, log,
   log2, log10, the trigonometric and hyperbolic functions, atan2, lrint, llrint, lround and llround are LLVM's intrinsics too,
   `llvm.sqrt.f64', `llvm.lround.i64.f64', and fmod is LLVM's `frem' (ir_math_call/3, ir_math_intrinsic/3,
@@ -22799,6 +22830,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - C++: A MEMBER FUNCTION THAT RETURNS A REFERENCE TO AN ARRAY, WITH QUALIFIERS AFTER ITS PARAMETERS (found at 1.6.159): `const
   int (&view() const)[3] { return b; }` in its class is `syntax error: could not read this item`; one with none, declared in
   the class and defined out of it, `int (&get())[3];`, is read.
+- C++: A NOEXCEPT FUNCTION'S HANDLER WHERE NO CALL MAY THROW (found by 1.6.162's probe): a `noexcept` function's body is
+  wrapped in a handler that calls `std::terminate` (`_ZSt9terminatev`, `__cxa_begin_catch`, `__cxa_end_catch`) even where
+  none of its calls may throw -- `double h(double x) noexcept { return floor(x) + sqrt(x); }` --, where clang++ emits no
+  handler, and where a call may throw, `__clang_call_terminate`. The values are the same; the handler is dead code and three
+  symbols that clang++'s object does not name. The driver gate's check of the math functions in C++ leaves the three out.
+- C++: THE LIBRARY'S INLINE FUNCTIONS' SYMBOLS (found by 1.6.162's probe): libc++'s `std::floor(float)` and `std::sqrt(float)`
+  are `floor.float` and `sqrt.float`, `linkonce_odr` in the unit, where clang++'s are `_ZSt5floorf` and `_ZSt4sqrtf`; the
+  program's own functions take clang++'s Itanium names since 1.6.140, and the library's inline functions keep the compiler's
+  own.
 
 ### ABI and hosts
 
@@ -23301,10 +23341,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- THE TREE'S LINES UNDER `#line` (reported by another program's author, 1.6.160; the diagnostics follow `#line` since
-  1.6.161): `cicilang_ast/2,3` gives each item the file's own line and a thrown error the file's own place, where clang's
-  tree dump shows the presumed ones; the passes order declarations by those lines and read the file's text by them. A tool
-  maps them as the author's does. Whether the tree should carry the presumed lines is the owner's to decide.
 - THE CPU'S FEATURE MACROS UNDER `-march=native` AND THE `-m` FEATURE FLAGS (found beside the report, 1.6.160; a named CPU's
   are clang's since 1.6.161): `-march=native` keeps the target's default CPU's macros, where clang's are the host's, its
   CPU's name's and the features that it finds there (`graniterapids` and `__AVX10_1__` on this box); `-mavx2` and kin define
@@ -23312,9 +23348,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
-- THE NULLABILITY AND AVAILABILITY FEATURES OFF A DARWIN TARGET (1.6.161): `__has_feature(nullability)` and the availability
-  attribute's features answer 1 on a Darwin target alone, where clang answers 1 on every target; libc++'s
-  `_LIBCPP_DIAGNOSE_NULLPTR` is `_Nonnull` in clang++'s read on Linux, and nothing here.
 - THE MAC JOB'S FAILURES THAT ITS KEPT TEXTS WILL REPRODUCE (the mac job of 1.6.160; the Mac's gate keeps them since
   1.6.161): the reader's and the compile gate's `tvector.c`, `vector_long has no function lsum` through `tvhdr2.h` over
   Apple's <stdlib.h>; `formatkept.c`'s `intmax_t` and `widearr.c`'s `char16_t`, undeclared over Apple's <stdint.h> and

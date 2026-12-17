@@ -921,6 +921,28 @@ k180 :- check('a read is kept by the command line\'s macros: a file read under n
     once(( c('dkey.c', P), dkey_fns(P, F0), ccl_pp_cmdline([define('WITH_FNS')]), dkey_fns(P, F1), ccl_pp_cmdline([]), dkey_fns(P, F2),
       F0 == [main], F1 == [f1, f2, main], F2 == [main] ))).   % once: a read leaves choices, and the gate's later checks ran again behind its last
 dkey_fns(P, Fs) :- once(cicilang_ast(P, unit(Is))), findall(N, member(function(_, _, _, N, _, _, _), Is), Fs).
+%% THE DOORS' ERROR TERMS ARE AT #line'S PLACE (1.6.162): a syntax error, an #error and a check's error after `#line 40
+%% "orig.c"' name orig.c and 40, and after `#line 40' alone the line 40; a unit read before another file whose run the store
+%% serves not keeps its places; a
+%% file read again under no -DWITH_LINE drops the mapping of its read under it; a refusal's here(F, L) is mapped too
+k181 :- check('the doors\' error terms are at #line\'s place: a syntax error, an #error and a check\'s error after #line 40 "orig.c" name orig.c and 40, after #line 40 alone the line 40, a unit read before another file keeps them, and a read again under no -D drops its old mapping',
+    once(( c('lineterm.c', P1), catch(cicilang_ast(P1, _), error(E1, _), true), E1 == syntax_error(cicilang_ast('orig.c', line(40), near(40))),
+      c('lineerr.c', P2), catch(cicilang_ast(P2, _), error(E2, W2), true), E2 == pp_error('stop here'), W2 == here('orig.c', 40),
+      c('linewhere.c', P3), cicilang_ast(P3, A3), catch(cicilang_ir([A3], _), error(_, W3), true), W3 == where(bad, here('orig.c', 40)),
+      c('linewhere_same.c', P4), cicilang_ast(P4, A4), catch(cicilang_ir([A4], _), error(_, W4), true), W4 == where(bad, line(40)),
+      cicilang_ast(P3, A5), catch(cicilang_ast(P1, _), _, true), catch(cicilang_ir([A5], _), error(_, W5), true), W5 == where(bad, here('orig.c', 40)),
+      c('linedrop.c', P6), ccl_pp_cmdline([define('WITH_LINE')]), catch(cicilang_ast(P6, _), error(E6, _), true), ccl_pp_cmdline([]),
+      E6 == syntax_error(cicilang_ast('orig.c', line(41), near(41))), catch(cicilang_ast(P6, _), error(E7, _), true), E7 == syntax_error(cicilang_ast(P6, line(5), near(5))),
+      c('lineown.c', P8), catch(cicilang_ast(P8, _), error(refusal(_, W8), _), true), W8 == here('orig.c', 41) ))).
+%% THE TREE'S LINES ARE #line'S (1.6.162, the owner's decision): the doors' tree carries the presumed lines, a header's by its
+%% own #line, as clang's dump -- hok at 70, ok at 3, bad at 40 and its return at 41, last at 10 --; cicilang_ast/3's tokens
+%% left unread carry them too, and the tree read before a syntax error; cicilang_ir/2 lowers the read's own tree
+k182 :- check('the tree that the doors answer carries #line\'s lines, a header\'s by its own #line, as clang\'s tree dump, and the tokens left unread too; cicilang_ir/2 lowers it',
+    once(( c('linetree.c', P), cicilang_ast(P, unit(Is)), member(include(2, _, file(_, _, unit(Hs))), Is), memberchk(function(70, static, _, hok, _, _, _), Hs),
+      memberchk(function(3, _, _, ok, _, _, _), Is), memberchk(function(40, _, _, bad, _, _, block([return(41, int(1))])), Is),
+      memberchk(function(10, _, _, last, _, _, _), Is), cicilang_ir([unit(Is)], _),
+      c('lineterm.c', P1), cicilang_ast(P1, unit(Ks), [tok(_, _, 40)|_]), memberchk(function(2, _, _, ok, _, _, _), Ks),
+      c('lineterm2.c', P2), catch(cicilang_ast(P2, _), error(_, cicilang_ast(_, unit(Gs))), true), memberchk(function(40, _, _, good, _, _, _), Gs) ))).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1267,6 +1289,8 @@ t_checks :-
     section('a _BitInt\'s width (1.6.57)'),
     k173,
     k180,
+    k181,
+    k182,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),

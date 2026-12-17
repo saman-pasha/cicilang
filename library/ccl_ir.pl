@@ -45,7 +45,7 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(320).   % 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
+ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
 %% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
 %% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
 %% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
@@ -309,7 +309,7 @@ ir_refs_([], R, R).
 ir_refs_([A|As], R0, R) :- ir_refs(A, R0, R1), ir_refs_(As, R1, R).
 
 ir_units([]).
-ir_units([unit(Is)|Us]) :- findall(N, ( member(function(_, _, _, N, _, _, B), Is), B \== none ), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own functions, whom no library builtin's call takes (1.6.159, ir_math_call/3)
+ir_units([unit(Is)|Us]) :- findall(N, ( member(function(_, static, _, N, _, _, B), Is), B \== none ), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own static functions, whom no library builtin's call takes (1.6.159, ir_math_call/3); an external definition of the name is the builtin still, as clang's (1.6.162)
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
     ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
@@ -5467,8 +5467,9 @@ ir_call(id(B), Args, V, RT) :- ccl_lang(c), atom(B), ccl_lib_builtin(B, F, fn(RT
 %% log2, log10, the trigonometric and hyperbolic ones, atan2, lrint, llrint, lround and llround are LLVM's intrinsics too,
 %% `llvm.sqrt.f64', `llvm.lround.i64.f64', and fmod is LLVM's `frem'. They were the library's calls, of the same values: clang's
 %% IR and this one's now name the same intrinsics. A function that the unit defines is its own, and a block's declaration the
-%% block's
-ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), ir_math_call(N, FT, I), !, FT = fn(RT, Ps, Var), ir_arg_count(callee(N), Ps, Var, Args), ir_math_call_emit(I, RT, Ps, Var, Args, V).
+%% block's. IN C++ TOO (1.6.162): `floor(x)' and `std::floor(x)' over the C library's double function are `llvm.floor.f64', as
+%% clang++'s are, where they were the library's calls
+ir_call(id(N), Args, V, RT) :- atom(N), ir_math_call(N, FT, I), !, FT = fn(RT, Ps, Var), ir_arg_count(callee(N), Ps, Var, Args), ir_math_call_emit(I, RT, Ps, Var, Args, V).
 ir_call(id(N), Args, V, RT) :-
     ir_lookup(N, loc(Addr, T0)), ccl_resolve_type(T0, fn(RT, Ps0, Var0)), !, ( ir_file_fn_addr(Addr), \+ ir_block_declared(N) -> ir_seen_fn_type(N, Ps0, Var0, Ps, Var) ; Ps = Ps0, Var = Var0 ), ir_arg_count(callee(N), Ps, Var, Args),   % the file's function by the declarations before the call (1.6.126); a block's own declaration of it is the one in scope (1.6.127, ir_block_declared/1)
     ( ir_nothrow_callee(N) -> Callee = nothrow(Addr) ; Callee = Addr ), ir_call_(Callee, RT, Ps, Var, Args, V),
@@ -5503,8 +5504,13 @@ ir_suitable_align(Al) :- ( catch(pp_predef_macro('__BIGGEST_ALIGNMENT__', obj, C
 %% a library builtin's LLVM intrinsic, by its stem and its floating type (1.6.47, ir_call/4's clause of the library builtins)
 ir_alloca_align(Bits, Al) :- ( catch(ccl_const_eval(Bits, N0), _, fail), integer(N0) -> N = N0 ; ir_fail(alloca_align_const) ),
     ( N > 0, N /\ (N - 1) =:= 0 -> true ; ir_fail(alloca_align_pow2) ), ( N >= 8 -> true ; ir_fail(alloca_align_min) ), Al is N // 8.
-ir_math_call(N, FT, I) :- \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), \+ ir_block_declared(N), ir_lookup(N, loc(Addr, T0)), ir_file_fn_addr(Addr),
-    catch(ccl_lib_builtin_fn(N, BT), _, fail), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT), ir_math_intrinsic(N, FT, I).
+ir_math_call(N, FT, I) :- ir_math_call_fits(N, FT), ir_math_intrinsic(N, FT, I).
+%% the C library's function N that the unit calls by clang's library builtin: no static function of the unit's -- an
+%% external one is the builtin still, as clang's (1.6.162) --, no block's declaration, and a declaration of the file whose type
+%% fits the builtin's (1.6.159; the nothrow callee's too, 1.6.162)
+ir_math_call_fits(N) :- ir_math_call_fits(N, _).
+ir_math_call_fits(N, FT) :- \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), \+ ir_block_declared(N), ir_lookup(N, loc(Addr, T0)), ir_file_fn_addr(Addr),
+    catch(ccl_lib_builtin_fn(N, BT), _, fail), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT).
 ir_math_intrinsic(F, fn(RT, _, _), I) :- ir_lib_intrinsic(F, RT, I), !.
 ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_math_stem(F, Stem, _),
     (   Stem == fmod -> I = frem
@@ -5512,7 +5518,7 @@ ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_mat
     ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I) ).
 ir_math_call_emit(frem, RT, [param(PA, _), param(PB, _)], _, [A, B], V) :- !, ir_expr(A, VA0, TA), ir_convert(VA0, TA, PA, VA), ir_expr(B, VB0, TB), ir_convert(VB0, TB, PB, VB),
     ir_type(RT, L), ir_fresh(V), ir_ins([V, ' = frem ', L, ' ', VA, ', ', VB]).
-ir_math_call_emit(I, RT, Ps, Var, Args, V) :- atom_concat('@', I, Addr), ir_note_extern(I, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V).
+ir_math_call_emit(I, RT, Ps, Var, Args, V) :- atom_concat('@', I, Addr), ir_note_extern(I, fn(RT, Ps, Var)), ir_call_(nothrow(Addr), RT, Ps, Var, Args, V).   % a call, never an invoke: no intrinsic and no math function throws, and LLVM takes no invoke of an intrinsic -- libc++'s noexcept std::floor(float) under C++'s EH rules (1.6.162)
 ir_lib_intrinsic(F, RT, I) :- cpp_math_stem(F, Stem, _), ir_lib_intrinsic_stem(Stem, S), ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', S, '.', X], I).
 ir_lib_intrinsic_stem(fabs, fabs).  ir_lib_intrinsic_stem(copysign, copysign).  ir_lib_intrinsic_stem(floor, floor).  ir_lib_intrinsic_stem(ceil, ceil).
 ir_lib_intrinsic_stem(trunc, trunc).  ir_lib_intrinsic_stem(rint, rint).  ir_lib_intrinsic_stem(nearbyint, nearbyint).  ir_lib_intrinsic_stem(round, round).
@@ -6039,6 +6045,7 @@ ir_plain_call(R, Sig, Callee, ArgTxt, A) :- ir_ins([R, ' = call ', Sig, ' ', Cal
 %% `__THROW' in C++ (its name is its symbol, of no overload)
 ir_nothrow_callee(N) :- atom(N), ccl_set_has('$cpp_nxfns', N), !.
 ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), ( cpp_header_c_name(N), ccl_lib_nothrow(N) -> true ; cpp_c_name(N), ccl_nothrow(N) ), !.
+ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), cpp_math_stem(N, _, _), ir_math_call_fits(N), !.   % ... AND THE C LIBRARY'S MATH FUNCTION THAT CLANG'S BUILTIN NAMES (1.6.162): clang++'s nounwind library builtin, its call plain where an `extern "C"' declaration with no noexcept was invoked in a noexcept function
 ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), sub_atom(N, 0, 2, _, '_Z'), catch('$cpp_ita'(F, _, N), _, fail), atom(F), catch(ccl_nothrow(F), _, fail), \+ catch(ccl_set_has('$ccl_nxconds', F), _, fail),   % ... AND THE PROGRAM'S FUNCTION DECLARED `noexcept' WITH NO CONDITION, OF ONE DECLARATION, by its Itanium symbol (1.6.156): its call is plain, as clang++'s, so GCC's `error' on it is said
     findall(K, catch('$cpp_ita'(F, K, _), _, fail), Ks0), sort(Ks0, [_]), !.
 ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), catch(cpp_alloc_sym(D, _, N), _, fail), ( D == delete ; D == 'delete[]' ), !.   % a deallocation function ([except.spec]/10: non-throwing with no noexcept-specifier)
