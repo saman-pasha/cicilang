@@ -58,8 +58,6 @@
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- dynamic ccl_include_dir/1.
-:- dynamic '$ccl_lm_unit'/2.   % the unit of a top read that #line maps, by its print (ccl_lm_note/2, 1.6.162)
-:- dynamic '$ccl_lm_raw'/3.   % the read's own tree of a tree at #line's lines that a door answered, by its print (ccl_door_tree/3, 1.6.162)
 
 %% ---- what lives only in this process ----------------------------------------
 %% A `:- dynamic' here PERSISTS under the store (see RULES.md), so the units
@@ -265,7 +263,7 @@ ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), ret
 %% `here(F, L)' and `here(F, L, In)' with the file and line that ccl_presumed/4 gives -- `orig.c', 40 where they said `ln.c',
 %% 3 under `#line 40 "orig.c"' --, and cicilang_ir/2 answers `where(Fn, line(L))' with the presumed line, or
 %% `where(Fn, here(F, L))' where #line names another file. A where's file is the header that the lowering names, else the
-%% file of the one unit that the door was given, by the print that its read noted ('$ccl_lm_unit'/2, ccl_lm_note/2); given
+%% file of the one unit that the door was given, by the print that its read noted (the global `'$ccl_lm_units'', ccl_lm_note/2); given
 %% several units, a where of a unit's own function keeps the file's line. The command reads the raw terms
 %% (ccl_read_whole/2, ccl_ir_units/2), and its words are mapped once, by dr_place/2. The doors' tree carries the presumed lines too (below)
 ccl_read_whole(File, AST) :- ccl_read_file(File, AST, Rest),
@@ -287,7 +285,7 @@ ccl_ir_presumed_throw(Units, error(E, where(Fn, line(L)))) :- ccl_ir_where_file(
     ( catch(absolute_file_name(PF, A), _, fail), catch(absolute_file_name(P, A), _, fail) -> W = where(Fn, line(PL)) ; W = where(Fn, here(PF, PL)) ), throw(error(E, W)).
 ccl_ir_presumed_throw(_, E) :- ccl_presumed_throw(E).
 ccl_ir_where_file(_, W, P) :- ccl_where_hfile(W, P), !.
-ccl_ir_where_file([U], _, P) :- '$ccl_lm_unit'(_, _), !, ccl_unit_print(U, K), '$ccl_lm_unit'(K, P), !.
+ccl_ir_where_file([U], _, P) :- ccl_global('$ccl_lm_units', L, []), L \== [], !, ccl_unit_print(U, K), member(K0-P, L), K0 == K, !.
 %% a where's header: the one whose declaration the lowering named ('$ir_fail_file', ir_unknown_types/1), else the header that
 %% defines the function ('$ir_hfile'/2); the command's words read it too (dr_where_file/3)
 ccl_where_hfile(_, P) :- nb_current('$ir_fail_file', P), atom(P), P \== none, !.
@@ -295,7 +293,7 @@ ccl_where_hfile(where(Fn, _), P) :- atom(Fn), catch('$ir_hfile'(Fn, P), _, fail)
 %% a top read of a file that #line maps notes its unit's print: its count of items and the heads of its first and last eight;
 %% two files of one text give one print, and the newer read's file is the one found
 ccl_lm_note(File, AST) :- nb_current('$ccl_reading', []), ccl_kb_linemapped(File), catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
-    retractall('$ccl_lm_unit'(_, A)), asserta('$ccl_lm_unit'(K, A)).   % the newest first: two files of one text have one print, and the door lowers the last read
+    ccl_global('$ccl_lm_units', L0, []), findall(K0-A0, ( member(K0-A0, L0), A0 \== A ), L1), nb_setval('$ccl_lm_units', [K-A|L1]).   % the newest first: two files of one text have one print, and the door lowers the last read
 ccl_lm_note(_, _).
 ccl_unit_print(unit(Is), p(N, Hs)) :- is_list(Is), length(Is, N),
     findall(F/Ar-X, ( nth1(K, Is, I), ( K =< 8 ; K > N - 8 ), functor(I, F, Ar), ( Ar > 0, arg(1, I, X), atomic(X) -> true ; X = none ) ), Hs).
@@ -303,19 +301,25 @@ ccl_unit_print(unit(Is), p(N, Hs)) :- is_list(Is), length(Is, N),
 %% the doors answer a tree whose items and statements carry the line that ccl_presumed/4 gives -- `bad' at 40 under `#line 40
 %% "orig.c"', a header's items by the header's own mappings, as clang's dump has them --, and the passes read the file's
 %% own lines, by which they order declarations and read the file's text: cicilang_ir/2 lowers the read's own tree, which the
-%% door kept by the answered tree's print ('$ccl_lm_raw'/3); a tree that the caller changed is lowered as given. A line is
+%% door kept by the answered tree's print (ccl_door_raw/2); a tree that the caller changed is lowered as given. A line is
 %% the first argument of a form of ccl_line_form/2 -- each form that the reader writes with its line first, found over the
 %% fixtures' trees --; a value's integer, int(1) or chr(65), is none. cicilang_ast/3's tokens left unread carry them too
+%% THE PRINTS AND THE KEPT TREES ARE GLOBALS, THE PROCESS'S OWN (1.6.166; `'$ccl_lm_units'', `'$ccl_lm_raws'' and a tree
+%% under `'$ccl_lm_raw:<file>''): 1.6.162 wrote them as clauses, and a `:- dynamic' of this file persists under the store
+%% (above), where a clause has cocolog's budget of 65,338 characters -- a file under #line whose tree is longer was
+%% `resource_error(clause_length)' through the doors over the store, a file of 4,000 functions here and the Mac's `cforms'
+%% and `srcbuiltins', whose trees hold Apple's headers' functions --, and a tree that one process kept was the next one's
 ccl_door_ast(File, AST) :- catch(ccl_read_whole(File, AST0), E, ccl_presumed_throw(E)), ccl_door_tree(File, AST0, AST).
 ccl_door_ast(File, AST, Rest) :- catch(ccl_read_file(File, AST0, Rest0), E, ccl_presumed_throw(E)), ccl_door_tree(File, AST0, AST),
     ( ccl_lines_mapped(File) -> findall(tok(K, V, PL), ( member(tok(K, V, L), Rest0), ccl_presumed_or(File, L, _, PL) ), Rest) ; Rest = Rest0 ).
 ccl_door_ir(Units0, IR) :- ccl_door_raws(Units0, Units), catch(ccl_ir_units(Units, IR), E, ccl_ir_presumed_throw(Units, E)).
 ccl_door_tree(File, AST0, AST) :- ccl_presumed_tree(File, AST0, AST), AST \== AST0, catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
-    retractall('$ccl_lm_raw'(_, A, _)), asserta('$ccl_lm_raw'(K, A, AST0)).
+    atom_concat('$ccl_lm_raw:', A, G), nb_setval(G, K-AST0), ccl_global('$ccl_lm_raws', L0, []), ccl_delete_one(L0, A, L1), nb_setval('$ccl_lm_raws', [A|L1]).   % the newest first
 ccl_door_tree(_, AST, AST).
-ccl_door_raws(Us, Us) :- \+ '$ccl_lm_raw'(_, _, _), !.
+ccl_door_raws(Us, Us) :- ccl_global('$ccl_lm_raws', [], []), !.
 ccl_door_raws([], []).
-ccl_door_raws([U|Us], [R|Rs]) :- ( ccl_unit_print(U, K), '$ccl_lm_raw'(K, _, R0) -> R = R0 ; R = U ), ccl_door_raws(Us, Rs).
+ccl_door_raws([U|Us], [R|Rs]) :- ( ccl_unit_print(U, K), ccl_door_raw(K, R0) -> R = R0 ; R = U ), ccl_door_raws(Us, Rs).
+ccl_door_raw(K, R) :- ccl_global('$ccl_lm_raws', L, []), member(A, L), atom_concat('$ccl_lm_raw:', A, G), nb_current(G, K0-_), K0 == K, !, nb_getval(G, _-R).
 ccl_presumed_tree(File, unit(Is0), unit(Is)) :- ccl_lines_mapped(File), !, ccl_presumed_walk(File, Is0, Is).
 ccl_presumed_tree(_, AST, AST).
 %% a read whose run took a #line, the file's or a header's ('$pp_linesegs', each entry with its read's top file)
@@ -429,6 +433,7 @@ ccl_ensure_globals :-
       nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_enums', []), nb_setval('$ccl_consts', []), ccl_tables_changed,
       nb_setval('$ccl_expansions', []), nb_setval('$ccl_incpath', none), nb_setval('$ccl_kb_ready', no), nb_setval('$ccl_reading', []),
       nb_setval('$ccl_macro_files', []), nb_setval('$ccl_macro_loads', []), nb_setval('$ccl_std_macros', none), nb_setval('$ccl_gensym', 0), nb_setval('$ccl_unit_paths', []), nb_setval('$ccl_read_wrote', []), nb_setval('$ccl_lambda_seq', 0),
+      nb_setval('$ccl_lm_units', []), nb_setval('$ccl_lm_raws', []),   % the prints and the kept trees of the files that #line maps (ccl_lm_note/2, ccl_door_tree/3, 1.6.166)
       nb_setval('$ccl_lang', c), nb_setval('$ccl_lang_forced', none), ccl_fn_templates_put([]), nb_setval('$ccl_class', []), nb_setval('$ccl_inc_kind', local), nb_setval('$ccl_hash', line), nb_setval('$ccl_lib_unit', no),
       nb_setval('$ccl_targ', 0), nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tt_pending', []), nb_setval('$ccl_tt_frames', []), nb_setval('$ccl_vparams', []), nb_setval('$ccl_vhead', []),
       nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_inst_count', 0), nb_setval('$ccl_hoist', []),
@@ -681,14 +686,14 @@ ccl_include_read(Path, cyclic(Path)) :- ccl_reading(Path), !.
 ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_unit_cached(Path, How, Unit), !.
 ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
 ccl_include_read(Path, file(Path, How, Unit)) :-
-    ccl_reading_push(Path), ccl_inst_mark(IM), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ),
+    ccl_reading_push(Path), ccl_inst_mark(IM), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ), ccl_weak_saved(Wk),
     ( nb_current('$ccl_cfg_inner', CI0) -> true ; CI0 = no ), nb_setval('$ccl_cfg_inner', no),
     (   catch(ccl_read_unit(Path, How0, Unit0), E, true)
     ->  ( var(E) -> How = How0, Unit = Unit0 ; How = unreadable, Unit = none, ( E = error(refusal(_, _), _), ccl_own_header(Path) -> RE = E ; true ) )
     ;   How = unreadable, Unit = none ),
     ( nb_getval('$ccl_cfg_inner', yes) -> Inner = yes ; Inner = no ), nb_setval('$ccl_cfg_inner', CI0),
     ( Sc == yes -> ccl_inscope_pop(Path) ; true ),
-    ccl_reading_pop(Path),
+    ccl_reading_pop(Path), ccl_weak_put(Wk),
     ( nonvar(RE) -> throw(RE) ; true ),   % A REFUSAL IN THE PROGRAM'S OWN HEADER IS THE BUILD'S, at the header's line (0.298): it was the header `could not be read', and the build failed at a name that the header declares, `undeclared(t)'
     (   ( ccl_inst_since(IM) ; Sc == yes ; ccl_pack_header(Path) ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), is the unit's: kept in neither cache
     ;   ccl_unit_cache(Path, How, Unit),
@@ -707,6 +712,13 @@ ccl_user_macro_files :- nb_current('$ccl_macros', Ms), Ms \== [],
 %% structs' layouts are the includer's, and a read kept with no cap was served to a unit that includes the header under `#pragma
 %% pack(push, 1)' -- clang's 5 bytes for `struct { char c; int i; }' were 8
 ccl_pack_header(Path) :- nb_current('$ccl_pack_incs', Is), Is \== [], memberchk(Path-_, Is), !.
+%% THE UNIT'S #pragma weak NAMES ARE ITS OWN ACROSS A HEADER'S READ (1.6.166): each read of a unit sets the three globals of its
+%% weak pragmas (ccl_unit/3, ccl_weak_pass/3), and a header that is read while its includer's parse runs -- one that no cache
+%% serves: read under another configuration than the prescan's, in its includer's scope, under a #pragma pack cap -- left its own,
+%% none, for the rest of the includer: `#pragma weak alias = fn' after `#define __STDC_WANT_LIB_EXT2__ 1' and an #include of the
+%% program's own header was `call to undeclared function 'alias'', and a weak declaration after it no weak symbol
+ccl_weak_saved(w(Ns, At, Amb)) :- ( nb_current('$ccl_weak_names', Ns) -> true ; Ns = [] ), ( nb_current('$ccl_weak_at', At) -> true ; At = [] ), ( nb_current('$ccl_weak_amb', Amb) -> true ; Amb = [] ).
+ccl_weak_put(w(Ns, At, Amb)) :- nb_setval('$ccl_weak_names', Ns), nb_setval('$ccl_weak_at', At), nb_setval('$ccl_weak_amb', Amb).
 ccl_inscope_push(P) :- ( nb_current('$ccl_inscope', Ps) -> true ; Ps = [] ), nb_setval('$ccl_inscope', [P|Ps]).
 ccl_inscope_pop(P) :- ( nb_current('$ccl_inscope', Ps), selectchk(P, Ps, Ps1) -> nb_setval('$ccl_inscope', Ps1) ; true ).
 %% a preprocessed C++ header stays in the process: <cstdio> alone is 2700
@@ -771,13 +783,13 @@ ccl_read_unit(Path, How, Unit) :-
     ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM),
     ( catch(ccl_parse_file(Path, U0, Info0), _, fail) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
     ccl_global('$ccl_instances', I1, []),
-    (   Info0 == whole, \+ ccl_raw_cut_inside(U0)
+    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0)
     ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),
             catch(ccl_pp_own_parse(Path, U2, Info2), _, fail), Info2 == whole
         ->  How = preprocessed, Unit = U2
         ;   nb_setval('$ccl_instances', I1), How = raw, Unit = U0 )
-    ;   Info0 == whole                                                    % whole, with a header inside that was not read whole (0.290; below)
-    ->  (   nb_setval('$ccl_instances', I0), catch(ccl_pp_parse(Path, U1, Info1, Files), _, fail), Info1 == whole
+    ;   Info0 == whole                                                    % whole, with a header inside that was not read whole (0.290; below), or a library header's with an item in a conditional's arm or one that names a macro (1.6.166, ccl_raw_lib_arms/2, ccl_raw_lib_names/2)
+    ->  (   nb_setval('$ccl_instances', I0), catch(ccl_pp_parse(Path, U1, Info1, Files), _, fail), Info1 == whole, \+ ccl_pp_errored
         ->  How = preprocessed, Unit = U1, ccl_pp_macros(Ms), ccl_kb_remember_macros(Path, Files, Ms)
         ;   nb_setval('$ccl_instances', I1), How = raw, Unit = U0 )
     ;   nb_setval('$ccl_instances', I0), ccl_pp_parse(Path, U1, Info1, Files) -> How = preprocessed, ccl_partial(U1, Info1, Unit), ccl_pp_macros(Ms), ccl_kb_remember_macros(Path, Files, Ms)
@@ -835,6 +847,55 @@ ccl_term_atom(T, A) :- compound(T), T =.. [_|As], member(X, As), ccl_term_atom(X
 %% read keeps them, where a text that stops inside a header that it includes would lose those after the #include. In
 %% C++ a system header is flattened whole, and the program's own header has its own read (0.268): they are as they were
 ccl_raw_cut_inside(unit(Is)) :- \+ ccl_lang(cpp), member(include(_, _, file(_, H, U)), Is), ( H == unreadable ; U = partial(_, _, _) ), !.
+%% ... AND WITH A LIBRARY HEADER INSIDE IT WHOSE RAW READ STAYED THOUGH IT IS NOT ITS TEXT (1.6.166): a header that its includer
+%% alone may read -- glibc's <bits/byteswap.h> has `#if !defined _BYTESWAP_H', `# error "Never use <bits/byteswap.h> directly"'
+%% -- ends its own preprocessed read at that #error, a read of nothing that is no read of it (ccl_pp_errored/0), so its raw
+%% read stays; the includer's preprocessed read has its text under the includer's macros, and is taken where it is whole
+ccl_raw_cut_inside(unit(Is)) :- \+ ccl_lang(cpp), member(include(_, _, file(P, H, U)), Is), H == raw, U = unit(_), ( ccl_raw_lib_arms(P, U) -> true ; ccl_raw_lib_names(P, U) ), !.
+%% a header's run that an #error of its text ended: the tokens before it are no read of the header
+ccl_pp_errored :- nb_current('$pp_errors', Es), Es \== [].
+%% A LIBRARY HEADER'S RAW READ THAT HOLDS AN ITEM IN A CONDITIONAL'S ARM GOES ON TOO (1.6.166; in C): the raw read runs no
+%% directive, so it holds the items of every arm. Apple's <_types/_intmax_t.h> is `#ifdef __INTMAX_TYPE__', `typedef
+%% __INTMAX_TYPE__ intmax_t;', `#else', `#ifdef __LP64__', `typedef long int intmax_t;', `#else', `typedef long long int
+%% intmax_t;': its raw read is whole, three typedefs of one name, the first of a name that no run expanded, and `intmax_t' was
+%% `use of undeclared identifier' in every Mac build over <stdint.h> (the mac job over 1.6.158 to 1.6.163; a header under a
+%% system path alone shows it, as the program's own header has ccl_raw_not_its_text/2). An #include in an arm is such an item:
+%% Apple's <machine/_types.h> includes <i386/_types.h> in one arm and <arm/_types.h> in the next. The include guard's group is
+%% no arm (`#ifndef G' the first conditional, `#define G', its `#endif' the last), and a header of directives alone has no item.
+%% The preprocessed read is taken where it is whole, as for a header cut inside
+ccl_raw_lib_arms(Path, unit(Is)) :- \+ ccl_lang(cpp), \+ ccl_own_header(Path), ccl_raw_events(Is, Es0), ccl_raw_unguard(Es0, Es), ccl_raw_item_in(Es, 0), !.
+ccl_raw_events([], []).
+ccl_raw_events([directive(_, T)|Is], Es) :- !, ( ccl_raw_directive(T, D) -> Es = [D|Es1] ; Es = Es1 ), ccl_raw_events(Is, Es1).
+ccl_raw_events([_|Is], [item|Es]) :- ccl_raw_events(Is, Es).
+ccl_raw_directive(T, D) :- atom(T), pp_directive_line(d(T), Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W), ccl_hdr_directive(K, Rest, D).
+%% the include guard's two conditionals taken away, where the group between them is whole
+ccl_raw_unguard(Es, Es1) :- append(Pre, [cond(ifndef, G)|Mid0], Es), \+ memberchk(cond(_, _), Pre), !,
+    ( memberchk(define(G), Mid0), append(Mid, [cond(endif, _)|Post], Mid0), \+ memberchk(cond(_, _), Post), ccl_raw_whole_groups(Mid, 0) -> append([Pre, Mid, Post], Es1) ; Es1 = Es ).
+ccl_raw_unguard(Es, Es).
+ccl_raw_whole_groups([], 0).
+ccl_raw_whole_groups([E|Es], D) :- ( E = cond(K, _) -> ( memberchk(K, [if, ifdef, ifndef]) -> D1 is D + 1 ; K == endif -> D > 0, D1 is D - 1 ; D > 0, D1 = D ) ; D1 = D ), ccl_raw_whole_groups(Es, D1).
+ccl_raw_item_in([E|Es], D) :- ( E == item, D > 0 -> true ; E = cond(K, _) -> ( memberchk(K, [if, ifdef, ifndef]) -> D1 is D + 1 ; K == endif -> D1 is max(0, D - 1) ; D1 = D ), ccl_raw_item_in(Es, D1) ; ccl_raw_item_in(Es, D) ).
+%% ... AND ONE WHOSE ITEM NAMES A MACRO (1.6.166; in C): the raw read expands nothing, so `typedef __SIZE_TYPE__ lib_size_t;'
+%% is a typedef of a name that nothing declares (`use of undeclared identifier 'lib_size_t'' at its first use), and `struct t
+%% { int cells[LIB_N]; LIB_T tag; };' under `#define LIB_N 4' of a header that it includes has a bound that no constant folds.
+%% The names asked are the predefined macros (pp_predef_macro/3), the header's own #define lines and those of each header inside
+%% it: a raw one's directives, a preprocessed one's table (ccl_header_macros/2). A name of the tree's own that such a macro
+%% shares (`false' under <stdbool.h>) sends the header to its preprocessed read too, which is its text
+ccl_raw_lib_names(Path, unit(Is)) :- \+ ccl_lang(cpp), \+ ccl_own_header(Path), ccl_raw_atoms(Is, As), As \== [],
+    ccl_raw_defines(Is, Ds, Ts), member(N, As), ( memberchk(N, Ds) -> true ; catch(pp_predef_macro(N, obj, _), _, fail) -> true ; member(P-Kind, Ts), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail) ), !.
+%% the atoms of the header's own items, each once: no directive's and no included header's
+ccl_raw_atoms(Is, As) :- findall(A, ( member(I, Is), I \= directive(_, _), I \= include(_, _, _), ccl_raw_term_atom(I, A) ), As0), sort(As0, As).
+ccl_raw_term_atom(T, A) :- atom(T), !, T \== [], A = T.
+ccl_raw_term_atom(T, A) :- compound(T), T =.. [_|Xs], member(X, Xs), ccl_raw_term_atom(X, A).
+%% the names that the header's own lines define and those of each raw header inside it, and the tables of the preprocessed ones
+ccl_raw_defines([], [], []).
+ccl_raw_defines([directive(_, T)|Is], Ds, Ts) :- !, ( ccl_raw_directive(T, define(N)) -> Ds = [N|Ds1] ; Ds = Ds1 ), ccl_raw_defines(Is, Ds1, Ts).
+ccl_raw_defines([include(_, _, file(P, How, U))|Is], Ds, Ts) :- \+ ccl_own_header(P), !,
+    (   How == raw, ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_raw_defines(Js, D1, T1), append(D1, Ds1, Ds), append(T1, Ts1, Ts)
+    ;   How == preprocessed, catch(ccl_header_macros(P, Kind), _, fail) -> Ds = Ds1, Ts = [P-Kind|Ts1]
+    ;   Ds = Ds1, Ts = Ts1 ),
+    ccl_raw_defines(Is, Ds1, Ts1).
+ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
 %% the header through the preprocessor in the program file's mode: its includes read first and their macros made ready

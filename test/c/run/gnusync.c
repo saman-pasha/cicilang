@@ -3,8 +3,13 @@
    __typeof_unqual__ -- each a syntax error or `call to undeclared function' under -std=c17 before */
 #include <stdio.h>
 
+#ifdef __ELF__   /* an undefined weak function: ELF's linker gives it the address 0; Mach-O's refuses the link (1.6.166) */
 #pragma weak weak_fn
 int weak_fn(void);
+#define WEAK_FN_ABSENT (weak_fn == 0)
+#else
+#define WEAK_FN_ABSENT 1
+#endif
 int weak_def(void);
 #pragma weak weak_def
 int weak_def(void) { return 7; }
@@ -35,7 +40,7 @@ int main(void) {
   printf("%d %d %d %d %d %d %zu\n", old, miss, hit, prev, mid, a, sizeof(__sync_bool_compare_and_swap(&a, 0, 0)));
   int x = 5; __builtin_assume(x > 0); __builtin_assume(effect() > 0);
   printf("%d %d\n", x, calls);
-  printf("%d %d\n", weak_fn == 0, weak_def());
+  printf("%d %d\n", WEAK_FN_ABSENT, weak_def());
   printf("%zu %zu %zu %zu %zu %d\n", sizeof(enum Big), sizeof(SMALL), sizeof(LARGE), sizeof(enum Byte), sizeof(B1), B1 + 100);
   const volatile int cv = 4; __typeof_unqual__(cv) m = cv; m++; __typeof_unqual(cv) n = m * 2;
   printf("%d %d %d %d\n", m, n, pick(1), pick(2));

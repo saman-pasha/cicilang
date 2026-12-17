@@ -63,6 +63,7 @@ dr_setup(Options, Flags) :-
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
+    dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
@@ -84,8 +85,8 @@ dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs),
 %% where no -march= names a CPU, an Apple arm64 Mac's `apple-m5' -- are set on no function: LLVM's default tuning gives the same
 %% instructions on the step's probes, and a copy that set x86's changed none
 dr_cpu_tune(Xs, T) :- dr_cpu_last('-mtune=', Xs, TN), !, ( TN == native -> \+ dr_cpu_other_arch, ccl_llvm_ready, catch(ccl_llvm_host_cpu(T), _, fail) ; T = TN ).
-%% AARCH64'S OUTLINE ATOMICS ARE CLANG'S (1.6.164; clang's getAArch64TargetFeatures): on Linux the object's features have
-%% `+outline-atomics', so that an atomic operation where the CPU has no LSE calls libgcc's `__aarch64_ldadd4_acq_rel' and its
+%% AARCH64'S OUTLINE ATOMICS ARE CLANG'S (1.6.164; clang's getAArch64TargetFeatures): on Linux, where the target's GCC
+%% installation has the helpers (1.6.166, below), the object's features have `+outline-atomics', so that an atomic operation where the CPU has no LSE calls libgcc's `__aarch64_ldadd4_acq_rel' and its
 %% kin, which pick LSE's instructions at run time where the machine has them; the last of `-moutline-atomics' and
 %% `-mno-outline-atomics' turns it on or off, on Darwin too, where it is off. The object had the load-exclusive loop. On
 %% x86-64 either flag is clang's `'x86_64' does not support '-mno-outline-atomics'; flag ignored [-Woption-ignored]', at each
@@ -96,10 +97,34 @@ dr_cpu_outline(Xs, Fs0, Fs) :-
         ;   append(Fs0, ['--features=+outline-atomics'], Fs) )
     ;   Fs = Fs0 ).
 dr_cpu_outline_on(Xs) :- reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']), !, X == '-moutline-atomics'.
-dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux.
+dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux, dr_gcc_has_outline.
+%% ... WHERE THE GCC INSTALLATION OF THE TARGET HAS THE HELPERS (1.6.166; clang's Linux::IsAArch64OutlineAtomicsDefault: libgcc has
+%% them since 9.3.1): clang turns the feature on by default where the GCC installation that it finds for the triple is 9.3.1 or
+%% later -- `/usr/lib/gcc-cross/aarch64-linux-gnu/13' on an x86-64 Debian box, `/usr/lib/gcc/aarch64-linux-gnu/N' on an aarch64
+%% one --, and leaves it off where it finds none, a Mac's Homebrew clang for `--target=aarch64-linux-gnu' among them: the mac job
+%% over 1.6.164 showed its `ldaxr' loop where the compiler called `__aarch64_ldadd4_acq_rel'. A directory named by its major
+%% version alone is no older, as clang's GCCVersion orders it
+dr_gcc_has_outline :- member(D, ['/usr/lib/gcc/aarch64-linux-gnu', '/usr/lib/gcc-cross/aarch64-linux-gnu', '/usr/lib/gcc/aarch64-redhat-linux', '/usr/lib/gcc/aarch64-unknown-linux-gnu',
+        '/usr/lib/gcc/aarch64-suse-linux', '/usr/lib64/gcc/aarch64-suse-linux', '/usr/lib/gcc/aarch64-linux-android']),
+    exists_directory(D), catch(directory_files(D, Fs), _, fail), member(V, Fs), dr_gcc_version(V, Ns), \+ dr_gcc_older(Ns, 9, 3, 1), !.
+dr_gcc_version(V, Ns) :- atom(V), atomic_list_concat(Ps, '.', V), Ps \== [], catch(maplist(dr_atom_int, Ps, Ns), _, fail).
+dr_atom_int(A, N) :- atom_codes(A, Cs), Cs \== [], forall(member(C, Cs), ( C >= 0'0, C =< 0'9 )), number_codes(N, Cs).
+dr_gcc_older([Ma|R], Mb, Nb, Pb) :- ( Ma =\= Mb -> Ma < Mb ; R = [Na|R2] -> ( Na =\= Nb -> Na < Nb ; R2 = [Pa|_], Pa < Pb ) ; fail ).
 dr_cpu_ignored(Xs) :- ( reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']) -> Is = [ignored(x86_64, X)] ; Is = [] ), nb_setval('$dr_ignored', Is).
 dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warnings', yes), \+ dr_warn_state('option-ignored', off) -> nb_getval('$dr_ignored', Is), forall(member(ignored(A, O), Is), dr_ignored_line(A, O)) ; true ).
 dr_ignored_line(A, O) :- dr_warn_level(' [-Woption-ignored]', K, Fl1), write('cicilang: '), write(K), write(': '''), write(A), write(''' does not support '''), write(O), write('''; flag ignored'), write(Fl1), nl.
+%% AN x86-64 FEATURE FLAG ON AN AARCH64 TARGET IS CLANG'S WORDS (1.6.166; clang's target-specific options; library/ccl_cpuflags.pl's
+%% `ccl_cpu_flag_other/3', clang 23's own answers by module/gen-cpuflags.sh): `-mavx2' for `--target=aarch64-linux-gnu', or on an
+%% Apple silicon host with no target, is `unsupported option '-mavx2' for target 'aarch64-linux-gnu'', each such flag a line in
+%% the command's order -- `-mapxf' by clang's own name of it, `-mapx-features=' --, and the few that clang only leaves unread
+%% (`-msse4.2', `-m3dnow') are `argument unused during compilation: '-msse4.2' [-Wunused-command-line-argument]'. Each was
+%% taken with no word, and the build went on; the mac job over 1.6.164 showed it, where the driver gate's x86 rows named no target
+dr_cpu_other_flags(Options) :- \+ dr_cpu_x86, findall(X, member(cpu(X), Options), Xs), Xs \== [], catch(ensure_loaded(library(ccl_cpuflags)), _, fail), dr_cpu_triple(T), !,
+    forall(( member(X, Xs), catch(ccl_cpu_flag_other(x86_64, X, Fate), _, fail) ), dr_cpu_other_say(Fate, X, T)).
+dr_cpu_other_flags(_).
+dr_cpu_other_say(unsupported(N), _, T) :- dr_report(cicilang, error(unsupported_option(N, T), cicilang)).
+dr_cpu_other_say(unused, X, _) :- ( nb_current('$dr_no_warnings', yes) -> true ; dr_warn_state('unused-command-line-argument', off) -> true
+    ; dr_warn_level(' [-Wunused-command-line-argument]', K, Fl1), write('cicilang: '), write(K), write(': argument unused during compilation: '''), write(X), write(''''), write(Fl1), nl ).
 %% THE CPU WHOSE MACROS THE BUILD PREDEFINES (1.6.161; pp_cpu_table/3): x86-64's last `-march=', aarch64's last `-march=' or else
 %% its last `-mcpu=', a name that clang knows with no extension after a `+'; `native' the host CPU's name (1.6.165), `generic'
 %% and none keep the target's
@@ -2542,7 +2567,7 @@ dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place paren
 dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']).
 dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL), write(': note: format string is defined here'), nl, dr_warn_note(fmt(C, Wh, X), F, L).   % 1.6.111
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
-dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
+dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
 dr_warn_note(_, _, _).
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
 dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
@@ -2901,6 +2926,7 @@ dr_warn_words(return_type(none), 'non-void function does not return a value', ' 
 dr_warn_words(return_type(some), 'non-void function does not return a value in all control paths', ' [-Wreturn-type]') :- !.
 dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
+dr_warn_words(attr_const_pure, '\'const\' attribute imposes more restrictions; \'pure\' attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.166 (ir_attr_const_pure_warn/3)
 dr_warn_words(attr_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['attribute \'', A, '\' cannot be applied to functions without return value'], W).   % 1.6.124
 dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared with \'warn_unused_result\' attribute', ' [-Wunused-result]') :- !.   % 1.6.124
 dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_concat(['ignoring return value of function declared with \'', S, '::warn_unused_result\' attribute'], W).   % 1.6.125: `[[gnu::warn_unused_result]]', its scope as written
@@ -2986,8 +3012,8 @@ dr_fmt_words(pos_zero, 'position arguments in format strings start counting at 1
 dr_fmt_words(security(_), 'format string is not a string literal (potentially insecure)', ' [-Wformat-security]').
 dr_fmt_words(mix, 'cannot mix positional and non-positional arguments in format string', ' [-Wformat]').
 dr_fmt_words(pos_range(P, N), M, ' [-Wformat]') :- atomic_list_concat(['data argument position ''', P, ''' exceeds the number of data arguments (', N, ')'], M).
-dr_fmt_words(amount_missing(W), M, ' [-Wformat]') :- dr_fmt_amount(W, A), atomic_list_concat(['''*'' specified ', A, ' is missing a matching ''int'' argument'], M).
-dr_fmt_words(amount_type(W, Tx), M, ' [-Wformat]') :- dr_fmt_amount(W, A), atomic_list_concat([A, ' should have type ''int'', but argument has type ''', Tx, ''''], M).
+dr_fmt_words(amount_missing(W), M, ' [-Wformat]') :- dr_fmt_field(W, St, A), atomic_list_concat(['''', St, ''' specified ', A, ' is missing a matching ''int'' argument'], M).   % the precision's `'.*' specified field precision', clang's words (1.6.166: it was `'*' specified precision')
+dr_fmt_words(amount_type(W, Tx), M, ' [-Wformat]') :- dr_fmt_field(W, _, A), atomic_list_concat([A, ' should have type ''int'', but argument has type ''', Tx, ''''], M).   % `field precision should have type' (1.6.166: it was `precision should have type')
 dr_fmt_words(amount_used(W, Ch), M, ' [-Wformat]') :- dr_fmt_amount(W, A), char_code(C, Ch), atomic_list_concat([A, ' used with ''', C, ''' conversion specifier, resulting in undefined behavior'], M).
 dr_fmt_words(flag(F, Ch), M, ' [-Wformat]') :- char_code(A, F), char_code(C, Ch), atomic_list_concat(['flag ''', A, ''' results in undefined behavior with ''', C, ''' conversion specifier'], M).
 dr_fmt_words(flag_ignored(F, G), M, ' [-Wformat]') :- char_code(A, F), char_code(B, G), atomic_list_concat(['flag ''', A, ''' is ignored when flag ''', B, ''' is present'], M).
@@ -3002,6 +3028,8 @@ dr_fmt_words(fort_scanf(B, J, D, N), M, ' [-Wfortify-source]') :- atomic_list_co
 dr_fmt_words(kind(K0, K), M, ' [-Wformat]') :- atomic_list_concat(['passing ''', K0, ''' format string where ''', K, ''' format string is expected'], M).   % the caller's format of the other kind (1.6.110)
 dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
+dr_fmt_field(width, '*', 'field width').
+dr_fmt_field(precision, '.*', 'field precision').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex)|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
 dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)

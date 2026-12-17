@@ -482,6 +482,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.163 | the mac job's failures over 1.6.161 -- an availability attribute's version is no constant, so Apple's headers are read whole again; an own header's macro stands after a library header that defines it under #ifndef N alone, as Apple's <sys/param.h> MIN; the Mac's gate keeps each text's words apart and both links' commands | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 639, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 12 of 12 broken copies caught |
 | 1.6.164 | ten records of the ABI and hosts group and one of the C++ reader -- x86-64's feature flags and aarch64's extensions after -march= from clang's own table, aarch64's outline atomics, Apple's other systems and x86_64h, `-o -', GCC's __atomic_compare_exchange_n, an over-aligned new below macOS 10.13, a noexcept handler that no landing pad reaches, a member function's qualifiers inside its declarator's parentheses | flow, reader, compile, driver, objects, proof and the Mac's gate GREEN: flow 0 findings, toolchain 17, reader 183, compile 737, driver 646, objects 29, proof, mac 50; the cross, libcxx, C++ and ccllib gates are 1.6.165's chain's; 34 of 34 broken copies caught |
 | 1.6.165 | sixteen records of the ABI and hosts group -- -march=native the host's CPU and features, an extension after -mcpu=CPU+ from clang's own table, -mtune= the tuning CPU, a noexcept handler's __clang_call_terminate, sincos on Darwin llvm.sincos, an ext vector's swizzles as values, places and assigned, an over-aligned new's note; a template's instance over a name of internal linkage its unit's own, a command's second file its own templates, an unnamed namespace's names as template arguments, the default output name; the chain is 1.6.164's too | the chain, ten gates GREEN: flow 0 findings, toolchain 17, reader 183, compile 738, driver 653, objects 29, proof, mac 51, cross 386, libcxx 24, ccllib 806; the C++ gate RED, 2411 ok and 3 failed by their expect files, mended, the three ok alone; 41 of 41 broken copies caught |
+| 1.6.166 | what the mac job over 1.6.163 showed, each cause reproduced on this box -- a library header's raw read that is not its text read preprocessed, a library table's __STDC_WANT_* name no configuration, the weak names across a header's read, the doors' trees globals, the attribute tests by clang's spellings, a Darwin target's formats -- and the faults beside them: an undefined function-like name in a condition, a builtin macro the compiler's alone, the command line's -D of one, a scoped enumeration's format argument, the precision's words, a library builtin's const and pure by clang's own table | the chain GREEN: flow 0 findings, toolchain 17, reader 186, compile 739, driver 661, objects 29, proof, mac 51, cross 387, libcxx 24, cpp 2414, ccllib 806; 69 of 69 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37045,3 +37046,152 @@ later block and no earlier block remembered; the output's suffix `.c' alone; a n
 process's. 41 of 41 were caught at their first run, each by the check of its rule. One more, which set no `generic'
 tuning CPU on x86, was caught by nothing: LLVM's default tuning gives the same instructions, and the clause that it broke is
 gone (item 5).
+
+## 1.6.166 — what the mac job over 1.6.163 showed, each cause reproduced on this box, and the faults beside them
+
+**1.6.166: THE MAC JOB OVER 1.6.163 (run 50060279590) ENDED RED, FAR NEARER THAN THE RUNS BEFORE IT; EACH OF ITS FAILURES THAT HAS
+A CAUSE IN THE COMPILER IS REPRODUCED ON THIS BOX, WITH NO MAC, AND MENDED, AND THE PROBES BESIDE EACH FOUND OVER TEN FAULTS THAT NO
+HOST DECIDES.** The step's tree was made while the chain over 1.6.165 ran. The job's kept logs were the record (`MAC_KEEP`, 1.6.161
+and 1.6.163): each failed fixture's two -E texts, its build's lines and the two links' commands.
+
+HOW A MAC'S FAULT WAS REPRODUCED HERE, AND WHAT WENT WRONG FIRST. The first reductions were copies of Apple's headers under the
+scratch directory, and each of them built -- because a header's read is chosen by its PATH (`ccl_own_header/1`): a header
+under a scratch directory is the program's own, read by 0.298's rule, and a library header's read has another road. The copies
+were moved under a system path (`/opt/...`, outside the repository) and each fault showed at once; the fixtures stand in
+`test/c/syslib/include/`, a library directory of the gates' runs. One theory was wrong and is corrected here: that a nested read
+loses the weak pragma was the cause of `weakorphans.c` alone; `gnusync.c` and `weakalias.c` fail at the LINK, for clang's object
+too (item 10), and 1.6.160's sentence that clang's build of the fixture links had measured nothing.
+
+1. A LIBRARY HEADER'S RAW READ THAT IS NOT ITS TEXT IS READ PREPROCESSED (`ccl_raw_lib_arms/2`, `ccl_raw_lib_names/2`,
+   `ccl_raw_cut_inside/1`, `ccl_pp_errored/0`; reader 294). The raw read runs no directive and expands no macro, and a library
+   header's raw read that was whole was taken. Apple's `<_types/_intmax_t.h>` holds `typedef __INTMAX_TYPE__ intmax_t;` in one
+   arm and two more typedefs of the name in the others: `intmax_t` was `use of undeclared identifier` in every Mac build over
+   `<stdint.h>` (`formatkept.c`, the driver gate's check of printf's 34 conversions). Three forms go on to the preprocessed
+   read: an item in a conditional's arm, an `#include` in one among them (Apple's `<machine/_types.h>`), the include guard's
+   group no arm; an item that names a macro -- a predefined one, one of the header's own lines, one of a header inside it, by
+   its directives or its table --; and an includer whose library header inside stayed raw though it is not its text. THE LAST
+   ONE CAME FROM THIS STEP'S OWN FIRST COMPILE GATE, which the first two forms turned RED: glibc's `<bits/byteswap.h>` has `#
+   error "Never use <bits/byteswap.h> directly"` under `#if !defined _BYTESWAP_H`, so its own preprocessed read ended at that
+   `#error`, whole and empty, and `__bswap_32` was undeclared (`libredefok.c`). A preprocessed read that an `#error` ended is
+   not taken, and `<byteswap.h>`, the includer, is read preprocessed. The library headers of the gates' own hold each form, ten
+   that `syslib.c` includes over eight more, one of them a header whose raw read IS its text and stays raw (reader `k185`).
+2. A LIBRARY HEADER'S OWN DEFINITION OF A `__STDC_WANT_*` NAME IS NO ASK OF THE PROGRAM'S (`pp_ftm_lib_table/1`). Apple's
+   `<sys/cdefs.h>` defines `__STDC_WANT_LIB_EXT1__`, so on a Mac every `#include` after the file's first system header had a
+   configuration of its own and was read a second time, in the file's parse. The program's own definition stands, before or
+   after the library's. What the rule leaves is in Not done.
+3. THE UNIT'S `#pragma weak` NAMES ARE ITS OWN ACROSS A HEADER'S READ (`ccl_weak_saved/1`; lowering 324). A header read while
+   its includer's parse runs left the includer no weak names: `#pragma weak twice_alias = twice` after it was `call to
+   undeclared function 'twice_alias'` -- `weakorphans.c` on the Mac, by item 2's second read. THIS ONE IS NO MAC'S FAULT: `#define
+   __STDC_WANT_LIB_EXT2__ 1`, an `#include` of the program's own header and the pragma fail the same way on Linux
+   (`test/c/run/weaklate.c`), and a weak definition after such a header was a strong symbol.
+4. THE DOORS' KEPT TREES ARE GLOBALS OF THE PROCESS (`ccl_door_tree/3`, `ccl_lm_note/2`). 1.6.162 kept a file's own tree as a
+   clause; under the store a clause of this file is the store's, with cocolog's limit of 65,338 characters, and a file under
+   `#line` with a longer tree was `resource_error(clause_length)` through the doors -- the Mac's `cforms.c` and
+   `srcbuiltins.c`, whose trees hold Apple's headers' functions, and a file of 1,200 functions on this box (reader `k183`).
+5. AN ATTRIBUTE IS ANSWERED BY THE SPELLING THAT CLANG GIVES IT, AND EACH LANGUAGE HAS ITS OWN ATTRIBUTE TEST
+   (`pp_vendor_attribute/2`, `pp_c_clang_attribute/1`, `pp_builtin_name/1`). The Mac showed two lines: `nocf_check` 1 on arm64,
+   and `__has_cpp_attribute` a macro in C, where Apple's `<sys/cdefs.h>` defines its own. The probe of 74 names in four forms on
+   three targets showed more: `gnu::NAME` answered 1 for the nine attributes that clang spells for itself, every `clang::NAME`
+   of C answered 0, and plain `__has_attribute` 0 for clang's own list (`disable_tail_calls`, `unsafe_buffer_usage`).
+6. A NAME THAT NOTHING DEFINES BEFORE A `(` IN A CONDITION IS CLANG'S ERROR (`pp_cond_fnlike/2`): `#if FOO(1)` was 0 with no
+   word. Found where item 5 made `__has_cpp_attribute(x)` no macro in C.
+7. A BUILTIN MACRO IS ONE THAT THE COMPILER PREDEFINES (`pp_compiler_defined/1`, `pp_cmdline_warns/0`). Found by the fixture of
+   item 2: `#undef __STDC_WANT_LIB_EXT1__` after a library header that defines it was `undefining builtin macro`, and so were a
+   `__cpp` name of a header's and a `-D` name of the command line's. The probe beside it showed that the command line's own `-D`
+   or `-U` of a builtin macro said nothing, where clang says `<command line>:N: warning: redefining builtin macro`.
+8. A DARWIN TARGET'S FORMATS, A SCOPED ENUMERATION'S ARGUMENT AND THE PRECISION'S WORDS (`ir_fmt_bsd/2`, `ir_fmt_written/3`,
+   `ir_fmt_lm_ok/3`, `ir_fmt_scoped/1`, `ir_fmt_scoped_ptr/1`, `dr_fmt_field/3`). The Mac showed `%D`, `%O` and `%U` as invalid
+   conversions, `L` before an integer conversion with no word, and one warning too many for a scoped enumeration and `%lc`. The
+   probes showed that a scoped enumeration's argument was warned of on every target, that its pointer fitted `%d` of scanf, that
+   it passed as a star amount, and that the precision's words were not clang's. A FAULT THAT THE STEP'S OWN BROKEN COPY FOUND:
+   `%U` read as `x` was caught by nothing, and the probe written for it showed that clang names the conversion as written in a
+   flag's and a length modifier's words, `'U' conversion specifier`, where the compiler wrote `'u'`.
+9. A macOS TARGET OF NO VERSION IS THE HOST'S ON A MAC (`pp_host_macos/1`): `--target=arm64-apple-macos` read 10.4's macros
+   where clang's are macOS 15's. A Mac alone shows it: THE MAC JOB'S RUN IS ITS VERDICT.
+10. THE FIXTURES OVER AN UNDEFINED WEAK NAME READ IT UNDER `#ifdef __ELF__` (`gnusync.c`, `weakalias.c`, `weakorphans.c`): on
+    Mach-O the link refuses an undefined symbol that no library defines, a weak reference too, for clang's object as for the
+    compiler's. `widearr.c` has a `.needs` of `<uchar.h>`, which macOS has not.
+11. THE GATES. Sixteen macro comparisons of the driver gate left out `__VERSION__` and `__clang_version__` and now leave out
+    `__clang_patchlevel__` and `__HAVE_FUNCTION_MULTI_VERSIONING` too, by one filter (three checks failed on the Mac by those
+    lines alone). The Mac's gate: the pattern `[ \\t]` of its sed is `[[:space:]]` -- BSD sed reads the first as a space, a
+    backslash and the letter t --; the SDK's headers that the compiler's own replace and the name `OS_OVERLOADABLE` are left out
+    of the headers' macros; for a C fixture that failed, the keep runs clang's reference build too, lists both objects'
+    undefined and weak symbols and writes the reads of the fixture's headers. `test/reads.sh FILE` is new: a line a header, its
+    read and what it declares.
+
+12. THE C LIBRARY'S FUNCTIONS THAT CLANG'S LIBRARY BUILTINS MARK `const` OR `pure` (`ir_fn_fattr/3`, `ir_lib_fattr/3`,
+    `library/ccl_libattrs.pl` by `module/gen-libattrs.sh`). clang gives a library function its attribute by its NAME, where
+    a declaration of the builtin's type is in scope, so `abs(i);` with `int abs(int);` and no header is the const warning. A
+    call thrown away of a function that no header marks said nothing: on this box glibc's `toupper`, `tolower`, `nearbyint`,
+    `rint` and `cbrt`, and on a Mac every one, since Apple's headers mark none -- a probe of 63 calls declared by hand gave
+    clang's 21 warnings on Linux and 35 on a Darwin target, and none here. The table is clang's own answers, 258 functions:
+    81 on every target, 174 math functions const where they set no errno (a Darwin target), `finite` and its kin before C23
+    and C++20. A wide function's type is the target's wchar_t. THE PROBES BESIDE IT: clang asks pure BEFORE const, so a
+    function that a declaration marks const and the builtin pure (or two declarations, one each) is the pure warning, where
+    the compiler said const; and const and pure on one declaration is clang's `'const' attribute imposes more restrictions;
+    'pure' attribute ignored`, which said nothing. 296 library builtins as C and as C++ on three targets, at C23 and at
+    C++20, and the box's headers, are clang's to the line.
+    THE FLOW GATE'S FIRST RUN OVER THE STEP'S TREE WAS RED, ONE FINDING, `ir_lib_fattr/3: ccl_lib_fattr/4 is defined
+    nowhere`: the table is loaded at the rule's first call, and the gate loads each generated table before it charts the
+    library (`test/flow.sh`'s loads), where the new one was not named. It is named there, and the gate ran again.
+
+13. WHAT THE MAC JOB OVER 1.6.164 ADDED (run 50082126983, read while this step was made; six driver checks, each by 1.6.164's own
+    rows). AN x86-64 FEATURE FLAG ON AN AARCH64 TARGET IS CLANG'S WORDS (`dr_cpu_other_flags/1`, `ccl_cpu_flag_other/3` by
+    `module/gen-cpuflags.sh`): `-mavx2` with no `--target` is the host's on Apple silicon, where clang says `unsupported
+    option '-mavx2' for target` and the compiler took it with no word. This box shows the fault with
+    `--target=aarch64-linux-gnu`: each such flag is clang's error in the command's order, `-mapxf` by clang's own name of it,
+    and the fourteen that clang leaves unread its warning. AARCH64'S OUTLINE ATOMICS ARE ON BY DEFAULT WHERE THE TARGET'S GCC
+    INSTALLATION HAS THE HELPERS (`dr_gcc_has_outline/0`), as clang's Linux::IsAArch64OutlineAtomicsDefault: the Mac's clang
+    finds none for `--target=aarch64-linux-gnu` and keeps the `ldaxr` loop, where the compiler called the helpers on every
+    Linux target. The driver gate's x86-64 rows name their target, and the check that builds with `-mavx2` and runs is an
+    x86-64 host's.
+
+WHAT THE BROKEN COPIES CHANGED IN THE CODE: three conditions had no effect and are gone -- the own-header test of the table's
+names (the program's own header's lines are the file's run's, in C and in C++), the builtin test in the condition's check (a
+builtin's name is defined), and the language test of a scoped enumeration (C has none).
+
+THE NOT DONE RECORD of the mac job's failures is rewritten: what 1.6.166 leaves is clang's warnings through Apple's fortify
+macros with their `expanded from macro` note, C++'s deprecation of `sprintf`, what the library builtins' attributes leave
+(`-fno-math-errno` and the other errno-free targets, a builtin outside the prototypes' table declared with another type,
+`const` on a function of no value), `mempcpy` on a Darwin target, the C++ math calls' check, `tvector.c`'s `lsum`, eight reader checks,
+`stdunorderedmap`'s link, `__has_constexpr_builtin`, the attributes that the compiler honours not, a `__STDC_WANT_*` name that
+one library header defines and another reads, and a `-D` of one name twice.
+
+THE MAC JOB: the run over 1.6.164 (50082126983) ended RED, the reader 175 ok and 8 failed, the compile gate 706 and 8, the driver 607 and
+33, the objects and the proof GREEN, the Mac's gate 48 and 2 -- the rows of item 13 are its driver checks, and the rest is what
+the run over 1.6.163 showed. The run over 1.6.165 (50115200561) ended RED too, as it had to, since that commit holds none of this
+step's mends: the reader 175 and 8, the compile gate 707 and 8, the driver 613 and 34, the objects 29 and the proof GREEN, the
+Mac's gate 50 and 2. Its one failure more is 1.6.165's own check of `-mcpu=CPU+EXT`, by two causes that this step mends -- the
+macro lines that the comparisons' filter leaves out now, and the outline atomics that the Mac's clang does not call for a Linux
+target. No other row is new. The job over this step is started at its commit; its verdict is the next entry's.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (1145 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 186 ok (14 s); the compile gate GREEN, 739 ok and 0 failed (79 s); the driver GREEN, 661 ok and 0 failed (1488 s); the objects GREEN, 29 ok (7 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (278 s); the cross gate GREEN, 387 ok (580 s); the library read GREEN, 24 ok (531 s); the C++ gate GREEN, 2414 ok (2376 s); the ccllib gate GREEN, 806 ok (2691 s).
+
+THE CROSS GATE'S FIRST RUN IN THE CHAIN WAS RED, 374 ok and 13 failed, eleven of them `KILLED past 2800 MB` and two links that
+follow from them: my fault, not the tree's. The flow gate's second run (item 12) ran BESIDE the chain, and the cross gate's
+cap is the sum of every cocolog on the box -- the rule of one guarded run at a time, broken. The cross gate ran again alone
+after the chain's last gate, and its numbers above are that run's. The flow gate's GREEN line is the second run's, 1145 s
+beside the chain where a run alone takes about 840.
+
+THE BROKEN COPIES: 69 texts of the library, each a rule of this step broken on purpose -- a library header's arms never asked, its
+names never asked, the predefined macros, the header's own #define lines and an inner header's table each left out of the names,
+a preprocessed read that an #error ended taken, the includer of a header that stayed raw not read again, the include guard's
+group counted as an arm, an #include in an arm no item, a first conditional that ends before the file taken for a guard; a
+library table's __STDC_WANT_* name a configuration again, the program's own definition of one no ask, the weak names not put back
+after a header's read, and put back without the names; nocf_check on every target, clang's attributes by the gnu list in C, the
+plain test without clang's list, C's clang:: list with a C++ form, the list without the nine; each language's attribute test a
+macro in the other, a text line's test answered in the other, the undefined name before a `(' never asked, a target-variant name
+left out; %D, %O and %U never conversions, conversions on every target, %U read as x, `L' before an integer conversion taken on
+Darwin, the note of `ll' for `n' alone and without the written letters, a scoped enumeration's argument warned of, its pointer
+fitting, its pointer refused for %p, its star amount taken, the precision's old words, the written conversion's letter the read
+one's; the door's tree kept as a clause too; a builtin macro any defined name of the shape, the command line's -D of one a builtin
+still, a name that the compiler predefines not, the command line's warnings never made, each said as a redefinition, said after
+the file's words, said of every name, and a special builtin that the command line defined a builtin still; the library
+builtins' table never asked, const asked before pure, a declaration's own const hiding no pure, the errno-free functions const on
+every target and on none, `finite' const at every level and at C++20, a declaration's type never fitted, C++'s wchar_t and the
+target's left out, the warning of const and pure at a declaration and at a definition never made, and two facts of the table
+changed; an x86-64 flag on aarch64 never asked, said by the flag's own name, its warning not silenced by -w or by its flag, asked
+on x86-64 too, never said at all, a fact of its table changed, and the GCC installation's version test turned round twice. 69 of 69 were caught at their first run, each by the check of its rule. THE FIRST RUN OF THE TABLE caught 35 of 41: the six that it did not catch were
+three conditions with no effect, which are gone from the code (the entry's words), two rules with no fixture (an inner header's
+table, a first conditional that is no guard: `lk_use.h' over `lk_cfg.h', `lk_half.h') and one fault (item 8's written letter).
+`pp_host_macos/1' has no copy, and the outline atomics' default with no GCC installation has none: a Mac alone shows them.

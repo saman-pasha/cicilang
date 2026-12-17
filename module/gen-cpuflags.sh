@@ -8,7 +8,8 @@
 # architecture of the driver's table, `-march=ARCH+EXT' and `+noEXT', the features and the macros that it changes over the
 # architecture alone, `ccl_arm_ext(Arch, Ext, Features)' and `ccl_arm_ext_macro(Arch, Ext, Name, Body)', `noEXT' its own
 # entry, its features and its macros over the architecture with EXT, so that `+fp16+nofp16' takes fp16 away from the object too.
-# A command's flags apply in their order (dr_cpu_flags/2, pp_cpu_flag_macro/2).
+# A command's flags apply in their order (dr_cpu_flags/2, pp_cpu_flag_macro/2). And what clang says of each x86-64 flag on an
+# aarch64 target, `ccl_cpu_flag_other(x86_64, Flag, unsupported(Name) | unused)' (1.6.166, dr_cpu_other_flags/1).
 #
 #   LLVM=/usr/lib/llvm-23 sh module/gen-cpuflags.sh
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
@@ -42,6 +43,16 @@ mdiff() { comm -13 "$1" "$2" | sed -n 's/^#define \([A-Za-z0-9_]*\) \(.*\)$/\1\t
     mdiff "$b" "$T/x.m" | while IFS="$(printf '\t')" read -r m v; do printf "ccl_cpu_flag_macro(x86_64, '%s', '%s', '%s').\n" "$f" "$m" "$(q "$v")"; done
   done < "$T/x.flags"
   A="--target=aarch64-linux-gnu"
+  # an x86-64 flag on another architecture's target (1.6.166), each -m flag that clang takes for x86-64 with no word: clang's
+  # `unsupported option 'NAME' for target', the name that clang writes -- `-mapxf' is `-mapx-features=' --, or its `argument
+  # unused during compilation' (`-msse4.2', `-m3dnow')
+  "$C" --autocomplete=-m | awk '{print $1}' | grep -v '=' | LC_ALL=C sort -u | while read -r f; do
+    ok $X "$f" || continue
+    o=$("$C" $A "$f" -### -c "$T/e.c" 2>&1)
+    n=$(printf '%s\n' "$o" | sed -n "s/^clang: error: unsupported option '\([^']*\)' for target .*/\1/p" | head -1)
+    if [ -n "$n" ]; then printf "ccl_cpu_flag_other(x86_64, '%s', unsupported('%s')).\n" "$f" "$n"
+    elif printf '%s\n' "$o" | grep -q "warning: argument unused during compilation: '$f'"; then printf "ccl_cpu_flag_other(x86_64, '%s', unused).\n" "$f"; fi
+  done
   "$C" $A --print-supported-extensions 2>/dev/null | awk 'NF && $1 ~ /^[a-z0-9-]+$/ && $1 != "Name" { print $1 }' | LC_ALL=C sort -u > "$T/a.exts"
   sed -n "s/^dr_arm_arch('\([^']*\)', .*/\1/p" "$ROOT/library/ccl_driver.pl" | while read -r a; do
     feats $A -march="$a" > "$T/a.base"; dm $A -march="$a" > "$T/a.dm"

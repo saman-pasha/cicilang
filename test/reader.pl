@@ -943,6 +943,41 @@ k182 :- check('the tree that the doors answer carries #line\'s lines, a header\'
       memberchk(function(10, _, _, last, _, _, _), Is), cicilang_ir([unit(Is)], _),
       c('lineterm.c', P1), cicilang_ast(P1, unit(Ks), [tok(_, _, 40)|_]), memberchk(function(2, _, _, ok, _, _, _), Ks),
       c('lineterm2.c', P2), catch(cicilang_ast(P2, _), error(_, cicilang_ast(_, unit(Gs))), true), memberchk(function(40, _, _, good, _, _, _), Gs) ))).
+%% A LONG FILE UNDER #line GOES THROUGH THE DOORS OVER THE STORE (1.6.166): the door kept such a file's own tree as a clause, a
+%% clause of this process is the store's, and the store's clause has 65,338 characters -- a file of 1,200 functions was
+%% `resource_error(clause_length)'. The tree is a global of the process (ccl_door_tree/3). The file is written here: its
+%% text is the count's, and no fixture of half a megabyte stands in the tree
+k183 :- check('a long file under #line goes through the doors over the store: 1,200 functions, their lines #line\'s, lowered',
+    once(( tmp_file(cicilang, T), atom_concat(T, '.c', P),
+      setup_call_cleanup(open(P, write, St),
+        ( format(St, '#line 100 "orig.c"~n', []),
+          forall(between(1, 1200, I), format(St, 'int f~d(int a, int b) { int c = a * ~d + b; if (c > ~d) { c = c - a; } else { c = c + b * 2; } return c + ~d; }~n', [I, I, I, I])),
+          format(St, 'int main(void) { return f1(1, 2) - f1(1, 2); }~n', []) ),
+        close(St)),
+      catch(( cicilang_ast(P, unit(Is)), cicilang_ir([unit(Is)], IR) ), E, true), catch(delete_file(P), _, true),
+      var(E), memberchk(function(100, _, _, f1, _, _, _), Is), memberchk(function(1299, _, _, f1200, _, _, _), Is), memberchk(function(1300, _, _, main, _, _, _), Is),
+      sub_atom(IR, _, _, _, 'define i32 @f1200('), \+ ( catch(clause('$ccl_lm_raw'(_, _, _), true), _, fail) ) ))).
+%% A LIBRARY HEADER THAT DEFINES A __STDC_WANT_* NAME GIVES NO LATER #include A CONFIGURATION OF ITS OWN (1.6.166, pp_ftm_lib_table/1):
+%% the program's own header after it is read once, one key of it in the process's unit cache -- it was read a second time, in
+%% the file's parse, under the key of a configuration that only Apple's <sys/cdefs.h> made. The library header is test/c/syslib's,
+%% which the gate's run names as a library directory
+k184 :- check('a library header that defines a __STDC_WANT_* name gives no later #include a configuration of its own: the program\'s own header after it is read once, and the unit\'s #pragma weak names stand',
+    once(( c('syslib_weak.c', P), c('syslib_weak.h', H), cicilang_ast(P, unit(Is)),
+      nb_getval('$ccl_unit_paths', Ks), atom_concat(H, '@', Pre), findall(K, ( member(K, Ks), sub_atom(K, _, _, _, Pre) ), Hs0), sort(Hs0, [_]),
+      member(function(_, _, _, lk_want_fn, _, _, _), Is),
+      member(declaration(_, _, _, Vs), Is), memberchk(var(twice_alias, _, _), Vs) ))).
+%% A LIBRARY HEADER'S READ IS RAW WHERE THE RAW READ IS ITS TEXT, AND PREPROCESSED WHERE IT IS NOT (1.6.166, ccl_read_unit/3): the
+%% raw read runs no directive and expands no macro, so it is the header's text where the include guard is its one conditional and
+%% no item names a macro (lk_guard.h, and lk_want.h, whose conditionals hold directives alone) -- a rule that sent every guarded
+%% header to its preprocessed read would pass every build --; an item in a conditional's arm, an #include in one, a predefined
+%% macro, a macro of an included header or of the header's own lines, a first conditional that is no guard (lk_half.h) and a
+%% header that its includer alone may read are each read preprocessed
+k185 :- check('a library header whose raw read is its text stays raw -- its guard alone, directives in its arms --, and one with an item in an arm or a macro in an item is read preprocessed',
+    once(( c('syslib.c', P), cicilang_ast(P, unit(Is)),
+      findall(N-How, ( member(include(_, system(N), file(_, How, _)), Is), sub_atom(N, 0, _, _, lk_) ), Rs0), msort(Rs0, Rs),
+      Rs == ['lk_guard.h'-raw, 'lk_half.h'-preprocessed, 'lk_machine.h'-preprocessed, 'lk_once.h'-preprocessed, 'lk_outer.h'-preprocessed, 'lk_own.h'-preprocessed,
+             'lk_plain.h'-preprocessed, 'lk_tab.h'-preprocessed, 'lk_types/lk_intmax.h'-preprocessed, 'lk_use.h'-preprocessed],
+      c('syslib_weak.c', P2), cicilang_ast(P2, unit(Js)), memberchk(include(_, system('lk_want.h'), file(_, raw, _)), Js) ))).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1291,6 +1326,9 @@ t_checks :-
     k180,
     k181,
     k182,
+    k183,
+    k184,
+    k185,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),

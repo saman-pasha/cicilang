@@ -68,7 +68,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
     ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_lits', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
@@ -180,7 +180,16 @@ pp_ftm_free_header(H) :- memberchk(H, ['stddef.h', 'stdarg.h', 'stdbool.h', 'flo
 %% itself defined or undefined ('$pp_ftm_defs', pp_ftm_note/1), since a library header's table defines _LIBCPP_* names
 pp_ftm_state(St) :- pp_ftm_fixed_state(F), pp_ftm_each_state(E), append(F, E, St0), msort(St0, St).
 pp_ftm_fixed_state(St) :- findall(N-D, ( pp_ftm_fixed(N), pp_ftm_own(N, D), \+ pp_ftm_base(N, D) ), St).
-pp_ftm_each_state(St) :- nb_getval('$pp_ftm_defs', Ns0), findall(N, pp_ftm_want(N), Ws), append(Ws, Ns0, Ns1), sort(Ns1, Ns), findall(N-D, ( member(N, Ns), pp_ftm_own(N, D), \+ pp_ftm_base(N, D) ), St).
+pp_ftm_each_state(St) :- nb_getval('$pp_ftm_defs', Ns0), findall(N, pp_ftm_want(N), Ws), append(Ws, Ns0, Ns1), sort(Ns1, Ns),
+    findall(N-D, ( member(N, Ns), pp_ftm_own(N, D), \+ pp_ftm_base(N, D), \+ ( \+ memberchk(N, Ns0), pp_ftm_lib_table(N) ) ), St).
+%% ... BUT NOT ONE THAT A LIBRARY HEADER'S TABLE DEFINES (1.6.166): the names are the PROGRAM'S asks. Apple's <sys/cdefs.h> has
+%% `#define __STDC_WANT_LIB_EXT1__ 1' where the program asked for no strict mode, so on a Mac every #include after the file's first
+%% system header had a configuration of its own: each such header was read a second time, in the file's parse, under a key that
+%% the prescan had not read -- and a read in the parse took the unit's #pragma weak names with it (ccl_include_read/2's
+%% ccl_weak_saved/1). A header that asks the name includes the one that defines it, in its own run. A name that a line of the
+%% file or of its local header defines or undefines ('$pp_ftm_defs') is the program's still, whatever a table says after it:
+%% the program's own header's lines are the file's run's, in C and in C++, so a table that defines the name alone is a library's
+pp_ftm_lib_table(N) :- nb_getval('$pp_hdrs', Hs), Hs \== [], member(hk(_, P, Kind), Hs), pp_header_macro_in(Kind, P, N, _, _), !.
 %% the __STDC_WANT_* names glibc's headers ask (bits/libc-header-start.h; LIB_EXT1 in <string.h> and kin), which no
 %% system header defines and a local one may: autoconf's config.h defines them
 pp_ftm_want(N) :- member(N, ['__STDC_WANT_LIB_EXT1__', '__STDC_WANT_LIB_EXT2__', '__STDC_WANT_IEC_60559_EXT__', '__STDC_WANT_IEC_60559_BFP_EXT__',
@@ -463,7 +472,8 @@ pp_ndebug_hidden('NDEBUG') :- nb_current('$pp_stack', St), St \== [], last(St, R
 %% undefines N, the later of a -D and a -U of one name winning. The list is a process's own global, read where a
 %% name's macro is first looked for, so a header's table made in the same process is made under it too.
 ccl_pp_cmdline(Os) :- pp_cmdline_list(Os, [], L), nb_setval('$pp_cmdline', L),
-    findall(N-I, ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ; O = undef(N) ) ), As), nb_setval('$pp_cmdline_at', As).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
+    findall(N-I, ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ; O = undef(N) ) ), As), nb_setval('$pp_cmdline_at', As),
+    findall(op(I, N, K), ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _), K = define ; O = undef(N), K = undef ) ), Ops), nb_setval('$pp_cmdline_ops', Ops).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
 pp_cmdline_list([], L, L).
 pp_cmdline_list([define(T)|Os], L0, L) :- !, atom_codes(T, Cs), pp_cmd_define(Cs, N, D), pp_cmdline_put(N, D, L0, L1), pp_cmdline_list(Os, L1, L).
 pp_cmdline_list([undef(N)|Os], L0, L) :- !, pp_cmdline_put(N, undef, L0, L1), pp_cmdline_list(Os, L1, L).
@@ -519,8 +529,11 @@ pp_macos_min(Cs) :- pp_macos_version(Mj, Mn, Sb),
 pp_macos_version(Mj, Mn, Sb) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) -> true ; T = '' ),
     (   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
     ;   pp_triple_version(T, macos, V0), V0 \== [] -> V = V0
+    ;   pp_host_macos(V1) -> V = V1   % A MAC'S OWN SYSTEM WHERE THE TRIPLE NAMES NO VERSION (1.6.166; clang's Darwin driver, the host's version for a macOS target): `--target=arm64-apple-macos' on the Mac job read 10.4's macros where clang's are the host's, macOS 15
     ;   V = [10, 4] ),
     append(V, [0, 0, 0], [Mj, Mn, Sb|_]).
+pp_host_macos(V) :- catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(HT) ), _, fail), pp_triple_version(HT, darwin, [Ma|_]),
+    ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] ).
 %% APPLE'S OTHER SYSTEMS ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults): a triple of iOS,
 %% tvOS, watchOS, visionOS (`xros'), DriverKit, a simulator (`-simulator') or Mac Catalyst (`-macabi') predefines its own
 %% TARGET_OS_* -- TARGET_OS_IPHONE and TARGET_OS_IOS, TV, WATCH and NANO, VISION, DRIVERKIT, EMBEDDED on a device, SIMULATOR
@@ -642,9 +655,17 @@ pp_header_macro_in(store(K), H, N, Ps, A) :- ccl_kb_macro(H, K, N, Ps, A).
 pp_header_macro_in(list(KL), _, N, Ps, A) :- ccl_hml_list(KL, N, Ps, A).
 pp_raw_macro(L, N, Ps, A) :-                                                       % the line as written, its `.' off; parsed into a FRESH term: term_to_atom given a bound one compares
     atom_length(L, Len), L1 is Len - 1, sub_atom(L, 0, L1, 1, A0), term_to_atom(T, A0), T = macro(N, Ps, text(A)).
-pp_builtin_name(N) :- memberchk(N, ['__has_include', '__has_include_next', '__has_feature', '__has_extension', '__has_attribute', '__has_cpp_attribute',
-    '__has_c_attribute', '__has_embed', '__has_declspec_attribute', '__has_builtin', '__has_warning', '__is_identifier', '__building_module', '__FILE__', '__FILE_NAME__', '__LINE__',
-    '__COUNTER__', '__DATE__', '__TIME__', '__INCLUDE_LEVEL__', '__BASE_FILE__', '__is_target_arch', '__is_target_vendor', '__is_target_os', '__is_target_environment']).
+%% ... EACH LANGUAGE HAS ITS OWN ATTRIBUTE TEST (1.6.166; clang's Preprocessor::RegisterBuiltinMacros): `__has_cpp_attribute' is
+%% C++'s and `__has_c_attribute' C's, and the other is no macro -- Apple's <sys/cdefs.h> has `#ifndef __has_cpp_attribute',
+%% `#define __has_cpp_attribute(x) 0', which clang's -E -dM lists in C and the compiler's did not (the Mac job); its use where
+%% nothing defines it is clang's `function-like macro '__has_cpp_attribute' is not defined'. `__is_target_variant_os' and
+%% `__is_target_variant_environment' are names too, 0 with no target variant
+pp_builtin_name('__has_cpp_attribute') :- !, ccl_lang(cpp).
+pp_builtin_name('__has_c_attribute') :- !, ccl_lang(c).
+pp_builtin_name(N) :- memberchk(N, ['__has_include', '__has_include_next', '__has_feature', '__has_extension', '__has_attribute',
+    '__has_embed', '__has_declspec_attribute', '__has_builtin', '__has_warning', '__is_identifier', '__building_module', '__FILE__', '__FILE_NAME__', '__LINE__',
+    '__COUNTER__', '__DATE__', '__TIME__', '__INCLUDE_LEVEL__', '__BASE_FILE__', '__is_target_arch', '__is_target_vendor', '__is_target_os', '__is_target_environment',
+    '__is_target_variant_os', '__is_target_variant_environment']).
 
 %% the predefined macros, pp_predef(Name, any | Arch | cpp, Text) at the end of
 %% the file, are answered by name on a miss (pp_predef_macro/3): 580 of them,
@@ -969,7 +990,7 @@ pp_builtin_obj('__TIME__', L, [tok(str, Cs, L)]) :- atom_codes('00:00:00', Cs).
 %% counted from 0 and named the header, `0' and `./lv.h' where clang has `1' and `lv.c'
 pp_own_outer(B, Off) :- nb_current('$pp_own_outer', o(B0, Off)), !, ( B0 == none -> ( nb_current('$ccl_src_file', B) -> true ; B = none ) ; B = B0 ).
 pp_own_outer(none, 0).
-pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']).   % the questions clang answers in a text line too; `__has_include' is #if's alone
+pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']), pp_builtin_name(N).   % the questions clang answers in a text line too; `__has_include' is #if's alone
 %% `#line N "file"' (C 6.10.4) and GNU's `# N "file"': the PRESUMED line and file from the next line on, per file --
 %% what __LINE__ and __FILE__ answer (0.108); a diagnostic still names the physical place
 pp_presumed(L, P, F) :- pp_current_file(F0), nb_getval('$pp_linemap', M), ( memberchk(F0-lm(D, F1), M) -> P is L + D, F = F1 ; P = L, F = F0 ).
@@ -1335,8 +1356,21 @@ pp_redef_warn(Rest, L) :- nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1
 pp_redef_warn(_, _).
 pp_undef_warn(N, L) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_getval('$pp_gen', G), pp_at_key(N, AK), \+ nb_current(AK, at(G, _, _)), pp_lang_builtin(N) -> pp_warn(F, L, ['undefining builtin macro'], ' [-Wbuiltin-macro-redefined]') ; true ).
 pp_at_key(N, K) :- atom_concat('$pp@:', N, K).
-pp_lang_builtin(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !.
-pp_lang_builtin(N) :- ( sub_atom(N, 0, _, _, '__STDC') ; N == '__cplusplus' ; sub_atom(N, 0, _, _, '__cpp') ), catch(pp_defined(N), _, fail), !.
+pp_lang_builtin(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !, \+ pp_cmdline(N, def(_, _)).   % one that the command line defined is the command line's (1.6.166)
+pp_lang_builtin(N) :- ( sub_atom(N, 0, _, _, '__STDC') ; N == '__cplusplus' ; sub_atom(N, 0, _, _, '__cpp') ), catch(pp_defined(N), _, fail), pp_compiler_defined(N), !.
+%% ... ONE THAT THE COMPILER PREDEFINES (1.6.166; clang's isLanguageDefinedBuiltin, a macro written in its builtin file): a name
+%% of that shape that a library header's table or the command line defined is no builtin macro -- `#undef __STDC_WANT_LIB_EXT1__'
+%% after a header that defines it (Apple's <sys/cdefs.h>), `#undef __cpp_lib_foo' after its header and `#undef __STDC_CMD__'
+%% under -D__STDC_CMD__ were each `undefining builtin macro', where clang says nothing
+pp_compiler_defined(N) :- \+ pp_cmdline(N, def(_, _)), catch(pp_predef_macro(N, _, _), _, fail).
+%% ... AND THE COMMAND LINE'S OWN -D OR -U OF ONE IS SAID AT ITS LINE THERE (1.6.166; clang reads the options as the lines of
+%% its `<command line>' buffer): `-D__STDC_HOSTED__=0' is `<command line>:N: warning: redefining builtin macro', a -U of one
+%% `undefining builtin macro', N the option's place among the -D and -U options, before the file's own words -- it said nothing
+pp_cmdline_warns :- ( nb_current('$pp_cmdline_ops', Os) -> true ; Os = [] ),
+    findall(warning('<command line>', I, M, ' [-Wbuiltin-macro-redefined]'), ( member(op(I, N, K), Os), pp_builtin_shape(N), ( K == define -> M = 'redefining builtin macro' ; M = 'undefining builtin macro' ) ), Cs),
+    ( Cs == [] -> true ; ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), reverse(Cs, Rs), append(Ws, Rs, Ws1), nb_setval('$pp_warnings', Ws1) ).   % the list is the newest first: these are the oldest
+pp_builtin_shape(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !.
+pp_builtin_shape(N) :- ( sub_atom(N, 0, _, _, '__STDC') ; N == '__cplusplus' ; sub_atom(N, 0, _, _, '__cpp') ), catch(pp_predef_macro(N, _, _), _, fail), !.
 %% ... a body as its tokens stand apart: no white space at its ends, a run of it one space, a literal as written (a comment is
 %% white space before the directive is read)
 pp_body_norm(Cs, Ns) :- pp_ws(Cs, C1), pp_body_norm_(C1, Ns0), ( append(Ns1, [32], Ns0) -> Ns = Ns1 ; Ns = Ns0 ).
@@ -1833,7 +1867,11 @@ pp_cond_open(L, G) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval
 %% asked #elif of no expression `expected value in expression' (a taken group's later #elif is asked nothing, as clang has it);
 %% each was taken, the number read as it could be and the empty #elif as false
 pp_elif_asked(Ts, N) :- ( Ts == [] -> pp_dir_refuse(N, ['expected value in expression']) ; true ), pp_cond_nums(Ts, N).
-pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_dir_refuse(L, Xs) ; true ).
+pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_dir_refuse(L, Xs) ; true ), pp_cond_fnlike(Ts, L).
+%% A NAME THAT NOTHING DEFINES BEFORE A `(' IN A CONDITION IS CLANG'S ERROR (1.6.166; clang's EvaluateValue,
+%% err_pp_function_like_macro_not_defined): `#if FOO(1)' is `function-like macro 'FOO' is not defined', in an operand that `&&'
+%% or `||' does not evaluate too; it was 0 with no word, and the `#else' was taken. `__has_cpp_attribute(x)' in C is such a name
+pp_cond_fnlike(Ts, L) :- ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts), N \== defined, \+ pp_defined(N) -> pp_dir_refuse(L, ['function-like macro ''', N, ''' is not defined']) ; true ).
 pp_cond_branch(D, L) :- ( nb_current('$pp_conds', [_|_]) -> true ; atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
 pp_cond_left(closed) :- ( nb_current('$pp_conds', [_|C]) -> nb_setval('$pp_conds', C), ( nb_current('$pp_cguards', [_|Gs]) -> nb_setval('$pp_cguards', Gs) ; true ) ; true ).
 pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
@@ -1866,7 +1904,7 @@ pp_builtin_answer('__has_embed', Args, V) :- !, pp_has_embed(Args, V).
 %% 0 for anything else, a scoped one (`clang::...', which this compiler drops) among them. It was 0 for every attribute:
 %% `__has_cpp_attribute(nodiscard)' was false, and libc++ 18 defined `_LIBCPP_NO_UNIQUE_ADDRESS' as nothing, where clang++'s
 %% build lays its views' members `[[__no_unique_address__]]' (libc++ 21 writes the attribute whatever the answer)
-pp_builtin_answer('__has_c_attribute', Args, V) :- ccl_lang(c), !, ( pp_attr_name(Args, N), ( atom(N) -> pp_c_attribute(N, V0) ; N = scoped(S, A), pp_attr_vendor(S, gnu), pp_vendor_attribute(gnu, A), V0 = 1 ) -> V = V0 ; V = 0 ).   % ... a GNU one too (0.205, below), as clang answers it in C
+pp_builtin_answer('__has_c_attribute', Args, V) :- ccl_lang(c), !, ( pp_attr_name(Args, N), ( atom(N) -> pp_c_attribute(N, V0) ; N = scoped(S, A), pp_attr_vendor(S, Vn), ( Vn == gnu -> pp_vendor_attribute(gnu, A) ; pp_c_clang_attribute(A) ), V0 = 1 ) -> V = V0 ; V = 0 ).   % ... a GNU one too (0.205, below), as clang answers it in C
 pp_builtin_answer('__has_cpp_attribute', Args, V) :- ccl_lang(cpp), !, ( pp_attr_name(Args, N), pp_cpp_attr_value(N, V0) -> V = V0 ; V = 0 ).
 %% ... AND GCC'S `__has_attribute(x)' 1 FOR AN ATTRIBUTE THIS COMPILER RECOGNIZES IN THE `__attribute__((x))' FORM (0.221; clang's
 %% answer for each attribute it knows): one it honours -- `packed', `aligned', `vector_size', `ext_vector_type' -- and one
@@ -1917,6 +1955,7 @@ pp_builtin_answer('__is_target_os', [tok(_, OS, _)], V) :- !, pp_os(O), ( O == d
 pp_builtin_answer(_, _, 0).                                                       % features, attributes, warnings, modules: the plainest path
 pp_c_feature(F) :- memberchk(F, [c_alignas, c_alignof, c_atomic, c_generic_selections, c_static_assert, c_thread_local]).
 pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
+pp_gnu_attribute(N) :- pp_vendor_attribute(clang, N), !.   % clang's own, which `__attribute__((NAME))' spells too (1.6.166): `disable_tail_calls' and `unsafe_buffer_usage' of Apple's <sys/cdefs.h> among them
 pp_gnu_attribute(N) :- memberchk(N, [vector_size, ext_vector_type]), !.
 pp_gnu_attribute(abi_tag) :- ccl_lang(cpp).   % GCC's `abi_tag' on a class, which the mangler spells (0.236); C++'s alone, as clang answers
 pp_gnu_attribute(N) :- pp_hint_attribute(N), !.
@@ -1975,13 +2014,22 @@ pp_attr_vendor('_Clang', clang).
 pp_vendor_attribute(gnu, A) :- memberchk(A, [unused, always_inline, noinline, cold, hot, deprecated, warn_unused_result, format, format_arg, nonnull,
     returns_nonnull, pure, const, noreturn, malloc, flatten, artificial, nothrow, fallthrough, leaf, error, warning, may_alias, packed, aligned,
     cleanup, constructor, destructor,   % the three the reader honours since 1.6.8 (the C reader's topic of GCC's attributes)
-    weak, alias, section, gnu_inline, mode, transparent_union, unavailable, used, retain,   % honoured since 1.6.39 to 1.6.104 (1.6.161)
-    alloc_align, alloc_size, assume_aligned, nonstring, sentinel, noescape, no_sanitize, no_stack_protector, minsize, optnone,
-    no_instrument_function, nocf_check, counted_by, flag_enum, enum_extensibility, availability, diagnose_as_builtin]).   % a hint or a diagnostic, which reading and dropping implements (1.6.161)
+    weak, alias, section, gnu_inline, mode, transparent_union, used, retain,   % honoured since 1.6.39 to 1.6.104 (1.6.161)
+    alloc_align, alloc_size, assume_aligned, nonstring, sentinel, no_sanitize, no_stack_protector,
+    no_instrument_function]).   % a hint or a diagnostic, which reading and dropping implements (1.6.161)
+%% ... BY THE SPELLING THAT CLANG GIVES EACH (1.6.166): `nocf_check' is x86's alone -- `__has_attribute(nocf_check)' is 0 on arm64,
+%% where the Mac job's clang answered it so and the compiler 1 --, and the nine that clang spells for itself (noescape, minsize,
+%% optnone, unavailable, counted_by, flag_enum, enum_extensibility, availability, diagnose_as_builtin) are `clang::NAME' and the
+%% plain name, never `gnu::NAME': `__has_c_attribute(gnu::availability)' is 0 and `__has_c_attribute(clang::availability)' 1
+pp_vendor_attribute(gnu, nocf_check) :- catch(pp_arch(x86_64), _, fail).
 pp_vendor_attribute(clang, A) :- memberchk(A, [always_inline, noinline, warn_unused_result, fallthrough, lifetimebound, noescape, preferred_name,
     standalone_debug, no_specializations, capability, scoped_lockable, acquire_capability, acquire_shared_capability, release_capability,
     release_shared_capability, try_acquire_capability, try_acquire_shared_capability, requires_capability, ptrauth_vtable_pointer, assume,
-    nomerge, noduplicate, optnone, minsize, unavailable, no_sanitize, disable_tail_calls, suppress, unsafe_buffer_usage]).
+    nomerge, noduplicate, optnone, minsize, unavailable, no_sanitize, disable_tail_calls, suppress, unsafe_buffer_usage,
+    counted_by, flag_enum, enum_extensibility, availability, diagnose_as_builtin, no_stack_protector]).
+%% clang's own attributes that C's `[[clang::NAME]]' has, of those that the compiler reads (clang 23's answers at -std=c23)
+pp_c_clang_attribute(A) :- pp_vendor_attribute(clang, A), \+ memberchk(A, [warn_unused_result, fallthrough, preferred_name, standalone_debug, no_specializations, capability, scoped_lockable,
+    acquire_capability, acquire_shared_capability, release_capability, release_shared_capability, try_acquire_capability, try_acquire_shared_capability, requires_capability]).
 pp_has_include(Args0, How, V) :- pp_has_args(Args0, Args),
     (   Args = [tok(str, S, _)] -> atom_codes(N, S), Spec0 = local(N)
     ;   pp_angle_name(Args, N) -> Spec0 = system(N)

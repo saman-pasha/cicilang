@@ -111,8 +111,15 @@ echo "     $hok of $hn headers read"
 # stands for (1.6.161). Clang's __HAVE_FUNCTION_MULTI_VERSIONING is left out as well: clang defines it where its runtime library
 # is compiler-rt, a Mac's, and the compiler has no function multi-versioning (RULES.md's Not done). MAC_KEEP names a directory that
 # keeps each comparison's every line (the CI's logs, 1.6.161)
-dm_own() { { cat "$ROOT/library/include/"*.h "$("$CLANG" -print-resource-dir)/include/"*.h; } 2>/dev/null |
-  sed -n 's/^[ \t]*#[ \t]*define[ \t][ \t]*\([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' | LC_ALL=C sort -u > "$D/own.names"; }
+# ... AND THE SDK'S HEADER THAT A FREESTANDING ONE STANDS FOR (1.6.166): Apple's SDK has a <tgmath.h> of its own, which clang reads
+# and the compiler's own stands for, so its guard `__TGMATH_H' and its macros are neither's to compare. The names are found with
+# POSIX's [[:space:]]: a Mac's sed reads `[ \t]' as a space, a backslash and the letter t, so `#define tan(x)' gave the name `an',
+# and the four macros of <tgmath.h> that begin with t -- tan, tanh, tgamma, trunc -- were compared (the mac job over 1.6.163).
+# `OS_OVERLOADABLE' is left out as well: it is `__has_attribute(overloadable)', C's overloading, which the compiler has not
+# (RULES.md's Not done) and answers 0 for
+dm_own() { { cat "$ROOT/library/include/"*.h "$("$CLANG" -print-resource-dir)/include/"*.h
+             for oh in "$ROOT/library/include/"*.h; do [ -n "${SDK:-}" ] && cat "$SDK/usr/include/$(basename "$oh")"; done; } 2>/dev/null |
+  sed -n 's/^[[:space:]]*#[[:space:]]*define[[:space:]][[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' | { cat; echo OS_OVERLOADABLE; } | LC_ALL=C sort -u > "$D/own.names"; }
 dm_keep() { if [ "$1" = own ]; then awk 'NR == FNR { n[$1] = 1; next } { s = $2; sub(/\(.*/, "", s); if (!(s in n)) print }' "$D/own.names" -; else cat; fi; }
 dm() {   # dm NAME FILE WHAT [own] [FLAGS]: the lines of -E -dM that cicilang's and clang's differ in, each shown; FLAGS both compilers'
   # shellcheck disable=SC2086
@@ -136,7 +143,10 @@ dm_own; dm hdrs all.c "the macros of the $hok headers, the freestanding headers'
 # ... AND EACH C FIXTURE THAT THE COMPILE GATE'S LOG, IN MAC_KEEP, NAMES FAIL (1.6.161): its two preprocessed texts, clang's
 # and cicilang's, and its build's every line, which the compile gate's line cuts to its first; each text's words apart from it
 # (1.6.163: they stood in the text, broke its lines and read as its tokens elsewhere), and the two links' commands, clang's
-# reference's and that of cicilang's object, by -###
+# reference's and that of cicilang's object, by -###; clang's reference build run too, its exit status and its words, and the
+# symbols of both objects that are undefined or weak (1.6.166: an undefined weak function links for no compiler on a Mac, and
+# the commands alone did not say that clang's build fails as well); and how each header of the fixture was read, NAME.reads
+# (test/reads.sh): a name that the build did not find is in its header's line there, or not in it
 if [ -n "${MAC_KEEP:-}" ] && [ -f "$MAC_KEEP/gate-compile.log" ]; then
   mkdir -p "$MAC_KEEP/keep"; kc=0
   for n in $(sed -n 's/^FAIL \([A-Za-z0-9_]*\) .*/\1/p' "$MAC_KEEP/gate-compile.log" | LC_ALL=C sort -u); do
@@ -146,7 +156,11 @@ if [ -n "${MAC_KEEP:-}" ] && [ -f "$MAC_KEEP/gate-compile.log" ]; then
     ( cd "$ROOT/test/c/run" && "$CLANG" ${SDK:+-isysroot $SDK} $st -E "$n.c" > "$MAC_KEEP/keep/$n.clang.i" 2> "$MAC_KEEP/keep/$n.clang.err"
       ccl_xcapped "$CC" $st -E "$n.c" > "$MAC_KEEP/keep/$n.ccl.i" 2> "$MAC_KEEP/keep/$n.ccl.err"; ccl_xcapped "$CC" $st "$n.c" -o "$D/keep_$n" > "$MAC_KEEP/keep/$n.build" 2>&1
       { echo "== clang's build of the fixture, as the compile gate's reference builds it:"; "$CLANG" -w $st -### "$n.c" -o "$D/keep_ref_$n" 2>&1
-        echo "== the link of cicilang's object, as ccl_link/3 runs it:"; ccl_xcapped "$CC" $st -c "$n.c" -o "$D/keep_$n.o" > /dev/null 2>&1 && cc -### "$D/keep_$n.o" -o "$D/keep_$n" 2>&1; } > "$MAC_KEEP/keep/$n.links" 2>&1 ) < /dev/null
+        echo "== the link of cicilang's object, as ccl_link/3 runs it:"; ccl_xcapped "$CC" $st -c "$n.c" -o "$D/keep_$n.o" > /dev/null 2>&1 && cc -### "$D/keep_$n.o" -o "$D/keep_$n" 2>&1
+        echo "== clang's reference build, run:"; "$CLANG" -w $st "$n.c" -o "$D/keep_ref_$n" 2>&1; echo "   exit $?"
+        echo "== the undefined and the weak symbols of clang's object, then of cicilang's:"; "$CLANG" -w $st -c "$n.c" -o "$D/keep_ref_$n.o" > /dev/null 2>&1 && nm -m "$D/keep_ref_$n.o" 2>&1 | grep 'undefined\|weak' | grep -v ' _printf$\| _puts$'
+        echo "   --"; [ -f "$D/keep_$n.o" ] && nm -m "$D/keep_$n.o" 2>&1 | grep 'undefined\|weak' | grep -v ' _printf$\| _puts$'; } > "$MAC_KEEP/keep/$n.links" 2>&1
+      sh "$ROOT/test/reads.sh" "$ROOT/test/c/run/$n.c" $st > "$MAC_KEEP/keep/$n.reads" 2>&1 ) < /dev/null
     kc=$((kc + 1))
   done
   echo "-- kept for their reproduction elsewhere: $kc C fixtures that the compile gate failed (keep/)"

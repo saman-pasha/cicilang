@@ -16,7 +16,8 @@ export CCL_TEST_ROOT="$ROOT" CCL_TEST_TMP="$D"
 
 # the store is the user's (test/config.sh): the headers were read once, by whoever came first
 # ensure_loaded from a query, never `run FILE goal': under a store `run' consults the program INTO it
-out=$("$C" --embed "$CICILANG_KB" query "ensure_loaded('$ROOT/test/reader.pl'), reader_main" 2>&1)
+# test/c/syslib is a library directory of the run (1.6.166): its include/ holds library headers of the forms that Apple's SDK has
+out=$(COCOLOG_LIBRARY="${COCOLOG_LIBRARY:+$COCOLOG_LIBRARY:}$ROOT/test/c/syslib" "$C" --embed "$CICILANG_KB" query "ensure_loaded('$ROOT/test/reader.pl'), reader_main" 2>&1)
 echo "$out" | grep -a "^ok\|^FAIL\|^--\|^SKIP\|^     \|^GREEN\|^RED\|ERROR" || echo "$out" | tail -5
 failures=$(echo "$out" | grep -ac "^FAIL")
 echo "$out" | grep -aq "^GREEN\|^RED" || { echo "RED: the gate did not finish"; exit 1; }

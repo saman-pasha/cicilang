@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.165 the versions are: the module 1.6.165 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 293 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 323 (`ccl_lowering_version/1`,
+At 1.6.166 the versions are: the module 1.6.166 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 294 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 324 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -400,7 +400,10 @@ module/gen-cpus.sh          writes library/ccl_cpus.pl: the CPU names that clang
 module/gen-cpumacros.sh     writes library/ccl_cpumacros.pl: the macros that each CPU flag predefines, from clang's -E -dM
                             (1.6.161)
 module/gen-cpuflags.sh      writes library/ccl_cpuflags.pl: each x86-64 feature flag's and each aarch64 extension's features
-                            and the macros that it changes, from clang's -### and -E -dM (1.6.164)
+                            and the macros that it changes, from clang's -### and -E -dM (1.6.164), and what clang says of
+                            each x86-64 flag on an aarch64 target (1.6.166)
+module/gen-libattrs.sh      writes library/ccl_libattrs.pl: the C library's functions that clang's library builtins mark const or
+                            pure, from clang's own warnings over the box's library names (1.6.166)
 module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's architecture and the extensions whose macros
                             over the CPU are not the architecture's, from clang's -### and -E -dM (1.6.165)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
@@ -453,6 +456,8 @@ library/ccl_cpumacros.pl    clang 23's macros of each CPU, generated (1.6.161): 
 library/ccl_cpuflags.pl     clang 23's feature flags and extensions, generated (1.6.164): ccl_cpu_flag(x86_64, Flag, Features),
                             ccl_cpu_flag_macro(x86_64, Flag, Name, Body), ccl_arm_ext(Arch, Ext, Features) and
                             ccl_arm_ext_macro(Arch, Ext, Name, Body), loaded at a run's first such flag
+library/ccl_libattrs.pl     clang 23's library builtins that are const or pure, generated (1.6.166): ccl_lib_fattr(Name, Kind,
+                            When, Type), loaded at a unit's first call thrown away of a function that no declaration marks
 library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1.6.165): ccl_arm_cpu_arch(Cpu, Arch),
                             ccl_arm_cpu_ext(Cpu, Ext) and ccl_arm_cpu_ext_macro(Cpu, Ext, Name, Body), loaded at a run's first
                             such flag
@@ -590,6 +595,8 @@ test/flow.pl, flow.sh       the flow gate: every library file charted by cocolog
 test/flow.expect            the findings the flow gate holds the library to, a key a line
 test/why.pl, why.sh         where a build gave up: the build run under library(flow/debug), the failed call named
 test/prof.pl, prof.sh       where a build's steps and time go: windows along its run, by library(flow/debug)
+test/reads.pl, reads.sh     how each header of a file was read (1.6.166): raw or preprocessed, whole or partial, and what it
+                            declares; a tool, and the Mac's gate's keep for a C fixture that failed
 test/reader.pl, reader.sh   the reader's gate
 test/compile.pl, compile.sh the compiler's gate
 test/driver.sh              the command's gate
@@ -604,7 +611,8 @@ test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fi
                             (MAC_ON_ANY=1 runs it anywhere); with MAC_KEEP, the CI's logs, it keeps what a failure needs
                             to be reproduced on a box with no Mac: each comparison's every line, a failed C++ build's
                             clang++ -E text and IR, and each C fixture that the compile gate failed, its two -E texts and
-                            its build's every line (1.6.161), each text's words apart and both links' commands (1.6.163)
+                            its build's every line (1.6.161), each text's words apart and both links' commands (1.6.163),
+                            clang's reference build, both objects' undefined and weak symbols and the headers' reads (1.6.166)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -687,7 +695,21 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             definition under #ifndef N, for the driver gate (1.6.163); outatomics.c, aarch64's atomics
                             beside the outline helpers, cpuflags.c, the code of a feature flag, and flagstore.c over
                             sysflags/flagh.h, a library header's read under a feature flag, for the driver gate (1.6.164);
-                            tunediv.c, the code of a tuning CPU, for the driver gate (1.6.165)
+                            tunediv.c, the code of a tuning CPU, for the driver gate (1.6.165); syslib.c, syslib_weak.c over
+                            syslib_weak.h and syslib_ask.c, library headers whose raw read is not their text, #pragma weak
+                            after a library header that defines a __STDC_WANT_* name, and the program's own such name;
+                            builtinundef.c, names of a builtin macro's shape that a library header or the command line
+                            defined; fmtdarwin.c and fmtamount.c, a Darwin target's formats and a star amount's words;
+                            hasattr.c, hasdefined.c, fnlike_if.c and hascppattr.c, the attribute tests' answers, the tests
+                            that are macros in each language and a name that nothing defines before a `(' in a condition;
+                            libattrs.c, 296 library builtins declared by hand and called with their results thrown away,
+                            and libattrs_hdr.c, the same over the box's headers with const and pure on one declaration,
+                            each for the driver gate (1.6.166)
+test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
+                            driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
+                            lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
+                            lk_tab.h over lk_n.h, lk_use.h over lk_cfg.h, lk_own.h, lk_once.h, lk_half.h, lk_outer.h over
+                            lk_inner.h, lk_guard.h, lk_want.h, lk_ask.h, lk_stdc.h
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -886,7 +908,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             program's own static function beside them (1.6.156); mathcalls.c, the math functions called
                             as LLVM's intrinsics, their values (1.6.159); atomicn.c, GCC's __atomic_compare_exchange_n
                             over four types, built as C and as C++ (1.6.164); extvectors.c, ext vectors' swizzles as values,
-                            places and assigned, built as C and as C++ (1.6.165)
+                            places and assigned, built as C and as C++ (1.6.165); weaklate.c over weaklate.h, #pragma weak
+                            after an #include of the program's own header that follows the file's own __STDC_WANT_* macro
+                            (1.6.166)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1252,7 +1276,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             extern "C", their calls as clang++'s, a noexcept function's among them, for the driver gate
                             (1.6.162); alignold_new.cpp, alignold_delete.cpp and alignold_array.cpp, an over-aligned new and
                             delete below macOS 10.13, in clang++'s words, for the driver gate (1.6.164); nxterminate_ir.cpp, a
-                            noexcept function's handler, its IR as clang++'s with no header, for the driver gate (1.6.165)
+                            noexcept function's handler, its IR as clang++'s with no header, for the driver gate (1.6.165);
+                            fmtdarwin.cpp and fmtamount.cpp, a scoped enumeration's argument, its pointer and its star amount
+                            in a format, and hascattr.cpp, C's attribute test defined by the program in C++, for the driver
+                            gate (1.6.166)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
