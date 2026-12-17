@@ -93,6 +93,8 @@ while [ $# -gt 0 ]; do
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
     -I*) opts="$opts include($(q "${1#-I}"))," ;;
     -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
+    -moutline-atomics|-mno-outline-atomics) opts="$opts cpu($(q "$1"))," ;;   # aarch64's outline atomics, a feature of the object and no flag of the link, as clang (1.6.164)
+    -m*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # a feature flag the object's too, -mavx2 (1.6.164, dr_x86_flag/2), and the link's as before
     -l*|-L*|-shared|-Wl,*|-framework|-static|-rdynamic|-fPIC|-pthread|-m*) case "$1" in -framework) need "$@"; opts="$opts link('-framework'),"; shift ;; esac; opts="$opts link($(q "$1"))," ;;
     -std=c++17|-std=c++1z) lvl="std(17), iso," ;;   # the language level: C++17 the baseline, then the majors; an ISO mode predefines __STRICT_ANSI__ (0.214)
     -std=gnu++17|-std=gnu++1z) lvl="std(17)," ;;
@@ -131,6 +133,7 @@ while [ $# -gt 0 ]; do
     -fno-rtti) rtti="no_rtti," ;;   # libc++'s no-RTTI configuration, and the program's typeid refused, as clang++ -fno-rtti (0.191)
     -fexceptions|-fcxx-exceptions) eh="" ;;   # libc++ with exceptions, as clang++ has them (0.193); the last of these four wins
     -fno-exceptions|-fno-cxx-exceptions) eh="no_exceptions," ;;   # libc++'s no-exceptions configuration, as clang++ -fno-exceptions (0.193)
+    -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
@@ -154,6 +157,10 @@ fi
 [ -n "$rtti" ] && opts="$opts $rtti"
 [ -n "$eh" ] && opts="$opts $eh"
 [ "$gdbg" = "debug," ] && [ -n "$dmac" ] && opts="$opts $dmac"
+# `-o -' IS THE STANDARD OUTPUT WHERE NO LINK RUNS (1.6.164), as clang writes -E's text, -S's assembly, -emit-llvm's IR and -c's
+# object there; the build writes a file of its own, which goes out after the run. A link writes a file named `-', as clang's
+tostdout=""
+case "$out" in -) case "$opts" in *compile_only,*|*assembly,*|*emit_llvm,*|*preprocess,*) tostdout=$(mktemp "${TMPDIR:-/tmp}/cicilang-out.XXXXXX") && out="$tostdout" ;; esac ;; esac
 [ -n "$out" ] && opts="$opts out($(q "$out")),"
 [ -n "$opt" ] && opts="$opts opt('$opt'),"
 inputs="[${inputs%,}]"; opts="[${opts%,}]"
@@ -172,8 +179,9 @@ esac
 # matched the text of the verdict, and the build ended with exit 0, no output file and no word
 verdict=$(printf '%s\n' "$res" | grep -av '^ERROR' | grep -a -e 'cicilang: ok$' -e 'cicilang: [0-9][0-9]* error(s)$' | tail -1)
 case "$verdict" in
-  *"cicilang: ok") exit 0 ;;
-  *" error(s)") exit 1 ;;
+  *"cicilang: ok") [ -n "$tostdout" ] && { cat "$tostdout"; rm -f "$tostdout"; }; exit 0 ;;
+  *" error(s)") [ -n "$tostdout" ] && rm -f "$tostdout"; exit 1 ;;
 esac
+[ -n "$tostdout" ] && rm -f "$tostdout"
 printf '%s\n' "$res" | grep -a "ERROR\|error" | head -3 | sed 's/^/cicilang: /'
 exit 1

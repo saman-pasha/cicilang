@@ -480,6 +480,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.161 | a report of another program's author and the forms beside it -- the store's key of a read's macros, #line's places, -O's macros, -O and -Og, -ansi, -dM after an #undef, a predefined macro of three parameters, the attributes' and features' answers, an old deployment target's macros and deletes, a named CPU's macros; 1.6.160's last two gates and the mac job's verdict: the deployment target with no --target, an alloca's alignment, clang's every library builtin, a Darwin attribute in an own header, Apple's features and hint attributes, the gates on a Mac and the texts they keep | the chain GREEN: flow 0 findings, toolchain 17, reader 181, compile 736, driver 634, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 1.6.160's C++ gate and ccllib gate GREEN; 38 of 38 broken copies caught |
 | 1.6.162 | #line's places in the doors' error terms and tree, the second report of another program's author -- a syntax error's, an #error's, a refusal's and a check's where, each mapping kept with its read's top file, the command's words mapped once, the tree's lines and -ast-dump's (the owner's decision); C++'s calls of the math functions LLVM's intrinsics, called and never invoked; a unit's external definition of a math function clang's builtin still; the nullability and availability features on every target | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 637, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 25 of 25 broken copies caught |
 | 1.6.163 | the mac job's failures over 1.6.161 -- an availability attribute's version is no constant, so Apple's headers are read whole again; an own header's macro stands after a library header that defines it under #ifndef N alone, as Apple's <sys/param.h> MIN; the Mac's gate keeps each text's words apart and both links' commands | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 639, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 12 of 12 broken copies caught |
+| 1.6.164 | ten records of the ABI and hosts group and one of the C++ reader -- x86-64's feature flags and aarch64's extensions after -march= from clang's own table, aarch64's outline atomics, Apple's other systems and x86_64h, `-o -', GCC's __atomic_compare_exchange_n, an over-aligned new below macOS 10.13, a noexcept handler that no landing pad reaches, a member function's qualifiers inside its declarator's parentheses | flow, reader, compile, driver, objects, proof and the Mac's gate GREEN: flow 0 findings, toolchain 17, reader 183, compile 737, driver 646, objects 29, proof, mac 50; the cross, libcxx, C++ and ccllib gates are 1.6.165's chain's; 34 of 34 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36815,3 +36816,106 @@ three keys taken away, its dot or underscore not asked and its underscore not ta
 group and an `#if !defined(N)''s and an `#if !defined N''s noted not, a #define out of such a group noted not, the own
 definition's test off, an #endif that leaves its group's name, and the table's `#guarded' never written. 12 of 12 were caught
 at their first run, the availability check catching the first four and the own-guard check the other eight.
+
+## 1.6.164 — the CPU's flags, Apple's other systems and the records beside them (the ABI and hosts group)
+
+**1.6.164: TEN RECORDS OF THE ABI AND HOSTS GROUP AND ONE OF THE C++ READER, EACH HELD TO CLANG 23 ON THIS BOX.** The step's tree was made while the chain
+over 1.6.163 ran, and its probes found three more forms beside the records, each done in the step (items 2, 3 and the -m
+flags' link of item 1).
+
+1. AARCH64'S OUTLINE ATOMICS ARE CLANG'S (`dr_cpu_outline/3`): on Linux the object's features have `+outline-atomics`, so that an
+   atomic operation where the CPU has no LSE calls libgcc's `__aarch64_ldadd4_acq_rel` and its kin; `-moutline-atomics` and
+   `-mno-outline-atomics` turn them on and off, the last of them winning, on Darwin too. The object had the load-exclusive
+   loop. On x86-64 either flag is clang's `'x86_64' does not support '-mno-outline-atomics'; flag ignored [-Woption-ignored]`
+   at each input's start, silenced by -w and `-Wno-option-ignored` and an error under -Werror (`dr_ignored_say/0`), and no flag
+   of the link: FOUND BY THE PROBE, gcc's link refused it, `unrecognized command-line option '-mno-outline-atomics'`, so the
+   build failed where clang's succeeds.
+2. GCC'S `__atomic_compare_exchange_n` IS LOWERED (FOUND BY THE PROBE of item 1, whose reduction called it): the generic
+   compare-exchange over the desired value in a slot of its own, a bool; it was `call to undeclared function`.
+   `test/c/run/atomicn.c`, four types, the strong and the weak forms, built as C and as C++.
+3. `-o -` IS THE STANDARD OUTPUT WHERE NO LINK RUNS (FOUND BY THE PROBE: `-S -o -` printed nothing, and a file named `-` stood in
+   the directory): -E's text, -S's assembly, -emit-llvm's IR and -c's object go there, as clang's; a link writes a file named
+   `-`, as clang's.
+4. APPLE'S OTHER SYSTEMS ARE CLANG'S (`pp_apple_kind/2`, `pp_apple_os_macro/4`, `dr_apple_cpu/3`): iOS, tvOS, watchOS,
+   visionOS, DriverKit, their simulators and Mac Catalyst predefine their TARGET_OS_*, their deployment targets -- the
+   triple's version or clang's default, `MMmmpp` or `Mmmpp` -- and their default CPU's macros, `apple-a7`, `apple-s9`,
+   `apple-a12`; `x86_64h` its `core-avx2` without RDRND, AES, PCLMUL, RTM and FSGSBASE, in the object too, and `__x86_64h__`.
+   Each had macOS's. Eighteen triples' `-E -dM` are clang's.
+5. AN OVER-ALIGNED new AND delete BELOW macOS 10.13 ARE CLANG++'S WORDS (`cpp_aligned_check/1`): `aligned allocation function of
+   type 'void *(__size_t, enum std::align_val_t)' is only available on macOS 10.13 or newer`, and the deallocation function's,
+   sized and of an array, unless `-faligned-allocation`; the functions were called, and the link missed them.
+6. A NOEXCEPT FUNCTION'S HANDLER THAT NO LANDING PAD REACHES IS NO CODE (`ir_try/3`, lowering 322): `double h(double x) noexcept
+   { return floor(x) + sqrt(x); }` names no `_ZSt9terminatev`, `__cxa_begin_catch` and `__cxa_end_catch`, as clang++'s IR
+   names none; the driver gate's check of the C++ math calls no longer leaves them out.
+7. x86-64'S FEATURE FLAGS ARE CLANG'S (`library/ccl_cpuflags.pl`, made by `module/gen-cpuflags.sh` from clang 23's `-###` and
+   `-E -dM`; `dr_x86_flag/2`, `pp_cpu_flag_macro/2`): the 223 -m flags of clang's list that give the object features -- `-mavx2`,
+   `-mno-sse4.2`, `-mpopcnt`, `-mgeneral-regs-only`, `-mapxf` -- give them after the CPU's, in their order, and change the
+   predefined macros as clang's, the last flag that names a macro saying it. A flag that adds a feature holds the lines that it
+   adds over x86-64's default CPU, and one that takes a feature away those that it takes away over that CPU with every feature
+   that a flag adds -- `-mno-sse4.2` takes AVX away with it. Each went to the link alone. Every -m flag is the driver's too.
+8. AARCH64'S EXTENSIONS AFTER `-march=` ARE CLANG'S (`dr_cpu_arm_arch/2`, `dr_arm_exts/3`): `-march=ARCH+EXT+noEXT` adds each of
+   clang's 114 extensions' features to the architecture's and its macros -- an extension's over its architecture, a `noEXT`
+   over the architecture with the extension, so that `+crc+nocrc` has no `__ARM_FEATURE_CRC32` (the table's first form took
+   both over the architecture alone, and `+crypto+nosha3` on v8.4 kept SHA3: the step's comparison of fifteen sets found
+   both); a `noEXT`'s features too, so that `+fp16+nofp16`'s object converts a half-precision product to single precision
+   as clang's (FOUND BY 1.6.165's probe: the table's second form took them over the architecture alone, none for fp16, and
+   the object kept it; the driver gate holds both objects); a `noEXT`'s line that gives a macro a value -- `norcpc3`'s
+   `__ARM_FEATURE_RCPC 1`, what stays of an rcpc3 that was on, the table's one such line -- stands only where the macro is
+   defined before it, by an earlier flag or the architecture's table (`pp_cpu_flag_last/3`, `pp_cpu_flag_before/2`):
+   `-march=armv8-a+norcpc3` gave the macro 1 where clang has none (FOUND BY 1.6.165's probe of a CPU's extensions too); an
+   extension that clang knows not is its `unsupported argument
+   '+foo' to option '-march='`. Each was refused by name. `-mcpu=CPU+EXT` is refused still, as no table holds a CPU's
+   extensions.
+9. THE FLAGS ARE IN THE STORE'S KEY (`ccl_config_key/1`): a library header whose macro `__AVX2__` decides is read apart under
+   `-mavx2`; the driver gate builds one under `-mavx2`, none and `-mavx2` in one store.
+10. A C++ MEMBER FUNCTION'S QUALIFIERS INSIDE ITS DECLARATOR'S PARENTHESES ARE ITS OWN (`ccl_inner_mquals/4`,
+   `ccl_fn_inner_quals/3`, reader 292): `const int (&view() const)[3]`, `int (&ref() &)[3]`, `int (&&take() &&)[3]`, `int
+   (*ptr() const)[3]` and `const int (&B::cv() const volatile)[3] { ... }` out of the class were `syntax error: could not read
+   this item`; they are read, a const overload beside a plain one, and their symbols are clang++'s, `_ZNK1B4viewEv`,
+   `_ZNO1B4takeEv`, `_ZNVK1B2cvEv`. `test/cpp/run/arrayrefmethods.cpp`, and the driver gate's check of its ten symbols. Not
+   done's record of 1.6.159 is gone.
+11. THE CPU RECORDS NARROWED: Not done's record of a CPU flag that clang reads otherwise keeps `-mcpu=`'s extensions, `-mtune=`
+   at the link alone and a feature flag beside `-march=native`; the record of `-march=native`'s macros keeps them alone; the
+   record of an over-aligned new keeps clang++'s note and later faults; the record of a noexcept handler keeps clang++'s
+   `__clang_call_terminate`.
+
+FOUND BY THE STEP'S PROBES, IN NOT DONE: arm64e's pointer authentication, whose `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and
+`__arm64e__` clang predefines and whose code signs pointers; and the unused static function of the program's own header,
+which a check would lower into no output, as the lowering's buffers do not allow yet (the record of 1.6.161 stays).
+
+WHAT THE STEP'S FIRST CHAIN FOUND, three gates RED, each mended before the chain that this entry's numbers are of. (a) THE
+INNER QUALIFIERS' WRAPPER WAS C'S MARK OF NO PROTOTYPE: item 10 put a member function's inner qualifiers on the function
+suffix as `q(V, Qs)`, and the slot's `q(V, Marks)` is already C's `q(false, [noproto])` and C++'s noexcept
+(`ccl_empty_params/1`), so the rule that takes the inner qualifiers off took the mark off every C definition with empty
+parentheses: `int f() { ... } ... f(1, 2)` was `too many arguments to function call, expected 0, have 2`, the compile gate's
+`prettyfn` printed `int old(void)` for `int old()`, and two checks of the driver gate failed. The wrapper is its own, `iq`;
+a copy that takes any wrapper is caught by the check of the calls with no prototype. A NAME IS LOOKED UP BEFORE IT IS
+GIVEN, AND SO IS A WRAPPER'S FUNCTOR IN THE SLOT THAT IT GOES INTO. (b) TWO CHECKS OF 1.6.46 AND 1.6.48 asked clang for
+`-mno-outline-atomics` on aarch64 Linux, as this compiler made no helper's call there; since item 2 both make it, and the
+flag is gone from the checks; 1.6.48's refusal of `-march=ARCH+EXT` is gone from its check, and `-mcpu=CPU+EXT`'s stays.
+(c) THE FLOW GATE named five calls of the new table's predicates, `defined nowhere`: `library(ccl_cpuflags)` joins the
+generated tables that the gate loads.
+
+THE MAC JOB OVER 1.6.163: run 50060279590 on 1.6.163's commit `3c520bd` ended RED after 1 h 42 min, and far nearer than the run before it: the
+availability version's mend holds, Apple's headers are read whole, and the compile gate failed 8 fixtures where 1.6.161's run
+failed 163. The objects gate (29) and the proof are GREEN. The reader gate is 175 ok and 8 failed, each a check of a type
+macro's instance in a header (`tvhdr.h`, `tvhdr2.h` and the reads beside them). The compile gate is 705 ok and 8 failed:
+`cforms` and `srcbuiltins` by cocolog's `resource_error(clause_length)` at an `asserta/1`, `formatkept` (`intmax_t` used and
+not declared), `widearr` (`char16_t`), `tvector` (`vector_long has no function lsum`), `weakorphans` (`twice_alias`
+undeclared), and the links of `gnusync` and `weakalias`, an undefined weak function. The driver gate is 605 ok and 28 failed,
+twenty of them the fortify and format warnings' checks over Apple's headers, the others the macros of -E -dM, the -O
+macros, `__has_attribute`, the old deployment targets, the CPU's macros and the C++ math calls. The Mac's gate is 48 ok
+and 2 failed: `stdunorderedmap`'s link, and 22 lines of the 78 headers' macros -- `__has_safe_buffers`, `OS_OVERLOADABLE`,
+`__disable_tail_calls`, the unsafe-buffer words, `__has_cpp_attribute`, and the macros of `<tgmath.h>`, where this
+compiler's own header stood for clang's. The job kept each failure's texts (`keep/`), and the step after 1.6.165 reads them.
+
+THE GATES OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (865 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 183 ok (8 s); the compile gate GREEN, 737 ok and 0 failed (97 s); the driver GREEN, 646 ok and 0 failed (1552 s); the objects GREEN, 29 ok (7 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 50 ok (281 s). THE CROSS GATE, THE LIBRARY READ, THE C++ GATE AND THE CCLLIB GATE DID NOT RUN over this tree: they run in the chain over 1.6.165's tree, which holds this step's library whole and whose entry has their numbers (the owner's rule, fewer chains and more tasks before each); nothing is claimed GREEN of them here.
+
+THE BROKEN COPIES: 34 texts of the library and the command, each a rule of this step broken on purpose -- the outline atomics on for
+Darwin and not for Linux, the first of two flags winning, x86-64's ignored flag not noted or not said, the flag handed to the link; the
+value compare-exchange off, its desired value not converted; `-o -' a file for -E; an Apple system's macro for another system, iOS's
+default version, a version's two digits, watchOS's CPU, x86_64h's macros and the Apple names of -dM off; the aligned check under
+-faligned-allocation's test, its size word, the flag never read; the handler skipped for every try and for none; the last flag's macro
+the first's, the flags' and the extensions' features dropped, a `noEXT''s feature dropped, a `noEXT''s value line standing everywhere, nowhere after the CPU's table and nowhere after an earlier flag, the flags out of the store's key, the
+extension's refusal's sign, the flags' names out of -dM; the inner qualifiers never read, dropped, `&&' an lvalue's and `volatile'
+const's, and the inner qualifiers' wrapper any wrapper, C's mark of no prototype taken off with it. 34 of 34 were caught at their first run, each by the check of its rule.

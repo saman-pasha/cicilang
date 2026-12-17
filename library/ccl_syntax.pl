@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(291).   % 291 (1.6.163): an availability attribute's version after introduced=, deprecated= or obsoleted= is no number that 1.6.85's check refuses, and Apple's headers are read whole again (pp_avail_version/4); and a header's table names under `#guarded' what its run defined under #ifndef N alone (pp_sguard_note/1, pp_yield_kept/2). 290 (1.6.162): `__has_feature(nullability)' and its kin answer 1 on every target, as clang's, so a C++ summary of libc++ holds `_Nonnull' on Linux too (pp_apple_feature/2). 289 (1.6.161): the store's key holds the command line's macros, the target, -fno-rtti, -fno-exceptions and -O's macros (ccl_kb_macros_key/2), a file that holds #line is kept in no store, -O's `__OPTIMIZE__', the attributes' and features' answers, an old deployment target's macros and a named CPU's (pp_cpu_table/3)
+ccl_reader_version(292).   % 292 (1.6.164): a member function's qualifiers inside its declarator's parentheses, `const int (&view() const)[3]', are its own (ccl_inner_mquals/4, ccl_fn_inner_quals/3), where the read refused it; the predefined macros of Apple's other systems, of x86_64h and of the feature flags and the extensions (pp_apple_os_macro/4, pp_x86_64h_macro/2, pp_cpu_flag_macro/2), and the store's key holds the flags (ccl_config_key/2). 291 (1.6.163): an availability attribute's version after introduced=, deprecated= or obsoleted= is no number that 1.6.85's check refuses, and Apple's headers are read whole again (pp_avail_version/4); and a header's table names under `#guarded' what its run defined under #ifndef N alone (pp_sguard_note/1, pp_yield_kept/2). 290 (1.6.162): `__has_feature(nullability)' and its kin answer 1 on every target, as clang's, so a C++ summary of libc++ holds `_Nonnull' on Linux too (pp_apple_feature/2). 289 (1.6.161): the store's key holds the command line's macros, the target, -fno-rtti, -fno-exceptions and -O's macros (ccl_kb_macros_key/2), a file that holds #line is kept in no store, -O's `__OPTIMIZE__', the attributes' and features' answers, an old deployment target's macros and a named CPU's (pp_cpu_table/3)
 %% ccl_reader_version(288).   % 288 (1.6.160): `#pragma weak A = B''s alias is marked `pweak', the alias that a Darwin target takes where GCC's alias attribute is refused (ccl_weak_take/3, ccl_weak_alias_type/3)
 %% ccl_reader_version(287).   % 287 (1.6.159): a bit-field of a record of no name is refused by the key's place (ccl_mf_record_text/3), where a read that took it is kept; #pragma pack's words and notes changed (pp_pack_at_note/3, pp_pack_end_say/4)
 %% ccl_reader_version(286).   % 286 (1.6.157): a C++ class's base named by a typedef or an alias brings its class's names and its members' types to the class's scan (ccl_cls_alias_key/3), so a read of the global macros changes
@@ -2469,7 +2469,7 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto2) :- ( memberchk(const, MQs) -> Sto0 = const(Sto) ; Sto0 = Sto ), ( memberchk(volatile, MQs) -> Sto1 = vol(Sto0) ; Sto1 = Sto0 ), ( memberchk(refq(K), MQs) -> Sto2 = refq(K, Sto1) ; Sto2 = Sto1 ).   % ITS VOLATILE (1.6.152): `int A::cv() const volatile { ... }' defines the volatile overload, `vol(Sto)'   % ITS REF-QUALIFIER TOO (1.6.146; [dcl.fct]/6): `int A::lv() & { ... }' defined the member's plain overload, of another name than the class's `lv() &', and a free function's `&' was dropped with no word
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00), { Type00 = fn(_, _, _) }, ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_gattr_take(Type1a, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
@@ -4314,7 +4314,7 @@ ccl_member_decl(Env, [method(L, Qs, T, operator(conv(T)), [], false, Body)]) -->
 ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !,
     ccl_params(Env, Ps, V), ccl_p(')'), ccl_method_quals(Qs1), ccl_ctor_rest(Env, Ps, Inits, Body), { append(Qs0, Qs1, Qs2), ( V == true -> Qs = [ctor_va|Qs2] ; Qs = Qs2 ) }.   % a constructor's ellipsis, `ctor_va' (1.6.152)
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
-ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_decl_specs(Env, member, Sto, Base), ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { Type0 = Type00, AQs = [] } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
+ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_decl_specs(Env, member, Sto, Base), ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
 ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_member_end,
@@ -4741,9 +4741,28 @@ ccl_direct(_, name(N)) --> ccl_id(N), !.
 %% `int (*M::pick)(int) = f;' defines the static data member that its class declared, a pointer to a function, and
 %% `int (*N::T::getp())(int, ...) { ... }' the member function whose result is one; the qualified name ends at the
 %% parenthesis or at its own suffixes, and was a syntax error. A name that no pointer comes before is no such declarator
-ccl_direct(Env, paren(decl(Ptrs, name(Q), Sfx))) --> ccl_cpp, { \+ ccl_in_block }, ccl_p('('), ccl_pointers(Ptrs), { Ptrs \== [] }, ccl_qname(Env, type, Q), { compound(Q) }, ccl_suffixes(Env, Sfx), ccl_p(')'), !.
+ccl_direct(Env, paren(decl(Ptrs, name(Q), Sfx))) --> ccl_cpp, { \+ ccl_in_block }, ccl_p('('), ccl_pointers(Ptrs), { Ptrs \== [] }, ccl_qname(Env, type, Q), { compound(Q) }, ccl_suffixes(Env, Sfx0), ccl_inner_mquals(Sfx0, Sfx), ccl_p(')'), !.
+%% A MEMBER FUNCTION'S QUALIFIERS INSIDE THE PARENTHESES OF ITS DECLARATOR (1.6.164; [dcl.fct]/1, [dcl.decl]): `const int (&view()
+%% const)[3]' returns a reference to an array and is const, its qualifiers after its parameters and before the `)' that the
+%% array's bound follows; they go on the function suffix, `fn(Ps, iq(V, Qs))', and the method's rules take them off as its own
+%% (ccl_fn_inner_quals/3). It was `syntax error: could not read this item', in the class and defined out of it alike
+ccl_direct(Env, paren(decl(Ptrs, name(N), Sfx))) --> ccl_cpp, ccl_p('('), ccl_pointers(Ptrs), { Ptrs \== [] }, ccl_id(N), ccl_suffixes(Env, Sfx0), { Sfx0 = [fn(_, _)|_] }, ccl_inner_mquals(Sfx0, Sfx), { Sfx \== Sfx0 }, ccl_p(')'), !.
 ccl_direct(Env, paren(D)) --> ccl_p('('), ccl_decl_syntax(Env, D), ccl_p(')'), !.
 ccl_direct(_, none) --> [].
+ccl_inner_mquals([fn(Ps, V)|Ss], [fn(Ps, iq(V, Qs))|Ss]) --> ccl_inner_mqual(Q), !, ccl_inner_mquals_(Qs1), { Qs = [Q|Qs1] }.
+ccl_inner_mquals(Sfx, Sfx) --> [].
+ccl_inner_mquals_([Q|Qs]) --> ccl_inner_mqual(Q), !, ccl_inner_mquals_(Qs).
+ccl_inner_mquals_([]) --> [].
+ccl_inner_mqual(Q) --> ( ccl_kw(const), { Q = const } ; ccl_kw(volatile), { Q = volatile } ; ccl_p('&&'), { Q = '&&' } ; ccl_p('&'), { Q = '&' } ).
+%% ... and taken off the method's type as its qualifiers, `const', `volatile' and the ref-qualifiers. The wrapper is `iq', its
+%% own: the slot's `q(V, Marks)' is C's mark of no prototype and C++'s noexcept (ccl_empty_params/1), and the first form took
+%% `q' and so took the mark off every C definition with empty parentheses -- the chain's compile and driver gates found it
+ccl_fn_inner_quals(fn(R, Ps, iq(V, Qs)), fn(R, Ps, V), AQs) :- !, findall(A, ( member(Q, Qs), ccl_inner_mq(Q, A) ), AQs).
+ccl_fn_inner_quals(T, T, []).
+ccl_inner_mq(const, const).
+ccl_inner_mq(volatile, volatile).
+ccl_inner_mq('&', refq(lvalue)).
+ccl_inner_mq('&&', refq(rvalue)).
 %% ... and NEVER inside a function body, where a qualified declarator-id declares nothing. A statement of the shape
 %% Alias :: name (args) read as a DECLARATION of a globally qualified name: the vexing parse, one scope deeper.
 ccl_in_block :- ccl_locals(L), L \== [].

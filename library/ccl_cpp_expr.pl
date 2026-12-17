@@ -3425,9 +3425,9 @@ cpp_class_undo(C, DK, _, _, AAs, Ps, call(id(AName), _), P, call(id(DName), [nul
 %% other placement the program's own overload set ([expr.new]/19: with the alignment, then without). A non-placement allocation's matching
 %% deallocation is the one a delete-expression would call ([expr.new]/27): the class's own unless `::new', else the global one
 cpp_global_alloc(G, K, T, S, [], P, call(id(F), [S|AA]), Undo, no) :- !,
-    cpp_alloc_align_parts(T, AK, AA), cpp_alloc_sym(K, [size|AK], F), cpp_dealloc_kind(K, DK), cpp_usual_delete(G, DK, T, id(P), S, Undo, _).
+    cpp_alloc_align_parts(T, AK, AA), cpp_alloc_sym(K, [size|AK], F), cpp_aligned_check(F), cpp_dealloc_kind(K, DK), cpp_usual_delete(G, DK, T, id(P), S, Undo, _).
 cpp_global_alloc(_, K, T, S, [N], P, call(id(F), As), call(id(DF), DAs), yes) :- cpp_arg_kind(N, nothrow), !,
-    cpp_alloc_align_parts(T, AK, AA), append([[size], AK, [nothrow]], Sh), cpp_alloc_sym(K, Sh, F), append([[S], AA, [N]], As),
+    cpp_alloc_align_parts(T, AK, AA), append([[size], AK, [nothrow]], Sh), cpp_alloc_sym(K, Sh, F), cpp_aligned_check(F), append([[S], AA, [N]], As),
     cpp_dealloc_kind(K, DK), append([[ptr], AK, [nothrow]], DSh), cpp_alloc_sym(DK, DSh, DF), append([[id(P)], AA, [N]], DAs).
 cpp_global_alloc(_, K, T, S, Ps, P, Call, Undo, no) :-
     cpp_alloc_align_parts(T, _, AA0), ( AA0 == [] -> Tries = [[]] ; Tries = [AA0, []] ),
@@ -3451,7 +3451,28 @@ cpp_usual_delete(no, DK, T, X, S, Call, cls(Sh)) :- cpp_alloc_class_of(T, C), cp
     cpp_usual_pick(Us, T, u(Sh, Qs, Ps)), cpp_mangle_q(O, operator(DK), Qs, Ps, Name),
     Sh = [_|Ks], cpp_usual_rest(Ks, S, T, Rest), Call = call(id(Name), [nullptr, X|Rest]).
 cpp_usual_delete(_, DK, T, X, S, call(id(F), [X|Rest]), glob([ptr|Ks])) :- cpp_alloc_align_parts(T, AK, AA),
-    ( cpp_global_sized(DK, T) -> Ks = [size|AK], Rest = [S|AA] ; Ks = AK, Rest = AA ), cpp_alloc_sym(DK, [ptr|Ks], F).
+    ( cpp_global_sized(DK, T) -> Ks = [size|AK], Rest = [S|AA] ; Ks = AK, Rest = AA ), cpp_alloc_sym(DK, [ptr|Ks], F), cpp_aligned_check(F).
+%% AN OVER-ALIGNED new AND delete BELOW macOS 10.13 ARE CLANG++'S WORDS (1.6.164; clang's Sema::diagnoseUnavailableAlignedAllocation):
+%% the program's new-expression or delete-expression whose global function takes std::align_val_t, on a Darwin target below 10.13 where
+%% the system's library has not the function, is `aligned allocation function of type 'void *(__size_t, enum std::align_val_t)' is only
+%% available on macOS 10.13 or newer' at its line, and a deallocation function's `void (void *, __size_t, enum std::align_val_t)
+%% noexcept' likewise -- `std::size_t' and `std::align_val_t' where <new> was read --, unless -faligned-allocation says that the
+%% program supplies them. The functions were called, and the link missed them. The new-expression's matching deallocation function is
+%% asked after its allocation function, so the first word is clang's first; the note after each is not said
+cpp_aligned_check(F) :-
+    (   sub_atom(F, _, _, _, align_val_t), nb_getval('$cpp_in_lib', no), \+ nb_current('$ccl_aligned_alloc', yes), catch(pp_macos_below(101300), _, fail),
+        cpp_aligned_words(F, K, Ty)
+    ->  cpp_refuse_stmt(aligned_unavailable(K, Ty))
+    ;   true ).
+cpp_aligned_words(F, K, Ty) :- cpp_alloc_sym(Op, Sh, F), !, ( memberchk(Op, [new, 'new[]']) -> K = allocation ; K = deallocation ),
+    ( catch(pp_defined('_LIBCPP_NEW'), _, fail) -> SZ = 'std::size_t', AL = 'std::align_val_t' ; SZ = '__size_t', AL = 'enum std::align_val_t' ),
+    findall(W, ( member(P, Sh), cpp_aligned_word(P, SZ, AL, W) ), Ws), atomic_list_concat(Ws, ', ', PL),
+    (   K == allocation -> ( memberchk(nothrow, Sh) -> Tail = ') noexcept' ; Tail = ')' ), atomic_list_concat(['void *(', PL, Tail], Ty)
+    ;   atomic_list_concat(['void (', PL, ') noexcept'], Ty) ).
+cpp_aligned_word(ptr, _, _, 'void *').
+cpp_aligned_word(size, SZ, _, SZ).
+cpp_aligned_word(align, _, AL, AL).
+cpp_aligned_word(nothrow, _, _, 'const std::nothrow_t &').
 cpp_global_sized(_, _) :- catch(pp_macos_below(101200), _, fail), !, fail.   % below macOS 10.12 the unsized one, as clang's -fno-sized-deallocation there (1.6.161, pp_darwin_gone/1)
 cpp_global_sized(delete, T) :- catch(( ccl_resolve_type(T, R), \+ R = base(_, [void]), ccl_size_align(R, _, _) ), _, fail), !.
 cpp_global_sized('delete[]', T) :- cpp_alloc_class_of(T, C), cpp_dtor(C, _), !.

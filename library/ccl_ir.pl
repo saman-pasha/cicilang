@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
+%% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
+ccl_lowering_version(322).   % 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
 %% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
 %% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
 %% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
@@ -5378,6 +5379,10 @@ ir_call(id('__atomic_exchange'), [P, X, R, MO], none, base([], [void])) :- !,
 ir_call(id('__atomic_compare_exchange'), [P, E, D, W, SO, FO], V, base([], [bool])) :- !,
     ir_atomic_place('__atomic_compare_exchange', P, PV, ET, _), ir_expr(E, EV, _, _), ir_expr(D, DV, _, _), ir_atomic_cas_mem(ET, PV, EV, DV, W, SO, FO, Ok),
     ir_fresh(V), ir_ins([V, ' = zext i1 ', Ok, ' to i8']).
+ir_call(id('__atomic_compare_exchange_n'), [P, E, D, W, SO, FO], V, base([], [bool])) :- !,   % GCC'S `__atomic_compare_exchange_n' (1.6.164): the generic one over the desired value in a slot of its own; it was `call to undeclared function'
+    ir_atomic_place('__atomic_compare_exchange_n', P, PV, ET, EL), ir_expr(E, EV, _, _), ir_expr(D, DV0, DT, DL), ir_convert(DV0, DT, DL, ET, EL, DV),
+    ir_fresh(DS), ir_alloca(DS, EL), ir_ins(['store ', EL, ' ', DV, ', ptr ', DS]), ir_atomic_cas_mem(ET, PV, EV, DS, W, SO, FO, Ok),
+    ir_fresh(V), ir_ins([V, ' = zext i1 ', Ok, ' to i8']).
 ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atomic_order(MO, Ord), ir_ins(['fence ', Ord]).
 %% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84, ccl_sync_builtin/3): the `__atomic_*' builtin with the order as its last operand;
 %% the lock's release a store of zero, the barrier a fence, and the two compare-and-swaps one cmpxchg, which answers the old
@@ -6052,7 +6057,7 @@ ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), catch(cpp_alloc_sym(D, _, N), _,
 ir_invoke_needed :- nb_current('$ir_eh', yes), nb_getval('$ir_unwinding', no),
     ( nb_getval('$ir_tries', [_|_]) -> true ; nb_getval('$ir_defers', Fs), member(F, Fs), F \== [] ), !.
 ir_eh_slots(E, S) :- nb_getval('$ir_ehslots', X), ( X = slots(E, S) -> true ; ir_tmp(ptr, E), ir_tmp(i32, S), nb_setval('$ir_ehslots', slots(E, S)) ).
-ir_landing_pad(Llp) :- ir_line_state(St),
+ir_landing_pad(Llp) :- ir_line_state(St), ( nb_current('$ir_nlp', N0) -> true ; N0 = 0 ), N1 is N0 + 1, nb_setval('$ir_nlp', N1),   % the landing pads made, for a try's handlers (ir_try/3)
     ir_block(Llp), nb_setval('$ir_personality', yes),
     nb_getval('$ir_tries', Tries), findall(C, ( member(t(_, Hs), Tries), member(h(K, _), Hs), ( ( K == any ; K == terminate ) -> C = ' catch ptr null' ; atomic_list_concat([' catch ptr @', K], C) ) ), Cs),
     ir_fresh(LP), atomic_list_concat(Cs, CsT), ir_ins([LP, ' = landingpad { ptr, i32 } cleanup', CsT]),
@@ -6085,10 +6090,14 @@ ir_eh_dispatch([h(Sym, Lh)|Hs]) :- ir_eh_slots(_, SS), ir_fresh(S), ir_ins([S, '
 ir_try(L, Body, Catches) :- ir_line(L), nb_getval('$ir_defers', Fr), length(Fr, D), ir_label(La),
     findall(h(K, Lh)-Cat, ( member(Cat, Catches), ir_label(Lh), ( Cat = catch(any, _) -> K = any ; Cat = catch(terminate, _) -> K = terminate ; Cat = catch(rtti(Ch), _, _, _), ir_rtti_emit(Ch, K) ) ), HCs),
     findall(H, member(H-_, HCs), Hs),
-    nb_getval('$ir_tries', T0), nb_setval('$ir_tries', [t(D, Hs)|T0]),
+    nb_getval('$ir_tries', T0), nb_setval('$ir_tries', [t(D, Hs)|T0]), ( nb_current('$ir_nlp', P0) -> true ; P0 = 0 ),
     ir_stmt(Body), nb_setval('$ir_tries', T0), ir_end(['br label %', La]),
-    forall(member(h(_, Lh)-Cat, HCs), ir_handler(Cat, Lh, La)),
+    ( Hs = [h(terminate, _)], ( nb_current('$ir_nlp', P1) -> true ; P1 = 0 ), P1 =:= P0 -> true ; forall(member(h(_, Lh)-Cat, HCs), ir_handler(Cat, Lh, La)) ),
     ir_block(La).
+%% ... BUT A NOEXCEPT FUNCTION'S GUARD THAT NO CALL OF ITS BODY REACHES IS NO CODE (1.6.164): where the body made no landing pad --
+%% each call plain, its callee one that does not throw (ir_nothrow_callee/1) --, the handler of kind terminate is not lowered, so
+%% `double h(double x) noexcept { return floor(x) + sqrt(x); }' names no `_ZSt9terminatev', `__cxa_begin_catch' and
+%% `__cxa_end_catch', as clang++'s IR names none; the handler was dead code
 ir_handler(Cat, Lh, La) :- ir_block(Lh), ir_eh_slots(ES, _), ir_fresh(X), ir_ins([X, ' = load ptr, ptr ', ES]),
     ir_note_extern('__cxa_begin_catch', raw('declare ptr @__cxa_begin_catch(ptr)')), ir_note_extern('__cxa_end_catch', raw('declare void @__cxa_end_catch()')),
     ir_fresh(O), ir_ins([O, ' = call ptr @__cxa_begin_catch(ptr ', X, ')']),

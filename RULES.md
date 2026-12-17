@@ -1220,7 +1220,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `syntax_only`, `preprocess`, `ast`, `verbose`, `out(F)`, `opt(F)` (default `-O0`) and `include(D)`; `-O` and `-Og` are
   `-O1`, as clang's code for both is (1.6.161: both were `unknown argument`), and `-ansi` is refused by its level, C89's in C
   and C++98's in C++, `unsupported C standard '-ansi' (C99 to C23)`, where it was `unknown argument`. Link flags pass as
-  `link(F)`: `-l -L -shared -Wl, -framework -static -rdynamic -fPIC -pthread -m*`. (M4, 0.44)
+  `link(F)`: `-l -L -shared -Wl, -framework -static -rdynamic -fPIC -pthread -m*`, each -m flag a `cpu(F)` too (1.6.164).
+  `-o -` IS THE STANDARD OUTPUT WHERE NO LINK RUNS (1.6.164; `bin/cicilang`'s `tostdout`), as clang writes -E's text, -S's
+  assembly, -emit-llvm's IR and -c's object there: the build writes a file of its own, which goes out after the run; a link
+  writes a file named `-`, as clang's. Each wrote a file named `-`, and -E's text left the standard output empty. (M4, 0.44,
+  1.6.164)
 - `--target=TRIPLE` and `-target TRIPLE`, clang's spellings, are `target(T)` (0.131): another machine (`dr_set_target/1`,
   the Driver topic below). A run with one keeps no C store (`--local`): another machine reads this compiler's own
   headers (`float.h`, `limits.h`) under its own macros, and the store keys a header by its path.
@@ -1235,13 +1239,46 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   cortex-a72 with v8.2's features, and Apple's `apple-m1` stays beside a `-march=`. An architecture that clang 23 does
   not take is its `unsupported argument 'armv8.10-a' to option '-march='`, an x86 CPU's name among them; `native` on a
   triple of another architecture than the host's is the same words of the host's CPU (`unsupported argument
-  'emeraldrapids' to option '-mcpu='`, the module's `ccl_llvm_host_cpu/1`); an extension after `+`,
-  `-march=armv8.2-a+crypto` or `-mcpu=cortex-a72+crypto`, is refused by name, `not lowered yet: an extension of
-  -march=armv8.2-a+crypto`, as no table here holds an extension's features. A flag's error stops the build there, as
+  'emeraldrapids' to option '-mcpu='`, the module's `ccl_llvm_host_cpu/1`); an extension after `+` of `-march=` is the next
+  bullet's, and one of `-mcpu=`, `-mcpu=cortex-a72+crypto`, is refused by name, `not lowered yet: an extension of
+  -mcpu=cortex-a72+crypto`, as no table here holds a CPU's extensions. A flag's error stops the build there, as
   clang's driver stops: an unknown triple's LLVM line after its error is gone. Until 1.6.47 a `-march=` on aarch64 named
   nothing, a `-mcpu=` on x86 was dropped, and `cortex-a72+crypto` was a CPU's name that LLVM did not know, its generic
   CPU taken. The driver hands `--cpu=NAME` and `--features=+a,+b` to the embedded LLVM, whose topic names the default
   and the checks.
+- AN x86-64 FEATURE FLAG AND AN aarch64 EXTENSION OF `-march=` ARE CLANG'S (1.6.164; `library/ccl_cpuflags.pl`, written by
+  `module/gen-cpuflags.sh` from clang 23's `-###` and `-E -dM`, loaded at a run's first such flag; `dr_x86_flag/2`,
+  `dr_cpu_arm_arch/2`, `dr_arm_exts/3`, `pp_cpu_flag_macro/2`): each -m flag is `cpu(F)` beside its `link(F)`, and the 223 of
+  clang's that give the object features -- `-mavx2`, `-mno-sse4.2`, `-mpopcnt`, `-mgeneral-regs-only`, `-mapxf` -- give it
+  their features after the CPU's, in their order, as `--features=`; and `-march=ARCH+EXT+noEXT` on aarch64 adds each of its
+  114 extensions' features to the architecture's, the macros the architecture's. Each such flag changes the predefined macros as
+  clang's does, the last flag that names a macro saying it: the table holds the lines that a flag adds or takes away -- an
+  x86-64 flag that adds a feature over x86-64's default CPU, `-mavx2`'s `__AVX2__`, `__AVX__` and the SSE levels below it;
+  one that takes a feature away over that CPU with every feature, so that `-mno-sse4.2` takes away AVX and what depends on it;
+  an extension over its architecture, and its `noEXT`, its features too, over the architecture with it, so that `+crc+nocrc` has
+  no `__ARM_FEATURE_CRC32` and `+fp16+nofp16`'s object no fp16 (the table's first form took a `noEXT`'s features over the
+  architecture alone, none for fp16, and the object kept it); a `noEXT`'s line that gives a macro a value, `norcpc3`'s
+  `__ARM_FEATURE_RCPC 1`, stands only where the macro is defined before it, by an earlier flag or the CPU's table, so that
+  `-march=armv8-a+norcpc3` has no such macro (`pp_cpu_flag_last/3`, `pp_cpu_flag_before/2`) --, and the flags are in the
+  store's key (`ccl_config_key/1`). An
+  extension that clang knows not is its `unsupported argument '+foo' to option '-march='`. A feature flag went to the link alone,
+  its features and macros not the object's, and every extension was refused by name. The driver gate holds eighteen sets of
+  flags' macros and seven objects' instructions -- popcnt by `-mpopcnt` and not by `-mno-popcnt`, LSE's `ldaddal` by `+lse` and
+  the outline helper by `+nolse`, a half-precision product by `+fp16` and a conversion to single precision by `+fp16+nofp16` --
+  to clang's. (1.6.164)
+- AARCH64'S OUTLINE ATOMICS ARE CLANG'S (1.6.164; clang's getAArch64TargetFeatures; `dr_cpu_outline/3`, `dr_ignored_say/0`): on
+  Linux the object's features have `+outline-atomics`, so that an atomic operation where the CPU has no LSE calls libgcc's
+  `__aarch64_ldadd4_acq_rel` and its kin, which take LSE's instructions at run time where the machine has them; the last of
+  `-moutline-atomics` and `-mno-outline-atomics` turns them on or off, on Darwin too, where they are off. The object had the
+  load-exclusive loop. On x86-64 either flag is clang's `'x86_64' does not support '-mno-outline-atomics'; flag ignored
+  [-Woption-ignored]` at each input's start, under -w, `-Wno-option-ignored` and -Werror as clang's, and no flag of the link,
+  where gcc's link refused it (`unrecognized command-line option`). The driver gate holds nine triples' and CPUs' helper calls
+  and the x86-64 words to clang's. (1.6.164)
+- AN APPLE TRIPLE'S DEFAULT CPU WHERE IT IS NOT THE MAC'S (1.6.164; `dr_apple_cpu/3`, `dr_apple_x86_64h/0`): with no CPU flag,
+  `x86_64h`'s macros are `core-avx2`'s, its RDRND, AES, PCLMUL, RTM and FSGSBASE taken away from the object and from the
+  macros whichever CPU it names, with `__x86_64h__`; an arm64 triple of iOS or tvOS has `apple-a7`'s, of watchOS
+  `apple-s9`'s, of visionOS and arm64e `apple-a12`'s, as the embedded LLVM's default CPU for the triple has been since 1.6.46;
+  each had the Mac's, the M1's `__ARM_FEATURE_*` and SSE4.1 alone. The Preprocessor topic has the systems' own macros. (1.6.164)
 - A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; `library/ccl_cpus.pl`, clang 23's own lists --
   79 names of x86-64's `-march=`, 105 of its `-mtune=`, 101 of aarch64's `-mcpu=` --, written by `module/gen-cpus.sh`
   from clang's note of an unknown name and its `--print-supported-cpus`, and loaded at a run's first CPU flag;
@@ -2603,7 +2640,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macOS 10.13 C++'s `__cpp_aligned_new`, below 10.12 its `__cpp_sized_deallocation` -- and a delete there calls the unsized
   global deallocation function, `_ZdlPv` for `_ZdlPvm` (`cpp_global_sized/2`) --, and below 10.12 an x86-64 Mac's
   `__SSE4_1__`, its default CPU `core2`; each was predefined on every Darwin target. The driver gate holds five such
-  triples' `-E -dM` in C and C++ and three triples' deletes to clang++'s. (1.6.126, 1.6.160, 1.6.161)
+  triples' `-E -dM` in C and C++ and three triples' deletes to clang++'s. AN OVER-ALIGNED new AND delete BELOW macOS 10.13 ARE
+  CLANG++'S WORDS (1.6.164; clang's Sema::diagnoseUnavailableAlignedAllocation; `cpp_aligned_check/1`, `cpp_aligned_words/3`):
+  the program's new-expression or delete-expression whose global function takes `std::align_val_t`, where the system's library
+  has not the function, is `aligned allocation function of type 'void *(__size_t, enum std::align_val_t)' is only available
+  on macOS 10.13 or newer` at its line, a deallocation function's `void (void *, __size_t, enum std::align_val_t) noexcept`
+  likewise, `std::size_t` and `std::align_val_t` where <new> was read, unless `-faligned-allocation` (`aligned_alloc`) says
+  that the program supplies them; the functions were called, and the link missed them. The driver gate holds six cases to
+  clang++'s first words. (1.6.126, 1.6.160, 1.6.161, 1.6.164)
+- APPLE'S OTHER SYSTEMS AND x86_64h ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults;
+  `pp_apple_kind/2`, `pp_apple_os_macro/4`, `pp_apple_os_version/3`, `pp_x86_64h_macro/2`): a triple of iOS, tvOS, watchOS,
+  visionOS (`xros`), DriverKit, a simulator (`-simulator`) or Mac Catalyst (`-macabi`) predefines its own TARGET_OS_* --
+  TARGET_OS_IPHONE and TARGET_OS_IOS, TV, WATCH and NANO, VISION, DRIVERKIT, EMBEDDED on a device, SIMULATOR and
+  TARGET_IPHONE_SIMULATOR, MACCATALYST and UIKITFORMAC, TARGET_OS_OSX 0 --, `__APPLE_EMBEDDED_SIMULATOR__` on a simulator,
+  `__OBJC_BOOL_IS_BOOL` 1, and its deployment target in `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__` and the system's own
+  `__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__` (TV_OS, WATCH_OS, DRIVERKIT; visionOS none), `MMmmpp`, or `Mmmpp` below
+  10 -- the triple's version, else clang's default: iOS 7.0 on arm64 and 5.0 on x86-64, tvOS 0, watchOS 2.0, visionOS 1.0,
+  Mac Catalyst 13.1, DriverKit 19.0 --, and its default CPU's macros (the driver's topic, `dr_apple_cpu/3`); `x86_64h` has
+  `__x86_64h` and `__x86_64h__`. Each had macOS's: TARGET_OS_OSX 1, `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` 1040 and
+  the M1's `__ARM_FEATURE_*`. The driver gate holds eighteen triples' `-E -dM` to clang's. The pointer authentication of
+  arm64e, whose `__PTRAUTH__` and `__arm64e__` clang predefines, is in Not done. (1.6.164)
 - A CPU FLAG'S MACROS (1.6.161; `pp_cpu_table/3`, `dr_cpu_table/1`, `library/ccl_cpumacros.pl`, clang's own, made by
   `module/gen-cpumacros.sh` from clang's `-E -dM` under each CPU name of `library/ccl_cpus.pl` and each aarch64 architecture of
   the driver's table): where a build names a CPU that clang knows -- x86-64's `-march=`, aarch64's `-march=` architecture or
@@ -5391,6 +5447,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   dropped, so a volatile method took the plain method's symbol, `_ZN3Acc3volEv` where clang++'s is `_ZNV3Acc3volEv`, and
   two methods that differ by it alone were one function twice: LLVM said `invalid redefinition`. (0.82, 0.93, 0.110,
   1.6.149)
+- A MEMBER FUNCTION'S QUALIFIERS INSIDE ITS DECLARATOR'S PARENTHESES ARE ITS OWN ([dcl.fct]/1, [dcl.decl]/4): a function
+  that returns a reference or a pointer to an array writes them after its parameters and before the `)` that closes the
+  inner declarator, `const int (&view() const)[3]`, `int (&ref() &)[3]`, `int (*ptr() const)[3]`, in its class and out
+  of it, `const int (&B::cv() const volatile)[3] { ... }`. The inner declarator's clause takes them
+  (`ccl_inner_mquals/4`, in `ccl_direct`'s `(PTRS name SUFFIX QUALS)` and the qualified name's), and a member's and an
+  external definition's read moves them out of the function's type to the method's own qualifiers
+  (`ccl_fn_inner_quals/3`), where `ccl_method_quals` keeps those after the parameters. THEY RIDE THE FUNCTION SUFFIX IN A
+  WRAPPER OF THEIR OWN, `iq(V, Qs)`: the slot's `q(V, Marks)` is C's mark of no prototype and C++'s noexcept
+  (`ccl_empty_params/1`), and the first form, which rode `q`, took that mark off every C definition with empty
+  parentheses -- the step's chain found it in the compile gate's `prettyfn` and two driver checks. The read refused the item,
+  `syntax error: could not read this item`; a method of none was read. `arrayrefmethods.cpp`: each form, a const
+  overload beside a plain one, `&&`, out of the class and a class template's, the values and sizes as clang++'s.
+  (1.6.164)
 - `explicit(cond)` is `explicit(E)`, never evaluated. `trivially_relocatable_if_eligible` and
   `replaceable_if_eligible` after a class's name are dropped (`ccl_class_head_words//1`); `final` there is kept, the
   layout marker `final_class` among the class's members ([class.pre]/3), which `__is_final` asks (`'$cpp_final'/1`):
@@ -12990,7 +13059,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - noexcept is enforced where the program throws (`'$cpp_throws'`; [except.spec]/5), and in every C++ program of the
   exceptions configuration (0.193), libc++'s code throwing: a noexcept function that makes a call or throws has its body
   in a `try` with a `terminate` handler (`cpp_nx_wrap`). It calls `std::terminate` and runs no destructor on the way
-  (`ir_unwind_to`), as clang's pad does. `noexcept.cpp`. A CONDITIONAL noexcept guards the body only where its condition
+  (`ir_unwind_to`), as clang's pad does. `noexcept.cpp`. A HANDLER THAT NO LANDING PAD REACHES IS NO CODE (1.6.164; `ir_try/3`
+  counts the pads, `'$ir_nlp'`): where every call of the body is plain, its callee one that does not throw
+  (`ir_nothrow_callee/1`), the handler of kind terminate is not lowered, so `double h(double x) noexcept { return floor(x) +
+  sqrt(x); }` names no `_ZSt9terminatev`, `__cxa_begin_catch` and `__cxa_end_catch`, as clang++'s IR names none; the driver
+  gate's check of the C++ math calls holds them out of the IR since. A CONDITIONAL noexcept guards the body only where its condition
   holds for the instance (0.199; `cpp_fn_nx_guarded/4`, `cpp_qs_guarded/4`): `template <class T> void thrower(T v)
   noexcept(sizeof(T) > 100) { throw (int) v; }` throws to its caller. `nxguard.cpp`. A body that throws with no call
   (`void d(int v) noexcept { if (v > 0) throw v; }`, a method's alike) and an instance of the program's function
@@ -19785,6 +19858,11 @@ in the first topic (The ccllib gate).
   clang++'s `use of undeclared identifier 'N'` (`ir_undeclared/1`), where it was `not lowered yet: undeclared(N)`. GCC's
   quad builtins, `__builtin_infq()`, `__builtin_fabsq(x)` and kin, are such names to clang 23, and so are they here. The
   driver gate's check of 1.6.96. (1.6.96)
+- GCC'S `__atomic_compare_exchange_n(p, expected, desired, weak, success, failure)` (1.6.164; `ir_call/4`'s clause, the generic
+  one's `ir_atomic_cas_mem/8` over the desired value in a slot of its own): a bool, the value found written to `*expected`,
+  the desired value converted to the element's type, the weak flag a constant's; it was `call to undeclared function
+  '__atomic_compare_exchange_n'`. `test/c/run/atomicn.c` over a char, an int, a long long and a pointer, built as C and as
+  C++ against clang's. (1.6.164)
 - GCC'S GENERIC ATOMIC BUILTINS (0.194): `__atomic_load(p, ret, mo)`, `__atomic_store(p, val, mo)`,
   `__atomic_exchange(p, val, ret, mo)` and `__atomic_compare_exchange(p, expected, desired, weak, success, failure)`
   move an object of any type through pointers, where the `_n` forms take and give values; libc++ 21's atomic_ref is
@@ -22852,14 +22930,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - `std::format` runs (`stdformat.cpp`, 0.112), its format string checked at compile time since 0.164 (`fmtcheck.cpp`;
   `fmtindex.cpp` and `fmttype.cpp` refused with the library's message), where the evaluator takes the check (the
   Constant evaluation topic); a check it cannot take is the library's own parser's at run time.
-- C++: A MEMBER FUNCTION THAT RETURNS A REFERENCE TO AN ARRAY, WITH QUALIFIERS AFTER ITS PARAMETERS (found at 1.6.159): `const
-  int (&view() const)[3] { return b; }` in its class is `syntax error: could not read this item`; one with none, declared in
-  the class and defined out of it, `int (&get())[3];`, is read.
-- C++: A NOEXCEPT FUNCTION'S HANDLER WHERE NO CALL MAY THROW (found by 1.6.162's probe): a `noexcept` function's body is
-  wrapped in a handler that calls `std::terminate` (`_ZSt9terminatev`, `__cxa_begin_catch`, `__cxa_end_catch`) even where
-  none of its calls may throw -- `double h(double x) noexcept { return floor(x) + sqrt(x); }` --, where clang++ emits no
-  handler, and where a call may throw, `__clang_call_terminate`. The values are the same; the handler is dead code and three
-  symbols that clang++'s object does not name. The driver gate's check of the math functions in C++ leaves the three out.
+- C++: A NOEXCEPT FUNCTION'S HANDLER, WHAT 1.6.164 LEAVES (found by 1.6.162's probe; a body that no landing pad reaches has none
+  since 1.6.164, `ir_try/3`): where a call of the body may throw, the handler calls `std::terminate` after `__cxa_begin_catch`
+  (`_ZSt9terminatev`, `__cxa_begin_catch`, `__cxa_end_catch`), where clang++'s calls `__clang_call_terminate`, a linkonce
+  helper of its own. The values are the same.
 - C++: THE LIBRARY'S INLINE FUNCTIONS' SYMBOLS (found by 1.6.162's probe): libc++'s `std::floor(float)` and `std::sqrt(float)`
   are `floor.float` and `sqrt.float`, `linkonce_odr` in the unit, where clang++'s are `_ZSt5floorf` and `_ZSt4sqrtf`; the
   program's own functions take clang++'s Itanium names since 1.6.140, and the library's inline functions keep the compiler's
@@ -23101,20 +23175,22 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   here has no way to ask another direction --, keeps no exception flag (libgcc keeps its own, which no standard function
   reads), and makes a NaN's payload its own way, not as libgcc's plumbing does.
 - A CPU FLAG THAT CLANG READS OTHERWISE (1.6.46, narrowed at 1.6.48, which takes aarch64's architectures and refuses
-  `-mcpu=` on x86 in clang's words; `dr_cpu_flags/2`): an extension after `+` is refused by name, where clang sets its
-  features (`+crypto` is aes and sha2), and so is `+nolse`; `-mtune=`, whose name alone is checked (1.6.126), and the
-  feature flags (`-mavx2`, `-mno-sse4.2`, `-mno-outline-atomics`) go to the link alone; and no `-march=` changes a
-  predefined macro (`__AVX2__`, `__AVX512F__`, `__ARM_FEATURE_DOTPROD`), which clang defines for the CPU and the
-  architecture. On aarch64 Linux clang 23 calls libgcc's outline atomics (`__aarch64_ldadd4_acq_rel`) where the CPU has
-  no LSE, and this compiler's object has the load-exclusive loop. And `-march=native`'s features beside its CPU's name
+  `-mcpu=` on x86 in clang's words, at 1.6.161, whose CPUs' macros are clang's, and at 1.6.164, which takes x86-64's feature
+  flags, `-march=`'s extensions and aarch64's outline atomics; `dr_cpu_flags/2`): an extension after `+` of `-mcpu=` is refused
+  by name, where clang sets its features over the CPU's (`cortex-a72+crypto` is aes and sha2); `-mtune=`, whose name alone is
+  checked (1.6.126), goes to the link alone; a feature flag beside `-march=native` gives its features to no object, the
+  embedded LLVM taking the host's features alone there. And `-march=native`'s features beside its CPU's name
   are held by no check on the gates' box, where the host's CPU name gives the instructions of its features: the copy
   that took them away was caught by nothing; they stay, as clang passes them, for a host whose features its CPU's name
-  does not give (a virtual machine that hides AVX-512). An Apple triple that is no macOS one -- iOS's `apple-a7`,
-  `x86_64h`'s `core-avx2` -- has macOS's CPU macros, the M1's `__ARM_FEATURE_*` and SSE4.1.
-- AN OVER-ALIGNED new BELOW macOS 10.13 (found by 1.6.161's probes; the macros and the deletes are clang's since): clang++
-  refuses the aligned allocation and deallocation functions there, `aligned allocation function of type 'void *(__size_t,
-  enum std::align_val_t)' is only available on macOS 10.13 or newer` with its note, `std::size_t` where `<new>` is read,
-  at the new-expression and at each delete; this compiler calls them.
+  does not give (a virtual machine that hides AVX-512).
+- AN OVER-ALIGNED new BELOW macOS 10.13, WHAT 1.6.164 LEAVES (the C++ desugaring's topic): the first fault is clang++'s words,
+  and clang++'s note after each, `if you supply your own aligned allocation functions, use -faligned-allocation to silence this
+  diagnostic`, and its later faults -- a new-expression's deallocation function after its allocation function -- are not said;
+  the words where `<new>` is read, `std::size_t` and `std::align_val_t`, are taken from libc++'s guard and held by no check, as
+  no Darwin SDK is on the gates' box.
+- ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
+  pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
+  object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
 
 ### The safe part
 
@@ -23367,10 +23443,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- THE CPU'S FEATURE MACROS UNDER `-march=native` AND THE `-m` FEATURE FLAGS (found beside the report, 1.6.160; a named CPU's
-  are clang's since 1.6.161): `-march=native` keeps the target's default CPU's macros, where clang's are the host's, its
-  CPU's name's and the features that it finds there (`graniterapids` and `__AVX10_1__` on this box); `-mavx2` and kin define
-  none. And `__has_feature(attribute_ext_vector_type)` answers 0, as an `ext_vector_type`'s `.x` is not lowered.
+- THE CPU'S FEATURE MACROS UNDER `-march=native` (found beside the report, 1.6.160; a named CPU's are clang's since 1.6.161,
+  and the `-m` feature flags' since 1.6.164): `-march=native` keeps the target's default CPU's macros, where clang's are the
+  host's, its CPU's name's and the features that it finds there (`graniterapids` and `__AVX10_1__` on this box). And `__has_feature(attribute_ext_vector_type)` answers 0, as an `ext_vector_type`'s `.x` is not lowered.
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.

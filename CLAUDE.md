@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.163 the versions are: the module 1.6.163 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 291 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 321 (`ccl_lowering_version/1`,
+At 1.6.164 the versions are: the module 1.6.164 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 292 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 322 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -399,6 +399,8 @@ module/gen-wgroups.sh       writes library/ccl_wgroups.pl: clang's warning group
 module/gen-cpus.sh          writes library/ccl_cpus.pl: the CPU names that clang takes, from clang's own lists (1.6.126)
 module/gen-cpumacros.sh     writes library/ccl_cpumacros.pl: the macros that each CPU flag predefines, from clang's -E -dM
                             (1.6.161)
+module/gen-cpuflags.sh      writes library/ccl_cpuflags.pl: each x86-64 feature flag's and each aarch64 extension's features
+                            and the macros that it changes, from clang's -### and -E -dM (1.6.164)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -446,6 +448,9 @@ library/ccl_cpus.pl         clang 23's CPU names, generated (1.6.126): ccl_cpu(A
                             -mtune= and aarch64's -mcpu=, loaded at a run's first CPU flag
 library/ccl_cpumacros.pl    clang 23's macros of each CPU, generated (1.6.161): ccl_cpu_mname(Arch, Name) and
                             ccl_cpu_macro(Arch, Kind, Cpu, Name, Body), loaded where a build names a CPU
+library/ccl_cpuflags.pl     clang 23's feature flags and extensions, generated (1.6.164): ccl_cpu_flag(x86_64, Flag, Features),
+                            ccl_cpu_flag_macro(x86_64, Flag, Name, Body), ccl_arm_ext(Arch, Ext, Features) and
+                            ccl_arm_ext_macro(Arch, Ext, Name, Body), loaded at a run's first such flag
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call
@@ -674,7 +679,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             the driver gate; and mathowns_ir.c, a unit's own static and external math functions, for the driver
                             gate (1.6.162); availver.c, an availability attribute's versions, and ownguard.c over
                             ownguard_h.h and sysguard/ownguard_lib.h, an own header's macro beside a library header's
-                            definition under #ifndef N, for the driver gate (1.6.163)
+                            definition under #ifndef N, for the driver gate (1.6.163); outatomics.c, aarch64's atomics
+                            beside the outline helpers, cpuflags.c, the code of a feature flag, and flagstore.c over
+                            sysflags/flagh.h, a library header's read under a feature flag, for the driver gate (1.6.164)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -871,7 +878,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             (1.6.147); slotaliases.c, the slots and the indexes that 1.6.155's rules keep (1.6.155);
                             libredefok.c, the C library's static functions called, one declared again, and the
                             program's own static function beside them (1.6.156); mathcalls.c, the math functions called
-                            as LLVM's intrinsics, their values (1.6.159)
+                            as LLVM's intrinsics, their values (1.6.159); atomicn.c, GCC's __atomic_compare_exchange_n
+                            over four types, built as C and as C++ (1.6.164)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1235,7 +1243,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             clang++'s words, and arrargs.cpp, arrays for a template's pointer parameter by clang++'s
                             symbols, for the driver gate (1.6.159); mathcalls_ir.cpp, the C library's math functions declared
                             extern "C", their calls as clang++'s, a noexcept function's among them, for the driver gate
-                            (1.6.162)
+                            (1.6.162); alignold_new.cpp, alignold_delete.cpp and alignold_array.cpp, an over-aligned new and
+                            delete below macOS 10.13, in clang++'s words, for the driver gate (1.6.164)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1519,7 +1528,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             library class's members that construct, and libredeclok.cpp, a static function of a library
                             header declared again, the header's called (1.6.157); rangecalls.cpp, range-fors over the
                             arrays that a member function and a function give by reference (1.6.159); mathstd.cpp, std::'s
-                            math functions of a float and of a double, the noexcept overloads' calls no invoke (1.6.162)
+                            math functions of a float and of a double, the noexcept overloads' calls no invoke (1.6.162);
+                            arrayrefmethods.cpp, member functions that return a reference or a pointer to an array, their
+                            qualifiers inside the declarator's parentheses (1.6.164)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

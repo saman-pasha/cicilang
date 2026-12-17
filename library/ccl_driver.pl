@@ -59,6 +59,7 @@ dr_setup(Options, Flags) :-
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
+    ( memberchk(aligned_alloc, Options) -> nb_setval('$ccl_aligned_alloc', yes) ; nb_setval('$ccl_aligned_alloc', no) ),   % -faligned-allocation (1.6.164, cpp_aligned_check/1)
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
@@ -74,15 +75,51 @@ dr_setup(Options, Flags) :-
 %% another architecture than the host's the same words of the host's CPU, and an extension after `+' -- `armv8.2-a+crypto',
 %% `cortex-a72+crypto' -- is refused by name, since no table here holds its features. Until 1.6.47 a -march= on aarch64
 %% named nothing, a -mcpu= on x86 was dropped, and `cortex-a72+crypto' was a CPU's name that LLVM did not know
-dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs), ( dr_cpu_x86 -> dr_cpu_x86_flags(Xs, Fs) ; dr_cpu_arm_flags(Xs, Fs) ).
+dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs),
+    ( dr_cpu_x86 -> dr_cpu_x86_flags(Xs, Fs), dr_cpu_ignored(Xs) ; dr_cpu_arm_flags(Xs, Fs0), dr_cpu_outline(Xs, Fs0, Fs), nb_setval('$dr_ignored', []) ).
+%% AARCH64'S OUTLINE ATOMICS ARE CLANG'S (1.6.164; clang's getAArch64TargetFeatures): on Linux the object's features have
+%% `+outline-atomics', so that an atomic operation where the CPU has no LSE calls libgcc's `__aarch64_ldadd4_acq_rel' and its
+%% kin, which pick LSE's instructions at run time where the machine has them; the last of `-moutline-atomics' and
+%% `-mno-outline-atomics' turns it on or off, on Darwin too, where it is off. The object had the load-exclusive loop. On
+%% x86-64 either flag is clang's `'x86_64' does not support '-mno-outline-atomics'; flag ignored [-Woption-ignored]', at each
+%% input's start, and no flag of the link, where gcc's link refused it (`unrecognized command-line option')
+dr_cpu_outline(Xs, Fs0, Fs) :-
+    (   dr_cpu_outline_on(Xs)
+    ->  (   select(F0, Fs0, Fs1), atom_concat('--features=', Ft, F0) -> atomic_list_concat(['--features=', Ft, ',+outline-atomics'], F), append(Fs1, [F], Fs)
+        ;   append(Fs0, ['--features=+outline-atomics'], Fs) )
+    ;   Fs = Fs0 ).
+dr_cpu_outline_on(Xs) :- reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']), !, X == '-moutline-atomics'.
+dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux.
+dr_cpu_ignored(Xs) :- ( reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']) -> Is = [ignored(x86_64, X)] ; Is = [] ), nb_setval('$dr_ignored', Is).
+dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warnings', yes), \+ dr_warn_state('option-ignored', off) -> nb_getval('$dr_ignored', Is), forall(member(ignored(A, O), Is), dr_ignored_line(A, O)) ; true ).
+dr_ignored_line(A, O) :- dr_warn_level(' [-Woption-ignored]', K, Fl1), write('cicilang: '), write(K), write(': '''), write(A), write(''' does not support '''), write(O), write('''; flag ignored'), write(Fl1), nl.
 %% THE CPU WHOSE MACROS THE BUILD PREDEFINES (1.6.161; pp_cpu_table/3): x86-64's last `-march=', aarch64's last `-march=' or else
 %% its last `-mcpu=', a name that clang knows with no extension after a `+'; `native', `generic' and none keep the target's
 dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
-    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, N), N \== native, dr_cpu_known(x86_64, march, N) -> Tab = cpu(x86_64, march, N) ; Tab = none )
-    ;   dr_cpu_last('-march=', Xs, A) -> ( \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _) -> Tab = cpu(aarch64, march, A) ; Tab = none )
-    ;   dr_cpu_last('-mcpu=', Xs, C), \+ memberchk(C, [native, generic]), \+ sub_atom(C, _, _, _, '+'), dr_cpu_known(aarch64, mcpu, C) -> Tab = cpu(aarch64, mcpu, C)
+    (   dr_cpu_x86, dr_cpu_last('-march=', Xs, N) -> ( N \== native, dr_cpu_known(x86_64, march, N) -> Tab = cpu(x86_64, march, N) ; Tab = none )
+    ;   dr_cpu_x86 -> ( dr_apple_cpu(A2, Fl2, C2), dr_cpu_known(A2, Fl2, C2) -> Tab = cpu(A2, Fl2, C2) ; Tab = none )   % an Apple triple's default CPU where it is not the Mac's (1.6.164)
+    ;   dr_cpu_last('-march=', Xs, A) -> ( \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _) -> Tab = cpu(aarch64, march, A) ; dr_arm_exts(A, A0, _), dr_arm_march_ok(A) -> Tab = cpu(aarch64, march, A0) ; Tab = none )
+    ;   dr_cpu_last('-mcpu=', Xs, C) -> ( \+ memberchk(C, [native, generic]), \+ sub_atom(C, _, _, _, '+'), dr_cpu_known(aarch64, mcpu, C) -> Tab = cpu(aarch64, mcpu, C) ; Tab = none )
+    ;   dr_apple_cpu(A2, Fl2, C2), dr_cpu_known(A2, Fl2, C2) -> Tab = cpu(A2, Fl2, C2)
     ;   Tab = none ),
-    ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab).
+    ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab),
+    (   dr_cpu_x86 -> findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164)
+    ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> findall(arm(A30, E3), member(E3, Es3), Fl)
+    ;   Fl = [] ),
+    nb_setval('$ccl_cpu_flags', Fl).
+%% AN APPLE TRIPLE'S DEFAULT CPU, WHERE IT IS NOT THE MAC'S (1.6.164; clang 23's getAArch64TargetCPU and getX86TargetCPU, as
+%% module/ccl_llvm.cicili gives the object): `x86_64h' is `core-avx2'; an arm64 triple's `apple-a12' on visionOS and for arm64e,
+%% `apple-s4' for arm64_32, `apple-s9' on watchOS and `apple-a7' on any other system but macOS, a simulator and Mac Catalyst,
+%% whose `apple-m1' the target's own table gives. Their macros were the Mac's, the M1's `__ARM_FEATURE_*' and SSE4.1 alone
+dr_apple_cpu(A, Fl, C) :- nb_current('$ccl_target', target(_, darwin, T)),
+    (   sub_atom(T, 0, _, _, x86_64h) -> A = x86_64, Fl = march, C = 'core-avx2'
+    ;   ( sub_atom(T, 0, _, _, arm64) ; sub_atom(T, 0, _, _, aarch64) ),
+        \+ ( sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ; sub_atom(T, _, _, _, simulator) ; sub_atom(T, _, _, _, macabi) ),
+        A = aarch64, Fl = mcpu,
+        (   ( sub_atom(T, _, _, _, xros) ; sub_atom(T, _, _, _, visionos) ; sub_atom(T, 0, _, _, arm64e) ) -> C = 'apple-a12'
+        ;   sub_atom(T, 0, _, _, arm64_32) -> C = 'apple-s4'
+        ;   sub_atom(T, _, _, _, watchos) -> C = 'apple-s9'
+        ;   C = 'apple-a7' ) ).
 %% ... IN CLANG'S ORDER, ONE FAULT A RUN (1.6.160): on x86-64 a -mcpu= is the driver's refusal, which stops the run before the
 %% target is made; then the CPU of -march=, whose fault stops it before the tuning CPU is asked; then -mtune='s. On aarch64
 %% -march=, or -mcpu= where no -march= is given, names the architecture, and its fault stops the run; then -mtune=, or else
@@ -93,7 +130,22 @@ dr_cpu_x86_flags(Xs, Fs) :-
     (   member(X, Xs), atom_concat('-mcpu=', _, X) -> Fs = []
     ;   dr_cpu_last('-march=', Xs, N), N \== native, \+ dr_cpu_known(x86_64, march, N) -> dr_cpu_unknown(x86_64, march, N), Fs = []
     ;   ( dr_cpu_last('-mtune=', Xs, TN), TN \== native, TN \== generic, \+ dr_cpu_known(x86_64, mtune, TN) -> dr_cpu_unknown(x86_64, mtune, TN) ; true ),
-        ( dr_cpu_last('-march=', Xs, N) -> atom_concat('--cpu=', N, F), Fs = [F] ; Fs = [] ) ).
+        ( dr_cpu_last('-march=', Xs, N) -> atom_concat('--cpu=', N, F), Fs0 = [F] ; Fs0 = [] ),
+        ( dr_apple_x86_64h -> Fh = ['-rdrnd,-aes,-pclmul,-rtm,-fsgsbase'] ; Fh = [] ),   % x86_64h's CPU without them, whichever CPU it is, as clang's (1.6.164)
+        findall(Ft, ( member(X, Xs), dr_x86_flag(X, Ft) ), Fts), append(Fh, Fts, Ff),   % ... and each feature flag's, in their order (1.6.164, library/ccl_cpuflags.pl)
+        ( Ff == [] -> Fs = Fs0 ; atomic_list_concat(Ff, ',', Fa), atom_concat('--features=', Fa, F1), append(Fs0, [F1], Fs) ) ).
+dr_apple_x86_64h :- nb_current('$ccl_target', target(_, _, T)), atom(T), sub_atom(T, 0, _, _, x86_64h).
+%% AN x86-64 FEATURE FLAG AND AN aarch64 EXTENSION ARE CLANG'S (1.6.164; library/ccl_cpuflags.pl, made by module/gen-cpuflags.sh from
+%% clang's -### and -E -dM): `-mavx2', `-mno-sse4.2', `-mgeneral-regs-only' and the rest of clang's list give the object their
+%% features, after the CPU's, in their order, and change the predefined macros as clang's do (pp_cpu_flag_macro/2) -- `-mavx2'
+%% defines `__AVX2__', `__AVX__' and the SSE levels below, `-mno-avx' takes away AVX and what depends on it --; on aarch64
+%% `-march=ARCH+EXT+noEXT' adds each extension's features to the architecture's and its macros. A flag went to the link alone
+%% and an extension was refused by name (`not lowered yet: an extension of -march=armv8.2-a+crypto'); an extension that clang
+%% knows not is its `unsupported argument '+foo' to option '-march=''. -mcpu=CPU+EXT is refused still, as no table holds a CPU's
+dr_x86_flag(X, Ft) :- atom(X), sub_atom(X, 0, 2, _, '-m'), \+ ( sub_atom(X, 0, _, _, '-march=') ; sub_atom(X, 0, _, _, '-mtune=') ; sub_atom(X, 0, _, _, '-mcpu=') ),
+    catch(ensure_loaded(library(ccl_cpuflags)), _, fail), catch(ccl_cpu_flag(x86_64, X, Ft), _, fail).
+dr_arm_exts(A, A0, Es) :- atomic_list_concat([A0|Es], '+', A), Es \== [], dr_arm_arch(A0, _).
+dr_arm_ext_ok(A0, E) :- catch(ensure_loaded(library(ccl_cpuflags)), _, fail), catch(ccl_arm_ext(A0, E, _), _, fail).
 %% A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; library/ccl_cpus.pl, clang 23's own lists, loaded at a
 %% run's first CPU flag): `-march=nosuch' and `-mtune=nosuch' on x86-64 are `unknown target CPU 'nosuch'' with the note of
 %% the valid names in clang's order, and `-mcpu=nosuch' on aarch64 `unsupported argument 'nosuch' to option '-mcpu=''. The
@@ -111,7 +163,8 @@ dr_cpu_arm_flags(Xs, Fs) :-
     ;   dr_cpu_last('-mcpu=', Xs, C) -> dr_cpu_arm_name(C, Fs1), append(Fs1, Fs2, Fs)
     ;   Fs = Fs2 ).
 dr_arm_march_ok(A) :- A == native, !, \+ dr_cpu_other_arch.
-dr_arm_march_ok(A) :- \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _).
+dr_arm_march_ok(A) :- \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _), !.
+dr_arm_march_ok(A) :- dr_arm_exts(A, A0, Es), forall(member(E, Es), dr_arm_ext_ok(A0, E)).
 dr_arm_mcpu_ok(C) :- C == native, !, \+ dr_cpu_other_arch.
 dr_arm_mcpu_ok(C) :- \+ sub_atom(C, _, _, _, '+'), ( C == generic ; dr_cpu_known(aarch64, mcpu, C) ), !.
 dr_arm_mtune_ok(T) :- ( memberchk(T, [native, generic]) ; dr_cpu_known(aarch64, mcpu, T) ), !.
@@ -120,7 +173,9 @@ dr_cpu_arm_name(C, []) :- sub_atom(C, _, _, _, '+'), !, atom_concat('-mcpu=', C,
 dr_cpu_arm_name(C, []) :- C \== generic, \+ dr_cpu_known(aarch64, mcpu, C), !, dr_report(cicilang, error(unsupported_argument(C, '-mcpu='), cicilang)).   % a name that clang does not know (1.6.126)
 dr_cpu_arm_name(C, [F]) :- atom_concat('--cpu=', C, F).
 dr_cpu_arm_arch(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-march='), Fs = [] ; Fs = ['--cpu=native'] ).
-dr_cpu_arm_arch(A, []) :- sub_atom(A, B, _, _, '+'), sub_atom(A, 0, B, _, A0), dr_arm_arch(A0, _), !, atom_concat('-march=', A, O), dr_report(cicilang, error(cpu_extension(O), cicilang)).
+dr_cpu_arm_arch(A, Fs) :- dr_arm_exts(A, A0, Es), !,
+    (   member(E, Es), \+ dr_arm_ext_ok(A0, E) -> atom_concat('+', E, PE), dr_report(cicilang, error(unsupported_argument(PE, '-march='), cicilang)), Fs = []
+    ;   dr_arm_arch(A0, Ft0), findall(D, ( member(E, Es), ccl_arm_ext(A0, E, D), D \== '' ), Ds), atomic_list_concat([Ft0|Ds], ',', Ft), atom_concat('--features=', Ft, F), Fs = [F] ).
 dr_cpu_arm_arch(A, [F]) :- dr_arm_arch(A, Ft), !, atom_concat('--features=', Ft, F).
 dr_cpu_arm_arch(A, []) :- dr_report(cicilang, error(unsupported_argument(A, '-march='), cicilang)).
 dr_cpu_last(O, Xs, N) :- reverse(Xs, Rs), member(X, Rs), atom_concat(O, N, X), N \== '', !.
@@ -191,10 +246,10 @@ dr_cpp_ext(F) :- member(E, [cpp, cc, cxx, 'C', cppm, ccm, cxxm, ixx, mpp]), dr_e
 
 %% a .c: read (headers, macros, := ...), the safe part, the IR, then what the options ask
 dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,                   % -E: the flattened text, cocolog's preprocessor (no clang)
-    dr_say(['preprocess ', F]), nb_setval('$dr_expansions', []), dr_wunknown_say,   % no expansion to note under an error of the run (1.6.24)
+    dr_say(['preprocess ', F]), nb_setval('$dr_expansions', []), dr_wunknown_say, dr_ignored_say,   % no expansion to note under an error of the run (1.6.24)
     (   dr_catch(dr_preprocess(F, Options), E, (dr_report(F, E), fail)) -> true ; true ).
 dr_c(F, Options, Flags, Objs, Objs1) :-
-    dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say,   % the -W flags that name no group, at each input's start (1.6.120)
+    dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
     (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, dr_report(F, E1), fail))
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
@@ -723,7 +778,7 @@ dr_cxx_ir_read(P, IR) :- exists_file(P), read_file_to_codes(P, Cs), Cs \== [], a
 dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD, '/ir\''], Mk), once(catch(proc_run(Mk, 10000, _, _), _, true)),
     atom_codes(IR, Cs), ccl_tmp_name(P, T), write_file_from_codes(T, Cs), rename_file(T, P).
 dr_ll(F, Options, Flags, Objs, Objs1) :-
-    nb_getval('$dr_werrors', WE0), dr_wunknown_say, read_file_to_codes(F, Cs), atom_codes(IR, Cs),
+    nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say, read_file_to_codes(F, Cs), atom_codes(IR, Cs),
     ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) ).
 dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
     (   memberchk(syntax_only, Options) -> Objs = Objs1
@@ -1739,7 +1794,8 @@ dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).
 dr_value_text(qual_def_undeclared(K, N, Ns), ['no ', K, ' named ''', N, ''' in namespace ''', Ns, '''']).
 dr_value_text(qual_def_undeclared_in(K, N, C), ['no ', K, ' named ''', N, ''' in ''', C, '''']).   % ... and `struct A::C { ... };' that A declared not   % C++'s `struct q::I { ... };' that q declared not (1.6.101)
 dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
-dr_value_text(array_value_init, ['array types cannot be value-initialized']).   % C++'s `A3()' of an array type (1.6.62)
+dr_value_text(array_value_init, ['array types cannot be value-initialized']).
+dr_value_text(aligned_unavailable(K, Ty), ['aligned ', K, ' function of type ''', Ty, ''' is only available on macOS 10.13 or newer']).   % C++'s over-aligned new and delete below macOS 10.13 (1.6.164, cpp_aligned_check/1)   % C++'s `A3()' of an array type (1.6.62)
 dr_value_text(ref_member_uninit(A), ['reference member of type ''', A, ''' uninitialized']).   % an aggregate's reference member that a braced list gives no item (1.6.62)
 dr_value_text(named_cast_not_allowed(K, A, B), [K, '_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++: a class's value cast (1.6.59, ir_cpp_record_cast/3)
 dr_value_text(record_to_pointer_cast(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).

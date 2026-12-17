@@ -399,7 +399,9 @@ pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), a
 pp_dump_macros(Codes) :- pp_run_names(Rs), findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _, '(') -> sub_atom(N0, 0, B, _, N) ; N = N0 ) ), Ps0),   % a function-like one by its name, which an #undef names (1.6.161: `__INT64_C(c)' was listed after glibc's #undef)
     ( nb_current('$pp_hdrs', Hs) -> true ; Hs = [] ), findall(N, ( member(hk(_, P, Kind), Hs), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail), atom(N) ), Hn),
     ( pp_cpu_table(A, _, _) -> findall(N, catch(ccl_cpu_mname(A, N), _, fail), Cn) ; Cn = [] ),   % the CPU's, which no fact of the table names (1.6.161)
-    append([Rs, Ps0, Hn, Cn], All0), sort(All0, All),
+    ( pp_apple_kind(AK, _), AK \== macos -> findall(N, pp_apple_os_name(N), An) ; pp_x86_64h -> An = ['__x86_64h', '__x86_64h__'] ; An = [] ),   % ... and Apple's other systems' and x86_64h's (1.6.164)
+    findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),   % ... and the feature flags' (1.6.164)
+    append([Rs, Ps0, Hn, Cn, An, Fn], All0), sort(All0, All),
     findall(L, ( member(N, All), atom(N), N \== '__FLT_EVAL_METHOD__', pp_dump_line(N, L) ), Ls), append(Ls, Codes).   % clang's builtin macro, which its -dM lists not
 pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
     ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
@@ -476,6 +478,9 @@ pp_predef_macro(N, obj, Cs) :- \+ pp_darwin_gone(N),
     (   ccl_lang(cpp), ccl_std(S), pp_std_table(S, Tab), pp_predef(N, Tab, T) -> true   % the level's own value first (__cplusplus, __cpp_constexpr ...)
     ;   ccl_lang(c), ccl_c_std(CS), pp_c_std_table(CS, CTab), ( pp_predef(N, CTab, T) ; pp_c_os_table(CTab, OTab), pp_predef(N, OTab, T) ) -> true   % C's own level (-std=c23): __STDC_VERSION__ and what the forms answer, the OS's own after it (0.194)
     ;   pp_opt_table(OT), pp_predef(N, OT, T) -> T \== '$undef'                         % -O's own (1.6.161): `__OPTIMIZE__', `__OPTIMIZE_SIZE__' and no `__NO_INLINE__'
+    ;   pp_cpu_flag_macro(N, T) -> T \== '$undef'   % a feature flag's and an extension's, the last that names it (1.6.164, library/ccl_cpuflags.pl)
+    ;   pp_apple_kind(AK, Sim), AK \== macos, pp_apple_os_macro(AK, Sim, N, T) -> T \== '$undef'   % Apple's other systems' own (1.6.164, pp_apple_kind/2)
+    ;   pp_x86_64h, pp_x86_64h_macro(N, T) -> T \== '$undef'   % ... and x86_64h's
     ;   pp_cpu_table(A, K, C), catch(ccl_cpu_mname(A, N), _, fail) -> ( ccl_cpu_macro(A, K, C, N, T) -> true ; T = '$undef' ), T \== '$undef'   % the CPU's own (1.6.161, library/ccl_cpumacros.pl)
     ;   pp_target_table(TT), pp_predef(N, TT, T) -> T \== '$undef'                     % THE TARGET'S OWN, before the rest (0.131): Linux aarch64's long double, char and wchar_t; `$undef' is no macro
     ;   pp_predef(N, any, T) -> true
@@ -516,6 +521,72 @@ pp_macos_version(Mj, Mn, Sb) :- ( nb_current('$ccl_target', target(_, _, T)) -> 
     ;   pp_triple_version(T, macos, V0), V0 \== [] -> V = V0
     ;   V = [10, 4] ),
     append(V, [0, 0, 0], [Mj, Mn, Sb|_]).
+%% APPLE'S OTHER SYSTEMS ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults): a triple of iOS,
+%% tvOS, watchOS, visionOS (`xros'), DriverKit, a simulator (`-simulator') or Mac Catalyst (`-macabi') predefines its own
+%% TARGET_OS_* -- TARGET_OS_IPHONE and TARGET_OS_IOS, TV, WATCH and NANO, VISION, DRIVERKIT, EMBEDDED on a device, SIMULATOR
+%% and TARGET_IPHONE_SIMULATOR, MACCATALYST and UIKITFORMAC, TARGET_OS_OSX 0 --, `__APPLE_EMBEDDED_SIMULATOR__' on a
+%% simulator, `__OBJC_BOOL_IS_BOOL' 1, and its deployment target in `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__' and the system's
+%% own `__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__' (TV_OS, WATCH_OS, DRIVERKIT; visionOS none), `MMmmpp' or `Mmmpp'
+%% below 10 -- the triple's version, else clang's default: iOS 7.0 on arm64 and 5.0 on x86-64, tvOS 0, watchOS 2.0,
+%% visionOS 1.0, Mac Catalyst 13.1, DriverKit 19.0; and its default CPU's macros (dr_cpu_table/1). Each was macOS's: TARGET_OS_OSX
+%% 1, `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__' 1040 and the M1's `__ARM_FEATURE_*'
+pp_apple_kind(K, Sim) :- catch(pp_os(darwin), _, fail),
+    ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) -> true ; T = '' ), atom(T),
+    atomic_list_concat(Ps, '-', T), ( member(P, Ps), pp_apple_word(P, K0, _) -> K = K0 ; K = macos ),
+    ( memberchk(simulator, Ps) -> Sim = yes ; memberchk(macabi, Ps) -> Sim = macabi ; Sim = no ).
+pp_apple_word(P, K, Vs) :- member(W-K, [ios-ios, tvos-tvos, watchos-watchos, xros-xros, visionos-xros, driverkit-driverkit]), atom_concat(W, Vs, P), !.
+pp_apple_os_name(N) :- member(N, ['__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__', '__ENVIRONMENT_TV_OS_VERSION_MIN_REQUIRED__', '__ENVIRONMENT_WATCH_OS_VERSION_MIN_REQUIRED__',
+    '__ENVIRONMENT_DRIVERKIT_VERSION_MIN_REQUIRED__', '__APPLE_EMBEDDED_SIMULATOR__']).
+pp_apple_os_macro(K, Sim, N, T) :- pp_apple_os_macro_(N, K, Sim, T0), !, ( T0 == version -> pp_apple_os_version(K, Sim, T) ; T = T0 ).
+pp_apple_os_macro_('TARGET_OS_OSX', _, _, '0').
+pp_apple_os_macro_('TARGET_OS_IPHONE', K, _, T) :- ( K == driverkit -> T = '0' ; T = '1' ).
+pp_apple_os_macro_('TARGET_OS_IOS', K, _, T) :- ( K == ios -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_TV', K, _, T) :- ( K == tvos -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_WATCH', K, _, T) :- ( K == watchos -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_NANO', K, _, T) :- ( K == watchos -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_VISION', K, _, T) :- ( K == xros -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_DRIVERKIT', K, _, T) :- ( K == driverkit -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_EMBEDDED', K, Sim, T) :- ( K \== driverkit, Sim == no -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_SIMULATOR', _, Sim, T) :- ( Sim == yes -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_IPHONE_SIMULATOR', _, Sim, T) :- ( Sim == yes -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('__APPLE_EMBEDDED_SIMULATOR__', _, Sim, T) :- ( Sim == yes -> T = '1' ; T = '$undef' ).
+pp_apple_os_macro_('TARGET_OS_MACCATALYST', _, Sim, T) :- ( Sim == macabi -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('TARGET_OS_UIKITFORMAC', _, Sim, T) :- ( Sim == macabi -> T = '1' ; T = '0' ).
+pp_apple_os_macro_('__OBJC_BOOL_IS_BOOL', _, _, '1').
+pp_apple_os_macro_('__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__', _, _, '$undef').
+pp_apple_os_macro_('__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__', _, _, version).
+pp_apple_os_macro_('__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == ios -> T = version ; T = '$undef' ).
+pp_apple_os_macro_('__ENVIRONMENT_TV_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == tvos -> T = version ; T = '$undef' ).
+pp_apple_os_macro_('__ENVIRONMENT_WATCH_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == watchos -> T = version ; T = '$undef' ).
+pp_apple_os_macro_('__ENVIRONMENT_DRIVERKIT_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == driverkit -> T = version ; T = '$undef' ).
+pp_apple_os_version(K, Sim, V) :-
+    ( nb_current('$ccl_target', target(Ar, _, Tr)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(Tr)), _, fail), ( sub_atom(Tr, 0, _, _, x86_64) -> Ar = x86_64 ; Ar = arm64 ) ),
+    atomic_list_concat(Ps, '-', Tr), ( member(P, Ps), pp_apple_word(P, K, Vs), Vs \== '', atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) -> true ; pp_apple_default_version(K, Sim, Ar, Ns) ),
+    append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), pp_two_digits(Mn, A2), pp_two_digits(Sb, A3), atomic_list_concat([Mj, A2, A3], V).
+pp_apple_default_version(_, macabi, _, [13, 1]) :- !.
+pp_apple_default_version(ios, _, A, V) :- !, ( A == x86_64 -> V = [5] ; V = [7] ).
+pp_apple_default_version(tvos, _, _, [0]) :- !.
+pp_apple_default_version(watchos, _, _, [2]) :- !.
+pp_apple_default_version(driverkit, _, _, [19]) :- !.
+pp_apple_default_version(_, _, _, [1]).
+pp_two_digits(X, A) :- ( X < 10 -> atomic_list_concat(['0', X], A) ; atom_number(A, X) ).
+%% A FEATURE FLAG'S MACROS (1.6.164; library/ccl_cpuflags.pl): the last of the build's x86-64 feature flags or aarch64 extensions that
+%% changes the name says it -- its line, or `$undef' where it takes it away (dr_cpu_flags/2 sets the list)
+pp_cpu_flag_macro(N, T) :- nb_current('$ccl_cpu_flags', [_|_]), nb_getval('$ccl_cpu_flags', Fs), reverse(Fs, Rs), pp_cpu_flag_last(Rs, N, T).
+%% the last flag that names N says it -- but a `noEXT''s line that gives N a value, `norcpc3''s `__ARM_FEATURE_RCPC 1', what stays of
+%% an rcpc3 that was on, stands only where N is defined before it, by an earlier flag or the CPU's table: `-march=armv8-a+norcpc3'
+%% has no such macro, as clang's, where the line gave it 1 (found by 1.6.165's probe of a CPU's extensions)
+pp_cpu_flag_last([F|Rs], N, T) :- pp_cpu_flag_line(F, N, T0), !, ( T0 \== '$undef', pp_cpu_flag_off(F), \+ pp_cpu_flag_before(Rs, N) -> T = '$undef' ; T = T0 ).
+pp_cpu_flag_last([_|Rs], N, T) :- pp_cpu_flag_last(Rs, N, T).
+pp_cpu_flag_off(arm(_, E)) :- sub_atom(E, 0, 2, _, no).
+pp_cpu_flag_before(Rs, N) :- pp_cpu_flag_last(Rs, N, T), !, T \== '$undef'.
+pp_cpu_flag_before(_, N) :- pp_cpu_table(A, K, C), catch(ccl_cpu_macro(A, K, C, N, T), _, fail), T \== '$undef'.
+pp_cpu_flag_line(x86(F), N, T) :- catch(ccl_cpu_flag_macro(x86_64, F, N, T), _, fail).
+pp_cpu_flag_line(arm(A, E), N, T) :- catch(ccl_arm_ext_macro(A, E, N, T), _, fail).
+%% ... AND x86_64h's (clang's X86 driver): `__x86_64h' and `__x86_64h__', and its CPU's RDRND, AES, PCLMUL, RTM and FSGSBASE taken
+%% away, whichever CPU a flag names (dr_cpu_x86_flags/2 takes their features from the object)
+pp_x86_64h :- nb_current('$ccl_target', target(_, _, T)), atom(T), sub_atom(T, 0, _, _, x86_64h).
+pp_x86_64h_macro(N, T) :- memberchk(N-T, ['__x86_64h'-'1', '__x86_64h__'-'1', '__RDRND__'-'$undef', '__AES__'-'$undef', '__PCLMUL__'-'$undef', '__RTM__'-'$undef', '__FSGSBASE__'-'$undef']).
 %% A DARWIN TARGET BELOW A macOS VERSION (1.6.161): Num as MMmmpp, 101300 for 10.13; a target of no Darwin answers no
 pp_macos_below(Num) :- catch(pp_os(darwin), _, fail), pp_macos_version(Mj, Mn, Sb), Mj * 10000 + Mn * 100 + Sb < Num.
 %% WHAT AN OLD DEPLOYMENT TARGET HAS NOT (1.6.161; clang's Darwin::isAlignedAllocationUnavailable and
