@@ -825,7 +825,7 @@ cpp_overload_marker('$memaddr'(_, _)).
 %% it refused `variable_template_not_constant'. The initializer is DESUGARED before it is folded (it names a
 %% class template's instance), under a guard per name as a static const's is (cpp_fold_static), and the answer is
 %% remembered: folding it instantiates a class, and a program names such a constant everywhere.
-cpp_global_const(N, V) :- atom(N), \+ cpp_local(N), atom_concat('$cpp_gconst:', N, K),
+cpp_global_const(N, V) :- atom(N), \+ cpp_local(N), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ), atomic_list_concat(['$cpp_gconst:', G, ':', N], K),   % the run's own (1.6.165, cpp_register_units/1): a command's next file may give the name another value
     (   nb_current(K, V0) -> V = V0                                      % only a SUCCESS is remembered: the fold instantiates a class, and asked once from inside a candidate whose walk is abandoned it would fail for good
     ;   cpp_fold_global(N, V), nb_setval(K, V) ).
 cpp_fold_global(N, V) :-
@@ -2621,6 +2621,7 @@ cpp_math_odd(int_ret, T, base([], [int]), [param(T, anon)]).
 cpp_math_odd(ptr_int3, T, T, [param(T, anon), param(T, anon), param(ptr([], base([], [int])), anon)]).   % remquo, nexttoward and scalbln (1.6.47)
 cpp_math_odd(ldouble_arg, T, T, [param(T, anon), param(base([], [long, double]), anon)]).
 cpp_math_odd(long_arg, T, T, [param(T, anon), param(base([], [long]), anon)]).
+cpp_math_odd(ptr_two, T, base([], [void]), [param(T, anon), param(ptr([], T), anon), param(ptr([], T), anon)]).
 cpp_math_params([], _).
 cpp_math_params([param(T, anon)|Ps], T) :- cpp_math_params(Ps, T).
 cpp_math_shape(S, 1, same) :- memberchk(S, [ceil, floor, trunc, round, roundeven, rint, nearbyint, sqrt, fabs, exp, exp2, expm1, log, log2, log10, log1p, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, cbrt, erf, erfc, lgamma, tgamma, logb]).
@@ -2633,6 +2634,7 @@ cpp_math_shape(ilogb, 1, int_ret).
 cpp_math_shape(remquo, 3, ptr_int3).
 cpp_math_shape(nexttoward, 2, ldouble_arg).
 cpp_math_shape(scalbln, 2, long_arg).
+cpp_math_shape(sincos, 3, ptr_two).   % GNU's sincos, sincosf and sincosl, clang's library builtins (1.6.165)
 cpp_math_shape(S, 1, long) :- memberchk(S, [lround, lrint]).
 cpp_math_shape(S, 1, longlong) :- memberchk(S, [llround, llrint]).
 cpp_math_declared(F, Ret, Ps) :- cpp_lib_declared(F, fn(Ret, Ps, false)).

@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(322).   % 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
+ccl_lowering_version(323).   % 323 (1.6.165): a template's instance over a name of internal linkage or of an unnamed namespace is `internal' with clang++'s `L_ZL' in its symbol, a static member as an argument its own symbol (ir_sym_unit_own/1, cpp_ita_extname/2, cpp_ita_ownsym/2), an unnamed namespace's names in a qualified name's template arguments and in its namespace's later blocks (cpp_anon_map/2, cpp_anon_reopen/5), and a command's second file its own templates ('$cpp_run_gen'); a noexcept function's handler calls clang++'s `__clang_call_terminate', a linkonce_odr hidden helper of the unit (ir_handler/3); sincos on Darwin is llvm.sincos (ir_math_call_emit/6); an ext vector's swizzles are its elements, as values, as places and assigned (ir_ext_swizzle/4); an over-aligned new's fault has clang++'s note. 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
 %% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
 %% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
 %% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
@@ -3374,6 +3374,23 @@ ir_expr_(drain_free(E), V, RT, LL) :- !, ir_free_known, ir_call(id(free), [E], V
 %% the assignment where the object held memory (`owner_overwritten'); where it held none the drop frees nothing, so a
 %% program that was taken runs as it did. An assignment through a pointer, to a member or to an element stays the store
 %% alone: a type's own functions write their object's bytes so (a swap, the drop's own `*v = zero')
+%% AN ASSIGNMENT TO A SWIZZLE OF SEVERAL ELEMENTS (1.6.165; clang's ExtVectorElementExpr as an lvalue): `v.xy = w' puts w's elements
+%% at the named places of v and keeps the others, one shuffle of the old value and the new; its value is w. A repeated element,
+%% `v.xx = w', is clang's `vector is not assignable (contains duplicate components)', and a compound assignment is refused by name
+%% ... AND A COMPOUND ASSIGNMENT TO ONE, `v.xy += w', is the assignment of the operator's value over the swizzle (1.6.165), where
+%% the vector's place has no side effect to run twice (ccl_range_effects/1); one that has is refused by name
+ir_expr_(assign(Op, member(E, N), R), V, T, LL) :- Op \== '=', atom_concat(B, '=', Op), ir_ext_swizzle(E, N, _, Is), Is = [_, _|_], !,
+    ( ccl_range_effects(E) -> ir_fail(vector_swizzle_place(N)) ; ir_expr_(assign('=', member(E, N), bin(B, member(E, N), R)), V, T, LL) ).
+ir_expr_(assign('=', member(E, N), R), V, T, LL) :- ir_ext_swizzle(E, N, T, Is), Is = [_, _|_], !,
+    ( msort(Is, Ss), sort(Is, Ss) -> true ; ir_fail(vector_duplicate_components) ),
+    ir_lval(E, S0, VT, VL), ir_slot_addr(S0, P0), ir_type(T, LL), ir_expr(R, RV0, RT, RL0), ir_convert(RV0, RT, RL0, T, LL, V),
+    ccl_vector_parts(VT, _, C, _), length(Is, K), C1 is C - 1, K1 is K - 1,
+    findall(X, ( between(0, C1, I), ( I =< K1 -> atom_concat('i32 ', I, X) ; X = 'i32 poison' ) ), Ws), ir_join(Ws, ', ', WB),
+    ir_fresh(W), ir_ins([W, ' = shufflevector ', LL, ' ', V, ', ', LL, ' poison, <', C, ' x i32> <', WB, '>']),
+    findall(X, ( between(0, C1, I), ( nth0(P, Is, I) -> J is C + P ; J = I ), atom_concat('i32 ', J, X) ), Ms), ir_join(Ms, ', ', MB),
+    ir_fresh(O), ir_ins([O, ' = load ', VL, ', ptr ', P0]),
+    ir_fresh(Nw), ir_ins([Nw, ' = shufflevector ', VL, ' ', O, ', ', VL, ' ', W, ', <', C, ' x i32> <', MB, '>']),
+    ir_ins(['store ', VL, ' ', Nw, ', ptr ', P0]).
 ir_expr_(assign('=', deref(E), _), _, _, _) :- ir_null_deref_warn(E), fail.
 ir_expr_(assign('=', id(N), R), V, LT, LL) :- ir_autodropped(N, D), !,
     ir_expr(R, V0, RT, RL), ir_lval(id(N), Slot, LT, LL), ir_void_check(assigning, RT, LT), ir_convert(V0, RT, RL, LT, LL, V),
@@ -3428,10 +3445,15 @@ ir_expr_(bitnot(E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_unary_operand(bit
     (   ir_vec_ll(L0) -> T = T0, LL = L0, ir_vec_unary(bitnot, V0, T0, L0, V)   % a vector, lane by lane (0.162)
     ;   ccl_promote(T0, T), ir_type(T, LL), ir_convert(V0, T0, L0, T, LL, V1), ir_fresh(V), ir_ins([V, ' = xor ', LL, ' ', V1, ', -1']) ).
 ir_expr_(not(E), V, T, LL) :- !, ir_scalar_expr(unary, E), ir_cond(E, C), ir_fresh(C1), ir_ins([C1, ' = xor i1 ', C, ', true']), ir_truth(C1, V, T, LL).
+ir_expr_(addr(member(E, N)), _, _, _) :- ir_ext_swizzle(E, N, _, _), !, ir_fail(address_of_vector_element).   % `&v.y' of an ext vector, clang's words (1.6.165)
 ir_expr_(addr(E), Addr, ptr([], T), ptr) :- !, ( nb_current('$ir_in_addr', E0) -> true ; E0 = none ), nb_setval('$ir_in_addr', E), ir_lval(E, Slot, T, _), nb_setval('$ir_in_addr', E0), ir_slot_addr(Slot, Addr).   % the place whose address is taken, for an index one past the end (1.6.105, ir_index_warn/2)
 ir_expr_(deref(E), _, _, _) :- ir_null_deref_warn(E), fail.
 ir_expr_(deref(E), V, T, LL) :- !, ir_lval(deref(E), Slot, T, LT), ir_load_slot(Slot, T, LT, V), ir_value_ll(LT, LL).
 ir_expr_(index(A, I), V, T, LL) :- !, ir_lval(index(A, I), Slot, T, LT), ir_load_slot(Slot, T, LT, V), ir_value_ll(LT, LL).
+ir_expr_(member(E, N), V, T, LL) :- ir_ext_swizzle(E, N, T, Is), !, ir_expr(E, EV, _, EL), ir_type(T, LL),   % an ext vector's swizzle (1.6.165, ccl_ext_swizzle/4)
+    (   Is = [I] -> ir_fresh(V), ir_ins([V, ' = extractelement ', EL, ' ', EV, ', i32 ', I])
+    ;   length(Is, K), findall(X, ( member(I, Is), atom_concat('i32 ', I, X) ), Xs), ir_join(Xs, ', ', Body),
+        ir_fresh(V), ir_ins([V, ' = shufflevector ', EL, ' ', EV, ', ', EL, ' poison, <', K, ' x i32> <', Body, '>']) ).
 ir_expr_(member(E, N), V, T, LL) :- !, ir_lval(member(E, N), Slot, T0, LT), ir_load_slot(Slot, T0, LT, V0), ir_value_ll(LT, LL0), ir_bf_promote(Slot, V0, T0, LL0, V, T, LL).
 ir_expr_(arrow(E, N), V, T, LL) :- !, ir_lval(arrow(E, N), Slot, T0, LT), ir_load_slot(Slot, T0, LT, V0), ir_value_ll(LT, LL0), ir_bf_promote(Slot, V0, T0, LL0, V, T, LL).
 ir_expr_(preinc(E), V, T, LL) :- !, ir_step(E, add, pre, _, V, T, LL).
@@ -5520,9 +5542,18 @@ ir_math_intrinsic(F, fn(RT, _, _), I) :- ir_lib_intrinsic(F, RT, I), !.
 ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_math_stem(F, Stem, _),
     (   Stem == fmod -> I = frem
     ;   memberchk(Stem, [acos, asin, atan, atan2, cos, cosh, exp, exp2, log, log10, log2, pow, sin, sinh, sqrt, tan, tanh]) -> ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', Stem, '.', X], I)
-    ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I) ).
+    ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I)
+    ;   Stem == sincos, Ps = [param(PT, _)|_] -> ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.sincos.', X], I0), I = sincos(I0, LP) ).   % ... and sincos llvm.sincos, as clang's on Darwin (1.6.165)
 ir_math_call_emit(frem, RT, [param(PA, _), param(PB, _)], _, [A, B], V) :- !, ir_expr(A, VA0, TA), ir_convert(VA0, TA, PA, VA), ir_expr(B, VB0, TB), ir_convert(VB0, TB, PB, VB),
     ir_type(RT, L), ir_fresh(V), ir_ins([V, ' = frem ', L, ' ', VA, ', ', VB]).
+%% SINCOS ON DARWIN IS LLVM'S llvm.sincos (1.6.165; clang's CGBuiltin, where errno is no math function's): one call answers both
+%% values, which go where the two pointers point, as clang's IR stores them; it was the library's call
+ir_math_call_emit(sincos(I, L), _, [param(PA, _), param(PS, _), param(PC, _)], _, [A, S, C], none) :- !,
+    ir_expr(A, VA0, TA), ir_convert(VA0, TA, PA, VA), ir_expr(S, VS0, TS), ir_convert(VS0, TS, PS, VS), ir_expr(C, VC0, TC), ir_convert(VC0, TC, PC, VC),
+    atomic_list_concat(['{ ', L, ', ', L, ' }'], ST), atomic_list_concat(['declare ', ST, ' @', I, '(', L, ')'], D), ir_note_extern(I, raw(D)),
+    ir_fresh(R), ir_ins([R, ' = call ', ST, ' @', I, '(', L, ' ', VA, ')']),
+    ir_fresh(R0), ir_ins([R0, ' = extractvalue ', ST, ' ', R, ', 0']), ir_fresh(R1), ir_ins([R1, ' = extractvalue ', ST, ' ', R, ', 1']),
+    ir_ins(['store ', L, ' ', R0, ', ptr ', VS]), ir_ins(['store ', L, ' ', R1, ', ptr ', VC]).
 ir_math_call_emit(I, RT, Ps, Var, Args, V) :- atom_concat('@', I, Addr), ir_note_extern(I, fn(RT, Ps, Var)), ir_call_(nothrow(Addr), RT, Ps, Var, Args, V).   % a call, never an invoke: no intrinsic and no math function throws, and LLVM takes no invoke of an intrinsic -- libc++'s noexcept std::floor(float) under C++'s EH rules (1.6.162)
 ir_lib_intrinsic(F, RT, I) :- cpp_math_stem(F, Stem, _), ir_lib_intrinsic_stem(Stem, S), ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', S, '.', X], I).
 ir_lib_intrinsic_stem(fabs, fabs).  ir_lib_intrinsic_stem(copysign, copysign).  ir_lib_intrinsic_stem(floor, floor).  ir_lib_intrinsic_stem(ceil, ceil).
@@ -6098,6 +6129,13 @@ ir_try(L, Body, Catches) :- ir_line(L), nb_getval('$ir_defers', Fr), length(Fr, 
 %% each call plain, its callee one that does not throw (ir_nothrow_callee/1) --, the handler of kind terminate is not lowered, so
 %% `double h(double x) noexcept { return floor(x) + sqrt(x); }' names no `_ZSt9terminatev', `__cxa_begin_catch' and
 %% `__cxa_end_catch', as clang++'s IR names none; the handler was dead code
+%% ... AND ITS HANDLER IS CLANG++'S `__clang_call_terminate' (1.6.165; clang's getClangCallTerminateFn): the exception goes to a
+%% linkonce_odr hidden helper of the unit, which begins the catch and calls std::terminate, as clang++'s IR has it; the handler
+%% began the catch itself and called `_ZSt9terminatev'
+ir_handler(catch(terminate, _), Lh, _) :- !, ir_block(Lh), ir_eh_slots(ES, _), ir_fresh(X), ir_ins([X, ' = load ptr, ptr ', ES]),
+    ir_note_extern('__cxa_begin_catch', raw('declare ptr @__cxa_begin_catch(ptr)')), ir_note_extern('_ZSt9terminatev', raw('declare void @_ZSt9terminatev()')),
+    ir_note_extern('__clang_call_terminate', raw('define linkonce_odr hidden void @__clang_call_terminate(ptr %0) noinline noreturn nounwind {\n  %2 = call ptr @__cxa_begin_catch(ptr %0)\n  call void @_ZSt9terminatev()\n  unreachable\n}')),
+    ir_ins(['call void @__clang_call_terminate(ptr ', X, ')']), ir_end(['unreachable']).
 ir_handler(Cat, Lh, La) :- ir_block(Lh), ir_eh_slots(ES, _), ir_fresh(X), ir_ins([X, ' = load ptr, ptr ', ES]),
     ir_note_extern('__cxa_begin_catch', raw('declare ptr @__cxa_begin_catch(ptr)')), ir_note_extern('__cxa_end_catch', raw('declare void @__cxa_end_catch()')),
     ir_fresh(O), ir_ins([O, ' = call ptr @__cxa_begin_catch(ptr ', X, ')']),
@@ -6167,6 +6205,7 @@ ir_promote_arg(V0, T0, V, T) :-
 
 %% ---- lvalues: an address and the C type there --------------------------------------------
 %% ir_lval(+E, -Slot, -T, -LL): the slot, the C type there (resolved) and its LLVM type
+ir_ext_swizzle(E, N, T, Is) :- atom(N), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T1), ccl_ext_swizzle(T1, N, El, Is), !, ( Is = [_] -> T = El ; length(Is, K), T = base([], [vec(ext, K, El)]) ).
 ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
@@ -6206,6 +6245,9 @@ ir_lval_(index(A, I), Addr, T, LL) :- !, ir_index_warn(A, I),
 %% complex's slot, so `__real__ z = 5.0' and `__imag__ z += 1.0' write one component
 ir_lval_(real_part(E), Slot, T, LL) :- !, ir_complex_slot(E, 0, Slot, T, LL).
 ir_lval_(imag_part(E), Slot, T, LL) :- !, ir_complex_slot(E, 1, Slot, T, LL).
+ir_lval_(member(E, N), Slot, T, LL) :- ir_ext_swizzle(E, N, T, Is), !,   % an ext vector's element as a place, `v.y = 3', `&v.s2' (1.6.165); several elements are no place here
+    ( Is = [I] -> true ; ir_fail(vector_swizzle_place(N)) ), ir_lval(E, S0, VT, _), ir_slot_addr(S0, P0), ir_type(VT, VL), ir_type(T, LL),
+    ir_fresh(Slot), ir_ins([Slot, ' = getelementptr inbounds ', VL, ', ptr ', P0, ', i32 0, i32 ', I]).
 ir_lval_(member(E, N), Slot, T, LL) :- !,   % a member of a C value is taken from the value's temporary (1.6.13, ccl_c_no_lvalue/1): `(g(), s).m' was refused by name
     ( \+ ccl_c_no_lvalue(E), ir_lval(E, Base0, ST, _) -> ir_slot_addr(Base0, Base) ; ir_expr(E, SV, ST, SLL), ir_fresh(Base), ir_alloca_typed(Base, ST), ir_ins(['store ', SLL, ' ', SV, ', ptr ', Base]) ),
     ir_dep_member_use(ST, N), ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).   % a deprecated member (1.6.125)
@@ -8042,7 +8084,13 @@ ir_ita_alias(_, _, _, _, _, _).
 %% in a function that is not inline: two units' `static int f()' each with its `struct Loc' are two classes of one symbol
 ir_odr_link(Name, weak_odr) :- ccl_lang(cpp), atom(Name), catch('$cpp_explicit_def'(Name), _, fail), !.
 ir_odr_link(Name, internal) :- ccl_lang(cpp), atom(Name), catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), sub_atom(S, 0, 3, _, '_ZZ'), \+ catch('$cpp_ita_odr'(Name), _, fail), !.   % ... but where its function is one that other units may hold (1.6.155, cpp_ita_local_odr/2)
+ir_odr_link(Name, internal) :- ccl_lang(cpp), atom(Name), catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), ir_sym_unit_own(S), !.   % ... and an instance over a name of internal linkage or of an unnamed namespace (1.6.165): its unit's own, as clang++'s
 ir_odr_link(_, linkonce_odr).
+%% a symbol that names what is its unit's own: a reference to a name of internal linkage, which the mangler noted
+%% (`'$cpp_ita_lref'', cpp_ita_extname/2), and an unnamed namespace's segment, `12_GLOBAL__N_1', the same text in every unit --
+%% `namespace { template<class T> int at(T) ... }' in two units was one weak instance, and the second unit ran the first's body
+ir_sym_unit_own(S) :- sub_atom(S, _, _, _, '12_GLOBAL__N_1'), !.
+ir_sym_unit_own(S) :- catch('$cpp_ita_lref'(F), _, fail), sub_atom(S, _, _, _, F), !.
 %% A VARIABLY MODIFIED PARAMETER'S BOUNDS ARE EVALUATED ON ENTRY (C 6.9.1/10; 0.197): `int a[n][n]' is the pointer `int (*a)[n]', whose
 %% row is n ints; the bounds are kept in the parameter's type, `ptr(Q, arr(vla(Reg), E))', as a VLA local keeps them, so `a[i]' steps i
 %% rows of the bytes they make (ir_lval(index) over ir_vla_bytes) and `sizeof(a[0])' and `sizeof(*a)' read them. The row's LLVM type

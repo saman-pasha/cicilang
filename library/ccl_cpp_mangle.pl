@@ -650,9 +650,32 @@ cpp_unnamed_types([], Us0, Us) :- reverse(Us0, Us).
 cpp_unnamed_types([member(base(_, [S]), _, _)|Ms], Us0, Us) :- cpp_unnamed_spec(S), \+ ( member(U, Us0), U == S ), !, cpp_unnamed_types(Ms, [S|Us0], Us).
 cpp_unnamed_types([_|Ms], Us0, Us) :- cpp_unnamed_types(Ms, Us0, Us).
 %% the external name an address or a reference argument names (0.236): a variable's namespaces and name, a function's encoding
-cpp_ita_extname(G, X) :- catch(ccl_type_of(id(G), T), _, fail), T = fn(_, Ps, V), !, ( cpp_c_name(G) -> cpp_last_segment(G, S), ccl_byte_length(S, L), atomic_list_concat([L, S], X) ; cpp_lenc_free(G, none, Ps, V, [], none, [], X, _) ).
-cpp_ita_extname(G, X) :- cpp_lenc_path(G, Path, S), ccl_byte_length(S, L), ( Path == [] -> atomic_list_concat([L, S], X) ; cpp_ita_ns(Path, '', '', [], _, T0, _), atomic_list_concat(['N', T0, L, S, 'E'], X) ).
-cpp_ita_scoped_name(P, G, X) :- forall(member(S, P), atom(S)), ccl_byte_length(G, L), cpp_ita_ns(P, '', '', [], _, T0, _), atomic_list_concat(['N', T0, L, G, 'E'], X).
+%% ... a name of internal linkage with clang++'s `L' before its own name, `L_ZL4sobjE' and `L_ZN1nL1sEE' (1.6.165,
+%% cpp_note_internal_names/2); each such reference is noted, `'$cpp_ita_lref'', and a symbol that holds one is its unit's own
+%% (ir_odr_link/2)
+cpp_ita_extname(G, X) :- \+ cpp_ita_internal_name(G), cpp_ita_ownsym(G, Sym), atom_concat('_Z', X, Sym), !.   % a name whose own Itanium symbol is known is that encoding (1.6.165, cpp_ita_ownsym/2): a static data member's `N1C1mE' and a static member function's `N1C1fEv', which were `1m' and `2fn' -- one symbol for every class's member of the name
+cpp_ita_extname(G, X) :- catch(ccl_type_of(id(G), T), _, fail), T = fn(_, Ps, V), !,
+    ( cpp_ita_internal_name(G) -> Qs = [static], Lk = 'L' ; Qs = [], Lk = '' ),   % a static function's `L' before its own name, a namespace's too: `L3sfni', `N1nL2nfEv' (cpp_lenc_fname/6)
+    ( cpp_c_name(G) -> cpp_last_segment(G, S), ccl_byte_length(S, L), atomic_list_concat([Lk, L, S], X) ; cpp_lenc_free(G, none, Ps, V, Qs, none, [], X, _) ),
+    cpp_ita_lref(Lk, X).
+cpp_ita_extname(G, X) :- cpp_lenc_path(G, Path, S), ccl_byte_length(S, L), ( cpp_ita_internal_name(G) -> Lk = 'L' ; Lk = '' ),
+    ( Path == [] -> atomic_list_concat([Lk, L, S], X) ; cpp_ita_ns(Path, '', '', [], _, T0, _), atomic_list_concat(['N', T0, Lk, L, S, 'E'], X) ), cpp_ita_lref(Lk, X).
+cpp_ita_scoped_name(P, G, X) :- forall(member(S, P), atom(S)), ccl_byte_length(G, L), cpp_ita_lmark(P, G, Lk), cpp_ita_ns(P, '', '', [], _, T0, _), atomic_list_concat(['N', T0, Lk, L, G, 'E'], X), cpp_ita_lref(Lk, X).
+%% the Itanium symbol of what a template's argument names: the name's own; a static member function's, whose thunk `C.f.0.fn' the
+%% argument names; a static data member's, `C.m', by its class's scope -- the two written here, as their symbols are noted after
+%% the instances are named
+cpp_ita_ownsym(G, Sym) :- catch('$cpp_ita_sym'(G, Sym), _, fail), atom(Sym), !.
+cpp_ita_ownsym(G, Sym) :- atom(G), atom_concat(MN, '.fn', G), catch('$cpp_ita_sym'(MN, Sym), _, fail), atom(Sym), !.
+cpp_ita_ownsym(G, Sym) :- atom(G), atomic_list_concat(Segs, '.', G), Segs = [_, _|_], append(CS, [SN], Segs), atomic_list_concat(CS, '.', C),
+    catch(cpp_class_l(C, cls(_, _, Ss, _, _)), _, fail), memberchk(SN-_, Ss), \+ cpp_lib_class(C),
+    catch(cpp_class_scope(C, CNP, Chain), _, fail), cpp_ita_prefix(CNP, Chain, [], PT, _), cpp_ita_member_name(SN, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Sym).
+cpp_ita_lmark(P, N, Lk) :- ( catch('$cpp_internal_name'(P, N), _, fail) -> Lk = 'L' ; Lk = '' ).
+%% the name itself is the noted one -- its own name bare, as a namespace's name is where no other namespace declares it, or
+%% its namespaces and its own name -- and no segment more: a static member function's thunk `C.f.0.fn' is no file's static `fn'
+cpp_ita_internal_name(G) :- atom(G), catch(cpp_lenc_path(G, Path, S), _, fail), atomic_list_concat(Segs, '.', G), ( Segs == [S] -> true ; append(Path, [S], Segs) ),
+    catch('$cpp_internal_name'(Path, S), _, fail), !.
+cpp_ita_lref('', _) :- !.
+cpp_ita_lref(_, X) :- atom_concat('L_Z', X, F), ( catch('$cpp_ita_lref'(F), _, fail) -> true ; assertz('$cpp_ita_lref'(F)) ).
 %% A SYMBOL DEMANGLED AS LLVM'S DEMANGLER SPELLS IT (1.6.157; the Itanium ABI's 5.1, llvm::demangle): clang++'s back end names the
 %% callee of GCC's `error' by its symbol demangled -- `call to 'h(std::__1::vector<int, std::__1::allocator<int>> const&, int)' declared
 %% with 'error' attribute' --, where the desugaring's spelling named a library class `?' (cpp_ea_type/2). The forms the program's

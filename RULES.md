@@ -1223,8 +1223,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `link(F)`: `-l -L -shared -Wl, -framework -static -rdynamic -fPIC -pthread -m*`, each -m flag a `cpu(F)` too (1.6.164).
   `-o -` IS THE STANDARD OUTPUT WHERE NO LINK RUNS (1.6.164; `bin/cicilang`'s `tostdout`), as clang writes -E's text, -S's
   assembly, -emit-llvm's IR and -c's object there: the build writes a file of its own, which goes out after the run; a link
-  writes a file named `-`, as clang's. Each wrote a file named `-`, and -E's text left the standard output empty. (M4, 0.44,
-  1.6.164)
+  writes a file named `-`, as clang's. Each wrote a file named `-`, and -E's text left the standard output empty. THE DEFAULT
+  OUTPUT NAME IS THE SOURCE'S BASENAME LESS ITS LAST SUFFIX, WHATEVER IT IS (1.6.165; `dr_out/4`, `dr_stem/2`), in the
+  working directory, as clang's: `cicilang++ -c a.cpp` wrote `a.cpp.o`, and -S and -emit-llvm `a.cpp.s` and `a.cpp.ll`,
+  where only `.c` and `.ll` were taken away; the driver gate holds seven sources' names to clang's. (M4, 0.44, 1.6.164,
+  1.6.165)
 - `--target=TRIPLE` and `-target TRIPLE`, clang's spellings, are `target(T)` (0.131): another machine (`dr_set_target/1`,
   the Driver topic below). A run with one keeps no C store (`--local`): another machine reads this compiler's own
   headers (`float.h`, `limits.h`) under its own macros, and the store keys a header by its path.
@@ -1274,6 +1277,35 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Woption-ignored]` at each input's start, under -w, `-Wno-option-ignored` and -Werror as clang's, and no flag of the link,
   where gcc's link refused it (`unrecognized command-line option`). The driver gate holds nine triples' and CPUs' helper calls
   and the x86-64 words to clang's. (1.6.164)
+- `-march=native` IS THE HOST'S CPU AND ITS FEATURES, AS CLANG'S (1.6.165; clang 23's getX86TargetCPU and getX86TargetFeatures,
+  LLVM's `sys::getHostCPUName` and `getHostCPUFeatures`; `dr_native_cpu/1`, `dr_native_flags/1`, `dr_native_flag/2`, the module's
+  `ccl_llvm_host_features/1`): on an x86-64 host its predefined macros are the host CPU's name's (`library/ccl_cpumacros.pl`),
+  then each host feature's as the -m flag that gives it or takes it away (`+avx2` -mavx2's, `-avx10.2` -mno-avx10.2's), in the
+  host's order, then the command line's feature flags, the last that names a macro saying it -- `rocketlake`'s `__corei7__` and
+  the AVX-512 and AMX macros of this box; a host feature that no flag names (`+64bit`, `+cx8`, APX's parts) has no macro of its
+  own. The object's features are the host's, then the flags' (`ccl_ll_target_features`), so `-march=native -mno-avx` has no
+  AVX register. On aarch64 `-march=native` and `-mcpu=native` predefine the host CPU's name's macros (`dr_native_arm_cpu/1`),
+  which the Mac's gate holds to clang's on Apple silicon (its `-mcpu=native` check on an arm64 host alone: x86-64 takes no
+  `-mcpu=`). They kept the target's default CPU's macros, `x86-64''s, and a flag
+  beside them gave the object nothing. The driver gate holds four sets of macros and two objects to clang's on an x86-64 host.
+  (1.6.165)
+- AN EXTENSION AFTER `-mcpu=CPU+` IS CLANG'S (1.6.165; clang's getAArch64ArchFeaturesFromMcpu; `dr_cpu_mcpu_exts/4`,
+  `dr_arm_mcpu_ok/1`, `dr_cpu_arm_name/2`, `pp_cpu_flag_line/3`'s `armc(Cpu, Arch, Ext)`, `library/ccl_cpuexts.pl`, written by
+  `module/gen-cpuexts.sh` from clang 23's `-E -dM`): `cortex-a72+crypto+nofp16` is the CPU with each extension's features of
+  the CPU's architecture (`ccl_arm_cpu_arch/2`), and its macros the CPU's with each extension's -- the architecture's, or the
+  CPU's own where clang's differ over the CPU (`ccl_arm_cpu_ext/2`: `neoverse-n1+nofp` takes DOTPROD and the FP16 macros away,
+  which the architecture has not) --; where -march= names an architecture, its features stand and -mcpu='s extensions give none,
+  as clang's. An extension that clang knows not is `unsupported argument '+foo' to option '-mcpu='`, a CPU's name that it knows
+  not `unsupported argument 'nosuch' to option '-mcpu='`. It was refused by name, `not lowered yet: an extension of
+  -mcpu=cortex-a72+crypto`. The driver gate holds eight CPUs' extensions' macros, the refusals and an object to clang's.
+  (1.6.165)
+- THE TUNING CPU IS -mtune='S (1.6.165; clang's getTuneCPU; `dr_cpu_tune/2`, the module's `--tune=NAME` and `ccl_ll_set_tune`):
+  each defined function's "tune-cpu" is the last -mtune=, `native` the host's CPU. LLVMCreateTargetMachine takes no tuning CPU,
+  and every function was tuned for its CPU: `-mtune=atom` gave no division the byte division's bypass that clang's object has.
+  Clang's own defaults -- x86's `generic` where no -march= names a CPU, an Apple arm64 Mac's `apple-m5` -- are set on no function:
+  LLVM's default tuning gives the same instructions on the step's probes (x86's increments and divisions, six functions on Apple's
+  arm64), and the broken copy that took x86's away changed none. The driver gate holds five sets of flags' instructions to
+  clang's at -O2. (1.6.165)
 - AN APPLE TRIPLE'S DEFAULT CPU WHERE IT IS NOT THE MAC'S (1.6.164; `dr_apple_cpu/3`, `dr_apple_x86_64h/0`): with no CPU flag,
   `x86_64h`'s macros are `core-avx2`'s, its RDRND, AES, PCLMUL, RTM and FSGSBASE taken away from the object and from the
   macros whichever CPU it names, with `__x86_64h__`; an arm64 triple of iOS or tvOS has `apple-a7`'s, of watchOS
@@ -1286,8 +1318,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   x86-64 are `unknown target CPU 'nosuch'` with the note of the valid names in clang's order, and `-mcpu=nosuch` and
   `-mtune=nosuch` on aarch64 `unsupported argument 'nosuch' to option '-mcpu='` (`'-mtune='`). The embedded LLVM asks no
   name: the first stopped the run in LLVM (`64-bit code requested on a subtarget that doesn't support it`), and the
-  others built for the generic CPU with no word. `-mtune=NAME` joins the CPU flags for its name's check, and goes to the
-  link as before. The driver gate's check of 1.6.126. ONE FAULT A RUN, IN CLANG'S ORDER (1.6.160; clang's
+  others built for the generic CPU with no word. `-mtune=NAME` joins the CPU flags for its name's check, goes to the
+  link as before, and since 1.6.165 is the object's tuning CPU (below). The driver gate's check of 1.6.126. ONE FAULT A RUN, IN CLANG'S ORDER (1.6.160; clang's
   getAArch64TargetFeatures and the target's setCPU before its tuning CPU): on x86-64 a `-mcpu=` is the driver's refusal,
   which stops the run before the target is made, then `-march=`'s CPU, whose fault stops it before `-mtune=` is asked; on
   aarch64 `-march=`, or `-mcpu=` where no `-march=` is given, names the architecture and its fault stops the run, then
@@ -2646,8 +2678,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   has not the function, is `aligned allocation function of type 'void *(__size_t, enum std::align_val_t)' is only available
   on macOS 10.13 or newer` at its line, a deallocation function's `void (void *, __size_t, enum std::align_val_t) noexcept`
   likewise, `std::size_t` and `std::align_val_t` where <new> was read, unless `-faligned-allocation` (`aligned_alloc`) says
-  that the program supplies them; the functions were called, and the link missed them. The driver gate holds six cases to
-  clang++'s first words. (1.6.126, 1.6.160, 1.6.161, 1.6.164)
+  that the program supplies them; the functions were called, and the link missed them. The fault has clang++'s note after it,
+  `if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic` (1.6.165,
+  `dr_diag/3`). The driver gate holds six cases to clang++'s first words and three to the fault and its note. (1.6.126, 1.6.160,
+  1.6.161, 1.6.164, 1.6.165)
 - APPLE'S OTHER SYSTEMS AND x86_64h ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults;
   `pp_apple_kind/2`, `pp_apple_os_macro/4`, `pp_apple_os_version/3`, `pp_x86_64h_macro/2`): a triple of iOS, tvOS, watchOS,
   visionOS (`xros`), DriverKit, a simulator (`-simulator`) or Mac Catalyst (`-macabi`) predefines its own TARGET_OS_* --
@@ -3611,6 +3645,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   expression and its second a type (`ccl_postfix_p`; it was a trait of types). The attribute was dropped and the vector
   was its element: `v4si c = a + b` added two ints. Reader 133. `test/c/run/vector.c`, `test/cpp/run/vector.cpp`.
   (0.162)
+- AN EXT VECTOR'S SWIZZLE IS CLANG'S (1.6.165; clang's ExtVectorElementExpr; `ccl_ext_swizzle/4`, `ccl_member_type/3`,
+  `ir_ext_swizzle/4`): `v.x`, `v.wzyx`, `v.s3`, `v.hi` over a vector of `ext_vector_type` name its elements -- x, y, z and w or
+  r, g, b and a, the first four, not mixed; s or S and a hex digit each, any element; lo, hi, even and odd, a half of an even
+  count --, one element its type and several a vector of them, `extractelement` and `shufflevector`. One element is a place,
+  `v.y = 3`, `v.w += 5`; several are assigned a value of their count where no element repeats, `v.xy = w`, one shuffle of the
+  old value and the new, a compound assignment `v.xy += w` the assignment of the operator's value where the vector's place has
+  no side effect, and a repeated one is clang's `vector is not assignable (contains duplicate components)`; an element's
+  address is clang's `address of vector element requested`. `__has_feature(attribute_ext_vector_type)` answers 1. It was `not
+  lowered yet: no_member(x, ...)` and the feature 0. `test/c/run/extvectors.c`, built as C and as C++, and the driver gate's
+  check of the two refusals. (1.6.165)
 - `_Alignas(E)`, and C23's and C++'s `alignas(E)`, on an object are the qualifier `aligned(E)`; in an attribute
   position they are dropped. `test/c/run/wstr_alignas.c`. (0.99)
 - An alignment specifier changes the alignment, never the size (`ccl_size_align`): `sizeof x' of `_Alignas(16) int x'
@@ -12965,6 +13009,24 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `t<arr>' of `template <int *P>' is the array's first element's address, a subobject of the array by its element's type,
   `_Z1tIXadsoiL_Z3arrEEEEvv', and a namespace's array `XadsolL_ZN1n2laEEEE' (cpp_ita_value/3); the instance kept this
   compiler's name, `t.arr'. Gated by the driver gate's check of `test/cpp/arrargs.cpp` against clang++'s symbols. (1.6.159)
+- A TEMPLATE'S INSTANCE OVER A NAME OF INTERNAL LINKAGE IS ITS UNIT'S OWN (1.6.165; [basic.link]/3, [temp.arg.nontype];
+  `cpp_note_internal_names/2`, `cpp_ita_extname/2`, `cpp_ita_scoped_name/3`, `cpp_ita_lref/2`, `ir_sym_unit_own/1`,
+  `ir_odr_link/2`): a `static` object, array or function at file scope or in a namespace, and a const object that no
+  declaration makes extern or inline, are noted with their namespaces at a run's start; the mangler writes clang++'s `L`
+  before such a name in an argument -- `XadL_ZL1sEE`, `XadsoiL_ZL3arrEEE`, `L_ZL1sE`, `XadL_ZL2fnvEE`, a namespace's
+  `XadL_ZN1nL2nsEEE` and `XadL_ZN1nL2nfEvEE` -- and notes each reference that it wrote; the name asked is the whole name,
+  bare or with its namespaces (`cpp_ita_internal_name/1`: a static member function's thunk `C.f.0.fn` is no file's `fn`); a symbol that holds a noted reference, or an unnamed
+  namespace's segment `12_GLOBAL__N_1`, is `internal`, as clang++'s is a local symbol. Two units' `static int s` each with
+  `T<&s>` were ONE weak instance of one symbol, `_ZN1TIXadL_Z1sEEE3getEv`, and the second unit read the first unit's object
+  (`112 112` where clang++ gives `112 224`); two units' `namespace { template<class T> int at(T) }` of two bodies were one
+  instance. Gated by the C++ gate's `test/cpp/link/internal_a.cpp` and `internal_b.cpp`: each by its own command and both
+  by one, the second by clang++, and the first unit's nine instances' symbols and binding against clang++'s. (1.6.165)
+- A STATIC MEMBER AS A TEMPLATE'S ARGUMENT IS ITS OWN SYMBOL (1.6.165; `cpp_ita_ownsym/2`): a name whose Itanium symbol is
+  known is that encoding in an argument -- a static data member's `XadL_ZN1C1mEEE`, by its class's scope, and a static
+  member function's `XadL_ZN1C1fEvEE`, by the member that its thunk `C.f.0.fn` stands for. They were `XadL_Z1mEE` and
+  `XadL_Z2fnEE`, the class not in them: the first class's instance took the symbol, every other class's member of the
+  name kept this compiler's name, and a file's `int m` with `T<&m>` in another unit had the first's symbol. Gated by the
+  same pair, two classes' members of one name among its instances. (1.6.165)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 
@@ -13063,7 +13125,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   counts the pads, `'$ir_nlp'`): where every call of the body is plain, its callee one that does not throw
   (`ir_nothrow_callee/1`), the handler of kind terminate is not lowered, so `double h(double x) noexcept { return floor(x) +
   sqrt(x); }` names no `_ZSt9terminatev`, `__cxa_begin_catch` and `__cxa_end_catch`, as clang++'s IR names none; the driver
-  gate's check of the C++ math calls holds them out of the IR since. A CONDITIONAL noexcept guards the body only where its condition
+  gate's check of the C++ math calls holds them out of the IR since. THE HANDLER IS CLANG++'S `__clang_call_terminate` (1.6.165;
+  clang's getClangCallTerminateFn; `ir_handler/3`): the exception goes to a linkonce_odr hidden helper of the unit, which begins
+  the catch and calls `std::terminate`, as clang++'s IR has it; the handler began the catch itself and called `_ZSt9terminatev`.
+  `nxterminate.cpp`, and the driver gate's check of `nxterminate_ir.cpp`'s IR on Linux and on Apple's arm64. A CONDITIONAL noexcept guards the body only where its condition
   holds for the instance (0.199; `cpp_fn_nx_guarded/4`, `cpp_qs_guarded/4`): `template <class T> void thrower(T v)
   noexcept(sizeof(T) > 100) { throw (int) v; }` throws to its caller. `nxguard.cpp`. A body that throws with no call
   (`void d(int v) noexcept { if (v > 0) throw v; }`, a method's alike) and an instance of the program's function
@@ -13688,7 +13753,15 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   definitions. The mangler spells the segment `12_GLOBAL__N_1`, as clang does (`cpp_ita_ns`), the type information of a
   type that names it is `internal` (`ir_rtti_link/2`: `typeid` of two units' `S` are two types, as clang++ has them), a
   function's description says `(anonymous namespace)` (`cpp_pf_anon/2`) and the debug information's namespace has no
-  name. The C++ gate's two units. (0.192)
+  name. The C++ gate's two units. AN UNNAMED NAMESPACE'S NAME IN A QUALIFIED NAME'S TEMPLATE ARGUMENTS IS RENAMED TO ITS KEY
+  (1.6.165; `cpp_anon_map/2` in `cpp_rename_names/3`): the rest of a qualified name is resolved where it is read, and a
+  name with no bare entry is found by no read -- `T<X>::get()` and `T<&an>::get()` over an unnamed namespace's class and
+  object made an instance over the bare name, `variable has incomplete type 'X'`, `use of undeclared identifier 'an'` and
+  `not lowered yet: typedef('X')`. AND ITS DIRECTIVE IS IN FORCE IN ITS NAMESPACE'S LATER BLOCKS (1.6.165;
+  [namespace.udir]/1; `cpp_anon_reopen_units/2`, after `cpp_qual_members_in_ns/2`): `namespace n { namespace { struct Y ...
+  } } namespace n { int use() { Y y; ... } }`, and `int n::use() { ... }` beside it, were `variable has incomplete type
+  'Y'`; each later block of a namespace that held an unnamed one begins with the directive. `test/cpp/run/anontargs.cpp`.
+  (0.192, 1.6.165)
 - An inline namespace is in the mangler's path (`cpp_hdr_ns`, `cpp_ns_plain`: `St3__1`) and out of the keys:
   two paths are one namespace by their named segments (`cpp_ns_named_path`). (0.100, 0.112)
 - An item declared by a namespace-qualified name stands in that namespace ([namespace.memdef]/2; `ccl_flat_quals`,
@@ -20503,8 +20576,9 @@ in the first topic (The ccllib gate).
   features are the CPU's own, or the driver's `--features=+a,+b` (`ccl_ll_feat_flag`, 1.6.48: an aarch64 architecture's,
   the Arguments topic). The driver's `--cpu=NAME` (`ccl_ll_cpu_flag`; `dr_cpu_flags/2`) names another, and
   `--cpu=native` is the host's CPU with the host's features (`LLVMGetHostCPUName`, `LLVMGetHostCPUFeatures`), as clang's
-  `-march=native` gives them. The predefined macros are the hosts' default CPUs': Linux x86_64's `x86-64`, macOS's
-  `penryn` (SSE4.1) and `apple-m1`, aarch64 Linux's `generic` (Not done for another Apple triple). Until 1.6.45 an
+  `-march=native` gives them, the command line's feature flags after them since 1.6.165. The predefined macros are the hosts'
+  default CPUs': Linux x86_64's `x86-64`, macOS's `penryn` (SSE4.1) and `apple-m1`, aarch64 Linux's `generic` (another Apple
+  triple's its own since 1.6.164, and `-march=native`'s the host's since 1.6.165). Until 1.6.45 an
   object with no `--target` was for the build box's CPU and features, and one with a `--target` for the triple's
   `generic`: a program built on a box with AVX-512 stopped with an illegal instruction on a CPU that has none, and under
   valgrind 3.22 at the `vcvtusi2sd` of a conversion of a `uint32_t` to a double (0.290, the Ambitious session's finding
@@ -20534,8 +20608,9 @@ in the first topic (The ccllib gate).
   clang's builtin still, 1.6.162, where any definition was the unit's own before) -- is the intrinsic that the builtin's call is,
   `llvm.floor.f64', `llvm.minnum.f32'; and where errno is no math function's, on Apple's triples, sqrt, pow, exp, exp2, log,
   log2, log10, the trigonometric and hyperbolic functions, atan2, lrint, llrint, lround and llround are LLVM's intrinsics too,
-  `llvm.sqrt.f64', `llvm.lround.i64.f64', and fmod is LLVM's `frem' (ir_math_call/3, ir_math_intrinsic/3,
-  ir_math_call_emit/6), the `__builtin_' forms alike. They were the library's calls, of the same values: the driver gate holds
+  `llvm.sqrt.f64', `llvm.lround.i64.f64', fmod is LLVM's `frem', and GNU's sincos and sincosf are `llvm.sincos.f64' and
+  `llvm.sincos.f32', one call whose two values go where the pointers point (1.6.165; `cpp_math_shape(sincos, 3, ptr_two)')
+  (ir_math_call/3, ir_math_intrinsic/3, ir_math_call_emit/6), the `__builtin_' forms alike. They were the library's calls, of the same values: the driver gate holds
   the calls of `mathcalls_ir.c` to clang's on x86-64 Linux and on Apple's arm64, and `test/c/run/mathcalls.c` the values.
   (1.6.159)
 - A LIBRARY FUNCTION DECLARED AGAIN WITH ANOTHER TYPE (1.6.159; clang's -Wincompatible-library-redeclaration, C17 6.7.6.3/15):
@@ -20733,7 +20808,13 @@ in the first topic (The ccllib gate).
 - The holding set is remembered per call shape (`cpp_holding_set/6`, `cpp_call_shape/5`, `hs(Hs, FirstRefusal)` in
   `'$cpp_hs:<key>'`): the name, the explicit arguments' VALUES (`cpp_targ_value`), each argument and its type, the
   template count, `'$cpp_class_ctx'`. An untypable argument disables it. Why by value: `get<__indx>` in libc++'s
-  `__mu` differs per instantiation (`stdbind`). (0.97)
+  `__mu` differs per instantiation (`stdbind`). A MEMO KEPT IN A GLOBAL BY A NAME IS ITS RUN'S (1.6.165; `'$cpp_run_gen'`,
+  which `cpp_register_units/1` raises): each file of a command is a run of its own in the one process, and a global
+  outlives the run that the facts are reset for. The holding set's key, the count that holds a name's candidates
+  (`cpp_fn_candidates/2`) and the key of a global constant's fold (`cpp_global_const/2`) hold the run's number: `cicilang++ a.cpp b.cpp`, each with `template<class U> static int sf(U)`
+  of another body, ran the first file's body in the second, `11 21` where two commands and clang++ give `11 22`. Gated by
+  the C++ gate's `internal_a.cpp` and `internal_b.cpp` built by one command in both orders. A new memo of this kind holds
+  the number, or it is a fact that the run resets. (0.97, 1.6.165)
 - A concept's satisfaction (`'$cpp_ccm'(C, Args, yes | no)` in `cpp_concept_holds/2`, cached as C++ caches it,
   [temp.constr.atomic]) and a variable template's value (`'$cpp_vtm'(N, Args, E)` in `cpp_instantiate_variable/3`) are
   remembered per ground arguments. Why: libc++'s ranges ask the same ones thousands of times. (0.112)
@@ -22930,10 +23011,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - `std::format` runs (`stdformat.cpp`, 0.112), its format string checked at compile time since 0.164 (`fmtcheck.cpp`;
   `fmtindex.cpp` and `fmttype.cpp` refused with the library's message), where the evaluator takes the check (the
   Constant evaluation topic); a check it cannot take is the library's own parser's at run time.
-- C++: A NOEXCEPT FUNCTION'S HANDLER, WHAT 1.6.164 LEAVES (found by 1.6.162's probe; a body that no landing pad reaches has none
-  since 1.6.164, `ir_try/3`): where a call of the body may throw, the handler calls `std::terminate` after `__cxa_begin_catch`
-  (`_ZSt9terminatev`, `__cxa_begin_catch`, `__cxa_end_catch`), where clang++'s calls `__clang_call_terminate`, a linkonce
-  helper of its own. The values are the same.
 - C++: THE LIBRARY'S INLINE FUNCTIONS' SYMBOLS (found by 1.6.162's probe): libc++'s `std::floor(float)` and `std::sqrt(float)`
   are `floor.float` and `sqrt.float`, `linkonce_odr` in the unit, where clang++'s are `_ZSt5floorf` and `_ZSt4sqrtf`; the
   program's own functions take clang++'s Itanium names since 1.6.140, and the library's inline functions keep the compiler's
@@ -22954,8 +23031,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
-  -- as clang++ 18 spells them. What it does not spell keeps this compiler's name: an array of internal linkage's address as a template argument (clang++'s `L_ZL`, its instance a local symbol; an array of external linkage is clang++'s `so` since 1.6.159), a lambda in a default argument (`d_`) and in a default member initializer (clang's `N1D2fpMUliE_E`;
-  this compiler names it in the constructor whose walk makes it), the local entities of a generic lambda's call
+  -- as clang++ 18 spells them. What it does not spell keeps this compiler's name: a const object for a
+  reference parameter, which is named by its value, `LRKi3E`, where clang++ names the object, `L_ZL1kE` (found by 1.6.165's
+  probes, which gave a name of internal linkage clang++'s `L_ZL` and its instance a local symbol); a lambda in a default
+  argument (`d_`) and in a default member
+  initializer (clang's `N1D2fpMUliE_E`; this compiler names it in the constructor whose walk makes it), the local entities of a generic lambda's call
   operator, a closure made in a library's walk. The `$_N` numbers are the order the walk makes the closures, where
   clang's are the order its code generation first names them. Two local classes of one text on one line of one function
   are one class (a local class keeps its line, no place in it). The reader drops `constexpr` on a free function, so a
@@ -23022,12 +23102,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - A CYCLE OF A BACKWARD GOTO IS WALKED IN THE ORDER OF ITS FIRST PASS (found at 1.6.17, narrowed at 1.6.19, which walks
   a loop's body again until its state settles; the safe part's topic): the function is walked again from the label's
   join, as the gotos' walk has it, and a write in the goto's cycle after the jump is not noted for its next pass.
-- CLANG'S LIBRARY BUILTINS, WHAT 1.6.47 LEAVES (the Builtins topic; narrowed at 1.6.54, which takes `__builtin_alloca`,
-  its two forms and the complex functions, and at 1.6.159, which calls LLVM's intrinsics where clang's C does, Apple's math
-  functions that errno would set among them, and finds this record's C++ form built as clang++ builds it -- `int
-  printf(const char *, ...);` with no `extern "C"` is `printf(char const*, ...)`, and the link fails as clang++'s): in C++
-  the math functions are the library's calls, where clang++ lowers them to LLVM's intrinsics as clang does, the same values;
-  `sincos` is the library's call where clang's is `llvm.sincos`.
 - A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE (the C reader's topic and the
   Classes topic): a bit-field of an unnamed record of a header is taken, where clang names the record by its place in the header (the file's own are clang's words since 1.6.159); a member's bound of no constant is asked where the reader types
   its names, so a name that the read cannot type is taken; a member of an incomplete class in a C++ record of a header
@@ -23174,20 +23248,27 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - The decimal runtime (0.243) rounds half to even alone -- C23's `fe_dec_setround` is no part of glibc, so a program
   here has no way to ask another direction --, keeps no exception flag (libgcc keeps its own, which no standard function
   reads), and makes a NaN's payload its own way, not as libgcc's plumbing does.
-- A CPU FLAG THAT CLANG READS OTHERWISE (1.6.46, narrowed at 1.6.48, which takes aarch64's architectures and refuses
-  `-mcpu=` on x86 in clang's words, at 1.6.161, whose CPUs' macros are clang's, and at 1.6.164, which takes x86-64's feature
-  flags, `-march=`'s extensions and aarch64's outline atomics; `dr_cpu_flags/2`): an extension after `+` of `-mcpu=` is refused
-  by name, where clang sets its features over the CPU's (`cortex-a72+crypto` is aes and sha2); `-mtune=`, whose name alone is
-  checked (1.6.126), goes to the link alone; a feature flag beside `-march=native` gives its features to no object, the
-  embedded LLVM taking the host's features alone there. And `-march=native`'s features beside its CPU's name
-  are held by no check on the gates' box, where the host's CPU name gives the instructions of its features: the copy
-  that took them away was caught by nothing; they stay, as clang passes them, for a host whose features its CPU's name
-  does not give (a virtual machine that hides AVX-512).
-- AN OVER-ALIGNED new BELOW macOS 10.13, WHAT 1.6.164 LEAVES (the C++ desugaring's topic): the first fault is clang++'s words,
-  and clang++'s note after each, `if you supply your own aligned allocation functions, use -faligned-allocation to silence this
-  diagnostic`, and its later faults -- a new-expression's deallocation function after its allocation function -- are not said;
+- `-march=native`'S HOST, WHAT 1.6.165 LEAVES (1.6.46, narrowed at 1.6.48, 1.6.161, 1.6.164 and 1.6.165, which take aarch64's
+  architectures, the CPUs' macros, the feature flags and extensions, `-mcpu=CPU+EXT`, the tuning CPU and `-march=native`'s
+  macros; `dr_cpu_flags/2`): the object's host features beside its CPU's name are held by no check on the gates' box, where
+  the host CPU's name gives the instructions of its features -- the copy that took them away was caught by nothing; they stay,
+  as clang passes them, for a host whose features its CPU's name does not give (a virtual machine that hides AVX-512) --; on an
+  aarch64 Linux host `-mcpu=native`'s macros are the host CPU's name's, not the features that clang reads from the host; and
+  `-mcpu=CPU+EXT+EXT`'s macros apply each extension's change over the CPU in turn, each computed over the CPU alone (over the
+  CPU with EXT for a `noEXT`), where clang computes the whole set once.
+- AN OVER-ALIGNED new BELOW macOS 10.13, WHAT 1.6.165 LEAVES (the C++ desugaring's topic): the first fault is clang++'s words
+  and its note since 1.6.165, and its later faults -- a new-expression's deallocation function after its allocation function,
+  each later new and delete of the unit -- are not said, the run stopping at the first;
   the words where `<new>` is read, `std::size_t` and `std::align_val_t`, are taken from libc++'s guard and held by no check, as
   no Darwin SDK is on the gates' box.
+- THE INTRINSICS HEADERS (found by 1.6.165's probes): `<immintrin.h>`, `<arm_neon.h>` and their kin are clang's own, in its
+  resource directory, which is on no include path of this compiler: `fatal error: 'immintrin.h' file not found`. With the
+  directory named last, `-idirafter $LLVM/lib/clang/23/include`, the header's 100,000 lines are read in 11 s, and the intrinsics
+  that clang writes with vector operators and `__builtin_shufflevector` build and run as clang's -- `_mm_add_epi32`, `_mm_mul_ps`,
+  `_mm_cmpeq_epi8`, `_mm_shuffle_epi32`, `_mm_sad_epu8` --; one that clang writes over an x86 builtin, `_mm_max_ps`'s
+  `__builtin_ia32_maxps`, is `use of unknown builtin`, as no `__builtin_ia32_*` is lowered. THE OWNER'S TO DECIDE: whether
+  clang's resource directory is a place of headers for this compiler, after its own and the C library's; the builtins are a
+  step of their own after it.
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
@@ -23443,9 +23524,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- THE CPU'S FEATURE MACROS UNDER `-march=native` (found beside the report, 1.6.160; a named CPU's are clang's since 1.6.161,
-  and the `-m` feature flags' since 1.6.164): `-march=native` keeps the target's default CPU's macros, where clang's are the
-  host's, its CPU's name's and the features that it finds there (`graniterapids` and `__AVX10_1__` on this box). And `__has_feature(attribute_ext_vector_type)` answers 0, as an `ext_vector_type`'s `.x` is not lowered.
+- AN EXT VECTOR'S SWIZZLE, WHAT 1.6.165 LEAVES (the C reader's topic of a vector type): a compound assignment to a swizzle of
+  several elements whose vector's place has a side effect, `f()->v.xy += w`, is refused by name, `not lowered yet: the swizzle
+  'xy' of several elements as a place`, where clang takes it; a bool ext vector's elements are not named, and `.hi` and `.lo`
+  of an odd count, which clang takes as the next power of two's, are no member.
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.

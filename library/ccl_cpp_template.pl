@@ -1201,7 +1201,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
 %% their closure, and every one of `stdtuple''s 188 calls of it rebuilt the merged set -- each candidate's parameter key
 %% computed against every other's, 9216 key resolutions a call, 0.36 s before the first candidate was even tried. The
 %% set is kept per name and remade only where the count of the name's templates has moved (a header loaded since).
-cpp_fn_candidates(F, Cands) :- cpp_hdr_join(F), aggregate_all(count, '$cpp_tmplh'(F, _, _, _), N), atom_concat('$cpp_fncands:', F, K),
+cpp_fn_candidates(F, Cands) :- cpp_hdr_join(F), aggregate_all(count, '$cpp_tmplh'(F, _, _, _), N0), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ), N = N0-G, atom_concat('$cpp_fncands:', F, K),   % THE SET IS ITS RUN'S (1.6.165): the count alone held it across the files of one command, and the second file's `template<class U> static int sf(U)' ran the first file's body -- `11 21' where two commands and clang++ give `11 22' ('$cpp_run_gen', cpp_register_units/1)
     (   nb_current(K, cands(N, Cands0)) -> Cands = Cands0
     ;   findall(TPs-Fn, ( '$cpp_tmpl'(F, TPs, Item), cpp_fn_item(Item, Fn) ), Cands0), cpp_dedupe_candidates(Cands0, Cands1), cpp_fn_merge_defaults(F, Cands1, Cands), nb_setval(K, cands(N, Cands)) ).
 %% ONE FUNCTION TEMPLATE DECLARED TWICE IS ONE CANDIDATE (0.126): a header's items come from every summary that flattened it, and `<format>' and `<string>' each hold libc++
@@ -1322,8 +1322,8 @@ cpp_holding_set(F, Explicit, As, Cands, NC, Hs) :-
 cpp_call_shape(F, Explicit, As, NC, Key) :-
     findall(V, ( member(E, Explicit), ( catch(cpp_targ_value(E, V0), _, fail) -> V = V0 ; V = E ) ), EVs), cpp_targs_settled(EVs),   % BY VALUE: `get<__indx>' names a const local whose value is another in every instantiation (stdbind's placeholders)
     findall(A-T, ( member(A, As), ccl_type_of(A, T), T \== unknown ), ATs), length(As, NA), length(ATs, NA),
-    ( nb_current('$cpp_class_ctx', Ctx) -> true ; Ctx = none ),
-    term_to_atom(k(F, EVs, ATs, NC, Ctx), KA), atom_concat('$cpp_hs:', KA, Key).
+    ( nb_current('$cpp_class_ctx', Ctx) -> true ; Ctx = none ), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ),   % ... and the run (1.6.165): a command's second file took the first file's candidates of the same call's shape, their bodies with them
+    term_to_atom(k(F, EVs, ATs, NC, Ctx, G), KA), atom_concat('$cpp_hs:', KA, Key).
 cpp_holding_candidates([], _, _, _, _, []).
 cpp_holding_candidates([TPs-Fn|Cs], K, F, Explicit, As, Hs) :-
     Fn = function(_, _, Ret, _, Ps, Var, _), nb_setval('$cpp_last_refusal', failed), cpp_conv_enter(Saved),

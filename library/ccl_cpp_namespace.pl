@@ -12,7 +12,8 @@
 %% `R::cpo(3)' and `cpo(3)' had both gone to whichever was noted last. A program's own raw header is part of the program.
 cpp_ns_resolve(Units000, Units) :-
     cpp_anon_ns_units(Units000, Units00),      % an unnamed namespace is its unit's own, a using-directive after it (0.192, below)
-    cpp_qual_members_in_ns(Units00, Units0),   % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
+    cpp_qual_members_in_ns(Units00, Units0a),  % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
+    cpp_anon_reopen_units(Units0a, Units0),    % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
     cpp_reset('$cpp_ns_own'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
@@ -102,6 +103,24 @@ cpp_anon_ns_items([namespace(L, N, Js)|Is], AN, [namespace(L, N, Js1)|Is1]) :- !
 cpp_anon_ns_items([include(L, S, file(F, raw, unit(Js)))|Is], AN, [include(L, S, file(F, raw, unit(Js1)))|Is2]) :- !, cpp_anon_ns_items(Js, AN, Js1), cpp_anon_ns_items(Is, AN, Is1),
     ( cpp_anon_ns_in(Js) -> Is2 = [using(L, namespace(AN))|Is1] ; Is2 = Is1 ).
 cpp_anon_ns_items([I|Is], AN, [I|Is1]) :- cpp_anon_ns_items(Is, AN, Is1).
+%% ... AND IN EACH LATER BLOCK OF ITS NAMESPACE (1.6.165; [namespace.udir]/1, [namespace.unnamed]/1: the directive is a member
+%% of the enclosing namespace, in force in its later extensions): `namespace n { namespace { struct Y ... } } namespace n { int
+%% use() { Y y; ... } }' and `int n::use() { Y y; ... }' were `variable has incomplete type 'Y'' -- the directive stood after the
+%% unnamed block alone and covered the rest of that block's items. Each later block of the namespace begins with it.
+cpp_anon_reopen_units(Us0, Us) :- \+ ( member(unit(Is), Us0), cpp_anon_nested_in(Is) ), !, Us = Us0.
+cpp_anon_reopen_units(Us0, Us) :- findall(unit(Is1), ( member(unit(Is), Us0), cpp_anon_reopen(Is, [], [], _, Is1) ), Us).
+cpp_anon_nested_in(Is) :- member(I, Is),
+    (   I = namespace(_, N, Js), is_list(Js) -> ( \+ cpp_anon_seg(N), member(namespace(_, A, _), Js), cpp_anon_seg(A) -> true ; cpp_anon_nested_in(Js) )
+    ;   I = include(_, _, file(_, raw, unit(Js))), is_list(Js) -> cpp_anon_nested_in(Js) ), !.
+cpp_anon_reopen([], _, S, S, []).
+cpp_anon_reopen([namespace(L, N, Js)|Is], P, S0, S, [namespace(L, N, Js2)|Is1]) :- is_list(Js), !, append(P, [N], P1),
+    cpp_anon_reopen(Js, P1, S0, S1, Js1),
+    ( memberchk(P1-AN, S0) -> Js2 = [using(L, namespace(AN))|Js1] ; Js2 = Js1 ),
+    ( \+ memberchk(P1-_, S1), member(namespace(_, A, _), Js), cpp_anon_seg(A) -> S2 = [P1-A|S1] ; S2 = S1 ),
+    cpp_anon_reopen(Is, P, S2, S, Is1).
+cpp_anon_reopen([include(L, Sy, file(F, raw, unit(Js)))|Is], P, S0, S, [include(L, Sy, file(F, raw, unit(Js1)))|Is1]) :- is_list(Js), !,
+    cpp_anon_reopen(Js, P, S0, S1, Js1), cpp_anon_reopen(Is, P, S1, S, Is1).
+cpp_anon_reopen([I|Is], P, S0, S, [I|Is1]) :- cpp_anon_reopen(Is, P, S0, S, Is1).
 cpp_anon_quals(Pairs, Qs0, Qs) :-
     findall(Q, ( member(Q, Qs0), \+ ( Q = q(bare, _, P), cpp_anon_ns_path(P) ) ), Qs1),
     findall(q(Ns, N, P), ( member(N-P, Pairs), cpp_anon_ns_path(P), \+ ( member(q(X, N, P), Qs1), X \== bare ), atomic_list_concat(P, '.', Ns) ), Qs2),
@@ -362,6 +381,7 @@ cpp_anon_in(P, N, Qs, Cand) :- member(q(_, N, Cand), Qs), append(P, [S], Cand), 
 cpp_rename_names(T, _, T) :- \+ compound(T), !.
 cpp_rename_names(scoped([S0|P], X), Map, scoped([S|P], X)) :- cpp_rename_qualifier(S0, Map, S), !.   % THE FIRST SEGMENT of a qualified name is looked up in the item's own scope ([basic.lookup.qual]/1): `__base::__visit_alt(...)' inside `namespace visitation' is visitation's class
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- memberchk('$deep'-yes, Map), !, cpp_rename_path(P, Map, P1), cpp_rename_last(X, Map, X1).   % a LOCAL CLASS's name (0.121) is renamed in the template arguments of a qualified name too: `std::vector<P>' (cpp_stmts)
+cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- is_list(P), cpp_anon_map(Map, AMap), AMap \== [], !, cpp_rename_path(P, AMap, P1), cpp_rename_last(X, AMap, X1).   % ... and an UNNAMED NAMESPACE's name (1.6.165): it is keyed by its path with no bare entry (cpp_anon_quals/3), so no later read finds it -- `T<X>::get()' and `T<&an>::get()' over an unnamed namespace's class and object made an instance over the bare name, `variable has incomplete type 'X'' and `use of undeclared identifier 'an''
 cpp_rename_names(scoped(P, X), _, scoped(P, X)) :- !.                                    % the rest of a qualified name is resolved where it is read (cpp_ns_key), never rewritten here
 cpp_rename_names(id(N), Map, id(K)) :- atom(N), memberchk(N-K, Map), !.
 cpp_rename_names(typedef(N), Map, typedef(K)) :- atom(N), memberchk(N-K, Map), !.
@@ -374,6 +394,8 @@ cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method
     T =.. [F|As], cpp_declared_list(As, [], Ds), ( Ds == [] -> Map1 = Map ; findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ds) ), Map1) ),
     ( Map1 == [] -> T2 = T ; cpp_rename_list(As, Map1, As1), T2 =.. [F|As1] ).
 cpp_rename_names(T, Map, T2) :- T =.. [F|As], cpp_rename_list(As, Map, As1), T2 =.. [F|As1].
+%% the entries of a map whose key is an unnamed namespace's, `_GLOBAL__N_<tag>.N'
+cpp_anon_map(Map, AMap) :- findall(N-K, ( member(N-K, Map), atom(K), sub_atom(K, _, 11, _, '_GLOBAL__N_') ), AMap0), !, AMap = AMap0.
 cpp_rename_qualifier(N, Map, K) :- atom(N), memberchk(N-K, Map).
 cpp_rename_qualifier(tmpl(N, As), Map, tmpl(K, As1)) :- atom(N), memberchk(N-K, Map), cpp_rename_names(As, Map, As1).
 cpp_rename_list([], _, []).

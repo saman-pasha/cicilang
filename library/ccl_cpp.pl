@@ -1006,6 +1006,7 @@ cpp_instance_note(Name, What) :- assertz('$cpp_inst'(Name, What)).
 
 %% ---- the classes of the units: '$cpp_classes' = [C-cls(Base, Data, Members, Statics, Defaults) ...] --------
 cpp_register_units(Units) :-
+    ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_reset('$cpp_assert_failed'/2),
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
@@ -1028,6 +1029,7 @@ cpp_register_units(Units) :-
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_extern_var'/1), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
+    cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
     cpp_reset('$cpp_hdr_pre'/2), forall(member(unit(Is), Units), cpp_register_(Is)),
@@ -1085,6 +1087,21 @@ cpp_note_extern_vars([I|Is]) :-
     ;   ( I = namespace(_, _, Js) ; I = extern_c(_, Js) ; I = include(_, _, file(_, _, unit(Js))) ), is_list(Js) -> cpp_note_extern_vars(Js)
     ;   true ),
     cpp_note_extern_vars(Is).
+%% THE NAMES OF INTERNAL LINKAGE (1.6.165; [basic.link]/3): a `static' object or function at file scope or in a namespace, and a
+%% const object that no declaration makes extern or inline (cpp_inline_storage/3's rule), each with its namespaces. A template's
+%% instance over the address of one is its unit's own, clang++'s `L_ZL' and `L_ZN1nL1sE' in its symbol and `internal' its linkage
+%% (cpp_ita_extname/2, cpp_ita_scoped_name/3, ir_odr_link/2): two units' `static int s' each with `T<&s>' were one weak instance
+%% of one symbol, and the second unit read the first's object.
+cpp_note_internal_names([], _).
+cpp_note_internal_names([I|Is], P) :-
+    (   I = declaration(_, Sto, _, Vs), is_list(Vs) -> forall(( member(var(N, T, _), Vs), atom(N), cpp_internal_decl(Sto, N, T), \+ '$cpp_internal_name'(P, N) ), assertz('$cpp_internal_name'(P, N)))
+    ;   I = function(_, Sto, _, N, _, _, _), atom(N), cpp_sto_word(Sto, static) -> ( '$cpp_internal_name'(P, N) -> true ; assertz('$cpp_internal_name'(P, N)) )
+    ;   I = namespace(_, NS, Js), atom(NS), is_list(Js) -> append(P, [NS], P1), cpp_note_internal_names(Js, P1)
+    ;   ( I = extern_c(_, Js) ; I = include(_, _, file(_, _, unit(Js))) ), is_list(Js) -> cpp_note_internal_names(Js, P)
+    ;   true ),
+    cpp_note_internal_names(Is, P).
+cpp_internal_decl(Sto, _, _) :- cpp_sto_word(Sto, static), !.
+cpp_internal_decl(none, N, T) :- T \= fn(_, _, _), \+ '$cpp_extern_var'(N), cpp_internal_const(T).
 cpp_note_fwd_classes([]).
 cpp_note_fwd_classes([I|Is]) :-
     (   cpp_fwd_class_item(I, N) -> ( '$cpp_fwd'(N) -> true ; assertz('$cpp_fwd'(N)) )

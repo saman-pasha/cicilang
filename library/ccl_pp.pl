@@ -579,10 +579,12 @@ pp_cpu_flag_macro(N, T) :- nb_current('$ccl_cpu_flags', [_|_]), nb_getval('$ccl_
 pp_cpu_flag_last([F|Rs], N, T) :- pp_cpu_flag_line(F, N, T0), !, ( T0 \== '$undef', pp_cpu_flag_off(F), \+ pp_cpu_flag_before(Rs, N) -> T = '$undef' ; T = T0 ).
 pp_cpu_flag_last([_|Rs], N, T) :- pp_cpu_flag_last(Rs, N, T).
 pp_cpu_flag_off(arm(_, E)) :- sub_atom(E, 0, 2, _, no).
+pp_cpu_flag_off(armc(_, _, E)) :- sub_atom(E, 0, 2, _, no).
 pp_cpu_flag_before(Rs, N) :- pp_cpu_flag_last(Rs, N, T), !, T \== '$undef'.
 pp_cpu_flag_before(_, N) :- pp_cpu_table(A, K, C), catch(ccl_cpu_macro(A, K, C, N, T), _, fail), T \== '$undef'.
 pp_cpu_flag_line(x86(F), N, T) :- catch(ccl_cpu_flag_macro(x86_64, F, N, T), _, fail).
 pp_cpu_flag_line(arm(A, E), N, T) :- catch(ccl_arm_ext_macro(A, E, N, T), _, fail).
+pp_cpu_flag_line(armc(C, A, E), N, T) :- ( catch(ccl_arm_cpu_ext(C, E), _, fail) -> catch(ccl_arm_cpu_ext_macro(C, E, N, T), _, fail) ; catch(ccl_arm_ext_macro(A, E, N, T), _, fail) ).   % -mcpu=CPU+EXT's, the CPU's own where clang's differ from the architecture's (1.6.165, library/ccl_cpuexts.pl)
 %% ... AND x86_64h's (clang's X86 driver): `__x86_64h' and `__x86_64h__', and its CPU's RDRND, AES, PCLMUL, RTM and FSGSBASE taken
 %% away, whichever CPU a flag names (dr_cpu_x86_flags/2 takes their features from the object)
 pp_x86_64h :- nb_current('$ccl_target', target(_, _, T)), atom(T), sub_atom(T, 0, _, _, x86_64h).
@@ -1893,7 +1895,7 @@ pp_builtin_answer('__has_extension', [tok(_, datasizeof, _)], 1) :- !.
 %% languages): `deprecated("m")' and `unavailable("m")' say their messages and an enumerator takes attributes, as this
 %% compiler's words do since 1.6.125; glibc's `__attribute_deprecated_msg__' was the plain `deprecated', the Mac's gate's
 %% C library part found it
-pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), memberchk(F, [attribute_deprecated_with_message, attribute_unavailable_with_message, enumerator_attributes]), !.   % `__x__' as x, as clang reads a feature's name
+pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), memberchk(F, [attribute_deprecated_with_message, attribute_unavailable_with_message, enumerator_attributes, attribute_ext_vector_type]), !.   % `__x__' as x, as clang reads a feature's name
 %% ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td): on every target
 %% since 1.6.162, as clang answers them -- libc++'s `_LIBCPP_DIAGNOSE_NULLPTR' is `_Nonnull' on Linux too --, on a Darwin target before:
 %% `__has_feature' and `__has_extension' of the nullability qualifiers (`_Nonnull' and kin, which the reader takes and drops),

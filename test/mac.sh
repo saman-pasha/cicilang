@@ -114,9 +114,11 @@ echo "     $hok of $hn headers read"
 dm_own() { { cat "$ROOT/library/include/"*.h "$("$CLANG" -print-resource-dir)/include/"*.h; } 2>/dev/null |
   sed -n 's/^[ \t]*#[ \t]*define[ \t][ \t]*\([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' | LC_ALL=C sort -u > "$D/own.names"; }
 dm_keep() { if [ "$1" = own ]; then awk 'NR == FNR { n[$1] = 1; next } { s = $2; sub(/\(.*/, "", s); if (!(s in n)) print }' "$D/own.names" -; else cat; fi; }
-dm() {   # dm NAME FILE WHAT [own]: the lines of -E -dM that cicilang's and clang's differ in, each shown
-  "$CLANG" -E -dM "$D/$2" 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.want"
-  ( cd "$D" && ccl_xcapped "$CC" -E -dM "$2" ) 2>&1 < /dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.got"
+dm() {   # dm NAME FILE WHAT [own] [FLAGS]: the lines of -E -dM that cicilang's and clang's differ in, each shown; FLAGS both compilers'
+  # shellcheck disable=SC2086
+  "$CLANG" ${5:-} -E -dM "$D/$2" 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.want"
+  # shellcheck disable=SC2086
+  ( cd "$D" && ccl_xcapped "$CC" ${5:-} -E -dM "$2" ) 2>&1 < /dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.got"
   if cmp -s "$D/$1.got" "$D/$1.want"; then echo "ok   -E -dM: $3: $(wc -l < "$D/$1.want" | tr -d ' ') macros, clang's"
   else printf 'FAIL -E -dM: %s: %s lines differ (- clang only, + cicilang only)\n' "$3" "$(LC_ALL=C comm -3 "$D/$1.want" "$D/$1.got" | wc -l | tr -d ' ')"
     LC_ALL=C comm -3 "$D/$1.want" "$D/$1.got" | sed -e 's/^\t/+ /' -e 's/^\([^+]\)/- \1/' > "$D/$1.diff"
@@ -125,6 +127,10 @@ dm() {   # dm NAME FILE WHAT [own]: the lines of -E -dM that cicilang's and clan
 }
 : > "$D/empty.c"
 dm pre empty.c "the predefined macros, the version macros and the multi-versioning one apart"
+# THE HOST'S CPU UNDER -march=native AND -mcpu=native (1.6.165): its macros are the host CPU's name's, as clang's, where they
+# were the target's default CPU's; the gates' box is x86-64, whose -march=native the driver gate holds
+dm native empty.c "-march=native, the host's CPU" "" -march=native
+case $(uname -m) in (arm64|aarch64) dm mcpunative empty.c "-mcpu=native, the host's CPU" "" -mcpu=native ;; (*) echo "skip  -E -dM: -mcpu=native: x86-64 takes no -mcpu=, in clang's words and the compiler's" ;; esac
 printf 'int main(void) { return 0; }\n' >> "$D/all.c"
 dm_own; dm hdrs all.c "the macros of the $hok headers, the freestanding headers' apart" own
 # ... AND EACH C FIXTURE THAT THE COMPILE GATE'S LOG, IN MAC_KEEP, NAMES FAIL (1.6.161): its two preprocessed texts, clang's

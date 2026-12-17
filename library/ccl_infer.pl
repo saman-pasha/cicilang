@@ -604,6 +604,14 @@ ccl_signed_of_size(4, base([], [int])).
 ccl_signed_of_size(8, base([], [long, long])).
 ccl_signed_of_size(16, base([], ['__int128'])).
 ccl_vector_bool_elem(E) :- ccl_resolve_type(E, base(_, S)), ( S == [bool] ; S == ['_Bool'] ), !.
+ccl_ext_swizzle(T, N, E, Is) :- nonvar(T), catch(ccl_vector_parts(T, ext, C, E), _, fail), \+ ccl_vector_bool_elem(E), atom(N), atom_codes(N, Cs), ccl_swizzle_ixs(Cs, C, Is), Is \== [], !.
+ccl_swizzle_ixs(Cs, C, Is) :- memberchk(Cs-K, ["lo"-lo, "hi"-hi, "even"-even, "odd"-odd]), !, C mod 2 =:= 0, H is C // 2, H1 is H - 1, C1 is C - 1,
+    (   K == lo -> numlist(0, H1, Is) ; K == hi -> numlist(H, C1, Is)
+    ;   findall(I, ( between(0, C1, I), ( K == even -> I mod 2 =:= 0 ; I mod 2 =:= 1 ) ), Is) ).
+ccl_swizzle_ixs([S|Ds], C, Is) :- memberchk(S, [0's, 0'S]), !, Ds \== [], findall(I, ( member(D, Ds), ccl_swizzle_hex(D, I) ), Is), length(Is, L), length(Ds, L), forall(member(I, Is), I < C).
+ccl_swizzle_ixs(Cs, C, Is) :- ( forall(member(X, Cs), memberchk(X, "xyzw")) -> L = "xyzw" ; forall(member(X, Cs), memberchk(X, "rgba")) -> L = "rgba" ),
+    findall(I, ( member(X, Cs), nth0(I, L, X) ), Is), forall(member(I, Is), I < C).
+ccl_swizzle_hex(D, I) :- ( D >= 0'0, D =< 0'9 -> I is D - 0'0 ; D >= 0'a, D =< 0'f -> I is D - 0'a + 10 ; D >= 0'A, D =< 0'F -> I is D - 0'A + 10 ).
 ccl_type_term(T) :- compound(T), functor(T, F, _), memberchk(F, [base, ptr, arr, fn, ref, rref]).
 %% what a C++ tag's name stands for, told by its members' shape: enumerators,
 %% plain members (a struct), or a class's (a constructor, a method, a label)
@@ -693,6 +701,11 @@ ccl_init_route(T, [field(F)|Rest], Ds) :- ccl_members_of(T, Ms), \+ memberchk(me
 ccl_init_route(_, Ds, Ds).
 %% C99's `__func__' (6.4.2.2), and GNU's `__FUNCTION__' and `__PRETTY_FUNCTION__' beside it: the enclosing function's name (0.108)
 ccl_func_name(N) :- memberchk(N, ['__func__', '__FUNCTION__', '__PRETTY_FUNCTION__']), \+ ccl_declared(N, _), !.
+%% AN EXT VECTOR'S SWIZZLE (1.6.165; clang's ext_vector_type, ExtVectorElementExpr): `v.x', `v.wzyx', `v.s3', `v.hi' over a vector
+%% of ext_vector_type are its elements by their names -- x, y, z, w or r, g, b, a, the first four, not mixed; s or S and a hex digit
+%% each, any element; lo, hi, even and odd, a half of an even count --, one element its type, several a vector of them. It was
+%% `not lowered yet: no_member(x, ...)' and `__has_feature(attribute_ext_vector_type)' answered 0
+ccl_member_type(T, N, MT) :- atom(N), ccl_ext_swizzle(T, N, E, Is), !, length(Is, K), ( K =:= 1 -> MT = E ; MT = base([], [vec(ext, K, E)]) ).
 ccl_member_type(T, '$base!', MT) :- !, ccl_member_type(T, '$base', MT).   % the virtual base AT ITS PLACE in the complete object: a constructor's and a destructor's name for it
 ccl_member_type(T, '$base', MT) :- ccl_vbase_ref(T, '$base', MT0, _), !, MT = MT0.   % a nearly empty primary virtual base's pseudo-member (0.174)
 ccl_member_type(T, '$base', MT) :- ccl_vbase_kind(T, nv(MT0)), !, MT = MT0.
