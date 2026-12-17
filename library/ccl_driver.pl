@@ -54,9 +54,10 @@ dr_setup(Options, Flags) :-
     findall(D, ( member(O, Options), ( O = define(_) ; O = undef(_) ), D = O ), Ds), ccl_pp_cmdline(Ds),                       % -D and -U (0.112): the macros the command line defines and undefines, before every file's own
     retractall(ccl_include_dir(_)), forall(member(include(D), Options), assertz(ccl_include_dir(D))),   % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
-    ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ),
+    ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
     ( memberchk(target(Tg1), Options) -> atom_concat('--target=', Tg1, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
+    dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
@@ -74,6 +75,14 @@ dr_setup(Options, Flags) :-
 %% `cortex-a72+crypto' -- is refused by name, since no table here holds its features. Until 1.6.47 a -march= on aarch64
 %% named nothing, a -mcpu= on x86 was dropped, and `cortex-a72+crypto' was a CPU's name that LLVM did not know
 dr_cpu_flags(Options, Fs) :- findall(X, member(cpu(X), Options), Xs), ( dr_cpu_x86 -> dr_cpu_x86_flags(Xs, Fs) ; dr_cpu_arm_flags(Xs, Fs) ).
+%% THE CPU WHOSE MACROS THE BUILD PREDEFINES (1.6.161; pp_cpu_table/3): x86-64's last `-march=', aarch64's last `-march=' or else
+%% its last `-mcpu=', a name that clang knows with no extension after a `+'; `native', `generic' and none keep the target's
+dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
+    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, N), N \== native, dr_cpu_known(x86_64, march, N) -> Tab = cpu(x86_64, march, N) ; Tab = none )
+    ;   dr_cpu_last('-march=', Xs, A) -> ( \+ sub_atom(A, _, _, _, '+'), dr_arm_arch(A, _) -> Tab = cpu(aarch64, march, A) ; Tab = none )
+    ;   dr_cpu_last('-mcpu=', Xs, C), \+ memberchk(C, [native, generic]), \+ sub_atom(C, _, _, _, '+'), dr_cpu_known(aarch64, mcpu, C) -> Tab = cpu(aarch64, mcpu, C)
+    ;   Tab = none ),
+    ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab).
 %% ... IN CLANG'S ORDER, ONE FAULT A RUN (1.6.160): on x86-64 a -mcpu= is the driver's refusal, which stops the run before the
 %% target is made; then the CPU of -march=, whose fault stops it before the tuning CPU is asked; then -mtune='s. On aarch64
 %% -march=, or -mcpu= where no -march= is given, names the architecture, and its fault stops the run; then -mtune=, or else
@@ -233,7 +242,7 @@ dr_unread_in(include(L, _, file(P, _, partial(unit(Js), line(Ln), _))), L, X) :-
 dr_unread_in(include(L, _, file(_, _, unit(Js))), L, X) :- member(J, Js), dr_unread_in(J, _, X).
 dr_unread_notes_([], _).
 dr_unread_notes_([L-X|T], F) :-
-    write(F), write(':'), write(L), write(': note: '),
+    dr_place(F, L), write(': note: '),
     (   X = unread(P) -> write('the header '), write(P), write(' could not be read: nothing that it declares is known')
     ;   X = stopped(P, Ln), write('the read of the header '), write(P), write(' stopped at its line '), write(Ln), write(': what it declares after that line is not known') ),
     nl, dr_unread_notes_(T, F).
@@ -554,6 +563,70 @@ dr_lib_fn(wmemchr, '''int *(const int *, int, __size_t)'' (aka ''int *(const int
 dr_lib_fn(wmemcmp, '''int (const int *, const int *, __size_t)'' (aka ''int (const int *, const int *, unsigned long)'')', 'wchar.h').
 dr_lib_fn(wmemcpy, '''int *(int *, const int *, __size_t)'' (aka ''int *(int *, const int *, unsigned long)'')', 'wchar.h').
 dr_lib_fn(wmemmove, '''int *(int *, const int *, __size_t)'' (aka ''int *(int *, const int *, unsigned long)'')', 'wchar.h').
+%% ... AND THE REST OF CLANG 23'S LIBRARY BUILTINS OF C (1.6.161): each name that clang 23 calls a library function when nothing
+%% declares it, its type and its header from clang's own words over every function of glibc's libc and libm -- the complex
+%% hyperbolic and inverse functions, roundeven, fmaximum_num, __finite --, and the 21 that clang knows in a GNU mode alone
+%% (dr_gnu_mode/0: no -std=c17 and kin), GNU's and BSD's mempcpy, stpcpy, strdup, bzero, index, sincos and the rest; a call
+%% of mempcpy with no declaration had the words of a name that clang does not know, and the Mac job's, whose C library
+%% declares it not, differed from clang's
+dr_lib_fn('__finite', '''int (double)''', 'math.h').
+dr_lib_fn('__finitef', '''int (float)''', 'math.h').
+dr_lib_fn('__finitel', '''int (long double)''', 'math.h').
+dr_lib_fn('_exit', '''void (int) __attribute__((noreturn))''', 'unistd.h') :- dr_gnu_mode.
+dr_lib_fn(bcmp, '''int (const void *, const void *, __size_t)'' (aka ''int (const void *, const void *, unsigned long)'')', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(bcopy, '''void (const void *, void *, __size_t)'' (aka ''void (const void *, void *, unsigned long)'')', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(bzero, '''void (void *, __size_t)'' (aka ''void (void *, unsigned long)'')', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(cacosh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(cacoshf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(cacoshl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(casin, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(casinf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(casinh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(casinhf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(casinhl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(casinl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(catan, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(catanf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(catanh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(catanhf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(catanhl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(catanl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(ccosh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(ccoshf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(ccoshl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(csinh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(csinhf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(csinhl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(ctanh, '''_Complex double (_Complex double)''', 'complex.h').
+dr_lib_fn(ctanhf, '''_Complex float (_Complex float)''', 'complex.h').
+dr_lib_fn(ctanhl, '''_Complex long double (_Complex long double)''', 'complex.h').
+dr_lib_fn(finite, '''int (double)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(finitef, '''int (float)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(finitel, '''int (long double)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(fmaximum_num, '''double (double, double)''', 'math.h').
+dr_lib_fn(fmaximum_numf, '''float (float, float)''', 'math.h').
+dr_lib_fn(fmaximum_numl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(fminimum_num, '''double (double, double)''', 'math.h').
+dr_lib_fn(fminimum_numf, '''float (float, float)''', 'math.h').
+dr_lib_fn(fminimum_numl, '''long double (long double, long double)''', 'math.h').
+dr_lib_fn(index, '''char *(const char *, int)''', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(memalign, '''void *(__size_t, __size_t)'' (aka ''void *(unsigned long, unsigned long)'')', 'malloc.h') :- dr_gnu_mode.
+dr_lib_fn(memccpy, '''void *(void *, const void *, int, __size_t)'' (aka ''void *(void *, const void *, int, unsigned long)'')', 'string.h') :- dr_gnu_mode.
+dr_lib_fn(mempcpy, '''void *(void *, const void *, __size_t)'' (aka ''void *(void *, const void *, unsigned long)'')', 'string.h') :- dr_gnu_mode.
+dr_lib_fn(rindex, '''char *(const char *, int)''', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(roundeven, '''double (double)''', 'math.h').
+dr_lib_fn(roundevenf, '''float (float)''', 'math.h').
+dr_lib_fn(roundevenl, '''long double (long double)''', 'math.h').
+dr_lib_fn(sincos, '''void (double, double *, double *)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(sincosf, '''void (float, float *, float *)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(sincosl, '''void (long double, long double *, long double *)''', 'math.h') :- dr_gnu_mode.
+dr_lib_fn(stpcpy, '''char *(char *, const char *)''', 'string.h') :- dr_gnu_mode.
+dr_lib_fn(stpncpy, '''char *(char *, const char *, __size_t)'' (aka ''char *(char *, const char *, unsigned long)'')', 'string.h') :- dr_gnu_mode.
+dr_lib_fn(strcasecmp, '''int (const char *, const char *)''', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(strdup, '''char *(const char *)''', 'string.h') :- dr_gnu_mode.
+dr_lib_fn(strncasecmp, '''int (const char *, const char *, __size_t)'' (aka ''int (const char *, const char *, unsigned long)'')', 'strings.h') :- dr_gnu_mode.
+dr_lib_fn(strndup, '''char *(const char *, __size_t)'' (aka ''char *(const char *, unsigned long)'')', 'string.h') :- dr_gnu_mode.
+dr_gnu_mode :- \+ nb_current('$ccl_iso', yes).   % a GNU mode: no -std=c17, c23, c++20 ... (0.214's '$ccl_iso')
 %% ---- the IR beside the units in the store (M4) ----------------------------------------
 %% A unit's IR is kept under a predicate of its own, '$ccl_ir:<Path>'(Index,
 %% Chunk) -- chunks of 3500 characters, well under the store's clause budget
@@ -687,7 +760,7 @@ dr_remember_expansions(unit(Is)) :- !, ( append(_, ['$expansions'(Es)], Is) -> n
 dr_remember_expansions(_).
 dr_note_expansion(F, L) :-
     ( nb_getval('$dr_expansions', Es), member(expansion(L, N, As), Es)
-    -> write(F), write(':'), write(L), write(': note: expanded from macro \''), write(N), write('\' on '), dr_args(As), nl
+    -> dr_place(F, L), write(': note: expanded from macro \''), write(N), write('\' on '), dr_args(As), nl
     ; true ).
 dr_args([]).
 dr_args([A]) :- !, dr_arg_write(A).
@@ -1424,18 +1497,18 @@ dr_diag(F, not_lowered(instance_refused(I, W0)), Where) :- atom(I), dr_inner_wor
 dr_diag(F, not_lowered(dep_unfound(N, L)), _) :- integer(L), L > 0, dr_value_text(dep_unfound(N, L), Ps), !, dr_error(F, L, Ps).   % ... a template's dependent call at its own line (1.6.71)
 dr_diag(F, not_lowered(undeclared_call(N)), where(_, line(L))) :- atom(N), dr_lib_fn(N, Ty, H), !,   % A LIBRARY FUNCTION THAT NOTHING DECLARES, in clang's words and its note of the header (1.6.24, dr_lib_fn/3)
     ccl_implicit_tail(Tl), dr_error(F, L, ['call to undeclared library function ''', N, ''' with type ', Ty, Tl]),
-    write(F), write(':'), write(L), write(': note: include the header <'), write(H), write('> or explicitly provide a declaration for '''), write(N), write(''''), nl.
+    dr_place(F, L), write(': note: include the header <'), write(H), write('> or explicitly provide a declaration for '''), write(N), write(''''), nl.
 dr_diag(F, not_lowered(error_attr_call(N, M)), where(_, line(L))) :- !, dr_error(F, L, ['call to ''', N, ''' declared with ''error'' attribute: ', M]).   % GCC's error (1.6.29)
 dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a call of a function marked unavailable, in clang's words (1.6.25)
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
-    write(F), write(':'), write(L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
+    dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
-    write(F), write(':'), write(L), write(': note: insert an explicit cast to silence this issue'), nl.
+    dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl.
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
 dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B)), where(_, line(L))) :- !, dr_int_conv_site(Site, A, B, Ps), ( K == function -> W = 'incompatible function pointer types ', Fl = ' [-Wincompatible-function-pointer-types]' ; W = 'incompatible pointer types ', Fl = ' [-Wincompatible-pointer-types]' ), append([W|Ps], [Fl], Ps1), dr_error(F, L, Ps1).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4), with clang's flag of an error that a warning's group makes (1.6.104)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
@@ -2327,12 +2400,12 @@ dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_l
 dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
     ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
-    write(F), ( L > 0 -> write(':'), write(L) ; true ), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
+    dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
 dr_warn_note(lib_redecl(N, W), F, L) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
 dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)
-dr_warn_note(unused_cmp(equality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
-dr_warn_note(unused_cmp(inequality, note), F, L) :- !, write(F), write(':'), write(L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
+dr_warn_note(unused_cmp(equality, note), F, L) :- !, dr_place(F, L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
+dr_warn_note(unused_cmp(inequality, note), F, L) :- !, dr_place(F, L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(member(Tag, Nm), _)) ; W = index_before(_, note(member(Tag, Nm), _)) ), !,
     ( catch(dr_member_line(F, Tag, Nm, DL), _, fail) -> write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl ; true ).
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(Nm, DL)) ; W = index_before(_, note(Nm, DL)) ), !, write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl.
@@ -2370,11 +2443,11 @@ dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place paren
     dr_note_line(F, L, ['place parentheses around the ', Op, ' expression to evaluate it first']).
 dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']).
 dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL), write(': note: format string is defined here'), nl, dr_warn_note(fmt(C, Wh, X), F, L).   % 1.6.111
-dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, write(F), write(':'), write(L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
-dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, write(F), write(':'), write(L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
+dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
+dr_warn_note(fmt(_, _, length('L', 0'n)), F, L) :- !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109
 dr_warn_note(_, _, _).
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
-dr_note_line(F, L, Ws) :- write(F), write(':'), write(L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
+dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
 dr_never_null_words(array, N, W) :- !, atomic_list_concat(['array \'', N, '\''], W).
 dr_never_null_words(function, N, W) :- !, atomic_list_concat(['function \'', N, '\''], W).
@@ -2833,11 +2906,19 @@ dr_fmt_amount(width, 'field width').
 dr_fmt_amount(precision, precision).
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex)|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
-dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
+dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
-    write(F), write(':'), write(L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
+    dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
+%% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): a diagnostic's file and line are those that
+%% the last `#line N "F"' or GNU linemarker `# N "F"' above the line gives -- `orig.c:40' for the second line after
+%% `#line 40 "orig.c"', where it said `ln.c:2'. The preprocessor keeps each mapping from its line on ('$pp_linesegs',
+%% pp_do_line/3), and a file that holds one is kept in no store (ccl_kb_remember/3), so that each build reads it; a line of
+%% no place, 0, is the file alone. `__FILE__' and `__LINE__' followed #line before; the tree's lines are the file's own
+dr_place(F, L) :- ( integer(L), L > 0 -> ( dr_presumed(F, L, PF, PL) -> true ; PF = F, PL = L ), write(PF), write(':'), write(PL) ; write(F) ).
+dr_presumed(F, L, PF, PL) :- atom(F), nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(F, A), _, fail),
+    member(F0-seg(From, D, FN), Ss), From =< L, catch(absolute_file_name(F0, A0), _, fail), A0 == A, !, PL is L + D, PF = FN.
 %% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
 %% (library/ccl_wgroups.pl, loaded at a run's first -W flag) or `everything', and `-WNAME' over it on again, the last of the
 %% flags over it deciding; `-Wno-unused-value -Wunused-comparison' says the comparisons' words alone. A WARNING MADE AN ERROR
@@ -2904,8 +2985,8 @@ dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', 
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(F, L, K, Parts) :-
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
-    dr_included_from(F), ( integer(L), L > 0, catch(dr_spliced_place(F, L, Parts, P, LH), _, fail) -> write('In file included from '), write(F), write(':'), write(L), write(':'), nl, F1 = P, L1 = LH ; F1 = F, L1 = L ),
-    write(F1), ( L1 > 0 -> write(':'), write(L1) ; true ), write(': '), write(K), write(': '), dr_parts_text(Parts, M), write(M), nl,
+    dr_included_from(F), ( integer(L), L > 0, catch(dr_spliced_place(F, L, Parts, P, LH), _, fail) -> write('In file included from '), dr_place(F, L), write(':'), nl, F1 = P, L1 = LH ; F1 = F, L1 = L ),
+    dr_place(F1, L1), write(': '), write(K), write(': '), dr_parts_text(Parts, M), write(M), nl,
     ( L1 > 0, F1 == F -> dr_note_expansion(F, L) ; true ),
     dr_why_stop(F, L, Parts).
 %% A CLASH IN A FILE PUT IN PLACE IS SAID AT THE FILE'S LINE (1.6.157; clang names the header's own line after `In file included
@@ -2930,7 +3011,7 @@ dr_include_chain(Is, Cur, Up, P, Ch) :- dr_include_item(Is, include(L, _, file(Q
     Up1 = [Cur-L|Up], ( P = Q, reverse(Up1, Ch) ; ( U = unit(Js) ; U = partial(unit(Js), _, _) ), dr_include_chain(Js, Q, Up1, P, Ch) ).
 %% ... an #include in an `extern "C"' block or in a namespace's braces among them (1.6.42), as clang++ names its chain
 dr_include_item(Is, I) :- member(I0, Is), ( I0 = include(_, _, _) -> I = I0 ; ( I0 = extern_c(_, Js) ; I0 = namespace(_, _, Js) ), is_list(Js) -> dr_include_item(Js, I) ).
-dr_included_from(F) :- nb_current('$dr_inc_chains', Cs), memberchk(F-Ch, Cs), !, forall(member(X-L, Ch), ( write('In file included from '), write(X), write(':'), write(L), write(':'), nl )).
+dr_included_from(F) :- nb_current('$dr_inc_chains', Cs), memberchk(F-Ch, Cs), !, forall(member(X-L, Ch), ( write('In file included from '), dr_place(X, L), write(':'), nl )).
 dr_included_from(_).
 %% THE RUN ENDS AT ITS FIRST ERROR under test/why.sh (0.144), which sets '$ccl_why': library(flow/debug) records the
 %% last inferences before a run's end, so the end must be where the compiler gave up. An error the compiler RAISES
@@ -2944,7 +3025,7 @@ dr_included_from(_).
 dr_why_stop(F, L, Parts) :- ( nb_current('$ccl_why', yes) -> throw(ccl_why(F, L, Parts)) ; true ).
 dr_catch(G, E, R) :- ( nb_current('$ccl_why', yes) -> call(G) ; catch(G, E, R) ).
 dr_note_macro(F, L, P, MF, As) :-
-    write(F), write(':'), write(L), write(': note: the macro is '), write(P), write(' in '), write(MF), write(', called on '), dr_args(As), nl.
+    dr_place(F, L), write(': note: the macro is '), write(P), write(' in '), write(MF), write(', called on '), dr_args(As), nl.
 %% a Prolog error, said plainly
 dr_prolog_error(error(existence_error(procedure, PI), _), T) :- !, dr_join(['the macro calls ', PI, ', which does not exist'], T).
 dr_prolog_error(error(type_error(Ty, C), _), T) :- !, dr_join(['expected a ', Ty, ', got ', C], T).

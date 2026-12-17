@@ -3452,6 +3452,7 @@ cpp_usual_delete(no, DK, T, X, S, Call, cls(Sh)) :- cpp_alloc_class_of(T, C), cp
     Sh = [_|Ks], cpp_usual_rest(Ks, S, T, Rest), Call = call(id(Name), [nullptr, X|Rest]).
 cpp_usual_delete(_, DK, T, X, S, call(id(F), [X|Rest]), glob([ptr|Ks])) :- cpp_alloc_align_parts(T, AK, AA),
     ( cpp_global_sized(DK, T) -> Ks = [size|AK], Rest = [S|AA] ; Ks = AK, Rest = AA ), cpp_alloc_sym(DK, [ptr|Ks], F).
+cpp_global_sized(_, _) :- catch(pp_macos_below(101200), _, fail), !, fail.   % below macOS 10.12 the unsized one, as clang's -fno-sized-deallocation there (1.6.161, pp_darwin_gone/1)
 cpp_global_sized(delete, T) :- catch(( ccl_resolve_type(T, R), \+ R = base(_, [void]), ccl_size_align(R, _, _) ), _, fail), !.
 cpp_global_sized('delete[]', T) :- cpp_alloc_class_of(T, C), cpp_dtor(C, _), !.
 cpp_usual_pick(Us, T, U) :- ( cpp_alloc_align(T, _) -> OA = yes ; OA = no ),

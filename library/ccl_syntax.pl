@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(288).   % 288 (1.6.160): `#pragma weak A = B''s alias is marked `pweak', the alias that a Darwin target takes where GCC's alias attribute is refused (ccl_weak_take/3, ccl_weak_alias_type/3)
+ccl_reader_version(289).   % 289 (1.6.161): the store's key holds the command line's macros, the target, -fno-rtti, -fno-exceptions and -O's macros (ccl_kb_macros_key/2), a file that holds #line is kept in no store, -O's `__OPTIMIZE__', the attributes' and features' answers, an old deployment target's macros and a named CPU's (pp_cpu_table/3)
+%% ccl_reader_version(288).   % 288 (1.6.160): `#pragma weak A = B''s alias is marked `pweak', the alias that a Darwin target takes where GCC's alias attribute is refused (ccl_weak_take/3, ccl_weak_alias_type/3)
 %% ccl_reader_version(287).   % 287 (1.6.159): a bit-field of a record of no name is refused by the key's place (ccl_mf_record_text/3), where a read that took it is kept; #pragma pack's words and notes changed (pp_pack_at_note/3, pp_pack_end_say/4)
 %% ccl_reader_version(286).   % 286 (1.6.157): a C++ class's base named by a typedef or an alias brings its class's names and its members' types to the class's scan (ccl_cls_alias_key/3), so a read of the global macros changes
 %% ccl_reader_version(285).   % 285 (1.6.156): a braced mem-initializer of a pack, `a{t...}', is marked braced (`'$braced'(pack(X))', cpp_subst_elems/3), and a name of a conditional noexcept joins `'$ccl_nxconds'' (ccl_note_nx/1)

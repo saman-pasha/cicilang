@@ -293,7 +293,7 @@ elif [ "$JOB" = mac ]; then
   ci_step "the C side on this Mac, then the Mac's gate"
   for g in reader compile driver objects; do ci_run "$g" env LLVM="$(ci_llvm "$LLVM_MAJOR")" sh "$HERE/$g.sh"; done
   ci_run proof sh "$ROOT/proof/run.sh"
-  ci_run mac env LLVM="$(ci_llvm "$LLVM_MAJOR")" sh "$HERE/mac.sh"
+  ci_run mac env LLVM="$(ci_llvm "$LLVM_MAJOR")" MAC_KEEP="$CI_LOGS" sh "$HERE/mac.sh"
 elif [ "$JOB" = cpp ]; then
   # THE C++ JOB (0.246): the C++ gates on a Mac, where they had not run since 0.90 -- the library read, then the C++ gate,
   # over LLVM_MAJOR's libc++ (Homebrew's keg), each pool under caps that fit the runner's 14 GB: three lanes, a launch below

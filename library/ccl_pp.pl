@@ -358,7 +358,7 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
+    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []), nb_setval('$pp_linesegs', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
     nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no).   % the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
@@ -376,9 +376,10 @@ pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), a
 %% THE MACROS DEFINED AT THE RUN'S END, AS `-dM' SAYS THEM (1.6.126; clang's -dM with -E): a `#define' a line, sorted by the
 %% name, the body as its line wrote it with one space where it had white space -- the names that the run defined, the
 %% predefined ones, and those of the tables of the headers that it passed, each asked of the table as a use is
-pp_dump_macros(Codes) :- pp_run_names(Rs), findall(N, pp_predef(N, _, _), Ps0),
+pp_dump_macros(Codes) :- pp_run_names(Rs), findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _, '(') -> sub_atom(N0, 0, B, _, N) ; N = N0 ) ), Ps0),   % a function-like one by its name, which an #undef names (1.6.161: `__INT64_C(c)' was listed after glibc's #undef)
     ( nb_current('$pp_hdrs', Hs) -> true ; Hs = [] ), findall(N, ( member(hk(_, P, Kind), Hs), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail), atom(N) ), Hn),
-    append([Rs, Ps0, Hn], All0), sort(All0, All),
+    ( pp_cpu_table(A, _, _) -> findall(N, catch(ccl_cpu_mname(A, N), _, fail), Cn) ; Cn = [] ),   % the CPU's, which no fact of the table names (1.6.161)
+    append([Rs, Ps0, Hn, Cn], All0), sort(All0, All),
     findall(L, ( member(N, All), atom(N), N \== '__FLT_EVAL_METHOD__', pp_dump_line(N, L) ), Ls), append(Ls, Codes).   % clang's builtin macro, which its -dM lists not
 pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
     ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
@@ -451,9 +452,11 @@ pp_cmd_define(Cs, N, def(Ps, Body)) :-
     ( R0 = [0'(|R1] -> pp_upto_close(R1, PCs, R2), pp_param_names(PCs, Ps) ; Ps = obj, R2 = R0 ),
     ( R2 = [0'=|Body] -> true ; R2 == [] -> Body = [0'1] ; Body = R2 ).
 pp_cmdline(N, D) :- nb_current('$pp_cmdline', L), memberchk(N-D, L).
-pp_predef_macro(N, obj, Cs) :-
+pp_predef_macro(N, obj, Cs) :- \+ pp_darwin_gone(N),
     (   ccl_lang(cpp), ccl_std(S), pp_std_table(S, Tab), pp_predef(N, Tab, T) -> true   % the level's own value first (__cplusplus, __cpp_constexpr ...)
     ;   ccl_lang(c), ccl_c_std(CS), pp_c_std_table(CS, CTab), ( pp_predef(N, CTab, T) ; pp_c_os_table(CTab, OTab), pp_predef(N, OTab, T) ) -> true   % C's own level (-std=c23): __STDC_VERSION__ and what the forms answer, the OS's own after it (0.194)
+    ;   pp_opt_table(OT), pp_predef(N, OT, T) -> T \== '$undef'                         % -O's own (1.6.161): `__OPTIMIZE__', `__OPTIMIZE_SIZE__' and no `__NO_INLINE__'
+    ;   pp_cpu_table(A, K, C), catch(ccl_cpu_mname(A, N), _, fail) -> ( ccl_cpu_macro(A, K, C, N, T) -> true ; T = '$undef' ), T \== '$undef'   % the CPU's own (1.6.161, library/ccl_cpumacros.pl)
     ;   pp_target_table(TT), pp_predef(N, TT, T) -> T \== '$undef'                     % THE TARGET'S OWN, before the rest (0.131): Linux aarch64's long double, char and wchar_t; `$undef' is no macro
     ;   pp_predef(N, any, T) -> true
     ;   pp_os(O), pp_predef(N, O, T) -> true                                          % the host's own: __APPLE__ and __MACH__, or __linux__ and __ELF__
@@ -470,6 +473,8 @@ pp_predef_macro(N, obj, Cs) :-
 %% clang writes it, `'__INT64_C(c)'': asked by the name alone where no object-like one is, through the same tables. They
 %% were facts no lookup reached, and `__INT64_C(5)' was a call of an undeclared function
 pp_predef_macro(N, [c], Cs) :- atom_concat(N, '(c)', FN), pp_predef_macro(FN, obj, Cs).
+pp_predef_macro(N, Ps, Cs) :- pp_predef_fn(N, Ps), atomic_list_concat(Ps, ',', PL), atomic_list_concat([N, '(', PL, ')'], FN), pp_predef_macro(FN, obj, Cs).   % one of other parameters (1.6.161): arm64's `__ARM_ACLE_VERSION(year,quarter,patch)' was a name no use reached
+pp_predef_fn('__ARM_ACLE_VERSION', [year, quarter, patch]).
 %% THE COMPILER'S VERSION STRINGS (1.6.126): `__clang_version__' is the clang that the compiler stands for and its own version,
 %% `"23.1.6 (cicilang 1.6.126)"', and `__VERSION__' the compiler's, `"cicilang 1.6.126 (Clang 23.1.6 compatible)"' --
 %% clang's own name its distribution's build; both were no macros, and a program that prints one did not build
@@ -480,18 +485,40 @@ pp_version_text(W, Cs) :- ( catch(ccl_version(V), _, fail) -> true ; V = '1' ),
 %% Darwin 19 and N-9 from Darwin 20, `macosxX.Y' and `macosX.Y' X.Y, no version 10.4; written 1040 below 10.10, else MMmmpp --
 %% 150000 for the Mac job's arm64-apple-darwin24, the embedded LLVM's own triple there. libc++'s availability marks read it:
 %% with none, libc++ 23's headers took every feature for the system's library, and the link of an unordered map missed
-%% `std::__1::__hash_memory', which macOS 15's libc++ has not (the mac job, 1.6.158)
-pp_macos_min(Cs) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch(ccl_llvm_triple(T), _, fail) -> true ; T = '' ),
+%% `std::__1::__hash_memory', which macOS 15's libc++ has not (the mac job, 1.6.158). The embedded LLVM is loaded for the
+%% triple where no step loaded it yet (1.6.161): a -E run with no --target had it not, and read 1040 on the Mac job, so
+%% that pthread.h's, regex.h's and the secure headers' macros of 10.7 and on were not there
+pp_macos_min(Cs) :- pp_macos_version(Mj, Mn, Sb),
+    (   Mj * 100 + Mn < 1010 -> D1 is Mj // 10, D2 is Mj mod 10, D3 is min(Mn, 9), D4 is min(Sb, 9), format(codes(Cs), '~d~d~d~d', [D1, D2, D3, D4])
+    ;   N is Mj * 10000 + Mn * 100 + Sb, format(codes(Cs), '~d', [N]) ).
+pp_macos_version(Mj, Mn, Sb) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) -> true ; T = '' ),
     (   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
     ;   pp_triple_version(T, macos, V0), V0 \== [] -> V = V0
     ;   V = [10, 4] ),
-    append(V, [0, 0, 0], [Mj, Mn, Sb|_]),
-    (   Mj * 100 + Mn < 1010 -> D1 is Mj // 10, D2 is Mj mod 10, D3 is min(Mn, 9), D4 is min(Sb, 9), format(codes(Cs), '~d~d~d~d', [D1, D2, D3, D4])
-    ;   N is Mj * 10000 + Mn * 100 + Sb, format(codes(Cs), '~d', [N]) ).
+    append(V, [0, 0, 0], [Mj, Mn, Sb|_]).
+%% A DARWIN TARGET BELOW A macOS VERSION (1.6.161): Num as MMmmpp, 101300 for 10.13; a target of no Darwin answers no
+pp_macos_below(Num) :- catch(pp_os(darwin), _, fail), pp_macos_version(Mj, Mn, Sb), Mj * 10000 + Mn * 100 + Sb < Num.
+%% WHAT AN OLD DEPLOYMENT TARGET HAS NOT (1.6.161; clang's Darwin::isAlignedAllocationUnavailable and
+%% isSizedDeallocationUnavailable, and x86-64's default CPU by the version): below macOS 10.13 C++'s `__cpp_aligned_new', below
+%% 10.12 its `__cpp_sized_deallocation', the system's library having not the functions there, and below 10.12 an x86-64 Mac's
+%% `__SSE4_1__', its default CPU core2 and not penryn. Each was predefined on every Darwin target
+pp_darwin_gone(N) :- memberchk(N-L-V, ['__cpp_aligned_new'-cpp-101300, '__cpp_sized_deallocation'-cpp-101200, '__SSE4_1__'-any-101200]),
+    ( L == cpp -> ccl_lang(cpp) ; N == '__SSE4_1__' -> catch(pp_arch(x86_64), _, fail), \+ pp_cpu_table(_, _, _) ; true ), pp_macos_below(V), !.
 pp_triple_version(T, K, Ns) :- atom(T), atomic_list_concat(Ps, '-', T), member(P, Ps),
     ( K == darwin -> atom_concat(darwin, Vs, P) ; atom_concat(macosx, Vs, P) -> true ; atom_concat(macos, Vs, P) ), !,
     ( Vs == '' -> Ns = [] ; atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) ).
 pp_target_table(TT) :- pp_os(O), pp_arch(A), atomic_list_concat([O, '_', A], TT).
+%% -O'S MACROS (1.6.161; clang's InitPreprocessor): at -O1 and above, -Og among them, `__OPTIMIZE__' is 1 and `__NO_INLINE__'
+%% is not defined, and at -Os and -Oz `__OPTIMIZE_SIZE__' is 1 too; -O0 and a read with no driver keep `__NO_INLINE__'. They
+%% were -O0's at every level, so a header's `#ifdef __OPTIMIZE__' road -- glibc's inline functions, its fortify -- was not
+%% clang's. The level is in the store's key and a C++ summary's (ccl_config_key/1)
+pp_opt_table(T) :- nb_current('$ccl_opt', O), O \== '-O0', ( memberchk(O, ['-Os', '-Oz']) -> T = opt_size ; T = opt ).
+%% A CPU FLAG'S MACROS (1.6.161; library/ccl_cpumacros.pl, clang's own, made by module/gen-cpumacros.sh): where a build names a
+%% CPU that clang knows -- x86-64's `-march=', aarch64's `-march=' architecture or else its `-mcpu=' -- each macro whose line
+%% differs among a machine's CPUs is that CPU's, defined as clang defines it or not at all: `-march=haswell' gives `__AVX2__'
+%% and 27 more, where the target's default CPU's were said. The driver sets the table (dr_cpu_table/1); it is in the store's
+%% key and a C++ summary's (ccl_config_key/1)
+pp_cpu_table(A, K, C) :- nb_current('$ccl_cpu_tab', cpu(A, K, C)).
 %% C's levels, the newest first: what -std=c23 answers where C17's table would -- and C11's and C99's own `__STDC_VERSION__'
 %% (0.221; C11 6.10.8.1, C99 6.10.8): C17's 201710L answered -std=c11, and -std=c99, taken for C23 by `S >= 23', C23's 202311L
 pp_c_std_table(S, c23) :- ccl_c_year(S, Y), Y >= 2023, !.
@@ -1384,7 +1411,8 @@ pp_do_line(W, _, L) :- \+ ( W \== [], pp_digits(W) ), !, pp_dir_refuse(L, ['#lin
 pp_do_line(W, R, L) :- W \== [], number_codes(N, W), pp_current_file(F0), nb_getval('$pp_linemap', M0),
     ( memberchk(F0-lm(_, FOld), M0) -> true ; FOld = F0 ),
     pp_ws(R, R1), ( R1 = [34|R2], append(NCs, [34|_], R2) -> atom_codes(FN, NCs) ; FN = FOld ),
-    D is N - (L + 1), ( select(F0-_, M0, M1) -> true ; M1 = M0 ), nb_setval('$pp_linemap', [F0-lm(D, FN)|M1]), !.
+    D is N - (L + 1), ( select(F0-_, M0, M1) -> true ; M1 = M0 ), nb_setval('$pp_linemap', [F0-lm(D, FN)|M1]),
+    From is L + 1, ( nb_current('$pp_linesegs', S0) -> true ; S0 = [] ), nb_setval('$pp_linesegs', [F0-seg(From, D, FN)|S0]), !.   % each mapping from its line on, the newest first: the diagnostics' places (dr_presumed/4, 1.6.161)
 pp_do_line(_, _, _).
 pp_ws([C|Cs], R) :- ( C =:= 32 ; C =:= 9 ), !, pp_ws(Cs, R).
 pp_ws(Cs, Cs).
@@ -1746,6 +1774,21 @@ pp_builtin_answer('__has_feature', [tok(_, F, _)], V) :- pp_c_feature(F), !, ( c
 pp_builtin_answer('__has_extension', [tok(_, F, _)], 1) :- pp_c_feature(F), !.
 pp_builtin_answer('__has_extension', [tok(_, c_atomic, _)], 1) :- !.
 pp_builtin_answer('__has_extension', [tok(_, datasizeof, _)], 1) :- !.
+%% ... AND THE FEATURES OF THE ATTRIBUTES' MESSAGES (1.6.161; clang's Features.def, 1 for both and at every level of both
+%% languages): `deprecated("m")' and `unavailable("m")' say their messages and an enumerator takes attributes, as this
+%% compiler's words do since 1.6.125; glibc's `__attribute_deprecated_msg__' was the plain `deprecated', the Mac's gate's
+%% C library part found it
+pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), memberchk(F, [attribute_deprecated_with_message, attribute_unavailable_with_message, enumerator_attributes]), !.   % `__x__' as x, as clang reads a feature's name
+%% ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td): on a Darwin target
+%% `__has_feature' and `__has_extension' of the nullability qualifiers (`_Nonnull' and kin, which the reader takes and drops),
+%% of `assume_nonnull' and of the availability attribute and its messages are 1; on every target `__has_extension' of C's fixed
+%% enum type and of `#pragma clang attribute' push and pop, and in C++ both of `cxx_strong_enums'; and `__has_attribute' of
+%% Swift's, Objective-C's, CoreFoundation's and the OS's annotations, of `not_tail_called' and of `sized_by', each a hint whose
+%% reading and dropping implements it (pp_hint_attribute/1). Each was 0: Apple's <AvailabilityInternal.h>, <os/base.h> and
+%% <sys/cdefs.h> took a compiler's branches with none, and the Mac gate's macros of 78 headers differed from clang's. `blocks'
+%% stays 0 (libc++'s blocks runtime), and so do `overloadable', `internal_linkage', `visibility' and `weak_import', whose meaning
+%% the compiler has not (RULES.md's Not done)
+pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), pp_apple_feature(B, F), !.
 pp_builtin_answer('__is_identifier', _, 1) :- !.
 pp_builtin_answer('__has_builtin', [tok(_, B, _)], 0) :- pp_no_builtin(B), !.        % A BUILTIN THIS COMPILER DOES NOT PROVIDE answers 0, and libc++ takes the branch it writes for a compiler without it (0.126)
 pp_builtin_answer('__has_builtin', _, 1) :- !.                                    % LLVM's builtins are there (libc++'s other branch is an #error)
@@ -1758,6 +1801,18 @@ pp_c_feature(F) :- memberchk(F, [c_alignas, c_alignof, c_atomic, c_generic_selec
 pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- memberchk(N, [vector_size, ext_vector_type]), !.
 pp_gnu_attribute(abi_tag) :- ccl_lang(cpp).   % GCC's `abi_tag' on a class, which the mangler spells (0.236); C++'s alone, as clang answers
+pp_gnu_attribute(N) :- pp_hint_attribute(N), !.
+pp_apple_feature(_, F) :- memberchk(F, [nullability, nullability_on_arrays, nullability_on_classes, nullability_nullable_result, assume_nonnull,
+    attribute_availability, attribute_availability_with_message, attribute_availability_app_extension, attribute_availability_swift,
+    attribute_availability_with_strict, attribute_availability_with_replacement, attribute_availability_tvos, attribute_availability_watchos,
+    attribute_availability_driverkit, attribute_availability_in_templates, attribute_availability_with_version_underscores]), catch(pp_os(darwin), _, fail).
+pp_apple_feature('__has_extension', F) :- memberchk(F, [cxx_fixed_enum, pragma_clang_attribute_external_declaration]).
+pp_apple_feature(_, cxx_strong_enums) :- ccl_lang(cpp).
+pp_hint_attribute(N) :- memberchk(N, [swift_name, swift_private, swift_attr, swift_async, swift_error, swift_bridge, swift_newtype, swift_async_name,
+    swift_async_error, swift_bridged_typedef, swift_objc_members, not_tail_called, objc_bridge, objc_bridge_mutable, objc_bridge_related,
+    objc_root_class, cf_returns_retained, cf_returns_not_retained, cf_consumed, cf_audited_transfer, cf_unknown_transfer, ns_returns_retained,
+    ns_returns_not_retained, ns_returns_autoreleased, ns_consumed, ns_consumes_self, os_returns_retained, os_returns_not_retained, os_consumed,
+    os_consumes_this, os_returns_retained_on_zero, os_returns_retained_on_non_zero, sized_by, sized_by_or_null, counted_by_or_null]).
 
 %% THE BUILTINS LIBC++ HAS A FALLBACK FOR AND THIS COMPILER DOES NOT PROVIDE (0.126). Every other `__has_builtin' is 1 (the
 %% lowering and the desugaring answer them, and libc++'s other branch is often an #error). libc++ 21 writes
@@ -1801,7 +1856,10 @@ pp_attr_vendor(clang, clang).
 pp_attr_vendor('_Clang', clang).
 pp_vendor_attribute(gnu, A) :- memberchk(A, [unused, always_inline, noinline, cold, hot, deprecated, warn_unused_result, format, format_arg, nonnull,
     returns_nonnull, pure, const, noreturn, malloc, flatten, artificial, nothrow, fallthrough, leaf, error, warning, may_alias, packed, aligned,
-    cleanup, constructor, destructor]).   % the three the reader honours since 1.6.8 (the C reader's topic of GCC's attributes)
+    cleanup, constructor, destructor,   % the three the reader honours since 1.6.8 (the C reader's topic of GCC's attributes)
+    weak, alias, section, gnu_inline, mode, transparent_union, unavailable, used, retain,   % honoured since 1.6.39 to 1.6.104 (1.6.161)
+    alloc_align, alloc_size, assume_aligned, nonstring, sentinel, noescape, no_sanitize, no_stack_protector, minsize, optnone,
+    no_instrument_function, nocf_check, counted_by, flag_enum, enum_extensibility, availability, diagnose_as_builtin]).   % a hint or a diagnostic, which reading and dropping implements (1.6.161)
 pp_vendor_attribute(clang, A) :- memberchk(A, [always_inline, noinline, warn_unused_result, fallthrough, lifetimebound, noescape, preferred_name,
     standalone_debug, no_specializations, capability, scoped_lockable, acquire_capability, acquire_shared_capability, release_capability,
     release_shared_capability, try_acquire_capability, try_acquire_shared_capability, requires_capability, ptrauth_vtable_pointer, assume,
@@ -2066,6 +2124,11 @@ pp_predef('__MEMORY_SCOPE_SYSTEM', any, '0').
 pp_predef('__MEMORY_SCOPE_WRKGRP', any, '2').
 pp_predef('__MEMORY_SCOPE_WVFRNT', any, '3').
 pp_predef('__NO_INLINE__', any, '1').
+pp_predef('__NO_INLINE__', opt, '$undef').   % -O's (1.6.161, pp_opt_table/1)
+pp_predef('__OPTIMIZE__', opt, '1').
+pp_predef('__NO_INLINE__', opt_size, '$undef').
+pp_predef('__OPTIMIZE__', opt_size, '1').
+pp_predef('__OPTIMIZE_SIZE__', opt_size, '1').
 pp_predef('__NO_MATH_ERRNO__', any, '1').
 pp_predef('__OPENCL_MEMORY_SCOPE_ALL_SVM_DEVICES', any, '3').
 pp_predef('__OPENCL_MEMORY_SCOPE_DEVICE', any, '2').

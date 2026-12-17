@@ -290,7 +290,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macros that a freestanding header defines -- the compiler's own (`library/include/`) and clang's resource headers, two
   texts of one standard whose guards and helpers differ by design --, so that what stays is the C library's, which the
   same predefined macros must make the same; a build that fails shows its first lines of error and note, where the run of 1.6.158
-  showed one line and no symbol. On this box with `MAC_ON_ANY=1` (1.6.160): RED in 225 s, 49 ok and 1 failure -- the 36 fixtures and the 12 pairs as before, the 79 headers read and the predefined macros clang's, the version strings apart; the headers' macros, the freestanding headers' apart, 6 lines from clang's, each a fault of this compiler's preprocessor in Not done: a predefined function-like macro that a header undefined, `__INT64_C` and `__UINT64_C`, listed still, and glibc's `__attribute_alloc_align__` and `__attribute_deprecated_msg__`, which `__has_attribute(alloc_align)` and `__has_extension(attribute_deprecated_with_message)` make and which answer 0. `sh test/ci.sh mac` is its job, on a Mac alone: the reader, compile,
+  showed one line and no symbol. On this box with `MAC_ON_ANY=1` (1.6.161): GREEN in 241 s, 50 ok, the 79 headers of glibc 2.39 read and their macros clang's. On this box with `MAC_ON_ANY=1` (1.6.160): RED in 225 s, 49 ok and 1 failure -- the 36 fixtures and the 12 pairs as before, the 79 headers read and the predefined macros clang's, the version strings apart; the headers' macros, the freestanding headers' apart, 6 lines from clang's, each a fault of this compiler's preprocessor in Not done: a predefined function-like macro that a header undefined, `__INT64_C` and `__UINT64_C`, listed still, and glibc's `__attribute_alloc_align__` and `__attribute_deprecated_msg__`, which `__has_attribute(alloc_align)` and `__has_extension(attribute_deprecated_with_message)` make and which answer 0. `sh test/ci.sh mac` is its job, on a Mac alone: the reader, compile,
   driver and objects gates and the proof, as the smoke job runs them -- the flow gate left to the smoke job, as no chart
   depends on the machine --, then the Mac's gate. The workflow's `mac` job runs it on request on Apple silicon
   (`macos-15`, 300 minutes); the Intel Mac is left out, its setup stopping where Homebrew's LLVM 23 has no Intel bottle
@@ -568,7 +568,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE GATES' SH IS A MAC'S BASH 3.2 TOO (1.6.160; POSIX's case clause): a `case` inside `$(...)` gives each pattern its
   leading parenthesis, `case $f in (*.cpp) ... ;; (*) ... ;; esac`, the form that bash 3.2, a Mac's `/bin/sh`, parses there --
   without it the pattern's `)` closed the substitution, and 15 of the driver gate's checks broke on the Mac (the mac job of
-  1.6.158); bash 3.2 built from GNU's source parses each of the 15 alone. A CHECK THAT HOLDS ONE SYSTEM'S OR ONE MACHINE'S
+  1.6.158); bash 3.2 built from GNU's source parses each of the 15 alone. A CHECK WHOSE SUBSTITUTION HOLDS A DOUBLE-QUOTED
+  PATTERN WITH SINGLE QUOTES, OR BRACES WITH A COMMA IN A printf'S TEXT, IS A FUNCTION AT THE SCRIPT'S TOP LEVEL (1.6.161;
+  `cpu96_gen`, `vt39_got`): in `"$(...)"` bash 3.2 read the first's quotes as the substitution's own and took the second's
+  braces for a brace expansion, so that the CPU builtins' check found no name and the verbose trap's wrote other files -- two
+  of the mac job's 28 driver failures. A run of the driver gate with every tool a stub, under bash 3.2 and under dash, the
+  630 checks' arguments compared, finds such a check: those two alone differed. A CHECK WHOSE WORDS ARE A HOST'S TAKES THEM
+  FROM THE HOST'S clang (1.6.161): GCC's alias under `-c` and `-fsyntax-only`, which a Mac's clang refuses first as not
+  supported on darwin, and a header's alias at clang's line with its column cut; Mach-O's `nm` writes a weak definition `T`
+  and a leading underscore, which the template arguments' check reads; `int64_t &` takes an `int64_t`, a Mac's `long long`;
+  a section's IR is an ELF target's; `c23b.c` prints `_BitInt(100)`'s alignment against the ABI's, 16 on aarch64; and
+  `aliastypes.c` is ELF's (`aliastypes.needs`). A CHECK THAT HOLDS ONE SYSTEM'S OR ONE MACHINE'S
   FORMS NAMES IT: glibc's GNU `mempcpy` in the fixtures of 1.6.110 Linux's (their two checks, and `fortkept.needs`,
   `defined(__GLIBC__)`), x86-64's wide `_BitInt` across the calls x86-64's, a section's name and GCC's alias ELF's
   (`gnuattrs.needs` and `gnuattrscpp.needs`, `defined(__ELF__)`), and a check whose words are a C library's own takes them
@@ -1202,7 +1212,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 ### Arguments
 
 - `-c -S -emit-llvm -fsyntax-only -E -ast-dump -v -o -O0..-Oz -I` become `compile_only`, `assembly`, `emit_llvm`,
-  `syntax_only`, `preprocess`, `ast`, `verbose`, `out(F)`, `opt(F)` (default `-O0`) and `include(D)`. Link flags pass as
+  `syntax_only`, `preprocess`, `ast`, `verbose`, `out(F)`, `opt(F)` (default `-O0`) and `include(D)`; `-O` and `-Og` are
+  `-O1`, as clang's code for both is (1.6.161: both were `unknown argument`), and `-ansi` is refused by its level, C89's in C
+  and C++98's in C++, `unsupported C standard '-ansi' (C99 to C23)`, where it was `unknown argument`. Link flags pass as
   `link(F)`: `-l -L -shared -Wl, -framework -static -rdynamic -fPIC -pthread -m*`. (M4, 0.44)
 - `--target=TRIPLE` and `-target TRIPLE`, clang's spellings, are `target(T)` (0.131): another machine (`dr_set_target/1`,
   the Driver topic below). A run with one keeps no C store (`--local`): another machine reads this compiler's own
@@ -1736,6 +1748,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `catch(G, E, Report)` in every other build, 0.146), so an error the compiler raises ends the run as raised; and
   `dr_error/3` throws `ccl_why(File, Line, Parts)` after it writes an error the driver says (`dr_why_stop/3`). A
   build reads the global once per report site and once per error it reports. (0.144, 0.146)
+- A PLACE AS `#line` GIVES IT (1.6.161, a report of another program's author; C17 6.10.4, clang's presumed location;
+  `dr_place/2`, `dr_presumed/4`): a diagnostic's file and line, and an `In file included from` line's, are those that the
+  last `#line N "F"`, `#line N` or GNU linemarker `# N "F"` above the line gives -- `orig.c:40` for the line after `#line 40
+  "orig.c"`, where it said the file's own `ln.c:2` --, the preprocessor keeping each mapping from its line on
+  (`'$pp_linesegs'`, `pp_do_line/3`). `__FILE__` and `__LINE__` followed `#line` before. THE TREE'S LINES ARE THE FILE'S OWN
+  (cicilang_ast/2,3 and the thrown error's `here(File, Line)`): the passes order declarations by them and read the file's text
+  by them; clang's tree dump shows the presumed lines (Not done). The driver gate holds five files' first errors, a header's
+  among them, and a second build over the store, to clang 23's.
 
 ### Compile and link
 
@@ -2525,19 +2545,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macros, and a program that prints one did not build. The two lists are equal but for these two (1.6.126); since 1.6.160
   on Apple's arm64 and x86-64 triples too, which the gates' box measures with `--target`: no `_FORTIFY_SOURCE`, which this
   compiler defined 0 (the fortify topic), `__clang_literal_encoding__` and `__clang_wide_literal_encoding__` every target's,
-  no `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
+  no `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64 -- clang defines it where its runtime library is compiler-rt, a Mac's own
+  clang on arm64 among them, and this compiler, which has no function multi-versioning, does not (Not done; the gates leave it
+  out, 1.6.161) --, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
   `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` and `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__`, by clang's
   Triple::getMacOSXVersion (`pp_macos_min/1`, the facts' text `'$macos_min'`): `darwinN` is macOS 10.(N-4) to Darwin 19 and
   N-9 from Darwin 20, `macosxX.Y` and `macosX.Y` X.Y, no version 10.4; written `1040` below 10.10, else MMmmpp -- 150000 for
-  the embedded LLVM's own triple on the Mac job's runner, `arm64-apple-darwin24`. libc++'s availability marks read it: with
+  the embedded LLVM's own triple on the Mac job's runner, `arm64-apple-darwin24`, the LLVM loaded for it where no step loaded
+  it yet (1.6.161, `pp_macos_version/3`): a `-E` run with no `--target` read `1040` on the Mac job, and pthread.h's,
+  regex.h's and the secure headers' macros of 10.7 and on, `_FORTIFY_SOURCE` 2 among them, were not there. libc++'s availability marks read it: with
   none, libc++ 23's headers took every feature for the system's library, and the link of an unordered map missed
   `std::__1::__hash_memory`, which macOS 15's libc++ has not (the mac job of 1.6.158). The SDK's own default deployment
   target, which clang's driver may take from the SDK, is the mac job's to measure (the Mac's gate's `-E -dM`). The driver
   gate's check holds `x86_64-apple-macos12`, `arm64-apple-macos15.5`, `arm64-apple-darwin24` and `x86_64-apple-darwin19` in C
-  and C++, and `arm64-apple-macos`, no version, in C alone: below macOS 10.13 and 10.12 clang++ predefines no
-  `__cpp_aligned_new` and no `__cpp_sized_deallocation`, which this compiler does, and below 10.12 an x86-64 Mac's default
-  CPU is clang's `core2`, with no `__SSE4_1__` -- two differences found by the step's probes, in Not done. (1.6.126,
-  1.6.160)
+  and C++, and `arm64-apple-macos`, no version, in C alone. WHAT AN OLD DEPLOYMENT TARGET HAS NOT (1.6.161; clang's
+  Darwin::isAlignedAllocationUnavailable and isSizedDeallocationUnavailable; `pp_darwin_gone/1`, `pp_macos_below/1`): below
+  macOS 10.13 C++'s `__cpp_aligned_new`, below 10.12 its `__cpp_sized_deallocation` -- and a delete there calls the unsized
+  global deallocation function, `_ZdlPv` for `_ZdlPvm` (`cpp_global_sized/2`) --, and below 10.12 an x86-64 Mac's
+  `__SSE4_1__`, its default CPU `core2`; each was predefined on every Darwin target. The driver gate holds five such
+  triples' `-E -dM` in C and C++ and three triples' deletes to clang++'s. (1.6.126, 1.6.160, 1.6.161)
+- A CPU FLAG'S MACROS (1.6.161; `pp_cpu_table/3`, `dr_cpu_table/1`, `library/ccl_cpumacros.pl`, clang's own, made by
+  `module/gen-cpumacros.sh` from clang's `-E -dM` under each CPU name of `library/ccl_cpus.pl` and each aarch64 architecture of
+  the driver's table): where a build names a CPU that clang knows -- x86-64's `-march=`, aarch64's `-march=` architecture or
+  else its `-mcpu=` --, each macro whose line differs among a machine's CPUs (189 on x86-64, 55 on aarch64) is that CPU's,
+  defined as clang defines it or not at all; a CPU's set is the same on each system of its machine, and `-mtune=` changes
+  none. `-march=haswell` gave the default CPU's macros, with no `__AVX2__` and 27 more. The CPU is in the store's key and a
+  C++ summary's (`ccl_config_key/1`). The driver gate holds eight flag sets on four triples to clang's `-E -dM`, and a
+  build over one store under two CPUs.
 
 ### Configuration chosen through the macros
 
@@ -2566,7 +2600,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang++ `-fno-rtti` refuses it where a program calls it; a cast to a base, `dynamic_cast<void *>` and the exceptions
   need none. A C++ summary read under `-fno-rtti` is keyed apart (`ccl_config_key/1`, the C++ summary cache).
   (0.86, 0.108, 0.190, 0.191)
-- `__OPTIMIZE_SIZE__` IS NOT PREDEFINED (0.162), as clang predefines it only at `-Os` and `-Oz`: libc++ 21 compiles
+- -O'S MACROS (1.6.161; clang's InitPreprocessor, `pp_opt_table/1`): at `-O1` and above, `-Og` and `-O` among them,
+  `__OPTIMIZE__` is 1 and `__NO_INLINE__` is not defined, and at `-Os` and `-Oz` `__OPTIMIZE_SIZE__` is 1 too; `-O0` and a
+  read through the library's door with no driver keep `__NO_INLINE__`. They were `-O0`'s at every level, so a header's
+  `#ifdef __OPTIMIZE__` road -- glibc's inline functions, its fortify -- was not clang's. The level is in the store's key and
+  a C++ summary's (`ccl_config_key/1`); the driver gate holds nine levels' `-E -dM` to clang's.
+- `__OPTIMIZE_SIZE__` IS NOT PREDEFINED BUT AT `-Os` AND `-Oz` (0.162, 1.6.161), as clang predefines it: libc++ 21 compiles
   its VECTORIZED algorithms behind `_LIBCPP_HAS_ALGORITHM_VECTOR_UTILS && !defined(__OPTIMIZE_SIZE__)` (`mismatch`, and
   through it `lexicographical_compare` and so a vector's `operator<`): `__simd_vector<_Tp, _Np>`, an `ext_vector_type`
   alias template, `__load_vector`'s braced vector from a pack, `__all_of` and `__find_first_set` over a bool vector and
@@ -2594,9 +2633,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   ANSWERS 1 FOR A GNU ATTRIBUTE THE READER RECOGNIZES IN THE `__attribute__((x))` FORM (0.221; `pp_gnu_attribute/1`):
   one it honours -- `packed`, `aligned`, `vector_size`, `ext_vector_type` -- and one whose meaning is a diagnostic, an
   optimization's hint or the debug information, which reading and dropping implements (the `gnu` list of
-  `__has_cpp_attribute`, 0.205), with or without its underscores; 0 for any other, `weak`, `section`, `visibility` and
-  `nodebug` among them (`cleanup`, `constructor` and `destructor` answer 1 since 1.6.8, which the reader honours), which
-  clang answers 1 and the reader drops. It was 0 for every attribute: a program's `#if __has_attribute(packed)` laid its
+  `__has_cpp_attribute`, 0.205), with or without its underscores; 0 for any other, `visibility`, `nodebug`, `weakref`,
+  `pass_object_size`, `overloadable`, `enable_if`, the calling conventions and the target's own among them, which clang
+  answers 1 and this compiler does not honour (`cleanup`, `constructor` and `destructor` answer 1 since 1.6.8, which the
+  reader honours). SINCE 1.6.161 ALSO THOSE HONOURED SINCE -- `weak`, `alias` and `section` (1.6.40), `gnu_inline` (1.6.39),
+  `mode` (1.6.103), `transparent_union` (1.6.83), `unavailable`, `used` and `retain` -- AND THE HINTS AND DIAGNOSTICS THAT
+  READING AND DROPPING IMPLEMENTS: `alloc_align`, `alloc_size`, `assume_aligned`, `nonstring`, `sentinel`, `noescape`,
+  `no_sanitize`, `no_stack_protector`, `minsize`, `optnone`, `no_instrument_function`, `nocf_check`, `counted_by`,
+  `flag_enum`, `enum_extensibility`, `availability` and `diagnose_as_builtin`; glibc's `__attribute_alloc_align__` was
+  nothing, where clang's is the attribute (the Mac's gate's C library part on this box, 1.6.160). AND `__has_feature` AND
+  `__has_extension` OF `attribute_deprecated_with_message`, `attribute_unavailable_with_message` AND
+  `enumerator_attributes` ARE 1 (1.6.161), at every level of both languages, `__x__` read as x, as clang's: glibc's
+  `__attribute_deprecated_msg__(msg)` dropped its message. The driver gate holds 27 attributes and 4 features to clang's in
+  C and C++. ... AND THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (1.6.161; clang 23's Features.def and Attr.td;
+  `pp_apple_feature/2`, `pp_hint_attribute/1`): on a Darwin target `__has_feature` and `__has_extension` of the nullability
+  qualifiers (`_Nonnull` and kin, which the reader takes and drops), of `assume_nonnull` and of the availability attribute
+  and its messages are 1; on every target `__has_extension` of C's fixed enum type (`cxx_fixed_enum`) and of `#pragma clang
+  attribute` (`pragma_clang_attribute_external_declaration`), and in C++ both of `cxx_strong_enums`; and `__has_attribute`
+  of Swift's, Objective-C's, CoreFoundation's and the OS's annotations, `not_tail_called` and `sized_by`, each a hint whose
+  reading and dropping implements it. Each was 0: Apple's <AvailabilityInternal.h>, <os/base.h> and <sys/cdefs.h> took a
+  compiler's branches with none (`API_AVAILABLE(...)` empty, `OS_ENUM` of no fixed type), and the Mac gate's macros of 78
+  headers differed from clang's in 1237 lines. `blocks` stays 0 -- libc++ takes a blocks runtime from it --, and so do
+  `overloadable`, `internal_linkage`, `visibility` and `weak_import`, whose meaning this compiler has not (Not done). The
+  driver gate holds 31 answers in C and C++ on arm64 Darwin to clang's. It was 0 for every attribute: a program's `#if __has_attribute(packed)` laid its
   struct unpacked, 8 bytes for clang's 5 (`hasattr.c`), and libc++ wrote no `_LIBCPP_PACKED`, `_LIBCPP_NOALIAS`,
   `_LIBCPP_NOINLINE` or `__attribute__((__deprecated__))`, which clang++'s build writes; std::string's size words and
   the stream's fill over the new roads lay as clang's (`libattr.cpp`, over libc++ 18 and 21). glibc's `__COLD`,
@@ -2838,6 +2897,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name is written as its character, and its stringized spelling as written, as clang writes both. The driver gate
   compares `-E` of `test/c/espell.c` and of `test/cpp/espell.cpp` (C++23) with clang's `-E -P`, white space aside.
   (0.228)
+- A PREDEFINED FUNCTION-LIKE MACRO IS ITS NAME'S (1.6.161; `pp_predef_fn/2`): `-E -dM` lists `__INT64_C(c)` and kin by the
+  name that an `#undef` names, so that glibc's `#undef __INT64_C` takes it from the list, as clang's; and arm64's
+  `__ARM_ACLE_VERSION(year,quarter,patch)`, a macro of three parameters, expands, where no use of it reached the macro.
 - `-E -dM` SAYS THE MACROS DEFINED AT THE RUN'S END (1.6.126; clang's `-dM` with `-E`; `pp_dump_macros/1`,
   `pp_dump_line/2`, `pp_dump_params/2`, `pp_dump_body/2`, `pp_dump_ws/3`; the driver's `dump_macros` in
   `dr_preprocess`): a `#define` a line, sorted by the name, the body as its line wrote it with one space where it had
@@ -3304,7 +3366,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declarators of each, as clang's IR places them. Both fixtures are ELF's (`.needs`, `defined(__ELF__)`, 1.6.160).
 - ... ON A DARWIN TARGET (1.6.160, reader 288, lowering 319; clang's Sema, under `-fsyntax-only` too, and LLVM's
   MCSectionMachO::ParseSectionSpecifier; `ir_darwin_attrs/2`, `ir_macho_section_fault/2`): GCC's alias on a function or an
-  object is `aliases are not supported on darwin` at its line -- `#pragma weak A = B`, whose alias the reader marks `pweak`,
+  object is `aliases are not supported on darwin` at its line -- a declaration's of the program's own header at the
+  header's line after its include chain (1.6.161, `ir_darwin_hdrs/1`, the walk of the file's items and its headers' in their
+  order, as `ir_unknown_types/1` walks them; it named the file with the header's line) -- `#pragma weak A = B`, whose alias the reader marks `pweak`,
   is clang's alias still, a local symbol of the object, so that another unit's call of it finds none at the link, as
   clang's --; and a section is Mach-O's `segment,section[,type[,attributes[,stub size]]]`, each part trimmed, each fault in
   LLVM's words after clang's `argument to 'section' attribute is not valid for this target: `: no section after a comma
@@ -6004,7 +6068,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_ir_sig/3`), so an ISO build's IR is its own. `time_file/2` is asked at every key. WHERE THE BUILD GIVES A SEARCH
   DIRECTORY -- `-I`, `$CICILANG_INCLUDE`, `-iquote`, `-idirafter` -- `V` is `inc(V, Dirs)`, each made absolute (1.6.103,
   `ccl_kb_dirs_key/2`): a read resolves its `#include` lines by them, and one kept under `-I a` was served under `-I b`,
-  a's header in place of b's; a build with none keeps its key. (0.93, 0.108, 0.214, 1.6.103)
+  a's header in place of b's; a build with none keeps its key. ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a
+  report of another program's author; `ccl_kb_macros_key/2`): the command line's `-D` and `-U` (`ccl_cmdline_key/1`), the
+  target where it is not the host (`ccl_target_key/1`), and `-fno-rtti`, `-fno-exceptions` and `-O`'s macros
+  (`ccl_config_key/1`), each where it is given, `V` then `mac(V, Text)`, as a C++ summary is keyed (`ccl_sum_file/2`):
+  through the library's door a read of a file under `-DWITH_FNS` after one with none was the first read, `[main]` where
+  four functions stand, in one process and in the next. A FILE THAT HOLDS `#line` OR A LINEMARKER IS KEPT IN NO STORE
+  (1.6.161, `ccl_kb_linemapped/1`): its diagnostics' places are the mapping that its read makes (the Diagnostics topic).
+  The reader gate's k180 reads one file under none, `-DWITH_FNS` and none; the driver gate's checks of `-O` and `#line`
+  build twice over one store. (0.93, 0.108, 0.214, 1.6.103, 1.6.161)
 - `ccl_kb_cached/3` serves a unit on the same key, every dep at its key, and the item count matching. An item over the
   clause budget (`resource_error(clause_length)`) leaves the file uncached (`ccl_kb_remember/3`). The user's file is
   stored as `top` when it reads whole, under the key made before the read; an `#include` of it read under a
@@ -17796,7 +17868,13 @@ in the first topic (The ccllib gate).
   header <stdio.h> or explicitly provide a declaration for 'printf'`; `puts`, which clang does not know so, keeps a
   call's words. AT C23 a library function's call keeps these words, where it was C23's `use of undeclared identifier`
   (1.6.73; `ir_call/4`, `ccl_fmt_unknown/1`). The driver gate's four bodies and eight, and fourteen at C17 and C23
-  (1.6.73). (1.1.2, 1.6.24, 1.6.30, 1.6.73)
+  (1.6.73). AND THE REST OF CLANG 23'S LIBRARY BUILTINS OF C (1.6.161; `dr_gnu_mode/0`): 57 more, the 342 names that clang 23
+  calls library functions over every function of glibc's libc and libm, each type and header from clang's own words -- the
+  complex hyperbolic and inverse functions, `roundeven`, `fmaximum_num`, `__finite` --, and 21 of them in a GNU mode alone, as
+  clang knows them (no `-std=c17` and kin): GNU's and BSD's `mempcpy`, `stpcpy`, `strdup`, `bzero`, `index`, `sincos`,
+  `_exit` and the rest. A call of `mempcpy` with no declaration had a name's words that clang does not know, and the Mac
+  job's, whose C library declares it not, differed from clang's. The driver gate holds 12 names in gnu17 and c17. (1.1.2,
+  1.6.24, 1.6.30, 1.6.73, 1.6.161)
 - **... BEFORE THE SAFE PART** (1.6.85; `ck_plain_value/3`'s first clause, `ck_undeclared_name/1`): a value that nothing
   declares -- `void *p = nullptr;` below C23, `int x = undeclared_thing + 1;` -- held no memory to the check, which
   refused it `plain pointer not consumed` or `untied` before the lowering's `use of undeclared identifier` could come;
@@ -19840,7 +19918,9 @@ in the first topic (The ccllib gate).
   hyperbolic ones, each in its plain, `f` and `l` forms, are the library's functions by their prototypes -- a real of
   the complex for the first four, a complex for the rest, `cpow` of two (`ccl_cx_fn/2`, the codes `d`, `f`, `e`, `dx`,
   `fx` and `ex`); each was `call to undeclared function`. `__builtin_alloca(n)`, glibc's `alloca`, is LLVM's `alloca i8,
-  i64 n, align 16` in the frame, as clang's (`ir_call/4`; the C library has no function of the name, and C++ keeps the
+  i64 n, align A` in the frame, A the target's suitable alignment, `__BIGGEST_ALIGNMENT__` -- 16 on x86-64 and on aarch64
+  Linux, 8 on arm64 Darwin (1.6.161, `ir_suitable_align/1`; it was 16 on each, and `framebuiltins.c`'s address modulo 16 was
+  not clang's on the Mac job) --, as clang's (`ir_call/4`; the C library has no function of the name, and C++ keeps the
   builtin's name, `cpp_builtin_call/3`); `__builtin_alloca_uninitialized` is the same, and
   `__builtin_alloca_with_align(n, b)` is aligned to b bits, a constant power of 2 of 8 or more, else clang's `argument
   to '__builtin_alloca_with_align' must be a constant integer`, `requested alignment is not a power of 2` and `requested
@@ -22965,10 +23045,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that took them away was caught by nothing; they stay, as clang passes them, for a host whose features its CPU's name
   does not give (a virtual machine that hides AVX-512). An Apple triple that is no macOS one -- iOS's `apple-a7`,
   `x86_64h`'s `core-avx2` -- has macOS's CPU macros, the M1's `__ARM_FEATURE_*` and SSE4.1.
-- AN OLD DEPLOYMENT TARGET'S MACROS (found by 1.6.160's probes of `-E -dM`): below macOS 10.13 clang++ predefines no
-  `__cpp_aligned_new` and below 10.12 no `__cpp_sized_deallocation` (the system's library has not the functions there), and
-  below 10.12 an x86-64 Mac's default CPU is `core2`, with no `__SSE4_1__`; this compiler predefines them on every Darwin
-  target -- `arm64-apple-macos` with no version, 10.4, `x86_64-apple-darwin15` and `x86_64-apple-macosx10.9` among them.
+- AN OVER-ALIGNED new BELOW macOS 10.13 (found by 1.6.161's probes; the macros and the deletes are clang's since): clang++
+  refuses the aligned allocation and deallocation functions there, `aligned allocation function of type 'void *(__size_t,
+  enum std::align_val_t)' is only available on macOS 10.13 or newer` with its note, `std::size_t` where `<new>` is read,
+  at the new-expression and at each delete; this compiler calls them.
 
 ### The safe part
 
@@ -23221,20 +23301,28 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- THE C STORE'S KEY (reported by another program's author, 1.6.160): a read kept in `~/.cicilang/KB` is found by
-  its path, its time, the reader's version, the language and its level and the search directories, and not by the
-  command line's macros, the target, `-fno-rtti` and `-fno-exceptions` or the feature macros, as a C++ summary is
-  (`ccl_sum_file/2`): through the library's door a read of a file with `-DWITH_FNS` after one without gave the first read,
-  `[main]` where four functions stand, in one process and in the next. The command keeps no store under `-D` and `-U`
-  (above), so the command's builds are right.
-- `#line` AND GNU'S LINEMARKERS IN THE DIAGNOSTICS (reported with the store's key): `__FILE__` and `__LINE__` follow them, as
-  clang's, but an error after `#line 40 "orig.c"` names the file's own place, `ln.c:2`, where clang names `orig.c:40`; the
-  tree's lines are the file's own lines.
-- THE FLAGS THAT CHANGE THE PREDEFINED MACROS (found beside the report): `-O1` to `-O3`, `-Os`, `-Oz` and `-Og` define no
-  `__OPTIMIZE__` (nor `__OPTIMIZE_SIZE__`) and keep `__NO_INLINE__`; `-march=` and `-m` feature flags define no feature
-  macros (`__AVX2__` ...); `-ansi` is refused, `unknown argument`, where clang reads C89 with `__STRICT_ANSI__`.
-- THE MAC'S GATE'S C LIBRARY PART ON THIS BOX (1.6.160, over glibc 2.39's headers): `-E -dM` lists a predefined
-  function-like macro that a header undefined, `__INT64_C` and `__UINT64_C`, as clang does not; and `__has_attribute` of
-  `alloc_align` and `__has_extension` (and `__has_feature`) of `attribute_deprecated_with_message`,
-  `attribute_unavailable_with_message`, `enumerator_attributes` and `attribute_ext_vector_type` answer 0 where clang
-  answers 1, so glibc's `__attribute_alloc_align__` and `__attribute_deprecated_msg__` are not clang's.
+- THE TREE'S LINES UNDER `#line` (reported by another program's author, 1.6.160; the diagnostics follow `#line` since
+  1.6.161): `cicilang_ast/2,3` gives each item the file's own line and a thrown error the file's own place, where clang's
+  tree dump shows the presumed ones; the passes order declarations by those lines and read the file's text by them. A tool
+  maps them as the author's does. Whether the tree should carry the presumed lines is the owner's to decide.
+- THE CPU'S FEATURE MACROS UNDER `-march=native` AND THE `-m` FEATURE FLAGS (found beside the report, 1.6.160; a named CPU's
+  are clang's since 1.6.161): `-march=native` keeps the target's default CPU's macros, where clang's are the host's, its
+  CPU's name's and the features that it finds there (`graniterapids` and `__AVX10_1__` on this box); `-mavx2` and kin define
+  none. And `__has_feature(attribute_ext_vector_type)` answers 0, as an `ext_vector_type`'s `.x` is not lowered.
+- FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
+  `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
+  `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
+- THE NULLABILITY AND AVAILABILITY FEATURES OFF A DARWIN TARGET (1.6.161): `__has_feature(nullability)` and the availability
+  attribute's features answer 1 on a Darwin target alone, where clang answers 1 on every target; libc++'s
+  `_LIBCPP_DIAGNOSE_NULLPTR` is `_Nonnull` in clang++'s read on Linux, and nothing here.
+- THE MAC JOB'S FAILURES THAT ITS KEPT TEXTS WILL REPRODUCE (the mac job of 1.6.160; the Mac's gate keeps them since
+  1.6.161): the reader's and the compile gate's `tvector.c`, `vector_long has no function lsum` through `tvhdr2.h` over
+  Apple's <stdlib.h>; `formatkept.c`'s `intmax_t` and `widearr.c`'s `char16_t`, undeclared over Apple's <stdint.h> and
+  <uchar.h>; `ownundef.c`'s `MIN`, the file's own where <sys/param.h> defines it again; `weakorphans.c`'s alias, undeclared;
+  the links of `weakalias.c` and `gnusync.c`; the C++ fixture `stdunorderedmap`'s link, `std::__1::__next_prime` whose
+  parameter is mangled as a class `std.size_t`; and the driver gate's checks of the fortify words, of printf's and scanf's
+  formats and of the const and pure attributes' results, each over Apple's headers.
+- AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
+  `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls says
+  nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is lowered and
+  checked.

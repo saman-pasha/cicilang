@@ -27,6 +27,16 @@ trap 'rm -rf "$D"' EXIT
 . "$HERE/parlib.sh"
 XSECS=${MAC_SECS:-1800}; XMB=${MAC_MB:-2800}   # each build's caps: the first fixtures read the headers cold
 failures=0
+# WHAT A FAILURE ON THE MAC NEEDS TO BE REPRODUCED ON A BOX WITH NO MAC (1.6.161): with MAC_KEEP, the CI's logs, a C++ fixture
+# whose build failed is kept as clang++'s preprocessed text, cicilang++'s IR and the build's every line (keep/), so that the
+# text is built there for an Apple target; it is no check, and the gate's verdict is the same with it or without it
+keep_cpp() {   # keep_cpp NAME DIR SRC FLAGS
+  [ -n "${MAC_KEEP:-}" ] && [ -d "$MAC_KEEP" ] || return 0
+  mkdir -p "$MAC_KEEP/keep"; cp "$D/$1.log" "$MAC_KEEP/keep/$1.build"
+  # shellcheck disable=SC2086
+  ( cd "$2" && $REF $4 -E "$3" > "$MAC_KEEP/keep/$1.clang.ii" 2>&1; ccl_xcapped "$CXX" $4 -S -emit-llvm "$3" -o "$MAC_KEEP/keep/$1.ll" ) > /dev/null 2>&1 < /dev/null
+  echo "     kept: keep/$1.build, keep/$1.clang.ii, keep/$1.ll"
+}
 echo "-- C++ on this machine, $(uname -s) on $(uname -m): test/cpp/abi.list, each fixture built by cicilang++ and by $CLANGXX over its libc++, run and compared"
 for src in $(sed -e 's/#.*//' -e '/^ *$/d' -e "s|^|$ROOT/test/cpp/|" "$ROOT/test/cpp/abi.list"); do
   n=$(basename "$src" .cpp); dir=$(dirname "$src"); fl=""; [ -f "$dir/$n.flags" ] && fl=$(cat "$dir/$n.flags")
@@ -38,7 +48,7 @@ for src in $(sed -e 's/#.*//' -e '/^ *$/d' -e "s|^|$ROOT/test/cpp/|" "$ROOT/test
     ( cd "$dir" && "$D/$n.ref" > "$D/$n.want" 2>&1 < "$inp"; echo "exit $?" >> "$D/$n.want" ); how=clang++
   elif [ -f "$dir/$n.expect" ]; then cp "$dir/$n.expect" "$D/$n.want"; how=expect
   else printf 'FAIL C++ %-14s clang++ built no reference: %s\n' "$n" "$(head -1 "$D/$n.rlog" | cut -c1-120)"; failures=$((failures + 1)); continue; fi
-  if [ ! -x "$D/$n" ]; then printf 'FAIL C++ %-14s %s\n' "$n" "$(grep -a 'error' "$D/$n.log" | head -1 | cut -c1-140)"; grep -a -E 'error|note' "$D/$n.log" | sed -n '2,9p' | cut -c1-200 | sed 's/^/     /'; failures=$((failures + 1)); continue; fi
+  if [ ! -x "$D/$n" ]; then printf 'FAIL C++ %-14s %s\n' "$n" "$(grep -a 'error' "$D/$n.log" | head -1 | cut -c1-140)"; grep -a -E 'error|note' "$D/$n.log" | sed -n '2,9p' | cut -c1-200 | sed 's/^/     /'; failures=$((failures + 1)); keep_cpp "$n" "$dir" "$src" "$fl"; continue; fi
   ( cd "$dir" && timeout -s KILL 300 "$D/$n" > "$D/$n.got" 2>&1 < "$inp"; echo "exit $?" >> "$D/$n.got" )
   if cmp -s "$D/$n.got" "$D/$n.want"; then printf 'ok   C++ %-14s %-7s %s\n' "$n" "$how" "$(tail -1 "$D/$n.got")"
   else printf 'FAIL C++ %-14s output differs from %s\n' "$n" "$how"; diff "$D/$n.want" "$D/$n.got" | head -6 | sed 's/^/     /'; failures=$((failures + 1)); fi
@@ -95,19 +105,39 @@ done
 echo "     $hok of $hn headers read"
 # A MACRO THAT A FREESTANDING HEADER DEFINES IS LEFT OUT of the headers' comparison: the compiler's own (library/include/) and
 # clang's resource headers are two texts of one standard, their guards and helpers apart by design (CLAUDE.md); what stays
-# is the C library's, which the same predefined macros must make the same. The two version strings are each compiler's own
+# is the C library's, which the same predefined macros must make the same. The three version macros are each compiler's own:
+# __VERSION__, __clang_version__ and __clang_patchlevel__, the Mac job's clang a later patch than the 23.1.6 that the compiler
+# stands for (1.6.161). Clang's __HAVE_FUNCTION_MULTI_VERSIONING is left out as well: clang defines it where its runtime library
+# is compiler-rt, a Mac's, and the compiler has no function multi-versioning (RULES.md's Not done). MAC_KEEP names a directory that
+# keeps each comparison's every line (the CI's logs, 1.6.161)
 dm_own() { { cat "$ROOT/library/include/"*.h "$("$CLANG" -print-resource-dir)/include/"*.h; } 2>/dev/null |
   sed -n 's/^[ \t]*#[ \t]*define[ \t][ \t]*\([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' | LC_ALL=C sort -u > "$D/own.names"; }
 dm_keep() { if [ "$1" = own ]; then awk 'NR == FNR { n[$1] = 1; next } { s = $2; sub(/\(.*/, "", s); if (!(s in n)) print }' "$D/own.names" -; else cat; fi; }
 dm() {   # dm NAME FILE WHAT [own]: the lines of -E -dM that cicilang's and clang's differ in, each shown
-  "$CLANG" -E -dM "$D/$2" 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.want"
-  ( cd "$D" && ccl_xcapped "$CC" -E -dM "$2" ) 2>&1 < /dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.got"
+  "$CLANG" -E -dM "$D/$2" 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.want"
+  ( cd "$D" && ccl_xcapped "$CC" -E -dM "$2" ) 2>&1 < /dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ \|^#define __clang_patchlevel__ \|^#define __HAVE_FUNCTION_MULTI_VERSIONING ' | dm_keep "$4" | LC_ALL=C sort > "$D/$1.got"
   if cmp -s "$D/$1.got" "$D/$1.want"; then echo "ok   -E -dM: $3: $(wc -l < "$D/$1.want" | tr -d ' ') macros, clang's"
   else printf 'FAIL -E -dM: %s: %s lines differ (- clang only, + cicilang only)\n' "$3" "$(LC_ALL=C comm -3 "$D/$1.want" "$D/$1.got" | wc -l | tr -d ' ')"
-    LC_ALL=C comm -3 "$D/$1.want" "$D/$1.got" | sed -e 's/^\t/+ /' -e 's/^\([^+]\)/- \1/' | head -${MAC_DM_LINES:-80} | cut -c1-200 | sed 's/^/     /'; failures=$((failures + 1)); fi
+    LC_ALL=C comm -3 "$D/$1.want" "$D/$1.got" | sed -e 's/^\t/+ /' -e 's/^\([^+]\)/- \1/' > "$D/$1.diff"
+    head -${MAC_DM_LINES:-80} "$D/$1.diff" | cut -c1-200 | sed 's/^/     /'; failures=$((failures + 1))
+    if [ -n "${MAC_KEEP:-}" ] && [ -d "$MAC_KEEP" ]; then cp "$D/$1.diff" "$MAC_KEEP/mac-dm-$1.diff"; echo "     (every line: mac-dm-$1.diff)"; fi; fi
 }
 : > "$D/empty.c"
-dm pre empty.c "the predefined macros, the version strings apart"
+dm pre empty.c "the predefined macros, the version macros and the multi-versioning one apart"
 printf 'int main(void) { return 0; }\n' >> "$D/all.c"
 dm_own; dm hdrs all.c "the macros of the $hok headers, the freestanding headers' apart" own
+# ... AND EACH C FIXTURE THAT THE COMPILE GATE'S LOG, IN MAC_KEEP, NAMES FAIL (1.6.161): its two preprocessed texts, clang's
+# and cicilang's, and its build's every line, which the compile gate's line cuts to its first
+if [ -n "${MAC_KEEP:-}" ] && [ -f "$MAC_KEEP/gate-compile.log" ]; then
+  mkdir -p "$MAC_KEEP/keep"; kc=0
+  for n in $(sed -n 's/^FAIL \([A-Za-z0-9_]*\) .*/\1/p' "$MAC_KEEP/gate-compile.log" | LC_ALL=C sort -u); do
+    [ -f "$ROOT/test/c/run/$n.c" ] || continue
+    st=""; [ -f "$ROOT/test/c/run/$n.std" ] && st=$(cat "$ROOT/test/c/run/$n.std")
+    # shellcheck disable=SC2086
+    ( cd "$ROOT/test/c/run" && "$CLANG" ${SDK:+-isysroot $SDK} $st -E "$n.c" > "$MAC_KEEP/keep/$n.clang.i" 2>&1
+      ccl_xcapped "$CC" $st -E "$n.c" > "$MAC_KEEP/keep/$n.ccl.i" 2>&1; ccl_xcapped "$CC" $st "$n.c" -o "$D/keep_$n" > "$MAC_KEEP/keep/$n.build" 2>&1 ) < /dev/null
+    kc=$((kc + 1))
+  done
+  echo "-- kept for their reproduction elsewhere: $kc C fixtures that the compile gate failed (keep/)"
+fi
 if [ "$failures" -eq 0 ]; then echo "GREEN: mac"; else echo "RED: $failures failure(s)"; exit 1; fi

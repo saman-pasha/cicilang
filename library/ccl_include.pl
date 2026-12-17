@@ -216,7 +216,7 @@ ccl_live_top(File, Tokens) :-
         ;   pp_live_end(_), fail )
     ;   ccl_pp_top(File, Tokens, _) ).
 
-ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
+ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(V2, V).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
 %% ... AND THE BUILD'S SEARCH DIRECTORIES (1.6.103): -I's, $CICILANG_INCLUDE's, -iquote's and -idirafter's, each absolute, where any is
 %% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
 %% and under none, where clang finds no file. A build with none keeps the key as it was
@@ -225,6 +225,12 @@ ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -
     (   Raw == [q, a] -> V = V1
     ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs)
     ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a]) -> X = D ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).
+%% ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a report of another program's author): the command line's -D and -U,
+%% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
+%% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
+%% `-DWITH_FNS', `[main]' where four functions stand, in one process and in the next. A read with none keeps the key as it was
+ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK),
+    ( CK == '', TK == '', GK == '' -> V = V1 ; atomic_list_concat([CK, TK, GK], A), V = mac(V1, A) ).
 ccl_std(S) :- ( nb_current('$ccl_std', S0) -> S = S0 ; S = 17 ).   % a C++ read is not the C read; the time asked every time (0.4 ms): the gate touches a file mid-process and expects the miss
 ccl_kb_forget :- ccl_kb_ready, findall(P, '$ccl_ast'(P, _, _), Ps), ccl_kb_forget_each(Ps), retractall('$ccl_ast'(_, _, _)).
 ccl_kb_forget_each([]).
@@ -236,7 +242,8 @@ ccl_kb_forget_each([P|Ps]) :- ccl_kb_forget_items(P), ccl_kb_forget_each(Ps).
 %% build read it again (the reader gate's later process, 18 s over Apple's headers)
 ccl_kb_remember(Path, What0, Unit) :-
     ccl_kb_ready,
-    (   ccl_kb_key(Path, K)
+    (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (dr_presumed/4)
+    ;   ccl_kb_key(Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), retractall('$ccl_ast'(Path, key(_, V), _)), ccl_kb_forget_level(Path, V),
         ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes) ; nb_setval('$ccl_kb_top', no) ),
@@ -248,6 +255,8 @@ ccl_kb_remember(Path, What0, Unit) :-
             ccl_kb_forget_level(Path, V)
         )
     ;   true ).
+ccl_kb_linemapped(Path) :- nb_current('$pp_linesegs', [_|_]), nb_getval('$pp_linesegs', Ss), catch(absolute_file_name(Path, A), _, fail),
+    member(F0-_, Ss), catch(absolute_file_name(F0, A0), _, fail), A0 == A, !.
 ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), retractall(T).
 %% A READ WHOSE BUILD SAID A WARNING IS NOT KEPT (1.6.122; the driver's dr_ir_warnings/1), as a read whose run said a #warning is
 %% none (1.6.102) and an IR whose lowering said a warning (1.6.104): a warning's words read the file's macros -- C's `_Bool' is
@@ -839,7 +848,7 @@ ccl_cmdline_key(K) :- ( nb_current('$pp_cmdline', L), L \== [] -> msort(L, L1), 
 ccl_target_key(K) :- ( nb_current('$ccl_target', target(A, O, T)), \+ ( catch(ccl_host_arch(A), _, fail), catch(ccl_host_os(O), _, fail) ) -> atom_concat('@', T, K) ; K = '' ).
 %% ... AND PER CONFIGURATION OF libc++ (0.191): a header read under -fno-rtti is read under other macros (`__cpp_rtti'
 %% undefined), and its deps are the same files; the default configuration adds nothing, so its summaries keep their names
-ccl_config_key(K) :- ( nb_current('$ccl_rtti', no) -> K1 = '@no-rtti' ; K1 = '' ), ( nb_current('$ccl_exceptions', no) -> K2 = '@no-exceptions' ; K2 = '' ), atom_concat(K1, K2, K).   % ... and -fno-exceptions (0.193)
+ccl_config_key(K) :- ( nb_current('$ccl_rtti', no) -> K1 = '@no-rtti' ; K1 = '' ), ( nb_current('$ccl_exceptions', no) -> K2 = '@no-exceptions' ; K2 = '' ), ( pp_opt_table(OT) -> atom_concat('@', OT, K3) ; K3 = '' ), ( pp_cpu_table(A, Kd, C) -> atomic_list_concat(['@', A, '-', Kd, '-', C], K4) ; K4 = '' ), atomic_list_concat([K1, K2, K3, K4], K).   % ... and -fno-exceptions (0.193), and -O's and a CPU's macros (1.6.161, pp_opt_table/1, pp_cpu_table/3)
 ccl_fold([], S, _, S).
 ccl_fold([C|Cs], S0, M, S) :- S1 is (S0 * M + C) mod 2147483647, ccl_fold(Cs, S1, M, S).
 ccl_sum_valid(F) :-

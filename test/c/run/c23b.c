@@ -10,6 +10,12 @@
 _BitInt(7) small = 60;
 unsigned _BitInt(12) twelve = 4000;
 struct pair { _BitInt(7) lo; unsigned _BitInt(40) hi; };
+/* _BitInt(100)'s alignment is the ABI's: 8 on x86-64, 16 on aarch64 (AAPCS64), which the Mac job ran (1.6.161) */
+#if defined(__aarch64__) || defined(__arm64__)
+#define BIG_ALIGN 16
+#else
+#define BIG_ALIGN 8
+#endif
 #define KIND(x) _Generic((x), int: 1, unsigned int: 2, double: 3, char *: 4, const char *: 4, default: 9)
 static const char *cname = "c";
 int main(void) {
@@ -30,7 +36,7 @@ int main(void) {
     _Alignas(16) int aligned = 5;
     const int ci = 9; typeof_unqual(ci) mut = ci; mut++;   /* typeof_unqual: the const is off */
     printf("%d %d %ld %d %d %d %d %d %ld %d %d %d %d %d\n", (int) a, (int) b, back, p == np, o1, o2, s, o3, t, o4, u, e, (int) z.lo, aligned);
-    printf("%d %ld %d %d %d\n", (int) pr.lo, (long) pr.hi, (int) sizeof(struct pair), (int) sizeof(_BitInt(100)), (int) alignof(_BitInt(100)));
+    printf("%d %ld %d %d %d\n", (int) pr.lo, (long) pr.hi, (int) sizeof(struct pair), (int) sizeof(_BitInt(100)), (int) (alignof(_BitInt(100)) == BIG_ALIGN));
     printf("%u %u %u %u %u %u %d %u\n", stdc_leading_zeros(1u), stdc_trailing_zeros(8u), stdc_count_ones(255u), stdc_bit_width(255u),
            stdc_bit_floor(100u), stdc_bit_ceil(100u), stdc_has_single_bit(64u), stdc_first_leading_one((unsigned char) 0x10));
     printf("%u %u %u %u %lu\n", stdc_leading_ones((unsigned char) 0xF0), stdc_trailing_ones((unsigned short) 7), stdc_count_zeros((unsigned char) 1),

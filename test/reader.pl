@@ -914,6 +914,13 @@ k173 :- check('a _BitInt\'s width is refused past its limits, in clang\'s words 
           redef_refused(F, F, L, 23, M)),
         c('bitint_arm.c', P), redef_read(P, 23, RX), var(RX) -> R1 = yes ; R1 = no ),
       nb_setval('$pp_arch', A0), R1 == yes, R == yes )).
+%% A READ IS KEPT BY THE MACROS IT BEGINS WITH (1.6.161, a report of another program's author; ccl_kb_macros_key/2): one file read
+%% through the library's door under no command-line macro, then under -DWITH_FNS, then under none again -- each read its own,
+%% where the second was the first's, `[main]' for `[f1, f2, main]', in one process and in the next
+k180 :- check('a read is kept by the command line\'s macros: a file read under no -D, then under -DWITH_FNS, then under none, each its own functions',
+    once(( c('dkey.c', P), dkey_fns(P, F0), ccl_pp_cmdline([define('WITH_FNS')]), dkey_fns(P, F1), ccl_pp_cmdline([]), dkey_fns(P, F2),
+      F0 == [main], F1 == [f1, f2, main], F2 == [main] ))).   % once: a read leaves choices, and the gate's later checks ran again behind its last
+dkey_fns(P, Fs) :- once(cicilang_ast(P, unit(Is))), findall(N, member(function(_, _, _, N, _, _, _), Is), Fs).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1259,6 +1266,7 @@ t_checks :-
     k172,
     section('a _BitInt\'s width (1.6.57)'),
     k173,
+    k180,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),

@@ -477,6 +477,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.158 | the Mac's gate and the CI's mac job -- the owner's rule "For Mac tests use github CI specific for these tests": test/mac.sh builds the cross gate's C++ fixtures and the C++ ABI's twelve link pairs natively on a Mac by cicilang++ and by clang++, test/cpp/abi.list and test/parlib.sh's ccl_xcapped shared with the cross gate, test/ci.sh's and the workflow's mac job on Apple silicon | the Mac's gate with MAC_ON_ANY=1 on this box GREEN, 48 ok; the cross gate GREEN, 383 ok; no library file changed, the chain did not run; the mac job runs on the pushed commit |
 | 1.6.159 | the ABI and hosts records (group C) -- a bit-field of an unnamed record, #pragma pack's notes and order, a library function declared again with another type, pure and const on an object, the math functions as LLVM's intrinsics (Apple's errno-free set and frem), a range-for over a call's array by reference, an array for a template's pointer parameter, an enumerator of an unnamed enumeration; the mac job's first run | the chain GREEN: toolchain 17, flow 0 findings, reader 180, compile 736, driver 620, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 31 of 31 broken copies caught |
 | 1.6.160 | the mac job's failures mended -- the gates' clang on a Mac LLVM 23's, the case patterns for bash 3.2, checks that name their system, a Darwin triple's deployment target, GCC's alias and Mach-O's sections on Darwin, no _FORTIFY_SOURCE, Mach-O's constructor order, the format's types, the CPU flags' order and a hexadecimal long double by the target, the Mac's C library in the Mac's gate | flow 0 findings, toolchain 17, reader 180, compile 736, driver 624, objects 29, proof, cross 384, libcxx 24; owed: cpp, ccllib; 35 of 35 broken copies caught |
+| 1.6.161 | a report of another program's author and the forms beside it -- the store's key of a read's macros, #line's places, -O's macros, -O and -Og, -ansi, -dM after an #undef, a predefined macro of three parameters, the attributes' and features' answers, an old deployment target's macros and deletes, a named CPU's macros; 1.6.160's last two gates and the mac job's verdict: the deployment target with no --target, an alloca's alignment, clang's every library builtin, a Darwin attribute in an own header, Apple's features and hint attributes, the gates on a Mac and the texts they keep | the chain GREEN: flow 0 findings, toolchain 17, reader 181, compile 736, driver 634, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 1.6.160's C++ gate and ccllib gate GREEN; 38 of 38 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36596,3 +36597,101 @@ priority); the driver gate's checks took three units of sections -- spaced parts
 and one past 32 bits -- and a unit of three constructors of one priority beside its globals, each clang's, and the three were
 caught. The fourth, the `wint_t` match without `unsigned short`, is the tree's own program: a format's argument is promoted
 before its match, so the entries past `int` are reached never; a copy without `int` was caught in its place: 35 of 35.
+
+## 1.6.161 — a report of another program's author, and the forms beside it
+
+**1.6.161: TWO FAULTS THAT ANOTHER PROGRAM'S AUTHOR WORKED AROUND, RUN FROM THEIR REDUCTIONS, THEIR CAUSES FOUND HERE AND THE
+FORMS BESIDE THEM PROBED (CLAUDE.md's rule of 0.290).** The report, given while 1.6.160's chain ran: a read that the store
+keeps comes back under other `-D` macros, 0 functions where there should be 4; `#line` is not applied to the line numbers. Two
+more of its items were the program's own: `T *v;` with no `T` declared is clang's own reading, an expression and `use of
+undeclared identifier 'T'`, and a call of a function with no declaration is refused as clang refuses it.
+
+1. THE STORE'S KEY HOLDS THE MACROS THAT A READ BEGINS WITH (`ccl_kb_macros_key/2`; reader 289): the command line's `-D` and
+   `-U`, the target where it is not the host, `-fno-rtti`, `-fno-exceptions` and `-O`'s macros, as a C++ summary's key holds
+   them. The reduction through the library's door gave `[main]` twice, in one process and in the next, where the second read
+   is `[f1, f2, main]`; the command kept no store under `-D`, so its builds were right. The reader gate's k180 reads one file
+   under no macro, `-DWITH_FNS` and none again.
+2. A DIAGNOSTIC'S PLACE IS `#line`'S (`dr_place/2`, `dr_presumed/4`; lowering 320): the last `#line N "F"`, `#line N` or GNU
+   linemarker `# N "F"` above a line gives its file and line, an `In file included from` line's too, `orig.c:40` where it said
+   `ln.c:2`; the preprocessor keeps each mapping from its line on, and a file that holds one is kept in no store
+   (`ccl_kb_linemapped/1`). `__FILE__` and `__LINE__` followed `#line` before. The tree keeps the file's own lines, as the
+   passes order declarations by them: a Not done record, and a question to the owner.
+3. -O'S MACROS (`pp_opt_table/1`): `-O1` to `-Oz` define `__OPTIMIZE__`, `-Os` and `-Oz` `__OPTIMIZE_SIZE__` too, and none of
+   them `__NO_INLINE__`, as clang's; they were `-O0`'s at every level, so glibc's and libc++'s `#ifdef __OPTIMIZE__` roads were
+   not clang's. The level is in the store's key and a C++ summary's.
+4. `-O` AND `-Og` ARE `-O1`, as clang's code for both is, where both were `unknown argument`; `-ansi` is refused by its level,
+   C89's and C++98's, where it was `unknown argument`.
+5. A PREDEFINED FUNCTION-LIKE MACRO IS ITS NAME'S (`pp_predef_fn/2`): `-E -dM` listed `__INT64_C(c)` after glibc's `#undef
+   __INT64_C`, and arm64's `__ARM_ACLE_VERSION(year,quarter,patch)`, of three parameters, expanded never.
+6. `__has_attribute` ANSWERS 1 FOR THE ATTRIBUTES HONOURED SINCE 0.221 -- `weak`, `alias`, `section`, `gnu_inline`, `mode`,
+   `transparent_union`, `unavailable`, `used`, `retain` -- and for 17 hints and diagnostics that reading and dropping
+   implements, `alloc_align` among them; `__has_feature` and `__has_extension` of the attributes' messages and of an
+   enumerator's attributes are 1, `__x__` read as x. glibc's headers' macros are clang's now, the freestanding headers' apart:
+   6 lines differed.
+7. WHAT AN OLD DEPLOYMENT TARGET HAS NOT (`pp_darwin_gone/1`, `cpp_global_sized/2`): below macOS 10.13 no `__cpp_aligned_new`,
+   below 10.12 no `__cpp_sized_deallocation` and a delete of the unsized function, and below 10.12 no x86-64 Mac's
+   `__SSE4_1__` -- the differences that 1.6.160's probes found.
+8. A CPU FLAG'S MACROS (`pp_cpu_table/3`, `library/ccl_cpumacros.pl` made by `module/gen-cpumacros.sh` from clang's own
+   `-E -dM` under each CPU name): x86-64's `-march=` and aarch64's `-march=` or `-mcpu=` predefine the CPU's macros, 189
+   names on x86-64 and 55 on aarch64 that differ among the CPUs; `-march=haswell` gave the default CPU's, with no `__AVX2__`.
+   The record that 1.6.160's probes made, beside the report.
+
+THE MAC JOB ON 1.6.160'S COMMIT AND WHAT ITS FAILURES MEND (run 49909476317 on 37baa3d, RED: the reader 172 ok and 8 failed, each `tvector.c`'s; the compile gate 704 ok and 10 failed; the driver 590 ok and 28 failed, 75 at 1.6.158; the objects and the proof GREEN; the Mac's gate 47 ok and 3 failed -- `stdunorderedmap`'s link, -E -dM's 7 lines and the 78 headers' 1237):
+
+9. THE DEPLOYMENT TARGET WITH NO `--target` (`pp_macos_version/3`): the embedded LLVM is loaded for its triple where no step
+   loaded it yet. A `-E` run on the Mac read `1040`, macOS 10.4, for clang's `150000`, and pthread.h's, regex.h's and the
+   secure headers' macros of 10.7 and on were not there, `_FORTIFY_SOURCE` 0 for clang's 2 among them; on Linux no read asks it.
+10. AN ALLOCA'S ALIGNMENT IS THE TARGET'S SUITABLE ONE (`ir_suitable_align/1`; lowering 320): 8 on arm64 Darwin, as clang's
+   IR, where it was 16 on each target; `framebuiltins.c` printed an address modulo 16, `8 0` for clang's `0 0` on the Mac,
+   and prints it modulo `__BIGGEST_ALIGNMENT__` now.
+11. CLANG 23'S EVERY LIBRARY BUILTIN OF C (`dr_lib_fn/3`, `dr_gnu_mode/0`): 57 more names, each type and header from clang's
+   words over every function of glibc's libc and libm, 21 of them in a GNU mode alone; the 285 of the table were clang's,
+   each held again. `mempcpy` with no declaration -- the Mac's C library has none -- had the words of a name that clang does
+   not know.
+12. A DARWIN ATTRIBUTE'S FAULT IN THE PROGRAM'S OWN HEADER (`ir_darwin_hdrs/1`): at the header's line after its include
+   chain, as clang's, where the words named the file with the header's line.
+13. THE FEATURES AND THE ATTRIBUTES OF APPLE'S HEADERS (`pp_apple_feature/2`, `pp_hint_attribute/1`): nullability,
+   `assume_nonnull` and availability on a Darwin target, C's fixed enum type and `#pragma clang attribute` as extensions,
+   C++'s strong enums, and 35 Swift, Objective-C, CoreFoundation and OS annotations, `not_tail_called` and `sized_by` as
+   hints, each 1 as clang answers; Apple's forms of them -- `availability(macos,introduced=10.15)`, `swift_attr("...")`, `enum
+   : unsigned int` with `enum_extensibility`, the nullability pragma, `_Pragma("clang attribute push(...)")` -- were read and
+   built first, against clang 23 for arm64 Darwin. `blocks`, `overloadable`, `internal_linkage`, `visibility` and
+   `weak_import` stay 0, and the nullability and availability features are Darwin's alone (Not done).
+14. THE GATES ON A MAC. Two of the driver gate's checks read otherwise under bash 3.2, a Mac's `/bin/sh` -- a double-quoted
+   grep pattern with single quotes, and a printf's braces with a comma, taken for a brace expansion, in `"$(...)"` --: a run
+   of the driver gate with every tool a stub, under bash 3.2 and dash, compared the 630 checks' arguments and found those two
+   alone, now functions at the script's top level. Six checks whose words were Linux's take the host's (the alias checks from
+   the host's clang, Mach-O's `nm`, `int64_t &`, an ELF target's section, `c23b.c`'s `_BitInt` alignment by the ABI,
+   `aliastypes.needs`); the `-E -dM` comparisons leave out `__clang_patchlevel__`, the Mac's clang being 23.1.7, and
+   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines and this compiler has not. The Mac's gate keeps, with
+   `MAC_KEEP` (the CI's logs), each comparison's every line, a failed C++ build's `clang++ -E` text and IR, and each C fixture
+   that the compile gate failed, its two `-E` texts and its build's every line: the failures that this box cannot reproduce
+   are built here from them next (Not done). Nine new checks, each run under bash 3.2 and dash.
+
+A STEP'S OWN FAULT: the Mac's gate's script was edited while the chain ran it, and its run of the chain read the new text
+from the old offset after its GREEN line (`Syntax error: "fi" unexpected`); it ran again over the finished tree. The rule
+was CLAUDE.md's: never edit a gate script while it runs.
+
+FOUND BY THE STEP'S PROBES, IN NOT DONE: an unused `static` function of the program's own header is neither checked nor
+lowered, where clang checks it; an over-aligned `new` below macOS 10.13 is clang's error, and this compiler calls the aligned
+functions; `-march=native` keeps the target's default CPU's macros, where clang's are the host's, and the `-m` feature flags define none; `__has_feature(attribute_ext_vector_type)` is 0, as
+an `ext_vector_type`'s `.x` is not lowered. A sample of 29 C run fixtures built at `-O1` over the new macros ran as their
+`.expect` but `int128.c`, which 1.6.160 builds alike.
+
+1.6.160'S CHAIN, ITS LAST TWO GATES: the C++ gate GREEN, 2406 ok (2127 s); the ccllib gate GREEN, 806 ok (1890 s), over 1.6.160's tree, each in a fresh home: with the gates of 1.6.160's entry, its whole chain GREEN.
+
+THE MAC'S GATE ON THIS BOX, with `MAC_ON_ANY=1`: GREEN in 241 s, 50 ok, the 79 headers of glibc 2.39 read and their macros clang's; its first run in the chain was void (the step's own fault, above).
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (600 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 181 ok (6 s); the compile gate GREEN, 736 ok and 0 failed (62 s); the driver GREEN, 634 ok and 0 failed (1081 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the cross gate GREEN, 384 ok (429 s); the library read GREEN, 24 ok (224 s); the C++ gate GREEN, 2406 ok (1716 s); the ccllib gate GREEN, 806 ok (2036 s). The flow, reader, compile, driver, objects, proof, Mac and cross gates ran again over the finished tree, after the mends of the mac job's failures; the toolchain, the library read, the C++ gate and the ccllib gate ran in the first chain, the C++ gate while the mends were written: none of them reaches these mends on this box -- a Darwin target's answers, its alloca and its header's attribute, a C call of a library name that nothing declares; libc++ asks none of the extensions and hint attributes, and no fixture defines one of the 57 library names.
+
+THE BROKEN COPIES: 29 texts of the library and the command, each a rule of this step broken on purpose -- the store's key of the macros,
+of -O and of the CPU, a file of #line kept in the store; -O's table, its two facts, -Og, -ansi and the level's setting; the
+place's mapping, its first line and the segment's; -dM's function-like names and the macro of three parameters; the
+attributes honoured and hinted, the three features and their underscores; the three macros of an old deployment target, its
+bound, its delete and its guard; the CPU's table, its -mcpu=, its -march=, its -dM names and its key. 28 of 29 were caught at
+the first run. The one that was not, the CPU taken out of the store's key, gave the same lines: the check's build over one
+store named --target, under which a build keeps no store; its builds dropped it on an x86-64 host, and the copy was caught:
+29 of 29. Nine more for the mac job's mends -- the alloca's alignment, a Darwin attribute's place in the program's own
+header, Apple's features, the hint attributes, the extensions and C++'s strong enums, the GNU mode of the library builtins and
+two of their names -- were each caught at their first run: 38 of 38 in all. A copy of the deployment target that loads no
+LLVM is caught on a Mac alone, by the Mac's gate's -E -dM, as no Linux read asks it.

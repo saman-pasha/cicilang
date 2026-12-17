@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.160 the versions are: the module 1.6.160 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 288 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 319 (`ccl_lowering_version/1`,
+At 1.6.161 the versions are: the module 1.6.161 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 289 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 320 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -394,6 +394,8 @@ module/gen-xid.pl           writes library/ccl_xid.pl: an identifier's character
 module/gen-wgroups.sh       writes library/ccl_wgroups.pl: clang's warning groups and their kinds, from LLVM's diagtool
                             tree (1.6.119, 1.6.120)
 module/gen-cpus.sh          writes library/ccl_cpus.pl: the CPU names that clang takes, from clang's own lists (1.6.126)
+module/gen-cpumacros.sh     writes library/ccl_cpumacros.pl: the macros that each CPU flag predefines, from clang's -E -dM
+                            (1.6.161)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -439,6 +441,8 @@ library/ccl_wgroups.pl      clang's warning groups, generated (1.6.119): ccl_wpa
                             kind, ccl_wgroup(Group, Kind) (1.6.120), loaded at a run's first -W flag
 library/ccl_cpus.pl         clang 23's CPU names, generated (1.6.126): ccl_cpu(Arch, Flag, Name) for x86-64's -march= and
                             -mtune= and aarch64's -mcpu=, loaded at a run's first CPU flag
+library/ccl_cpumacros.pl    clang 23's macros of each CPU, generated (1.6.161): ccl_cpu_mname(Arch, Name) and
+                            ccl_cpu_macro(Arch, Kind, Cpu, Name, Body), loaded where a build names a CPU
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call
@@ -584,7 +588,10 @@ test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fi
                             pairs, built natively by cicilang++ and by clang++ and compared, then the C library of the
                             Mac (1.6.160): each SDK header that clang reads, read by cicilang, and the macros of -E -dM
                             held to clang's; the CI's mac job runs it on Apple silicon, and it SKIPs off a Mac
-                            (MAC_ON_ANY=1 runs it anywhere)
+                            (MAC_ON_ANY=1 runs it anywhere); with MAC_KEEP, the CI's logs, it keeps what a failure needs
+                            to be reproduced on a box with no Mac: each comparison's every line, a failed C++ build's
+                            clang++ -E text and IR, and each C fixture that the compile gate failed, its two -E texts and
+                            its build's every line (1.6.161)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -657,7 +664,8 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             order, libredecl_noproto.c, libredecl_size.c, libredecl_restrict.c, libredecl_noreturn.c,
                             libredecl_promote.c and libredecl_fits.c, a library function declared again, attrobj.c, pure
                             and const on an object, mathcalls_ir.c and fmodconst.c, the math functions' calls as clang's IR
-                            has them on two machines, for the driver gate (1.6.159)
+                            has them on two machines, for the driver gate (1.6.159); dkey.c, one file read under no
+                            command-line macro, under -DWITH_FNS and under none again, for the reader gate's k180 (1.6.161)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,

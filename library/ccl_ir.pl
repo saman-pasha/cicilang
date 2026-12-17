@@ -45,7 +45,8 @@
 %% the lowering's version: part of the key of every IR the driver keeps in the
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
-ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
+ccl_lowering_version(320).   % 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
+%% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
 %% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
 %% ccl_lowering_version(317).   % 317 (1.6.157): an excess item's line, an unnamed record by its typedef and its key's place, a library class's member with no default constructor, a library static redeclared, a static local's and a global's record of run-time items and class values, GCC's error over a library class by the demangled symbol, a _Float16 folded, a library instance's pointer operand -- what the lowering and the desugaring emit and refuse changes
 %% ccl_lowering_version(316).   % 316 (1.6.156): an inline function and an in-class member of the `.cpp' file are linkonce_odr, as clang++'s; a call of the program's `noexcept' function that no unit defines is plain, its `error' attribute said; a declared function over a library typedef takes its Itanium symbol; a library header's `static' function defined again, a union's variant member of a library class, and a narrowing in an instance at its line and of a braced pack are refused
@@ -91,7 +92,7 @@ ccl_ir_units(Units00, IR) :-
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
-    ;   ir_unknown_types(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units) ),
+    ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
     ir_cpp_trace(phase(check)),
     ( ccl_check_noted(Units) -> true ; ir_fail(phase(check)) ),          % the safe part first: a violation is a compile error
@@ -5455,7 +5456,7 @@ ir_call(id(N), [A0|Args], V, RT) :- atom(N), catch('$cpp_static_abi'(N), _, fail
 %% a power of 2' and `requested alignment must be 8 or greater'
 ir_call(id(B), Args, V, RT) :- memberchk(B, ['__builtin_alloca', '__builtin_alloca_uninitialized', '__builtin_alloca_with_align']),
     ccl_lib_builtin(B, _, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args), Args = [A|Rest], Ps = [param(PT, _)|_],
-    ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; Al = 16 ),
+    ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; ir_suitable_align(Al) ),
     ir_expr(A, V0, T0), ir_convert(V0, T0, PT, V1), ir_fresh(V), ir_ins([V, ' = alloca i8, i64 ', V1, ', align ', Al]).
 ir_call(id(B), Args, V, RT) :- ccl_lang(c), atom(B), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),
     ( ir_math_intrinsic(F, fn(RT, Ps, Var), I) -> ir_math_call_emit(I, RT, Ps, Var, Args, V) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V) ),
@@ -5495,6 +5496,10 @@ ir_call(F, _, _, _) :- ir_fail(call(F)).
 %% enumerator and a member were `not lowered yet: call(id(x))'. A record's call is C++'s operator's, and keeps its words
 ir_uncallable(F, B) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
     \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ R = base(_, [void]), catch(ir_type_aka(T, B), _, fail), !.
+%% THE TARGET'S SUITABLE ALIGNMENT (1.6.161; clang's TargetInfo::getSuitableAlign, `__BIGGEST_ALIGNMENT__'): an alloca's with no
+%% alignment of its own -- 16 on x86-64 and on aarch64 Linux, 8 on arm64 Darwin, whose clang aligns `alloca(3)' to 8; it was 16
+%% on each, and a fixture that printed an address modulo 16 differed from clang's on the Mac job
+ir_suitable_align(Al) :- ( catch(pp_predef_macro('__BIGGEST_ALIGNMENT__', obj, Cs), _, fail), catch(number_codes(Al, Cs), _, fail) -> true ; Al = 16 ).
 %% a library builtin's LLVM intrinsic, by its stem and its floating type (1.6.47, ir_call/4's clause of the library builtins)
 ir_alloca_align(Bits, Al) :- ( catch(ccl_const_eval(Bits, N0), _, fail), integer(N0) -> N = N0 ; ir_fail(alloca_align_const) ),
     ( N > 0, N /\ (N - 1) =:= 0 -> true ; ir_fail(alloca_align_pow2) ), ( N >= 8 -> true ; ir_fail(alloca_align_min) ), Al is N // 8.
@@ -7594,6 +7599,17 @@ ir_darwin_alias(T, L) :- ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, pweak), !
 ir_darwin_alias(_, _).
 ir_darwin_section(T, L) :- ccl_gattr_of(T, section(S)), ir_macho_section_fault(S, W), !, throw(error(not_lowered(macho_section(W)), where(file, line(L)))).
 ir_darwin_section(_, _).
+%% A DARWIN TARGET'S FAULT OF AN ATTRIBUTE IN THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.161): over the file's items and
+%% its own headers' in their order, the walk of ir_unknown_types/1, each declaration's and definition's alias and section are
+%% asked at its line, a header's with the header's name ('$ir_fail_file'), as clang's `./ah.h:2:29: error: aliases are not
+%% supported on darwin'; the ask of each item (ir_item/1) stays for C++'s units, which the desugaring makes. The words named
+%% the file with the header's line (the mac job's, 1.6.160)
+ir_darwin_hdrs(Units) :- catch(pp_os(darwin), _, fail), !, forall(ir_ut_own_item(Units, none, P, I), ir_darwin_item(P, I)).
+ir_darwin_hdrs(_).
+ir_darwin_item(P, function(FL, _, Ret, _, _, _, _)) :- !, ir_darwin_at(P, [Ret], FL).
+ir_darwin_item(P, declaration(GL, _, GB, Vs)) :- is_list(Vs), !, findall(T, ( member(var(_, T, _), Vs) ; T = GB ), Ts), ir_darwin_at(P, Ts, GL).
+ir_darwin_item(_, _).
+ir_darwin_at(P, Ts, L) :- ( P == none -> ir_darwin_attrs(Ts, L) ; catch(ir_darwin_attrs(Ts, L), E, ( nb_setval('$ir_fail_file', P), throw(E) )) ).
 %% ... the specifier split at each comma, each part trimmed; the section present and of 16 characters at most; a type, where one
 %% is given, of LLVM's names; the attributes, `+' between them and an empty one dropped, of LLVM's names; a stub size where the
 %% type is `symbol_stubs' and its attributes add none, and only there, a number of LLVM's getAsInteger(0) that 32 bits hold

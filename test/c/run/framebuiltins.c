@@ -27,10 +27,10 @@ int main(void) {
   char *q = p + 2;
   const char *ws[] = { "a", "three", "seven77" };
   printf("%s %s %d %d %d\n", p, q, sum(many), sum(many * 10), longest(ws, 3));
-  char *u3 = (char *) alloca(3); char *u4 = (char *) alloca(many + 3);   /* each aligned to 16, as clang's */
-  printf("%d %d\n", (int) ((unsigned long) u3 % 16), (int) ((unsigned long) u4 % 16));
+  char *u3 = (char *) alloca(3); char *u4 = (char *) alloca(many + 3);   /* each to the target's suitable alignment, as clang's: 8 on arm64 Darwin (1.6.161) */
+  printf("%d %d\n", (int) ((unsigned long) u3 % __BIGGEST_ALIGNMENT__), (int) ((unsigned long) u4 % __BIGGEST_ALIGNMENT__));
   char *a32 = (char *) __builtin_alloca_with_align(8, 256); char *un = (char *) __builtin_alloca_uninitialized(5); un[0] = 7;
-  printf("%d %d %d\n", (int) ((unsigned long) a32 % 32), (int) ((unsigned long) un % 16), un[0]);
+  printf("%d %d %d\n", (int) ((unsigned long) a32 % 32), (int) ((unsigned long) un % __BIGGEST_ALIGNMENT__), un[0]);
   double _Complex z = 3.0 + 4.0 * __builtin_complex(0.0, 1.0);
   float _Complex w = __builtin_complex(1.0f, 1.0f);
   long double _Complex v = __builtin_complex(1.0L, -2.0L);

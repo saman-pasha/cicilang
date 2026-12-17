@@ -83,6 +83,7 @@ while [ $# -gt 0 ]; do
     -o) need "$@"; shift; out="$1" ;;
     -o*) out="${1#-o}" ;;
     -O0|-O1|-O2|-O3|-Os|-Oz) opt="$1" ;;
+    -O|-Og) opt="-O1" ;;   # -O is -O1, and -Og's code is -O1's with its macros, `__OPTIMIZE__' among them, as clang's (1.6.161: both were `unknown argument')
     -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
     -idirafter) need "$@"; shift; opts="$opts after_include($(q "$1"))," ;;
@@ -112,6 +113,7 @@ while [ $# -gt 0 ]; do
     -std=gnu99|-std=gnu9x) lvl="cstd(99)," ;;
     -trigraphs) opts="$opts trigraphs," ;;
     -std=c89|-std=c90|-std=gnu89|-std=gnu90|-std=iso9899:1990|-std=iso9899:199409) echo "$me: error: unsupported C standard '$1' (C99 to C23)" >&2; exit 1 ;;
+    -ansi) if [ "${CICILANG_LANG:-c}" = cpp ]; then echo "$me: error: unsupported C++ standard '$1' (C++17 to C++26)" >&2; else echo "$me: error: unsupported C standard '$1' (C99 to C23)" >&2; fi; exit 1 ;;   # clang's C89 and C++98, no level here (1.6.161: it was `unknown argument')
     -std=c2y|-std=gnu2y) echo "$me: error: unsupported C standard '$1' (C99 to C23)" >&2; exit 1 ;;   # C2y, the draft after C23, is no level here (0.257): it was ignored, and the default level built the file
     -std=*) echo "$me: error: invalid value '${1#-std=}' in '$1'" >&2; exit 1 ;;   # a level clang does not name, in clang's words: no -std= is ignored (0.257)
     -D) need "$@"; shift; opts="$opts define($(q "$1")),"; defs=1 ;;   # a macro on the command line (0.112): it changes what every header reads, so the run keeps no store
