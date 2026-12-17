@@ -290,7 +290,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macros that a freestanding header defines -- the compiler's own (`library/include/`) and clang's resource headers, two
   texts of one standard whose guards and helpers differ by design --, so that what stays is the C library's, which the
   same predefined macros must make the same; a build that fails shows its first lines of error and note, where the run of 1.6.158
-  showed one line and no symbol. On this box with `MAC_ON_ANY=1` (1.6.161): GREEN in 241 s, 50 ok, the 79 headers of glibc 2.39 read and their macros clang's. On this box with `MAC_ON_ANY=1` (1.6.160): RED in 225 s, 49 ok and 1 failure -- the 36 fixtures and the 12 pairs as before, the 79 headers read and the predefined macros clang's, the version strings apart; the headers' macros, the freestanding headers' apart, 6 lines from clang's, each a fault of this compiler's preprocessor in Not done: a predefined function-like macro that a header undefined, `__INT64_C` and `__UINT64_C`, listed still, and glibc's `__attribute_alloc_align__` and `__attribute_deprecated_msg__`, which `__has_attribute(alloc_align)` and `__has_extension(attribute_deprecated_with_message)` make and which answer 0. `sh test/ci.sh mac` is its job, on a Mac alone: the reader, compile,
+  showed one line and no symbol. On this box with `MAC_ON_ANY=1` (1.6.161): GREEN in 241 s, 50 ok, the 79 headers of glibc 2.39 read and their macros clang's. On this box with `MAC_ON_ANY=1` (1.6.160): RED in 225 s, 49 ok and 1 failure -- the 36 fixtures and the 12 pairs as before, the 79 headers read and the predefined macros clang's, the version strings apart; the headers' macros, the freestanding headers' apart, 6 lines from clang's, each a fault of this compiler's preprocessor in Not done: a predefined function-like macro that a header undefined, `__INT64_C` and `__UINT64_C`, listed still, and glibc's `__attribute_alloc_align__` and `__attribute_deprecated_msg__`, which `__has_attribute(alloc_align)` and `__has_extension(attribute_deprecated_with_message)` make and which answer 0. WITH `MAC_KEEP`, THE CI'S LOGS (1.6.161), it keeps what a failure needs to be reproduced on a box
+  with no Mac: each comparison's every line, a failed C++ build's clang++ -E text and IR, each C fixture that the compile
+  gate failed, its two -E texts and its build's every line -- each text's words in a file apart since 1.6.163, where they
+  stood among its lines, broke them and read as its tokens on the box that built it --, and since 1.6.163 the two links'
+  commands by `-###`, clang's reference build's and that of cicilang's object. `sh test/ci.sh mac` is its job, on a Mac
+  alone: the reader, compile,
   driver and objects gates and the proof, as the smoke job runs them -- the flow gate left to the smoke job, as no chart
   depends on the machine --, then the Mac's gate. The workflow's `mac` job runs it on request on Apple silicon
   (`macos-15`, 300 minutes); the Intel Mac is left out, its setup stopping where Homebrew's LLVM 23 has no Intel bottle
@@ -2299,6 +2304,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name, the library's s, h, min, ms, us, ns, i, il and if, and C++20's d and y -- is the literal operator's; GCC's
   decimal floats' df, dd and dl are taken, and a digit separator is skipped. The driver gate's check of 1.6.85 holds 21
   forms in C and 4 in C++.
+- AN AVAILABILITY ATTRIBUTE'S VERSION IS NO CONSTANT (1.6.163; clang's ParseAvailabilityAttribute and its version tuple;
+  `pp_avail_version/4`, `pp_version_codes/1` in `pp_toks/6`): after `introduced`, `deprecated` or `obsoleted` and its `=`, a
+  number of digits with a dot or an underscore between them -- `10.15.4`, `10_15_4` -- passes as the text has it, where the
+  rule above refused it as `invalid suffix '.4' on floating constant`; a plain integer, or a number of another shape, after
+  the key keeps the rule's check and words, `s.deprecated = 08` its `invalid digit '8' in octal constant`. 1.6.161's answer
+  of the availability attribute's features made Apple's headers write one in each `API_AVAILABLE(...)`: the mac job's reads
+  of <stdlib.h> stopped at <_stdlib.h>'s line 241, and 163 C fixtures lost malloc, free and strlen. The driver gate holds
+  `test/c/availver.c` -- three numbers, underscores, a macro's argument, each key -- to clang 23 on x86-64 Linux and Apple's
+  arm64, and the member's `08` to clang's words.
 - A CONDITIONAL'S DIRECTIVES, A COMMENT LEFT OPEN AND A DIRECTIVE'S NAME, IN CLANG'S WORDS (1.6.85; C17 6.10/1,
   6.10.1/1, 6.10.3/1, 6.10.4/3, 6.4.9/1; `pp_cond_open/1`, `pp_cond_branch/2`, `pp_cond_left/1`, `pp_cond_end/0`,
   `pp_skip_false_at/3`, `pp_macro_name_check/2`, `pp_dir_refuse/2`): each file keeps its open conditionals
@@ -2882,6 +2896,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   N`, and a guarded one that a header before it included runs no text at its own `#include` -- `#undef INT8_MAX` after
   `<inttypes.h>` and before `<stdint.h>` leaves INT8_MAX undefined, as clang has it (Not done has the forms that this
   misses). `ownundef.c`'s MIN. (0.298)
+- ... BUT NOT A NAME THAT THE LIBRARY HEADER DEFINES UNDER `#ifndef N` ALONE WHILE THE OWN DEFINITION STANDS (1.6.163; C17
+  6.10.1/6, the group of an #ifndef of a defined name is skipped; `pp_sguard_note/1`, `pp_yield_kept/2`, `'$pp_cguards'`):
+  each run keeps the names of its open groups of `#ifndef N`, `#if !defined(N)` and `#if !defined N`, the includer's beneath a
+  file's own, and notes each #define's name under such a group of its name or out of all of them; the table names under
+  `#guarded`, a name that no identifier takes, the names that its run defined under such a group alone (`ccl_pp_macros/1`),
+  and at the header's #include a name of the own header's that the table so names, defined still, is not yielded. A name that
+  the run defined out of such a group too yields as before -- glibc's MIN, which `ownundef.c` holds to 3 --, and so does one
+  that the own header undefined, as the group then runs. Why: Apple's <sys/param.h> has `#ifndef MIN` around its MIN, so
+  clang keeps an own header's `#define MIN(a, b) 99` after it, and the table gave its own: `ownundef.c` printed 3 on the Mac,
+  where clang prints 99, the -E text 99. `test/c/ownguard.c` over `ownguard_h.h` and `sysguard/ownguard_lib.h`, built as C
+  and as C++ with `-isystem` (the driver gate). (1.6.163)
 - No table is parsed whole. `indexed(TK)` (C++): the `.mac` file beside the summary, `mnames([...])` lines of up to a
   hundred names, then `macro(N, Ps, text(A))` lines as written; `ccl_mac_lines/3` splits it, `ccl_hml_assert/3` asserts
   `'$ccl_hml'(Name, TK, raw(Line))`, TK the table's memo key, which folds the level and the configuration (0.239: under
@@ -22845,8 +22870,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - Apple's arm64, whose variadic calls, `long double`, `char` and narrow integers differ, is proven against clang's IR
   here (0.244: the conventions and layouts of `test/c/link/abi_targets.c`; 0.247: 812 conventions of 125 C run fixtures,
   a variadic call's function type among them) and ran first on the CI's Apple silicon job at 0.246's push, whose
-  findings 0.247 corrects; the smoke job's runs from 0.247's push to 0.270's were GREEN there, and since 1.6.158 the CI's mac job runs the reader, compile, driver and objects gates, the proof and the Mac's gate there on request: run 49873367167 on 1.6.158's commit `96fb73e`, the first job on a Mac since 0.270, set up GREEN (the neighbours at their pins, the modules and the toolchain, 14 minutes) and ran the objects gate, the proof and 47 of the Mac's gate's 48 checks GREEN -- the 36 C++ fixtures but `stdunorderedmap`, whose link misses a symbol, and the twelve ABI pairs --; the reader (9 failures, 8 of them one read of `tvhdr2.h`), the compile gate (stopped where LLVM's Mach-O writer refuses GCC's section `.text.hot`; `formatkept.c` and `fortkept.c` name what Apple's headers do not declare) and the driver (75 failures) are RED, their checks since 0.270 proved on Linux alone, and until they are GREEN no C program is proven to run there; 1.6.160 mends the causes that the run's logs name, and the
-  job's next run is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this host alone (0.160). On x86-64
+  findings 0.247 corrects; the smoke job's runs from 0.247's push to 0.270's were GREEN there, and since 1.6.158 the CI's mac job runs the reader, compile, driver and objects gates, the proof and the Mac's gate there on request: run 49873367167 on 1.6.158's commit `96fb73e`, the first job on a Mac since 0.270, set up GREEN (the neighbours at their pins, the modules and the toolchain, 14 minutes) and ran the objects gate, the proof and 47 of the Mac's gate's 48 checks GREEN -- the 36 C++ fixtures but `stdunorderedmap`, whose link misses a symbol, and the twelve ABI pairs --; the reader (9 failures, 8 of them one read of `tvhdr2.h`), the compile gate (stopped where LLVM's Mach-O writer refuses GCC's section `.text.hot`; `formatkept.c` and `fortkept.c` name what Apple's headers do not declare) and the driver (75 failures) are RED, their checks since 0.270 proved on Linux alone, and until they are GREEN no C program is proven to run there; 1.6.160 mends the causes that the run's logs name; run 49950651706 on 1.6.161's commit failed by 1.6.161's own
+  availability features (1.6.162's entry), the reads of Apple's <stdlib.h> stopped, which 1.6.163 mends, and the job's
+  run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this host alone (0.160). On x86-64
   the IR spells some aggregates otherwise than clang's, with the same registers and slots: an eightbyte of one pointer
   as `i64` (clang's `ptr`), an `int` with only padding after it in its eightbyte as `i64` (clang's `i32`), a `byval`
   struct's tail padding, an `__int128` in registers as `i128` (clang's two `i64`) -- 25 of 867 conventions over 128 C
@@ -23348,13 +23374,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
-- THE MAC JOB'S FAILURES THAT ITS KEPT TEXTS WILL REPRODUCE (the mac job of 1.6.160; the Mac's gate keeps them since
-  1.6.161): the reader's and the compile gate's `tvector.c`, `vector_long has no function lsum` through `tvhdr2.h` over
-  Apple's <stdlib.h>; `formatkept.c`'s `intmax_t` and `widearr.c`'s `char16_t`, undeclared over Apple's <stdint.h> and
-  <uchar.h>; `ownundef.c`'s `MIN`, the file's own where <sys/param.h> defines it again; `weakorphans.c`'s alias, undeclared;
-  the links of `weakalias.c` and `gnusync.c`; the C++ fixture `stdunorderedmap`'s link, `std::__1::__next_prime` whose
-  parameter is mangled as a class `std.size_t`; and the driver gate's checks of the fortify words, of printf's and scanf's
-  formats and of the const and pure attributes' results, each over Apple's headers.
+- THE MAC JOB'S FAILURES THAT ITS NEXT RUN WILL SHOW (the mac jobs of 1.6.160 and 1.6.161; the Mac's gate keeps their texts
+  since 1.6.161, each text's words apart and both links' commands since 1.6.163): 1.6.161's run failed 163 C fixtures, nearly
+  all by the availability version (the Preprocessor topic), which hid what lies behind it; its kept -E texts held clang's
+  words among their lines, which broke them where the reproduction read them. Of what 1.6.160's run showed: `weakalias.c`'s
+  and `gnusync.c`'s undefined weak function links not, where clang's build of the fixture links, their objects' symbols
+  alike here; `weakorphans.c`'s alias is undeclared on the Mac, where its reduction builds for arm64 Darwin here; and
+  `tvector.c`'s `lsum`, `formatkept.c`'s `intmax_t`, `widearr.c`'s `char16_t`, `stdunorderedmap`'s `__next_prime` and the driver
+  gate's checks over Apple's headers wait for the run behind the availability version.
 - AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls says
   nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is lowered and

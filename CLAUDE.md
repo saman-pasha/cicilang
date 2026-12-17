@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.162 the versions are: the module 1.6.162 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 290 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 321 (`ccl_lowering_version/1`,
+At 1.6.163 the versions are: the module 1.6.163 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 291 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 321 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -594,7 +594,7 @@ test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fi
                             (MAC_ON_ANY=1 runs it anywhere); with MAC_KEEP, the CI's logs, it keeps what a failure needs
                             to be reproduced on a box with no Mac: each comparison's every line, a failed C++ build's
                             clang++ -E text and IR, and each C fixture that the compile gate failed, its two -E texts and
-                            its build's every line (1.6.161)
+                            its build's every line (1.6.161), each text's words apart and both links' commands (1.6.163)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -672,7 +672,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             linewhere_same.c, linedrop.c and lineown.c, the doors' error terms at #line's place, for the reader
                             gate's k181; linetree.c over linetree_h.h and lineterm2.c, the tree's lines at #line's, for k182 and
                             the driver gate; and mathowns_ir.c, a unit's own static and external math functions, for the driver
-                            gate (1.6.162)
+                            gate (1.6.162); availver.c, an availability attribute's versions, and ownguard.c over
+                            ownguard_h.h and sysguard/ownguard_lib.h, an own header's macro beside a library header's
+                            definition under #ifndef N, for the driver gate (1.6.163)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,

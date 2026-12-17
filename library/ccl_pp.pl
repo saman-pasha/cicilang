@@ -326,10 +326,29 @@ pp_yield_note(N) :- ( nb_current('$pp_yield', Ys) -> true ; Ys = [] ),
     ;   memberchk(N, Ys) -> ccl_delete_one(Ys, N, Ys1), nb_setval('$pp_yield', Ys1)
     ;   true ).
 pp_yield_to(P, Kind) :- ( nb_current('$pp_yield', Ys) -> true ; Ys = [] ), Ys \== [], !,
-    findall(N, ( member(N, Ys), pp_header_macro_in(Kind, P, N, _, _) ), Ns),
+    ( catch(pp_header_macro_in(Kind, P, '#guarded', _, GA), _, fail) -> atomic_list_concat(Gs, ' ', GA) ; Gs = [] ),
+    findall(N, ( member(N, Ys), pp_header_macro_in(Kind, P, N, _, _), \+ pp_yield_kept(N, Gs) ), Ns),
     (   Ns == [] -> true
     ;   forall(member(N, Ns), ( pp_key(N, K), nb_setval(K, none) )), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Ys1), nb_setval('$pp_yield', Ys1) ).
 pp_yield_to(_, _).
+%% ... BUT NOT ONE THAT THE TABLE'S HEADER DEFINES UNDER `#ifndef N' ALONE WHILE THE OWN DEFINITION STANDS (1.6.163; C17
+%% 6.10.1/6, the group of an #ifndef of a defined name is skipped): Apple's <sys/param.h> has `#ifndef MIN' around its
+%% MIN, so an own header's `#define MIN(a, b) 99' stands after it, as clang has it, where the table had given its MIN;
+%% the table names such definitions under `#guarded' (ccl_pp_macros/1), and one that the header's run defined out of
+%% such a group too yields as before -- glibc's MIN; an own header's #undef of the name yields still, as the group then runs
+pp_yield_kept(N, Gs) :- memberchk(N, Gs), pp_key(N, K), nb_getval('$pp_gen', G), nb_current(K, V), V = mac(G, _, _, _).
+%% a #define's name noted by the open groups of #ifndef N ('$pp_cguards', innermost first): under one of its own name,
+%% with `#if !defined(N)' and `#if !defined N', or out of all such (pp_sguard_names/1, the names that each was alone)
+pp_sguard_note(Rest) :-
+    (   pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], atom_codes(N, W)
+    ->  ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ),
+        (   memberchk(N, Gs) -> nb_getval('$pp_sguard', Ys), ( memberchk(N, Ys) -> true ; nb_setval('$pp_sguard', [N|Ys]) )
+        ;   nb_getval('$pp_sguard_no', Ns), nb_setval('$pp_sguard_no', [N|Ns]) )
+    ;   true ).
+pp_sguard_names(Gs) :- nb_current('$pp_sguard', Ys), Ys \== [], !, nb_getval('$pp_sguard_no', Ns0), sort(Ns0, Ns), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Gs0), sort(Gs0, Gs).
+pp_sguard_names([]).
+pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)], N) :- ( K == id ; K == kw ), !.
+pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(K, N, _)], N) :- ( K == id ; K == kw ).
 %% A NAME THE USER'S FILE TOOK FROM A HEADER IS TAKEN AGAIN AFTER ITS NEXT #include (0.239): the newest header's table
 %% answers first (pp_header_macro/3), as the last definition a header's text made stands in clang -- glibc's
 %% libc-header-start.h defines __GLIBC_USE_LIB_EXT2 again at each header, and the first header's value had stayed. A name
@@ -346,7 +365,8 @@ pp_import_line(A, Spec) :- atom(A), nb_getval('$ccl_lang', cpp), atom_codes(A, C
 %% the run's own, not the predefined: what a header's summary or store keeps
 ccl_pp_macros(Macros) :-
     pp_run_names(Ns), sort(Ns, Names), nb_getval('$pp_gen', G), pp_macro_terms(Names, G, Ms0),
-    ( nb_current('$pp_poison', Pz), Pz \== [] -> atomic_list_concat(Pz, ' ', PA), append(Ms0, [macro('#poison', [], text(PA))], Macros) ; Macros = Ms0 ).   % ... AND ITS POISON (1.6.103, pp_hdr_poison/2)
+    ( nb_current('$pp_poison', Pz), Pz \== [] -> atomic_list_concat(Pz, ' ', PA), append(Ms0, [macro('#poison', [], text(PA))], Ms1) ; Ms1 = Ms0 ),   % ... AND ITS POISON (1.6.103, pp_hdr_poison/2)
+    ( pp_sguard_names(Gs), Gs \== [] -> atomic_list_concat(Gs, ' ', GA), append(Ms1, [macro('#guarded', [], text(GA))], Macros) ; Macros = Ms1 ).   % ... AND THE NAMES THAT IT DEFINED UNDER #ifndef N ALONE (1.6.163, pp_yield_to/2)
 pp_macro_terms([], _, []).
 pp_macro_terms([N|Ns], G, Ms) :-
     pp_macro_terms(Ns, G, Ms1),
@@ -360,7 +380,7 @@ pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
     nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
-    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no).   % the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
+    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []).   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
@@ -760,11 +780,20 @@ pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
     (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
+    ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ) -> pp_poison_use(L)   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> Out0 = [X|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)
     ;   Out0 = [T|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out) ).
+%% AN AVAILABILITY ATTRIBUTE'S VERSION IS NO CONSTANT (1.6.162; clang's ParseAvailabilityAttribute and its version tuple):
+%% `introduced=10.15.4', `deprecated=10.15.2' and `obsoleted=' take a version of one to three numbers, dots or underscores
+%% between them, which the 1.6.85 check of a pp-number refused as `invalid suffix '.4' on floating constant' -- and Apple's
+%% headers write one in each `API_AVAILABLE(macos(10.15.4))' since 1.6.161 answered their features: the mac job's reads of
+%% <stdlib.h> and <string.h> stopped there, and 163 C fixtures' builds lost malloc, free and strlen. The number after the
+%% key and its `=' passes as the text has it
+pp_avail_version([X1, X2|Xs], E, V, Xs) :- pp_unwrap(X1, E, _), E = tok(p, '=', _), pp_unwrap(X2, V, _), V = tok(num, Cs, _), pp_version_codes(Cs).
+pp_version_codes(Cs) :- Cs = [C|_], code_type(C, digit), forall(member(D, Cs), ( code_type(D, digit) ; D =:= 0'. ; D =:= 0'_ )), once(( member(D, Cs), ( D =:= 0'. ; D =:= 0'_ ) )).   % digits and a dot or an underscore between them: a plain integer, or a number of another shape, after the key keeps 1.6.85's check and words -- `s.deprecated = 08' is `invalid digit '8' in octal constant' still
 %% its operand, the parenthesized group as it stands -- a macro's #x is still unexpanded there
 pp_pragma_op(Xs, Ls, Rest, Ls1) :- pp_paren_next(Xs, Ls, Xs0, Ls0), pp_collect_args(Xs0, Ls0, _, _, _, Rest, Ls1).
 %% GCC's poison (1.6.84): the names of the pragma's line, and clang's words at a later use of one
@@ -1126,14 +1155,14 @@ pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
 pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(D, [define, undef, ifdef, ifndef, if, elif, elifdef, elifndef]),
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), !, pp_poison_use(L).
 pp_dir_poison(_, _, _).
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), ( pp_do_define(Rest) -> true ; true ), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
-pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
+pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
-pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L), Ls1 = Ls ).
+pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
 pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
 pp_directive_(elifdef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elifdef, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).       % C++23 (and C23): #elifdef X, #elifndef X
 pp_directive_(elifndef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elifndef, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).
@@ -1724,7 +1753,8 @@ pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), pp_skip_note(
 %% #undef, an #ifdef or an #ifndef of no name `macro name missing', and of a name that is no identifier `macro name must
 %% be an identifier'. Each was taken with no word: the stray directive ignored, the open group run to the file's end
 pp_skip_false_at(L, Ls, Ls1) :- pp_skip_false(Ls, Ls1, K), ( K == open -> pp_cond_open(L) ; K == eof -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
-pp_cond_open(L) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$pp_conds', [L|C]).
+pp_cond_open(L) :- pp_cond_open(L, -).
+pp_cond_open(L, G) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$pp_conds', [L|C]), ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ), nb_setval('$pp_cguards', [G|Gs]).
 %% ... AN ASKED CONDITION'S FAULTS (1.6.89; C17 6.10.1/1, 6.4.4.1): a number that is no constant in an #if's condition or in an
 %% #elif's that a false group before it asks, `#if 0 && 08', is its fault in clang's words at the directive's line, and an
 %% asked #elif of no expression `expected value in expression' (a taken group's later #elif is asked nothing, as clang has it);
@@ -1732,7 +1762,7 @@ pp_cond_open(L) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$
 pp_elif_asked(Ts, N) :- ( Ts == [] -> pp_dir_refuse(N, ['expected value in expression']) ; true ), pp_cond_nums(Ts, N).
 pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_dir_refuse(L, Xs) ; true ).
 pp_cond_branch(D, L) :- ( nb_current('$pp_conds', [_|_]) -> true ; atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
-pp_cond_left(closed) :- ( nb_current('$pp_conds', [_|C]) -> nb_setval('$pp_conds', C) ; true ).
+pp_cond_left(closed) :- ( nb_current('$pp_conds', [_|C]) -> nb_setval('$pp_conds', C), ( nb_current('$pp_cguards', [_|Gs]) -> nb_setval('$pp_cguards', Gs) ; true ) ; true ).
 pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_cond_end :- pp_current_file(F), atom_concat('$pp_cmt:', F, KC), nb_current(KC, L), integer(L), !, pp_dir_refuse(L, ['unterminated /* comment']).   % a comment that the file's end leaves open, at its line
 pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).

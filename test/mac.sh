@@ -28,14 +28,15 @@ trap 'rm -rf "$D"' EXIT
 XSECS=${MAC_SECS:-1800}; XMB=${MAC_MB:-2800}   # each build's caps: the first fixtures read the headers cold
 failures=0
 # WHAT A FAILURE ON THE MAC NEEDS TO BE REPRODUCED ON A BOX WITH NO MAC (1.6.161): with MAC_KEEP, the CI's logs, a C++ fixture
-# whose build failed is kept as clang++'s preprocessed text, cicilang++'s IR and the build's every line (keep/), so that the
+# whose build failed is kept as clang++'s preprocessed text, its words apart (1.6.163), cicilang++'s IR and the build's every
+# line (keep/), so that the
 # text is built there for an Apple target; it is no check, and the gate's verdict is the same with it or without it
 keep_cpp() {   # keep_cpp NAME DIR SRC FLAGS
   [ -n "${MAC_KEEP:-}" ] && [ -d "$MAC_KEEP" ] || return 0
   mkdir -p "$MAC_KEEP/keep"; cp "$D/$1.log" "$MAC_KEEP/keep/$1.build"
   # shellcheck disable=SC2086
-  ( cd "$2" && $REF $4 -E "$3" > "$MAC_KEEP/keep/$1.clang.ii" 2>&1; ccl_xcapped "$CXX" $4 -S -emit-llvm "$3" -o "$MAC_KEEP/keep/$1.ll" ) > /dev/null 2>&1 < /dev/null
-  echo "     kept: keep/$1.build, keep/$1.clang.ii, keep/$1.ll"
+  ( cd "$2" && $REF $4 -E "$3" > "$MAC_KEEP/keep/$1.clang.ii" 2> "$MAC_KEEP/keep/$1.clang.err"; ccl_xcapped "$CXX" $4 -S -emit-llvm "$3" -o "$MAC_KEEP/keep/$1.ll" ) > /dev/null 2>&1 < /dev/null
+  echo "     kept: keep/$1.build, keep/$1.clang.ii and its words apart, keep/$1.ll"
 }
 echo "-- C++ on this machine, $(uname -s) on $(uname -m): test/cpp/abi.list, each fixture built by cicilang++ and by $CLANGXX over its libc++, run and compared"
 for src in $(sed -e 's/#.*//' -e '/^ *$/d' -e "s|^|$ROOT/test/cpp/|" "$ROOT/test/cpp/abi.list"); do
@@ -127,15 +128,19 @@ dm pre empty.c "the predefined macros, the version macros and the multi-versioni
 printf 'int main(void) { return 0; }\n' >> "$D/all.c"
 dm_own; dm hdrs all.c "the macros of the $hok headers, the freestanding headers' apart" own
 # ... AND EACH C FIXTURE THAT THE COMPILE GATE'S LOG, IN MAC_KEEP, NAMES FAIL (1.6.161): its two preprocessed texts, clang's
-# and cicilang's, and its build's every line, which the compile gate's line cuts to its first
+# and cicilang's, and its build's every line, which the compile gate's line cuts to its first; each text's words apart from it
+# (1.6.163: they stood in the text, broke its lines and read as its tokens elsewhere), and the two links' commands, clang's
+# reference's and that of cicilang's object, by -###
 if [ -n "${MAC_KEEP:-}" ] && [ -f "$MAC_KEEP/gate-compile.log" ]; then
   mkdir -p "$MAC_KEEP/keep"; kc=0
   for n in $(sed -n 's/^FAIL \([A-Za-z0-9_]*\) .*/\1/p' "$MAC_KEEP/gate-compile.log" | LC_ALL=C sort -u); do
     [ -f "$ROOT/test/c/run/$n.c" ] || continue
     st=""; [ -f "$ROOT/test/c/run/$n.std" ] && st=$(cat "$ROOT/test/c/run/$n.std")
     # shellcheck disable=SC2086
-    ( cd "$ROOT/test/c/run" && "$CLANG" ${SDK:+-isysroot $SDK} $st -E "$n.c" > "$MAC_KEEP/keep/$n.clang.i" 2>&1
-      ccl_xcapped "$CC" $st -E "$n.c" > "$MAC_KEEP/keep/$n.ccl.i" 2>&1; ccl_xcapped "$CC" $st "$n.c" -o "$D/keep_$n" > "$MAC_KEEP/keep/$n.build" 2>&1 ) < /dev/null
+    ( cd "$ROOT/test/c/run" && "$CLANG" ${SDK:+-isysroot $SDK} $st -E "$n.c" > "$MAC_KEEP/keep/$n.clang.i" 2> "$MAC_KEEP/keep/$n.clang.err"
+      ccl_xcapped "$CC" $st -E "$n.c" > "$MAC_KEEP/keep/$n.ccl.i" 2> "$MAC_KEEP/keep/$n.ccl.err"; ccl_xcapped "$CC" $st "$n.c" -o "$D/keep_$n" > "$MAC_KEEP/keep/$n.build" 2>&1
+      { echo "== clang's build of the fixture, as the compile gate's reference builds it:"; "$CLANG" -w $st -### "$n.c" -o "$D/keep_ref_$n" 2>&1
+        echo "== the link of cicilang's object, as ccl_link/3 runs it:"; ccl_xcapped "$CC" $st -c "$n.c" -o "$D/keep_$n.o" > /dev/null 2>&1 && cc -### "$D/keep_$n.o" -o "$D/keep_$n" 2>&1; } > "$MAC_KEEP/keep/$n.links" 2>&1 ) < /dev/null
     kc=$((kc + 1))
   done
   echo "-- kept for their reproduction elsewhere: $kc C fixtures that the compile gate failed (keep/)"

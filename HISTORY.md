@@ -479,6 +479,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.160 | the mac job's failures mended -- the gates' clang on a Mac LLVM 23's, the case patterns for bash 3.2, checks that name their system, a Darwin triple's deployment target, GCC's alias and Mach-O's sections on Darwin, no _FORTIFY_SOURCE, Mach-O's constructor order, the format's types, the CPU flags' order and a hexadecimal long double by the target, the Mac's C library in the Mac's gate | flow 0 findings, toolchain 17, reader 180, compile 736, driver 624, objects 29, proof, cross 384, libcxx 24; owed: cpp, ccllib; 35 of 35 broken copies caught |
 | 1.6.161 | a report of another program's author and the forms beside it -- the store's key of a read's macros, #line's places, -O's macros, -O and -Og, -ansi, -dM after an #undef, a predefined macro of three parameters, the attributes' and features' answers, an old deployment target's macros and deletes, a named CPU's macros; 1.6.160's last two gates and the mac job's verdict: the deployment target with no --target, an alloca's alignment, clang's every library builtin, a Darwin attribute in an own header, Apple's features and hint attributes, the gates on a Mac and the texts they keep | the chain GREEN: flow 0 findings, toolchain 17, reader 181, compile 736, driver 634, objects 29, proof, cross 384, libcxx 24, cpp 2406, ccllib 806; 1.6.160's C++ gate and ccllib gate GREEN; 38 of 38 broken copies caught |
 | 1.6.162 | #line's places in the doors' error terms and tree, the second report of another program's author -- a syntax error's, an #error's, a refusal's and a check's where, each mapping kept with its read's top file, the command's words mapped once, the tree's lines and -ast-dump's (the owner's decision); C++'s calls of the math functions LLVM's intrinsics, called and never invoked; a unit's external definition of a math function clang's builtin still; the nullability and availability features on every target | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 637, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 25 of 25 broken copies caught |
+| 1.6.163 | the mac job's failures over 1.6.161 -- an availability attribute's version is no constant, so Apple's headers are read whole again; an own header's macro stands after a library header that defines it under #ifndef N alone, as Apple's <sys/param.h> MIN; the Mac's gate keeps each text's words apart and both links' commands | the chain GREEN: flow 0 findings, toolchain 17, reader 183, compile 736, driver 639, objects 29, proof, mac 50, cross 384, libcxx 24, cpp 2407, ccllib 806; 12 of 12 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -36766,3 +36767,51 @@ no run, and reads lineterm.c now; the command's read through the door, as the dr
 whose words take the term's line -- a syntax error after `#line 100` alone did not do it either, its words reading the stuck
 tokens' lines, and an `#error` there did; and the unit's own math function, as no fixture defined one, which found item 5.
 Each was caught after its form was added: 25 of 25.
+
+## 1.6.163 — the mac job's failures over 1.6.161: an availability attribute's version, a library header's #ifndef N, the kept texts
+
+**1.6.163: WHAT THE MAC JOB OVER 1.6.161 FOUND (run 49950651706, 1.6.162's entry), ITS CAUSE FOUND HERE AND THE FORMS BESIDE IT
+PROBED.** The run failed 163 C fixtures, 12 reader checks, 65 driver checks and 13 of the Mac's gate, nearly all by one cause, and
+the texts that it kept had clang's words among their lines. This step mends the cause and one failure that hid behind it, and
+keeps the texts apart, so that the next run shows what lies behind.
+
+1. AN AVAILABILITY ATTRIBUTE'S VERSION IS NO CONSTANT (`pp_avail_version/4`, `pp_version_codes/1`, reader 291): after
+   `introduced=`, `deprecated=` and `obsoleted=`, a pp-number of digits with a dot or an underscore between them --
+   `10.15.4`, `10_15_4`, one that a macro's argument gives -- is passed on as the version that clang's attribute parser
+   reads, where 1.6.85's check of a pp-number refused it as `invalid suffix '.4' on floating constant`. 1.6.161 answered the
+   availability features on a Darwin target, so Apple's headers wrote such versions in every `API_AVAILABLE(...)`, and each
+   read of <stdlib.h> stopped at <_stdlib.h>'s line 241: a library function -- `malloc` in 52, `free` in 17, `strlen` in 12
+   -- was undeclared in 129 of the 163 failed fixtures, and `tvector.c` met the refusal itself. A member named `deprecated` given `08` is refused in clang's words still, as a version needs a dot or
+   an underscore. `test/c/availver.c` (the driver gate), on Linux and on Apple's arm64.
+2. AN OWN HEADER'S MACRO STANDS AFTER A LIBRARY HEADER THAT DEFINES IT UNDER `#ifndef N` ALONE (`pp_sguard_note/1`,
+   `pp_yield_kept/2`, `'$pp_cguards'`, the table's `#guarded`, reader 291): 0.298 gave a name that the program's own header
+   defines to the next library table that defines it, as glibc's <sys/param.h> defines MIN again; Apple's has `#ifndef MIN`
+   around its MIN, so clang keeps the own header's `#define MIN(a, b) 99` after it, and `ownundef.c` printed 3 on the Mac where
+   clang prints 99 -- cicilang's -E text gave 99, as the run's directives ran, and its build 3, as the table answered. Each run
+   now keeps the names of its open groups of `#ifndef N`, `#if !defined(N)` and `#if !defined N`, notes each #define's name
+   under such a group of its name or out of all of them, and the table names under `#guarded` the names that it defined under
+   such a group alone; a name of the own header's that the table so names is not yielded while the own definition stands. One
+   that the library's run defined out of such a group too yields as before (glibc's MIN, which `ownundef.c` holds to 3), and so
+   does one that the own header undefined, as the group then runs. The probe of the step, MIN, MAX, AVG, CLAMP and SPAN beside
+   a library header by `-isystem`, gave `3 7 5 11` before and clang's `99 98 5 12` after, as C and as C++.
+   `test/c/ownguard.c` over `ownguard_h.h` and `sysguard/ownguard_lib.h` (the driver gate), WIDTH among them, defined under its
+   #ifndef, undefined and defined again out of it.
+3. THE MAC'S GATE KEEPS EACH TEXT'S WORDS IN A FILE APART AND BOTH LINKS' COMMANDS (`test/mac.sh`): the kept -E texts of a C
+   fixture and the clang++ -E text of a C++ one were written with `2>&1`, so clang's warnings stood among their lines, broke
+   them and read as their tokens where this box built them -- a reproduction of `tvector.c` over the kept text failed where the
+   Mac had not; the words go to `.clang.err` and `.ccl.err` now. And for a fixture whose link fails, it keeps `NAME.links`:
+   clang's reference build's commands and those of cicilang's object, each by `-###`, as `weakalias.c`'s and `gnusync.c`'s
+   undefined weak function links for clang's build and not for cicilang's, their objects' symbols, build versions and
+   relocation alike.
+4. THE MAC GATE'S RULE HAD LOST A SENTENCE: 1.6.161's edit of `RULES.md`'s gate topic cut the words of `MAC_KEEP` that its
+   entry gave; they stand again, with item 3's.
+
+THE MAC JOB OVER 1.6.162 was not started: its commit changed no Darwin read, and the run of item 1's tree is this commit's.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (679 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 183 ok (5 s); the compile gate GREEN, 736 ok and 0 failed (65 s); the driver GREEN, 639 ok and 0 failed (1151 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 50 ok (250 s); the cross gate GREEN, 384 ok (442 s); the library read GREEN, 24 ok (258 s); the C++ gate GREEN, 2407 ok (2233 s); the ccllib gate GREEN, 806 ok (2855 s).
+
+THE BROKEN COPIES: 12 texts of the library, each a rule of this step broken on purpose -- the availability version's clause off, one of its
+three keys taken away, its dot or underscore not asked and its underscore not taken; the yield kept for no name, an #ifndef's
+group and an `#if !defined(N)''s and an `#if !defined N''s noted not, a #define out of such a group noted not, the own
+definition's test off, an #endif that leaves its group's name, and the table's `#guarded' never written. 12 of 12 were caught
+at their first run, the availability check catching the first four and the own-guard check the other eight.
