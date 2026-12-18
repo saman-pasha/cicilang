@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.172 the versions are: the module 1.6.172 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 300 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 330 (`ccl_lowering_version/1`,
+At 1.6.173 the versions are: the module 1.6.173 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 301 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 331 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -381,7 +381,8 @@ In `RULES.md`:
   `proof/*.o`, `KB/`, `*.log` (`.gitignore`). A PROBE WRITES ITS OUTPUT OUTSIDE THE TREE: `git add -A` takes every file
   that `.gitignore` does not name, and 1.6.170's commit took `test/c/c.cl` and `test/c/c.tr`, a probe's two outputs in
   the tree's `test/c`; 1.6.171 removes them, and the step's commit refuses a new file whose extension no file of the
-  repository has. (from the start, 0.103, 0.221, 1.6.171)
+  repository has; the test SDKs' `SDKSettings.json`, under `test/c/sdk`, are the one name that it takes. (from the
+  start, 0.103, 0.221, 1.6.171, 1.6.173)
 
 ## Where things are
 
@@ -784,7 +785,19 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             declarations of one function, a line a program, each clang's verdict, for the driver gate
                             (1.6.171); constwords.c, the objects of static storage that are constants and those that are
                             not, a thread's among them, held to clang's IR word by word, and constowners.c, const
-                            objects that a drop writes or that own, which stay globals, for the driver gate (1.6.172)
+                            objects that a drop writes or that own, which stay globals, for the driver gate (1.6.172);
+                            builtinforms.c, 241 library builtins' __builtin_ forms called and thrown away,
+                            ownbuiltins.c, builtins' names that the unit declares itself, widebuiltins.c, the wide
+                            string functions and C23's math functions declared again with other types, machosec.c and
+                            machosec23.c, a Darwin target's sections that Mach-O refuses at each declaration, C23's form
+                            and a string that a macro writes among them, depnested.c over lk_depouter.h, a deprecated
+                            function of a library header that another includes, and implicitfns.c, aftererr_lib.c,
+                            aftererr_stop.c, aftererr_clash.c and aftererr_tok.c, the words around an error of the unit,
+                            each for the driver gate (1.6.173)
+test/c/sdk/                 the test SDKs of Apple's form (1.6.173): MacOSX15.5.sdk with its full SDKSettings.json,
+                            MacOSX14.2.sdk with settings that clang cannot parse, and MacOSX13.3.sdk with none, a header
+                            in its usr/include; the driver gate's $SDKROOT under 17 triples and the objects' build
+                            versions
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -797,7 +810,8 @@ test/c/syslib/include/      library headers of the gates' own (1.6.166), a libra
                             lk_maccdefs.h, Apple's <string.h>, <stdio.h> and <sys/cdefs.h>, their form -- no mempcpy, the
                             copies and the formats macros over the _chk builtins, sprintf deprecated by a macro, and
                             lk_intl.h, GNU gettext's <libintl.h>, its form on a Mac, gettext a macro of libintl_gettext
-                            (1.6.170)
+                            (1.6.170); lk_depouter.h over lk_depinner.h, a function deprecated by a macro in a header that
+                            another library header includes, Apple's <stdio.h> over <sys/cdefs.h> (1.6.173)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -1407,7 +1421,11 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             two pointees, each refused in clang++'s words; constwords.cpp, C++'s objects of static
                             storage word by word against clang++'s IR, and externinit.cpp, extern definitions that the
                             run time makes with clang++'s warning of each that is not const, for the driver gate
-                            (1.6.172)
+                            (1.6.172); ownbuiltins.cpp, builtins' names of C++ linkage, a namespace's and a class's,
+                            machosec.cpp, a class's static member's section that Mach-O refuses, depnested.cpp over
+                            ../c/syslib/include/lk_depouter.h, the nested header's deprecated function of C linkage, and
+                            aftererr_tok.cpp, the words around an error of the file's tokens, for the driver gate
+                            (1.6.173)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1726,7 +1744,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             defined with its objects, plaindtors.cpp, objects of static storage that no constructor
                             makes, destroyed after main, globalarrays.cpp, global arrays of objects made element by
                             element, threadlocals.cpp, a block's thread_local objects in three threads, and
-                            autoptrs.cpp, an auto under a pointer at namespace scope (1.6.172)
+                            autoptrs.cpp, an auto under a pointer at namespace scope (1.6.172); staticmathnames.cpp, static
+                            functions and an unnamed namespace's of the math library's names, each the unit's own
+                            (1.6.173)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

@@ -46,7 +46,8 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
+ccl_lowering_version(331).   % 331 (1.6.173): a library builtin's __builtin_ form has its function's attribute (ir_builtin_fattr/2) and a builtin's name that the unit owns none (ir_lib_name_own/1); the wide string functions are library builtins; a call of a function that nothing declares, and of abs, labs and llabs, goes on (ir_call/4); the words in code that no path reaches are held to the body's end (ir_warn_held_dead/1); a Darwin target's module names the SDK's version (ir_sdk_flag/1) and its section that Mach-O refuses is said at each declaration
+%% ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
 %% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
 %% ccl_lowering_version(328).   % 328 (1.6.170): strncat's size over the _chk builtin; an undeclared library function is an error that the lowering goes on from, the call the builtin's; a deprecated function of C linkage in C++; the object size of type 1 and 3, a member's own; a wide format by the target's own wide type; a format through a function that format_arg marks; a C++ enumeration's argument held at its promoted type; a va_list parameter's Itanium name by the target -- a kept IR of a unit with such a call holds other words or symbols
 %% ccl_lowering_version(327).   % 327 (1.6.169): the driver says clang's errors of an attribute's arguments, of two attributes that are not compatible and of an attribute on a subject of every scope (dr_uattr_item_words/6, dr_uattr_decls/3), and a build that such an error stops keeps no IR; the reader's notes of a parameter's attributes, of deprecated with arguments that are no strings and of gnu_inline in a body changed what a function is told (ccl_param_notes_saved/1, ccl_deprecated_taken/1, ccl_gnu_inline_saved/1): a kept IR of the older rules is not served.
@@ -315,7 +316,11 @@ ir_refs_([], R, R).
 ir_refs_([A|As], R0, R) :- ir_refs(A, R0, R1), ir_refs_(As, R1, R).
 
 ir_units([]).
-ir_units([unit(Is)|Us]) :- findall(N, ( member(function(_, static, _, N, _, _, B), Is), B \== none ), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own static functions, whom no library builtin's call takes (1.6.159, ir_math_call/3); an external definition of the name is the builtin still, as clang's (1.6.162)
+ir_units([unit(Is)|Us]) :- findall(N, ir_unit_static_def(Is, N), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own static functions, whom no library builtin's call takes (1.6.159, ir_math_call/3); an external definition of the name is the builtin still, as clang's (1.6.162)
+%% ... in a linkage specification and a namespace too (1.6.173): `extern "C" { static double sqrt(double x) { ... } }' was
+%% libm's sqrt to a call
+ir_unit_static_def(Is, N) :- member(I, Is),
+    ( I = function(_, static, _, N, _, _, B), B \== none ; I = extern_c(_, Js), ir_unit_static_def(Js, N) ; I = namespace(_, _, Js), ir_unit_static_def(Js, N) ).
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
     ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
@@ -337,7 +342,7 @@ ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_deps', none), nb_se
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
     nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
     nb_setval('$ir_maps', []), nb_setval('$ir_gdrops', []), nb_setval('$ir_packed', []), nb_setval('$ir_statics', 0), nb_setval('$ir_dbg_file', '!3'), nb_setval('$ir_dbg_hfiles', []), cpp_reset('$ir_hfile'/2),
-    nb_setval('$ir_dbg_md', []), nb_setval('$ir_dbg_n', 5), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_fn_line', 0),
+    nb_setval('$ir_dbg_md', []), nb_setval('$ir_dbg_n', 5), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_fn_line', 0), nb_setval('$ir_dead_warns', []),
     nb_setval('$ir_dbg_types', []), nb_setval('$ir_dbg_globals', []), nb_setval('$ir_dbg_retained', []), nb_setval('$ir_dbg_gvars', []), nb_setval('$ir_dbg_args', []), nb_setval('$ir_gline', 0), nb_setval('$ir_dbg_nss', []), nb_setval('$ir_dbg_smembers', []),
     nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_scopes', []), nb_setval('$ir_dbg_top', no), nb_setval('$ir_dbg_traps', []),
     nb_setval('$ir_masm', []),                                            % the module's asm lines (0.215, ir_module_asm/1)
@@ -928,6 +933,7 @@ ir_dbg_encoding(T, E) :- ccl_resolve_type(T, base(_, S)),
 ir_dbg_base_name(S, Name) :- findall(W, ( member(X, S), ( atom(X) -> W = X ; X = bitint(int(K)) -> atomic_list_concat(['_BitInt(', K, ')'], W) ; fail ) ), Ws), ( Ws == [] -> Name = '?' ; atomic_list_concat(Ws, ' ', Name) ).
 %% the module's own: the compile unit over the one file, the two flags LLVM asks, the type every subprogram shares
 ir_dbg_module(Lines) :-
+    ( ir_sdk_flag(SF) -> ir_dbg_next(SN), atomic_list_concat([', !', SN], SR), atomic_list_concat(['!', SN, ' = ', SF], SL), SLs = [SL] ; SR = '', SLs = [] ),   % the SDK's version (1.6.173)
     (   ir_dbg_on(F)
     ->  ( ccl_lang(cpp) -> Lang = 'DW_LANG_C_plus_plus_14' ; Lang = 'DW_LANG_C11' ), ( catch(ccl_version(V0), _, fail) -> V = V0 ; V = '' ),
         ir_dbg_dir_base(F, Dir, Base), ir_dbg_escape(Base, EBase), ir_dbg_escape(Dir, EDir),
@@ -938,8 +944,16 @@ ir_dbg_module(Lines) :-
         ( MacT \== '', catch(pp_os(darwin), _, fail) -> DV = 4 ; DV = 5 ), atomic_list_concat(['!1 = !{i32 7, !"Dwarf Version", i32 ', DV, '}'], DVL),   % -fdebug-macro on a Mac: DWARF 4's .debug_macinfo (0.225, ir_dbg_macros/3)
         atomic_list_concat(['!3 = !DIFile(filename: "', EBase, '", directory: "', EDir, '")'], FL),
         nb_getval('$ir_dbg_md', Ms0), reverse(Ms0, Ms1), nb_getval('$ir_dbg_retained', Rs0), reverse(Rs0, Rs), ir_dbg_retain(Ms1, Rs, Ms),
-        Lines = ['', '!llvm.dbg.cu = !{!0}', '!llvm.module.flags = !{!1, !2}', CU, DVL, '!2 = !{i32 2, !"Debug Info Version", i32 3}', FL, '!4 = !DISubroutineType(types: !{null})'|Ms]
+        atomic_list_concat(['!llvm.module.flags = !{!1, !2', SR, '}'], MFL), append(Ms, SLs, Ms2),
+        Lines = ['', '!llvm.dbg.cu = !{!0}', MFL, CU, DVL, '!2 = !{i32 2, !"Debug Info Version", i32 3}', FL, '!4 = !DISubroutineType(types: !{null})'|Ms2]
+    ;   SLs = [SL1] -> atomic_list_concat(['!llvm.module.flags = !{!', SN, '}'], MFL), Lines = ['', MFL, SL1]
     ;   Lines = [] ).
+%% A DARWIN TARGET'S MODULE NAMES THE SDK'S VERSION (1.6.173; clang's CodeGenModule, `SDK Version' from the Darwin toolchain's
+%% SDK): `!{i32 2, !"SDK Version", [2 x i32] [i32 15, i32 5]}' under $SDKROOT's macOS 15.5 (pp_sdk_version/1), the object's
+%% LC_BUILD_VERSION `sdk 15.5' by it, where the compiler's object had `sdk n/a'
+ir_sdk_flag(SF) :- catch(pp_os(darwin), _, fail), catch(pp_sdk_version(V), _, fail), V = [_|_], length(V, N),
+    findall(E, ( member(X, V), atom_concat('i32 ', X, E) ), Es), atomic_list_concat(Es, ', ', ET),
+    atomic_list_concat(['!{i32 2, !"SDK Version", [', N, ' x i32] [', ET, ']}'], SF).
 %% -fdebug-macro (0.134): THE MACROS, as clang describes them -- the main file's `DIMacroFile' (its `#define's and `#undef's
 %% at their lines; each header it enters a `DIMacroFile' of its own at the line of the `#include', a `DIFile' per header),
 %% then every predefined macro and every `-D' at line 0: the compile unit's `macros:'. The events are the driver's
@@ -5591,9 +5605,17 @@ ir_call(global_fn(N), Args, V, RT) :- atom(N), ccl_gdeclared(N, T0), ccl_resolve
 %% said after it, the call lowered as the builtin's: the error ended the function's walk, and on a Mac every later word of
 %% the function was lost. The build fails at its end, as a build with an error of the file's tokens does (dr_hard_word/1)
 ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
-    catch(dr_lib_fn(N, _, _), _, fail), atom_concat('__builtin_', N, B), ccl_lib_builtin(B, _, _), !,
+    catch(dr_lib_fn(N, _, _), _, fail), atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), !,   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
     ( nb_current('$ir_implicit_lib', Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval('$ir_implicit_lib', [N|Ns0]), ir_warn(undeclared_lib(N)) ),
     ir_call(id(B), Args, V, RT).
+%% ... AND A NAME THAT NOTHING DECLARES, below C23 (1.6.173; clang's ImplicitlyDefineFunction): `undeclared_fn(argc)' is `call to
+%% undeclared function' once in each function that calls it, said at once, and the call is lowered as one of `int N(...)', its
+%% arguments promoted, so that the function's later words and the later functions' are said; the build fails at its end. The
+%% error had ended the unit's walk, and every word after it was lost
+ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'), \+ ccl_c_at_least(23),
+    \+ catch(dr_lib_fn(N, _, _), _, fail), !,
+    ( nb_current('$ir_implicit_fns', Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval('$ir_implicit_fns', [N|Ns0]), ir_warn(undeclared_fn(N)) ),
+    ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
 ir_call(F, Args, V, RT) :-
@@ -5743,6 +5765,8 @@ ir_lib_fn_text(RT, Ps, Var, Sfx, Text) :- ( Ps == [], Var \== true -> As = void 
 ir_lib_code_text(z, _, '__size_t', 'unsigned long') :- !.
 ir_lib_code_text(s, yes, 'char *restrict', 'char *restrict') :- !.
 ir_lib_code_text(c, yes, 'const char *restrict', 'const char *restrict') :- !.
+ir_lib_code_text(C, _, T, T) :- memberchk(C, [w, ws, wc]), !, ir_wchar_words(Ws), atomic_list_concat(Ws, ' ', WT),   % the wide functions' (1.6.173): the target's wchar_t by its own words, `unsigned int' on aarch64 Linux
+    ( C == w -> T = WT ; C == ws -> atomic_list_concat([WT, ' *'], T) ; atomic_list_concat(['const ', WT, ' *'], T) ).
 ir_lib_code_text(C, _, T, T) :- memberchk(C-T, [v-void, n-void, i-int, p-'void *', q-'const void *', s-'char *', c-'const char *', d-double, f-float, e-'long double', dx-'_Complex double', fx-'_Complex float', ex-'_Complex long double']), !.
 ir_warn_file(W, Name, L) :- ( catch('$ir_hfile'(Name, P), _, fail), atom(P) -> true ; P = none ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(W, P, L)|Ws]).
 ir_noproto_note(Name, FL, Params, Var) :- atom(Name), Var == q(false, [noproto]), ccl_lang(c), !,
@@ -6462,8 +6486,22 @@ ir_fn_fattr(N, T, A) :- ( ir_fattr_of(N, T, fattr(const)) -> DC = yes ; DC = no 
     ( ir_fattr_of(N, T, fattr(pure)), \+ ( ccl_gattr_of(T, fattr(const)), ccl_gattr_of(T, fattr(pure)) ) -> DP = yes ; DP = no ),   % one declaration's const hides its own pure; a pure of another declaration stands
     ( catch(ir_lib_fattr(N, T, B0), _, fail) -> B = B0 ; B = none ),
     ( ( DP == yes ; B == pure ) -> A = pure ; ( DC == yes ; B == const ) -> A = const ).
-ir_lib_fattr(N, T, K) :- ( nb_current('$ir_libattrs', yes) -> true ; ensure_loaded(library(ccl_libattrs)), nb_setval('$ir_libattrs', yes) ),
+ir_lib_fattr(N, T, K) :- \+ ir_lib_name_own(N), ( nb_current('$ir_libattrs', yes) -> true ; ensure_loaded(library(ccl_libattrs)), nb_setval('$ir_libattrs', yes) ),
     ccl_lib_fattr(N, K, When, Sig0), ir_lib_fattr_when(When), ir_lib_sig_wide(Sig0, Sig), catch(ccl_resolve_type(T, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, Sig), !.
+%% A FUNCTION OF THE NAME THAT IS NOT THE C LIBRARY'S IS NO BUILTIN (1.6.173; clang's FunctionDecl::getBuiltinID; the mac job
+%% over 1.6.170): the unit's own static function -- `static int isspace(int c) { ... }' and `isspace(i);' says nothing --,
+%% and in C++ a function of C++ language linkage, which Apple's <_ctype.h> defines `toupper' and `isdigit' as, inline and
+%% outside its linkage specification. An inline definition of C linkage and an external definition are the builtin still.
+%% Each said the library function's warning
+ir_lib_name_own(N) :- nb_current('$ir_unit_defs', Ds), memberchk(N, Ds), !.
+ir_lib_name_own(N) :- ccl_lang(cpp), \+ catch(cpp_c_name(N), _, fail), \+ catch(cpp_header_c_name(N), _, fail), !.
+%% ... and LIBC++'S PREFERRED OVERLOADS, where the C library has no const-correct ones (libc++'s <wchar.h> and <string.h>,
+%% `_LIBCPP_PREFERRED_OVERLOAD', an `enable_if(true)' that clang ranks before the C declaration): on a Mac `wcschr(w, c)' calls
+%% libc++'s inline `wcschr', which is no builtin, and clang++ says no `pure' word of it -- glibc's own overloads, which the
+%% macro `_LIBCPP_WCHAR_H_HAS_CONST_OVERLOADS' names, are the C library's and keep it
+ir_lib_name_own(N) :- ccl_lang(cpp), ir_libcxx_preferred(N, H, M), catch(pp_defined(H), _, fail), \+ catch(pp_defined(M), _, fail), !.
+ir_libcxx_preferred(N, '_LIBCPP_WCHAR_H', '_LIBCPP_WCHAR_H_HAS_CONST_OVERLOADS') :- memberchk(N, [wcschr, wcspbrk, wcsrchr, wcsstr, wmemchr]).
+ir_libcxx_preferred(N, '_LIBCPP_STRING_H', '_LIBCPP_STRING_H_HAS_CONST_OVERLOADS') :- memberchk(N, [strchr, strpbrk, strrchr, memchr, strstr]).
 %% a wide function's `'$wchar'' is the target's wchar_t: C++'s own type, and in C the type of `__WCHAR_TYPE__' -- an int on
 %% x86-64 Linux and on Darwin, an unsigned int on aarch64 Linux, where `int wcscmp(const int *, const int *)' is no builtin
 ir_lib_sig_wide(T0, T) :- ( T0 = base(Q, ['$wchar']) -> ir_wchar_words(Ws), T = base(Q, Ws) ; compound(T0) -> T0 =.. [F|As0], maplist(ir_lib_sig_wide, As0, As), T =.. [F|As] ; T = T0 ).
@@ -6480,6 +6518,13 @@ ir_fattr_result(N, T, A) :- ( ir_fattr_of(N, T, fattr(wur)) -> A = wur ; ir_fatt
 ir_fn_void(fn(R, _, _)) :- catch(ccl_resolve_type(R, base(_, Ss)), _, fail), is_list(Ss), memberchk(void, Ss).
 ir_builtin_fattr(N, pure) :- memberchk(N, ['__builtin_nan', '__builtin_nanf', '__builtin_nanl', '__builtin_nans', '__builtin_nansf', '__builtin_nansl']), !.
 ir_builtin_fattr(N, const) :- atom(N), atom_concat('__builtin_', B, N), ir_const_builtin(B), !.
+%% ... AND THE `__builtin_' FORM OF A LIBRARY BUILTIN HAS THE LIBRARY FUNCTION'S ATTRIBUTE (1.6.173; the mac job over 1.6.170):
+%% `__builtin_sqrt(d);' is the const warning where the math functions set no errno, a Darwin target, and `__builtin_wcslen(w);'
+%% the pure one on every target -- 241 of the table's 258 names have the form, and clang 23 says of each what it says of the
+%% name. The list above had the forms that are const on every target, so the others said nothing
+ir_builtin_fattr(N, K) :- atom(N), atom_concat('__builtin_', B, N), B \== '', catch(ir_lib_name_fattr(B, K), _, fail), !.
+ir_lib_name_fattr(B, K) :- ( nb_current('$ir_libattrs', yes) -> true ; ensure_loaded(library(ccl_libattrs)), nb_setval('$ir_libattrs', yes) ),
+    ccl_lib_fattr(B, K, When, _), ir_lib_fattr_when(When), !.
 ir_const_builtin(B) :- memberchk(B, [abs, labs, llabs, popcount, popcountl, popcountll, popcountg, parity, parityl, parityll, ffs, ffsl, ffsll, clz, clzl, clzll, clzg,
     ctz, ctzl, ctzll, ctzg, clrsb, clrsbl, clrsbll, classify_type, constant_p, unpredictable, bswap16, bswap32, bswap64, bswapg, bitreverse8, bitreverse16,
     bitreverse32, bitreverse64, rotateleft8, rotateleft16, rotateleft32, rotateleft64, rotateright8, rotateright16, rotateright32, rotateright64, expect,
@@ -6978,12 +7023,20 @@ ir_io_blank([item(Ds, V)|Is], Bs, O0, O, [item(Ds, V1)|Is1]) :- O1 is O0 + 1,
 %% not evaluate (ir_dead_when/3); and none in a cleanup's call, which the attribute makes ('$ir_quiet'). Each said
 ir_warn(_) :- nb_current('$ir_quiet', yes), !.
 ir_warn(_) :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.   % none in a library's function: clang says none in a system header (1.6.106)
-ir_warn(What) :- \+ ir_warn_at_once(w(What, _, _)), ( nb_current('$ir_unreached', yes) ; nb_current('$ir_dead', yes) ), !.
+ir_warn(What) :- \+ ir_warn_at_once(w(What, _, _)), ( nb_current('$ir_unreached', yes) ; nb_current('$ir_dead', yes) ), !, ir_warn_held_dead(What).
 ir_warn(What) :-
     (   nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> L = GL, ( nb_current('$ir_gname', D) -> true ; D = none )
     ;   nb_current('$ir_line', L0), integer(L0) -> L = L0, nb_getval('$ir_fn', D) ; L = 0, D = none ),
     ( atom(D), catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = none ),   % the program's own header's file, where it defines the object or the function
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
+%% ... AND KEPT APART FOR AN ERROR (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings, which says every word that it held
+%% where an error came before the function's end, with no walk of the CFG; the mac job over 1.6.170): a function's word in
+%% code that no path reaches goes to '$ir_dead_warns' with the function's name and line, and the driver says it where the
+%% unit's error stands before the body's closing brace (dr_after_errors/4) -- Apple's `memcpy' is the `_chk' builtin, and
+%% `if (0) memcpy(b4, b8, 8);' after a call of the undeclared `mempcpy' is clang's warning
+ir_warn_held_dead(What) :- nb_current('$ir_fn', F), atom(F), F \== file, nb_current('$ir_fn_line', FL), integer(FL), FL > 0, nb_current('$ir_line', L), integer(L), L > 0, !,
+    ( catch('$ir_hfile'(F, P), _, fail), atom(P) -> true ; P = none ), ( nb_current('$ir_dead_warns', Ds) -> true ; Ds = [] ), nb_setval('$ir_dead_warns', [d(w(What, P, L), F, FL)|Ds]).
+ir_warn_held_dead(_).
 %% THE ORDER OF A FUNCTION'S WARNINGS (1.6.105), as clang says them: first those that its parse says at once, in their order --
 %% an excess item, a pointer's conversion or comparison, a comparison thrown away, a constant's overflow --, then those that it
 %% keeps to the body's end and says where a path reaches them (Sema's DiagRuntimeBehavior: a value thrown away, a comma's left
@@ -7278,7 +7331,7 @@ ir_side_effect(E) :- compound(E), \+ ir_sizeof_like(E), ( ir_side_effect_node(E)
 ir_side_effect_node(assign(_, _, _)).
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -8140,8 +8193,14 @@ ir_darwin_attrs(Ts, L) :- catch(pp_os(darwin), _, fail), integer(L), L > 0, !,
 ir_darwin_attrs(_, _).
 ir_darwin_alias(T, L) :- ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, pweak), !, throw(error(not_lowered(alias_darwin), where(file, line(L)))).
 ir_darwin_alias(_, _).
-ir_darwin_section(T, L) :- ccl_gattr_of(T, section(S)), ir_macho_section_fault(S, W), !, throw(error(not_lowered(macho_section(W)), where(file, line(L)))).
+ir_darwin_section(T, L) :- ccl_gattr_of(T, section(S)), ir_macho_section_fault(S, W), !, ir_darwin_word(macho_section(W), L).
 ir_darwin_section(_, _).
+%% ... AN ERROR THAT THE BUILD GOES ON FROM (1.6.173; clang's Sema says each, the mac job over 1.6.170): the word at the
+%% declaration's line, in its header's file where a header declares it ('$ir_darwin_file', ir_darwin_at/3), once a place --
+%% the driver says the file's own from its tokens, every one that it writes, a class's static member's and a prototype's
+%% among them (dr_macho_section_words/2), and the lowering's of the same line and words goes. The first ended the build
+ir_darwin_word(What, L) :- ( nb_current('$ir_darwin_file', P), atom(P) -> true ; P = none ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
+    ( memberchk(w(What, P, L), Ws) -> true ; nb_setval('$ir_warnings', [w(What, P, L)|Ws]) ).
 %% A DARWIN TARGET'S FAULT OF AN ATTRIBUTE IN THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.161): over the file's items and
 %% its own headers' in their order, the walk of ir_unknown_types/1, each declaration's and definition's alias and section are
 %% asked at its line, a header's with the header's name ('$ir_fail_file'), as clang's `./ah.h:2:29: error: aliases are not
@@ -8152,7 +8211,7 @@ ir_darwin_hdrs(_).
 ir_darwin_item(P, function(FL, _, Ret, _, _, _, _)) :- !, ir_darwin_at(P, [Ret], FL).
 ir_darwin_item(P, declaration(GL, _, GB, Vs)) :- is_list(Vs), !, findall(T, ( member(var(_, T, _), Vs) ; T = GB ), Ts), ir_darwin_at(P, Ts, GL).
 ir_darwin_item(_, _).
-ir_darwin_at(P, Ts, L) :- ( P == none -> ir_darwin_attrs(Ts, L) ; catch(ir_darwin_attrs(Ts, L), E, ( nb_setval('$ir_fail_file', P), throw(E) )) ).
+ir_darwin_at(P, Ts, L) :- ( P == none -> ir_darwin_attrs(Ts, L) ; nb_setval('$ir_darwin_file', P), catch(ir_darwin_attrs(Ts, L), E, ( nb_setval('$ir_darwin_file', none), nb_setval('$ir_fail_file', P), throw(E) )), nb_setval('$ir_darwin_file', none) ).
 %% ... the specifier split at each comma, each part trimmed; the section present and of 16 characters at most; a type, where one
 %% is given, of LLVM's names; the attributes, `+' between them and an empty one dropped, of LLVM's names; a stub size where the
 %% type is `symbol_stubs' and its attributes add none, and only there, a number of LLVM's getAsInteger(0) that 32 bits hold
@@ -8440,7 +8499,7 @@ ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_thunk_alias
 ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_consteval'(Name), _, fail), !.   % AN IMMEDIATE FUNCTION IS NOT EMITTED (0.234; [dcl.constexpr]/2): every call of it is folded where it stands (cpp_free_call/5, cpp_consteval_fold/2) or refused, as clang emits none -- libc++'s `__buffer_size' and `__determine_arg_t' were dead functions, and libc++ 22's `is_within_lifetime' holds a builtin no run time has
 ir_item(function(FL, _, Ret, Name, Ps, Var, none)) :- atom(Name), !, ir_fdecl_note(Name, FL), ir_seen_fn_note(Name, fn(Ret, Ps, Var), FL, declaration).                 % a PROTOTYPE: nothing to define, and its `declare' line comes from the externals a call names (declval and kin, declared and never defined)
 ir_item(function(FL, nxif(_, Sto), Ret, Name, Params0, Var, Body)) :- !, ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)).   % a noexcept condition the desugaring left (0.199): the storage alone
-ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ir_darwin_attrs([Ret], FL), ir_fdecl_note(Name, FL), ir_noproto_note(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_const_pure_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
+ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), nb_setval('$ir_implicit_fns', []), ir_darwin_attrs([Ret], FL), ir_fdecl_note(Name, FL), ir_noproto_note(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_const_pure_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
     ( Name == '$cpp_ginit' -> nb_setval('$ir_cpp_ginit', yes) ; atom(Name), atom_concat('$cpp_ginit.', PA, Name), atom_number(PA, P) -> nb_getval('$ir_inits', Es0), append(Es0, [init(ctor, P, Name)], Es1), nb_setval('$ir_inits', Es1) ; true ),   % C++'s dynamic initialization of the unit's globals, run before main (0.112), the last constructor of the unit's list (1.6.8, ir_inits_emit/0); one of an init_priority at its priority (1.6.103, cpp_ginit_put/4)
     (   Params0 = [P0|Params], ( P0 = param(TT, this) ; P0 = param(TT, this, _) ), catch('$cpp_static_abi'(Name), _, fail)   % A STATIC MEMBER FUNCTION of the program is defined with no `this' (0.160), as it is called (ir_call) ...
     ->  ( Body = block(Is), ir_names_this(Is) -> Body1 = block([declaration(FL, none, TT, [var(this, TT, nullptr)])|Is]) ; Body1 = Body )   % ... and a body that still NAMES it -- a lambda made there that captured it, libc++'s variant `__make_fmatrix_impl' -- has the null the desugaring kept, as a local

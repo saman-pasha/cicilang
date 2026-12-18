@@ -20,6 +20,7 @@
 ccl_drive(Inputs, Options) :- once(dr_drive(Inputs, Options)).          % one answer: the query loop would re-run a second
 dr_drive(Inputs, Options) :-
     dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
+    dr_sdk_words,   % the SDK's words of a Darwin target (1.6.173)
     (   nb_getval('$dr_errors', N0), N0 > 0 -> Objects = []     % A FLAG'S ERROR STOPS THE BUILD (1.6.48), as clang's driver stops: an unknown triple, a CPU flag
     ;   dr_out_dir_missing(Options, Out0, Dir0)
     ->  dr_error(Out0, 0, ['unable to open the output file: no such directory ''', Dir0, '''']), Objects = []
@@ -55,7 +56,7 @@ dr_setup(Options, Flags) :-
     retractall(ccl_include_dir(_)), forall(member(include(D), Options), assertz(ccl_include_dir(D))),   % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
-    ( memberchk(target(Tg1), Options) -> atom_concat('--target=', Tg1, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
+    ( memberchk(target(Tg1), Options) -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
@@ -113,6 +114,38 @@ dr_atom_int(A, N) :- atom_codes(A, Cs), Cs \== [], forall(member(C, Cs), ( C >= 
 dr_gcc_older([Ma|R], Mb, Nb, Pb) :- ( Ma =\= Mb -> Ma < Mb ; R = [Na|R2] -> ( Na =\= Nb -> Na < Nb ; R2 = [Pa|_], Pa < Pb ) ; fail ).
 dr_cpu_ignored(Xs) :- ( reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']) -> Is = [ignored(x86_64, X)] ; Is = [] ), nb_setval('$dr_ignored', Is).
 dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warnings', yes), \+ dr_warn_state('option-ignored', off) -> nb_getval('$dr_ignored', Is), forall(member(ignored(A, O), Is), dr_ignored_line(A, O)) ; true ).
+%% THE SDK'S WORDS OF A DARWIN TARGET (1.6.173; clang's Darwin toolchain over $SDKROOT, the mac job over 1.6.170, whose gates give
+%% clang and the compiler the SDK): an SDKSettings.json that clang cannot parse is `SDK settings were ignored as
+%% 'SDKSettings.json' could not be parsed [-Wdarwin-sdk-settings]', and an SDK of another platform than the target's is `using
+%% sysroot for 'macOS 15.5' but targeting 'arm64-apple-ios15.0.0' [-Wincompatible-sysroot]' -- the SDK's display name, else the
+%% name of its directory, and the target's triple with its version, the system's default where the triple gives none. The SDK
+%% of a platform is named for it: MacOSX for macOS and Mac Catalyst, iPhone for iOS, AppleTV, Watch, XR and DriverKit; visionOS is
+%% told by the settings alone, an SDK of none saying nothing of it
+dr_sdk_words :- ( nb_current('$ccl_target', target(_, darwin, T)) -> true ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T) ), _, fail) ), atom(T),
+    catch(pp_sdk_info(_, Nm, I), _, fail), !,
+    ( I == bad -> dr_driver_warn('darwin-sdk-settings', ['SDK settings were ignored as \'SDKSettings.json\' could not be parsed']) ; true ),
+    (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), \+ sub_atom(Nm, 0, _, _, Fam), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone
+    ->  ( I = json(_, DN) -> SN = DN ; SN = Nm ), dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
+    ;   I \= json(_, _), catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_unsettled(T, K, Sim, Nm, SN, TT)
+    ->  dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
+    ;   true ).
+dr_sdk_words.
+%% ... and a macOS SDK of no settings that clang reads, for Mac Catalyst and for an arm64 `darwin' triple, as clang 23 says it:
+%% `using sysroot for 'MacOSX13.3' but targeting 'arm64-apple-ios13.1.0-macabi'' by the SDK's name, and `... for 'macOS 13.3'
+%% but targeting 'arm64-apple-macosx13.3.0'' by the platform's name and the SDK's version
+dr_sdk_unsettled(T, _, macabi, Nm, Nm, TT) :- !, sub_atom(Nm, 0, _, _, 'MacOSX'), dr_sdk_target_text(T, ios, macabi, TT).
+dr_sdk_unsettled(T, macos, no, Nm, SN, TT) :- sub_atom(Nm, 0, _, _, 'MacOSX'), pp_triple_version(T, darwin, _), atomic_list_concat([A|_], '-', T), memberchk(A, [arm64, arm64e, aarch64]),
+    atom_concat('MacOSX', VA, Nm), VA \== '', atom_concat('macOS ', VA, SN), dr_sdk_target_text(T, macos, no, TT).
+dr_sdk_family(_, macabi, 'MacOSX') :- !.
+dr_sdk_family(K, _, F) :- memberchk(K-F, [macos-'MacOSX', ios-iPhone, tvos-'AppleTV', watchos-'Watch', xros-'XR', driverkit-'DriverKit']).
+dr_sdk_target_text(T, K, Sim, TT) :- atomic_list_concat([A|_], '-', T),
+    (   K == macos -> pp_macos_version(Mj, Mn, Sb), W = macosx
+    ;   atomic_list_concat(Ps, '-', T), ( member(P, Ps), pp_apple_word(P, K, Vs), Vs \== '', atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) -> true ; pp_apple_default_version(K, Sim, A, Ns) ),
+        append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), W = K ),
+    ( Sim == yes -> E = '-simulator' ; Sim == macabi -> E = '-macabi' ; E = '' ),
+    atomic_list_concat([A, '-apple-', W, Mj, '.', Mn, '.', Sb, E], TT).
+dr_driver_warn(G, Parts) :- ( nb_current('$dr_no_warnings', yes) ; dr_warn_state(G, off) ), !.
+dr_driver_warn(G, Parts) :- atomic_list_concat([' [-W', G, ']'], Fl), dr_warn_level(Fl, K, Fl1), write('cicilang: '), write(K), write(': '), forall(member(X, Parts), write(X)), write(Fl1), nl.
 dr_ignored_line(A, O) :- dr_warn_level(' [-Woption-ignored]', K, Fl1), write('cicilang: '), write(K), write(': '''), write(A), write(''' does not support '''), write(O), write('''; flag ignored'), write(Fl1), nl.
 %% AN x86-64 FEATURE FLAG ON AN AARCH64 TARGET IS CLANG'S WORDS (1.6.166; clang's target-specific options; library/ccl_cpuflags.pl's
 %% `ccl_cpu_flag_other/3', clang 23's own answers by module/gen-cpuflags.sh): `-mavx2' for `--target=aarch64-linux-gnu', or on an
@@ -283,6 +316,11 @@ dr_no_link(O) :- ( memberchk(compile_only, O) ; memberchk(assembly, O) ; memberc
 %% ('$pp_arch', '$pp_os', and the target's own table), the headers (ccl_sdk_dirs/1: the cross sysroot), long double
 %% ('$ccl_ldbl': an IEEE quad on Linux aarch64), the ABI ('$ir_arch': aapcs), the embedded LLVM's triple (the compile's
 %% `--target=' flag) and the linker (ccl_linker/1: the cross gcc). Each is set before anything reads it.
+%% ... AND A `darwin' TRIPLE OVER A macOS SDK IS ITS VERSION'S `macosx' TRIPLE TO THE EMBEDDED LLVM (1.6.173, pp_macos_version/3):
+%% clang's object of `x86_64-apple-darwin15' under $SDKROOT is macOS 15.5's on this box, the Mac's on a Mac
+dr_llvm_triple(T, T2) :- catch(pp_triple_version(T, darwin, _), _, fail), catch(pp_sdk_macos(_), _, fail), atomic_list_concat([A|_], '-', T),
+    catch(pp_macos_version(Mj, Mn, Sb), _, fail), !, atomic_list_concat([A, '-apple-macosx', Mj, '.', Mn, '.', Sb], T2).
+dr_llvm_triple(T, T).
 dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
@@ -327,7 +365,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -2039,22 +2077,77 @@ dr_pp_warnings :-
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
 dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs counted at their lines (1.6.116, dr_pc_next/4)
-    (   nb_current('$ck_return_warns', [_|_]) -> nb_getval('$ck_return_warns', Rs), nb_setval('$ck_return_warns', []), findall(W, member(_-W, Rs), RWs0), reverse(RWs0, RWs),   % a body's end that no lowering of its function said (1.6.105): after the rest
-        ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(RWs, RWs1), append(RWs1, Ws0, Ws2), nb_setval('$ir_warnings', Ws2)
+    (   nb_current('$ck_return_warns', [_|_]) -> nb_getval('$ck_return_warns', BRs), nb_setval('$ck_return_warns', []), findall(BW, member(_-BW, BRs), BWs0), reverse(BWs0, BWs),   % a body's end that no lowering of its function said (1.6.105): after the rest
+        ( nb_current('$ir_warnings', BWs2) -> true ; BWs2 = [] ), reverse(BWs, BWs1), append(BWs1, BWs2, BWs3), nb_setval('$ir_warnings', BWs3)
     ;   true ),
     ( \+ dr_scans_said(F), catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),   % the words of the file's tokens once a build (1.6.167, dr_scans_said/1)
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs), _, fail) -> true ; UWs = [] ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
+    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs) ; UWs = UWs0 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
-    ( nb_current('$ir_warnings', Ws9) -> true ; Ws9 = [] ), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws),   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
+    ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs),
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
+%% AFTER AN ERROR OF THE UNIT, A FUNCTION THAT ENDS AFTER IT IS NOT WALKED (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings
+%% at each body's end, Sema::hasUncompilableErrorOccurred): the words that clang holds to the body's end are all said, those in
+%% code that no path reaches among them ('$ir_dead_warns', ir_warn_held_dead/1), and the CFG's own are not -- `non-void function
+%% does not return a value' of a function whose closing brace comes after the error's line. The error is the file's: a word of
+%% its tokens or of the lowering that the build goes on from (dr_hard_word/1), at its line, or the lowering's error that ended
+%% the build ('$dr_unit_err'), in its function and at its line. The words in code that no path reaches were dropped, and a
+%% function after the error said its end's word
+dr_after_errors(F, GWs, Ws0, Ws) :- dr_unit_errors(F, GWs, Ws0, Es, EF),
+    ( nb_current('$ir_dead_warns', Ds0), Ds0 \== [] -> reverse(Ds0, Ds1), dr_dead_now(F, Ds1, Ds), findall(C-W, ( member(d(W, Fn, FL), Ds), dr_err_before_end(F, Es, EF, Fn, FL, W), dr_fn_close(F, FL, C) ), Ks) ; Ks = [] ),
+    ( Es == [], EF == none -> Ws1 = Ws0 ; exclude(dr_end_after_error(F, Es, EF), Ws0, Ws1) ),
+    ( Ks == [] -> Ws = Ws1 ; reverse(Ws1, Fwd), dr_dead_insert(Ks, Fwd, Fwd1), reverse(Fwd1, Ws) ).
+dr_unit_errors(F, GWs, Ws, Es, EF) :- findall(E, ( ( member(W, GWs) ; member(W, Ws) ), dr_error_word(W), W = w(_, P, E), P == none, integer(E) ), Es0), sort(Es0, Es),
+    ( nb_current('$dr_unit_err', e(Fn, L, File)) -> ( File == F -> EF = e(Fn, L) ; EF = e(Fn, none) ) ; EF = none ).
+dr_err_before_end(_, _, e(Fn0, _), Fn, _, _) :- Fn0 == Fn, !.   % the function that the lowering's error ended
+dr_err_before_end(F, Es, EF, _, FL, w(_, P, _)) :- P == none, dr_fn_close(F, FL, C), ( member(E, Es), E < C -> true ; EF = e(_, EL), integer(EL), EL < C ), !.
+%% ... a word that is an error: one that the build goes on from, or one whose words are an error's -- an attribute's argument
+%% that the file's tokens refuse, `'aligned' attribute requires an integer constant'
+dr_error_word(W) :- dr_hard_word(W), !.
+dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), Fl == error, !.
+dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), E < C -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.
+dr_fn_close(F, L0, C) :- catch(dr_close_line(F, L0, C0), _, fail), !, C = C0.
+dr_fn_close(_, L0, L0).
+%% ... the words of a function whose end comes after the error's line wait for the call after the error, as clang says them at
+%% the body's end ('$dr_warn_upto', dr_scans_before/2): `if (0) a[5] = 1;' before the call of labs with no declaration
+dr_dead_now(F, Ds, Now) :- nb_current('$dr_warn_upto', Up), integer(Up), !, partition(dr_dead_ends_by(F, Up), Ds, Now, Later), reverse(Later, Later1), nb_setval('$ir_dead_warns', Later1).
+dr_dead_now(_, Ds, Ds) :- nb_setval('$ir_dead_warns', []).
+dr_dead_ends_by(F, Up, d(w(_, P, _), _, FL)) :- P == none, dr_fn_close(F, FL, C), C =< Up.
+%% ... each at its function's closing brace's line C among the lowering's words of its file, after the last of them that is not
+%% later: clang says them at the body's end, after the body's error and its other words (`labs(argc)' with no declaration)
+dr_dead_insert([], Fwd, Fwd).
+dr_dead_insert([C-K|Ks], Fwd0, Fwd) :- K = w(_, P, _), ( append(Pre, [W|Post], Fwd0), W = w(_, P1, L1), P1 == P, integer(L1), L1 > C, \+ ( member(w(_, P2, L2), Pre), P2 == P, integer(L2), L2 > C ) -> append(Pre, [K, W|Post], Fwd1) ; append(Fwd0, [K], Fwd1) ), dr_dead_insert(Ks, Fwd1, Fwd).
 dr_hard_word(w(tokw(_, error), _, _)).
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
+dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
+dr_hard_word(w(macho_section(_), _, _)).   % ... and a Darwin target's section that Mach-O refuses (1.6.173)
+%% A DARWIN TARGET'S SECTION THAT MACH-O REFUSES, FROM THE FILE'S TOKENS (1.6.173; clang's Sema, at each declaration that writes
+%% it): `__attribute__((section("x")))' of a class's static member, a prototype, an extern object, a static local and every
+%% other declaration is `argument to 'section' attribute is not valid for this target: mach-o section specifier requires a
+%% segment and section separated by a comma' at the string's line (ir_macho_section_fault/2); the lowering's word of the same
+%% place goes (dr_macho_said/2). The lowering said the first one of a file's declarations and ended the build
+dr_macho_section_words(F, Ws) :- catch(pp_os(darwin), _, fail), dr_tok_file(F, Ts), findall(W, dr_macho_section_word(Ts, W), Ws0), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
+dr_macho_section_words(_, []).
+dr_macho_section_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|R0], Ts), memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(R0, 0, In, _),
+    append(_, [tok(id, N, _), tok(p, '(', _)|R1], In), memberchk(N, [section, '__section__']), append(Ss, [tok(p, ')', _)|_], R1), Ss = [tok(str, _, SL)|_],
+    forall(member(X, Ss), X = tok(str, _, _)), findall(C, ( member(tok(str, V, _), Ss), ( atom(V) -> atom_codes(V, Cs) ; Cs = V ), member(C, Cs) ), All),
+    catch(ir_macho_section_fault(All, M0), _, fail), dr_warn_words(macho_section(M0), M, error), dr_uattr_emit(M, error, SL, W).
+dr_macho_section_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']),   % ... and C23's and C++'s `[[gnu::section("x")]]'
+    ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ), R1 = [tok(id, N, _), tok(p, '(', _)|R2], memberchk(N, [section, '__section__']),
+    append(Ss, [tok(p, ')', _)|_], R2), Ss = [tok(str, _, SL)|_],
+    forall(member(X, Ss), X = tok(str, _, _)), findall(C, ( member(tok(str, V, _), Ss), ( atom(V) -> atom_codes(V, Cs) ; Cs = V ), member(C, Cs) ), All),
+    catch(ir_macho_section_fault(All, M0), _, fail), dr_warn_words(macho_section(M0), M, error), dr_uattr_emit(M, error, SL, W).
+dr_ws_by_line(Ws0, Ws) :- findall(L-W, ( member(W, Ws0), arg(3, W, L0), ( integer(L0) -> L = L0 ; dr_line_file(L0, L) ) ), LWs), keysort(LWs, S), findall(W, member(_-W, S), Ws).
+dr_by_line(As, [], As) :- !.
+dr_by_line(As, [B|Bs], Cs) :- arg(3, B, LB0), dr_line_file(LB0, LB), ( append(Pre, [A|Post], As), arg(3, A, LA0), dr_line_file(LA0, LA), LA > LB -> append(Pre, [B, A|Post], As1) ; append(As, [B], As1) ), !, dr_by_line(As1, Bs, Cs).
+dr_macho_said(GWs, w(macho_section(M0), P, L)) :- P == none, dr_warn_words(macho_section(M0), M, error), member(G, GWs), G = w(tokw(M1, error), _, L1), M1 == M, ( integer(L1) -> L2 = L1 ; dr_line_file(L1, L2) ), L2 == L, !.
+%% the lowering's error that ended the build, in its function, its line and its file, for the words of the bodies that end after it
+dr_unit_err_note(F, E) :- ( E = error(not_lowered(_), where(Fn, line(L))), integer(L) -> ( nb_current('$ir_fail_file', P), atom(P), P \== none, P \== F -> File = P ; atom(Fn), catch('$ir_hfile'(Fn, P1), _, fail), atom(P1) -> File = P1 ; File = F ), nb_setval('$dr_unit_err', e(Fn, L, File)) ; true ).
 %% an attribute that an error of its arguments dropped has no word of its own more: `warn_unused_result(1)' before a function
 %% of no value is clang's `expected string literal' alone
 dr_attr_refused(GWs, w(attr_void(A), P, L)) :- P == none, member(G, GWs), ( G = w(tokw(M, error), _, L1) ; G = w(mnoted(tokw(M, error), _), _, L1) ), L1 == L, atomic_list_concat(['\'', A, '\' attribute'], Q), sub_atom(M, _, _, _, Q), !.
@@ -2135,7 +2228,10 @@ dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X
     ;   last(Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1] ),
     dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
 dr_deprecated_place_([W|Ws0], F, Seen, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Seen, Ws).
-dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]), ( NF = F, dr_tok_file(F, Ts) ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail) ),
+dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]),
+    (   NF = F, dr_tok_file(F, Ts)
+    ;   nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail)
+    ;   Word == yes, catch(pp_header_files(Hs), _, fail), member(NF, Hs), NF \== F, \+ ( nb_current('$dr_inc_chains', Cs2), memberchk(NF-_, Cs2) ), catch(dr_file_tokens(NF, Ts), _, fail) ),   % a header under a library header that was read preprocessed (1.6.173; pp_header_files/1): in C++ the SDK's <_stdio.h> under libc++'s <stdio.h>, and the note was said in the file that used the name
     ( Word == yes -> once(( member(tok(id, W, DL), Ts), ( memberchk(W, [deprecated, '__deprecated__']) -> true ; dr_dep_attr_macro(W, _) ) )), dr_dep_named(K, Ts, N, DL) ; dr_top_id(Ts, 0, N, DL) ), !.   % ... or a macro that writes the word, Apple's `__deprecated_msg(...)' (1.6.170)
 %% A MACRO THAT WRITES THE ATTRIBUTE (1.6.170): the header's line has the macro's name and no `deprecated', and the note was said
 %% in the file that used the name, where a name of it stood near that line by chance; clang's note is at the macro's use in
@@ -3737,6 +3833,8 @@ dr_warn_words(attr_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_conc
 dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared with \'warn_unused_result\' attribute', ' [-Wunused-result]') :- !.   % 1.6.124
 dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_concat(['ignoring return value of function declared with \'', S, '::warn_unused_result\' attribute'], W).   % 1.6.125: `[[gnu::warn_unused_result]]', its scope as written
 dr_warn_words(attr_ignored(gnu_inline), '\'gnu_inline\' attribute requires function to be marked \'inline\', attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.125
+dr_warn_words(macho_section(M), W, error) :- !, atomic_list_concat(['argument to \'section\' attribute is not valid for this target: ', M], W).   % 1.6.173 (ir_darwin_word/2)
+dr_warn_words(undeclared_fn(N), W, error) :- !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], W).   % 1.6.173 (ir_call/4)
 dr_warn_words(undeclared_lib(N), W, error) :- !, dr_lib_fn(N, Ty, _), ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared library function \'', N, '\' with type ', Ty, Tl], W).   % 1.6.170 (ir_call/4): an error that the lowering goes on from
 dr_warn_words(strncat_size(K, _), W, ' [-Wstrncat-size]') :- !,   % 1.6.125
     ( K == large -> W = 'the value of the size argument in \'strncat\' is too large, might lead to a buffer overflow' ; K == wrong -> W = 'the value of the size argument to \'strncat\' is wrong' ; W = 'size argument in \'strncat\' call appears to be size of the source' ).

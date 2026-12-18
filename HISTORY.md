@@ -489,6 +489,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.170 | the words that a Mac's headers change are clang's -- strncat's size and a memory function's size through Apple's macros over the `_chk` builtins, an undeclared library function an error that the lowering goes on from, the object size of type 1 and 3, a wide format by the target's own wide type, a deprecated function of C linkage in C++ with the note of the macro that wrote the attribute, a format through `format_arg`, a C++ enumeration at its promoted type --; the notes of a format's word in a macro's argument by the word's ranges, and the notes of a macro in another's argument in the order of the expansions; and found beside them: an #include of an own header that finds no file stops the build at the header's line, where it was lost with no word and the build exited 0, an angle include of a file beside the including one is clang's error, `__builtin_va_list` is a type name wherever one may stand, and a `va_list` parameter has the target ABI's type in its symbol | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 687, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 45 of 45 broken copies caught |
 | 1.6.171 | the program's C++ symbols are held to clang++'s over 13 nets of declarations, 200 symbols -- a parameter's adjusted type, an inline namespace, two namespaces that declare one name by the function's own name, a path that a deeper path ends with keyed by its whole, a member template's instance and its explicit instantiation, a template-id over a value parameter, a template whose pattern names a type through its namespaces, a pointer to a member of a class named through a scope, sizeof's type by an alias, a block's extern a member of its namespace --; and three faults of every version before it are mended: LLVM's `va_arg` stands in a block of its own where the list's address is a value, since a function that walks a `va_list` parameter stopped with a segmentation fault at `-O0` on x86-64; two declarations of a function compare their parameters' adjusted types, where `int f(int a[]);` before `int f(int *a) {...}` was `conflicting types`; a parameter of function type is the pointer to the function, where it was called through its slot; on aarch64 Linux a `va_list` argument is a copy; a value thrown away in a library header's macro's argument says the macro's note | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 743, driver 689, objects 29, proof, mac 52, cross 393, libcxx 24, cpp 2423, ccllib 806; 40 of 40 broken copies caught |
 | 1.6.172 | a const object of static storage is a `constant`, as clang's is, a class's table too, where each was a writable `global`; each declarator of a declaration is a name of its namespace, where `namespace n { int a = 1, b = 2; }` beside the file's own `b` was one object; an object of static storage that no constructor makes is destroyed after main, where its destructor never ran; a global array of objects is constructed element by element and destroyed, where `K kz[2];` was never constructed and `std::string names[2] = {...};` was refused; an `extern` definition that the run time makes, a global of a class of plain data given run-time items and `auto *p = &g;` at namespace scope build; a block's `thread_local` object is static and a thread's scalar is made once a thread; a scoped enumeration defined with its objects has its fixed type; a mutable member is written through a const object; a qualified name before its declaration is refused in clang++'s words; an explicit instantiation by its declarator alone and an instance that only a pointer names; the table of a class whose key function another unit defines is declared alone, and a pure slot holds `__cxa_pure_virtual`; 16 nets, 257 symbols | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 745, driver 694, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2453, ccllib 806; 85 of 85 broken copies caught |
+| 1.6.173 | the twelve driver checks that the mac job over 1.6.170 failed, mended from their reductions on a copy of the Mac's SDK that this box rebuilt from the job's kept text: a `darwin` triple's version from `$SDKROOT`, the SDK's words and its version in the object; a library builtin's `__builtin_` form with its function's attribute, a name that the unit owns or of C++ linkage none, the wide string functions; a Darwin target's section at each declaration, `[[gnu::section]]` among them; a deprecated function under a nested library header; and the words around an error: a body's words before an error were said after it from 1.6.167 (`RWs` named two lists), the words of code that no path reaches are said at the body's end, and a call of a function that nothing declares goes on, as clang's does | the flow gate GREEN, 0 findings; the chain owed to the next steps'; 28 of 28 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38036,3 +38037,65 @@ RED, with twelve of the driver's checks and `stdunorderedmap`'s link, and 1.6.17
 twelve from their reductions.
 
 **THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (1554 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (12 s); the compile gate GREEN, 745 ok and 0 failed (66 s); the driver GREEN, 694 ok and 0 failed (1489 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 396 ok (556 s); the library read GREEN, 24 ok (283 s); the C++ gate GREEN, 2453 ok (2210 s); the ccllib gate GREEN, 806 ok (2341 s).
+
+## 1.6.173 — the mac job's twelve driver failures from their reductions, the words around an error, the SDK of a Darwin target
+
+**1.6.173: THE TWELVE DRIVER CHECKS THAT THE MAC JOB OVER 1.6.170 FAILED ARE MENDED FROM THEIR REDUCTIONS, ON A COPY OF THE
+MAC'S SDK THAT THIS BOX REBUILT FROM THE JOB'S KEPT TEXT, AND THE PROBES OF THE FORMS BESIDE THEM FOUND A FAULT OF EVERY VERSION
+FROM 1.6.167 TO 1.6.172: THE WORDS OF A BODY BEFORE AN ERROR WERE SAID AFTER IT.** The job's artifact kept clang's `-E -dD` text of
+the SDK's headers (`keep/sdkdecls.c.i` and `.cpp.ii`). A script of the step's scratch, `p173/replay.py`, wrote each header back
+at its path with each kept line at its own line, the includes where they stood and `SDKSettings.json`, and wrappers ran the
+driver gate's checks against it as the job does (`p173/macsim2.sh`). The checks failed on this box as on the Mac, but for the
+links and a header that the Mac's system alone has; each mend was probed in the forms beside it against clang 23 on Linux and Apple's targets.
+
+**THE SDK.** clang takes a `darwin` triple's version from `$SDKROOT`'s macOS SDK -- `x86_64-apple-darwin15` is macOS 15.5 under the
+job's SDK, with that version's CPU and macros -- and says `using sysroot for 'macOS 15.5' but targeting
+'arm64-apple-ios15.0.0' [-Wincompatible-sysroot]` for an SDK of another platform and `SDK settings were ignored as
+'SDKSettings.json' could not be parsed` for settings that it cannot read. The preprocessor reads the SDK's settings and name
+(`pp_sdk_info/3`), and the driver says the words (`dr_sdk_words/0`), with the SDK's name and the triple's text in each form,
+an arm64 `darwin` triple and Mac Catalyst over an SDK of no settings among them, and none for visionOS there. Three test SDKs
+under `test/c/sdk` -- full settings, settings that clang cannot parse, and none -- under 17 triples give clang's macros and
+words (51 runs). The module of a Darwin target names the SDK's version, `SDK Version`, so the object's `LC_BUILD_VERSION` has
+`sdk 15.5` where it had `sdk n/a`, Mac Catalyst's by the settings' VersionMap (30 objects, with `-g` and without).
+
+**THE LIBRARY BUILTINS.** Apple's headers write the C library's functions as their `__builtin_` forms: `__builtin_strlen(s);`
+thrown away said nothing, where clang's word is the function's; 241 of the 258 builtins of the table have such a form of one
+attribute, and each is clang's now on three targets. A builtin's name that the unit owns -- a static, inline or external
+definition, in a linkage specification and a namespace too -- or that has C++ linkage says none: Apple's `<_ctype.h>` defines
+`toupper` inline outside its linkage specification, and libc++ gives `wcschr` its own overloads on a Mac. The wide string
+functions are library builtins, declared again in clang's words by the target's `wchar_t`.
+
+**A DARWIN TARGET'S SECTION.** `__attribute__((section("x")))` is clang's error at each declaration that writes it -- a
+prototype, an extern object, a static local, a class's static member, through a macro and among other attributes -- and C23's
+and C++'s `[[gnu::section("x")]]`, which said nothing; the lowering said the first of a file and ended the build.
+
+**A DEPRECATED FUNCTION UNDER A NESTED LIBRARY HEADER.** Apple's `<stdio.h>` marks `sprintf` deprecated by a macro of
+`<sys/cdefs.h>`; the note of the macro, `expanded from macro '__deprecated_msg'`, was not said where one library header includes
+the other. The driver finds the run's library headers' files (`pp_header_files/1`).
+
+**THE WORDS AROUND AN ERROR.** clang holds the words of code that no path reaches to the body's end and says them there where
+an error came first; a body that ends after the error has no CFG walk, so no `non-void function does not return a value`. The
+lowering holds those words with their function (`ir_warn_held_dead/1`), and the driver says each at its body's closing brace
+or drops it (`dr_after_errors/4`). THE PROBES FOUND THE FAULT OF 1.6.167: `dr_ir_warnings/1` named the bodies' ends `RWs` in its
+first branch and gave the same name to the file's text's words, so the call before an error failed where a body's end waited,
+and `int g(int a) { if (a) return 1; }` before an error had its word after the error. AND A CALL OF A FUNCTION THAT NOTHING
+DECLARES GOES ON, below C23, as clang's `int f(...)`, the error once in each function that calls it, as do `abs`, `labs` and
+`llabs` with no `<stdlib.h>`: the error ended the unit's walk, and every later word was lost.
+
+**THE BROKEN COPIES.** 28 copies of the step's rules, each a tree with one rule broken, run through the driver gate's checks
+that its rule names and held to the unbroken tree's lines. THE FIRST RUN, OF 27, CAUGHT 24: the hard word of a Mach-O section
+that the lowering says, the clash of the two lists' names and the error said once in each function had no case. The section
+check got a string that a macro writes, whose word the lowering alone says and `-w` silences not, and C23's form, whose copy
+joined the list; the check of the words around an error got an error that ends the lowering between two bodies of no value,
+`test/c/aftererr_clash.c`, and two calls of one undeclared function in one body. THE LAST RUN, OVER THE STEP'S TREE AS IT IS
+COMMITTED, CAUGHT 28 OF 28.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.171 (run 50297123931) ended RED in three gates. The compile gate's `valistcopy` did not build:
+`vsnprintf(0, 0, f, ap)` over Apple's `__darwin_obsz(0)` wrote `llvm.objectsize` of `ptr 0`, which LLVM refuses. Thirteen of
+the driver's checks failed: eleven that the job over 1.6.170 failed too, which this step mends from their reductions, the walk
+of a va_list parameter, by the same build, and the net of the program's C++ symbols, which the job asked by the Mac's own
+target against x86-64 Linux's table. And the Mac's gate's `stdunorderedmap` did not link, as over 1.6.170:
+`std::__1::__next_prime(std::__1::std.size_t)`. 1.6.174 mends the last three from their reductions on the copy of the Mac's
+SDK. No job runs over 1.6.172 or this step alone: the job over 1.6.174 carries the three steps.
+
+**THE GATES.** THE CHAIN DID NOT RUN OVER THIS STEP ALONE, on the owner's word to run fewer chains: the flow gate over its tree GREEN, 0 findings (692 s), and the driver gate's checks of its rules, each ok over its tree; the gates over the next steps' trees, each of which holds this step whole, carry its numbers.

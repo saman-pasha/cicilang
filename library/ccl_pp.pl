@@ -548,13 +548,53 @@ pp_macos_min(Cs) :- pp_macos_version(Mj, Mn, Sb),
     (   Mj * 100 + Mn < 1010 -> D1 is Mj // 10, D2 is Mj mod 10, D3 is min(Mn, 9), D4 is min(Sb, 9), format(codes(Cs), '~d~d~d~d', [D1, D2, D3, D4])
     ;   N is Mj * 10000 + Mn * 100 + Sb, format(codes(Cs), '~d', [N]) ).
 pp_macos_version(Mj, Mn, Sb) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) -> true ; T = '' ),
-    (   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
+    (   pp_triple_version(T, darwin, _), pp_sdk_macos(VS) -> ( pp_host_macos(VH), pp_ver_less(VH, VS) -> V = VH ; V = VS )   % a `darwin' triple over a macOS SDK (1.6.173, below)
+    ;   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
     ;   pp_triple_version(T, macos, V0), V0 \== [] -> V = V0
     ;   pp_host_macos(V1) -> V = V1   % A MAC'S OWN SYSTEM WHERE THE TRIPLE NAMES NO VERSION (1.6.166; clang's Darwin driver, the host's version for a macOS target): `--target=arm64-apple-macos' on the Mac job read 10.4's macros where clang's are the host's, macOS 15
     ;   V = [10, 4] ),
     append(V, [0, 0, 0], [Mj, Mn, Sb|_]).
 pp_host_macos(V) :- catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(HT) ), _, fail), pp_triple_version(HT, darwin, [Ma|_]),
     ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] ).
+%% A `darwin' TRIPLE OVER A macOS SDK TAKES THE SDK'S VERSION (1.6.173; clang's Darwin::AddDeploymentTarget, which takes no
+%% version from a `darwin' OS and infers it from the SDK, inferDeploymentTargetFromSDK and getSystemOrSDKMacOSVersion; the mac
+%% job over 1.6.170): the SDK is $SDKROOT, an absolute path that exists and is not `/', as clang makes it the default of
+%% -isysroot; its name is the path's last component that ends with `.sdk', and a name that begins with `MacOSX' is a macOS
+%% SDK of the `Version' of its SDKSettings.json, else of the name's digits; on a Mac the host's version where it is older.
+%% `x86_64-apple-darwin15' under the gates' $SDKROOT was macOS 10.11, where clang's is the Mac's 15.0, its CPU and macros
+%% with it, and `darwin19' 10.15; a `macos' triple keeps its own version
+pp_sdk_macos(V) :- pp_sdk_info(_, Nm, I), sub_atom(Nm, 0, _, _, 'MacOSX'),
+    (   I = json(V0, _) -> V = V0
+    ;   atom_codes(Nm, NCs), pp_sdk_name_digits(NCs, Ds), Ds \== [], atom_codes(VA, Ds), atomic_list_concat(VPs, '.', VA), catch(maplist(atom_number, VPs, V), _, fail) ).
+%% ... AND THE SDK'S VERSION THAT clang WRITES in a Darwin target's module as `SDK Version' (ir_sdk_flag/1): its settings'
+%% `Version' -- a macOS SDK's for an iOS target too --, else, for a `darwin' triple whose version the SDK gives, its name's
+%% digits; an SDK of no settings writes none for a triple of its own version
+pp_sdk_version(V) :- pp_sdk_info(R, _, json(V0, _)), !, ( catch(pp_apple_kind(_, macabi), _, fail), pp_sdk_catalyst(R, V0, V1) -> V = V1 ; V = V0 ).
+pp_sdk_version(V) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) ), atom(T), pp_triple_version(T, darwin, _), pp_sdk_macos(V).
+%% ... THE SDK, ITS NAME AND ITS SETTINGS: json(Version, Name) where SDKSettings.json has the keys that clang's DarwinSDKInfo
+%% asks -- `Version', `MaximumDeploymentTarget' and `CanonicalName' -- the name its `DisplayName', else its canonical name;
+%% bad where the file is there with one of them missing, which clang ignores with a word (dr_sdk_words/0); none where no file is
+pp_sdk_info(R, Nm, I) :- catch(os_env('SDKROOT', R), _, fail), atom(R), sub_atom(R, 0, 1, _, '/'), R \== '/', catch(exists_directory(R), _, fail),
+    atomic_list_concat(Cs, '/', R), reverse(Cs, Rs), member(C, Rs), atom_concat(Nm, '.sdk', C), !,
+    atom_concat(R, '/SDKSettings.json', J),
+    (   catch(read_file_to_codes(J, Js), _, fail)
+    ->  (   pp_sdk_json_key(Js, 'Version', VS), pp_sdk_json_key(Js, 'MaximumDeploymentTarget', _), pp_sdk_json_key(Js, 'CanonicalName', CN),
+            atomic_list_concat(VPs, '.', VS), catch(maplist(atom_number, VPs, V), _, fail)
+        ->  ( pp_sdk_json_key(Js, 'DisplayName', DN) -> I = json(V, DN) ; I = json(V, CN) )
+        ;   I = bad )
+    ;   I = none ).
+%% ... Mac Catalyst's by the settings' VersionMap, macOS_iOSMac: macOS 15.5's is 18.5
+pp_sdk_catalyst(R, V0, V) :- atom_concat(R, '/SDKSettings.json', J), catch(read_file_to_codes(J, Js), _, fail), atom_codes('"macOS_iOSMac"', M), append(_, R0, Js), append(M, R1, R0), !,
+    atomic_list_concat(V0, '.', VS), pp_sdk_json_key(R1, VS, CS), atomic_list_concat(CPs, '.', CS), catch(maplist(atom_number, CPs, V), _, fail).
+pp_sdk_json_key(Js, K, V) :- atom_codes(K, KCs), append([0'"|KCs], [0'"], Q), append(_, R0, Js), append(Q, R1, R0), pp_sdk_skip_ws(R1, [0':|R2]), pp_sdk_skip_ws(R2, [0'"|R3]), !,
+    append(VCs, [0'"|_], R3), !, atom_codes(V, VCs).
+pp_sdk_skip_ws([C|Cs], R) :- memberchk(C, [0' , 9, 10, 13]), !, pp_sdk_skip_ws(Cs, R).
+pp_sdk_skip_ws(R, R).
+pp_sdk_name_digits(Cs, Ds) :- append(_, [D|Rest], Cs), D >= 0'0, D =< 0'9, !, pp_sdk_digits_run([D|Rest], Ds).
+pp_sdk_digits_run([C|Cs], [C|Ds]) :- ( C >= 0'0, C =< 0'9 ; C == 0'. ), !, pp_sdk_digits_run(Cs, Ds).
+pp_sdk_digits_run(_, []).
+%% ... one version before another, the missing parts zero
+pp_ver_less(A, B) :- append(A, [0, 0, 0], [A1, A2, A3|_]), append(B, [0, 0, 0], [B1, B2, B3|_]), [A1, A2, A3] @< [B1, B2, B3].
 %% APPLE'S OTHER SYSTEMS ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults): a triple of iOS,
 %% tvOS, watchOS, visionOS (`xros'), DriverKit, a simulator (`-simulator') or Mac Catalyst (`-macabi') predefines its own
 %% TARGET_OS_* -- TARGET_OS_IPHONE and TARGET_OS_IOS, TV, WATCH and NANO, VISION, DRIVERKIT, EMBEDDED on a device, SIMULATOR
@@ -1395,6 +1435,12 @@ pp_place_find(Kind, P, I, Key, F, L) :- atom_concat('#at:', I, AN), catch(pp_hea
     ;   I1 is I + 1, pp_place_find(Kind, P, I1, Key, F, L) ).
 pp_place_digits([D|Ds], [D|Rs]) :- D >= 0'0, D =< 0'9, !, pp_place_digits(Ds, Rs).
 pp_place_digits(_, []).
+%% ... AND THE FILES THAT THE RUN'S LIBRARY HEADERS WENT THROUGH (1.6.173): each `#at:I' text of a header's table begins with its
+%% file, so the driver finds the file of a declaration that a header read preprocessed gave it -- a C++ file's <stdio.h> is
+%% libc++'s, flattened, and the declaration of `sprintf' is in the SDK's <_stdio.h> under it (dr_deprecated_file/5)
+pp_header_files(Fs) :- nb_getval('$pp_hdrs', Hs), findall(F, ( member(hk(_, P, Kind), Hs), pp_place_file(Kind, P, 0, F) ), Fs0), sort(Fs0, Fs).
+pp_place_file(Kind, P, I, F) :- atom_concat('#at:', I, AN), catch(pp_header_macro_in(Kind, P, AN, _, A), _, fail), atom(A), !,
+    ( once(sub_atom(A, B0, 1, _, ' ')), sub_atom(A, 0, B0, _, FE), pp_place_dec(FE, F) ; I1 is I + 1, pp_place_file(Kind, P, I1, F) ).
 pp_undef_warn(N, L) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_getval('$pp_gen', G), pp_at_key(N, AK), \+ nb_current(AK, at(G, _, _)), pp_lang_builtin(N) -> pp_warn(F, L, ['undefining builtin macro'], ' [-Wbuiltin-macro-redefined]') ; true ).
 pp_at_key(N, K) :- atom_concat('$pp@:', N, K).
 pp_lang_builtin(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !, \+ pp_cmdline(N, def(_, _)).   % one that the command line defined is the command line's (1.6.166)

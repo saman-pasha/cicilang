@@ -1024,6 +1024,12 @@ ccl_lib_proto(printf, i, [c], true).            ccl_lib_proto(sprintf, i, [s, c]
 ccl_lib_proto(scanf, i, [c], true).             ccl_lib_proto(sscanf, i, [c, c], true).
 ccl_lib_proto(vprintf, i, [c, l], false).       ccl_lib_proto(vsprintf, i, [s, c, l], false).   ccl_lib_proto(vsnprintf, i, [s, z, c, l], false).
 ccl_lib_proto(vscanf, i, [c, l], false).        ccl_lib_proto(vsscanf, i, [c, c, l], false).
+%% ... AND THE WIDE FUNCTIONS (1.6.173; clang 23's Builtins.td): `__builtin_wcslen', `__builtin_wcscmp', `__builtin_wcsncmp',
+%% `__builtin_wcschr' and the wide memory functions, each over the target's wchar_t -- w the character, ws `wchar_t *', wc
+%% `const wchar_t *'. C refused each as `use of unknown builtin'
+ccl_lib_proto(wcslen, z, [wc], false).          ccl_lib_proto(wcscmp, i, [wc, wc], false).      ccl_lib_proto(wcsncmp, i, [wc, wc, z], false).
+ccl_lib_proto(wcschr, ws, [wc, w], false).      ccl_lib_proto(wmemchr, ws, [wc, w, z], false).  ccl_lib_proto(wmemcmp, i, [wc, wc, z], false).
+ccl_lib_proto(wmemcpy, ws, [ws, wc, z], false). ccl_lib_proto(wmemmove, ws, [ws, wc, z], false).
 %% ... AND THE _chk FORMS (1.6.112; clang 23's Builtins.td, the C library's `__memcpy_chk' and kin, which glibc and Apple's libc
 %% define and which check the object's size at run time): `__builtin___memcpy_chk(d, s, n, __builtin_object_size(d, 0))' is the
 %% library's `__memcpy_chk' by its prototype -- the object's size the last argument, before the format where one follows,
@@ -1049,6 +1055,9 @@ ccl_lib_code(v, base([], [void])).  ccl_lib_code(n, base([noreturn], [void])).  
 ccl_lib_code(p, ptr([], base([], [void]))).  ccl_lib_code(q, ptr([], base([const], [void]))).
 ccl_lib_code(s, ptr([], base([], [char]))).  ccl_lib_code(c, ptr([], base([const], [char]))).
 ccl_lib_code(l, T) :- ccl_va_list_type([], T).   % an array type, which a parameter's lowering makes a pointer
+ccl_lib_code(w, base([], Ws)) :- ir_wchar_words(Ws).   % the target's wchar_t: C++'s own type, in C the type of __WCHAR_TYPE__ (1.6.173)
+ccl_lib_code(ws, ptr([], base([], Ws))) :- ir_wchar_words(Ws).
+ccl_lib_code(wc, ptr([], base([const], Ws))) :- ir_wchar_words(Ws).
 ccl_lib_code(d, base([], [double])).  ccl_lib_code(f, base([], [float])).  ccl_lib_code(e, base([], [long, double])).   % the reals, and the complex of each (1.6.54)
 ccl_lib_code(dx, base([], ['_Complex', double])).  ccl_lib_code(fx, base([], ['_Complex', float])).  ccl_lib_code(ex, base([], ['_Complex', long, double])).
 ccl_size_type(T) :- ccl_lang(cpp), !, T = base([], [unsigned, long]).   % C++ (1.6.171): the type itself, never the name `size_t', which a namespace may declare by it -- libc++'s `using size_t = decltype(sizeof(int));' was its own name's typedef, a cycle

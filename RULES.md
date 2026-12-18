@@ -1930,6 +1930,46 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and `srcbuiltins.c`, whose trees hold Apple's headers' functions, and a file of 1,200 functions here (reader `k183`) --,
   and a tree that one process kept was the next one's. Reader `k182` (`linetree.c` over `linetree_h.h`: `hok` at 70, `ok` at 3,
   `bad` at 40, `last` at 10, as clang 23's dump); the driver gate holds `-ast-dump`'s functions to clang's dump.
+- AFTER AN ERROR OF THE UNIT, THE WORDS THAT CLANG HOLDS TO A BODY'S END ARE SAID THERE, AND A LATER BODY'S CFG IS NOT
+  WALKED (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings at each body's end, Sema::hasUncompilableErrorOccurred;
+  `dr_after_errors/4`, `dr_unit_errors/5`, `dr_dead_now/3`, `dr_dead_insert/3`, the lowering's `ir_warn_held_dead/1` and
+  `'$ir_dead_warns'`; fixtures `test/c/implicitfns.c`, `test/c/aftererr_lib.c`, `test/c/aftererr_stop.c`,
+  `test/c/aftererr_tok.c`, `test/cpp/aftererr_tok.cpp`, the driver gate's check of the words around an error): a word in
+  code that no path reaches is held with its function's name and line, and where an error of the unit -- a word of the
+  file's tokens that is an error, the lowering's error that it goes on from, or the error that ended the lowering --
+  stands before the function's closing brace, it is said at that brace, after the function's other words; else it is
+  dropped, as before. A function whose closing brace comes after the error's line says no `non-void function does not
+  return a value`. Where the lowering ended at the error, the words of the bodies that end before its line are said
+  before it and the held words of the bodies that end after it, after it. `if (0) memcpy(b4, b8, 8);` after Apple's
+  undeclared `mempcpy` was not said; `if (0) a[5] = 1;` before the call was said before the error.
+- THE BUILD'S WORDS BEFORE AN ERROR ARE SAID BEFORE IT (1.6.173; `dr_ir_warnings/1`; fixture `test/c/aftererr_clash.c`):
+  its first branch, which puts the bodies' ends that no lowering said among the lowering's words (1.6.105), named them
+  `RWs`, and 1.6.167 gave the name to `dr_pp_lex/3`'s third argument, the file's text's words with their columns; where
+  a body's end waited, the call before the error failed, and its words came after the error -- `int g(int a) { if (a)
+  return 1; }` before a function that calls an undeclared one said g's word after the call's error, from 1.6.167 to
+  1.6.172. The first branch's names are its own, `BWs`, `BRs` and `BWs1` to `BWs3`.
+- A DARWIN TARGET'S SECTION THAT MACH-O REFUSES IS SAID AT EACH DECLARATION THAT WRITES IT (1.6.173; clang's Sema, at
+  each declaration; `dr_macho_section_words/2`, `dr_macho_section_word/2`, `dr_macho_said/2`, the lowering's
+  `ir_macho_section_fault/2` and `ir_darwin_word/2`; fixtures `test/c/machosec.c`, `test/cpp/machosec.cpp`): the file's
+  tokens' `__attribute__((section("x")))`, a macro's and among other attributes too, of a prototype, an extern object, a
+  static local, a class's static member and every other declaration is `argument to 'section' attribute is not valid for
+  this target: mach-o section specifier requires a segment and section separated by a comma` at the string's line, an
+  error that the build goes on from; one of a segment and a section, `"__DATA" ",__ok"`, is taken, and a section longer
+  than sixteen characters is clang's word too; C23's and C++'s `[[gnu::section("x")]]` likewise (fixture
+  `test/c/machosec23.c`). The lowering said the first of the file and ended the build, and said none of a declaration
+  that it does not lower nor of `[[gnu::section]]`; the lowering's word of the same place goes, and a string that a macro
+  writes is the lowering's word, which the build goes on from and `-w` silences not.
+- THE SDK'S WORDS OF A DARWIN TARGET (1.6.173; clang's Darwin toolchain over `$SDKROOT`, which it makes the default of
+  `-isysroot`; `dr_sdk_words/0`, `dr_sdk_unsettled/6`, `dr_sdk_family/3`, `dr_sdk_target_text/4`, `dr_driver_warn/2`;
+  the preprocessor's `pp_sdk_info/3`; the test SDKs `test/c/sdk/MacOSX15.5.sdk`, of full settings, `MacOSX14.2.sdk`, of
+  settings that clang cannot parse, and `MacOSX13.3.sdk`, of none; the driver gate's check of 17 triples under each): an
+  `SDKSettings.json` with no `Version`, `MaximumDeploymentTarget` or `CanonicalName` is `SDK settings were ignored as
+  'SDKSettings.json' could not be parsed [-Wdarwin-sdk-settings]`; an SDK of another platform than the target's is
+  `using sysroot for 'macOS 15.5' but targeting 'arm64-apple-ios17.0.0' [-Wincompatible-sysroot]`, the settings'
+  `DisplayName`, else their canonical name, else the SDK directory's name, and the target's triple with its version, the
+  system's default where the triple has none. With no settings that clang reads, an arm64 `darwin` triple and Mac
+  Catalyst say it too, by the platform's name and the SDK's version, `'macOS 13.3'` and `'arm64-apple-macosx13.3.0'`,
+  and visionOS says none. `-isysroot` is not read (Not done).
 
 ### Compile and link
 
@@ -2815,6 +2855,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `__x86_64h` and `__x86_64h__`. Each had macOS's: TARGET_OS_OSX 1, `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` 1040 and
   the M1's `__ARM_FEATURE_*`. The driver gate holds eighteen triples' `-E -dM` to clang's. The pointer authentication of
   arm64e, whose `__PTRAUTH__` and `__arm64e__` clang predefines, is in Not done. (1.6.164)
+- A `darwin` TRIPLE OVER A macOS SDK TAKES THE SDK'S VERSION (1.6.173; clang's Darwin::AddDeploymentTarget, which takes
+  no version from a `darwin` OS and infers it from the SDK, inferDeploymentTargetFromSDK and getSystemOrSDKMacOSVersion;
+  `pp_macos_version/3`, `pp_sdk_macos/1`, `pp_sdk_info/3`, `pp_sdk_json_key/3`, `pp_ver_less/2`; the driver's
+  `dr_llvm_triple/2`, which hands LLVM the triple of that version): the SDK is `$SDKROOT`, an absolute path that exists
+  and is not `/`; its name is the path's last component that ends with `.sdk`; a name that begins with `MacOSX` is a
+  macOS SDK of its settings' `Version`, else of the name's digits, and on a Mac the host's version where it is older.
+  Under the gates' `$SDKROOT` on a Mac, `x86_64-apple-darwin15` was macOS 10.11, where clang's is 15.5 with that
+  version's CPU and macros, and `darwin19` 10.15; a `macos` triple keeps its own version. The reader's version is 301 by
+  it, as a cached read of a header under a `darwin` triple differs.
 - A CPU FLAG'S MACROS (1.6.161; `pp_cpu_table/3`, `dr_cpu_table/1`, `library/ccl_cpumacros.pl`, clang's own, made by
   `module/gen-cpumacros.sh` from clang's `-E -dM` under each CPU name of `library/ccl_cpus.pl` and each aarch64 architecture of
   the driver's table): where a build names a CPU that clang knows -- x86-64's `-march=`, aarch64's `-march=` architecture or
@@ -20456,7 +20505,16 @@ in the first topic (The ccllib gate).
   undeclared library function 'mempcpy' with type ...` and its note, said at once and once a unit, and the function's
   other words are said after it, the call lowered as the builtin's; the build fails at its end, and `-w` silences it
   not. The error ended the function's walk: on a Mac every later word of the function was lost. A name that is no
-  library builtin, and one at C23 that the table has not, end the walk as before.
+  library builtin goes on too since 1.6.173 (below); a library function of no `__builtin_` form, `strtol`'s, and one at
+  C23 that the table has not, end the walk as before.
+- A FUNCTION THAT NOTHING DECLARES IS AN ERROR THAT THE LOWERING GOES ON FROM, BELOW C23 (1.6.173; C17 6.5.2.2, clang's
+  ImplicitlyDefineFunction; `ir_call/4`, `'$ir_implicit_fns'`, the driver's `dr_hard_word/1` and `dr_warn_words/3`'s
+  `undeclared_fn`; fixture `test/c/implicitfns.c`): `undeclared_fn(argc)` is `call to undeclared function
+  'undeclared_fn'; ISO C99 and later do not support implicit function declarations`, said at once and once in each
+  function that calls it, and the call is lowered as one of `int undeclared_fn(...)`, its arguments promoted, so that
+  the function's later words and the later functions' are said; the build fails at its end. `abs`, `labs` and `llabs`
+  with no `<stdlib.h>` go on by clang's own builtins (`ccl_abs_builtin/2`). The error ended the unit's walk, and every
+  word after it was lost. At C23 a name that the table has not is `use of undeclared identifier`, which ends the walk.
 - THE OBJECT SIZE OF TYPE 1 AND 3, THE CLOSEST SUBOBJECT (1.6.170; clang's object size; `ir_fort_osize/2`,
   `ir_fort_sub/3`, `ir_fort_sub_ptr/3`, `ir_fort_trailing_unknown/1`; fixture `test/c/objsizes.c`): in a `_chk` form's
   `__builtin_object_size(p, 1)` a member that is an array is its own size, whatever follows it in its record and
@@ -21388,6 +21446,20 @@ in the first topic (The ccllib gate).
   vector 19. glibc's `<tgmath.h>` asks it where the compiler is no GCC 8. `tgmath.c`.
 - libc++'s memory builtins become the C library's `memcpy`, `memmove` and `memset` in the desugaring;
   `ir_cpp_prelude/0` declares them when the file did not. (0.60)
+- A LIBRARY BUILTIN'S __builtin_ FORM HAS ITS FUNCTION'S ATTRIBUTE, AND A NAME THAT THE UNIT OWNS HAS NONE (1.6.173;
+  clang's Builtins.td, where 241 of the 258 library builtins of `ccl_libattrs.pl` have a `__builtin_` form of one
+  attribute; `ir_builtin_fattr/2`, `ir_lib_name_fattr/2`, `ir_lib_fattr/3`, `ir_lib_name_own/1`, `ir_unit_static_def/2`,
+  `ir_libcxx_preferred/3`; fixtures `test/c/builtinforms.c`, `test/c/ownbuiltins.c`, `test/cpp/ownbuiltins.cpp`,
+  `test/cpp/run/staticmathnames.cpp`): `__builtin_strlen(s);` thrown away is clang's `ignoring return value of function
+  declared with pure attribute`, as `strlen(s);` is, on Linux and on Apple's arm64 -- the form said nothing, and Apple's
+  headers write the C library's functions as such forms. A builtin's name that the unit defines as a static function, an
+  inline or an external one, in a block's extern or a namespace's, is the unit's own and says none (`ir_units/1` walks
+  the items of a linkage specification and of a namespace for them); in C++ a name of C++ linkage says none, and neither
+  do libc++'s preferred overloads of `wcschr`, `strchr` and their kin where `<wchar.h>` and `<string.h>` lack the C
+  library's const overloads -- a Mac's case. The C library's wide string functions, `wcslen`, `wcscmp`, `wcsncmp`,
+  `wcschr`, `wmemchr`, `wmemcmp`, `wmemcpy` and `wmemmove`, are library builtins (`ccl_lib_proto/4` by
+  `ir_wchar_words/3`, the target's own `wchar_t`), declared again with other types in clang's words; C++'s
+  `fmaximum_num` and `fminimum_num` are the math shapes of two of one type (`cpp_math_shape/3`).
 
 ### GNU's inline assembly
 
@@ -21720,6 +21792,14 @@ in the first topic (The ccllib gate).
   with the words that the rule gives. Fixtures `test/c/run/constobjects.c`, whose writes go through volatile pointers in
   children that trap, `test/c/run/threadconsts.c` in two threads, and `test/cpp/run/purecall.cpp`, a write of a table.
   An internal constant that nothing names is emitted, where clang emits none (Not done).
+- A DARWIN TARGET'S MODULE NAMES THE SDK'S VERSION (1.6.173; clang's CodeGenModule, `SDK Version` from the Darwin
+  toolchain's SDK; `ir_sdk_flag/1`, `ir_dbg_module/1`, the preprocessor's `pp_sdk_version/1` and `pp_sdk_catalyst/3`;
+  the driver gate's check of three SDKs under five triples, with `-g` and without): `!{i32 2, !"SDK Version", [2 x i32]
+  [i32 15, i32 5]}` under `$SDKROOT`'s macOS 15.5 is the object's `LC_BUILD_VERSION` `sdk 15.5`, as clang's; the
+  settings' `Version`, a macOS SDK's for an iOS target too, Mac Catalyst's by the settings' `VersionMap`
+  (`macOS_iOSMac`, 15.5's 18.5), and where the SDK has no settings that clang reads, the name's version for a `darwin`
+  triple alone. The object's was `sdk n/a`, and a `darwin` triple's minimum version is the SDK's too
+  (`dr_llvm_triple/2`).
 
 ## Time and memory
 
@@ -24289,7 +24369,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   format's or a size's warning in a template's instance, said with the function's own and without the note `in
   instantiation of function template specialization ... requested here`, where clang says it after the unit's; clang's
   column, its count line `N warnings generated.`, and the lowering's warnings that clang says after an error, the build ending at
-  its first (the words of the file's tokens and text after the error's line are said since 1.6.167). The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
+  its first (the words of the file's tokens and text after the error's line are said since 1.6.167, a call of a function that
+  nothing declares and of a library builtin go on since 1.6.170 and 1.6.173, and the words that clang holds to a body's end
+  are said there since 1.6.173): a library function of no `__builtin_` form with no declaration, `strtol(s, 0, 10)`, ends
+  the walk, and so does every other error of the lowering, `char *p = 0.5;` among them. A pointer initialized with an
+  undeclared function's `int`, `char *p = undeclared_fn(2);`, is the safe part's `plain pointer not consumed`, where clang
+  says `incompatible integer to pointer conversion` and goes on. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. A conversion's word at its value's line (1.6.122) finds the
   value among the statement's tokens: a value that an expression makes, `300 + 1`, stays at the statement's line; a
@@ -24399,6 +24484,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
+- THE SDK BEYOND `$SDKROOT`, WHAT 1.6.173 LEAVES (the driver topic's rules of the SDK): `-isysroot`, which clang reads
+  first, is not read, nor `-mmacos-version-min=` against the SDK. A Mach-O section whose string a macro writes, `#define
+  SECNAME "s"`, is the lowering's word, at each declaration and under `-w` too, with no note `expanded from macro
+  'SECNAME'`, as the file's tokens tell an attribute's own strings alone. An attribute's argument errors of `aligned` --
+  `'aligned' attribute requires an integer constant`, a power of 2 -- say nothing (found by 1.6.173's probes).
 
 ### The safe part
 
@@ -24667,11 +24757,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   50230112726, has fifteen driver checks and one link failed): its rules mend the format words' macro notes, `gettext`'s
   format through GNU's macro and a C++ enumeration for `%lc` too. C++'S -Wdeprecated-declarations BEYOND A FUNCTION OF
   C LINKAGE: a C++ function, a
-  member, a class, `[[deprecated]]`, and a global's initializer that names the function say nothing. One const call
-  thrown away not said, and four words of `pure` too many of the C library's functions as Apple's headers declare them
-  (`wcschr`, `toupper`, `isdigit`: the forms are not known on this box; the Mac's gate keeps their text from 1.6.170).
-  Two of Apple's other systems' eighteen
-  lines of predefined macros, the x86-64 iOS simulators'. The C++ math calls' check, whose output is empty on a Mac;
+  member, a class, `[[deprecated]]`, and a global's initializer that names the function say nothing.
+  (The const call thrown away, the four words of `pure` of `wcschr`, `toupper` and `isdigit`, and the x86-64 iOS
+  simulators' macros are mended at 1.6.173 from the job's kept text, on a copy of the SDK that `p173/replay.py` rebuilt on
+  this box; the mac job is to say.) A LIBRARY HEADER'S INLINE FUNCTION OF C++ LINKAGE, Apple's `<_ctype.h>`'s `toupper`
+  outside its linkage specification, keeps its C name, `toupper`, where clang++'s is `_Z7toupperi`, and libc++'s preferred
+  overloads, `_Z6wcschrB9...Ua9enable_ifILb1EEPKww`, are not called: the C library's are. The C++ math calls' check, whose output is empty on a Mac;
   `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an alias, mended in 1.6.171, the mac job to say);
   and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
   AN ATTRIBUTE THAT THE COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `fastcall`, `ifunc`, `ms_abi`, `naked`,

@@ -2643,7 +2643,7 @@ cpp_math_odd(ptr_two, T, base([], [void]), [param(T, anon), param(ptr([], T), an
 cpp_math_params([], _).
 cpp_math_params([param(T, anon)|Ps], T) :- cpp_math_params(Ps, T).
 cpp_math_shape(S, 1, same) :- memberchk(S, [ceil, floor, trunc, round, roundeven, rint, nearbyint, sqrt, fabs, exp, exp2, expm1, log, log2, log10, log1p, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, cbrt, erf, erfc, lgamma, tgamma, logb]).
-cpp_math_shape(S, 2, same) :- memberchk(S, [pow, fmod, atan2, hypot, fmax, fmin, fdim, copysign, nextafter, remainder]).
+cpp_math_shape(S, 2, same) :- memberchk(S, [pow, fmod, atan2, hypot, fmax, fmin, fdim, copysign, nextafter, remainder, fmaximum_num, fminimum_num]).   % C23's fmaximum_num and fminimum_num, clang 23's builtins (1.6.173)
 cpp_math_shape(fma, 3, same).
 cpp_math_shape(S, 2, int_arg) :- memberchk(S, [scalbn, ldexp]).
 cpp_math_shape(frexp, 2, ptr_int).
