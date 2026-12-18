@@ -409,7 +409,7 @@ pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
     nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
-    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []).   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
+    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []).   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
@@ -1303,7 +1303,7 @@ pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- !, pp_ws(Rest, R1), pp_wo
 %% program's own #error compiled to `cicilang: ok') and `#warning' is printed after the read, `file:line: warning: ...',
 %% by the driver (dr_pp_warnings); in a header both stay what they were, the file stopping at an #error (libc++'s
 %% other branch), a warning nothing.
-pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
+pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), throw(pp_error(L, M)).
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- nb_getval('$pp_top', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]).
 pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), !.          % an own header's directives in the file's run make no text: its own read embeds
@@ -1659,6 +1659,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
                                         ( Spec = local(_), ccl_own_header(Path) -> pp_pack_before(Path, P0), pp_own_include(Spec, Path, L), pp_pack_after(P0, L, Out1, Out) ; Out1 = Out, pp_lib_include(Spec, Path, L, Cmp) )   % #pragma pack's cap across the program's own header (1.6.104, pp_pack_after/4)
         ;   nb_getval('$pp_once', O), memberchk(Path, O) -> Out0 = Out
         ;   nb_setval('$pp_mt_line', L), pp_include_file(Path, Out0, Out) )
+    ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
     ;   pp_e_top_file(From) -> pp_spec_name(Spec0, N), atomic_list_concat(['''', N, ''' file not found'], M), throw(pp_fatal(L, M))   % -E: the run stops, as clang -E's (1.6.24)
     ;   Out0 = Out ).
@@ -1667,6 +1668,21 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
 %% failed at the header's first name -- `#include \"x.h\"', which a slip of a shell wrote. A header's own run
 %% passes it over, as before
 pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_current_file(F), pp_e_top_file(F) ) -> throw(pp_error(L, 'expected "FILENAME" or <FILENAME>')) ; true ).
+%% AN #include OF THE PROGRAM'S OWN HEADER THAT FINDS NO FILE STOPS THE BUILD AT THE HEADER'S LINE (1.6.170; C17 6.10.2, clang's
+%% words): `fatal error: 'nowhere.h' file not found' under the header's name, as the file's own #include has been since 1.6.22.
+%% The header's directives run in the file's run (pp_own_text/1), under the macros in force, so the directive is one that the
+%% build meets. It was passed over with no word: a build that used nothing of the lost header ran, and one that did failed at
+%% the header's first name. AND AN ANGLE #include OF A FILE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS is clang's `error:
+%% 'beside.h' file not found with <angled> include; use "quotes" instead', in the file and in its own header: clang reads the
+%% file after the error, and the build stops here at the error
+pp_missing_words(Spec0, From, K, M) :- pp_spec_name(Spec0, N),
+    (   Spec0 = system(_), pp_beside(From, N) -> K = error, atomic_list_concat(['''', N, ''' file not found with <angled> include; use "quotes" instead'], M)
+    ;   K = fatal, atomic_list_concat(['''', N, ''' file not found'], M) ).
+pp_beside(From, N) :- atom(From), atom(N), file_directory_name(From, D), atomic_list_concat([D, '/', N], P), exists_file(P).
+%% ... the #include lines from the file down to the header that stops the run, the file's first, for clang's `In file included
+%% from' lines before the header's error (dr_own_chain/1): the run stops before the reader has the unit that the driver reads
+%% the chains of
+pp_own_stop(H) :- ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), reverse(Ch0, Ch), nb_setval('$pp_err_chain', c(H, Ch)).
 %% the file that `-E' preprocesses (1.6.24, dr_preprocess/2): its own #include that finds no file or names none stops the
 %% run in clang -E's words; a header's is passed over still, since a branch that this preprocessor takes and clang's does
 %% not may include a file that no build asks
@@ -1742,7 +1758,8 @@ pp_depth_word(id).
 pp_own_include(Spec, Path, L) :-
     (   nb_current('$pp_own_text', yes) -> true
     ;   pp_inc_config(Spec, Cfg1), pp_inc_user_macros(Spec, Path, Cfg1, Cfg), pp_note_inc_cfg(L, Cfg) ),
-    pp_live_open(Path, L), pp_own_text(Path), pp_live_close.
+    ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), pp_current_file(From), nb_setval('$pp_own_chain', [From-L|Ch0]),   % the #include lines down to this header, for a stop in it (1.6.170, pp_own_stop/1)
+    pp_live_open(Path, L), pp_own_text(Path), pp_live_close, nb_setval('$pp_own_chain', Ch0).
 %% A LIBRARY HEADER AT AN #include OF THE TOP RUN: its table under the configuration at the #include (0.239), the newest
 %% first (pp_header_macro/3), or the file run again with it made ready ('$pp_late')
 pp_lib_include(Spec, Path, L, Cmp) :-

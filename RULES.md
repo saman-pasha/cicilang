@@ -301,6 +301,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`macos-15`, 300 minutes); the Intel Mac is left out, its setup stopping where Homebrew's LLVM 23 has no Intel bottle
   (THE MAC'S JOB). A step that changes a Mac's rule starts the job on its pushed commit, and the run's verdict is that
   step's entry's or the next one's. (1.6.158)
+  ON A MAC THE GATES GIVE clang AND THE COMPILER ONE SDK (1.6.170, `test/config.sh`): the compiler finds an SDK by
+  `$SDKROOT`, then at the Command Line Tools' and Xcode's places, and clang by xcrun's; the mac job's notes of Apple's
+  `<secure/_string.h>` named two paths. `SDKROOT` is xcrun's path where it is not set. A CHECK THAT FAILS ON THE MAC
+  ALONE IS REPRODUCED ON THIS BOX OVER HEADERS OF APPLE'S FORM (1.6.170): `test/c/syslib/include/lk_macstring.h`,
+  `lk_macstdio.h` and `lk_maccdefs.h` -- no `mempcpy`, the copies and the formats macros over the `_chk` builtins over
+  two lines, `sprintf` deprecated by a macro --, and the Mac's gate keeps, with MAC_KEEP, clang's `-E -dD` text of the
+  C library's headers that the driver gate's checks include, in C and in C++ (`keep/sdkdecls.*`), from which the next
+  form is written.
 - AN x86-64 FLAG'S ROW OF THE DRIVER GATE NAMES ITS TARGET (1.6.166; `X64`, `--target=x86_64-linux-gnu`): with no target
   the flag is the host's, and an Apple silicon host's clang refuses it. The check that builds with `-mavx2` and runs is an
   x86-64 host's, skipped by name elsewhere. (1.6.166)
@@ -5427,6 +5435,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   its column in its line's text; C's and C++'s alike. It was taken: the tokens held no column. A record of a header, whose
   tokens are not the file's, is taken as before. Gated by the driver gate's check of `bitfield_anon.c`, `bitfield_anonq.c`,
   `bitfield_anontd.c` and `bitfield_anon.cpp`. (1.6.159)
+- `__builtin_va_list` IS A TYPE NAME WHEREVER ONE MAY STAND (1.6.170; clang's predefined typedef; `ccl_seed_typedefs/1`;
+  fixture `test/c/valistparam.c`): the name is one of the first environment's, as `__int128_t` is. It was read by the
+  rules of a name that no declaration gives -- `name x`, `name * x` --, so an unnamed parameter of it in C, `int
+  vsprintf(char *, const char *, __builtin_va_list);`, was the reader's syntax error, and C++'s
+  `sizeof(__builtin_va_list)` an undeclared identifier. Found by a header of Apple's form, whose `vsprintf` is declared
+  so.
 
 ## The C++ reader
 
@@ -6541,6 +6555,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `ccl_lowering_version/1` (`library/ccl_ir.pl`, now 141): bump it whenever the check or the lowering changes what it
   emits, however small -- 0.120 bumped it for the ORDER of the drain functions alone. Why: `dr_ir/3` serves the old IR
   otherwise. Either bump starts the C store afresh. (M4, 0.103, 0.120)
+- AN #include OF THE PROGRAM'S OWN HEADER THAT FINDS NO FILE STOPS THE BUILD AT THE HEADER'S LINE (1.6.170; C17 6.10.2,
+  clang's words; `pp_do_include/6`, `pp_missing_words/4`, `pp_own_stop/1`, the driver's `dr_own_chain/1`; the driver
+  gate's check of eight programs in C and C++): `fatal error: 'nowhere.h' file not found` under the header's name,
+  after `In file included from a.c:1:` for each includer, as the file's own #include has been since 1.6.22. The
+  header's directives run in the file's run (`pp_own_text/1`), under the macros in force, so the directive is one that
+  the build meets: a branch that the run skips and a guarded second inclusion say nothing. IT WAS PASSED OVER WITH NO
+  WORD -- a build that used nothing of the lost header ran and exited 0, and one that did failed at the header's first
+  name. The include lines are kept for the stop ('$pp_own_chain'), since the run stops before the reader has the unit
+  that the driver reads the chains of; an own header's #error has them too. AN ANGLE #include OF A FILE THAT ONLY THE
+  INCLUDING FILE'S DIRECTORY HOLDS is clang's `error: 'beside.h' file not found with <angled> include; use "quotes"
+  instead`, in the file (`dr_missing_include/2`) and in its own header; it was a fatal error in the file and no word in
+  the header. clang reads the file after the error; the build stops at the error here (Not done). Found by a probe
+  beside the Mac's headers.
 
 ## Classes
 
@@ -13229,6 +13256,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `XadL_Z2fnEE`, the class not in them: the first class's instance took the symbol, every other class's member of the
   name kept this compiler's name, and a file's `int m` with `T<&m>` in another unit had the first's symbol. Gated by the
   same pair, two classes' members of one name among its instances. (1.6.165)
+- A PARAMETER OF THE VARIABLE ARGUMENT LIST'S TYPE IS THE TARGET ABI'S TYPE IN THE SYMBOL (1.6.170; the Itanium ABI's
+  names as clang++ 23 writes them; `cpp_ita_ptype/2`, `cpp_ita_va_list/2`, `cpp_ita_va_abi/2`, `cpp_ita_named/6`;
+  fixture `test/cpp/valistnames.cpp`, twelve symbols on four targets): `void vlog(const char *, va_list)` is
+  `_Z4vlogPKcP13__va_list_tag` on x86-64 SysV, whose list is an array of one `__va_list_tag` that a parameter makes a
+  pointer; `_Z4vlogPKcSt9__va_list` on AAPCS64 Linux, `std::__va_list`; and `_Z4vlogPKcPc` on Apple's arm64, a `char
+  *`. Where it is no parameter, `va_list *`, it is `PA1_13__va_list_tag` and `PSt9__va_list`. The type is asked before
+  its resolution, which keeps it as an array of words (`ccl_va_list_type/2`), by its typedefs down to
+  `__builtin_va_list`: the symbol was `_Z4vlogPKcA3_m`, which no object of clang++ defines or calls. Found beside the
+  reader's rule of the name.
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 
@@ -20137,6 +20173,93 @@ in the first topic (The ccllib gate).
   line; the function's own name stood there. A plain call and a builtin's of one function on one line are both named by
   the builtin (Not done). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
+- ... THROUGH A MACRO, AS APPLE'S HEADERS WRITE THE CALLS (1.6.170; clang's `CheckMemaccessArguments`;
+  `dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`; fixture `test/c/macmemsize.c` over
+  `lk_macstring.h`): THE WORD OF THE sizeof'S OWN POINTER TYPE names the function that is called, `argument to 'sizeof'
+  in '__builtin___memset_chk' call is the same pointer type ...`, with clang's note `expanded from macro` of each level,
+  the program's macro's and the header's; THE WORD OF THE POINTER ITSELF is named by the macro that is given the sizeof
+  (clang's `getImmediateMacroName` of a macro argument), `'memset' call operates on ...`, `'ZERO' call ...` for `#define
+  ZERO(p, n) memset(p, 0, n)`, at the sizeof's own line with no note; a sizeof that a macro's body writes keeps the
+  called function's name, with the notes. The sizeof's place is its line term among the statement's tokens with the
+  bodies in place (`dr_xtoks/3`). 1.6.167 named both words by the macro at the call's line: on a Mac, where every such
+  call is a macro's, the first form had the macro's name and no note.
+- strncat'S SIZE OVER THE `_chk` BUILTIN (1.6.170; clang's `getMemoryFunctionKind`; `ir_strncat_call/2`; fixture
+  `test/c/macstrncat.c`): `__builtin___strncat_chk(d, s, n, size)`, which Apple's `<secure/_string.h>` writes for
+  `strncat`, has the words of 1.6.125's rule; on a Mac fourteen words of eighteen were not said.
+- AN UNDECLARED LIBRARY FUNCTION IS AN ERROR THAT THE LOWERING GOES ON FROM (1.6.170; C17 6.5.2.2, clang's
+  `ImplicitlyDefineFunction` over a library builtin; `ir_call/4`, `'$ir_implicit_lib'`, the driver's `dr_hard_word/1`;
+  fixture `test/c/macundecl.c`): `mempcpy(d, s, n)` with no declaration -- Apple's `<string.h>` has none -- is `call to
+  undeclared library function 'mempcpy' with type ...` and its note, said at once and once a unit, and the function's
+  other words are said after it, the call lowered as the builtin's; the build fails at its end, and `-w` silences it
+  not. The error ended the function's walk: on a Mac every later word of the function was lost. A name that is no
+  library builtin, and one at C23 that the table has not, end the walk as before.
+- THE OBJECT SIZE OF TYPE 1 AND 3, THE CLOSEST SUBOBJECT (1.6.170; clang's object size; `ir_fort_osize/2`,
+  `ir_fort_sub/3`, `ir_fort_sub_ptr/3`, `ir_fort_trailing_unknown/1`; fixture `test/c/objsizes.c`): in a `_chk` form's
+  `__builtin_object_size(p, 1)` a member that is an array is its own size, whatever follows it in its record and
+  through `->` too -- Apple's `<secure/_stdio.h>` writes `sprintf(s.a, "abcd")` so, and clang says `'sprintf' will
+  always overflow; destination buffer has size 4, ...` of `s.a` and of `ps->a`. A RECORD'S LAST MEMBER THROUGH A POINTER
+  has no size of type 1, since it may be a flexible array to clang, and has its own of type 3, the least. The size was
+  type 0's, the rest of the whole record, and none through a pointer.
+- A WIDE FORMAT IS HELD TO THE TARGET'S OWN WIDE TYPE (1.6.170; clang's `WideCharType`; `ir_fmt_wchar/1`,
+  `ir_fmt_wchar_t/2`; fixtures `test/c/widefmt.c`, `widefmt2.c`, `widefmt3.c`): `%ls`, `%S`, `%lc` and `%C` take the
+  target's wide type -- an int, an unsigned int on aarch64 Linux -- whatever the unit declares: `sprintf(b, "%ls",
+  L"ab")` in a unit that declares no `wchar_t`, as one over Apple's `<stdio.h>` alone, said `format specifies type
+  'wchar_t *' (aka 'int *') but the argument has type 'int *'`, and a unit whose own typedef of the name is another
+  type said it on aarch64. The name's type was asked.
+- IN C++ A DEPRECATED FUNCTION OF C LINKAGE (1.6.170; clang++'s -Wdeprecated-declarations; the reader's
+  `ccl_gattrs_kept/3`, `ccl_dep_notes_less/2`, `ccl_dep_split/2`, `ccl_member_dep/2`, the lowering's `ir_dep_named/1`;
+  fixture `test/cpp/macdeprecated.cpp` over `lk_macstdio.h`): `sprintf(b, "x")` in C++ over Apple's `<stdio.h>`, whose
+  `sprintf` and `vsprintf` have `__deprecated_msg(...)`, is `'sprintf' is deprecated: This function is provided for
+  compatibility reasons only. ...` with its notes. The reader notes GNU's `deprecated` on a function's declarator in C++
+  too, the qualifier `gattr(deprecated(Line, Words))` of its type, and drops it from every other declarator and at a
+  tag; the lowering says the word of a name that is the function's own, one that the desugaring gave no other symbol.
+  In C++ no deprecated name was said (Not done: the rest of C++'s).
+- THE NOTE OF A DEPRECATED NAME WHOSE ATTRIBUTE A MACRO WRITES (1.6.170; `dr_deprecated_file/5`, `dr_dep_attr_macro/2`,
+  `dr_dep_attr_note/4`, `dr_top_id/4`; fixtures `test/c/macdeprecated.c`, `test/cpp/macdeprecated.cpp`): the header's
+  line has the macro's name and no `deprecated`, and the note was said in the file that used the name where a name of
+  it stood near that line; it is at the macro's use in the header, with `expanded from macro '__deprecated_msg'` at the
+  line of the body that holds the word -- the run's macro by its body, a library header's that the file does not name
+  by the header's own table (`pp_macro_place/3`, `pp_header_macro/3`). A LINKAGE SPECIFICATION'S BRACE IS NO SCOPE: a
+  header's `extern "C" {` put every name of it in a brace, and its notes were said in the using file.
+- THE NOTES OF A FORMAT'S WORD IN A MACRO'S ARGUMENT, BY THE WORD (1.6.170; clang's `emitMacroExpansions` over the word's
+  ranges; `dr_fmt_notes/6`, `dr_fmt_same_arg/5`, `dr_fmt_xarg/2`, `dr_str_plus_note/3`; fixtures `test/c/fmtnotes.c`,
+  131 lines of words as clang 23's, and `test/c/fmtnotes2.c` over `lk_macstdio.h` and `lk_macstring.h`, 41): a format
+  call that a macro's body writes has its arguments from the macro's arguments, and the word of one stood with each
+  level's note. clang says the levels by the word's ranges. THE NUL'S WORD, whose one range is the literal, says no
+  level of the argument that holds a literal of one piece -- `sprintf(b, "ab\0c")` over Apple's `#define sprintf(str,
+  ...)` says none --, and each level where the literal has two pieces. AN ARGUMENT THAT THE FORMAT DOES NOT USE says
+  none where the format, of one piece, stands in the same argument of the macro, `Q("%d\n", i, i)` over `#define Q(...)
+  printf(__VA_ARGS__)`, and each level where the format stands in another argument, `P("%d\n", i, i)` over `#define
+  P(f, ...) printf(f, __VA_ARGS__)`: the body's call has fewer arguments than either's place, its last the parameter
+  that takes the rest. EVERY OTHER WORD, a specifier's and a type's, says each level. AN ARGUMENT THAT NAMES A MACRO HAS
+  ITS WORD AT THE PLACE THAT THE MACRO GIVES IT: `printf("%s\n", ID(i))` says ID's note, and `printf(ID("%y\n"), i)` the
+  specifier's, where the tokens as written said none. A STRING PLUS AN INTEGER IN THE ARGUMENT OF A MACRO OF ANOTHER FILE,
+  `sprintf(b, "abcdefgh" + 1)` on a Mac, has the macro's note after the warning and after its note: the note was found
+  in the file's own #define lines alone. AN UNSEQUENCED WORD in the variadic arguments, `Q("%d\n", i, i++)`, says no
+  note: the comma that joins two arguments had no line, and broke the run of the argument's tokens
+  (`dr_macro_join/2`). A SIZEOF THAT THE BODY OF A MACRO IN THE ARGUMENT WRITES, `memset(r, 0, SIZE(r))`, is named by
+  that macro, clang's immediate macro name, at the file's line (`dr_memaccess_arg/3`). Found by the mac job over
+  1.6.168, whose `sprintf` check had three such words.
+- A MACRO'S CALL THAT ANOTHER MACRO'S ARGUMENT WRITES IS IN PLACE BEFORE THE ARGUMENT IS (1.6.170; C17 6.10.3.1, an
+  argument is macro-replaced before it is put in the body; `dr_macro_subst_at/7`, `dr_pre_tok/6`, `dr_line_notes/2`
+  over `dr_line_norm/2`; fixture `test/c/fmtnotes.c`): clang's notes stand in the order of the expansions, so
+  `Q("%d\n", i, ID(i))` says ID's note, then Q's, and `Q(FMT, OBJ)`, an object-like macro in the argument, OBJ's, then
+  Q's. A name alone that the body calls, `APPLY(ID, i)` over `#define APPLY(f, x) f(x)`, is replaced at the rescan, and
+  says APPLY's note first. The lines of the tokens say so: a body's token of the inner macro is `a(b(Use, ID, Line), Q,
+  QLine)`, an argument's `a(a(Line, ID, BodyLine), Q, QLine)`; the name and its `(` are both tokens of Q's argument.
+  The notes were Q's first.
+- A FORMAT THROUGH A FUNCTION THAT GCC'S `format_arg` MARKS (1.6.170; GCC's manual, the common function attributes;
+  the reader's `ccl_layout_scan/1`, the qualifier `gattr(format_arg(N))` of the result, `ir_fmt_argfn/2`; fixtures
+  `test/c/fmtargfn.c` and `test/cpp/fmtargfn.cpp` over `test/c/syslib/include/lk_intl.h`): the format's literal is the
+  N-th argument of the call, for any function with the mark -- the rule knew the three names `gettext`, `dgettext` and
+  `dcgettext`. GNU gettext's header on a Mac writes `gettext` as a macro of `libintl_gettext`, which the declaration
+  after it declares with the mark, so `printf(gettext("%d\n"), l)` said no word there, one of the mac job's fifteen.
+- A C++ UNSCOPED ENUMERATION OF NO WRITTEN TYPE IS HELD FIRST AT THE TYPE THAT IT PROMOTES TO (1.6.170; [conv.prom]/3,
+  clang's `checkFormatExpr` over the promoted argument; `ir_fmt_enum_promo/2`; fixture `test/cpp/fmtenumpromo.cpp` on
+  three targets): `enum E { E0, E1 }`, an unsigned int whose values an int holds, promotes to an int, and `%lc` on a
+  Darwin target, whose `wint_t` is an int, takes it with no word; an enumeration with a value past an int's, one of a
+  written type and C's, which promotes to its unsigned int, are told as before. It was said as its underlying type's,
+  one word too many of the mac job's C++ format check.
 - ... A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (1.6.125; C17 6.7/4 and clang's `mergeDeclAttributes`: a
   later declaration inherits an earlier one's; `ir_name_index/2`, `ir_attr_names/1`, `ir_attr_merge/2`,
   `ir_type_attrs/2`, `ir_fattr_of/3`, the reader's `ccl_tab_all/3`): the table answers a name with one declaration's
@@ -22669,6 +22792,14 @@ in the first topic (The ccllib gate).
   (`/opt/...`) or in a library directory, since a header's read is chosen by its path (`ccl_own_header/1`). A
   reproduction of a fault in a library header's read keeps the header a library's.
 
+- A LIBRARY HEADER'S MACRO THAT THE FILE DOES NOT NAME IS NOT IN THE RUN'S TABLE (1.6.170): the tables of a library
+  header are asked a name at a time, so `dr_macro_body/3`, the body of a macro of the run, fails for `__deprecated_msg`
+  where the file writes only `sprintf`; `pp_macro_place/3` and `pp_header_macro/3` answer from the header's own table.
+  And a directive is no token of `dr_file_tokens/2`: a `#define`'s line is not found among a file's tokens.
+- A TRACE WRITTEN BY `write/1` IN THE DRIVER IS NOT SEEN (1.6.170): the diagnostics go another way than a plain
+  `write`, whose text a run that ends in an error does not show; four runs looked as if an edit was not in effect. A
+  trace is appended to a file (`open(F, append, S)`), and an edit is known to be in effect by a change of a word that
+  the run says.
 ## What runs
 
 ### Hosts
@@ -24212,15 +24343,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's
   regular expressions --, and the reader's eight and the compile gate's one were `tvector.c`'s read, mended at 1.6.168,
   the reader's topic of a typedef's enum of no tag; the next mac job holds both): THROUGH APPLE'S MACROS OVER THE `_chk`
-  BUILTINS, which 1.6.167's rules reach in part: the sizes of `strncat` (`-Wstrncat-size`), fourteen words of eighteen
-  not said; a memory function's word of a sizeof names the builtin on a Mac, `'__builtin___memset_chk' call`, with the
-  header's note, where the compiler says `memset`; two notes `expanded from macro 'strcpy'` of a word that stands in the
-  macro's argument; the order of five words of a `wchar_t *` through the `sprintf` macro; one word of a `wint_t` too
-  many and one of a `long` for `%d` too few. `mempcpy` on a Darwin target, which Apple's `<string.h>` does not declare:
-  clang's `call to undeclared library function 'mempcpy' with type ...` and its note are not said, and the file's later
-  words are lost. C++'s -Wdeprecated-declarations of a library function that its header marks (`sprintf`, `vsprintf`,
-  Apple's `__deprecated_msg`), with its two notes, four checks. One const call thrown away not said, and four words of
-  `pure` too many of the C library's functions as Apple's headers declare them. Two of Apple's other systems' eighteen
+  BUILTINS, WHAT 1.6.170 LEAVES (its rules mend strncat's sizes, a memory function's names and notes, `mempcpy`'s
+  error, the object size of type 1, the wide formats and C++'s deprecated `sprintf`; the mac job over 1.6.168,
+  50230112726, has fifteen driver checks and one link failed): its rules mend the format words' macro notes, `gettext`'s
+  format through GNU's macro and a C++ enumeration for `%lc` too. C++'S -Wdeprecated-declarations BEYOND A FUNCTION OF
+  C LINKAGE: a C++ function, a
+  member, a class, `[[deprecated]]`, and a global's initializer that names the function say nothing. One const call
+  thrown away not said, and four words of `pure` too many of the C library's functions as Apple's headers declare them
+  (`wcschr`, `toupper`, `isdigit`: the forms are not known on this box; the Mac's gate keeps their text from 1.6.170).
+  Two of Apple's other systems' eighteen
   lines of predefined macros, the x86-64 iOS simulators'. The C++ math calls' check, whose output is empty on a Mac;
   `stdunorderedmap`'s link, `__next_prime`; and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
   AN ATTRIBUTE THAT THE COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `fastcall`, `ifunc`, `ms_abi`, `naked`,
@@ -24243,6 +24374,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
+- FOUND BESIDE 1.6.170'S PROBES: ON AARCH64 LINUX A `va_list` ARGUMENT IS THE CALLER'S OWN LIST, where the ABI passes a
+  copy of the 32-byte struct by a pointer (clang's `ptr align 8 dead_on_return`): a callee's `va_arg` moves the caller's
+  list, so a caller that reads its list again after the call -- which C leaves indeterminate, and x86-64's array makes
+  so -- sees another value than clang's program on that target. AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S
+  DIRECTORY HOLDS clang reads the file and says the errors after it; the build stops at the error. THE NOTES OF A
+  VALUE THROWN AWAY in a macro's argument (1.6.115, `dr_macro_arg_note/4`) are found in the file's own #define lines
+  alone, as a string plus an integer's were before this step: a library header's macro has none.
 - WHAT THE ATTRIBUTE WORDS LEAVE (1.6.167, 1.6.169; the driver's topic of an attribute that clang does not know): the
   words are the file's own -- an attribute in the program's own header says none, where clang says it in the header
   after the include's chain; on one line a specifier's word comes before an attribute's, where clang orders them by

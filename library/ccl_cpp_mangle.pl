@@ -221,8 +221,23 @@ cpp_ita_targs([A|As], Subs0, Canon, Text, Subs) :- cpp_ita_type(A, Subs0, C1, T1
 cpp_ita_params([], false, Subs, v, Subs) :- !.
 cpp_ita_params(Ps, V, Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, T0, Subs), ( V == true -> atom_concat(T0, z, Text) ; Text = T0 ).
 cpp_ita_ptypes([], Subs, '', Subs).
-cpp_ita_ptypes([P|Ps], Subs0, Text, Subs) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ita_type(PT, Subs0, _, T1, Subs1), cpp_ita_ptypes(Ps, Subs1, T2, Subs), atom_concat(T1, T2, Text).
+cpp_ita_ptypes([P|Ps], Subs0, Text, Subs) :- ( P = param(PT0, _) ; P = param(PT0, _, _) ), !, cpp_ita_ptype(PT0, PT), cpp_ita_type(PT, Subs0, _, T1, Subs1), cpp_ita_ptypes(Ps, Subs1, T2, Subs), atom_concat(T1, T2, Text).
 cpp_ita_ptypes([_|Ps], Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, Text, Subs).
+%% A PARAMETER OF THE VARIABLE ARGUMENT LIST'S TYPE IS THE TARGET ABI'S TYPE IN THE SYMBOL (1.6.170; the Itanium ABI's names as
+%% clang++ 23 writes them): `void vlog(const char *, va_list)' is `_Z4vlogPKcP13__va_list_tag' on x86-64 SysV, whose list is an
+%% array of one `__va_list_tag' that a parameter makes a pointer; `_Z4vlogPKcSt9__va_list' on AAPCS64 Linux, `std::__va_list';
+%% and `_Z4vlogPKcPc' on Apple's arm64, a `char *'. The type is asked before its resolution, which keeps it as an array of words
+%% (ccl_va_list_type/2): the symbol was `_Z4vlogPKcA3_m', which no object of clang++ defines or calls
+cpp_ita_ptype(PT0, PT) :- cpp_ita_va_list(PT0, Q), cpp_ita_va_abi(Q, T), !, ( T = arr(_, E) -> PT = ptr([], E) ; PT = T ).
+cpp_ita_ptype(PT, PT).
+cpp_ita_va_abi(Q, T) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ), \+ ( A == arm64, once(catch(pp_os(darwin), _, fail)) ),
+    ( A == arm64 -> T = base(Q, ['$std_va_list']) ; T = arr(int(1), base(Q, ['$va_list_tag'])) ).
+cpp_ita_va_list(base(Q, [typedef(N)]), Q) :- atom(N), cpp_ita_va_name(N, 8).
+cpp_ita_va_name('__builtin_va_list', _) :- !.
+cpp_ita_va_name(N, D) :- D > 0, \+ cpp_ita_tparam(N, _), catch(ccl_typedef_of(N, base([], [typedef(M)])), _, fail), atom(M), D1 is D - 1, cpp_ita_va_name(M, D1).
+%% ... a name of the ABI's own, a substitution candidate as a class's name is
+cpp_ita_named(C0, Q, Subs0, Canon, Text, Subs) :- ( cpp_ita_sub(C0, Subs0, Code) -> T0 = Code, Subs1 = Subs0 ; T0 = C0, cpp_ita_note(C0, Subs0, Subs1) ),
+    ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C0, Canon), cpp_ita_wrap_cv(CV, Canon, T0, Subs1, Text, Subs) ; Canon = C0, Text = T0, Subs = Subs1 ).
 %% a type: its canonical spelling (the key) and its spelling with substitutions; a builtin is no candidate, and
 %% each layer over one -- pointer, reference, const -- is a candidate of its own, the inner first
 %% A C STRUCT IN A MANGLED NAME IS ITS UNSCOPED NAME (0.94; [basic.link]: a typedef of an unnamed struct gives it its
@@ -230,12 +245,15 @@ cpp_ita_ptypes([_|Ps], Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, Text, Sub
 %% is shipped as `..7seekposENS_4fposI11__mbstate_tEEj', and glibc's `mbstate_t' is a typedef of `__mbstate_t', a typedef of an
 %% anonymous struct, which the resolution walked straight through to the struct and could not spell; asked BEFORE the
 %% resolution, the chain is walked one typedef at a time to the one that names the struct, and a NAMED C struct is its tag.
+cpp_ita_type(base(Q, ['$va_list_tag']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('13__va_list_tag', Q, Subs0, Canon, Text, Subs).   % the ABI's types of a variable argument list (1.6.170, cpp_ita_ptype/2)
+cpp_ita_type(base(Q, ['$std_va_list']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('St9__va_list', Q, Subs0, Canon, Text, Subs).
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_tparam(N, _), !, cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs).   % a template's own parameter, never a typedef of its name (0.236)
 cpp_ita_type(base(Q, [decltype(E)]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, !, cpp_ita_expr(E, Subs0, C0, T0, Subs1), ( ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ) -> D = 'Dt' ; D = 'DT' ),   % IN A PATTERN'S WORDS (0.236): `decltype(e)' is `DT <expression> E', of a name or a member access `Dt'
     atomic_list_concat([D, C0, 'E'], C1), atomic_list_concat([D, T0, 'E'], T1),
     cpp_ita_whole(C1, T1, Subs1, T2, Subs2), ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T2, Subs2, Text, Subs) ; Canon = C1, Text = T2, Subs = Subs2 ).
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), cpp_ita_dep_args(Args), !, cpp_ita_dep_tmpl(N, Args, Subs0, C1, T1, Subs1),   % ... a template-id over an expression, `1AIXplT_Li1EEE'
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
+cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- cpp_ita_va_list(T0, Q), cpp_ita_va_abi(Q, T1), !, cpp_ita_type(T1, Subs0, Canon, Text, Subs).   % ... and where it is no parameter, `va_list *' (1.6.170)
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_c_struct(N, Name), !, cpp_ita_global(Name, Q, Subs0, Canon, Text, Subs).
 cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- ccl_resolve_type(T0, T), cpp_ita_type_(T, Subs0, Canon, Text, Subs).
 cpp_ita_c_struct(N, Name) :- \+ catch('$cpp_type_ns'(N, _), _, fail), \+ cpp_class_known(N), \+ catch('$cpp_inst'(N, _), _, fail), ccl_typedef_of(N, T), cpp_ita_c_struct_(N, T, Name).   % a type of the program in a namespace of its own is none (0.180)

@@ -165,4 +165,14 @@ if [ -n "${MAC_KEEP:-}" ] && [ -f "$MAC_KEEP/gate-compile.log" ]; then
   done
   echo "-- kept for their reproduction elsewhere: $kc C fixtures that the compile gate failed (keep/)"
 fi
+# ... AND THE C LIBRARY'S OWN TEXT THAT THE DRIVER GATE'S CHECKS MEET (1.6.170): clang's -E -dD text of the headers that the checks
+# of the fortify words, the formats and the const and pure calls include, in C and in C++, the macros with it -- a check that
+# fails on the Mac alone is reproduced on a box with no Mac from the header's own declarations and macros
+if [ -n "${MAC_KEEP:-}" ] && [ -d "$MAC_KEEP" ]; then
+  mkdir -p "$MAC_KEEP/keep"
+  printf '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <strings.h>\n#include <ctype.h>\n#include <wchar.h>\n#include <wctype.h>\n#include <math.h>\n' > "$D/sdkdecls.c"; cp "$D/sdkdecls.c" "$D/sdkdecls.cpp"
+  "$CLANG" ${SDK:+-isysroot $SDK} -E -dD "$D/sdkdecls.c" > "$MAC_KEEP/keep/sdkdecls.c.i" 2> "$MAC_KEEP/keep/sdkdecls.c.err" < /dev/null
+  "$CLANGXX" ${SDK:+-isysroot $SDK} -E -dD "$D/sdkdecls.cpp" > "$MAC_KEEP/keep/sdkdecls.cpp.ii" 2> "$MAC_KEEP/keep/sdkdecls.cpp.err" < /dev/null
+  echo "-- kept for the driver gate's checks: clang's text of the C library's headers, in C and in C++ (keep/sdkdecls.*)"
+fi
 if [ "$failures" -eq 0 ]; then echo "GREEN: mac"; else echo "RED: $failures failure(s)"; exit 1; fi

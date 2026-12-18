@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.169 the versions are: the module 1.6.169 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 297 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 327 (`ccl_lowering_version/1`,
+At 1.6.170 the versions are: the module 1.6.170 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 298 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 328 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -595,7 +595,8 @@ library/include/            the compiler's own freestanding headers: each COCOLO
                               unreachable() at C23 only
   tgmath.h                    C17 7.25's type-generic macros over <math.h> and <complex.h>, by _Generic (0.194)
 
-test/config.sh              sourced by every gate: the neighbours, this library first on COCOLOG_LIBRARY, the store
+test/config.sh              sourced by every gate: the neighbours, this library first on COCOLOG_LIBRARY, the store; on a
+                            Mac, SDKROOT by xcrun, the one SDK of clang and the compiler (1.6.170)
 test/toolchain.sh, toolchain.pins
                             the toolchain check, first in the chain: each tool's version beside the pins (0.223)
 test/ci.sh                  the CI jobs' steps, on Linux or a Mac: the neighbours cloned at the pins and built, the
@@ -627,7 +628,8 @@ test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fi
                             to be reproduced on a box with no Mac: each comparison's every line, a failed C++ build's
                             clang++ -E text and IR, and each C fixture that the compile gate failed, its two -E texts and
                             its build's every line (1.6.161), each text's words apart and both links' commands (1.6.163),
-                            clang's reference build, both objects' undefined and weak symbols and the headers' reads (1.6.166)
+                            clang's reference build, both objects' undefined and weak symbols and the headers' reads (1.6.166);
+                            clang's -E -dD text of the C library's headers that the driver gate's checks include (1.6.170)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -750,7 +752,15 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             declarators and GCC's position, attrscopes2.c, the shapes that the walk leaves, attrclang.c
                             and attrclang2.c, a predefined macro as an attribute's scope, paramattrs.c, a parameter's
                             attributes, which are no function's, and depargs.c, deprecated with arguments that are no
-                            strings, each for the driver gate (1.6.169)
+                            strings, each for the driver gate (1.6.169); macstrncat.c, macmemsize.c and macundecl.c over
+                            lk_macstring.h, strncat's size, a memory function's size and an undeclared library function
+                            through Apple's macros, macdeprecated.c over lk_macstdio.h, a deprecated function by its name
+                            in parentheses and as a value, objsizes.c, the object size of type 1 and 3, and widefmt.c,
+                            widefmt2.c and widefmt3.c, the wide formats by the target's own wide type, fmtnotes.c, the
+                            notes of a format's word in a macro's argument, fmtnotes2.c over lk_macstdio.h and
+                            lk_macstring.h, the same through a library header's macros, fmtargfn.c over lk_intl.h, a
+                            format through GCC's format_arg, and valistparam.c, __builtin_va_list a type name wherever
+                            one may stand, each for the driver gate (1.6.170)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -759,7 +769,11 @@ test/c/syslib/include/      library headers of the gates' own (1.6.166), a libra
                             as macros over the _chk builtins, Apple's fortify headers' form, lk_defs.h, macros that a
                             file defines again, names in a value or uses for what clang says a word of, lk_many.h, 450
                             macros, and lk_attrs.h, macros that write an attribute (1.6.167); lk_enum.h, a typedef of an
-                            enum of no tag, Apple's idtype_t's form (1.6.168)
+                            enum of no tag, Apple's idtype_t's form (1.6.168); lk_macstring.h, lk_macstdio.h and
+                            lk_maccdefs.h, Apple's <string.h>, <stdio.h> and <sys/cdefs.h>, their form -- no mempcpy, the
+                            copies and the formats macros over the _chk builtins, sprintf deprecated by a macro, and
+                            lk_intl.h, GNU gettext's <libintl.h>, its form on a Mac, gettext a macro of libintl_gettext
+                            (1.6.170)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -1339,7 +1353,12 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             and the shapes of which no subject is told, for the driver gate (1.6.167); cfgknown.cpp,
                             what clang++'s CFG knows of a condition, a constant alone, for the driver gate (1.6.168);
                             attrscopes.cpp, an attribute's subject in a namespace, a linkage specification and a class,
-                            and attrscopes2.cpp, the shapes that the walk leaves in C++, for the driver gate (1.6.169)
+                            and attrscopes2.cpp, the shapes that the walk leaves in C++, for the driver gate (1.6.169);
+                            macdeprecated.cpp over ../c/syslib/include/lk_macstdio.h, a deprecated function of C linkage
+                            in C++, its note in the header with the macro's, fmtargfn.cpp over lk_intl.h, a format
+                            through format_arg in C++, fmtenumpromo.cpp, a C++ enumeration of no written type held at
+                            its promoted type on three targets, and valistnames.cpp, a parameter of the variable
+                            argument list's type in a symbol on four targets, for the driver gate (1.6.170)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

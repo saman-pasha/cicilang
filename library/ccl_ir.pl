@@ -46,7 +46,8 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(327).   % 327 (1.6.169): the driver says clang's errors of an attribute's arguments, of two attributes that are not compatible and of an attribute on a subject of every scope (dr_uattr_item_words/6, dr_uattr_decls/3), and a build that such an error stops keeps no IR; the reader's notes of a parameter's attributes, of deprecated with arguments that are no strings and of gnu_inline in a body changed what a function is told (ccl_param_notes_saved/1, ccl_deprecated_taken/1, ccl_gnu_inline_saved/1): a kept IR of the older rules is not served.
+ccl_lowering_version(328).   % 328 (1.6.170): strncat's size over the _chk builtin; an undeclared library function is an error that the lowering goes on from, the call the builtin's; a deprecated function of C linkage in C++; the object size of type 1 and 3, a member's own; a wide format by the target's own wide type; a format through a function that format_arg marks; a C++ enumeration's argument held at its promoted type; a va_list parameter's Itanium name by the target -- a kept IR of a unit with such a call holds other words or symbols
+%% ccl_lowering_version(327).   % 327 (1.6.169): the driver says clang's errors of an attribute's arguments, of two attributes that are not compatible and of an attribute on a subject of every scope (dr_uattr_item_words/6, dr_uattr_decls/3), and a build that such an error stops keeps no IR; the reader's notes of a parameter's attributes, of deprecated with arguments that are no strings and of gnu_inline in a body changed what a function is told (ccl_param_notes_saved/1, ccl_deprecated_taken/1, ccl_gnu_inline_saved/1): a kept IR of the older rules is not served.
 %% ccl_lowering_version(326).   % 326 (1.6.168): C says clang's -Wunsequenced over each full expression (ir_unseq_stmt/2), -Wunevaluated-expression of a sizeof's and an alignof's operand with side effects and -Wgnu-alignof-expression (ir_uneval_stmt/1), a constant compared with a truth value (ir_bool_cmp_warn/3) and a shift's and a conditional's literals as a truth value (ir_int_bool_warn/1); a warning held to the body's end is not said behind what clang's CFG knows -- `x * 0', `x | 1', a comparison that its operands fix, two comparisons of one name that no value fits (ir_cfg_never/2, ir_cfg_op/3) --, nor a value thrown away whose named part no path reaches (ir_unused_dead/1); a full expression's conversion and comparison words come after its thrown-away value's (ir_warn_stage/1), a comma's word after its left operand's own. 325 (1.6.167): a memory function's size that is the sizeof of another expression of the pointer's own type says the type's words, a pointee by a typedef's name too (ir_memaccess_fits/7, ir_memaccess_same/2), a _chk builtin's size too (ir_memaccess_fn/2); in C++ a library builtin is named as the program wrote it (ir_cpp_written/3, cpp_builtin_written/3) and a _chk builtin keeps its name through the desugaring, a direct call of the library's `__memcpy_chk' no builtin's (ir_chk_builtin/1); the driver's words of what a macro of the program writes -- a call's format and size (dr_macro_calls/5), a logical not, a dangling else, sizeof over sizeof (dr_xwindow/4), a specifier twice, `packed', a double that rounds to zero (dr_xtok_file/3), a literal's words in a body and in an argument (dr_lit_macro_warns/5), a deprecated name through a function-like macro, a value's note in a header (dr_obj_define_at/4) --, a memory size's word at the sizeof's line (dr_memaccess_line/4), and the command line's second definition of a name (pp_cmdline_walk/3); 324 (1.6.166): a Darwin target's `%D', `%O' and `%U' are conversions and its `L' before an integer conversion a warning with the note of `ll' (ir_fmt_bsd/2, ir_fmt_lm_ok/3); in C++ a scoped enumeration's argument says nothing, its pointer fits no conversion and it is no star amount (ir_fmt_scoped/1, ir_fmt_scoped_ptr/1, ir_fmt_amount_arg/12); the unit's #pragma weak names stand across a header read in its parse (ccl_weak_saved/1), which made an alias `undeclared' and a weak definition strong; a call thrown away of a C library function that clang's library builtins mark const or pure warns, pure before const, and const and pure on one declaration (ir_fn_fattr/3, ir_lib_fattr/3, ir_attr_const_pure_warn/3); a Darwin conversion's written letter in a flag's and a length modifier's words (ir_fmt_written/3)
 %% ccl_lowering_version(323).   % 323 (1.6.165): a template's instance over a name of internal linkage or of an unnamed namespace is `internal' with clang++'s `L_ZL' in its symbol, a static member as an argument its own symbol (ir_sym_unit_own/1, cpp_ita_extname/2, cpp_ita_ownsym/2), an unnamed namespace's names in a qualified name's template arguments and in its namespace's later blocks (cpp_anon_map/2, cpp_anon_reopen/5), and a command's second file its own templates ('$cpp_run_gen'); a noexcept function's handler calls clang++'s `__clang_call_terminate', a linkonce_odr hidden helper of the unit (ir_handler/3); sincos on Darwin is llvm.sincos (ir_math_call_emit/6); an ext vector's swizzles are its elements, as values, as places and assigned (ir_ext_swizzle/4); an over-aligned new's fault has clang++'s note. 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
 %% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
@@ -332,7 +333,7 @@ ir_item_name(I, W) :- ( compound(I) -> functor(I, F, A), W = F/A ; W = I ).
 ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
     ccl_ensure_globals, ( once(catch(os_env('CCL_IR_TRACE', Tr), _, fail)), Tr \== '' -> nb_setval('$ir_trace', yes) ; nb_setval('$ir_trace', no) ),
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
-    nb_setval('$ir_externs', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
+    nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
     nb_setval('$ir_maps', []), nb_setval('$ir_gdrops', []), nb_setval('$ir_packed', []), nb_setval('$ir_statics', 0), nb_setval('$ir_dbg_file', '!3'), nb_setval('$ir_dbg_hfiles', []), cpp_reset('$ir_hfile'/2),
     nb_setval('$ir_dbg_md', []), nb_setval('$ir_dbg_n', 5), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_fn_line', 0),
     nb_setval('$ir_dbg_types', []), nb_setval('$ir_dbg_globals', []), nb_setval('$ir_dbg_retained', []), nb_setval('$ir_dbg_gvars', []), nb_setval('$ir_dbg_args', []), nb_setval('$ir_gline', 0), nb_setval('$ir_dbg_nss', []), nb_setval('$ir_dbg_smembers', []),
@@ -4157,7 +4158,10 @@ ir_fmt_literals(bin('+', X, I), [lit(Cs1, N)]) :- ( X = str(Cs) -> J = I ; I = s
 ir_fmt_literals(X, [lit(Cs, 0)]) :- ir_fmt_literal(X, Cs).
 ir_fmt_literal(str(Cs), Cs) :- is_list(Cs), !.
 ir_fmt_literal(cast(_, X), Cs) :- !, ir_fmt_literal(X, Cs).
-ir_fmt_literal(call(id(G), As), Cs) :- memberchk(G-I, [gettext-1, dgettext-2, dcgettext-2]), nth1(I, As, X), ir_fmt_literal(X, Cs).
+ir_fmt_literal(call(id(G), As), Cs) :- ( memberchk(G-I, [gettext-1, dgettext-2, dcgettext-2]) -> true ; ir_fmt_argfn(G, I) ), nth1(I, As, X), ir_fmt_literal(X, Cs).
+%% ... and GCC's `format_arg(N)' of any function (1.6.170): GNU gettext's header on a Mac writes `gettext' as a macro of
+%% `libintl_gettext', which the attribute marks, and the three names were all that the rule knew
+ir_fmt_argfn(G, I) :- atom(G), catch(( ccl_type_of(id(G), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format_arg(I)), integer(I), !.
 ir_fmt_caller_kind(X, K0) :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(( ccl_type_of(id(Fn), T), ccl_resolve_type(T, fn(R, Ps, _)) ), _, fail), ccl_gattr_of(R, format(K0, FI0, _)), nth1(FI0, Ps, param(_, X)), !.   % the parameter that the caller's format attribute names (1.6.110)
 ir_fmt_place(id(X)) :- !, catch(( ccl_type_of(id(X), T), ccl_resolve_type(T, R) ), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.   % a const one too, a parameter's and one of no literal (1.6.111)
 ir_fmt_place(index(_, _)).
@@ -4234,7 +4238,20 @@ ir_fort_chk(fmt, B, [_, _, OS, str(Cs)|_], fort_fmt(B, DS, Min, P)) :- ir_fort_o
 ir_fort_chk(snfmt, B, [_, SA, _, OS|_], fort_chk(B, DS, Tx)) :- ir_fort_osize(OS, DS), ir_fort_size(SA, Sz, Tx), ir_fort_more(Sz, DS).
 ir_fort_osize(E, DS) :- ir_fort_size(E, V, _), !, integer(V), DS = V.
 ir_fort_osize(cast(_, X), DS) :- !, ir_fort_osize(X, DS).
-ir_fort_osize(call(id(B), [P, _]), DS) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), ir_fort_dest(P, DS).
+ir_fort_osize(call(id(B), [P, Ty]), DS) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), ( catch(ir_const_int(Ty, K), _, fail), memberchk(K, [1, 3]), ir_fort_sub(K, P, DS0) -> DS = DS0 ; ir_fort_dest(P, DS) ).
+%% ... OF TYPE 1, THE CLOSEST SUBOBJECT (1.6.170; clang's object size of type 1): a member that is an array is its own size,
+%% whatever follows it in its record and through `->' too, whose whole object type 0 knows not -- Apple's <secure/_stdio.h>
+%% writes `sprintf(s.a, "abcd")' as `__builtin___sprintf_chk(s.a, 0, __builtin_object_size(s.a, 1), "abcd")', and clang says
+%% `'sprintf' will always overflow; destination buffer has size 4, ...' of `s.a' and of `ps->a'. The size was type 0's, the
+%% rest of the whole record, and none through a pointer. A RECORD'S LAST MEMBER THROUGH A POINTER has no size of type 1 -- it
+%% may be a flexible array to clang --, and has its own of type 3, the least
+ir_fort_sub(K, E, S) :- ir_fort_sub_ptr(E, Arr, Off), ( K == 1 -> \+ ir_fort_trailing_unknown(Arr) ; true ), catch(( ccl_type_of(Arr, T), ccl_resolve_type(T, R), R = arr(_, _), ccl_sizeof_value(R, Sz) ), _, fail), integer(Sz), S0 is Sz - Off, ( S0 >= 0 -> S = S0 ; S = 0 ), !.
+ir_fort_sub_ptr(cast(_, X), A, O) :- !, ir_fort_sub_ptr(X, A, O).
+ir_fort_sub_ptr(addr(index(A0, I)), A, O) :- !, ir_fort_int(I, K), K >= 0, ir_fort_elem(A0, ES), ir_fort_sub_ptr(A0, A, O0), O is O0 + K * ES.
+ir_fort_sub_ptr(bin('+', A0, I), A, O) :- ir_fort_int(I, K), !, K >= 0, ir_fort_elem(A0, ES), ir_fort_sub_ptr(A0, A, O0), O is O0 + K * ES.
+ir_fort_sub_ptr(P, P, 0) :- ( P = member(_, _) ; P = arrow(_, _) ), ir_fort_is_array(P).
+ir_fort_trailing_unknown(P) :- ( P = arrow(X, F) -> catch(( ccl_type_of(X, T0), ccl_resolve_type(T0, ptr(_, RT)) ), _, fail) ; P = member(B, F), \+ ir_fort_place(B, _, _), catch(ccl_type_of(B, RT), _, fail) ),
+    catch(ccl_members_of(RT, Ms), _, fail), last(Ms, member(_, F, _)).
 %% ... scanf's field widths (ScanfDiagnosticFormatHandler): a `%Ns' and a `%N[...]' need N + 1 bytes, a `%Nc' N, held to the
 %% destination of the argument that the conversion takes -- the next, or its position's; a `*' takes none -- in the order of
 %% the conversions, an invalid one taking none
@@ -4537,8 +4554,14 @@ ir_fmt_arg(K, Ch, LM, Tx, A, C, J) :- ir_fmt_want(K, Ch, LM, Want), Want \== non
     ccl_type_of(A, T0), ir_fmt_shown(A, T0, T1), \+ ir_fmt_scoped(T1), ir_fmt_kind(T1, U), U \== unknown,
     (   K == printf, Ch =:= 0'c, ( U == bool ; U = enum(bool, _) ), ( LM == none ; LM = lm(l, _) ) -> ir_warn(fmt(C, arg(J), bool_char(Tx)))
     ;   ir_fmt_lit_char(A, LM) -> ( Want = want(E, _), ir_fmt_m(E, int, match) -> true ; ir_fmt_words(Want, base([], [char]), no, W), ir_warn(fmt(C, arg(J), W)) )
+    ;   U = enum(_, _), Want = want(WE, _), ir_fmt_enum_promo(T1, PE), ir_fmt_m(WE, PE, match) -> true
     ;   \+ ( ir_fmt_scoped_ptr(T1), Want \= want(voidp, _) ), ir_fmt_ok(Want, U) -> true
     ;   ( U = enum(_, UT) -> ir_fmt_words(Want, UT, yes, W) ; ir_fmt_words(Want, T1, no, W) ), ir_warn(fmt(C, arg(J), W)) ).
+%% A C++ UNSCOPED ENUMERATION OF NO WRITTEN TYPE IS HELD FIRST AT THE TYPE THAT IT PROMOTES TO (1.6.170; [conv.prom]/3, clang's
+%% checkFormatExpr over the promoted argument): `enum E { E0, E1 }', an unsigned int whose values an int holds, promotes to an int, and
+%% `%lc' on a Darwin target, whose wint_t is an int, takes it with no word, where C's, which promotes to its unsigned int, is told
+ir_fmt_enum_promo(T, int) :- ccl_lang(cpp), catch(ccl_resolve_type(T, base(_, [E])), _, fail), compound(E), functor(E, enum, _), ccl_enum_spec_members(E, Ms), is_list(Ms), \+ memberchk(enum_base(_), Ms),
+    member(enumerator(_, _), Ms), \+ ccl_enum_negative(Ms), forall(( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), ( integer(X), X =< 2147483647 )), !.
 %% A SCOPED ENUMERATION'S ARGUMENT SAYS NOTHING (1.6.166; clang's checkFormatExpr, IsScopedEnum): its misfit is clang's
 %% -Wformat-pedantic, which no default has, in the words of the enumeration's own name; it was said as an unscoped one's, by its
 %% underlying type -- `enum class E : long' for `%d' a warning that clang++ has not, and on a Darwin target one more for `%lc'
@@ -4581,7 +4604,7 @@ ir_fmt_pointee(anychar, P) :- memberchk(P, [char, schar, uchar]), !.
 ir_fmt_pointee(T, P) :- memberchk(T, [schar, uchar]), memberchk(P, [char, schar, uchar]), !.
 ir_fmt_pointee(anyptr, ptr(_, _)) :- !.
 ir_fmt_pointee(anyptr, cptr) :- !.
-ir_fmt_wchar(P) :- ( ccl_lang(cpp) -> P == wchar ; catch(ccl_resolve_type(base([], [typedef(wchar_t)]), R), _, fail), ir_fmt_kind(R, K) -> P == K ; P == int ).
+ir_fmt_wchar(P) :- ( ccl_lang(cpp) -> P == wchar ; ir_fmt_wchar_t(K, _), P == K ).   % C: the target's own wide character type, whatever the unit declares (1.6.170; clang's WideCharType): Apple's <stdio.h> declares no wchar_t, and `sprintf(b, "%ls", L"ab")' said `format specifies type 'wchar_t *' (aka 'int *') but the argument has type 'int *'', the name's type being asked
 %% ... the argument's type as clang shows it: an array its element's pointer, a function its pointer, a literal of C a
 %% `char *' and of C++ a `const char *'
 ir_fmt_shown(wchr(_), _, T) :- ccl_lang(c), !, ir_fmt_wint(T).   % C's wide literals, the target's integer (1.6.110)
@@ -5560,6 +5583,15 @@ ir_call(id(N), Args, V, RT) :- ccl_lang(cpp), atom(N), nb_getval('$ir_env', E), 
 %% the desugaring names the file's function `global_fn(N)' (cpp_global_callee/2), since the flattened name took the local --
 %% `::k(6)' beside `int (*k)(int) = dbl;' called dbl
 ir_call(global_fn(N), Args, V, RT) :- atom(N), ccl_gdeclared(N, T0), ccl_resolve_type(T0, fn(_, _, _)), !, ir_global_call(N, T0, Args, V, RT).
+%% AN UNDECLARED LIBRARY FUNCTION IS AN ERROR THAT clang GOES ON FROM (1.6.170; C17 6.5.2.2, clang's ImplicitlyDefineFunction
+%% over a library builtin): `mempcpy(d, s, n)' with no declaration -- Apple's <string.h> has none -- is `call to undeclared
+%% library function 'mempcpy' with type ...' and its note, said at once and once a unit, and the function's other words are
+%% said after it, the call lowered as the builtin's: the error ended the function's walk, and on a Mac every later word of
+%% the function was lost. The build fails at its end, as a build with an error of the file's tokens does (dr_hard_word/1)
+ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
+    catch(dr_lib_fn(N, _, _), _, fail), atom_concat('__builtin_', N, B), ccl_lib_builtin(B, _, _), !,
+    ( nb_current('$ir_implicit_lib', Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval('$ir_implicit_lib', [N|Ns0]), ir_warn(undeclared_lib(N)) ),
+    ir_call(id(B), Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
 ir_call(F, Args, V, RT) :-
@@ -7223,7 +7255,7 @@ ir_side_effect(E) :- compound(E), \+ ir_sizeof_like(E), ( ir_side_effect_node(E)
 ir_side_effect_node(assign(_, _, _)).
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -7960,10 +7992,16 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(_, _, _).
-ir_deprecated_call(id(N)) :- ccl_lang(c), atom(N), catch(ccl_declared(N, T), _, fail), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name
+ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name
 ir_deprecated_call(_).
+%% IN C++ A FUNCTION OF C LINKAGE (1.6.170): `sprintf(b, "x")' in C++ over Apple's <stdio.h>, whose sprintf and vsprintf have
+%% `__deprecated_msg(...)', a macro of GNU's deprecated, is clang++'s `'sprintf' is deprecated: This function is provided for
+%% compatibility reasons only. ...' with its two notes; the reader notes GNU's deprecated on a function's declarator in C++ too
+%% (ccl_gattrs_kept/3), and the lowering says the word of a name that is the function's own, one that the desugaring gave no
+%% other symbol -- a C++ function's Itanium name and a member's key say none yet. In C++ no deprecated name was said
+ir_dep_named(N) :- ( ccl_lang(c) -> true ; \+ sub_atom(N, 0, 2, _, '_Z'), \+ sub_atom(N, _, _, _, '.'), \+ sub_atom(N, _, _, _, ':') ).
 %% ... AND THE ATTRIBUTE ON A FUNCTION OF NO VALUE (1.6.124; clang's -Wignored-attributes): `attribute 'warn_unused_result' cannot be
 %% applied to functions without return value' at each declaration of the file that has it, `'nodiscard'' alike
 ir_attr_void_warn(N, L, T) :- ccl_lang(c), T = fn(R, _, _), ccl_gattr_of(R, fattr(A)), memberchk(A, [wur, wur(_), nodiscard(_)]), ir_fn_void(T), atom(N), integer(L), !, ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ),   % in the program's own header, the header's
@@ -8186,7 +8224,9 @@ ir_attr_ignored(_, _).
 %% terminating null byte', and `the value of the size argument to 'strncat' is wrong' where it is not; the sizeof of the
 %% source, alone or less anything, `size argument in 'strncat' call appears to be size of the source', with the note over
 %% such an array. The operands are names, through casts, as clang's referToTheSameDecl has them. In C alone. It said nothing
-ir_strncat_call(id(N), Args) :- \+ ccl_lang(cpp), atom(N), memberchk(N, [strncat, '__builtin_strncat']), Args = [D0, S0, L0|_], !, ( catch(ir_strncat_warn(D0, S0, L0), _, fail) -> true ; true ).
+%% ... AND OVER THE _chk BUILTIN (1.6.170; clang's getMemoryFunctionKind): `__builtin___strncat_chk(d, s, n, size)', which Apple's
+%% <secure/_string.h> writes for strncat, has the same words -- on a Mac fourteen words of eighteen were not said
+ir_strncat_call(id(N), Args) :- \+ ccl_lang(cpp), atom(N), memberchk(N, [strncat, '__builtin_strncat', '__builtin___strncat_chk']), Args = [D0, S0, L0|_], !, ( catch(ir_strncat_warn(D0, S0, L0), _, fail) -> true ; true ).
 ir_strncat_call(_, _).
 ir_strncat_warn(D0, S0, L0) :- ir_strip_casts(D0, D), ir_strip_casts(S0, S), ir_strip_casts(L0, Len),
     (   Len = sizeof(X0) -> ir_strip_casts(X0, X), ( ir_same_name(X, D) -> P = 1 ; ir_same_name(X, S), P = 2 )

@@ -486,6 +486,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.167 | a warning of what a macro's body writes is clang's, at the line that uses the macro with the note `expanded from macro` -- a call's format and size through Apple's fortify macros' form, a logical not, a dangling else, sizeof over sizeof, a specifier twice, `packed`, a double that rounds to zero, a literal's words in a body and in an argument, a deprecated name, a value's note in a header --; a library header's macro that the file defines again and a name that the command line defines twice; a memory function's size by another expression's type and at the sizeof's line; in C++ a memory builtin by the name that the program wrote and a `_chk` builtin's name kept, a direct call of the library's `__memcpy_chk` no builtin's; an attribute that clang does not know with clang's nearest name, by clang's own table of the spellings (`module/gen-attrs.pl`), a macro's with its note, a skipped group none, an attribute of another language, and an attribute's word by its subject, a file's object and a function; the notes of a name that a macro is given; the words of the file's tokens once and in their place around an error; clang's stop at the twentieth error; GNU's attributes of a label | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 671, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 125 of 125 broken copies caught |
 | 1.6.168 | C's `-Wunsequenced` is clang's -- `i = i++;`, `a[i] = i++;` --, each full expression walked as clang's SequenceChecker walks it, the word at its modification's line with the note `expanded from macro` where a macro writes it; a warning held to the body's end is not said behind what clang's CFG knows of a condition -- `i * 0`, `1 | i`, a truth value beside a constant, a logical operator that one side decides --, C++ keeping the constant's rule, nor a value thrown away where no path reaches its part; the words of a full expression's end in clang's order; side effects in an operand that is not evaluated, none of a variable length array's, and GNU's `_Alignof` of an expression; a constant beside a truth value, a left shift's and a conditional's literals as one; and the reader: a typedef's enum of no tag read a second time -- Apple's `idtype_t` in the program's own header read with its macros expanded, the cause of the mac job's `tvector` failures, found on this box --, the program's own second definition `redefinition of enumerator` | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 678, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 102 of 102 broken copies caught |
 | 1.6.169 | clang's errors of an attribute are said -- `'noreturn' attribute takes no arguments`, `'alias' attribute takes one argument`, a string that is none at its argument, and two attributes that are not compatible with the note at the other one --, the build stopped and `-ferror-limit=N` its stop; an attribute's subject is told in every scope -- a block's object, a parameter, a member, a typedef, a record, an enumeration, an enumerator and a label, a namespace's declarations, two declarators and more, a type that is a typedef's name --, the table clang 23's answer for ten subjects, each form of the arguments, each pair, the names that GCC knows and the time of each word; a declaration's words in clang's order, its parse's, GCC's position, the type attributes', each declarator's; a scope that is `__clang__`; and the reader: a parameter's attributes were its function's -- a weak symbol, a word of a call thrown away --, `deprecated(1)` made a deprecated name, a block's typedef with an alignment and an attribute before a label's name were syntax errors, each found by the step's nets | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 683, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 66 of 66 broken copies caught |
+| 1.6.170 | the words that a Mac's headers change are clang's -- strncat's size and a memory function's size through Apple's macros over the `_chk` builtins, an undeclared library function an error that the lowering goes on from, the object size of type 1 and 3, a wide format by the target's own wide type, a deprecated function of C linkage in C++ with the note of the macro that wrote the attribute, a format through `format_arg`, a C++ enumeration at its promoted type --; the notes of a format's word in a macro's argument by the word's ranges, and the notes of a macro in another's argument in the order of the expansions; and found beside them: an #include of an own header that finds no file stops the build at the header's line, where it was lost with no word and the build exited 0, an angle include of a file beside the including one is clang's error, `__builtin_va_list` is a type name wherever one may stand, and a `va_list` parameter has the target ABI's type in its symbol | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 687, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 45 of 45 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37723,3 +37724,124 @@ box over headers of Apple's form, and the first four causes are mended there. Th
 its verdict is the next entry's.
 
 **THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (779 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (12 s); the compile gate GREEN, 741 ok and 0 failed (67 s); the driver GREEN, 683 ok and 0 failed (1346 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (244 s); the cross gate GREEN, 389 ok (488 s); the library read GREEN, 24 ok (257 s); the C++ gate GREEN, 2416 ok (2097 s); the ccllib gate GREEN, 806 ok (2473 s).
+
+## 1.6.170 — the Mac's words: Apple's macros over the _chk builtins, a format's notes in a macro's argument, a missing #include of an own header, a va_list parameter's symbol
+
+**1.6.170: THE WORDS THAT A MAC'S HEADERS CHANGE ARE CLANG'S -- THE C LIBRARY'S FUNCTIONS AS MACROS OVER THE `_chk` BUILTINS, A
+DEPRECATED `sprintf`, `gettext` AS A MACRO --; THE NOTES OF A FORMAT'S WORD IN A MACRO'S ARGUMENT ARE SAID BY THE WORD; AND TWO
+FAULTS FOUND BESIDE THEM ARE MENDED: AN #include OF AN OWN HEADER THAT FOUND NO FILE WAS LOST WITH NO WORD AND THE BUILD RAN, AND A
+`va_list` PARAMETER HAD A SYMBOL THAT NO OBJECT OF clang++ HAS.** The step's source is the mac job over 1.6.168 (run 50230112726),
+the first whose reader gate and compile gate are GREEN: its driver gate has 656 checks ok and 15 failed, and the Mac's gate 51 ok
+and one failed. Each failed check was read word by word (`macdiff.py` over the job's log), its cause was reproduced on this box
+over headers of Apple's form, and the forms beside it were probed. The step was made while the chains over 1.6.168 and 1.6.169
+ran.
+
+**THE FIFTEEN CHECKS AND THEIR CAUSES.** On a Mac `<string.h>` and `<stdio.h>` write the copies, the fills, the catenations and
+`sprintf` as macros over the `_chk` builtins (`#define memcpy(dest, ...) __builtin___memcpy_chk (dest, __VA_ARGS__,
+__darwin_obsz0 (dest))`), `<string.h>` declares no `mempcpy`, `sprintf` and `vsprintf` are deprecated by a macro of
+`<sys/cdefs.h>`, and Homebrew's `<libintl.h>` writes `gettext` as a macro of `libintl_gettext`. Ten causes were found, and each is
+a rule of the step.
+
+1. **strncat's size over the builtin** (`ir_strncat_call/2`): clang's -Wstrncat-size is said of `__builtin___strncat_chk` as of
+   `strncat`. Fixture `test/c/macstrncat.c`, 17 lines of words as clang's.
+2. **A memory function's size through a macro** (`dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`): the
+   word of the sizeof's own pointer type names the function that is called, `'__builtin___memset_chk'`, with the note of each
+   macro; the word of the pointer names the macro that is given the sizeof, clang's immediate macro name, with no note -- `'ID'`
+   for `memcpy(r, r, ID(sizeof(r)))`, `'SIZE'` for a sizeof that SIZE's body writes. Fixture `test/c/macmemsize.c`, 23 lines.
+3. **A library function that no header declares** (`ir_call/4`, `undeclared_lib`): `mempcpy` on a Mac is clang's error `call to
+   undeclared library function 'mempcpy' with type ...` with its note, said at once, and clang goes on -- the function's other
+   words follow. The lowering stopped at it. Fixture `test/c/macundecl.c`, 48 lines.
+4. **The object size of type 1 and 3** (`ir_fort_osize/2`, `ir_fort_sub/3`): `__builtin_object_size(p, 1)` of a member array is
+   the member's own size, through `->` too; a record's last member through a pointer is unknown for type 1 and its own for type
+   3. Apple's string macros ask type 1. Fixture `test/c/objsizes.c`, 8 lines.
+5. **A wide format by the target's own wide type** (`ir_fmt_wchar/1`): `%ls` and `%S` are held to the target's `wchar_t`
+   whatever the unit declares; Apple's `<stdio.h>` declares none, and the rule asked the unit's typedef. Fixtures
+   `test/c/widefmt.c`, `widefmt2.c` and `widefmt3.c` on three targets.
+6. **A deprecated function of C linkage in C++** (the reader's `ccl_gattrs_kept/3`, `ir_dep_named/1`): `sprintf` on a Mac says
+   clang++'s -Wdeprecated-declarations at each call; C alone had the rule. Four of the fifteen checks. Fixture
+   `test/cpp/macdeprecated.cpp`.
+7. **The note of a deprecated name whose attribute a macro writes** (`dr_dep_attr_macro/2`, `dr_dep_attr_note/4`): the note is
+   at the macro's use in the header, with `expanded from macro '__deprecated_msg'` after it; a linkage specification's brace is
+   no scope of the walk. glibc's `readdir_r` has the same note of `__attribute_deprecated__`, which the driver gate's check of
+   1.6.124 set aside and holds now.
+8. **The notes of a format's word in a macro's argument** (`dr_fmt_notes/6`, `dr_fmt_same_arg/5`, `dr_fmt_xarg/2`,
+   `dr_str_plus_note/3`): through Apple's `sprintf` macro the compiler said a note of `format string contains '\0' within the
+   string body` and of `data argument not used by format string`, where clang says none, and none of `adding 'int' to a string`
+   and of its note, where clang says both. clang says a macro's levels by the word's ranges, and the probes gave the rule: the
+   NUL's word says none where the literal is of one piece, and each level where it has two; an argument that the format does
+   not use says none where the format stands in the same argument of the macro, and each level where it stands in another; a
+   specifier's and a type's word say each level; an argument that names a macro has its word at the place that the macro gives
+   it, with that macro's note. Fixtures `test/c/fmtnotes.c`, 131 lines of words as clang 23's, and `test/c/fmtnotes2.c` over
+   the Apple-form headers, 41.
+9. **A format through `format_arg`** (the reader's `gattr(format_arg(N))`, `ir_fmt_argfn/2`): the rule knew `gettext`,
+   `dgettext` and `dcgettext` by name; any function with the mark gives its N-th argument as the format, `libintl_gettext`
+   among them. Fixtures `test/c/fmtargfn.c` and `test/cpp/fmtargfn.cpp` over `lk_intl.h`.
+10. **A C++ enumeration at its promoted type** (`ir_fmt_enum_promo/2`): `enum E { E0, E1 }` promotes to an int, and `%lc` on a
+    Darwin target, whose `wint_t` is an int, takes it with no word; the compiler said its underlying type's. Fixture
+    `test/cpp/fmtenumpromo.cpp` on three targets, 6, 6 and 8 lines.
+
+**THE ORDER OF THE NOTES.** The probes of item 8 showed that the notes of a macro in another macro's argument stood in the wrong
+order: `Q("%d\n", i, ID(i))` says ID's note, then Q's, since an argument is macro-replaced before it is put in the body (C17
+6.10.3.1), and the compiler said Q's first. The tokens' lines say the order now (`dr_macro_subst_at/7`): a call whose name and
+`(` are both tokens of the outer macro's argument is in place first, and a name alone that the body calls, `APPLY(ID, i)`, at the
+rescan. `dr_line_notes/2` reads the normal form that `dr_arg_notes/3` has read since 1.6.167, so an object-like macro in an
+argument, `Q(FMT, OBJ)`, says OBJ's note first. An unsequenced word in the variadic arguments, `Q("%d\n", i, i++)`, said a note
+that clang has not: the comma that joins two arguments had no line and broke the run of the argument's tokens.
+
+**FOUND BESIDE: A MISSING #include OF AN OWN HEADER WAS NO ERROR.** A mock header of the step included another by an angle name
+that only its own directory held, and the build said nothing. The probe beside it showed the larger fault: `#include
+<nowhere.h>` and `#include "nowhere.h"` in the program's own header were passed over with no word, and `cicilang -c` of a file
+that used nothing of the lost header exited 0 -- 1.6.169 does so --, where clang stops with `fatal error: 'nowhere.h' file not
+found`. The file's own #include has stopped the build since 1.6.22; a header's was left, for the reason that holds for a library
+header alone: a branch that this preprocessor takes and clang's does not. An own header's directives run in the file's run
+(0.298), so the directive is one that the build meets, and the run stops there (`pp_missing_words/4`): the header's line, after
+`In file included from a.c:1:` for each includer (`pp_own_stop/1`, `dr_own_chain/1`), which an own header's #error has too now. An
+angle #include of a file that only the including file's directory holds is clang's `error: 'beside.h' file not found with
+<angled> include; use "quotes" instead`, in the file and in its header. The driver gate's check builds eight programs in C and
+C++ and holds each word and each exit code to clang's: a branch that the run skips and a guarded second inclusion say nothing.
+
+**FOUND BESIDE: `__builtin_va_list`.** The mock `<stdio.h>` declared `int vsprintf(char *, const char *, __builtin_va_list);`,
+and the C reader stopped: the name was read by the rules of a name that no declaration gives, which take no unnamed parameter.
+It is a type name of the first environment now, as `__int128_t` is; C++'s `sizeof(__builtin_va_list)` was an undeclared
+identifier beside it. The comparison of the two compilers' IR for the fixture showed a wrong symbol: `void vlog(const char *,
+va_list)` was `_Z4vlogPKcA3_m` in C++, the array of words that the resolution keeps the list as, where clang++ has
+`_Z4vlogPKcP13__va_list_tag` on x86-64, `_Z4vlogPKcSt9__va_list` on AAPCS64 Linux and `_Z4vlogPKcPc` on Apple's arm64. No object
+of clang++ defines or calls the old name, so a program of two compilers with such a function did not link. The mangler asks
+the type before its resolution (`cpp_ita_ptype/2`); `test/cpp/valistnames.cpp` holds twelve symbols on four targets to
+clang++'s.
+
+**THE INSTRUMENTS.** The causes were reproduced with no Mac: headers of Apple's form in the gates' own library directory
+(`lk_macstring.h`, `lk_macstdio.h`, `lk_maccdefs.h`, `lk_intl.h`), and a tool that runs a driver check with `<string.h>`,
+`<strings.h>` and `<stdio.h>` in that form for clang and for the compiler (`macsim.sh`). Over it the checks of 1.6.110 that
+failed on the Mac -- strncat's size, the memory size, `strcpy` of a literal, `sprintf`'s least length -- failed here over
+1.6.169 and pass over this step. The mock of Apple's `<ctype.h>` did not reproduce the four `pure` words too many; the Mac's
+gate keeps clang's `-E -dD` text of the C library's headers from this step on (`keep/sdkdecls.c.i`, `.cpp.ii`), so that the next
+job shows how Apple declares `toupper`, `isdigit` and `wcschr`. On a Mac the gates give clang and the compiler one SDK
+(`test/config.sh` exports xcrun's `SDKROOT`): the job's notes named two paths of one header. Two findings about the
+instruments are in `RULES.md`: a library header's macro that the file does not name is not in the run's table, and a trace
+written by `write/1` in the driver is not seen.
+
+**WHAT IS LEFT.** `RULES.md`'s Not done has the records: C++'s -Wdeprecated-declarations beyond a function of C linkage; the
+`pure` and const words of Apple's `<ctype.h>` and `<wchar.h>`, which wait for the kept text; two lines of the x86-64 iOS
+simulators' macros; `stdunorderedmap`'s link; on AArch64 Linux a `va_list` argument is the caller's own list, where the ABI
+passes a copy; clang reads a file after the error of an angled include, and the build stops there; and the note of a value
+thrown away in the argument of a library header's macro.
+
+**THE BROKEN COPIES.** 45 copies of the step's rules, each a tree with one rule broken, run through the step's four driver checks and the check of
+glibc's deprecated note, and held to the unbroken tree's lines. THE FIRST RUN, OF 18 COPIES OF THE FIRST EIGHT RULES OVER TWO
+CHECKS, CAUGHT 18. The copies of the rules that came after it -- the notes of a format's word, the order of the notes, the
+variadic comma's line, `format_arg`, the enumeration's promoted type, `__builtin_va_list` and its symbol on each ABI, the missing
+#include with its chain and the angled include -- brought them to 45; the copy of the sizeof's macro name was written again,
+since its rule has a third arm now. THE LAST RUN, OVER THE STEP'S TREE AS IT IS COMMITTED, CAUGHT 45 OF 45.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.169 (run 50248330509, 91 minutes) ENDED RED, AS THE ONE BEFORE IT: the reader and the compile gate GREEN
+(717 fixtures), the objects gate 29 and the proof GREEN. THE DRIVER HAS 660 ok AND 16 FAILED, where the run over 1.6.168 had 656
+and 15: the fifteen are the same, the checks over Apple's headers whose causes this step mends, and they pass on this box in
+Apple's form (`macsim.sh`); the sixteenth is 1.6.169's own check of an attribute's subject in every scope, by one line -- on a Mac
+clang++ says `mach-o section specifier requires a segment and section separated by a comma` of a class's static member's
+`section("x")` in `test/cpp/attrscopes.cpp`, and the compiler, whose Mach-O rule is the lowering's, says it only where the build
+comes that far. The fixture names a section that Mach-O takes in the next step, whose Not done has the record. The Mac's gate has
+51 and 1, `stdunorderedmap`'s link, whose cause the next step mends. The job over this step's commit is started, and its
+verdict is the next entry's.
+
+**THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (878 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 741 ok and 0 failed (68 s); the driver GREEN, 687 ok and 0 failed (1390 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (250 s); the cross gate GREEN, 389 ok (539 s); the library read GREEN, 24 ok (289 s); the C++ gate GREEN, 2416 ok (2230 s); the ccllib gate GREEN, 806 ok (2472 s).

@@ -32,4 +32,8 @@ ccl_kb_prepare() {
   [ -f "$1/data.bin" ] && [ -x "$COCOLOG/cocolog" ] && "$COCOLOG/cocolog" --embed "$1" vacuum > /dev/null 2>&1 < /dev/null
   :
 }
+# ON A MAC THE SDK IS THE ONE THAT clang READS (1.6.170): the compiler finds an SDK by $SDKROOT, then at the Command Line Tools'
+# and Xcode's places, and clang by xcrun's; where the two differ, a note in a header names another path -- the mac job's notes of
+# Apple's <secure/_string.h> did. The gates give both the one that xcrun names
+if [ "$(uname -s)" = Darwin ] && [ -z "${SDKROOT:-}" ]; then _sdk=$(xcrun --show-sdk-path 2>/dev/null) && [ -d "$_sdk" ] && SDKROOT=$_sdk && export SDKROOT; :; fi
 ccl_kb_prepare "$CICILANG_KB"
