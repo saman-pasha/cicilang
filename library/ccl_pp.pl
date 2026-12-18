@@ -70,7 +70,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% does not lex whole is the lexical error it always was.
 ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_lits', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -373,9 +373,29 @@ pp_import_line(A, Spec) :- atom(A), nb_getval('$ccl_lang', cpp), atom_codes(A, C
 %% the macros defined when the run ended, macro(Name, Params, text(Body)) --
 %% the run's own, not the predefined: what a header's summary or store keeps
 ccl_pp_macros(Macros) :-
-    pp_run_names(Ns), sort(Ns, Names), nb_getval('$pp_gen', G), pp_macro_terms(Names, G, Ms0),
+    pp_run_names(Ns), sort(Ns, Names), nb_getval('$pp_gen', G), pp_macro_terms(Names, G, Ms00),
+    pp_place_terms(Names, G, Pls), append(Ms00, Pls, Ms0),   % each macro's place, a text a file, `#at:I' (1.6.167, pp_place_note/2)
     ( nb_current('$pp_poison', Pz), Pz \== [] -> atomic_list_concat(Pz, ' ', PA), append(Ms0, [macro('#poison', [], text(PA))], Ms1) ; Ms1 = Ms0 ),   % ... AND ITS POISON (1.6.103, pp_hdr_poison/2)
     ( pp_sguard_names(Gs), Gs \== [] -> atomic_list_concat(Gs, ' ', GA), append(Ms1, [macro('#guarded', [], text(GA))], Macros) ; Macros = Ms1 ).   % ... AND THE NAMES THAT IT DEFINED UNDER #ifndef N ALONE (1.6.163, pp_yield_to/2)
+pp_place_terms(Names, G, Pls) :- findall(F-(N:L), ( member(N, Names), pp_key(N, K), nb_current(K, mac(G, _, _, _)), pp_at_key(N, AK), nb_current(AK, at(G, F, L)), atom(F), integer(L) ), Ps0),
+    keysort(Ps0, Ps), pp_place_groups(Ps, 0, Pls).
+%% ... one text a file of the run, `FILE N:L N:L ...', 200 names at most, under `#at:0', `#at:1' ...: a row a macro with its
+%% file's path made the store of six headers 43 % larger and a warm build of them slower, 0.42 s for 0.36
+pp_place_groups([], _, []).
+pp_place_groups([F-P|Ps], I, [macro(AN, [], text(T))|Ms]) :- pp_place_same(Ps, F, 199, More, Rest), findall(A, ( member(N:L, [P|More]), atomic_list_concat([N, ':', L], A) ), As),
+    pp_place_enc(F, FE), atomic_list_concat([FE|As], ' ', T), atom_concat('#at:', I, AN), I1 is I + 1, pp_place_groups(Rest, I1, Ms).
+pp_place_same([F0-P|Ps], F, K, [P|More], Rest) :- K > 0, F0 == F, !, K1 is K - 1, pp_place_same(Ps, F, K1, More, Rest).
+pp_place_same(Rest, _, _, [], Rest).
+pp_place_enc(F, FE) :- atom_codes(F, Cs), ( ( memberchk(0' , Cs) ; memberchk(0'%, Cs) ) -> pp_place_enc_(Cs, Es), atom_codes(FE, Es) ; FE = F ).   % a path's space is no separator of the text
+pp_place_enc_([], []).
+pp_place_enc_([0' |Cs], [0'%, 0'2, 0'0|Es]) :- !, pp_place_enc_(Cs, Es).
+pp_place_enc_([0'%|Cs], [0'%, 0'2, 0'5|Es]) :- !, pp_place_enc_(Cs, Es).
+pp_place_enc_([C|Cs], [C|Es]) :- pp_place_enc_(Cs, Es).
+pp_place_dec(FE, F) :- atom_codes(FE, Es), ( memberchk(0'%, Es) -> pp_place_dec_(Es, Cs), atom_codes(F, Cs) ; F = FE ).
+pp_place_dec_([], []).
+pp_place_dec_([0'%, 0'2, 0'0|Es], [0' |Cs]) :- !, pp_place_dec_(Es, Cs).
+pp_place_dec_([0'%, 0'2, 0'5|Es], [0'%|Cs]) :- !, pp_place_dec_(Es, Cs).
+pp_place_dec_([C|Es], [C|Cs]) :- pp_place_dec_(Es, Cs).
 pp_macro_terms([], _, []).
 pp_macro_terms([N|Ns], G, Ms) :-
     pp_macro_terms(Ns, G, Ms1),
@@ -431,7 +451,8 @@ pp_undefine(N) :- nb_getval('$pp_gen', G), pp_key(N, K), nb_setval(K, undef(G)).
 %% through, the last first), defined into the run on that first use; one
 %% undefined in this run stays so
 pp_macro(N, Ps, Body) :- pp_key(N, K), nb_getval('$pp_gen', G), ( nb_current(K, V) -> true ; V = none ), pp_macro_(V, G, N, K, Ps, Body).
-pp_macro_(mac(G, Ps, C, T0), G, _, K, Ps, Body) :- !, ( T0 == none -> C = codes(Cs), pp_lex_mbody(Cs, Ps, Body1), pp_body_ops(Ps, Body1, Body0), pp_obj_paste(Ps, Body0, Body), nb_setval(K, mac(G, Ps, C, Body)) ; Body = T0 ).
+pp_macro_(mac(G, Ps0, C, T0), G, _, K, Ps, Body) :- !, Ps = Ps0,   % the kind asked after the macro is found (1.6.167): a caller that asked an object-like macro of a function-like one's name -- the driver's notes, `pp_macro(M, obj, _)' -- fell to the last clause, which wrote the name down as a miss, and the macro was gone for the driver's later questions
+    ( T0 == none -> C = codes(Cs), pp_lex_mbody(Cs, Ps, Body1), pp_body_ops(Ps, Body1, Body0), pp_obj_paste(Ps, Body0, Body), nb_setval(K, mac(G, Ps, C, Body)) ; Body = T0 ).
 pp_macro_(undef(G), G, _, _, _, _) :- !, fail.
 pp_macro_(nomac(G, I), G, _, _, _, _) :- nb_getval('$pp_ninc', I), !, fail.                 % a miss remembered, good until the next include
 pp_macro_(_, G, N, K, Ps, Body) :- ( pp_outer_macro(N, Ps, Cs) -> pp_macro_(mac(G, Ps, codes(Cs), none), G, N, K, Ps, Body) ; pp_note_miss(K, G), fail ).
@@ -473,7 +494,7 @@ pp_ndebug_hidden('NDEBUG') :- nb_current('$pp_stack', St), St \== [], last(St, R
 %% name's macro is first looked for, so a header's table made in the same process is made under it too.
 ccl_pp_cmdline(Os) :- pp_cmdline_list(Os, [], L), nb_setval('$pp_cmdline', L),
     findall(N-I, ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ; O = undef(N) ) ), As), nb_setval('$pp_cmdline_at', As),
-    findall(op(I, N, K), ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _), K = define ; O = undef(N), K = undef ) ), Ops), nb_setval('$pp_cmdline_ops', Ops).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
+    findall(op(I, N, K), ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, D), K = define(D) ; O = undef(N), K = undef ) ), Ops), nb_setval('$pp_cmdline_ops', Ops).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
 pp_cmdline_list([], L, L).
 pp_cmdline_list([define(T)|Os], L0, L) :- !, atom_codes(T, Cs), pp_cmd_define(Cs, N, D), pp_cmdline_put(N, D, L0, L1), pp_cmdline_list(Os, L1, L).
 pp_cmdline_list([undef(N)|Os], L0, L) :- !, pp_cmdline_put(N, undef, L0, L1), pp_cmdline_list(Os, L1, L).
@@ -1249,7 +1270,7 @@ pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
 pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(D, [define, undef, ifdef, ifndef, if, elif, elifdef, elifndef]),
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), !, pp_poison_use(L).
 pp_dir_poison(_, _, _).
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
@@ -1337,7 +1358,8 @@ pp_pack_end_say(_, _, F, L) :- pp_warn(F, L, ['unterminated \'#pragma pack (push
 %%   clang's isIdenticalTo compares them, token by token with the white space between them, a run of it one space and none at
 %%   the ends -- is `'N' macro redefined [-Wmacro-redefined]' with the note `previous definition is here' at the earlier one's
 %%   file and line ('$pp@:N', the place of the run's own #define of N); an #undef between them makes none. A macro that a
-%%   header's table or the command line gave has no place here and says nothing (Not done);
+%%   library header's table gave is named at the header's own #define (1.6.167, the table's `#at:I'), the command line's at
+%%   its line of `<command line>' (1.6.124);
 %% - a #define of a builtin macro, __LINE__ and kin and the predefined names that begin `__STDC' or `__cpp', is `redefining
 %%   builtin macro [-Wbuiltin-macro-redefined]', and its #undef `undefining builtin macro';
 %% - tokens after #else and #endif, after the name of #ifdef, #ifndef and #undef, and after an #include's file, are `extra
@@ -1351,9 +1373,28 @@ pp_redef_warn(Rest, L) :- nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1
     ;   pp_cmdline(N, def(Ps0, Cs0)), nb_current('$pp_cmdline_at', As), memberchk(N-Idx, As), catch(pp_defined(N), _, fail)   % THE COMMAND LINE'S (1.6.124): clang's note names the line of its `<command line>', one a -D or -U
     ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note('<command line>', Idx, 'previous definition is here')) )
     ;   pp_lang_builtin(N) -> pp_warn(F, L, ['redefining builtin macro'], ' [-Wbuiltin-macro-redefined]')
+    ;   catch(pp_defined(N), _, fail), catch(pp_header_macro(N, Ps0, Cs0), _, fail), catch(pp_macro_place(N, F0, L0), _, fail)   % A LIBRARY HEADER'S (1.6.167): the note at the header's own #define, its table's place (pp_place_note/2, pp_macro_place/3)
+    ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note(F0, L0, 'previous definition is here')) )
     ;   true ),
     nb_setval(AK, at(G, F, L)).
 pp_redef_warn(_, _).
+%% A MACRO'S PLACE IN A HEADER'S OWN RUN (1.6.167): the file and the line of its #define, kept beside the macro under the
+%% run's key of places (`$pp@:N', which the file's run fills for every macro, above) and written into the header's table,
+%% a text a file under `#at:I' (ccl_pp_macros/1, pp_place_groups/3), so that the driver names the line where a call that
+%% the macro's body writes is said with clang's note `expanded from macro 'N'', and the file's #define of the name again its
+%% note `previous definition is here' (pp_macro_place/3, pp_redef_warn/2)
+pp_place_note(Rest, L) :- \+ nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], pp_current_file(F), F \== none, !,
+    atom_codes(N, W), nb_getval('$pp_gen', G), pp_at_key(N, AK), nb_setval(AK, at(G, F, L)).
+pp_place_note(_, _).
+%% ... the place of a macro of the run that just ended: the run's own #define, or the table's text of its file, `#at:I', of the header that gave it
+pp_macro_place(N, F, L) :- nb_getval('$pp_gen', G), pp_at_key(N, AK), nb_current(AK, at(G, F0, L0)), !, F = F0, L = L0.
+pp_macro_place(N, F, L) :- atom(N), nb_getval('$pp_hdrs', Hs), Hs \== [], atomic_list_concat([' ', N, ':'], Key), member(hk(_, P, Kind), Hs), pp_place_find(Kind, P, 0, Key, F, L), !.
+pp_place_find(Kind, P, I, Key, F, L) :- atom_concat('#at:', I, AN), catch(pp_header_macro_in(Kind, P, AN, _, A), _, fail), atom(A),
+    (   sub_atom(A, B, KL, _, Key) -> Bn is B + KL, sub_atom(A, Bn, _, 0, Tail), atom_codes(Tail, TCs), pp_place_digits(TCs, Ds), Ds \== [], number_codes(L, Ds),
+        once(sub_atom(A, B0, 1, _, ' ')), sub_atom(A, 0, B0, _, FE), pp_place_dec(FE, F)
+    ;   I1 is I + 1, pp_place_find(Kind, P, I1, Key, F, L) ).
+pp_place_digits([D|Ds], [D|Rs]) :- D >= 0'0, D =< 0'9, !, pp_place_digits(Ds, Rs).
+pp_place_digits(_, []).
 pp_undef_warn(N, L) :- ( nb_getval('$pp_top', yes), pp_current_file(F), F \== none, nb_getval('$pp_gen', G), pp_at_key(N, AK), \+ nb_current(AK, at(G, _, _)), pp_lang_builtin(N) -> pp_warn(F, L, ['undefining builtin macro'], ' [-Wbuiltin-macro-redefined]') ; true ).
 pp_at_key(N, K) :- atom_concat('$pp@:', N, K).
 pp_lang_builtin(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !, \+ pp_cmdline(N, def(_, _)).   % one that the command line defined is the command line's (1.6.166)
@@ -1366,9 +1407,20 @@ pp_compiler_defined(N) :- \+ pp_cmdline(N, def(_, _)), catch(pp_predef_macro(N, 
 %% ... AND THE COMMAND LINE'S OWN -D OR -U OF ONE IS SAID AT ITS LINE THERE (1.6.166; clang reads the options as the lines of
 %% its `<command line>' buffer): `-D__STDC_HOSTED__=0' is `<command line>:N: warning: redefining builtin macro', a -U of one
 %% `undefining builtin macro', N the option's place among the -D and -U options, before the file's own words -- it said nothing
-pp_cmdline_warns :- ( nb_current('$pp_cmdline_ops', Os) -> true ; Os = [] ),
-    findall(warning('<command line>', I, M, ' [-Wbuiltin-macro-redefined]'), ( member(op(I, N, K), Os), pp_builtin_shape(N), ( K == define -> M = 'redefining builtin macro' ; M = 'undefining builtin macro' ) ), Cs),
+%% ... AND A NAME THAT IT DEFINES AGAIN WITH OTHER PARAMETERS OR ANOTHER BODY (1.6.167) is `<command line>:N: warning: 'M' macro
+%% redefined [-Wmacro-redefined]' with the note at the earlier -D's line, a -U between them making none, each in the options'
+%% order with the builtin macros' words -- `-DN=1 -DN=2' said nothing, and `-DN -DN=1', one definition twice, says none
+pp_cmdline_warns :- ( nb_current('$pp_cmdline_ops', Os) -> true ; Os = [] ), pp_cmdline_walk(Os, [], Cs),
     ( Cs == [] -> true ; ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), reverse(Cs, Rs), append(Ws, Rs, Ws1), nb_setval('$pp_warnings', Ws1) ).   % the list is the newest first: these are the oldest
+pp_cmdline_walk([], _, []).
+pp_cmdline_walk([op(I, N, undef)|Os], Ds, Cs) :- !, ( pp_builtin_shape(N) -> Cs = [warning('<command line>', I, 'undefining builtin macro', ' [-Wbuiltin-macro-redefined]')|Cs1] ; Cs = Cs1 ),
+    ( select(N-_, Ds, Ds1) -> true ; Ds1 = Ds ), pp_cmdline_walk(Os, Ds1, Cs1).
+pp_cmdline_walk([op(I, N, define(def(Ps, B)))|Os], Ds, Cs) :-
+    (   pp_builtin_shape(N) -> Cs = [warning('<command line>', I, 'redefining builtin macro', ' [-Wbuiltin-macro-redefined]')|Cs1]
+    ;   memberchk(N-d(I0, Ps0, B0), Ds), \+ ( Ps0 == Ps, pp_body_norm(B0, X), pp_body_norm(B, Y), X == Y )
+    ->  atomic_list_concat(['\'', N, '\' macro redefined'], M), Cs = [warning('<command line>', I, M, ' [-Wmacro-redefined]', note('<command line>', I0, 'previous definition is here'))|Cs1]
+    ;   Cs = Cs1 ),
+    ( select(N-_, Ds, Ds1) -> true ; Ds1 = Ds ), pp_cmdline_walk(Os, [N-d(I, Ps, B)|Ds1], Cs1).
 pp_builtin_shape(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !.
 pp_builtin_shape(N) :- ( sub_atom(N, 0, _, _, '__STDC') ; N == '__cplusplus' ; sub_atom(N, 0, _, _, '__cpp') ), catch(pp_predef_macro(N, _, _), _, fail), !.
 %% ... a body as its tokens stand apart: no white space at its ends, a run of it one space, a literal as written (a comment is
@@ -1408,14 +1460,14 @@ pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_wa
 %% signed integer type, interpreting as unsigned' (-Wimplicitly-unsigned-literal); `'/*' within block comment' (-Wcomment), a
 %% `/*/' none, as clang has it; a trigraph outside a comment, `trigraph ignored' or, where phase 1 reads them (-std=c17),
 %% `trigraph converted to '|' character' (-Wtrigraphs); and `backslash and newline separated by space'
-%% (-Wbackslash-newline-escape). Each is a warning(File, Line, Words, Flag, lex) among the run's, which the driver says first on
+%% (-Wbackslash-newline-escape). Each is a warning(File, Line, Words, Flag, lex(Column)) among the run's, which the driver says first on
 %% its line (dr_pp_lex/2), so that a file with one is read again at each build, as one with a #warning is. They are the file's
 %% own, not its headers': the literals of the lines that the top run reads as text (pp_lex_line/3, the preprocessor's tokens
 %% keep a literal as written) -- a skipped group's and a directive's say none, as clang's raw lexing says none --, the numbers
 %% of the run's tokens that the file's line shows as written (pp_big_warns/3, the reader's big(Atom)), and the comments, the
 %% trigraphs and the line's end by a walk of the lines that hold one (pp_rawl/6), a skipped group's lines aside ('$pp_skipped',
 %% pp_skip_note/2). Each was said by no word
-pp_warn_lex(F, L, M, Flag) :- ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, lex)|Ws]).
+pp_warn_lex(F, L, C, M, Flag) :- ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, lex(C))|Ws]).   % with its column in the line (1.6.167), by which the driver finds the literal that a macro's argument is (dr_lit_macro_warns/5)
 pp_skip_note(Ls, Rest) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),
     ( nb_current('$pp_skipped', S0) -> true ; S0 = [] ), nb_setval('$pp_skipped', [s(A, B)|S0]).
 pp_skip_note(_, _).
@@ -1459,7 +1511,7 @@ pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs),
     pp_big_warns(Tokens, Phys, E2),
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
     pp_rawl(Phys, 1, out, Tri, Sk, E3), append([E1, E2, E3], Es), Es \== [],
-    findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, _, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, M, Fl)).
+    findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, C, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, C, M, Fl)).
 pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
 pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,
     findall(e(L, C, 'integer literal is too large to be represented in a signed integer type, interpreting as unsigned', ' [-Wimplicitly-unsigned-literal]'),

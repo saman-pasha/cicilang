@@ -2511,7 +2511,7 @@ cpp_builtin_call('__builtin_operator_new', As, E) :- cpp_operator_new(new, As, E
 cpp_builtin_call('__builtin_operator_delete', As, E) :- cpp_operator_new(delete, As, E).
 %% the memory builtins are the C library's functions, which the lowering declares when the file did not
 %% (ir_cpp_prelude): libc++ relocates a vector's elements with __builtin_memcpy
-cpp_builtin_call('__builtin_memcpy', As, call(id(memcpy), As)) :- cpp_lib_arg_count('__builtin_memcpy', As).
+cpp_builtin_call('__builtin_memcpy', As, call(id(memcpy), As)) :- cpp_lib_arg_count('__builtin_memcpy', As), cpp_builtin_written('__builtin_memcpy', memcpy, As).
 %% THE MATH BUILTINS ARE LIBM'S FUNCTIONS, declared here when no header did: libc++'s <cmath> wrappers are
 %% `inline float ceil(float __x) { return __builtin_ceilf(__x); }', which the hash table's rehash calls, and
 %% <unordered_map>'s closure declares no `ceilf'. The long double form is libm's (`sqrtl'), a long double being x87's
@@ -2522,8 +2522,8 @@ cpp_builtin_call(B, As, call(id(F), As)) :- atom(B), atom_concat('__builtin_', F
 %% they were the C library's abs, labs and llabs by name -- a name that libc++ 23's `template <class = int> int abs(int)'
 %% resolved to the C++ overloads of its own scope, chrono's template among them
 cpp_builtin_call(B, As, call(id(B), As)) :- ccl_abs_builtin(B, _), !.
-cpp_builtin_call('__builtin_memmove', As, call(id(memmove), As)) :- cpp_lib_arg_count('__builtin_memmove', As).
-cpp_builtin_call('__builtin_memset', As, call(id(memset), As)) :- cpp_lib_arg_count('__builtin_memset', As).
+cpp_builtin_call('__builtin_memmove', As, call(id(memmove), As)) :- cpp_lib_arg_count('__builtin_memmove', As), cpp_builtin_written('__builtin_memmove', memmove, As).
+cpp_builtin_call('__builtin_memset', As, call(id(memset), As)) :- cpp_lib_arg_count('__builtin_memset', As), cpp_builtin_written('__builtin_memset', memset, As).
 cpp_builtin_call('__builtin_char_memchr', As, call(id(memchr), As)).   % clang's memchr over char: libc++'s char_traits<char>::find, which getline scans a buffer with
 %% THE WIDE ONES are the C library's too, and are DECLARED here when no header did (as the math builtins are):
 %% libc++ calls them through `__constexpr_wmemchr' and kin precisely so its <string> and <algorithm> need no
@@ -2550,7 +2550,16 @@ cpp_builtin_call(N, [X], int(P)) :- cpp_popcount_name(N), ccl_bit_fold(N, X, [],
 %% and `__builtin_strlen', `__builtin_memcmp' and `__builtin_memchr' were their functions' calls that no declaration named,
 %% `use of undeclared identifier 'strlen'' in a file that included no <string.h>
 cpp_builtin_call(B, As, call(id(B), As)) :- memberchk(B, ['__builtin_alloca', '__builtin_alloca_uninitialized', '__builtin_alloca_with_align']), !, cpp_lib_arg_count(B, As).   % the frame's memory keeps its name, the lowering's `alloca' (1.6.54, ir_call/4): the C library has no function of the name
-cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib_arg_count(B, As), cpp_lib_declared(F, T).
+cpp_builtin_call(B, As, call(id(B), As)) :- atom(B), atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R), ccl_lib_builtin(B, _, _), !, cpp_lib_arg_count(B, As).   % a _chk builtin keeps its name too, the lowering's as C's (1.6.167, ir_call/4): the library's `__memcpy_chk', which it was from 1.6.112 on, is a function that the program may call itself, and that call is no builtin's to clang++ -- no size's word, no format's
+cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib_arg_count(B, As), cpp_lib_declared(F, T), cpp_builtin_written(B, F, As).
+%% THE BUILTIN'S NAME AS WRITTEN (1.6.167) is kept for the one word of clang++'s that names it, the size rule's
+%% (ir_memaccess_call/2, ir_cpp_written/3): `'__builtin_memcpy' call operates on objects of type 'const char' while the size
+%% is based on a different type 'const char *'', where the function's own name stood from 1.6.124 on. The call's statement's
+%% line names the call, and its desugared arguments where the desugaring has no line; the program's code alone, and the
+%% functions that the rule asks; the table starts with the desugaring's run (ccl_cpp_units/2)
+cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), catch(ir_memaccess_fn(F, _), _, fail), !, ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
+    ( nb_current('$cpp_bwritten', Ws) -> true ; Ws = [] ), ( member(w(L, F, B, As0), Ws), As0 == As -> true ; nb_setval('$cpp_bwritten', [w(L, F, B, As)|Ws]) ).
+cpp_builtin_written(_, _, _).
 %% A LIBRARY BUILTIN'S CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (1.6.47), in clang++'s words, as C's call does (ir_arg_count/4):
 %% `__builtin_floor()' and `__builtin_memcpy(a, b, 2, 3)' were built from 0.117 on, and ran over what the registers held
 cpp_lib_arg_count(B, As) :- ccl_lib_builtin(B, _, fn(_, Ps, Var)), !, length(Ps, N), length(As, M),

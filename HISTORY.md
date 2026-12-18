@@ -483,6 +483,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.164 | ten records of the ABI and hosts group and one of the C++ reader -- x86-64's feature flags and aarch64's extensions after -march= from clang's own table, aarch64's outline atomics, Apple's other systems and x86_64h, `-o -', GCC's __atomic_compare_exchange_n, an over-aligned new below macOS 10.13, a noexcept handler that no landing pad reaches, a member function's qualifiers inside its declarator's parentheses | flow, reader, compile, driver, objects, proof and the Mac's gate GREEN: flow 0 findings, toolchain 17, reader 183, compile 737, driver 646, objects 29, proof, mac 50; the cross, libcxx, C++ and ccllib gates are 1.6.165's chain's; 34 of 34 broken copies caught |
 | 1.6.165 | sixteen records of the ABI and hosts group -- -march=native the host's CPU and features, an extension after -mcpu=CPU+ from clang's own table, -mtune= the tuning CPU, a noexcept handler's __clang_call_terminate, sincos on Darwin llvm.sincos, an ext vector's swizzles as values, places and assigned, an over-aligned new's note; a template's instance over a name of internal linkage its unit's own, a command's second file its own templates, an unnamed namespace's names as template arguments, the default output name; the chain is 1.6.164's too | the chain, ten gates GREEN: flow 0 findings, toolchain 17, reader 183, compile 738, driver 653, objects 29, proof, mac 51, cross 386, libcxx 24, ccllib 806; the C++ gate RED, 2411 ok and 3 failed by their expect files, mended, the three ok alone; 41 of 41 broken copies caught |
 | 1.6.166 | what the mac job over 1.6.163 showed, each cause reproduced on this box -- a library header's raw read that is not its text read preprocessed, a library table's __STDC_WANT_* name no configuration, the weak names across a header's read, the doors' trees globals, the attribute tests by clang's spellings, a Darwin target's formats -- and the faults beside them: an undefined function-like name in a condition, a builtin macro the compiler's alone, the command line's -D of one, a scoped enumeration's format argument, the precision's words, a library builtin's const and pure by clang's own table | the chain GREEN: flow 0 findings, toolchain 17, reader 186, compile 739, driver 661, objects 29, proof, mac 51, cross 387, libcxx 24, cpp 2414, ccllib 806; 69 of 69 broken copies caught |
+| 1.6.167 | a warning of what a macro's body writes is clang's, at the line that uses the macro with the note `expanded from macro` -- a call's format and size through Apple's fortify macros' form, a logical not, a dangling else, sizeof over sizeof, a specifier twice, `packed`, a double that rounds to zero, a literal's words in a body and in an argument, a deprecated name, a value's note in a header --; a library header's macro that the file defines again and a name that the command line defines twice; a memory function's size by another expression's type and at the sizeof's line; in C++ a memory builtin by the name that the program wrote and a `_chk` builtin's name kept, a direct call of the library's `__memcpy_chk` no builtin's; an attribute that clang does not know with clang's nearest name, by clang's own table of the spellings (`module/gen-attrs.pl`), a macro's with its note, a skipped group none, an attribute of another language, and an attribute's word by its subject, a file's object and a function; the notes of a name that a macro is given; the words of the file's tokens once and in their place around an error; clang's stop at the twentieth error; GNU's attributes of a label | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 671, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 125 of 125 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37195,3 +37196,222 @@ on x86-64 too, never said at all, a fact of its table changed, and the GCC insta
 three conditions with no effect, which are gone from the code (the entry's words), two rules with no fixture (an inner header's
 table, a first conditional that is no guard: `lk_use.h' over `lk_cfg.h', `lk_half.h') and one fault (item 8's written letter).
 `pp_host_macos/1' has no copy, and the outline atomics' default with no GCC installation has none: a Mac alone shows them.
+
+## 1.6.167 — the words of what a macro writes, a library header's macro defined again, a memory builtin by its name, and the attributes that clang does not know
+
+**1.6.167: A WARNING OF WHAT A MACRO'S BODY WRITES IS CLANG'S, AT THE LINE THAT USES THE MACRO WITH THE NOTE `expanded from
+macro`; A LIBRARY HEADER'S MACRO THAT THE FILE DEFINES AGAIN IS SAID; AND IN C++ A MEMORY BUILTIN IS NAMED AS THE PROGRAM WROTE
+IT; AN ATTRIBUTE THAT CLANG DOES NOT KNOW IS SAID WITH CLANG'S NEAREST NAME, BY CLANG'S OWN TABLE, AND ONE ON A SUBJECT THAT IT DOES NOT APPLY TO WITH CLANG'S WORD OF THE SUBJECT; AND A FILE STOPS AT ITS
+TWENTIETH ERROR, OR AT ITS FIRST UNDER `-Wfatal-errors`.** The step began at one line of the mac job over 1.6.163: about fourteen driver checks failed on a Mac because Apple's
+`<string.h>` and `<stdio.h>` define `strcpy`, `memcpy`, `sprintf` and their kin as macros over the `_chk` builtins, and each
+fortify and format warning is a candidate that the driver confirms among the FILE'S tokens -- which show the macro's name. The
+form was reproduced here with a library header of the gates' own (`test/c/syslib/include/lk_secure.h`), and the probes beside it
+found the same silence wherever a macro of the program writes what a token rule reads. The second part, rules 15 to 25, takes `-Wunknown-attributes` and the subject's words of `-Wignored-attributes` out of the Not done list: it was made while the chain over
+1.6.166 ran, first against clang alone -- the table's generator and a model of clang's choice of the nearest name, held to
+clang on 14,000 random names -- and then in the tree. Twenty-eight rules.
+
+1. A CALL THAT A FUNCTION-LIKE MACRO'S BODY WRITES (`dr_macro_calls/5`, `dr_fn_macro/3`, `dr_macro_subst/6`,
+   `dr_line_notes/2`). The calls of a function from a statement's line are the file's tokens' and each that the body of a macro
+   invoked there writes, a macro's in a macro's body too. A token's line says where it came from -- the file, a body's line of
+   the #define, an argument put where the body names the parameter --, the warning stands at the file's line, and its notes are
+   clang's macro backtrace from the file's token outwards. `s.c` over the library header's fortify macros (18 lines), bodies over
+   several lines by a backslash (12), the program's own macros and a macro's in a macro's (19), the program's own header (18)
+   and the `_chk` builtins by name (15): each equal to clang's. THE FIRST FORM COLLECTED EVERY CALL TO THE FILE'S END at each
+   warning: a file of 400 functions with a format's word each built in 19 s where 1.6.166 took 11. The walk takes the first
+   K calls from a window of the statement's block; the same file builds in 9.8 s.
+2. A MACRO'S PLACE IN A HEADER'S TABLE (`pp_place_note/2`, `pp_place_terms/3`, `pp_macro_place/3`; reader 295). A header's own
+   run keeps the file and the line of each #define, and the table holds them. The first form kept a function-like macro's
+   alone, a row a macro; rule 6 needed every macro's, and A ROW A MACRO WITH ITS FILE'S PATH MADE THE STORE OF SIX HEADERS
+   43 % LARGER, 3.8 MB for 2.7, and a warm build of them slower. The places are one text a file of the run, `FILE N:L N:L
+   ...` under `#at:0`, `#at:1` ..., 200 names at most (`pp_place_groups/3`): 2.5 % of the store.
+3. A `_chk` BUILTIN'S SIZE WORD THROUGH A MACRO is named by the macro, clang's readable name (`dr_call_macro/4`).
+4. A MEMORY FUNCTION'S SIZE (`ir_memaccess_same/2`, `dr_memaccess_line/4`). Three faults that the probes of rule 1 found, none
+   of them a macro's: the sizeof of ANOTHER expression of the first pointer's own type said the expression's words at the later
+   argument, where clang asks the sizeof's type at each argument -- `memcmp(r, q, sizeof q)` is the type's words at r --; a
+   pointee by a typedef's name was no record to the type's test; and the word of a call of several lines stood at the
+   statement's line, clang's at the sizeof's.
+5. IN C++ A MEMORY BUILTIN IS NAMED AS THE PROGRAM WROTE IT (`cpp_builtin_written/3`, `ir_cpp_written/3`), and A `_chk` BUILTIN
+   KEEPS ITS NAME THROUGH THE DESUGARING (`cpp_builtin_call/3`, `ir_chk_builtin/1`). clang++ says `'__builtin_memcpy' call
+   operates on ...`; the desugaring gives a library builtin its function's name, and `'memcpy'` stood there. The first form
+   kept the call's desugared arguments as the key: a plain call of the same arguments on another line took the builtin's name,
+   and the word moved to the builtin's line -- the probe's own two lines showed it. The statement's line is the key, the
+   arguments where the desugaring has no line. The `_chk` builtins went further wrong: from 1.6.112 on the desugaring gave
+   `__builtin___memcpy_chk` the library's name, `__memcpy_chk`, and three rules of the lowering read that name as the builtin's
+   in C++. A program's own call of `__memcpy_chk` said the builtin's size and format words, at the next line that wrote the
+   builtin. The builtin keeps its name, the lowering takes it as C's does, and the three rules are gone.
+6. A LIBRARY HEADER'S MACRO THAT THE FILE DEFINES AGAIN (`pp_redef_warn/2`). `#define EOF 3` after `<stdio.h>` is clang's
+   `'EOF' macro redefined` with `/usr/include/stdio.h:105: note: previous definition is here`; it said nothing, the earlier
+   definition having no place. 25 definitions over six headers, as clang's but for the paths of the compiler's own headers.
+   ONE OF THEM WAS THE COMPILER'S FAULT: `#define NULL ((void*)0)`, the line of many old programs, was a redefinition, because
+   the compiler's `<stddef.h>` wrote `((void *)0)` and the bodies are compared with their white space. The header spells it as
+   clang's does.
+7. A NAME THAT THE COMMAND LINE DEFINES AGAIN (`pp_cmdline_walk/3`). `-DN=1 -DN=2` is clang's `macro redefined` at
+   `<command line>:2`, the note at line 1; a `-U` between them and one definition twice say none. Seven command lines.
+8. A LOGICAL NOT, A DANGLING ELSE AND sizeof OVER sizeof THAT A MACRO WRITES (`dr_xwindow/4`, `dr_xtoks/3`, `dr_xnote/4`). The
+   tokens from the statement's line with the macros' bodies in place are asked where the file's own show none. THE FIRST
+   FORM PUT THE PROGRAM'S OWN MACROS ALONE IN PLACE, on the supposition that clang says no word of what a system header's
+   macro writes. It was not asked until the broken copies were listed: clang says each of eleven forms for a system
+   header's macro, at the file's line with its note in the header. Every macro of the run is put in place.
+9. A SPECIFIER TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO (`dr_xtok_file/3`, `dr_xscan_new/4`,
+   `dr_tiny_macro/2`, `dr_macro_holds/2`). The whole file's tokens with the bodies in place are scanned again, and each word
+   that the file's own tokens did not give is said with its macro's note. THE FIRST FORM READ EVERY FILE SO: a file of 22,500
+   lines with no word to say built in 77 s where 1.6.166 took 64 (each timed after a change of the file). The whole file is
+   read only where a macro that it names holds what the scan reads -- a qualifier, a storage word, a sign, a record's key or
+   an attribute; a floating zero; a literal that has a word --: 66 s.
+10. A LITERAL'S WORDS IN A MACRO'S BODY (`dr_lit_macro_warns/5`, `dr_lit_line/3`). An unknown escape, a multi-character
+    constant and a number that only an unsigned type holds. The first form took a body's literal tokens by their kind: a
+    multi-character constant is an `int` token, and `#define MC 'ab'` said nothing. The body line's literals are lexed alone,
+    in their order, and an expansion's tokens are met in that order.
+11. A LITERAL THAT A MACRO IS GIVEN (`dr_lit_raw/5`, `dr_lit_key/5`, `pp_warn_lex/5`). `LOG("\q")` said its word with no note,
+    and before the body's words of its line. The preprocessor's word holds its column, and the word whose column ends the
+    literal of an argument's token is said in the walk's order with the macro's note.
+12. A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO has clang's note (`dr_dep_macro/6`).
+13. THE PREPROCESSOR FORGOT A MACRO THAT WAS ASKED BY ANOTHER KIND (`pp_macro_/6`). Rule 12's note did not come, and a trace
+    showed why: `pp_macro(M, obj, _)` of a function-like macro's name fell to the clause that writes the name down as a miss.
+    The deprecated name's placement had asked each name of its statement so since 1.6.125, with no harm while nothing asked
+    the macro afterwards; rule 1 asks afterwards, and a format's word through a macro of such a statement was lost. The kind
+    is asked after the macro is found.
+14. A VALUE THAT A HEADER'S MACRO WRITES (`dr_obj_define_at/4`). A conversion's note named a macro of the file alone; a macro
+    of the program's own header and of a library header is named where it is defined.
+15. AN ATTRIBUTE THAT CLANG DOES NOT KNOW (`dr_uattr_warns/2`, `dr_uattr_word/4`, `dr_typo_correct/3`).
+    `__attribute__((unsed))` is clang's `unknown attribute 'unsed' ignored; did you mean 'unused'?` at the name's line:
+    GNU's syntax as written, the brackets' by the normal form in C at every level and in C++, C++17's `using` prefix, the
+    scopes `__gnu__` and `_Clang`, a scope that is none of clang's corrected (`gnuu::noreturn` to `gnu::noreturn`) and the
+    name then normalized under the corrected scope. The nearest name is clang's SimpleTypoCorrection over every spelling in
+    clang's own sorted order, said only where clang has that attribute in this syntax and scope and it is not the name
+    itself: `hott` is `host` after `__attribute__((` and nothing after `[[gnu::`. Every such attribute was dropped with no
+    word.
+16. THE TABLE IS CLANG'S OWN (`module/gen-attrs.pl`, `library/ccl_attrs.pl`). No installed file holds clang's list of
+    spellings, and the order of that list decides a tie; the generator reads it out of `libclang-cpp.so` -- the array of
+    pointers that holds `aarch64_vector_pcs`, then `abi_tag`, followed both ways while its strings stay in order: 539
+    spellings and eight scopes. What is known and what clang may suggest are clang 23's answers for each spelling in each
+    syntax and scope, in C and in C++, for x86-64 and for aarch64: 1700 lines with rule 23's, made in twelve seconds. A MODEL OF THE RULES
+    WAS HELD TO CLANG BEFORE THE TREE HAD THEM: 14,000 random names -- a spelling with one to three edits, in both syntaxes,
+    under known scopes and scopes near them, with and without the underscores -- on two machines and four levels. Four runs
+    of the model's making found what no reading of the words gave: the written name is shown in GNU's syntax and the normal
+    form in the brackets'; `__clang__` is a scope's spelling and `__msvc__` is not; a name is normalized again under a
+    corrected scope; and a nearest name that is the name itself is not said (`____constant____`). The last model differs
+    from clang in one name, `cmse_nonsecure_call`, which clang takes before a function and not before an object; the table
+    keeps a name that clang takes before either, so that no word is said that clang does not say.
+17. A NAME THAT A MACRO WRITES OR IS GIVEN (`dr_uattr_whole/2`, `dr_uattr_inner/3`, `dr_body_has(attr, ...)`) has clang's note `expanded from macro` (which notes a given name has: rule 24): `#define UNUSED __attribute__((unsed))`, `ATTR(noretrun)`, `__attribute__((NAME))`, a
+    library header's macro at the header's line. `__attribute__((GOOD))` over `#define GOOD unused` says no word, and a list
+    in an argument that its macro drops or makes a string says none -- the file's own tokens alone would have said both.
+18. A GROUP THAT THE PREPROCESSOR SKIPPED SAYS NONE (`'$pp_skipped_of'`, `dr_in_skipped/2`). A GCC-only attribute stands
+    under `#if defined(__GNUC__) && !defined(__clang__)`, so the run's own record of its skipped lines is asked, and a file
+    that the store served, which had no run and no word at the build that kept it, is not read. THE SPECIFIERS' WORDS HAD
+    THE FAULT (1.6.123, 1.6.125): they took `#if 0` alone for a skipped group, and `#ifdef NOPE`, then `const const int x;`,
+    said the duplicate. They ask the run's lines too.
+19. AN ATTRIBUTE OF ANOTHER LANGUAGE (`ccl_attr_ignored/3`). CUDA's `device` and its kin, OpenCL's, Objective-C's, the
+    coroutines' names in C and C's `counted_by` in C++ are clang's `'device' attribute ignored` wherever they stand: the 37
+    names of which clang says so before six subjects alike, by the generator's probes.
+20. THE WORDS OF THE FILE'S TOKENS AROUND AN ERROR (`dr_scans_said/1`, `dr_scans_before/2`, `dr_scan_split/3`). The fixture
+    of rule 19 ended in an error, and its fifteen words came twice. A build that ends in an error said its warnings before
+    the error and asked for the rest after it, and the scans of the file's tokens gave their words again: `const const int
+    d;` before a call of an undeclared function has said `duplicate 'const'` twice since 1.6.123. They are said once; and,
+    as clang's parser goes on after an error, those up to the error's line are said before it and those after its line after
+    it.
+21. CLANG STOPS AT ITS TWENTIETH ERROR (`dr_error_count/0`, `dr_input/5`). The check of rule 15 under
+    `-Werror=unknown-attributes` said 55 errors where clang says nineteen and `fatal error: too many errors emitted,
+    stopping now [-ferror-limit=]`. A file's errors are counted, a warning that -Werror made one among them; the twentieth
+    is the stop, the file says no word more, and the next file of the command is built. The stop's line was written and did
+    not come out: `bin/cicilang` passes the run's lines by their shape, and a line with no place before `fatal error` had
+    none; the filter takes it. AND `-Wfatal-errors` STOPS A FILE AT ITS FIRST ERROR (`dr_fatal_errors/0`,
+    `dr_stop_check/0`): the first error is clang's `fatal error`, a warning that -Werror made one with its flag as a
+    warning's, and no word follows it but its notes. The flag was accepted and did nothing.
+22. GNU'S ATTRIBUTES OF A LABEL (`ccl_label_attrs//0`; the reader 295). The same fixture's `lab: __attribute__((global)) ;`
+    was `call to undeclared function '__attribute__'`: the reader had no attribute after a label's colon. In C each is the
+    label's; in C++ only one that a `;` follows, a labeled declaration's else, as clang reads it -- `held:
+    __attribute__((cleanup(note))) int k;` runs its cleanup.
+23. THE WORDS THAT A SUBJECT GIVES (`dr_uattr_decls/5`, `dr_uattr_decl/4`, `dr_uattr_on_word/5`, `ccl_attr_on/5`).
+    `__attribute__((cold)) int v;` is clang's `'cold' attribute only applies to functions` and `__attribute__((stdcall))
+    void f(void);` is `'stdcall' calling convention is not supported for this target`: the commonest two of
+    -Wignored-attributes, of a header that is written for another compiler or another machine. The table had the
+    conventions' names since rule 16 and no rule read them. THE TABLE NOW HOLDS A WORD ONLY WHERE EVERY PROBED FORM OF
+    THE SUBJECT SAYS IT, one word and no other: seven forms of a file's object and seven of a function -- the list
+    before the declaration, before the name, after a `*`, after the declarator and after the parameters, three types, an
+    array, an initializer, a definition -- and for a function no word that names a function, a result or a parameter:
+    170 facts. THE DRIVER TELLS THE SUBJECT OF THOSE SHAPES ALONE: type words and `*` before the name, one declarator, a
+    first parameter of type words, a name that is no macro, no skipped group among the lines. clang was asked of each
+    shape beside them before the rule was written, and each that differs is refused and has its line in a fixture of no
+    word: a function's typedef, a typedef that the attribute applies to, a list after a record's body, C++'s `int
+    w(int(3));`, two declarators (clang says its word of each), a list after a definition's parameters (clang's word of
+    GCC beside it), `stdcall(1)` (clang's error). Arguments change no word of `only applies to`: clang says it before it
+    counts them. The first build of the fixture said clang's thirty lines and one note more.
+24. THE NOTES OF A NAME THAT A MACRO IS GIVEN (`dr_arg_notes/3`, `dr_line_norm/2`). That note:
+    `CC(stdcall) void f8(void);` over `#define CC(n) __attribute__((n))` said `expanded from macro 'CC'`, and clang says
+    no note. RULE 17 HAD THE SAME FAULT, and its fixture did not show it: each name that it gives a macro has a nearest
+    name, and clang's fix has a range past the argument. clang drops the notes of the macro that takes an argument, and
+    of the levels inside it, where the word's place and ranges lie in that argument; so there are three modes by the
+    word's ranges -- a word with a fix says each level, `unknown attribute` with no fix loses the arguments' levels at
+    the inner end, a word of no range loses every level from the outermost argument's inward -- and a function-like
+    macro's name that is given and called in the body tells the last two apart (`AP2(G3)`: two notes of an unknown name,
+    none of the subject's word). The order was wrong too where the argument is an object-like macro's name: clang puts
+    that body in place before the argument is, and says TN's note, then CC's. Sixteen notes of clang's in `attrnotes.c`,
+    each mode and each order.
+25. THE FLOW GATE'S TWO FINDINGS, at its first run over the tree. Rule 5's helper `ir_chk_builtin/1` stood between two
+    clauses of `ir_call/4`: it is after the last. And cocolint refused the table's one clause of 539 names, 8595 bytes,
+    past the store's page of 7800: the names are `ccl_attr_name_row/2`, sixty a row in the rows' order, and
+    `dr_attr_names/1` reads them -- the same names in the same order, by a comparison of the two tables.
+26. THE DRIVER GATE AT THE STEP'S FIRST CHAIN WAS RED, 669 ok and 2 failed, and both were rule 14's. Since a header's
+    macro has its place, the one macro at a value place of a line is no longer the file's own alone: `struct B g = {
+    true, 1, 1 };` said `expanded from macro 'true'` of the word of its third item, a plain 1, and the two checks of
+    1.6.121 that hold stdbool's `true` to no word and a value's note to its macro said that note. The first part of this
+    step had run its own checks and not the gate. THE NOTE IS THE MACRO'S THAT WRITES THAT VALUE
+    (`dr_macro_other_value/2`, `dr_item_other/4`): the line's one macro writes no note of a word whose value is another
+    whole number -- `char c[2] = { EOF, 300 };` --, and an initializer's bit-field word is its item's alone, the macro
+    the item's first token, as clang's place is the item's start: `{ (ONE), 0, 1 }` says none. `valuenotes.c`, twenty
+    lines of clang's with six notes. The probe beside it found that the words of designated bit-field items come in the
+    members' order, where clang says them as they are written; that is in the Not done list. AN OLDER CHECK'S WORDS
+    CHANGED TOO: 1.6.33's check of an attribute with no scope or another one held `[[error("boom")]]` and its three kin
+    to no word; clang says `unknown attribute 'error' ignored` of each, and so does the check now. The chain was stopped
+    after the driver gate and run again over the corrected tree.
+27. THE GATES. A reader check, `k186` over `places.c` and a library header of 450 macros; ten driver checks; and 36
+    fixtures: `fortmacro.c`, `macrocalls.c`, `chkdirect.c`, `memsizes.c`, `redeflib.c`, `macrowords.c` over
+    `macrowords.h`, `macrowords2.c`, `valuenotes.c`, `unknownattrs.c`, `unknownattrs2.c`, `unknownattrs3.c`,
+    `langattrs.c`, `attrsubjects.c`, `attrsubjects2.c`, `attrsubjects3.c`, `attrsubjects4.c`, `attrnotes.c`,
+    `errorder.c`, `twentyerrors.c`, `twentyhard.c`, `run/labelattrs.c`, the library headers `lk_secure.h`, `lk_defs.h`,
+    `lk_many.h` and `lk_attrs.h`, and in C++ `memwritten.cpp`, `memplaces.cpp`, `chkdirect.cpp`, `macrowords.cpp`,
+    `unknownattrs.cpp`, `attrsubjects.cpp`, `attrsubjects3.cpp` and `run/labelattrs.cpp`. `macrowords.c` is 119 lines of
+    clang's, 59 notes among them; `unknownattrs.c` 55 words with 43 nearest names and nine notes. A NET BESIDE THE
+    GATES: each of the 59 C fixtures and the 66 C++ fixtures that write an attribute was built, and its words of unknown
+    and ignored attributes are clang's -- none of them says a word that clang does not say; and of the 60 C and the 37
+    C++ fixtures that write `__attribute__`, none says a word of a subject that clang does not say. THE COST: a file of
+    3000 functions with 6000 attribute names and a macro that writes an attribute, built after a change of the file, is
+    built in the same time within 3%: six builds by each tree in turn under -fsyntax-only, the least 14.3 s against
+    1.6.166's 13.9 s and the middle 15.0 s against 14.6 s -- 0.4 s for the attributes' rules; the whole builds, 14.5 to
+    19.8 s against 14.8 to 17.4 s, show the box's noise and no more.
+28. WHAT IS LEFT is in `RULES.md`'s Not done: the tokens with the bodies in place are the driver's reading after the
+    build, not the preprocessor's run; a plain call and a builtin's on one line in C++; the order of a global's
+    initializer's and a lambda's words; C's word of a constant against a boolean expression; the compiler's own headers'
+    notes; and of the attributes: the program's own header's, the order of two words on one line by their columns,
+    clang's errors of an attribute, its words by the subject of the shapes that the walk does not tell, `-Wvisibility`
+    and `-Wunsequenced`.
+
+THE BROKEN COPIES: 125 copies of the step's rules, each a tree with one rule broken, run through the check of its rule and
+held to the unbroken tree's answer. 116 were caught at their first run, the twenty of the subject's words and of an argument's notes and the four of a value's own note among them. THE NINE THAT NO CHECK CAUGHT each showed something. A
+FAULT: the word of a memory function's size took the first call of the name from the statement's line and gave up where that
+call held no sizeof, so `memset(b, 0, 4); n = sizeof(int); memset(r, 0,` with its `sizeof r` on the next line stood at the
+statement's line; the first call that holds a sizeof is taken (`dr_memaccess_line/4`). A CONDITION WITH NO EFFECT: an
+attribute list's end asked for both `)`, and the first that no `(` of the list opened is the same place; the second test is
+gone. SEVEN RULES WITH NO FIXTURE APART FROM A STRONGER ONE: the second call of a statement through a macro, which is found by
+its count (`macrocalls.c`'s second function); a macro that writes a specifier through another macro alone and a body whose one
+word is a literal's (`macrowords2.c` -- in `macrowords.c` other macros made the scans read the file); a list that names a macro
+and a list in a macro's argument, in files whose macros write no attribute (`unknownattrs2.c`, `unknownattrs3.c`); a word at
+the error's own line (`errorder.c`); and a twentieth error that is the lowering's own (`twentyhard.c`). With them all 125
+are caught, each by the check of its rule, in a last run over the tree as it is committed.
+
+THE MAC JOB OVER 1.6.166. The run that 1.6.166's commit started (50146896486) did not run: GitHub cancelled its job after
+fifteen minutes with no step and no log, `The job was not acquired by Runner of type hosted even after multiple attempts` --
+no Apple silicon runner took it. It was started again on the same commit (50153495615) and ended RED: the reader 178 ok and 8
+failed, the compile gate 714 and 1, the driver 633 and 21, the objects 29 and the proof GREEN, the Mac's gate 51 and 1.
+AGAINST THE RUN OVER 1.6.165 (175 and 8, 707 and 8, 613 and 34, 50 and 2), 1.6.166 mended seven of the compile gate's eight,
+thirteen of the driver's 34 and one of the Mac's gate's two; no row is new. WHAT IS LEFT HAS FIVE CAUSES. The reader's eight
+and the compile gate's one are one fixture, `tvector.c`: its `lsum(&lv)`, a static inline function of the program's own
+header over `vector<long>`, is read as the instance's function by name, `vector_long has no function lsum` -- the reads that
+1.6.166 mended were not its cause. Fifteen of the driver's 21 are the fortify and format checks, whose calls a Mac writes
+through Apple's macros over the `_chk` builtins, and three more -- a memory function's size, strncat's and the file of several
+warnings -- call those functions too: rules 1 to 5 of this step, which the job over this step's commit holds to clang's on a
+Mac. Two are the calls thrown away of a const or pure library function, and one Apple's other systems' predefined macros. The Mac's gate's one is `stdunorderedmap`'s link, libc++'s
+`std::__1::__next_prime` undefined. The job over this step is started at its commit; its verdict is the next entry's.
+
+THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (766 s); the toolchain GREEN, 17 ok (5 s); the reader GREEN, 187 ok (15 s); the compile gate GREEN, 740 ok and 0 failed (78 s); the driver GREEN, 671 ok and 0 failed (1521 s); the objects GREEN, 29 ok (9 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (262 s); the cross gate GREEN, 388 ok (639 s); the library read GREEN, 24 ok (333 s); the C++ gate GREEN, 2415 ok (2348 s); the ccllib gate GREEN, 806 ok (2435 s). The box restarted while the ccllib gate ran the first time, in its tables of costs after its 806 checks; the gate ran again from its start, alone, over the same tree, with the toolchain check before it (17 ok).

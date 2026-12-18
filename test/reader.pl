@@ -978,6 +978,19 @@ k185 :- check('a library header whose raw read is its text stays raw -- its guar
       Rs == ['lk_guard.h'-raw, 'lk_half.h'-preprocessed, 'lk_machine.h'-preprocessed, 'lk_once.h'-preprocessed, 'lk_outer.h'-preprocessed, 'lk_own.h'-preprocessed,
              'lk_plain.h'-preprocessed, 'lk_tab.h'-preprocessed, 'lk_types/lk_intmax.h'-preprocessed, 'lk_use.h'-preprocessed],
       c('syslib_weak.c', P2), cicilang_ast(P2, unit(Js)), memberchk(include(_, system('lk_want.h'), file(_, raw, _)), Js) ))).
+%% A HEADER'S TABLE KEEPS EACH MACRO'S PLACE (1.6.167, pp_place_note/2, pp_place_groups/3, pp_macro_place/3): the file and the
+%% line of its #define, one text a file under `#at:0', `#at:1' ..., 200 names a text -- an object-like and a function-like
+%% macro of lk_defs.h, the first, the 200th, the 201st and the last of lk_many.h's 450, no row a macro; the file's own macro
+%% and its own header's by the run's place; a name that nothing defines has none
+k186 :- check('a library header\'s table keeps each macro\'s place, 200 names a text, and the run keeps the file\'s own and its own header\'s',
+    once(( c('places.c', P), cicilang_ast(P, _),
+      pp_macro_place('LK_TINY', F1, 15), sub_atom(F1, _, _, 0, '/lk_defs.h'), pp_macro_place('LK_NOT', F1, 18), pp_macro_place('LK_LIMIT', F1, 6),
+      pp_macro_place('LK_M000', F2, 4), sub_atom(F2, _, _, 0, '/lk_many.h'), pp_macro_place('LK_M199', F2, 203), pp_macro_place('LK_M200', F2, 204), pp_macro_place('LK_M449', F2, 453),
+      pp_macro_place('OWN_PLACE', P, 6), pp_macro_place('HVAL', F3, 8), sub_atom(F3, _, _, 0, '/macrowords.h'),
+      \+ pp_macro_place('LK_NO_SUCH', _, _),
+      nb_getval('$pp_hdrs', Hs), member(hk(_, HP, Kind), Hs), sub_atom(HP, _, _, 0, '/lk_many.h'),
+      pp_header_macro_in(Kind, HP, '#at:0', _, A0), sub_atom(A0, _, _, _, ' LK_M000:4 '), \+ sub_atom(A0, _, _, _, ' LK_M200:'),
+      pp_header_macro_in(Kind, HP, '#at:2', _, A2), sub_atom(A2, _, _, _, ' LK_M449:453 '), \+ pp_header_macro_in(Kind, HP, '#at:LK_M000', _, _) ))).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1329,6 +1342,7 @@ t_checks :-
     k183,
     k184,
     k185,
+    k186,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),

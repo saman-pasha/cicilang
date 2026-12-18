@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(324).   % 324 (1.6.166): a Darwin target's `%D', `%O' and `%U' are conversions and its `L' before an integer conversion a warning with the note of `ll' (ir_fmt_bsd/2, ir_fmt_lm_ok/3); in C++ a scoped enumeration's argument says nothing, its pointer fits no conversion and it is no star amount (ir_fmt_scoped/1, ir_fmt_scoped_ptr/1, ir_fmt_amount_arg/12); the unit's #pragma weak names stand across a header read in its parse (ccl_weak_saved/1), which made an alias `undeclared' and a weak definition strong; a call thrown away of a C library function that clang's library builtins mark const or pure warns, pure before const, and const and pure on one declaration (ir_fn_fattr/3, ir_lib_fattr/3, ir_attr_const_pure_warn/3); a Darwin conversion's written letter in a flag's and a length modifier's words (ir_fmt_written/3)
+ccl_lowering_version(325).   % 325 (1.6.167): a memory function's size that is the sizeof of another expression of the pointer's own type says the type's words, a pointee by a typedef's name too (ir_memaccess_fits/7, ir_memaccess_same/2), a _chk builtin's size too (ir_memaccess_fn/2); in C++ a library builtin is named as the program wrote it (ir_cpp_written/3, cpp_builtin_written/3) and a _chk builtin keeps its name through the desugaring, a direct call of the library's `__memcpy_chk' no builtin's (ir_chk_builtin/1); the driver's words of what a macro of the program writes -- a call's format and size (dr_macro_calls/5), a logical not, a dangling else, sizeof over sizeof (dr_xwindow/4), a specifier twice, `packed', a double that rounds to zero (dr_xtok_file/3), a literal's words in a body and in an argument (dr_lit_macro_warns/5), a deprecated name through a function-like macro, a value's note in a header (dr_obj_define_at/4) --, a memory size's word at the sizeof's line (dr_memaccess_line/4), and the command line's second definition of a name (pp_cmdline_walk/3); 324 (1.6.166): a Darwin target's `%D', `%O' and `%U' are conversions and its `L' before an integer conversion a warning with the note of `ll' (ir_fmt_bsd/2, ir_fmt_lm_ok/3); in C++ a scoped enumeration's argument says nothing, its pointer fits no conversion and it is no star amount (ir_fmt_scoped/1, ir_fmt_scoped_ptr/1, ir_fmt_amount_arg/12); the unit's #pragma weak names stand across a header read in its parse (ccl_weak_saved/1), which made an alias `undeclared' and a weak definition strong; a call thrown away of a C library function that clang's library builtins mark const or pure warns, pure before const, and const and pure on one declaration (ir_fn_fattr/3, ir_lib_fattr/3, ir_attr_const_pure_warn/3); a Darwin conversion's written letter in a flag's and a length modifier's words (ir_fmt_written/3)
 %% ccl_lowering_version(323).   % 323 (1.6.165): a template's instance over a name of internal linkage or of an unnamed namespace is `internal' with clang++'s `L_ZL' in its symbol, a static member as an argument its own symbol (ir_sym_unit_own/1, cpp_ita_extname/2, cpp_ita_ownsym/2), an unnamed namespace's names in a qualified name's template arguments and in its namespace's later blocks (cpp_anon_map/2, cpp_anon_reopen/5), and a command's second file its own templates ('$cpp_run_gen'); a noexcept function's handler calls clang++'s `__clang_call_terminate', a linkonce_odr hidden helper of the unit (ir_handler/3); sincos on Darwin is llvm.sincos (ir_math_call_emit/6); an ext vector's swizzles are its elements, as values, as places and assigned (ir_ext_swizzle/4); an over-aligned new's fault has clang++'s note. 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
 %% ccl_lowering_version(319).   % 319 (1.6.160): on a Darwin target GCC's alias is refused and a section is Mach-O's, each in clang's words, where LLVM's abort ended the run (ir_darwin_attrs/2, ir_macho_section_fault/2)
 %% ccl_lowering_version(318).   % 318 (1.6.159): a library math function's call is LLVM's intrinsic where clang's is, Apple's errno-free set and fmod's frem among them (ir_math_call/3, ir_math_intrinsic/3); a library function declared again with another type and a function's attribute on an object warn (ir_lib_redecl/4, ir_fattr_obj_warns/2); an array's address as a template argument and an enumerator of no name's enumeration in C++'s words, a range-for over a call's array by reference
@@ -4083,7 +4083,6 @@ ir_fmt_count(_, none).
 %% --, and a static one's attribute counts no object, so its places are one further among the desugared arguments
 ir_fmt_member(N, FI0, AI0, shift(TN, 1), FI, AI) :- catch(( ccl_type_of(id(N), T), ccl_gattr_of(T, src(TN, Kd)), ccl_resolve_type(T, fn(_, [param(_, this)|_], _)) ), _, fail), !,
     ( Kd == static -> FI is FI0 + 1, ( AI0 > 0 -> AI is AI0 + 1 ; AI = 0 ) ; FI = FI0, AI = AI0 ).
-ir_fmt_member(N, FI, AI, TN, FI, AI) :- ccl_lang(cpp), atom(N), atom_concat('__', R, N), ( ir_fmt_chk(R, _, _) ; atom_concat(B, '_chk', R), ir_fort_fn(B, _) ), !, atom_concat('__builtin___', R, TN).   % a C++ _chk form by the builtin's name as written (1.6.112)
 ir_fmt_member(N, FI, AI, TN, FI, AI) :- ccl_lang(cpp), atom(N), sub_atom(N, 0, 2, _, '_Z'), catch('$cpp_ita'(TN, _, N), _, fail), !.   % a program's own function by its Itanium symbol (1.6.140), by its name as written (1.6.146): its calls' format warnings were lost
 ir_fmt_member(N, FI, AI, N, FI, AI).
 ir_fmt_lib_body :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.   % a library's function, which says no warning (ir_warn/1): its calls are counted not
@@ -4100,7 +4099,6 @@ ir_fmt_fn(vsprintf, printf, 2, 0).  ir_fmt_fn(vsnprintf, printf, 3, 0). ir_fmt_f
 ir_fmt_fn(scanf, scanf, 1, 2).      ir_fmt_fn(fscanf, scanf, 2, 3).     ir_fmt_fn(sscanf, scanf, 2, 3).     ir_fmt_fn(vscanf, scanf, 1, 0).
 ir_fmt_fn(vfscanf, scanf, 2, 0).    ir_fmt_fn(vsscanf, scanf, 2, 0).
 ir_fmt_fn(N, printf, FI, AI) :- atom(N), atom_concat('__builtin___', R, N), ir_fmt_chk(R, FI, AI), !.   % the _chk forms' formats (1.6.112)
-ir_fmt_fn(N, printf, FI, AI) :- ccl_lang(cpp), atom(N), atom_concat('__', R, N), ir_fmt_chk(R, FI, AI), !.   % ... in C++, the library's name that the desugaring gives them
 ir_fmt_fn(N, K, FI, AI) :- \+ ir_fmt_lib(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format(K, FI, AI)), !.   % GCC's format attribute (ccl_format_kind/2)
 ir_fmt_chk(printf_chk, 2, 3).   ir_fmt_chk(fprintf_chk, 3, 4).   ir_fmt_chk(sprintf_chk, 4, 5).   ir_fmt_chk(snprintf_chk, 5, 6).
 ir_fmt_chk(vprintf_chk, 2, 0).  ir_fmt_chk(vfprintf_chk, 3, 0).  ir_fmt_chk(vsprintf_chk, 4, 0).  ir_fmt_chk(vsnprintf_chk, 5, 0).
@@ -4180,7 +4178,6 @@ ir_fort_fn(sscanf, scanf(2)).
 %% declaration of its name makes clang's builtin
 ir_fort_kind(N, B, K) :- atom(N), ( atom_concat('__builtin_', B, N) -> ir_fort_fn(B, K), \+ memberchk(B, [sprintf, scanf, fscanf, sscanf]) ; B = N, ir_fort_fn(N, K) ), !.
 ir_fort_kind(N, B, chk(K)) :- atom(N), atom_concat('__builtin___', R, N), atom_concat(B, '_chk', R), ir_fort_fn(B, K), !.   % a _chk form (1.6.112)
-ir_fort_kind(N, B, chk(K)) :- ccl_lang(cpp), atom(N), atom_concat('__', R, N), atom_concat(B, '_chk', R), ir_fort_fn(B, K), !.   % ... in C++, by the library's name that the desugaring gives it
 %% ... each kind's check
 ir_fort_check(size, B, C, Args) :- !, ( Args = [D|_], last(Args, SA), ir_fort_dest(D, DS), ir_fort_size(SA, Sz, Tx), ir_fort_more(Sz, DS) -> ir_warn(fmt(C, call, fort_size(B, DS, Tx))) ; true ).
 ir_fort_check(src, B, C, Args) :- !, ( Args = [D, X|_], ir_fort_dest(D, DS), ir_fort_strlen(X, L0), L is L0 + 1, L > DS -> ir_warn(fmt(C, call, fort_src(B, DS, L))) ; true ).
@@ -5505,7 +5502,7 @@ ir_call(id(B), Args, V, RT) :- memberchk(B, ['__builtin_alloca', '__builtin_allo
     ccl_lib_builtin(B, _, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args), Args = [A|Rest], Ps = [param(PT, _)|_],
     ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; ir_suitable_align(Al) ),
     ir_expr(A, V0, T0), ir_convert(V0, T0, PT, V1), ir_fresh(V), ir_ins([V, ' = alloca i8, i64 ', V1, ', align ', Al]).
-ir_call(id(B), Args, V, RT) :- ccl_lang(c), atom(B), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),
+ir_call(id(B), Args, V, RT) :- atom(B), ( ccl_lang(c) -> true ; ir_chk_builtin(B) ), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),   % in C++ a _chk builtin alone, which the desugaring leaves its name (1.6.167, cpp_builtin_call/3)
     ( ir_math_intrinsic(F, fn(RT, Ps, Var), I) -> ir_math_call_emit(I, RT, Ps, Var, Args, V) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V) ),
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).   % `__builtin_abort()' ends its block, as clang's
 %% ... AND THE LIBRARY'S MATH FUNCTION CALLED BY ITS NAME (1.6.159; clang 23's CGBuiltin over a library builtin): `floor(x)' of
@@ -5539,6 +5536,8 @@ ir_call(F, Args, V, RT) :-
     ir_call_(FV, RT, Ps, Var, Args, V).
 ir_call(F, _, _, _) :- ir_uncallable(F, B), !, ir_fail(not_callable(B)).   % ... AN OBJECT THAT IS NO FUNCTION (1.6.74)
 ir_call(F, _, _, _) :- ir_fail(call(F)).
+%% a _chk builtin's name, C++'s one library builtin by its name (1.6.167, ir_call/4's clause of the library builtins)
+ir_chk_builtin(B) :- atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R).
 %% A CALL OF AN OBJECT THAT IS NO FUNCTION AND NO POINTER TO ONE is clang's words (1.6.74; C17 6.5.2.2/1, [expr.call]/1), `called
 %% object type 'int' is not a function or function pointer': `x(2)' of a local, a global, a parameter, a pointer to an object, an
 %% enumerator and a member were `not lowered yet: call(id(x))'. A record's call is C++'s operator's, and keeps its words
@@ -7874,15 +7873,25 @@ ir_same_name(id(A), id(B)) :- atom(A), A == B.
 %% argument's own pointer type, the pointee a record, `argument to 'sizeof' in 'memset' call is the same pointer type 'struct S
 %% *' as the destination; expected 'struct S' or an explicit length'. The first argument that fits says it, the body's end
 %% its place, as clang's DiagRuntimeBehavior has it. Each built with no word
-ir_memaccess_call(id(N), Args) :- atom(N), ir_memaccess_fn(N, LenI), !, ( catch(ir_memaccess_warn(N, LenI, Args), _, fail) -> true ; true ).
+ir_memaccess_call(id(N0), Args) :- atom(N0), ( ir_cpp_written(N0, Args, N) -> true ; N = N0 ), ir_memaccess_fn(N, LenI), !, ( catch(ir_memaccess_warn(N, LenI, Args), _, fail) -> true ; true ).
 ir_memaccess_call(_, _).
-ir_memaccess_fn(N, LenI) :- ( atom_concat('__builtin_', B, N) -> true ; B = N ), ( memberchk(B, [bzero, strndup]) -> LenI = 2 ; memberchk(B, [memset, memcpy, mempcpy, memmove, memcmp, bcmp, strncpy, strncmp, strncasecmp]), LenI = 3 ), !.   % the place of the size, each argument before it asked
+ir_memaccess_fn(N, LenI) :- ( atom_concat('__builtin___', B0, N), atom_concat(B, '_chk', B0) -> true ; atom_concat('__builtin_', B, N) -> true ; B = N ),   % the _chk forms too, their object's size after the length (1.6.167)
+    ( memberchk(B, [bzero, strndup]) -> LenI = 2 ; memberchk(B, [memset, memcpy, mempcpy, memmove, memcmp, bcmp, strncpy, strncmp, strncasecmp]), LenI = 3 ), !.   % the place of the size, each argument before it asked
+%% IN C++ THE CALL IS NAMED AS THE PROGRAM WROTE IT (1.6.167): the desugaring gives a library builtin its function's name
+%% (cpp_builtin_call/3), and clang++ names `'__builtin_memcpy''; the builtin that the program wrote for a call of the
+%% function F, by its statement's line, and by the call's arguments where the desugaring had no line (cpp_builtin_written/3)
+ir_cpp_written(F, Args, B) :- ccl_lang(cpp), nb_current('$cpp_bwritten', Ws), Ws \== [],
+    ( nb_current('$ir_line', L), integer(L), L > 0, memberchk(w(L, F, B0, _), Ws) -> true ; member(w(0, F, B0, As), Ws), As == Args ), !, B = B0.
 ir_memaccess_warn(N, LenI, Args) :- nth1(LenI, Args, Len), ( Len = sizeof(SE) -> K = expr(SE) ; Len = sizeof_type(ST), K = type(ST) ), Last is LenI - 1,
     between(1, Last, I), nth1(I, Args, D), catch(ccl_type_of(D, DT0), _, fail), DT0 \== unknown, ccl_resolve_type(DT0, ptr(_, Pe)), ir_memaccess_fits(K, D, DT0, Pe, N, I, W), !, ir_warn(W).
 ir_memaccess_fits(expr(SE), D, DT0, Pe, N, _, memaccess_expr(N, PeTx, DTx, Act)) :- SE == D, !, ir_type_aka(Pe, PeTx), ir_type_aka(DT0, DTx),
     ( catch(ccl_size_of(Pe, 1), _, fail) -> Act = length ; D = addr(_) -> Act = addressof ; Act = deref ).
+ir_memaccess_fits(expr(SE), D, DT0, Pe, N, I, W) :- catch(ccl_type_of(SE, ST), _, fail), ST \== unknown, ir_memaccess_fits(type(ST), D, DT0, Pe, N, I, W).   % the sizeof of another expression of the pointer's own type, `memcmp(r, q, sizeof q)' at r: the type's words (1.6.167; clang's SizeOfArgTy)
 ir_memaccess_fits(type(ST), _, DT0, Pe, N, I, memaccess_type(N, STx, Side, PeTx)) :- catch(ccl_resolve_type(Pe, base(_, [S0])), _, fail), ( S0 = struct(_, _) ; S0 = union(_, _) ),
-    catch(ccl_resolve_type(ST, ST1), _, fail), ccl_resolve_type(DT0, DT1), ( ST1 == DT1 -> true ; ir_same_record_ptr(ST1, DT1) ), ir_type_aka(ST, STx), ir_type_aka(Pe, PeTx), ( I =:= 1 -> Side = destination ; Side = source ).
+    catch(ccl_resolve_type(ST, ST1), _, fail), ccl_resolve_type(DT0, DT1), ir_memaccess_same(ST1, DT1), ir_type_aka(ST, STx), ir_type_aka(Pe, PeTx), ( I =:= 1 -> Side = destination ; Side = source ).
+ir_memaccess_same(T, T) :- !.
+ir_memaccess_same(T1, T2) :- ir_same_record_ptr(T1, T2), !.
+ir_memaccess_same(ptr(Q, P1), ptr(Q, P2)) :- catch(ccl_resolve_type(P1, R1), _, fail), catch(ccl_resolve_type(P2, R2), _, fail), ( R1 == R2 -> true ; ir_same_record_ptr(ptr(Q, R1), ptr(Q, R2)) ).   % a pointee by a typedef's name, `RT *' beside `struct R *' (1.6.167)
 ir_same_record_ptr(ptr(Q, base(B, [R1])), ptr(Q, base(B, [R2]))) :- R1 =.. [K, Tag|_], R2 =.. [K, Tag|_], memberchk(K, [struct, union]), atom(Tag), Tag \== anon.   % a block's record, named with its members at one place and by its tag at the other
 ir_switch_cases([], [], none).
 ir_switch_cases([case(_, E, S)|Is], [case(E, L)|Cs], D) :- !, ir_label(L), ir_switch_cases([S|Is], Cs, D).

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.166 the versions are: the module 1.6.166 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 294 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 324 (`ccl_lowering_version/1`,
+At 1.6.167 the versions are: the module 1.6.167 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 295 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 325 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -404,6 +404,10 @@ module/gen-cpuflags.sh      writes library/ccl_cpuflags.pl: each x86-64 feature 
                             each x86-64 flag on an aarch64 target (1.6.166)
 module/gen-libattrs.sh      writes library/ccl_libattrs.pl: the C library's functions that clang's library builtins mark const or
                             pure, from clang's own warnings over the box's library names (1.6.166)
+module/gen-attrs.pl         writes library/ccl_attrs.pl: clang's attribute spellings in its own order, read out of
+                            libclang-cpp.so, what clang knows and may suggest in each syntax and scope, and its words of a
+                            file's object and of a function in seven forms of each, from clang's own answers in C and C++
+                            for two machines (1.6.167)
 module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's architecture and the extensions whose macros
                             over the CPU are not the architecture's, from clang's -### and -E -dM (1.6.165)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
@@ -458,6 +462,9 @@ library/ccl_cpuflags.pl     clang 23's feature flags and extensions, generated (
                             ccl_arm_ext_macro(Arch, Ext, Name, Body), loaded at a run's first such flag
 library/ccl_libattrs.pl     clang 23's library builtins that are const or pure, generated (1.6.166): ccl_lib_fattr(Name, Kind,
                             When, Type), loaded at a unit's first call thrown away of a function that no declaration marks
+library/ccl_attrs.pl        clang 23's attribute names, generated (1.6.167): ccl_attr_name_row(I, Ns), sixty a row,
+                            ccl_attr_scopes(Ss), ccl_attr_known(Name, Key, Lang, Arch), ccl_attr_has/4, ccl_attr_ignored/3 and
+                            ccl_attr_on(Name, Subject, Lang, Arch, Words), loaded at a file's first attribute
 library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1.6.165): ccl_arm_cpu_arch(Cpu, Arch),
                             ccl_arm_cpu_ext(Cpu, Ext) and ccl_arm_cpu_ext_macro(Cpu, Ext, Name, Body), loaded at a run's first
                             such flag
@@ -704,12 +711,32 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             that are macros in each language and a name that nothing defines before a `(' in a condition;
                             libattrs.c, 296 library builtins declared by hand and called with their results thrown away,
                             and libattrs_hdr.c, the same over the box's headers with const and pure on one declaration,
-                            each for the driver gate (1.6.166)
+                            each for the driver gate (1.6.166); fortmacro.c over lk_secure.h, the calls that a library
+                            header's fortify macros write, macrocalls.c, the calls that the program's own macros write,
+                            chkdirect.c, the _chk builtins called by name, memsizes.c, a memory function's size at the
+                            sizeof's line and by another expression's type, redeflib.c over lk_defs.h, a library header's
+                            macro defined again, and macrowords.c over macrowords.h and lk_defs.h, the words of what a macro
+                            writes, the program's own and a library header's, each for the driver gate; places.c over
+                            lk_defs.h, lk_many.h and macrowords.h, the places of a header's macros, for the reader gate's
+                            k186; macrowords2.c, a macro that writes a specifier through another alone and a body whose one
+                            word is a literal's; valuenotes.c, the note of the macro that writes the warned value, a
+                            macro beside it none; unknownattrs.c over lk_attrs.h, the attributes that clang does not know,
+                            unknownattrs2.c, a list that names a macro, and unknownattrs3.c, a list in a macro's argument,
+                            in files whose macros write no attribute; langattrs.c, the attributes of another language;
+                            attrsubjects.c, attrsubjects2.c and attrsubjects4.c, an attribute's words by its subject, a
+                            file's object and a function, attrsubjects3.c, the shapes of which no subject is told, and
+                            attrnotes.c, the notes of a name that a macro is given;
+                            errorder.c, the words of the file's tokens around an error; twentyerrors.c and twentyhard.c,
+                            clang's stop at the twentieth error, a warning's and the lowering's own, each for the driver
+                            gate (1.6.167)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
                             lk_tab.h over lk_n.h, lk_use.h over lk_cfg.h, lk_own.h, lk_once.h, lk_half.h, lk_outer.h over
-                            lk_inner.h, lk_guard.h, lk_want.h, lk_ask.h, lk_stdc.h
+                            lk_inner.h, lk_guard.h, lk_want.h, lk_ask.h, lk_stdc.h; lk_secure.h, the C library's functions
+                            as macros over the _chk builtins, Apple's fortify headers' form, lk_defs.h, macros that a
+                            file defines again, names in a value or uses for what clang says a word of, lk_many.h, 450
+                            macros, and lk_attrs.h, macros that write an attribute (1.6.167)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -910,7 +937,7 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             over four types, built as C and as C++ (1.6.164); extvectors.c, ext vectors' swizzles as values,
                             places and assigned, built as C and as C++ (1.6.165); weaklate.c over weaklate.h, #pragma weak
                             after an #include of the program's own header that follows the file's own __STDC_WANT_* macro
-                            (1.6.166)
+                            (1.6.166); labelattrs.c, GNU's attributes of a label (1.6.167)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1279,7 +1306,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             noexcept function's handler, its IR as clang++'s with no header, for the driver gate (1.6.165);
                             fmtdarwin.cpp and fmtamount.cpp, a scoped enumeration's argument, its pointer and its star amount
                             in a format, and hascattr.cpp, C's attribute test defined by the program in C++, for the driver
-                            gate (1.6.166)
+                            gate (1.6.166); memwritten.cpp and memplaces.cpp, a memory builtin's size word by the name that
+                            the program wrote, in a template, a lambda, a member function and a global's initializer too,
+                            chkdirect.cpp, a direct call of the library's __memcpy_chk and __sprintf_chk, no builtin's, and
+                            macrowords.cpp over ../c/macrowords.h, the words of what a macro of the program writes in C++,
+                            unknownattrs.cpp over ../c/syslib/include/lk_attrs.h, the attributes that clang++ does not
+                            know, and attrsubjects.cpp and attrsubjects3.cpp, an attribute's words by its subject in C++
+                            and the shapes of which no subject is told, for the driver gate (1.6.167)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1570,7 +1603,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             qualifiers inside the declarator's parentheses (1.6.164); nxterminate.cpp, an exception out of
                             a noexcept function through clang++'s __clang_call_terminate, and anontargs.cpp, an unnamed
                             namespace's class, object and function as a qualified name's template arguments and its
-                            names in its namespace's later blocks (1.6.165)
+                            names in its namespace's later blocks (1.6.165); labelattrs.cpp, GNU's attributes of a label in
+                            C++, a labeled declaration's cleanup among them (1.6.167)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
