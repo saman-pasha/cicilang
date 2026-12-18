@@ -79,11 +79,11 @@ cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
 %% ... THE DECLARATIONS THAT THE CALL SAW (1.6.72; [basic.lookup.unqual]/4, ccl_call_seen/2): where the reader kept the call at this
 %% line, the overloads that only a later declaration gives, by their parameters' keys, are no candidates of it; a hidden friend,
 %% which no table of the reader's holds, stays
-cpp_seen_cands(F, Cs0, Cs) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
-    findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
-    forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !,   % each later key one of the name's
-    findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
+cpp_seen_cands(F, Cs0, Cs) :- cpp_seen_later(F, Later), !, findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
 cpp_seen_cands(_, Cs, Cs).
+cpp_seen_later(F, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
+    findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
+    forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !.   % each later key one of the name's
 cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-_-_, CS), !.   % ... where none that it saw takes the arguments: `no matching function'
 %% TWO OF THE PROGRAM'S OVERLOADS WHOSE PARAMETERS DIFFER ONLY BY A VALUE AND A CONST LVALUE REFERENCE OF ONE TYPE RANK ALIKE
 %% (1.6.56; [over.ics.rank]/3.2.3 and /3.2.6 compare two reference bindings alone, and a reference bound to a temporary of

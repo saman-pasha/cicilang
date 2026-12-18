@@ -414,7 +414,7 @@ cpp_raw_callee_name(call(id(F), _), F) :- atom(F).
 %% C++: A CONST-QUALIFIED PLACE IS NO MODIFIABLE LVALUE EITHER ([expr.ass]/1, [expr.pre.incr]/1; 1.6.22), in the program's
 %% own code: C's rule over the desugared place (ir_c_const_place/2) and its words, which are clang++'s too; a
 %% constructor's member initializers are the desugaring's own assignments, which pass no assignment's clause here
-cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), \+ cpp_ref_member_write(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
+cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), \+ cpp_ref_member_write(A), \+ cpp_mutable_write(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
 %% ... AND A PLACE THROUGH `this' (1.6.24; [class.this]/1, [dcl.stc]/9): a const member is clang++'s `cannot assign to
 %% non-static data member 'cm' with const-qualified type 'const int'' in any member function, and in a const member
 %% function a member that is not `mutable' (the reader's mark, ccl_mutable_marks/3), its own or a base's, written by
@@ -430,6 +430,14 @@ cpp_ref_member_write(member(O, M)) :- catch(cpp_obj_const(member(O, M), nonconst
 cpp_ref_member_write(arrow(P, M)) :- !, cpp_ref_member_write(member(deref(P), M)).
 cpp_ref_member_write(member(O, _)) :- !, cpp_ref_member_write(O).
 cpp_ref_member_write(index(O, _)) :- cpp_ref_member_write(O).
+%% ... AND A WRITE OF A MUTABLE MEMBER, OR OF A PART OF ONE, IS NO WRITE OF THE CONST OBJECT THAT HOLDS IT (1.6.172; [dcl.stc]/9):
+%% `cs.mu = 5' over `const S cs' with `mutable int mu', `p->mu = 1' through a pointer to const and an element of a mutable
+%% array were `cannot assign to variable 'cs' with const-qualified type 'const S'', where clang++ builds each; in a const
+%% member function the member's own mark was asked already (cpp_this_const_words/6)
+cpp_mutable_write(member(O, M)) :- atom(M), catch(ccl_type_of(O, T), _, fail), T \== unknown, catch(cpp_class_of_type(T, C), _, fail), catch(cpp_member_kept(C, [M], K), _, fail), K == mutable, !.
+cpp_mutable_write(arrow(P, M)) :- !, cpp_mutable_write(member(deref(P), M)).
+cpp_mutable_write(member(O, _)) :- !, cpp_mutable_write(O).
+cpp_mutable_write(index(O, _)) :- cpp_mutable_write(O).
 %% an anonymous union's bit-field by its name (1.6.134): a block's mark in the innermost frame that knows the name, else the namespace's fact
 cpp_anon_bit(N, Obj) :- ccl_locals(Fs), cpp_anon_bit_in(Fs, N, R), !, R = bit(Obj).
 cpp_anon_bit(N, Obj) :- catch('$cpp_anon_bit'(N, Obj), _, fail), !.
@@ -2262,7 +2270,8 @@ cpp_ns_words(Path, ns(T)) :- findall(S, ( member(S, Path), atom(S), S \== global
 %% one function of the name, no overload and no template: its parameters and its ellipsis -- one key with the ellipsis and
 %% without it is two (1.6.38, cpp_fn_name_va/5)
 cpp_one_function(K, Ps, V) :- \+ catch(cpp_template(K, _, _), _, fail),
-    findall(Key-Vk, ( catch('$cpp_fn'(K, Key, _, _, Ok), _, fail), ( cpp_fn_variadic(Ok) -> Vk = true ; Vk = false ) ), Ks0), sort(Ks0, Ks),
+    ( catch(cpp_seen_later(K, Later), _, fail) -> true ; Later = [] ),   % ... of the declarations that the call saw (1.6.172, ccl_call_seen/2): `::f(x)' between `int f(int, int)' and a later `int f(int)' is the count's words
+    findall(Key-Vk, ( catch('$cpp_fn'(K, Key, _, _, Ok), _, fail), \+ memberchk(Key, Later), ( cpp_fn_variadic(Ok) -> Vk = true ; Vk = false ) ), Ks0), sort(Ks0, Ks),
     (   Ks = [Key-V] -> once(catch('$cpp_fn'(K, Key, Ps, _, _), _, fail))
     ;   Ks == [], catch(ccl_declared(K, fn(_, Ps, V0)), _, fail), ( ( V0 == true ; nonvar(V0), V0 = q(V1, _), V1 == true ) -> V = true ; V = false ) ).
 %% A HEADER'S DELETED FUNCTION CALLED, and no overload that fits (0.219): libc++'s poison pill, `void strong_order() =

@@ -1579,6 +1579,9 @@ dr_diag(F, ownership(vla_storage(extern), _, _), where(_, line(L))) :- !, dr_err
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
+dr_diag(F, not_lowered(neg_array(N)), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).   % a template's instance's member array (1.6.172, cpp_instance_bounds_check/1)
+dr_diag(F, not_lowered(typedef(Nm)), where(_, line(L0))) :- atom(Nm), catch('$cpp_inst_fault'(Nm, error(not_lowered(W), where(_, line(L1)))), _, fail), !,   % A USE THAT ASKS COMPLETE AN INSTANCE WHOSE BODY WAS REFUSED where a pointer named it says the refusal (1.6.172, cpp_type_named/2), at the template's member's line where the desugaring found it
+    ( catch('$cpp_inst_fault_at'(Nm), _, fail), integer(L1), L1 > 0 -> L = L1 ; L = L0 ), dr_diag(F, not_lowered(W), where(file, line(L))).
 dr_diag(F, not_lowered(deleted_call(K, N, Why)), where(_, line(L))) :- !, dr_deleted_text(K, N, T0),   % A CALL OF A DELETED FUNCTION (0.257), in clang's words, its reason after
     ( Why == none -> T = T0 ; atomic_list_concat([T0, ': ', Why], T) ), dr_error(F, L, [T]).
 dr_diag(F, not_lowered(not_constant_init), where(_, line(L))) :- !, dr_error(F, L, ['initializer element is not a compile-time constant']).   % C's static object (1.6.105, ir_gconst/3)
@@ -1759,7 +1762,10 @@ dr_value_text(xtor_returns(ctor, C), ['constructor ''', S, ''' should not return
 dr_value_text(xtor_returns(dtor, C), ['destructor ''~', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage class specifier [-Wregister]']).
 dr_value_text(nonmember_quals(Q), ['non-member function cannot have ''', Q, ''' qualifier']).   % its ref-qualifier too (1.6.146)
+dr_value_text(no_member_type(T, _), ['type ''', S, ''' cannot be used prior to ''::'' because it has no members']) :- T = base(_, _), \+ T = base(_, [typedef(_)]), catch(ck_c_type_text(T, S), _, fail).   % `typename T::type' over a T that is no class (1.6.172)
+dr_value_text(explicit_not_instance(C, M), ['explicit instantiation refers to member function ''', S, '::', M, ''' that is not an instantiation']) :- dr_class_spelled(C, S).   % `template int S::plain(int);' over a member function of a class that is no template's (1.6.172)
 dr_value_text(explicit_names_none(F), ['explicit instantiation of ''', F, ''' does not refer to a function template, variable template, member function, member class, or static data member']).   % an explicit instantiation that no template's instance fits (1.6.148)
+dr_value_text(auto_differs(S1, N1, S2, N2), ['''auto'' deduced as ''', S1, ''' in declaration of ''', N1, ''' and deduced as ''', S2, ''' in declaration of ''', N2, '''']).   % the pointers of one auto at namespace scope (1.6.172, cpp_auto_ptrs_same/3)
 dr_value_text(auto_twice(H, R), ['''auto'' in return type deduced as ''', H, ''' here but deduced as ''', R, ''' in earlier return statement']).   % an auto result deduced twice (1.6.76)
 dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]']).   % a step of a bool (1.6.76)
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).

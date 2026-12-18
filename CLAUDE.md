@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.171 the versions are: the module 1.6.171 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 299 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 329 (`ccl_lowering_version/1`,
+At 1.6.172 the versions are: the module 1.6.172 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 300 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 330 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -234,6 +234,12 @@ In `RULES.md`:
   their sentences compared that rebuild with clang++'s whole build of the twin; five of nine sentences were wrong in
   their direction. A build is timed after a change of its file, a cache that can serve the timed run is off or is named
   in the words, and a number that looks too good is asked what it measured before it is written.
+- A GUARD THAT NO BROKEN COPY'S CHECK CATCHES IS TAKEN OUT, OR A FIXTURE IS WRITTEN THAT CATCHES IT (1.6.172): thirteen
+  of this step's copies were not caught at first. Ten of them broke guards that no program reaches, seven guards, which
+  are gone -- two of them had kept the library's `std::array` out of a rule that takes it --; three got a case in a
+  fixture; and two guards that had no copy at all got a file and a copy each. AND A RULE ABOUT NAMES IS PROBED BESIDE
+  THE SAME NAME IN THE ENCLOSING SCOPE: `namespace n { int a = 1, b = 2; }` ran right in every probe until the file had
+  its own `b`, and then the two were one object.
 - A PROBE ASKS THE CLANG THAT THE GATES ASK (1.6.169): the box has `/usr/bin/clang`, clang 18, beside the gates' clang 23,
   which only the gates' environment puts first on the path. A probe in a shell without it showed twenty words of a rule of
   1.6.167 as wrong, by clang 18's answers, and the rule was right. A probe whose answer decides a rule says `clang
@@ -370,12 +376,12 @@ In `RULES.md`:
   of the ccllib task are each committed and pushed with their probes, their nets and the flow gate, each saying that
   its chain did not run and claiming nothing GREEN but those; the chain runs over the finished task, and its commit
   carries the numbers. (0.271)
-- Never commit build output or scratch: `library/*.so`, `module/*.c` (but `module/bidrt.c`, a source: `.gitignore` excepts it, 0.138), `module/*.o`, `module/sdk.cicili`,
-  `module/ccl_uninames.h`, `module/ccl_xid.h`, `proof/forty2`, `proof/*.o`, `KB/`, `*.log` (`.gitignore`). A PROBE
-  WRITES ITS OUTPUT OUTSIDE THE TREE: `git add -A` takes every file that `.gitignore` does not name, and 1.6.170's
-  commit took `test/c/c.cl` and `test/c/c.tr`, a probe's two outputs in the tree's `test/c`; 1.6.171 removes them, and
-  the step's commit refuses a new file whose extension no file of the repository has. (from the start, 0.103, 0.221,
-  1.6.171)
+- Never commit build output or scratch: `library/*.so`, `module/*.c` (but `module/bidrt.c`, a source: `.gitignore`
+  excepts it, 0.138), `module/*.o`, `module/sdk.cicili`, `module/ccl_uninames.h`, `module/ccl_xid.h`, `proof/forty2`,
+  `proof/*.o`, `KB/`, `*.log` (`.gitignore`). A PROBE WRITES ITS OUTPUT OUTSIDE THE TREE: `git add -A` takes every file
+  that `.gitignore` does not name, and 1.6.170's commit took `test/c/c.cl` and `test/c/c.tr`, a probe's two outputs in
+  the tree's `test/c`; 1.6.171 removes them, and the step's commit refuses a new file whose extension no file of the
+  repository has. (from the start, 0.103, 0.221, 1.6.171)
 
 ## Where things are
 
@@ -776,7 +782,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             one may stand, each for the driver gate (1.6.170); hdrcomma.c over lk_macstring.h, a value
                             thrown away in an argument of a library header's macro, and redeclparams.list, 25 pairs of
                             declarations of one function, a line a program, each clang's verdict, for the driver gate
-                            (1.6.171)
+                            (1.6.171); constwords.c, the objects of static storage that are constants and those that are
+                            not, a thread's among them, held to clang's IR word by word, and constowners.c, const
+                            objects that a drop writes or that own, which stay globals, for the driver gate (1.6.172)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -995,7 +1003,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             typedefs with an alignment and GNU's attributes before a label's name (1.6.169); fnparams.c,
                             parameters of function type and of array type, a second declaration that writes the other
                             form and a parenthesized type's name in a parameter, and valistcopy.c, a va_list handed to
-                            functions that walk it, each built as C and as C++, and at -O0 by the driver gate (1.6.171)
+                            functions that walk it, each built as C and as C++, and at -O0 by the driver gate (1.6.171);
+                            constobjects.c, const objects of static storage read, and written through a cast in
+                            children that trap, and threadconsts.c, a thread's const objects in two threads (1.6.172)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1383,8 +1393,21 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             symnet_tmpl.cpp, symnet_tmpl2.cpp, symnet_explicit.cpp, symnet_inline.cpp,
                             symnet_memptr.cpp, symnet_scoped.cpp, symnet_names.cpp, symnet_paths.cpp and
                             symnet_blockext.cpp, 13 nets
-                            of declarations, and symnet.syms, clang++'s 200 symbols of them by test/symnet.sh, for the
-                            driver gate (1.6.171)
+                            of declarations, and symnet.syms, clang++'s symbols of them by test/symnet.sh, for the
+                            driver gate (1.6.171); symnet_under.cpp, names that begin with underscores,
+                            symnet_explicit2.cpp, explicit instantiations by a declarator alone, and symnet_nsobjs.cpp,
+                            a namespace's objects, 16 nets and 257 symbols; qualuse_global.cpp, qualuse_ns.cpp,
+                            qualuse_value.cpp, qualuse_deep.cpp, qualuse_member.cpp and qualuse_count.cpp, a qualified
+                            name before its declaration and a qualified call that saw one overload,
+                            explicit_member_none.cpp and explicit_member_plain.cpp, an explicit instantiation that
+                            names no template's member, instfault_arrow.cpp, instfault_value.cpp, instfault_nested.cpp
+                            and instfault_array.cpp, an instance's fault at the template's member's line where a use
+                            asks it complete, mutable_const.cpp, a write of a member that is not mutable through a
+                            const object, and autodiff_ns.cpp and autodiff_ptr.cpp, the pointers of one auto that deduce
+                            two pointees, each refused in clang++'s words; constwords.cpp, C++'s objects of static
+                            storage word by word against clang++'s IR, and externinit.cpp, extern definitions that the
+                            run time makes with clang++'s warning of each that is not const, for the driver gate
+                            (1.6.172)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1423,7 +1446,12 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             templates over a template-id of a value parameter both ways, the main unit's 42 symbols
                             against clang++'s, the cross gate's and the Mac's too; blockext_a.cpp and blockext_b.cpp, a
                             block's extern objects and functions that another unit defines, by one command and by two
-                            in the driver gate and with clang++'s second unit in the C++ gate (1.6.171)
+                            in the driver gate and with clang++'s second unit in the C++ gate (1.6.171); keytab_main.cpp
+                            by cicilang++ with keytab_helper.cpp by clang++ and by cicilang++ over keytab.h, a class
+                            whose key function the other unit defines, one table in the program, the cross gate's and
+                            the Mac's too; externdef_a.cpp and externdef_b.cpp, extern definitions that the run time
+                            makes, a namespace's by its Itanium name, linked with clang++'s units both ways in the
+                            driver gate (1.6.172)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1685,7 +1713,20 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             C++, a labeled declaration's cleanup among them (1.6.167); bitattrs.cpp, GNU's attributes
                             after a bit-field's width, beside a literal's own suffix (1.6.169); nspaths.cpp, a global
                             name beside a namespace's and a deeper namespace's of the path's last name, and
-                            scopedmemptr.cpp, pointers to members of a class named through a scope (1.6.171)
+                            scopedmemptr.cpp, pointers to members of a class named through a scope (1.6.171);
+                            qualseen.cpp, qualified calls that take the overloads declared before them, anonnested.cpp,
+                            namespaces in an unnamed namespace and unnamed namespaces in a namespace, explicitdecl.cpp,
+                            explicit instantiations by a declarator alone, lazyinst.cpp, instances that only a pointer
+                            or a reference names, purecall.cpp, a pure function called while its class's constructor
+                            runs and a write of a table, each in a child of its own, globalaggs.cpp, globals of classes
+                            of plain data whose items the run time makes, the library's array among them,
+                            mutablewrites.cpp, mutable members written through const objects, externdefs.cpp, extern
+                            definitions that the run time makes, nsdeclarators.cpp, each declarator of a declaration a
+                            name of its namespace beside the file's own object of the name, and a scoped enumeration
+                            defined with its objects, plaindtors.cpp, objects of static storage that no constructor
+                            makes, destroyed after main, globalarrays.cpp, global arrays of objects made element by
+                            element, threadlocals.cpp, a block's thread_local objects in three threads, and
+                            autoptrs.cpp, an auto under a pointer at namespace scope (1.6.172)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

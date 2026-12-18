@@ -46,7 +46,8 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
+ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
+%% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
 %% ccl_lowering_version(328).   % 328 (1.6.170): strncat's size over the _chk builtin; an undeclared library function is an error that the lowering goes on from, the call the builtin's; a deprecated function of C linkage in C++; the object size of type 1 and 3, a member's own; a wide format by the target's own wide type; a format through a function that format_arg marks; a C++ enumeration's argument held at its promoted type; a va_list parameter's Itanium name by the target -- a kept IR of a unit with such a call holds other words or symbols
 %% ccl_lowering_version(327).   % 327 (1.6.169): the driver says clang's errors of an attribute's arguments, of two attributes that are not compatible and of an attribute on a subject of every scope (dr_uattr_item_words/6, dr_uattr_decls/3), and a build that such an error stops keeps no IR; the reader's notes of a parameter's attributes, of deprecated with arguments that are no strings and of gnu_inline in a body changed what a function is told (ccl_param_notes_saved/1, ccl_deprecated_taken/1, ccl_gnu_inline_saved/1): a kept IR of the older rules is not served.
 %% ccl_lowering_version(326).   % 326 (1.6.168): C says clang's -Wunsequenced over each full expression (ir_unseq_stmt/2), -Wunevaluated-expression of a sizeof's and an alignof's operand with side effects and -Wgnu-alignof-expression (ir_uneval_stmt/1), a constant compared with a truth value (ir_bool_cmp_warn/3) and a shift's and a conditional's literals as a truth value (ir_int_bool_warn/1); a warning held to the body's end is not said behind what clang's CFG knows -- `x * 0', `x | 1', a comparison that its operands fix, two comparisons of one name that no value fits (ir_cfg_never/2, ir_cfg_op/3) --, nor a value thrown away whose named part no path reaches (ir_unused_dead/1); a full expression's conversion and comparison words come after its thrown-away value's (ir_warn_stage/1), a comma's word after its left operand's own. 325 (1.6.167): a memory function's size that is the sizeof of another expression of the pointer's own type says the type's words, a pointee by a typedef's name too (ir_memaccess_fits/7, ir_memaccess_same/2), a _chk builtin's size too (ir_memaccess_fn/2); in C++ a library builtin is named as the program wrote it (ir_cpp_written/3, cpp_builtin_written/3) and a _chk builtin keeps its name through the desugaring, a direct call of the library's `__memcpy_chk' no builtin's (ir_chk_builtin/1); the driver's words of what a macro of the program writes -- a call's format and size (dr_macro_calls/5), a logical not, a dangling else, sizeof over sizeof (dr_xwindow/4), a specifier twice, `packed', a double that rounds to zero (dr_xtok_file/3), a literal's words in a body and in an argument (dr_lit_macro_warns/5), a deprecated name through a function-like macro, a value's note in a header (dr_obj_define_at/4) --, a memory size's word at the sizeof's line (dr_memaccess_line/4), and the command line's second definition of a name (pp_cmdline_walk/3); 324 (1.6.166): a Darwin target's `%D', `%O' and `%U' are conversions and its `L' before an integer conversion a warning with the note of `ll' (ir_fmt_bsd/2, ir_fmt_lm_ok/3); in C++ a scoped enumeration's argument says nothing, its pointer fits no conversion and it is no star amount (ir_fmt_scoped/1, ir_fmt_scoped_ptr/1, ir_fmt_amount_arg/12); the unit's #pragma weak names stand across a header read in its parse (ccl_weak_saved/1), which made an alias `undeclared' and a weak definition strong; a call thrown away of a C library function that clang's library builtins mark const or pure warns, pure before const, and const and pure on one declaration (ir_fn_fattr/3, ir_lib_fattr/3, ir_attr_const_pure_warn/3); a Darwin conversion's written letter in a flag's and a length modifier's words (ir_fmt_written/3)
@@ -7921,7 +7922,7 @@ ir_static_locals([var(N, T, Init)|Vs]) :-
     nb_getval('$ir_fn', F), nb_getval('$ir_statics', K), K1 is K + 1, nb_setval('$ir_statics', K1),
     (   ir_slocal_odr(F, N, Sym, Odr) -> atom_concat('@', Sym, Addr), ( ir_tls(T) -> atomic_list_concat([Odr, ' thread_local global '], TL) ; atomic_list_concat([Odr, ' global '], TL) )
     ;   atomic_list_concat([F, '.', N, '.', K1], A0), ir_sym_text(A0, A1), atom_concat('@', A1, Addr),   % quoted past ASCII (0.196)
-        ( ir_tls(T) -> TL = 'internal thread_local global ' ; TL = 'internal global ' ) ),
+        ( ir_tls(T) -> ( ir_constant_object(N, GT, Init) -> TL = 'internal thread_local constant ' ; TL = 'internal thread_local global ' ) ; ir_constant_object(N, GT, Init) -> TL = 'internal constant ' ; TL = 'internal global ' ) ),   % a const static local too, a thread's among them (1.6.172)
     ir_dbg_static_local(N, GT, SDbg), atomic_list_concat([Addr, ' = ', TL, LL, ' ', C, Al, SDbg], Def),
     nb_getval('$ir_gdefs', Gs), nb_setval('$ir_gdefs', [Def|Gs]),
     ir_local(N, GT, Addr), ir_static_locals(Vs).
@@ -8009,6 +8010,33 @@ ir_first_of_value([V-_|Vs], Pairs, [V-N|Out]) :- memberchk(N-V, Pairs), findall(
 %% `declaration does not declare anything'; a tag's declaration, `struct T;', and an enumeration's with its enumerators declare
 %% theirs. They were taken with no word
 ir_const_object_type(T) :- ( T = arr(_, E) -> ir_const_object_type(E) ; T = base(Q, _), is_list(Q), memberchk(const, Q) ; T = ptr(Q, _), is_list(Q), memberchk(const, Q) ), !.
+%% A CONST OBJECT OF STATIC STORAGE IS A CONSTANT (1.6.172; C17 6.7.3/7, [dcl.type.cv]/4; LLVM's `constant'): `const int t[3] = {1, 2,
+%% 3};', a const record, a const pointer and a static local of a const type are the read-only data's, as clang's are, so that a
+%% write through a cast traps where it changed the object, and a load of one folds. Each was a writable `global' of `.data'. C's
+%% objects all, but one that the compiler makes or drops (ir_gdrop_elems/4) or that owns; C++'s that have a constant
+%% initializer -- one that the run time makes is declared with none --, and the classes' tables (`'$cpp_table'', the desugaring's);
+%% a record of C++ that holds a mutable member or has a destructor (ir_cpp_record_plain/2) and a static local that its first pass
+%% makes, whose declaration has no initializer, stay as they were. A thread's const object is `thread_local constant', as clang's
+ir_constant_object(N, _, _) :- ccl_lang(cpp), atom(N), catch('$cpp_table'(N, _), _, fail), !.
+ir_constant_object(_, GT, Init) :- ir_const_storage(GT), \+ ir_gdrop_elems(GT, 1, _, _), \+ ir_type_owns(GT, 6),
+    ( ccl_lang(c) -> true ; Init \== none, ( ir_record_elem(GT) -> ir_cpp_record_plain(GT, 6) ; true ) ), !.
+ir_const_storage(T) :- ir_const_object_type(T), !.   % ... through a typedef's name too: `typedef const int ci; ci tc = 8;'
+ir_const_storage(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, E) -> ir_const_storage(E) ; R \== T, ir_const_object_type(R) ), !.
+ir_record_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, E) -> ir_record_elem(E) ; R = base(_, [S]), compound(S), functor(S, F, _), memberchk(F, [struct, union, class]) ).
+%% a record of C++ that nothing writes after its constant initializer: no mutable member and no destructor, in it and in each
+%% record that it holds -- a base's sub-object is a member of the desugared record
+ir_cpp_record_plain(T, D) :- D > 0, catch(ccl_resolve_type(T, R), _, fail),
+    (   R = arr(_, E) -> ir_cpp_record_plain(E, D)
+    ;   R = base(_, [S]), compound(S), functor(S, F, _), memberchk(F, [struct, union, class]) -> arg(1, S, Tag), atom(Tag),
+        \+ catch(cpp_dtor(Tag, _), _, fail), \+ ( catch(cpp_class(Tag, cls(_, _, CMs, _, _, _)), _, fail), is_list(CMs), memberchk(mutable(_), CMs) ),
+        catch(ccl_members_of(R, Ms), _, fail), is_list(Ms), D1 is D - 1, forall(member(member(MT, _, _), Ms), ir_cpp_record_plain(MT, D1))
+    ;   true ), !.
+%% a type that owns: an own pointer, an array of them, a record that holds one at some depth
+ir_type_owns(T, D) :- D > 0, ( catch(ck_own_type(T), _, fail) -> true ; catch(ccl_resolve_type(T, R), _, fail),
+    (   catch(ck_own_type(R), _, fail) -> true
+    ;   R = arr(_, E) -> ir_type_owns(E, D)
+    ;   R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail), is_list(Ms), D1 is D - 1, member(member(MT, _, _), Ms), ir_type_owns(MT, D1) ) ), !.
+ir_constant_word(L0, L) :- ( L0 == global -> L = constant ; sub_atom(L0, B, _, 0, ' global') -> sub_atom(L0, 0, B, _, Pre), atom_concat(Pre, ' constant', L) ; L = L0 ).
 %% ... AND A MEMBER'S (1.6.123): a struct's or a union's declaration of no declarator that is no anonymous struct or union -- `int;',
 %% `struct V { int q; };', the reader's mark tagdef(Line, Base) -- is the same warning at the member's line, said where the
 %% declaration that holds the body is lowered, a nested body's too, in the members' order
@@ -8617,7 +8645,8 @@ ir_globals([var(N, T, Init)|Vs], Sto) :-
     ;   ( Sto == extern, Init \== none, ( ccl_lang(c) -> true ; \+ ir_const_object_type(T1) ) -> ir_warn(extern_init) ; true ),   % clang's `'extern' variable has an initializer' (1.6.123, -Wextern-initializer): C's each, C++'s that is not const
         ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_conv_cx(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
         ( Sto == static -> Link0 = 'internal global' ; Sto == linkonce -> ir_odr_link(N, Odr), atom_concat(Odr, ' global', Link0) ; ccl_gattr_of(T, weak) -> Link0 = 'weak global' ; Link0 = 'global' ),   % linkonce: a class's static with its initializer, the same in every unit; GCC's weak (1.6.40)
-        ( ir_tls(T) -> atom_concat(Link0, '', L0), ( L0 == global -> Link = 'thread_local global' ; sub_atom(L0, B, _, 0, ' global'), sub_atom(L0, 0, B, _, Pre), atomic_list_concat([Pre, ' thread_local global'], Link) ) ; Link = Link0 ),   % _Thread_local, thread_local: one per thread
+        ( ir_tls(T) -> atom_concat(Link0, '', L0), ( L0 == global -> Link1 = 'thread_local global' ; sub_atom(L0, B, _, 0, ' global'), sub_atom(L0, 0, B, _, Pre), atomic_list_concat([Pre, ' thread_local global'], Link1) ) ; Link1 = Link0 ),   % _Thread_local, thread_local: one per thread
+        ( ir_constant_object(N, GT, Init) -> ir_constant_word(Link1, Link) ; Link = Link1 ),   % a const object is a constant (1.6.172)
         ir_dbg_global(N, GT, GDbg), ir_gname(N, GT, GS), ir_gattr_section(T, ', ', GSec), atomic_list_concat(['@', GS, ' = ', Link, ' ', LL, ' ', C, GSec, Al, GDbg], Def),
         nb_getval('$ir_gmap', M), nb_setval('$ir_gmap', [N-GT|M]), atom_concat('@', GS, GA), ir_note_trap_init(GA, GT, Init),
         nb_getval('$ir_defined', Ds),
@@ -8725,6 +8754,7 @@ ir_gconst(bool(false), _, 0) :- !.
 ir_gconst(nullptr, T, Z) :- nonvar(T), ( ir_data_memptr(T) -> Z = -1 ; ccl_resolve_type(T, memptr(_, _, _)) -> Z = zeroinitializer ), !.   % a null pointer to member (0.161): -1 for a data member's, `{ ptr null, i64 0 }' for a function's
 ir_gconst(nullptr, _, null) :- !.
 ir_gconst(neg(int(N)), _, M) :- !, M is -N.
+ir_gconst(id('__cxa_pure_virtual'), _, '@__cxa_pure_virtual') :- ccl_lang(cpp), \+ catch(ccl_declared('__cxa_pure_virtual', _), _, fail), !, ir_note_extern('__cxa_pure_virtual', raw('declare void @__cxa_pure_virtual()')).   % a table's pure slot (1.6.172, cpp_slot_none/4)
 ir_gconst(id(N), _, Ref) :- ccl_declared(N, T), ccl_resolve_type(T, fn(_, _, _)), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ir_note_extern(S, T).   % a function's address (a C++ table)
 ir_gconst(cast(T, E), _, Text) :- ir_data_memptr(T), !,   % a pointer to a data member as a constant (0.161): the desugaring's offset, a `long' literal (cpp_member_address/3), or a null pointer constant's -1; `int C::*g = &C::a;' was refused, global_init
     ( E = long(N), integer(N) -> Text = N ; ( E == nullptr ; E = int(0) ) -> Text = -1 ; ir_fail(global_init(cast(T, E))) ).

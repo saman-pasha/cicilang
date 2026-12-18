@@ -488,6 +488,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.169 | clang's errors of an attribute are said -- `'noreturn' attribute takes no arguments`, `'alias' attribute takes one argument`, a string that is none at its argument, and two attributes that are not compatible with the note at the other one --, the build stopped and `-ferror-limit=N` its stop; an attribute's subject is told in every scope -- a block's object, a parameter, a member, a typedef, a record, an enumeration, an enumerator and a label, a namespace's declarations, two declarators and more, a type that is a typedef's name --, the table clang 23's answer for ten subjects, each form of the arguments, each pair, the names that GCC knows and the time of each word; a declaration's words in clang's order, its parse's, GCC's position, the type attributes', each declarator's; a scope that is `__clang__`; and the reader: a parameter's attributes were its function's -- a weak symbol, a word of a call thrown away --, `deprecated(1)` made a deprecated name, a block's typedef with an alignment and an attribute before a label's name were syntax errors, each found by the step's nets | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 683, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 66 of 66 broken copies caught |
 | 1.6.170 | the words that a Mac's headers change are clang's -- strncat's size and a memory function's size through Apple's macros over the `_chk` builtins, an undeclared library function an error that the lowering goes on from, the object size of type 1 and 3, a wide format by the target's own wide type, a deprecated function of C linkage in C++ with the note of the macro that wrote the attribute, a format through `format_arg`, a C++ enumeration at its promoted type --; the notes of a format's word in a macro's argument by the word's ranges, and the notes of a macro in another's argument in the order of the expansions; and found beside them: an #include of an own header that finds no file stops the build at the header's line, where it was lost with no word and the build exited 0, an angle include of a file beside the including one is clang's error, `__builtin_va_list` is a type name wherever one may stand, and a `va_list` parameter has the target ABI's type in its symbol | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 687, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 45 of 45 broken copies caught |
 | 1.6.171 | the program's C++ symbols are held to clang++'s over 13 nets of declarations, 200 symbols -- a parameter's adjusted type, an inline namespace, two namespaces that declare one name by the function's own name, a path that a deeper path ends with keyed by its whole, a member template's instance and its explicit instantiation, a template-id over a value parameter, a template whose pattern names a type through its namespaces, a pointer to a member of a class named through a scope, sizeof's type by an alias, a block's extern a member of its namespace --; and three faults of every version before it are mended: LLVM's `va_arg` stands in a block of its own where the list's address is a value, since a function that walks a `va_list` parameter stopped with a segmentation fault at `-O0` on x86-64; two declarations of a function compare their parameters' adjusted types, where `int f(int a[]);` before `int f(int *a) {...}` was `conflicting types`; a parameter of function type is the pointer to the function, where it was called through its slot; on aarch64 Linux a `va_list` argument is a copy; a value thrown away in a library header's macro's argument says the macro's note | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 743, driver 689, objects 29, proof, mac 52, cross 393, libcxx 24, cpp 2423, ccllib 806; 40 of 40 broken copies caught |
+| 1.6.172 | a const object of static storage is a `constant`, as clang's is, a class's table too, where each was a writable `global`; each declarator of a declaration is a name of its namespace, where `namespace n { int a = 1, b = 2; }` beside the file's own `b` was one object; an object of static storage that no constructor makes is destroyed after main, where its destructor never ran; a global array of objects is constructed element by element and destroyed, where `K kz[2];` was never constructed and `std::string names[2] = {...};` was refused; an `extern` definition that the run time makes, a global of a class of plain data given run-time items and `auto *p = &g;` at namespace scope build; a block's `thread_local` object is static and a thread's scalar is made once a thread; a scoped enumeration defined with its objects has its fixed type; a mutable member is written through a const object; a qualified name before its declaration is refused in clang++'s words; an explicit instantiation by its declarator alone and an instance that only a pointer names; the table of a class whose key function another unit defines is declared alone, and a pure slot holds `__cxa_pure_virtual`; 16 nets, 257 symbols | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 745, driver 694, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2453, ccllib 806; 85 of 85 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37948,3 +37949,90 @@ says the same over the job's kept text. The job's artifact holds clang's text of
 the next entry's.
 
 **THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (688 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 743 ok and 0 failed (68 s); the driver GREEN, 689 ok and 0 failed (1369 s); the objects GREEN, 29 ok (6 s); the proof GREEN (1 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 52 ok (248 s); the cross gate GREEN, 393 ok (483 s); the library read GREEN, 24 ok (274 s); the C++ gate GREEN, 2423 ok (3034 s); the ccllib gate GREEN, 806 ok (2455 s).
+
+## 1.6.172 — const objects are constants, a namespace's names and symbols, objects of static storage made and destroyed, instances behind a pointer
+
+**1.6.172: A CONST OBJECT OF STATIC STORAGE IS A CONSTANT, AS CLANG'S IS, AND THE STEP'S PROBES OF THE FORMS BESIDE IT FOUND
+PROGRAMS THAT EVERY VERSION UP TO 1.6.171 BUILT WRONG WITH NO WORD: `namespace n { int a = 1, b = 2; }` BESIDE THE FILE'S OWN
+`b` WAS ONE OBJECT; A GLOBAL OF A CLASS WITH A DESTRUCTOR AND NO CONSTRUCTOR WAS NEVER DESTROYED; A GLOBAL ARRAY OF A CLASS WITH
+A DEFAULT CONSTRUCTOR WAS NEVER CONSTRUCTED; A BLOCK'S `thread_local` OBJECT WAS AN AUTOMATIC ONE; `enum class F : char { X }
+f1;` WAS FOUR BYTES; A PURE FUNCTION'S SLOT WAS A NULL.** The step began with the records that 1.6.171's probes left -- a
+qualified name before its declaration, a name that begins with two underscores, an explicit instantiation by its declarator, an
+instance that only a pointer names, the table of a class whose key function another unit defines -- and with one question of
+the symbols: why a const object is in `.data`. Each mend was probed in the forms beside it, each probe against clang 23, and
+the probes went on from one fault to the next.
+
+**CONST OBJECTS.** Every const object of static storage was a writable `global`: `*(int *)&k = 9` printed 9, where clang's
+program stops with a segmentation fault, and no load of one folded. A const scalar, array, record and pointer, a typedef's
+const, a tentative definition, a static local and a thread's const object are LLVM's `constant` now, and the classes'
+tables too. C's all, but one that the compiler writes: an instance's object, which its drop writes after main, and one that
+owns. C++'s that have a constant initializer, a record only where it holds no mutable member and has no destructor. The driver
+gate holds the word of each object of `test/c/constwords.c` (24 constants, 6 globals) and `test/cpp/constwords.cpp` (14 and 12)
+to clang's IR on x86-64 Linux and for Apple's arm64. A WRITE OF A MUTABLE MEMBER through a const object was refused, `cannot
+assign to variable 'cs' with const-qualified type 'const S'`, and is built.
+
+**A NAMESPACE'S NAMES.** An item was indexed by its first declarator's name, so a second declarator had no name of its
+namespace: `n::b` was the bare `b`, its symbol `b` where clang++'s is `_ZN1n1bE`, and `n::b = 9; return b;` gave 9 where
+clang++'s program gives the file's 72. A declaration of several declarators is one declaration a declarator before the names
+are gathered. An `extern` definition in a namespace, `namespace n { extern const int k = 3; }`, had no index name either, and
+was the symbol `k`. A qualified name of the global namespace or of a namespace before its declaration, `::f(x)` before `int
+f(int)`, was taken, and is clang++'s `no member named 'f' in the global namespace`; a qualified call takes the overloads
+declared before it. A namespace in an unnamed namespace and an unnamed namespace in a namespace are found by a qualified
+name, a using and an alias. A function whose name begins with two underscores takes its Itanium name.
+
+**OBJECTS OF STATIC STORAGE.** `struct Dt { int v; ~Dt(); }; Dt g = {3};` registered no destructor: the constructor's road took
+no object that braces or nothing make, so `~Dt` never ran -- a global's, a const one's, a member's, an array's, a static and an
+inline one's, a static data member's and a static local's. Each is destroyed after main, in the reverse of their order, as
+clang++'s program does. A GLOBAL ARRAY OF OBJECTS, `std::string names[2] = {"alpha", "beta"};`, was `not lowered yet`, and `K
+kz[2];` over a default constructor was the array's zero bytes; each element is made in its place before main, a prvalue of
+the class the element itself, and the array is destroyed after main. AN `extern` DEFINITION whose initializer the run time
+makes, `extern const int dyn = f();`, was refused, and is made before main with clang++'s warning of one that is not const. A
+GLOBAL OF A CLASS OF PLAIN DATA given items of the run time, `Pt g = {f(), 3};` over a struct with a member function, was
+refused, and the library's `std::array<int, 2> a = {f(), 2};` with it. A BLOCK'S `thread_local` OBJECT with no storage class
+is static, as [dcl.stc]/4 says, and a thread's static scalar with a run-time initializer is made once a thread under the
+thread's own guard. A SCOPED ENUMERATION defined in its objects' declaration has its fixed type. AN `auto` UNDER A POINTER at
+namespace scope, `auto *p = &g;`, was `cannot initialize a variable of type 'auto *'`, and is deduced.
+
+**TEMPLATES AND TABLES.** An explicit instantiation whose arguments the declarator alone gives, `template int S::m(int);`,
+makes its instance -- a member template's, a namespace's function template's by its qualified name, a parameter pack's, the
+overload that the declarator names. A class template's instance that only a pointer or a reference names is not made, and a
+use that asks it complete says the body's fault at the template's member's line, in clang++'s words. The table of a class
+whose key function another unit defines is declared alone, where the unit kept a copy of its own and two units compared two
+addresses. A pure slot holds `__cxa_pure_virtual`, so a pure call while a constructor runs ends the program as clang++'s
+does, where it jumped to 0.
+
+**WHAT THE BROKEN COPIES SHOWED.** The first two runs left thirteen copies not caught. Ten of them broke guards that no
+program reaches -- seven guards, which are gone: the names that the unit's initialization writes, a line set twice, a tag that
+a declarator hides, a deduced type declared twice, the split of a named struct, union and plain enumeration, an unnamed
+type's declaration kept whole, and the aggregate's and the library's test in the rule of a class of plain data, whose
+removal lets the library's array build. Three got a case in a fixture, and two guards that had no copy got a file and a copy
+each. 85 copies of the step's rules, each a tree with one rule broken, run through the checks that its rule names -- the driver
+gate's checks of the storage words, of the nets and of the extern definitions, the step's run fixtures, its refusals and the
+key function's pair -- and held to the unbroken tree's lines. THE FIRST RUN, OF 85 COPIES, CAUGHT 75; THE SECOND, OF 87, CAUGHT
+82; THE THIRD, OF 85 OVER THE NARROWED RULES, CAUGHT 84 -- the drop's guard of a constant object was not told from the owner's, since
+every type of the first file that drops owns too, and a const mutex, which owns nothing, tells them apart; THE LAST RUN, OVER THE
+STEP'S TREE BEFORE THE CHAIN'S MEND, CAUGHT 85 OF 85, and the mend's own copy, the deleting destructor's rule taken out,
+fails the pair of `specials_main.cpp` with clang++'s helper.
+
+**WHAT STAYS** is in `RULES.md`'s Not done, one record: an operator that a namespace's own hides; `::f(x)` beside a
+namespace's `f`; an unnamed class with a member function defined with its objects; an inner block's enumeration of an outer
+one's name; braces for a class with a private member; `sizeof(*p)` over an instance that is not made; an unnamed namespace's
+symbols, which are external; the type information, weak in every unit; an internal constant that nothing names; a global
+array of two dimensions, a designated item's and a thread's; a type macro's global instance given a literal; a namespace's
+`thread_local` object that the run time makes, and a thread's object of class type.
+
+**THE CHAIN FOUND ONE FAULT OF THE STEP'S OWN.** Its Mac gate, run on this box, failed the pair of constructors and
+destructors of 1.6.147: clang++'s table of `VB`, whose key function the helper defines, named `VB::~VB()`, the deleting
+destructor D0, and the program's unit, which defines the destructor, had it as `linkonce_odr` -- once the table was declared
+alone, nothing of the unit named it and LLVM dropped it. Where a unit defines the destructor of a class whose table is
+another unit's, D0 is its external definition now, as D1 and D2 are and as clang++'s is; a copy of the tree with the rule
+taken out fails the pair. The chain ran again from the flow gate over the mended tree; the reader, compile, driver and
+objects gates and the proof are its first run's, and the mend changes no C and no IR but D0's linkage. Its Mac gate ran once
+more, alone: a flow gate of the next step beside the second run took the box's sum of processes past its builds' caps, and
+fifteen builds were killed, none failed.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.171 (run 50297123931) is started, and its verdict is the next entry's. The one over 1.6.170 ended
+RED, with twelve of the driver's checks and `stdunorderedmap`'s link, and 1.6.171's entry names each; 1.6.173 mends the
+twelve from their reductions.
+
+**THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (1554 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (12 s); the compile gate GREEN, 745 ok and 0 failed (66 s); the driver GREEN, 694 ok and 0 failed (1489 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 396 ok (556 s); the library read GREEN, 24 ok (283 s); the C++ gate GREEN, 2453 ok (2210 s); the ccllib gate GREEN, 806 ok (2341 s).

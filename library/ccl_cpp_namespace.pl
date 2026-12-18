@@ -13,7 +13,8 @@
 cpp_ns_resolve(Units000, Units) :-
     cpp_anon_ns_units(Units000, Units00),      % an unnamed namespace is its unit's own, a using-directive after it (0.192, below)
     cpp_qual_members_in_ns(Units00, Units0a),  % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
-    cpp_anon_reopen_units(Units0a, Units0),    % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
+    cpp_anon_reopen_units(Units0a, Units0b),   % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
+    cpp_ns_declarators_units(Units0b, Units0), % each declarator of a declaration is a declaration of its own (1.6.172, below)
     cpp_reset('$cpp_ns_own'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
@@ -103,6 +104,21 @@ cpp_anon_ns_items([namespace(L, N, Js)|Is], AN, [namespace(L, N, Js1)|Is1]) :- !
 cpp_anon_ns_items([include(L, S, file(F, raw, unit(Js)))|Is], AN, [include(L, S, file(F, raw, unit(Js1)))|Is2]) :- !, cpp_anon_ns_items(Js, AN, Js1), cpp_anon_ns_items(Is, AN, Is1),
     ( cpp_anon_ns_in(Js) -> Is2 = [using(L, namespace(AN))|Is1] ; Is2 = Is1 ).
 cpp_anon_ns_items([I|Is], AN, [I|Is1]) :- cpp_anon_ns_items(Is, AN, Is1).
+%% EACH DECLARATOR OF A DECLARATION IS A NAME OF ITS NAMESPACE (1.6.172; [dcl.pre]/3, [basic.scope.namespace]/1): an item is
+%% indexed by its first declarator's name (cpp_index_name/2), so `namespace n { int a = 1, b = 2; }' keyed `a' alone -- `n::b' was
+%% the bare `b', its symbol `b' where clang++'s is `_ZN1n1bE', and one object with the file's own `b'; and the file's `int s1 =
+%% 71, u2 = 75;' gave `u2' no name that a namespace's `u2' collides with. A declaration of two declarators or more, at file scope
+%% or in a namespace, is one declaration a declarator, in their order, before the names are gathered -- an unnamed type's too, whose
+%% text is one type in each, as a named struct's, union's and enumeration's is. One of `auto' that the reader left
+%% whole keeps its form: its declarators are compared (cpp_auto_decl_check/3, cpp_auto_ptrs_same/3)
+cpp_ns_declarators_units(Us0, Us) :- findall(unit(Is1), ( member(unit(Is), Us0), cpp_ns_declarators(Is, Is1) ), Us).
+cpp_ns_declarators([], []).
+cpp_ns_declarators([namespace(L, N, Js)|Is], [namespace(L, N, Js1)|Is1]) :- !, cpp_ns_declarators(Js, Js1), cpp_ns_declarators(Is, Is1).
+cpp_ns_declarators([include(L, S, file(F, raw, unit(Js)))|Is], [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_ns_declarators(Js, Js1), cpp_ns_declarators(Is, Is1).
+cpp_ns_declarators([declaration(L, Sto, B, [V1, V2|Vs])|Is], Out) :- cpp_ns_declarators_apart(B, [V1, V2|Vs]), !,
+    findall(declaration(L, Sto, B, [V]), member(V, [V1, V2|Vs]), Ds), append(Ds, Is1, Out), cpp_ns_declarators(Is, Is1).
+cpp_ns_declarators([I|Is], [I|Is1]) :- cpp_ns_declarators(Is, Is1).
+cpp_ns_declarators_apart(base(_, Ws), Vs) :- is_list(Ws), \+ memberchk(auto, Ws), forall(member(V, Vs), ( V = var(N, _, _), atom(N) )).
 %% ... AND IN EACH LATER BLOCK OF ITS NAMESPACE (1.6.165; [namespace.udir]/1, [namespace.unnamed]/1: the directive is a member
 %% of the enclosing namespace, in force in its later extensions): `namespace n { namespace { struct Y ... } } namespace n { int
 %% use() { Y y; ... } }' and `int n::use() { Y y; ... }' were `variable has incomplete type 'Y'' -- the directive stood after the
@@ -202,7 +218,7 @@ cpp_lib_outer_key(Qs, NP, N, K) :- member(q(_, N, _), Qs), \+ memberchk(q(_, N, 
 cpp_using_map(name(scoped(Path, N)), NP, Qs, [N-K]) :- atom(N), cpp_abs_ns_path(Path, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), Ns \== bare, !, atomic_list_concat([Ns, '.', N], K).
 cpp_using_map(namespace(Q), NP, Qs, Map) :- cpp_using_ns_segs(Q, Segs), Segs \== [],
     (   Segs = [global|Abs] -> Cand = Abs
-    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand), memberchk(q(_, _, Cand), Qs) -> true ),
+    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
     findall(N-K, ( member(q(Ns, N, Cand), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K) ), Map), !.
 cpp_using_map(_, _, _, []).
 cpp_using_ns_segs(Q, [Q]) :- atom(Q), !.
@@ -382,7 +398,10 @@ cpp_abs_ns_path(P, N, NP, Qs, Cand) :- P \== [], forall(member(S, P), atom(S)), 
     ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) ), !.
 %% ... and a namespace's UNNAMED namespace where the namespace itself declares no such name ([namespace.qual]/2: the members of
 %% the namespaces its using-directives nominate, the unnamed one's implicit directive among them; 0.192): `n::deep()' and `::helper()'
-cpp_anon_in(P, N, Qs, Cand) :- member(q(_, N, Cand), Qs), append(P, [S], Cand), cpp_anon_seg(S), !.
+%% ... AND AN UNNAMED NAMESPACE ANYWHERE IN THE PATH (1.6.172): `deep::g' and `using namespace deep;' over `namespace { namespace
+%% deep { ... } }' name the path `_GLOBAL__N_<tag>.deep', whose named segments are the written ones
+cpp_anon_in(P, N, Qs, Cand) :- cpp_named_segs(P, Nm), member(q(_, N, Cand), Qs), cpp_anon_ns_path(Cand), cpp_named_segs(Cand, Nm), !.
+cpp_named_segs(P, Nm) :- findall(S, ( member(S, P), \+ cpp_anon_seg(S) ), Nm).
 cpp_rename_names(T, _, T) :- \+ compound(T), !.
 cpp_rename_names(scoped([S0|P], X), Map, scoped([S|P], X)) :- cpp_rename_qualifier(S0, Map, S), !.   % THE FIRST SEGMENT of a qualified name is looked up in the item's own scope ([basic.lookup.qual]/1): `__base::__visit_alt(...)' inside `namespace visitation' is visitation's class
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- memberchk('$deep'-yes, Map), !, cpp_rename_path(P, Map, P1), cpp_rename_last(X, Map, X1).   % a LOCAL CLASS's name (0.121) is renamed in the template arguments of a qualified name too: `std::vector<P>' (cpp_stmts)
@@ -440,6 +459,16 @@ cpp_qualify_name(N, K, tmpl(N, As), tmpl(K, As)) :- !.
 %% a name QUALIFIED by a namespace whose items were indexed apart (above): `__function::__value_func<...>'
 cpp_ns_key(Path, N, K) :- Path \== c, findall(S, ( member(S, Path), atom(S), S \== global ), NP), length(NP, Len), between(0, Len, J), L1 is Len - J, L1 > 0, cpp_last_n(NP, L1, Sfx), atomic_list_concat(Sfx, '.', Ns),   % the path's SUFFIXES, longest first (0.112: a collided name's key may be longer than its innermost namespace)
     atomic_list_concat([Ns, '.', N], K), ( cpp_hdr_item(K, _) -> true ; catch('$cpp_ns_own'(K), _, fail) ), !.   % a header's key, or the program's own (cpp_ns_resolve)
+%% ... AND A NAME OF A NAMESPACE THAT STANDS IN AN UNNAMED ONE, OR THAT HOLDS ONE (1.6.172; [namespace.unnamed]/1: the unnamed
+%% namespace's names are its enclosing namespace's by its using-directive, a namespace's name among them): the key of such a
+%% name is its whole path with the unit's segment in it (cpp_anon_quals/3), `_GLOBAL__N_<tag>.deep.g', and the written path has
+%% no such segment -- `deep::g(2)' over `namespace { namespace deep { int g(int); } }' was `no member named 'g' in namespace
+%% 'deep'', and so `deep::er::t(2)' and a class and an object of it. The key whose named segments the written path ends with,
+%% else the one whose named segments end with the written path, `er::t(1)' after `using namespace deep;'
+cpp_ns_key(Path, N, K) :- Path \== c, atom(N), findall(S, ( member(S, Path), atom(S), S \== global ), NP), NP \== [], atom_concat('.', N, DotN),
+    findall(K0-Segs, ( catch('$cpp_ns_own'(K0), _, fail), sub_atom(K0, B, _, 0, DotN), sub_atom(K0, 0, B, _, Pre), sub_atom(Pre, _, 11, _, '_GLOBAL__N_'),
+                       atomic_list_concat(Segs0, '.', Pre), findall(X, ( member(X, Segs0), \+ cpp_anon_seg(X) ), Segs), Segs \== [] ), KS), KS \== [],
+    ( member(K-Sg, KS), append(_, Sg, NP) -> true ; member(K-Sg, KS), append(_, NP, Sg) -> true ), !.
 %% A QUALIFIED CLASS NAME THAT TWO HEADERS' READS DECLARE IN TWO NAMESPACES (0.218): a read keys apart only the names that collide
 %% in it (cpp_ns_quals/2), so `__traits' is bare in <string>'s read, std::__variant_detail's (<string> holds <variant>'s
 %% implementation), and bare in <charconv>'s, std::__itoa's; the first header's item answered the bare name, and `#include
@@ -528,6 +557,7 @@ cpp_index_name(declaration(_, _, _, [var(N, fn(_, _, _), none)|_]), N) :- atom(N
 cpp_index_name(declaration(_, _, _, [var(N, fn(_, [], _), delete)|_]), N) :- atom(N).   % A POISON PILL, a function with NO parameter DELETED where it is declared, IS A DECLARATION OF ITS NAME (0.126; a deleted overload with parameters stays out: it is a candidate that must never be chosen, and `to_chars(char *, char *, bool, int = 10) = delete' would join the set of the real ones): libc++ 21 writes the poison pill of a customization point `void iter_move() = delete;' where libc++ 18 wrote `void iter_move();', and unindexed it made no namespace collision with the object `ranges::iter_move' -- the unqualified call in `__unqualified_iter_move' went to the OBJECT, whose operator() asks the same concept: an endless recursion (`std::reverse_iterator' at C++20, every `std::print', poison.cpp)
 cpp_index_name(declaration(_, extern, _, [var(N, T, none)|_]), N) :- atom(N), \+ T = fn(_, _, _).   % an extern GLOBAL the shipped library defines: `extern ostream cout;'
 cpp_index_name(declaration(_, Sto, _, [var(N, T, _)|_]), N) :- atom(N), Sto \== extern, \+ T = fn(_, _, _).   % an INLINE VARIABLE the header defines: `inline constexpr const char __base_2_lut[64] = { ... }', emitted by the program that names it -- and one with NO initializer, which C++ VALUE-INITIALIZES: `inline constexpr __ignore_type ignore;' is `std::ignore', and unindexed it was never registered and reached the lowering as an `external global' the link could not find
+cpp_index_name(declaration(_, extern, _, [var(N, T, I)|_]), N) :- atom(N), I \== none, \+ T = fn(_, _, _).   % AN `extern' DEFINITION IS ITS NAMESPACE'S NAME TOO (1.6.172; [basic.def]/2): `namespace n { extern const int k = 3; }' had no index name, so `n::k' was the bare `k', its symbol `k' where clang++'s is `_ZN1n1kE', and a second namespace's `k' beside it one object
 cpp_index_name(ctor_def(_, C, _, _, _, _), C) :- atom(C).
 cpp_index_name(dtor_def(_, C, _, _), C) :- atom(C).
 cpp_index_name(ctor_def(_, scoped(Path, _), _, _, _, _), C) :- cpp_mdef_class(Path, C, _), atom(C).   % a NESTED class's, by the enclosing class's name

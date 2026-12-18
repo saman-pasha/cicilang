@@ -100,11 +100,26 @@ cpp_ginit_put(Sto, N, _, Ss) :- cpp_ginit_add(Sto, N, Ss).
 %% if it had been initialized dynamically, in its declaration's place; 0.192): its destructor is registered with `atexit' where the
 %% unit's initialization function reaches the declaration, as a dynamically initialized one's is, a wrapper `$cpp_gdtor.N' that
 %% destroys it. It registered nothing, and `~K' of a namespace-scope `K k(2);' over a constexpr constructor never ran.
-cpp_gdtor_reg(N, DName, expr(0, call(id(atexit), [id(W)]))) :-
+cpp_gdtor_reg(N, DName, Reg) :- cpp_gdtor_reg_stmts(N, [expr(0, call(id(DName), [addr(id(N))]))], Reg).
+cpp_gdtor_reg_stmts(N, Ss, expr(0, call(id(atexit), [id(W)]))) :-   % the wrapper's statements: one destructor's call, or an array's elements in reverse (1.6.172, cpp_global_plain_dtors/3)
     atom_concat('$cpp_gdtor.', N, W), Void = base([], [void]), ccl_declare(W, fn(Void, [], false)),
     cpp_math_declared(atexit, base([], [int]), [param(ptr([], fn(Void, [], false)), f)]),
-    nb_getval('$cpp_ginit_fns', Fs0), append(Fs0, [function(0, static, Void, W, [], false, block([expr(0, call(id(DName), [addr(id(N))]))]))], Fs1), nb_setval('$cpp_ginit_fns', Fs1).
+    nb_getval('$cpp_ginit_fns', Fs0), append(Fs0, [function(0, static, Void, W, [], false, block(Ss))], Fs1), nb_setval('$cpp_ginit_fns', Fs1).
 cpp_ginit_add(Ss) :- nb_getval('$cpp_ginit', G0), append(G0, Ss, G1), nb_setval('$cpp_ginit', G1).
+%% ... AND AN OBJECT OF A CLASS WITH A DESTRUCTOR THAT NO CONSTRUCTOR MAKES (1.6.172; [basic.start.term]/1): `struct Dt { int v; ~Dt(); };
+%% Dt g = {3};', `Dt gz;' and `Hd h = {{5}, 1};' over a member of such a class are made by their braces or by nothing, so the
+%% constructor's road (cpp_global_object/5) took none of them and no destructor was registered -- `~Dt' never ran, where clang++'s
+%% program destroys each after main. The registration stands where the unit's initialization function reaches the declaration
+cpp_global_plain_dtors(Sto, _, _) :- ( Sto == extern ; Sto == typedef ; nb_current('$cpp_in_lib', yes) ), !.
+cpp_global_plain_dtors(Sto, Raw, Vs) :- forall(( nth1(K, Vs, var(N, T, I)), atom(N), catch(cpp_class_of_type(T, C), _, fail), cpp_dtor(C, DName), \+ cpp_global_object(Sto, N, T, I, _) ),
+    ( nth1(K, Raw, var(_, T0, _)), cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) )),
+    forall(( nth1(K, Vs, var(N, T, _)), atom(N), catch(ccl_resolve_type(T, arr(_, ET)), _, fail), catch(cpp_elem_class(ET, EC), _, fail), cpp_dtor(EC, _), \+ cpp_has_ctors(EC) ),   % ... and an array of them, its elements in reverse
+    ( nth1(K, Raw, var(_, T0, _)), cpp_member_dtor(T, id(N), 0, Ds), cpp_gdtor_reg_stmts(N, Ds, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) )).
+%% ... and a static data member that is an array of objects of a class with constructors, defined out of its class (1.6.172): `K
+%% W::sk[2] = {20, 21};' registered no destruction; a file's or a namespace's such array registers its own (cpp_global_decl/5)
+cpp_static_array_dtor(Sto, N, T0, T) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, arr(_, ET)), _, fail), catch(cpp_elem_class(ET, EC), _, fail),
+    cpp_dtor(EC, _), cpp_has_ctors(EC), !, cpp_member_dtor(T, id(N), 0, Ds), cpp_gdtor_reg_stmts(N, Ds, Reg), cpp_ginit_put(Sto, N, T0, [Reg]).
+cpp_static_array_dtor(_, _, _, _).
 %% A VARIABLE THAT EVERY UNIT MAY DEFINE -- an inline one, a static data member initialized in its class -- IS INITIALIZED AND
 %% REGISTERED ONCE (0.192): its statements stand under a guard of its own, `$gv.N', linkonce as the variable is, which the first
 %% unit's initialization function tests and sets, and they run before the unit's ordered initializations, as clang runs them (the
@@ -190,6 +205,21 @@ cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
 cpp_init_has_conv(I) :- cpp_term_mentions_functor(I, call), cpp_sub_conv_call(I), !.
 cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, _, _, _, '.op.conv_') -> true ; T =.. [_|As], member(A, As), cpp_sub_conv_call(A) ), !.
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
+%% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
+%% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
+%% at namespace scope over `struct Pt { int x, y; int sum() const; };' was `not lowered yet: global_init(call(id(f),[]))', where a
+%% block's object and a static local's built; the library's `std::array<int, 2> a = {f(), 2};' too. A class that the constructor's
+%% road did not take (cpp_global_object/5), each of whose members is a scalar, an array of them or such a class again -- the base's
+%% sub-object among them --, takes the record's road: nothing tells a copy of its value from the value made in place. Its
+%% destructor, where it has one, is registered after it (cpp_global_plain_dtors/3)
+cpp_dyn_record_type(T) :- catch(cpp_class_of_type(T, C), _, fail), cpp_data_aggregate(C, 6), !.
+cpp_data_aggregate(C, D) :- D > 0, cpp_class_l(C, cls(_, Data, _, _, _)), D1 is D - 1,
+    forall(member(member(MT, _, _), Data), cpp_data_part(MT, D1)).
+cpp_data_part(MT, D) :- catch(ccl_resolve_type(MT, R), _, fail),
+    (   R = arr(_, E) -> cpp_data_part(E, D)
+    ;   catch(cpp_class_of_type(R, MC), _, fail) -> cpp_data_aggregate(MC, D)
+    ;   ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) -> true
+    ;   cpp_dyn_scalar_type(MT) ), !.
 cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
 cpp_dyn_record_value(_, X, X).
@@ -396,9 +426,23 @@ cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> c
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N0, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1),   % a reason the C passes never see (0.257)
     ( N0 = operator(Op), Ctx == none, \+ cpp_alloc_op(Op), Op \= conv(_), catch(cpp_free_operator(Op, Ps, F), _, fail), atom(F) -> cpp_fn_name(F, Ps, no, N) ; N = N0 ), cpp_vars(Ctx, Vs, Ws).   % A FREE OPERATOR'S DECLARATION BY ITS OPERATOR'S NAME (1.6.148): `bool operator==(const H &, const H &);' before its definition reached the lowering as `operator(==)' -- `not lowered yet: member_of_class(operator(==))'
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1), cpp_expr(Ctx, I, I10c), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
+%% ... AND AN `auto' UNDER A POINTER IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172; [dcl.type.auto.deduct]/4): `auto *p =
+%% &g;', `const auto *p = &g;', `auto **pp = &gp;', `auto *const p = &g;', `auto *p = arr;' and `auto *p = f;' at namespace scope
+%% were `cannot initialize a variable of type 'auto *' with an rvalue of type 'int *'' -- the fit was asked of the written type --
+%% where a block's built; a function's name is its pointer first. The declarators of one `auto' that deduce two pointees are
+%% clang++'s `'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'' (cpp_auto_ptrs_same/3)
+cpp_auto_early(T1, I, Iw, T) :- T1 = ptr(_, _), cpp_has_auto(T1), I \== none, catch(ccl_type_of(Iw, IT0), _, fail), IT0 \== unknown,
+    ( catch(ccl_resolve_type(IT0, fn(_, _, _)), _, fail) -> IT = ptr([], IT0) ; IT = IT0 ), catch(cpp_auto_deduce(T1, IT, T), _, fail), !.
+cpp_auto_early(T1, _, _, T1).
+cpp_auto_ptrs_same(L, Vs, Vs1) :- findall(N-A, ( nth1(K, Vs, var(N, T0, _)), atom(N), T0 = ptr(_, _), cpp_has_auto(T0), nth1(K, Vs1, var(_, T, _)), cpp_auto_bound(T0, T, A) ), [N1-A1|Rest]),
+    member(N2-A2, Rest), catch(ccl_type_canon(A1, K1), _, fail), catch(ccl_type_canon(A2, K2), _, fail), K1 \== K2, !,
+    ck_c_type_text(A1, S1), ck_c_type_text(A2, S2), cpp_refuse(L, auto_differs(S1, N1, S2, N2)).
+cpp_auto_ptrs_same(_, _, _).
+cpp_auto_bound(base(_, [auto]), T, A) :- !, ( T = base(_, Sp) -> A = base([], Sp) ; A = T ).
+cpp_auto_bound(ptr(_, X0), ptr(_, X), A) :- cpp_auto_bound(X0, X, A).
 %% ... a global's one item in parentheses or braces, of a scalar type, is the value that the rule asks (1.6.106): `U g(7);' and
 %% `U g{7};' reached the lowering's `not lowered yet: global_init(ctor([int(7)]))'
 cpp_scalar_item(I, T, X) :- ( I = ctor([X0]) ; I = init([item([], X0)]) ), catch(cpp_braced_scalar_type(T), _, fail), !, X = X0.
@@ -421,7 +465,7 @@ cpp_static_decls(L, C, [N-T0|Ss], [D|Ds]) :- cpp_with_gvar(gv(smem(C, N), inline
 cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T),
     ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), cpp_static_conv_warn(ML, T0, E) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
     (   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
-    ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
+    ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
     ;   \+ cpp_ctor_class_type(T), cpp_static_agg_call(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % an aggregate from a call of its class's own constexpr function (0.201, below)
     ;   cpp_static_constructed(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), cpp_static_dtor_reg(Name, T)
     ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'

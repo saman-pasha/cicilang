@@ -1,0 +1,34 @@
+/* the objects of static storage that are constants and those that are not, as clang's IR words them (1.6.172), a thread's among them */
+const int t[3] = {1, 2, 3};
+static const char name[] = "abc";
+const double d = 2.5;
+const struct P { int a; const char *s; } rec = { 4, "x" };
+static const int *const ptrs[2] = { &t[0], &t[2] };
+int mut = 5;
+const int tent;
+const char *const strs[] = { "one", "two" };
+const char *loose[] = { "three" };
+volatile const int vc = 9;
+static const struct P recs[2] = { { 1, "a" }, { 2, "b" } };
+typedef const int ci;
+ci tc = 8;
+typedef struct { int a; const char *s; } Plain;
+typedef const Plain CPlain;
+CPlain cp = { 2, "s" };
+static const int grid[2][2] = { {1, 2}, {3, 4} };
+typedef ci row[2];
+static row rows2[2] = { {5, 6}, {7, 8} };
+static int cell[2] = { 6, 7 };
+const union U { int i; float f; } un = { 3 };
+static const _Bool flags[3] = { 1, 0, 1 };
+const long long big = 1LL << 40;
+extern const int ext_def;
+const int ext_def = 12;
+const void *const anyp = &mut;
+int *const cptr = &mut;
+_Thread_local const int tl2 = 4;
+static __thread const char tln[4] = "abc";
+_Thread_local int tl3 = 5;
+int main(void) { static const int loc[2] = { 7, 8 }; static int sm = 3; static const char *const words[] = { "w" };
+  static _Thread_local const int tloc[2] = { 1, 2 }; static _Thread_local int tsm = 1;
+  return t[1] + name[0] + (int)d + rec.a + *ptrs[1] + mut + tent + strs[1][0] + loose[0][0] + vc + recs[1].a + tc + cp.a + grid[1][0] + rows2[1][1] + cell[0] + un.i + flags[2] + (int)(big >> 40) + ext_def + (anyp != 0) + *cptr + loc[1] + sm + words[0][0] + tl2 + tln[0] + tl3 + tloc[1] + tsm; }

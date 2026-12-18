@@ -775,6 +775,10 @@ cpp_stmts(Ctx, [declare(L, base(Q, [S0]))|Ss], Ts) :- cpp_plain_local(S0, K, N, 
     ->  cpp_stmts(Ctx, [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss], Ts)
     ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1),
         cpp_stmts(Ctx, [declare(L, base(Q, [S]))|Ss1], Ts) ).
+%% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
+%% other storage-class-specifier appears"; 1.6.172): `thread_local int n = 8;' in a body was an automatic object, made again in each
+%% call, so `n++' kept nothing where clang++'s program counts by thread
+cpp_stmts(Ctx, [declaration(L, none, B, Vs)|Ss], Ts) :- cpp_thread_local_q(B), !, cpp_stmts(Ctx, [declaration(L, static, B, Vs)|Ss], Ts).
 %% AN UNNAMED PLAIN LOCAL STRUCT OR UNION OF THE PROGRAM'S (0.236; [class.local]) is a class of its own too: `struct { int z; } v;' in a
 %% function is named where it is met, its variables' type that name, its type information its local name, `Z2nlvE3$_0' -- it was
 %% `4anon', and two such structs of one text one type
@@ -784,6 +788,8 @@ cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [S0]), Vs)|Ss], Ts) :- Vs \== [], cp
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), N \== anon, !,   % A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int); } o;'
     cpp_sco_tag(K, N, E), cpp_subst_term(class(K, N, Bases, Ms), E, declaration(L, Sto, B, Vs), D1),   % (1.6.22): the class, then the declaration of its objects by its name, each object's type, elaborated (1.6.71)
     cpp_stmts(Ctx, [declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ts).          % too -- `o.m(1)' was `no_member(m, ...)'
+cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [E0]), compound(E0), E0 = enum_class(N, Es), atom(N), N \== anon, is_list(Es), Vs \== [], !,   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class L : char { M, N } l1 = L::N;' in a body was an int, four bytes; the enumeration, then its objects by its name
+    cpp_subst_term(E0, enum(N, none), declaration(L, Sto, B, Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [E0])), D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, anon, Bases, Ms)]), !,
     cpp_local_class(L, K, anon, Bases, Ms, Name), cpp_subst_term(class(K, anon, Bases, Ms), typedef(Name), declaration(L, Sto, B, Vs), D1), cpp_stmts(Ctx, [D1|Ss], Ts).   % an UNNAMED class is the type of the declaration, its variables' types the same term
 %% A FUNCTION THAT A BLOCK DECLARES HIDES THE NAME'S OUTER OVERLOADS TO THE BLOCK'S END ([basic.lookup]/1, [basic.scope.block],
@@ -1110,7 +1116,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :-
 %% `__cxa_atexit' (the destructor itself the callback, the object its argument), and `__cxa_guard_release' marks it
 %% done. Before, the static took the plain road and the lowering met an initializer that is no constant.
 cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :-
-    atom(N), cpp_type(T0, T), cpp_class_of_type(T, C), cpp_has_ctors(C), ( I \== none ; \+ cpp_trivial_default(C) ), !,
+    atom(N), cpp_type(T0, T), cpp_class_of_type(T, C), ( cpp_has_ctors(C), ( I \== none ; \+ cpp_trivial_default(C) ) -> true ; cpp_dtor(C, _), ( I == none ; I = init(_) ), \+ cpp_lib_class(C) ), !,   % ... and one of a class with a destructor that no constructor makes (1.6.172): `static Dt sd = {6};' and `static Dt sz;' registered no destructor
     ccl_declare(N, T),
     (   cpp_fold_quietly(T, C, I, IV)
     ->  (   cpp_dtor(C, DName)   % ... AND ONE CONSTRUCTED AT COMPILE TIME REGISTERS ITS DESTRUCTOR the first time control passes it, under the guard (0.192): it registered none
@@ -1120,6 +1126,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :-
     ;   ( I = '$cpp_walked'(E1) -> W = I ; I \== none, I \= ctor(_), I \= init(_) -> cpp_expr(Ctx, I, E1), W = '$cpp_walked'(E1) ; W = I ),   % the initializer walked ONCE
         (   nonvar(E1), cpp_class_of_type_of(E1, C), \+ cpp_lvalue(E1), \+ E1 = move(_)
         ->  cpp_temp_elide(E1, E2), InitS = expr(L, assign('=', id(N), E2))   % a prvalue of the class IS the object (C++17)
+        ;   I == none, \+ cpp_has_ctors(C) -> InitS = block([])   % nothing to construct: the static's zero bytes (1.6.172)
         ;   I = init(Items), cpp_aggregate_class(C), \+ cpp_il_ctor_for(C, Items, _)   % AN AGGREGATE CLASS FROM ITS BRACED LIST, or C++20's parentheses (0.197): member by member, as a local's (`static Q q{8, P(9, 10)};' was refused `no_constructor(Q, 2)' where its value does not fold)
         ->  cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), cpp_aggregate_inits(Data, Es1, id(N), L, InitSs), InitS = block(InitSs)
         ;   cpp_ctor_args(Ctx, W, C, Args), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ( cpp_ctor(C, Args, CName) -> true ; cpp_refuse(L, no_constructor(C, NA)) ),
@@ -1258,6 +1265,10 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
                 \+ ( cpp_class_of_type(T, C3), ( cpp_has_ctors(C3) ; cpp_dtor(C3, _) ) ), \+ cpp_thread_local_q(T), \+ cpp_thread_local_q(B), cpp_runtime_init(I2)   % A PLAIN RECORD'S BRACED LIST OF RUN-TIME ITEMS (1.6.157), the record a compound literal: `static O s = { f(), 5, 2 };' was `not lowered yet: expr(init(...))'
             ->  cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort),
                 Pieces = [declaration(L, static, B, [var(N, T, none)]), declaration(L, static, GT, [var(G, GT, none)]), if(L, Acq, block([Abort, expr(L, assign('=', id(N), compound_lit(T, I2))), Rel]), none)|P1]
+            ;   Sto == static, ( cpp_thread_local_q(T) ; cpp_thread_local_q(B) ), \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), \+ T = ref(_, _), \+ T = rref(_, _),
+                cpp_runtime_init(I2)   % A THREAD'S STATIC SCALAR WITH A RUN-TIME INITIALIZER ([stmt.dcl]/3, [basic.stc.thread]; 1.6.172): zero, then given its value the first time its thread passes the declaration, under a guard that is the thread's own byte, set after the value -- an initializer that throws leaves it clear, and no lock is needed; `static thread_local int x = f();' was refused, `global_init(call(id(f), []))'
+            ->  atom_concat('$tguard.', N, G), GT = base([thread_local], [char]), ccl_declare(G, GT),
+                Pieces = [declaration(L, static, B, [var(N, T, none)]), declaration(L, static, GT, [var(G, GT, none)]), if(L, not(id(G)), block([expr(L, assign('=', id(N), I2)), expr(L, assign('=', id(G), int(1)))]), none)|P1]
             ;   Sto == static, \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), \+ T = ref(_, _), \+ T = rref(_, _), \+ cpp_thread_local_q(T), \+ cpp_thread_local_q(B),
                 cpp_runtime_init(I2)   % A FUNCTION-LOCAL STATIC SCALAR WITH A RUN-TIME INITIALIZER ([stmt.dcl]/3; 0.201): zero, then given its value the first time control passes its declaration, under the Itanium guard, aborted where the initializer throws -- `static int x = f();' was refused, `global_init(call(id(f), []))'
             ->  cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort),

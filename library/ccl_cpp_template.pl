@@ -291,9 +291,9 @@ cpp_type(base(Q, [typedef(N)]), T) :- atom(N), cpp_enum_unsettled(N, Es, A, Tb1)
     cpp_type(base(Q, [typedef(N)]), T).
 cpp_type(base(Q, [vector(K, X0, E0)]), T) :- !, cpp_type(E0, E), cpp_array_bound(X0, X), ( ccl_resolve_base([vector(K, X, E)], Q, T1) -> T = T1 ; T = base(Q, [vector(K, X, E)]) ).   % A VECTOR TYPE (0.162): its element and count in the desugaring's words, then the inference's vec(K, N, E)
 cpp_type(base(Q, S), base(Q, S)) :- !.
-cpp_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_type(T0, T).
-cpp_type(ref(Q, T0), T) :- !, cpp_type(T0, T1), cpp_collapse_ref(ref, Q, T1, T).
-cpp_type(rref(Q, T0), T) :- !, cpp_type(T0, T1), cpp_collapse_ref(rref, Q, T1, T).
+cpp_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_type_named(T0, T).
+cpp_type(ref(Q, T0), T) :- !, cpp_type_named(T0, T1), cpp_collapse_ref(ref, Q, T1, T).
+cpp_type(rref(Q, T0), T) :- !, cpp_type_named(T0, T1), cpp_collapse_ref(rref, Q, T1, T).
 cpp_type(arr(N0, T0), arr(N, T)) :- !, cpp_type(T0, T), cpp_array_bound(N0, N).      % the BOUND is an expression too: `char pad[sizeof(T) - datasize<T>]' needs its template instantiated and folded
 cpp_type(fn(R0, Ps0, V0), fn(R, Ps, V)) :- !, cpp_type(R0, R), cpp_plain_params(Ps0, Ps), cpp_fn_nx_cond(V0, V).
 %% A POINTER TO MEMBER keeps its shape through the passes, the class and the pointee resolved ([dcl.mptr]): the
@@ -305,6 +305,16 @@ cpp_type(fn(R0, Ps0, V0), fn(R, Ps, V)) :- !, cpp_type(R0, R), cpp_plain_params(
 cpp_type(memptr(C0, Q, T0), memptr(C, Q, T)) :- !,
     ( cpp_type(base([], [typedef(C0)]), base(_, [typedef(C1)])), atom(C1) -> C = C1 ; C = C0 ), cpp_type(T0, T).
 cpp_type(T, T).
+%% A CLASS TEMPLATE'S INSTANCE THAT IS NAMED BEHIND A POINTER OR A REFERENCE NEED NOT BE COMPLETE (1.6.172; [temp.inst]/2: the
+%% instance is made where a complete type is asked, and a pointer's or a reference's target asks none): in the program's code a
+%% refusal of the instance's body leaves its name, with no class behind it, as a class that is declared only has -- `struct H {
+%% Inc<long> *n; };', a global `Inc<int> *gp;' and a parameter `Inc<char> *p' over `template <class T> struct Inc { typename T::type
+%% x; };' were refused, `no_member_type(long, type)', where a block's pointer was taken already. The instance keeps its refusal
+%% (cpp_inst_fault_note/3), and a use that asks it complete says it
+cpp_type_named(T0, T) :- T0 = base(_, [typedef(X)]), cpp_template_id(X, _, _), nb_getval('$cpp_in_lib', no), !,
+    catch(cpp_type(T0, T), error(not_lowered(W), Wh), ( cpp_type_unmade(T0, T) -> true ; throw(error(not_lowered(W), Wh)) )).
+cpp_type_named(T0, T) :- cpp_type(T0, T).
+cpp_type_unmade(T0, T) :- catch(cpp_type(T0, T), error(not_lowered(_), _), fail), T = base(_, [typedef(Nm)]), atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail).
 %% the name of an elaborated class name that its class's definition does not follow (1.6.72)
 cpp_elab_named(struct(N, none), N).
 cpp_elab_named(class(N, none), N).
@@ -544,7 +554,7 @@ cpp_deeper(What) :- nb_getval('$cpp_depth', D), D1 is D + 1, nb_setval('$cpp_dep
 cpp_shallower :- nb_getval('$cpp_depth', D), D1 is D - 1, nb_setval('$cpp_depth', D1).
 cpp_instantiate_class(N, Args, Name) :- cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)).
 cpp_instantiate_class__(N, Args, Name) :-
-    cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E, (cpp_shallower, cpp_inst_fault_note(N, Args, E), throw(E))) -> cpp_shallower ; cpp_shallower, fail ).
+    cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E0, (cpp_shallower, cpp_inst_fault_at(N, Args, E0, E), cpp_inst_fault_note(N, Args, E), throw(E))) -> cpp_shallower ; cpp_shallower, fail ).
 %% AN INSTANCE WHOSE BODY WAS REFUSED KEEPS ITS REFUSAL (1.6.101): its name stays ('$cpp_iname'), and a later ask answers it with no
 %% class behind it, so a class whose base it is was `base_not_registered' (cpp_slots/5) where the first ask stood under a catch that
 %% fails -- `struct U : T<P> {}' over a T whose member is marked override where P has no virtual of the name, which the choice of a
@@ -553,6 +563,20 @@ cpp_instantiate_class__(N, Args, Name) :-
 cpp_inst_fault_note(N, Args, E) :- E = error(not_lowered(_), _), '$cpp_iname'(N, A, Nm), A == Args, \+ catch('$cpp_inst_fault'(Nm, _), _, fail), !,
     assertz('$cpp_inst_fault'(Nm, E)).
 cpp_inst_fault_note(_, _, _).
+%% ... AT THE LINE OF THE TEMPLATE'S MEMBER THAT ASKS THE TYPE (1.6.172): `typename T::type x;' over a T that is no class is the
+%% program's fault at the member's line, as clang++ says it, `type 'long' cannot be used prior to '::' because it has no
+%% members'; the refusal had the line of the statement that named the instance, or none. The innermost instance's member, the
+%% first that names the member type, by the lines that the reader noted ('$ccl_mlines')
+cpp_inst_fault_at(N, Args, E0, E) :- ( cpp_inst_fault_placed(E0) -> E = E0 ; cpp_inst_fault_place(N, E0, E), nb_setval('$cpp_inst_fault_fixed', E) ), !,
+    ( '$cpp_iname'(N, A, Inm), A == Args, \+ catch('$cpp_inst_fault_at'(Inm), _, fail) -> assertz('$cpp_inst_fault_at'(Inm)) ; true ).   % each instance on the way out is marked: its kept fault has its place
+cpp_inst_fault_at(_, _, E, E).
+cpp_inst_fault_placed(E) :- nb_current('$cpp_inst_fault_fixed', Fx), Fx == E, !.
+cpp_inst_fault_placed(error(not_lowered(neg_array(_)), where(_, line(L)))) :- integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1)
+cpp_inst_fault_place(N, error(not_lowered(W), where(F, line(_))), error(not_lowered(W), where(F, line(ML)))) :- W = no_member_type(T, Nm), T = base(_, Sp), Sp \= [typedef(_)], atom(Nm), nb_getval('$cpp_in_lib', no),
+    cpp_template_member_asks(N, Nm, ML).
+cpp_template_member_asks(N, Nm, ML) :- catch(cpp_template(N, _, Item), _, fail), Item =.. [_, L|_], integer(L), nb_current('$ccl_mlines', Ls),
+    findall(X, ( member(m(_, T0, X), Ls), X >= L, cpp_asks_member_type(T0, Nm) ), Xs), Xs \== [], min_list(Xs, ML).
+cpp_asks_member_type(T, Nm) :- compound(T), ( T = scoped(_, X), X == Nm -> true ; T =.. [_|As], member(A, As), cpp_asks_member_type(A, Nm) ), !.
 %% AN INSTANCE ASKED FOR AGAIN ANSWERS ITS NAME AND NOTHING ELSE. A clause retrieval COPIES the term it answers
 %% (the finding below, for globals; a fact's body is no different), and a template's item is its whole class --
 %% hundreds of members for one of libc++'s containers. Every ask fetched that item to compute a name it had
@@ -602,9 +626,18 @@ cpp_incomplete_instance(_, Name) :- cpp_trace(incomplete(Name)).
 %% definition of a pointee, and this refused base_not_registered. The registration is deferred ('$cpp_deferred') and runs when the class
 %% is first looked up (cpp_class/2), by which time the base is registered. `std::list' (`__list_imp', `__list_node_base'). `stdlist.cpp'.
 cpp_instance_body(N, Name, FullArgs, Item1) :-
+    cpp_instance_bounds_check(Item1),
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred(Name))
     ;   cpp_sig_waits(N, FullArgs) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred_sig(Name))
     ;   cpp_with_sigdecl(none, cpp_instance_body_(N, Name, FullArgs, Item1)) ).   % a registration of its own: the signatures being declared outside it are not its
+%% A MEMBER ARRAY OF A NEGATIVE SIZE IS THE INSTANCE'S OWN FAULT (1.6.172; [temp.inst]/2, [dcl.array]/1): `template <int N> struct A {
+%% int v[N]; };' made over -1 is refused where its body is made, at the member's line, in the check's words of the record that the
+%% instance would be, `'v' declared as an array with a negative size' -- and so an instance that only a pointer names, `A<-1> *p;',
+%% is clang++'s program, its body never made (cpp_type_named/2), where the check refused the record that the walk had emitted
+cpp_instance_bounds_check(Item) :- nb_getval('$cpp_in_lib', no), cpp_instance_class(Item, L, _, _, Ms), is_list(Ms), member(member(T, Nm, _), Ms), atom(Nm), cpp_neg_bound_type(T), !,
+    ( integer(L), nb_current('$ccl_mlines', Ls), findall(X, ( member(m(Nm, _, X), Ls), X >= L ), Xs), Xs \== [] -> min_list(Xs, ML) ; ML = L ), cpp_refuse(ML, neg_array(Nm)).
+cpp_instance_bounds_check(_).
+cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).
 %% A SIGNATURE NAMES A CLASS AND DOES NOT COMPLETE IT (0.136; [temp.inst]/2: a class template specialization is instantiated
 %% where a complete type is needed, and a function's declaration needs none of its parameter and result types). The
 %% instances are made where they are named here, so while an instance declares its member functions ('$cpp_sigdecl', the
@@ -1299,11 +1332,18 @@ cpp_target_bindings(F, fn(R, Ps, V), NC, K, TPs, H) :-
     length(Cands, NC), cpp_target_candidate(Cands, 1, F, R, Ps, V, K, TPs, H).
 cpp_target_candidate([TPs-Fn|Cs], K, F, R, Ps, V, K1, TPs1, H) :-
     Fn = function(_, _, Ret, _, Ps0, V0, _),
-    (   V0 == V, length(Ps0, N), length(Ps, N),
-        catch(( cpp_match_target_params(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(F, TPs, B) ),
+    (   V0 == V,
+        catch(( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(F, TPs, B) ),
               error(not_lowered(_), _), fail)
     ->  K1 = K, TPs1 = TPs, H = h(Fn, B)
     ;   K2 is K + 1, cpp_target_candidate(Cs, K2, F, R, Ps, V, K1, TPs1, H) ).
+%% ... A TRAILING FUNCTION PARAMETER PACK TAKES THE REST (1.6.172; [temp.deduct.type]/10): `template int cnt(int, char, long);' over
+%% `template <class... Ts> int cnt(Ts...)' binds Ts to the three types, each matched against the pack's pattern; the declarator's
+%% list and the template's were asked the same length, and the explicit instantiation was refused
+cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- append(Pre, [param(pack(T), _)], Ps0), cpp_pack_param_in(T, TPs, P), !, length(Pre, K), length(PsPre, K), append(PsPre, Rest, Ps),
+    cpp_match_target_params(Pre, PsPre, TPs, B0, B1), \+ memberchk(P-_, B1),
+    findall(X, ( member(Q, Rest), cpp_param_type_of(Q, QT), cpp_match_target(T, QT, [tparam(type, P, none)], [], Bq), memberchk(P-X, Bq) ), Xs), length(Rest, NR), length(Xs, NR), B = [P-pack(Xs)|B1].
+cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- length(Ps0, N), length(Ps, N), cpp_match_target_params(Ps0, Ps, TPs, B0, B).
 cpp_match_target_params([], [], _, B, B).
 cpp_match_target_params([P|Ps], [Q|Qs], TPs, B0, B) :- cpp_param_type_of(P, PT), cpp_param_type_of(Q, QT), cpp_match_target(PT, QT, TPs, B0, B1), cpp_match_target_params(Ps, Qs, TPs, B1, B).
 cpp_match_target(ref(_, X), QT, TPs, B0, B) :- !, ( QT = ref(_, Y) -> true ; ccl_resolve_type(QT, ref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).      % reference for reference: a target is matched exactly

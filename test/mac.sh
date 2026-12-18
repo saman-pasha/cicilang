@@ -82,6 +82,7 @@ pair thunks "the tables reach one another's overrides through the thunks' Itaniu
 pair covthunks "covariant overrides through the _ZTc thunks (1.6.152)"
 pair odr "a header's inline functions' static locals and closures, one in the program (1.6.155)" -O2
 pair params "a parameter's adjusted type, an inline namespace, a member template's instance and a template-id over a value parameter (1.6.171)"
+pair keytab "a class whose key function clang++'s unit defines has that unit's table: one table in the program (1.6.172)"
 # THE C LIBRARY OF THIS MAC (1.6.160): each header of the SDK that clang reads, read by cicilang -fsyntax-only, then the
 # macros that -E -dM lists at the end of an empty file -- the predefined ones -- and at the end of a file of every header
 # that both read, held to clang's, each line that differs shown. The mac job of 1.6.158 found the C gates' reads of Apple's

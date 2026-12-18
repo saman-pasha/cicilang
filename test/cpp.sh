@@ -151,6 +151,17 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   ccl_ref_cxx blockext_b
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/blockext_a.cpp" blockext_b.o -o blockext 2>&1 && ./blockext)
   if [ "$got" = "1 0 5 1 6 20 4 12 9" ]; then echo "ok   a block's extern object and function are members of the innermost enclosing namespace, as clang++'s unit defines them"; else echo "FAIL a block's extern in C++ against clang++'s unit (test/cpp/link/blockext_*.cpp)"; echo "     got  $got"; ccl_ref_said blockext_b; failures=$((failures + 1)); fi
+  # ... A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES (1.6.172; Itanium 5.2.3): keytab_main.cpp by cicilang++ makes objects of K,
+  # whose key function keytab_helper.cpp defines, by clang++ and by cicilang++ -- the last value is 1 where the program has one
+  # table of K, the helper's; and the main unit's object names `_ZTV1K' and defines no table of K, as clang++'s object of it
+  ccl_ref_cxx keytab_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/keytab_main.cpp" keytab_helper.o -o keytab 2>&1 && ./keytab)
+  got2=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/keytab_main.cpp" "$ROOT/test/cpp/link/keytab_helper.cpp" -o keytab2 2>&1 && ./keytab2)
+  if [ "$got" = "2 1 12 4 1" ] && [ "$got2" = "2 1 12 4 1" ]; then echo "ok   a class whose key function another unit defines has that unit's table, clang++'s and cicilang++'s: one table in the program"; else echo "FAIL the table of a class whose key function another unit defines (test/cpp/link/keytab_*.cpp)"; echo "     got  $got | $got2"; ccl_ref_said keytab_helper; failures=$((failures + 1)); fi
+  if "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -std=c++17 -w -c "$ROOT/test/cpp/link/keytab_main.cpp" -o keytab_ref.o > keytab_ref.log 2>&1 && "$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/link/keytab_main.cpp" -o keytab_main.o > keytab_main.log 2>&1; then
+    for _po in keytab_ref keytab_main; do nm $_po.o | awk '$NF ~ /vtable|^_?_ZTV1[A-Z]$/ { k = (NF == 2) ? $1 : $2; print $NF, (k == "U") ? "undefined" : (k ~ /^[VW]$/) ? "weak" : (k ~ /^[A-Z]$/) ? "strong" : "local" }' | sort -u > $_po.syms; done
+    if [ "$(wc -l < keytab_ref.syms | tr -d ' ')" -eq 2 ] && cmp -s keytab_ref.syms keytab_main.syms; then echo "ok   such a unit's object names the other unit's table and defines none of it, as clang++'s ($(tr '\n' ' ' < keytab_main.syms | sed 's/ $//'))"; else echo "FAIL the tables that test/cpp/link/keytab_main.cpp's object names against clang++'s"; diff keytab_ref.syms keytab_main.syms | head -6; failures=$((failures + 1)); fi
+  else echo "FAIL test/cpp/link/keytab_main.cpp did not build"; cat keytab_ref.log keytab_main.log | head -4; failures=$((failures + 1)); fi
   # ... THE PROGRAM'S TABLES BY THE KEY FUNCTION (1.6.149): tables_helper.cpp by clang++, tables_main.cpp by cicilang++ at -O2, each
   # unit's objects called, named and cast in the other, a template's explicit instance and functions over its instances among them;
   # and the tables that the main unit defines, and whether each is strong or weak, as clang++'s object of the unit defines them,
@@ -950,6 +961,15 @@ for pair in "constthis_alias:constthis_alias.cpp:4: error: 'this' argument to me
   n=${pair%%:*}; what=${pair#*:}; w1=${what%%@@*}; case "$what" in *@@*) w2=${what#*@@} ;; *) w2= ;; esac
   got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$w1"*"$w2"*"exit 1"*) if ccl_words_end "$got" "$w1" "${w2:-$w1}"; then echo "ok   $n.cpp is refused: $w1$w2"; else echo "FAIL $n.cpp's words go on past '$w1$w2'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$w1$w2'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
+done
+echo "-- a qualified name before its declaration, of the global namespace and of a namespace, a qualified call that saw one"
+echo "   overload, an explicit instantiation of a member that no template makes, and an instance's fault at the template's"
+echo "   member's line where a use asks the instance complete, a write of a member that is not mutable through a const object, and"
+echo "   the pointers of one auto that deduce two pointees, refused in clang++'s words to the end of the line (1.6.172)"
+for pair in "qualuse_global:qualuse_global.cpp:1: error: no member named 'f' in the global namespace" "qualuse_ns:qualuse_ns.cpp:2: error: no member named 'f' in namespace 'n'" "qualuse_value:qualuse_value.cpp:1: error: no member named 'v' in the global namespace" "qualuse_deep:qualuse_deep.cpp:2: error: no member named 'f' in namespace 'n::m'" "qualuse_member:qualuse_member.cpp:1: error: no member named 'later' in the global namespace" "qualuse_count:qualuse_count.cpp:2: error: too few arguments to function call, expected 2, have 1" "explicit_member_none:explicit_member_none.cpp:2: error: explicit instantiation of 'm' does not refer to a function template, variable template, member function, member class, or static data member" "explicit_member_plain:explicit_member_plain.cpp:2: error: explicit instantiation refers to member function 'S::plain' that is not an instantiation" "instfault_arrow:instfault_arrow.cpp:4: error: type 'long' cannot be used prior to '::' because it has no members" "instfault_value:instfault_value.cpp:1: error: type 'long' cannot be used prior to '::' because it has no members" "instfault_nested:instfault_nested.cpp:3: error: type 'char' cannot be used prior to '::' because it has no members" "instfault_array:instfault_array.cpp:4: error: 'v' declared as an array with a negative size" "mutable_const:mutable_const.cpp:4: error: cannot assign to variable 'cs' with const-qualified type 'const S'" "autodiff_ns:autodiff_ns.cpp:3: error: 'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'" "autodiff_ptr:autodiff_ptr.cpp:3: error: 'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'"; do
+  n=${pair%%:*}; what=${pair#*:}
+  got=$("$ROOT/bin/cicilang++" -std=c++20 -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  case "$got" in *"$what"*"exit 1"*) if ccl_words_end "$got" "$what" "$what"; then echo "ok   $n.cpp is refused: $what"; else echo "FAIL $n.cpp's words go on past '$what'"; echo "     got  $_we_line"; failures=$((failures + 1)); fi ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
 [ "$skipped" -gt 0 ] && echo "-- $skipped fixture(s) skipped: beyond this box's library (NAME.needs)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: cicilang++"; else echo "RED: $failures failure(s)"; exit 1; fi

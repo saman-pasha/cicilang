@@ -1093,8 +1093,12 @@ cpp_member_template_id(Path, M, C) :- atom(M), cpp_scope_class(Path, C), '$cpp_m
 cpp_member_explicit_instance(C, M, Explicit, Name) :- cpp_where(member(C, M), cpp_member_explicit_instance_(C, M, Explicit, Name)).
 cpp_member_explicit_instance_(C, M, Explicit, Name) :-
     findall(TPs-Mem, '$cpp_mt'(C, M, TPs, Mem), Cands), Cands \== [],
-    (   cpp_member_explicit_candidate(Cands, C, M, Explicit, TPs, method(L, Qs, Ret, M, Ps, V, Body), B) -> ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M)
+    (   cpp_member_explicit_candidate(Cands, C, M, Explicit, TPs, Mem, B), Mem = method(_, Qs, _, M, _, _, Body) -> ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M)
     ;   cpp_refuse(0, no_matching_template(M)) ),
+    cpp_member_instance_of(C, M, TPs, Mem, B, Name).
+%% the instance of one member template under one binding: the explicit template-id's, and the one that an explicit instantiation's
+%% declarator deduces (1.6.172, cpp_explicit_mt_deduced/6), which is the candidate that it deduced from, of two overloads
+cpp_member_instance_of(C, M, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, Name) :-
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true

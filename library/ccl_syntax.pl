@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
+ccl_reader_version(300).   % 300 (1.6.172): a qualified name of the global namespace or of a namespace is noted where nothing declares its name yet (ccl_use_qual/2), refused at the file's end where a later declaration of the very scope names it, and a qualified call notes the declarations that it saw (ccl_use_call/4)
+%% ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
 %% ccl_reader_version(298).   % 298 (1.6.170): GNU's deprecated on a function's declarator is noted in C++ too, the qualifier gattr(deprecated(Line, Words)) of its type, and dropped from every other declarator and at a tag (ccl_gattrs_kept/3, ccl_dep_split/2, ccl_member_dep/2): a kept read of a C++ header holds the note; GCC's format_arg is the qualifier gattr(format_arg(N)) of a function's result; `__builtin_va_list' is a type name of the first environment; and a missing #include of an own header stops the read
 %% ccl_reader_version(297).   % 297 (1.6.169): a parameter's attributes leave no note for its function -- weak, alias, section, warn_unused_result, pure, const, deprecated, format and gnu_inline on a parameter were the function's (ccl_param_notes_saved/1) --; deprecated with arguments that are no strings is not taken (ccl_deprecated_taken/1), nor a vector's count that is a string or a floating number (ccl_vec_note/2); gnu_inline in a body is no note of the body's function (ccl_gnu_inline_saved/1); a block's typedef with an alignment is read (a variable's name twice in ccl_block_item//3); GNU's attributes before a label's name are read (ccl_label_lead//0).
 %% ccl_reader_version(296).   % 296 (1.6.168): C's typedef of an enum of no tag is read a second time -- its enumerators noted once (ccl_typedef_enum/2) --, where the test of the note failed the item: a library header's text in a flattened read of the program's own header under the unit's tables read no further, and the program's own second definition was `could not read this item' where the redefinitions' walk refuses it. 295 (1.6.167): GNU's attributes of a label are read and dropped, `out: __attribute__((unused));' (ccl_label_attrs//0); a header's table holds each macro's place, a text a file under `#at:I' (pp_place_note/2, pp_place_groups/3), by which a call that the macro's body writes is said with clang's note and the file's #define of the name again with `previous definition is here' at the header's line (pp_redef_warn/2); a word of the file's text holds its column, lex(C) (pp_warn_lex/5); the compiler's <stddef.h> spells NULL as clang's; 294 (1.6.166): a library header's raw read that is not its text is read preprocessed -- an item in a conditional's arm, an item that names a macro (ccl_raw_lib_arms/2, ccl_raw_lib_names/2), a header that only its includer may read left to the includer's (ccl_raw_cut_inside/1, ccl_pp_errored/0) --, a library table's __STDC_WANT_* definition is no configuration of a later #include (pp_ftm_lib_table/1), `__has_attribute' and the scoped forms answer by clang's spellings and each language has its own attribute test (pp_vendor_attribute/2, pp_c_clang_attribute/1, pp_builtin_name/1), an undefined function-like name in a condition is refused (pp_cond_fnlike/2), a builtin macro is the compiler's alone and the command line's -D of one warns (pp_compiler_defined/1, pp_cmdline_warns/0), and a Mac host's own version is a macOS target's of no version (pp_host_macos/1): each changes what a kept read holds
@@ -1381,6 +1382,7 @@ ccl_library_file(F) :- ccl_library_dirs(Ds), member(D, Ds), atom_concat(D, '/', 
 %% (ccl_use_pend/1), in a third backtrackable global, p(Names), which the item's end takes back with its notes
 ccl_use_value(N, L, S, S) :- ccl_anon_line_note(N, L), ( S = [tok(p, '(', _)|_] -> true ; ccl_use_note(value, N, L) ).   % `(w1)()' is a call's, whose callee the call names (ccl_use_call/4; 1.6.101: a test of its own changed nothing)
 ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> ccl_use_note(dep, N, L) ; ccl_use_note(call, N, L), ccl_call_seen(N, L), ccl_adl_note(N, L, As) ).   % a dependent call's name noted apart (1.6.71, ccl_uses_check/1), and what a call saw (1.6.72)
+ccl_use_call(scoped(Path, N), As, C, L) :- atom(N), is_list(Path), C = call(F, _), F == scoped(Path, N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> true ; ccl_call_seen(N, L) ).   % `::f(x)' and `n::h(x)' saw the declarations before them too (1.6.172): a later overload was called
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).
 ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_refuse_line(L, ['call to ''', N, ''' is ambiguous']).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
@@ -1388,6 +1390,15 @@ ccl_use_note(value, N, L) :- ccl_weak_amb(N, L, T), \+ catch(ccl_resolve_type(T,
 ccl_use_note(K, N, L) :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), \+ ccl_weak_known(N, L), !,
     ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), b_setval('$ccl_uses', u([use(K, N, L)|Us])).
 ccl_use_note(_, _, _).
+%% ... AND A QUALIFIED NAME OF THE GLOBAL NAMESPACE OR OF A NAMESPACE (1.6.172; [basic.lookup.qual]/1, [namespace.qual]/2): `::f(x)'
+%% before `int f(int)', `x + ::v' before `int v', `n::f(x)' and `&n::m::f' before the namespace's later block that declares
+%% the name, in a function's body, a class's member's and a template's -- a qualified name is looked up where it is written
+%% -- were taken, the later declaration called, where clang++ says `no member named 'f' in the global namespace' and `no
+%% member named 'f' in namespace 'n::m''. The note is the bare name's, with the path that the name was written under: a
+%% name that anything declares at the use is none (ccl_use_known/1), and the file's end asks the declaration of the
+%% name at file scope, or in the very namespace, in the program's text (ccl_use_later/2)
+ccl_use_qual(scoped(Path, N), L) :- atom(N), is_list(Path), findall(Sg, ( member(Sg, Path), Sg \== global ), P), forall(member(Sg, P), atom(Sg)), !, ccl_use_note(q(P), N, L).
+ccl_use_qual(_, _).
 %% ... a function's name taken as a value has the words of its site, `initializing 'int (*)(void)' with an expression of incompatible
 %% type '<overloaded function type>'', and it is not refused (1.6.98)
 ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp,
@@ -1476,11 +1487,15 @@ ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in
 %% called, with no word; a name that a header of the system declares further on, glibc's `clone' in <sched.h>, is none
 ccl_use_later(dep, _) :- !, fail.   % a template's dependent call: its instance's (1.6.71)
 ccl_use_later(macro, N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns).
+ccl_use_later(q([]), N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns).   % a qualified name (1.6.172, ccl_use_qual/2): the file scope's
+ccl_use_later(q(P), N) :- !, nb_current('$ccl_prog_nsdecl', Ds), memberchk(P-N, Ds).     % ... and the namespace's own
 ccl_use_later(_, N) :- ccl_tab_find('$ccl_gscope', N, _), !.
 ccl_use_later(_, N) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), memberchk(w(N, Tg, _), Ws), ccl_tab_find('$ccl_gscope', Tg, _), !.   % a weak alias's name used before its pragma (1.6.96, ccl_weak_orphans/2)
 ccl_use_later(_, N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es).
 ccl_use_later(_, N) :- nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds), !.   % a block's enumerator used after its block (1.6.30): clang's `use of undeclared identifier'
 ccl_uses_words(K, N, M) :- K \== value, \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], M).
+ccl_uses_words(q([]), N, M) :- !, atomic_list_concat(['no member named \'', N, '\' in the global namespace'], M).
+ccl_uses_words(q(P), N, M) :- !, atomic_list_concat(P, '::', Ns), atomic_list_concat(['no member named \'', N, '\' in namespace \'', Ns, '\''], M).
 ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \'', N, '\''], M).
 %% A SECOND DEFINITION AT FILE SCOPE IS REFUSED IN C (1.6.7; C17 6.9/3 and /5, 6.9.2/1, 6.7/3, 6.7.2.3/1, 6.7.2.2/3;
 %% C23 6.7.2.3/1, a tag defined again with the same content), in clang's words, at the second one's line: a function's
@@ -5964,8 +5979,8 @@ ccl_primary_(id, own, _, [tok(id, own, L), tok(p, P, _)|_], _) :-
 %% C'S `_Generic' IN C++ (1.6.97): clang++'s extension, read before the clause of a qualified name below, which took the word
 ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_pick(C, As, E) }.
 ccl_primary_(id, '__null', cast(ptr([], base([], [void])), long(0))) --> ccl_cpp, !, ccl_id('__null').   % C++'s NULL, which the compiler's <stddef.h> gives as `__null' as clang's does (1.6.68): a null pointer of a long zero, told from a written `(void *)0', which C++ takes for no null pointer constant (cpp_void_null/1)
-ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ) }, ( { atom(Q) } -> ccl_use_value(Q, L) ; [] ).   % a bare name's use is noted, as C's (1.6.70)
-ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ) }.
+ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ) }, ( { atom(Q) } -> ccl_use_value(Q, L) ; { ccl_use_qual(Q, L) } ).   % a bare name's use is noted, as C's (1.6.70), and a namespace's qualified name's (1.6.172, ccl_use_qual/2)
+ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_qname(Env, expr, Q), !, { ( atom(Q) -> E = id(Q) ; E = Q ), ccl_use_qual(Q, L) }.
 %% C11's `_Generic(e, T1: x1, ..., default: xd)' IS CHOSEN AT THE READ (0.93): the controlling expression's type is
 %% asked of the symbol table the parser keeps (ccl_type_of/2, the macros' door), decayed and its top-level qualifiers
 %% dropped (C17's lvalue conversion, DR 481), and the association whose type is the same -- typedefs resolved through,
