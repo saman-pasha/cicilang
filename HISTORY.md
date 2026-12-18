@@ -484,6 +484,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.165 | sixteen records of the ABI and hosts group -- -march=native the host's CPU and features, an extension after -mcpu=CPU+ from clang's own table, -mtune= the tuning CPU, a noexcept handler's __clang_call_terminate, sincos on Darwin llvm.sincos, an ext vector's swizzles as values, places and assigned, an over-aligned new's note; a template's instance over a name of internal linkage its unit's own, a command's second file its own templates, an unnamed namespace's names as template arguments, the default output name; the chain is 1.6.164's too | the chain, ten gates GREEN: flow 0 findings, toolchain 17, reader 183, compile 738, driver 653, objects 29, proof, mac 51, cross 386, libcxx 24, ccllib 806; the C++ gate RED, 2411 ok and 3 failed by their expect files, mended, the three ok alone; 41 of 41 broken copies caught |
 | 1.6.166 | what the mac job over 1.6.163 showed, each cause reproduced on this box -- a library header's raw read that is not its text read preprocessed, a library table's __STDC_WANT_* name no configuration, the weak names across a header's read, the doors' trees globals, the attribute tests by clang's spellings, a Darwin target's formats -- and the faults beside them: an undefined function-like name in a condition, a builtin macro the compiler's alone, the command line's -D of one, a scoped enumeration's format argument, the precision's words, a library builtin's const and pure by clang's own table | the chain GREEN: flow 0 findings, toolchain 17, reader 186, compile 739, driver 661, objects 29, proof, mac 51, cross 387, libcxx 24, cpp 2414, ccllib 806; 69 of 69 broken copies caught |
 | 1.6.167 | a warning of what a macro's body writes is clang's, at the line that uses the macro with the note `expanded from macro` -- a call's format and size through Apple's fortify macros' form, a logical not, a dangling else, sizeof over sizeof, a specifier twice, `packed`, a double that rounds to zero, a literal's words in a body and in an argument, a deprecated name, a value's note in a header --; a library header's macro that the file defines again and a name that the command line defines twice; a memory function's size by another expression's type and at the sizeof's line; in C++ a memory builtin by the name that the program wrote and a `_chk` builtin's name kept, a direct call of the library's `__memcpy_chk` no builtin's; an attribute that clang does not know with clang's nearest name, by clang's own table of the spellings (`module/gen-attrs.pl`), a macro's with its note, a skipped group none, an attribute of another language, and an attribute's word by its subject, a file's object and a function; the notes of a name that a macro is given; the words of the file's tokens once and in their place around an error; clang's stop at the twentieth error; GNU's attributes of a label | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 671, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 125 of 125 broken copies caught |
+| 1.6.168 | C's `-Wunsequenced` is clang's -- `i = i++;`, `a[i] = i++;` --, each full expression walked as clang's SequenceChecker walks it, the word at its modification's line with the note `expanded from macro` where a macro writes it; a warning held to the body's end is not said behind what clang's CFG knows of a condition -- `i * 0`, `1 | i`, a truth value beside a constant, a logical operator that one side decides --, C++ keeping the constant's rule, nor a value thrown away where no path reaches its part; the words of a full expression's end in clang's order; side effects in an operand that is not evaluated, none of a variable length array's, and GNU's `_Alignof` of an expression; a constant beside a truth value, a left shift's and a conditional's literals as one; and the reader: a typedef's enum of no tag read a second time -- Apple's `idtype_t` in the program's own header read with its macros expanded, the cause of the mac job's `tvector` failures, found on this box --, the program's own second definition `redefinition of enumerator` | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 678, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 102 of 102 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37415,3 +37416,185 @@ Mac. Two are the calls thrown away of a const or pure library function, and one 
 `std::__1::__next_prime` undefined. The job over this step is started at its commit; its verdict is the next entry's.
 
 THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (766 s); the toolchain GREEN, 17 ok (5 s); the reader GREEN, 187 ok (15 s); the compile gate GREEN, 740 ok and 0 failed (78 s); the driver GREEN, 671 ok and 0 failed (1521 s); the objects GREEN, 29 ok (9 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (262 s); the cross gate GREEN, 388 ok (639 s); the library read GREEN, 24 ok (333 s); the C++ gate GREEN, 2415 ok (2348 s); the ccllib gate GREEN, 806 ok (2435 s). The box restarted while the ccllib gate ran the first time, in its tables of costs after its 806 checks; the gate ran again from its start, alone, over the same tree, with the toolchain check before it (17 ok).
+
+## 1.6.168 — C's unsequenced uses of an object, what clang's CFG knows of a condition, and the words of a full expression's end
+
+**1.6.168: C'S `-Wunsequenced` IS CLANG'S, AT ITS MODIFICATION'S LINE WITH ITS MACRO'S NOTES; A WARNING HELD TO THE BODY'S END IS
+NOT SAID BEHIND WHAT CLANG'S CFG KNOWS OF A CONDITION, NOR A VALUE THROWN AWAY WHERE NO PATH REACHES ITS PART; SIDE EFFECTS IN
+AN OPERAND THAT IS NOT EVALUATED, A CONSTANT BESIDE A TRUTH VALUE AND A SHIFT'S AND A CONDITIONAL'S LITERALS AS ONE ARE SAID;
+AND THE WORDS OF A FULL EXPRESSION'S END COME IN CLANG'S ORDER.** The step takes `-Wunsequenced` out of the Not done list. It
+was made against clang alone first, while the chain over 1.6.167 ran: a model of clang's SequenceChecker and of its CFG's
+pruning in Python, held to clang on 114,000 random expressions by each word's kind, object and column, the last 45,000 with no
+difference. The model was then written as the lowering's clauses, and the random files served the tree as a net: what they
+showed beside the sequence's words is this step's other rules. Fourteen rules of the words, C's alone but where it is said, and a fifteenth, the reader's, which is the cause of the Mac's one compile failure.
+
+1. **THE SEQUENCE CHECK** (`ir_unseq_stmt/2`, `ir_unseq/4`, `ir_us_visit/1`, `ir_us_mod/2`, `ir_us_check/3`,
+   `ir_us_seq/1`): `i = i++;` and `i++ + i++` are `multiple unsequenced modifications to 'i'`, `a[i] = i++;`, `f(i++,
+   i)` and `i += i++` `unsequenced modification and access to 'i'`. Each full expression of a statement is walked as
+   clang's checker walks it: an object is a variable's name; a value read of it is an access, a step or an assignment a
+   modification, a side effect that becomes a value's at the end of a sequenced part -- the left operand of `&&`, `||`
+   and a comma, a conditional's condition, a call. The regions of a sequenced operator are siblings that are merged into
+   their parent when the operator ends; a use is unsequenced with an earlier one where the earlier region's
+   representative lies on the later one's road to the root. One word an object in a full expression; each initializer of
+   a declaration and a for's three parts are full expressions of their own, so `for (int k = 0, m = k++; ...)` says
+   none. The first run of the tree over the fixture of the model's study, 33 words, said the same 33. A full expression
+   is walked only where a name that it modifies stands in it outside that modification too (`ir_us_worth/1`,
+   `ir_us_count/4`; the cost, below).
+2. **WHAT THE WALK DOES NOT EVALUATE** (`ir_us_fold/2`): the right operand of `0 &&` and of `1 ||` and a constant
+   conditional's other arm are not walked, as clang's EvaluateAsBooleanCondition has them -- a comma's value its right
+   operand's, what its left cannot fold a side effect that the fold passes; `X && 0` with an X that does not fold is not
+   folded. A `sizeof`'s operand, a statement expression's statements and the operands of `__builtin_constant_p` and the
+   object-size builtins are no part of the walk; a compound literal's list and a C list's items are, in one region.
+3. **THE WORD'S LINE** (`ir_us_number/4`, `dr_unseq_line/8`, `dr_stmt_cands/5`): clang's place is the modification's operator.
+   The lowering numbers each modification by its operator's place among the statement's `++`, `--` and assignment tokens,
+   and the driver finds the K-th of them in the statement that begins at the word's line -- a head's tokens those in its
+   parentheses, a do's condition's those after its `while`. A probe of nine statements of several lines -- an expression
+   statement's, an if's, a while's, a do's, a for's, a switch's, a declaration's, a return's, an unevaluated operand's -- was
+   clang's at its first run.
+4. **THE NOTES OF A MODIFICATION THAT A MACRO WRITES** (`dr_seq_toks/3`, `dr_unseq_notes/5`): the driver's tokens are the
+   file's with the macros' bodies in place, so the modification is counted where a macro writes it, and has clang's note:
+   a body's token at every level; an argument's where the object's other names stand outside the argument's run of tokens,
+   none where they stand in it. Clang's rule is its emitMacroExpansions over the word's one range, the other use's place:
+   `ID(i++ + i++)` and a statement in an argument say no note, `ID(i++) + ID(i++)`, `SET(i, i++)` and `TWICE(i++)` over `e +
+   e` say it -- two expansions of one parameter are two runs. Twenty-four forms of two probes, clang's.
+5. **WHAT CLANG'S CFG KNOWS, IN AN EXPRESSION** (`ir_cfg_known/2`, `ir_cfg_nocache/2`, `ir_cfg_op/3`): a word is not said
+   where its modification or its access lies behind an edge that the CFG builder prunes, and the builder knows more than a
+   constant: `x * 0`, `x & 0`, `x | 3`, a comparison of a bit operation with a literal that it cannot give, a truth value
+   against a literal that is neither 0 nor 1, two comparisons of one name that no value or every value fits, `!x && x`,
+   and a logical operator by whether each operand can be true and can be false. The model's study found each of them by
+   a difference with clang; `(i | 1) || (k = k++)` says none.
+6. **... AND AT A STATEMENT'S CONDITION** (`ir_cfg_never/2`, `ir_dead_when/3`, `ir_dead_branch/3`): the first run of the
+   fixture said three words more than clang, `if (i * 0) { k = k++; }`, `if (1 | i) { } else { k = k++; }` and `while (0 &
+   i) { k = k++; }`. The lowering's rule of a held warning knew a constant alone; it asks the CFG's knowledge now, for an
+   if's branches, a loop's body and the operands of `&&`, `||` and a conditional, so every held warning -- a shift's, a
+   division's, a conversion's -- is not said there. The code is built still.
+7. **C++ KEEPS THE CONSTANT'S RULE**: the first form asked the knowledge in both languages, and a probe in C++ lost four
+   words that clang++ says -- `if (i * 0) { k = 1 << 40; }` says its shift's word. In C++ a condition is converted to bool,
+   and clang's builder meets that conversion where it asks for the operator. Found before any gate ran.
+8. **A VALUE THROWN AWAY WHERE NO PATH REACHES ITS PART** (`ir_unused_dead/1`): the net showed five words of `expression
+   result unused` and one of a comma's left operand that clang says not, `(3 ? k : *p);`, `(f(i), (2 ? j : 2));`, `((2 ? k
+   : 0), ++i);`. Clang's isUnusedResultAWarning names a conditional's last arm and a comma's right operand, and the word is
+   held: it is not said where that part is behind a condition that is never zero. An older fault, of 1.6.105.
+9. **THE ORDER OF A FULL EXPRESSION'S END** (`ir_warn_stage/1`, `ir_ca_warn/1`): clang says the value thrown away, then
+   the completed expression's conversions and comparisons, then the sequence's word. The root's order put the conversions
+   before the statement's value was asked, `(c = 300, a);`; they come after it now. MY FIRST FORM moved the comparisons'
+   words alone and put a range's word after a constant's conversion in `r = (c = 400) + (u == 256);`, which the root had
+   right: a probe of eighteen orders showed it, and the class is the root's own. The sequence's word is said after the
+   statement is lowered, a condition's after the condition, a for's three each after its part and before the body.
+10. **A COMMA'S WORD AFTER ITS LEFT OPERAND'S OWN** (`ir_expr_/4`'s comma clause, `ir_dep_at/2`): `(a << 33, u >
+    500);` says the shift's word, then the comma's, as clang's parse does; the comma's was said first. An older fault.
+    MY FIRST FORM LOST A WORD, AND THE CHAIN'S DRIVER GATE FOUND IT (677 ok and 1 failed): the comma's word was made
+    after the left operand was lowered, at the line that the operand left, and a statement expression of two lines on
+    the left, `({ g();\n 5; }), g();`, left its last line -- the driver says a statement expression's word only at a
+    line that holds its `({`, and dropped the word. It is 1.6.114's check of `cd30c`, of a rule that this step did not
+    name. The clause keeps the line where the comma's expression began and says the word there. The chain was stopped
+    and run again from its first gate over the mended tree.
+11. **SIDE EFFECTS IN AN OPERAND THAT IS NOT EVALUATED** (`ir_uneval_stmt/1`, `ir_side_effect/1`, `ir_uneval_vla/1`,
+    `dr_sizeof_at/6`): the net's most frequent difference, thirty words in 3000 statements. `sizeof(i++)`,
+    `sizeof(f(i++))`, `sizeof(v[i++])` of a VLA's element, `__alignof__(i++)` are clang's `expression with side effects
+    has no effect in an unevaluated context`; an operand of a variable length array type is evaluated and says none --
+    the first form asked whether the operand names a VLA, and said none of its element. An operand that a macro writes
+    or is given says none, as clang says none: nine forms of the macro probe. THE WORD ALONE A MACRO'S, `SZ(i++)` over
+    `#define SZ sizeof`, leaves the operand the file's, and clang says the word: the rule took a macro's word for a
+    macro's operand and said none, which a broken copy showed (the copies, below).
+12. **`_Alignof` OF AN EXPRESSION** is `'_Alignof' applied to an expression is a GNU extension`, by the token's
+    spelling, with the note `expanded from macro` where a macro's body writes the word; GNU's `__alignof__` none.
+13. **A CONSTANT BESIDE A TRUTH VALUE** (`ir_bool_cmp_warn/3`, `ir_cfg_boolish/1`, `dr_line_bool_macro/2`): the Not done
+    list's `!a < 3`. `(a < b) == 2` is `result of comparison of constant 2 with boolean expression is always false`,
+    held; beside 0 or 1 where the result is fixed still the same words under `-Wtautological-constant-compare`, none of an
+    enumerator's or a macro's constant -- stdbool's `true` says it, as clang's IsEnumConstOrFromMacro excepts the name. A
+    probe of 42 lines, clang's but for that one line at its first run. The word is of the root's conversion class.
+14. **A SHIFT'S AND A CONDITIONAL'S LITERALS AS A TRUTH VALUE** (`ir_int_bool_warn/1`): `!(0 << j)` is `converting the
+    result of '<<' to a boolean always evaluates to false`, `!(c ? 2 : 3)` `converting the result of '?:' with integer
+    constants to a boolean always evaluates to 'true'`. Two faults of the first form: a conditional of an int and a long
+    said a word, where clang's test meets the cast that the usual conversions put on the narrower literal; and `1 << 51`
+    said false, where clang's evaluator holds the count to the width less one and has no zero. The arithmetic asks the
+    low bits that the shift leaves: `(1 << 64) - 1` raised cocolog's overflow, and the whole function was `not lowered yet`
+    -- the hook catches now.
+15. **A TYPEDEF'S ENUM OF NO TAG IS READ A SECOND TIME -- THE MAC'S `tvector`** (`ccl_typedef_enum/2`; the reader 296):
+    the mac jobs over 1.6.163 and 1.6.166 failed one compile fixture and eight reader checks over it, `tvector.c:30:
+    error: macro: vector_long has no function lsum`, and no box but a Mac showed it. The Mac's gate keeps each failed C
+    fixture's two `-E` texts (1.6.161): Apple's `<stdio.h>` and `<stdlib.h>` were built again from clang's text of the
+    kept run, a library directory of this box, and the fixture over them failed here in the Mac's words. `sh
+    test/reads.sh` named the read: `tvhdr2.h preprocessed, partial`, with no word. The program's own header is read with
+    its macros expanded where its raw read is not whole, the library headers that it includes in its one token stream; a
+    macro file before it makes the read run under the unit's tables; and Apple's `<stdlib.h>` includes `<sys/wait.h>`,
+    whose `typedef enum { P_ALL, P_PID, P_PGID } idtype_t;` the unit has read once. The clause that notes a typedef's
+    enumerators beside its name (1.6.111) tested that none was noted, and so FAILED THE ITEM at its second read: the
+    item could not be read, the header's read stopped with no word, and `lsum`, the header's function after it, was
+    nobody's -- the call became the instance's function by name. glibc's `<stdlib.h>` has no typedef of an enum with no
+    tag. The clause takes the item now and notes nothing a second time; the program's own second definition, which was
+    `syntax error: could not read this item`, is the walk's `redefinition of enumerator 'A'`, clang's first word. The
+    cut-down forms are the gates' own: `test/c/syslib/include/lk_enum.h`, the library header; `enumagain.c` over
+    `enumagain.h`, built and run by the driver gate, refused by 1.6.167's tree in the Mac's words; `redef_tdenum.c`, the
+    reader gate's `k170`. The mac job over this commit holds the mend on a Mac.
+
+**THE NET.** One file of the model's study, 3000 random statements in one function: clang says 2938 lines of words and
+notes, 436 of them the sequence's. The tree of 1.6.167 differed in 541 lines of the two texts -- 534 that clang says and
+it said not, 7 that it said and clang says not --, this step's tree in 7: two words of `-Wconstant-logical-operand`
+inside an unevaluated operand with their notes, and one of `-Wxor-used-as-pow` with its note, each in the Not done list.
+The 436 sequence words are the same, in the same places. The comparison was made again over the tree as it is committed,
+after the flow gate's mend and the reader's.
+
+**THE COST.** Two files under `-fsyntax-only`, five builds of each by each tree, each build after a change of its file
+(a comment's line added), the IR cache off, a home a tree, nothing else on the box; the medians. `plain.c`, 18,001 lines
+of ordinary statements with no word of clang's: 41.6 s by 1.6.167's tree, 44.4 s by this step's first form -- 7% more,
+where no word is said. The sequence check walked every statement in which a name that it modifies stood twice, and `s =
+s + 1`, `t = t ? t / 2 : s` and a for's `i = 0; i < n; i++` are such statements. A modification's own operands are
+sequenced before its side effect, so the walk is asked now only where the name stands outside its modification, in one
+full expression (rule 1's last sentence; `ir_us_worth/1`): 42.4 s, 2% over 1.6.167's. The two trees' first ten builds
+were made in turn; the last form's five were made alone an hour later, after the flow gate over it. The random file of
+3000 statements, where the checks have work: 49.0 s by 1.6.167's tree, which says 2306 words, 52.9 s by this step's,
+which says 2826 -- 8% more time for 520 more words. The words of the probes and of the random file are the same by both
+forms of the test, compared file by file.
+
+**THE BROKEN COPIES.** 102 copies of the step's rules, each a tree with one rule broken, run through the check of its rule and held to
+the unbroken tree's answer. THE FIRST RUN CAUGHT 83 OF 101, AND THE EIGHTEEN THAT NO CHECK CAUGHT each showed something; the
+chain, six minutes old, was stopped for them. A FAULT: an unevaluated operand's word was held back where the `sizeof' token
+itself is a macro's, `SZ(i++)' over `#define SZ sizeof' -- the copy that took the word's file line said the word there, and
+clang says it: the operand is the file's. The rule says it now, and `_Alignof''s own word has the macro's note. A CONDITION
+WITH NO EFFECT: the notes of a modification in a macro's body asked first whether the place has an argument's level, and a
+body's levels alone are the same by either mode; the test is gone. A COPY THAT BROKE NOTHING: `max(1, W - KB)' is the rule's
+`W - min(KB, W - 1)'; the copy drops the hold of the count now, and is caught. FIFTEEN RULES WITH NO FIXTURE APART, each form
+written against clang first and the same by the tree: a use and a modification after a sequenced part's end, `(i++, j) + i'
+and `f1(i++) + i++', which the fixture of the model's study held in no line -- the value's modification and its check, two
+copies --; what a comma's and a call's sequenced part hides from the assignment around it, `j = i++ + (j++, i)' and `j =
+f1(j++)'; the fold's own right operand beside the same object's later uses, `(0 && (i++ + i++)) + (i++ + i++)'; a
+conditional's arm behind what the CFG knows and behind a constant, `i * 0 ? (k = k++) : 0' and `(1 ? (j, i++) : i++) +
+i++'; a member's object, `s.x + (s = s, 0)'; a bit operation that can give its literal, `(i & 12) == 4'; two comparisons
+that a value fits, `i > 1 && i < 5', where two of the five values alone said `never'; a logical operator whose known right
+operand decides nothing, `if ((i && 1) || j)'; a conditional of the literals 1 and 1; a declaration whose first
+modification stands on the line after its `='; a head's tokens beside a body's modification, a while's, a for's and a
+switch's; and an object's other use before the modification in one argument, `ID(i + i++)'. The fixtures hold 78 sequence
+words now where they held 35, and the lines' 16 and 18. THE SECOND RUN CAUGHT 101 OF 101. The chain's driver gate then
+showed the comma's lost word (rule 10), and the copy that takes the kept line away again is the 102nd, held to 1.6.114's
+check. All 102 are caught, each by the check of its rule, in a last run over the tree as it is committed.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.167 (run 50195993767, 75 minutes) ENDED RED: the reader 179 ok and 8 failed, the compile gate 715
+and 1, the driver 641 and 23, the objects 29 and the proof GREEN, the Mac's gate 51 and 1. AGAINST THE RUN OVER 1.6.166
+(178 and 8, 714 and 1, 633 and 21, 51 and 1) the driver has eight more checks that pass and two more that fail. THE
+DRIVER'S 23 HAVE THREE KINDS OF CAUSE. NINE ARE THE GATE'S OWN TEXT, not the compiler's: `fmtf`, the normalizer that
+1.6.167's checks from the third on use, strips clang's column by `\(warning\|error\|note\)`, and a Mac's sed takes no
+`\|` in a basic expression -- clang's side kept its columns and each such check failed with the same words on both sides
+(five of them read line by line: the same but for the columns; three hold checksums) --; and one count came through `wc
+-l`, which a Mac pads. `fmtf` is a substitution a kind now and the count goes through `tr`; this step's seven checks use
+`fmtf` too and would have failed there. THE READER'S EIGHT AND THE COMPILE GATE'S ONE are `tvector.c`, rule 15. FOURTEEN
+ARE THE COMPILER'S, each read from the job's log: the sizes of `strncat` through Apple's macro, fourteen words of
+eighteen not said; a memory function's word that names `__builtin___memset_chk` on a Mac where it says `memset`, with
+the header's note, and `mempcpy`, which Apple's `<string.h>` does not declare -- clang's `call to undeclared library
+function 'mempcpy' with type ...` is not said, and the file's later words are lost (two checks); `'sprintf' is
+deprecated` and `'vsprintf'`, Apple's `__deprecated_msg` on the declarations, not said in C++ (four checks); two notes
+`expanded from macro 'strcpy'` of a word in the macro's argument; the order of five words of `wchar_t *` through the
+`sprintf` macro; one word of a `wint_t` too many and one of a `long` for `%d` too few; one const call thrown away not
+said, and the C library's functions that Apple's headers mark, four words of `pure` too many; two of Apple's other
+systems' eighteen lines of macros. The Mac's gate's one is `stdunorderedmap`'s link, libc++'s `std::__1::__next_prime`
+undefined. These fourteen are the Not done list's record of the mac job; the job over this step's commit is started, and
+its verdict is the next entry's.
+
+**THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (783 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (14 s); the compile gate GREEN, 740 ok and 0 failed (71 s); the driver GREEN, 678 ok and 0 failed (1363 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (261 s); the cross gate GREEN, 388 ok (595 s); the library read GREEN, 24 ok (357 s); the C++ gate GREEN, 2415 ok (2075 s); the ccllib gate GREEN, 806 ok (2199 s).
+
+**WHAT IS LEFT** is the Not done list's record of this step: C++'s sequence words by C++17's rules; a conditional's
+condition in parentheses, which clang's builder does not look through and the tree cannot tell; the words that clang's
+parse says inside an unevaluated operand; the macro notes of a comparison's word; `-Wxor-used-as-pow`; a `_Generic`'s
+controlling expression. The attributes' errors -- two that are not compatible, a count of arguments -- and the subject's
+words of more shapes, which clang's answers were gathered for with this step's study, are the next step's.

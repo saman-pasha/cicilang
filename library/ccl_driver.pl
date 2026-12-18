@@ -2246,6 +2246,9 @@ dr_ir_warnings_([w(init_over(K, NR, OR, SE, N, Total), P, L)|Ws], F0, Last) :- !
     ( catch(dr_io_lines(F, L, N, Total, Rs), _, fail) -> dr_io_line(NR, Rs, L, LW, MW), dr_io_line(OR, Rs, L, LN, MN) ; LW = L, LN = L, MW = none, MN = none ),
     dr_io_mnote(F, MW, NW), dr_io_mnote(F, MN, NN), nb_setval('$dr_mnote', NW),   % an item that a macro writes: clang's note of the macro (1.6.115)
     dr_ir_warnings_([w(init_over_at(K, SE, LN, NN), P, LW)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(mb(Tok, bool_cmp(K, R, in)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a truth value beside a macro's 0 or 1 says nothing, stdbool's `true' and `false' and `YES' and `NO' apart, as clang's IsEnumConstOrFromMacro has them (1.6.168)
+    (   catch(dr_macro_body_word(F, L, Tok), _, fail), \+ catch(dr_line_bool_macro(F, L), _, fail) -> dr_ir_warnings_(Ws, F0, Last)
+    ;   dr_ir_warnings_([w(bool_cmp(K, R, in), P, L)], F0, Last), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a value thrown away that a macro's body writes says nothing (1.6.115)
     (   catch(dr_macro_body_word(F, L, Tok), _, fail) -> dr_ir_warnings_(Ws, F0, Last)
     ;   ( W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
@@ -2273,7 +2276,88 @@ dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _)
     catch(dr_call_macro(F, L, N, M), _, fail), !, W0 =.. [Fn, _|R], W1 =.. [Fn, M|R], dr_ir_warnings_([w(W1, P, L)|Ws], F0, Last).
 dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = memaccess_expr(N, _, _, _) ; W = memaccess_type(N, _, _, _) ), ( P == none -> F = F0 ; F = P ),   % a memory function's size on a later line of its call: the word at the sizeof's line, as clang's (1.6.167)
     catch(dr_memaccess_line(F, L, N, L1), _, fail), L1 \== L, !, dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(alignof_gnu(J, Tot, Form), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % C's `_Alignof' of an expression, by the token's spelling (1.6.168)
+    (   catch(dr_sizeof_at(F, L, J, Tot, Form, at(Sp, L1, LT)), _, fail), memberchk(Sp, ['_Alignof', alignof])
+    ->  ( integer(LT) -> Ns = [] ; catch(dr_arg_notes(LT, fix, Ns), _, fail) -> true ; Ns = [] ),
+        ( Ns == [] -> dr_ir_warning(F, Last, alignof_gnu(Sp), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, alignof_gnu(Sp), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F)
+    ;   dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_sizeof_at(F, L, J, Tot, Form, R), _, fail), !,   % an unevaluated operand's word at its sizeof's line, none where a macro writes it (1.6.168)
+    ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
+    ( Ns == [] -> dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
+%% THE LINE OF AN UNSEQUENCED WORD (1.6.168; clang's place is the modification's operator): where the statement that begins
+%% at the word's line runs over several lines, the word stands at the line of the K-th of the statement's `++', `--' and
+%% assignment tokens, the lowering's number of it (ir_us_number/4) -- the tokens' count is the lowering's and the K-th stands
+%% beside the object's name, else the statement's line stands. A head's tokens are those in its parentheses, the statement
+%% after them another's; a do's condition's are those after its `while', whose line is the word's where the count is another.
+%% The tokens are the file's with the macros' bodies in place (dr_xtok_file/3), so a modification that a macro writes is
+%% counted, and has its notes (dr_unseq_notes/5)
+dr_unseq_line(F, L, N, K, Total, Form, L1, Ns) :- integer(K), K > 0, dr_stmt_cands(F, L, Form, Pairs, W),
+    (   member(Part-XPart, Pairs), dr_unseq_ops(Part, none, 0, Os), length(Os, Total), nth1(K, Os, o(I, Near)), memberchk(N, Near)
+    ->  nth0(I, XPart, tok(_, _, LT)), dr_line_file(LT, L1), ( integer(LT) -> Ns = [] ; dr_unseq_notes(XPart, I, LT, N, Ns) )
+    ;   W = tok(_, _, L1), Ns = [] ), !, integer(L1).
+%% ... the runs of tokens that the word's count may be of, each beside the same tokens with their origins: each statement
+%% that begins on the line, a head's parentheses and the statement after them; a do's condition alone, with its `while' token
+dr_stmt_cands(F, L, Form, Pairs, W) :- integer(L), dr_seq_toks(F, Ys, Xs), once(( append(Pre, Run, Ys), Run = [tok(_, _, L0)|_], L0 == L )), length(Pre, N0), length(XPre, N0), append(XPre, XRun, Xs),
+    (   Form == do -> once(( append(_, [tok(kw, do, LD)|Body], Run), LD == L )), dr_unseq_do(Body, W, Cond), Parts = [Cond]
+    ;   dr_line_stmts(Run, L, Sts), findall(Part, ( member(St, Sts), dr_unseq_part(St, Part) ), Parts), W = none ),
+    findall(Part-XPart, ( member(Part, Parts), Part \== [], dr_seq_xpart(Run, XRun, Part, XPart) ), Pairs).
+%% the file's tokens with the macros' bodies in place, each at its file's line, beside the same with their origins; the file's
+%% own where it names no macro
+dr_seq_toks(F, Ys, Xs) :- nb_current('$dr_seq_toks', k(F0, Y0, X0)), F0 == F, !, Ys = Y0, Xs = X0.
+dr_seq_toks(F, Ys, Xs) :- ( catch(dr_xtok_file(F, Xs0, _), _, fail) -> Xs = Xs0, maplist(dr_seq_tok, Xs, Ys) ; dr_tok_file(F, Ys), Xs = Ys ), nb_setval('$dr_seq_toks', k(F, Ys, Xs)).
+dr_seq_tok(tok(K, V, LT), tok(K, V, FL)) :- dr_line_file(LT, FL), !.
+dr_seq_tok(T, T).
+dr_seq_xpart(Run, XRun, Part, XPart) :- append(Pre, Rest, Run), append(Part, _, Rest), !, length(Pre, N), length(Part, M), length(XPre, N), append(XPre, XRest, XRun), length(XPart, M), append(XPart, _, XRest).
+%% THE NOTES OF A MODIFICATION THAT A MACRO WRITES (clang's emitMacroExpansions over the word's one range, the other use's
+%% place): a body's token says every level, `i = INC(i);' over `#define INC(x) x++'; an argument's says them where the object's
+%% other uses stand outside that argument's run of tokens -- `SET(i, i++);', `ID(i++) + ID(i++)', `TWICE(i++)' over `e + e'
+%% -- and loses the levels from the outermost argument inward where they stand in it, `ID(i++ + i++)', `WRAP(j = i++ + i;)'
+dr_unseq_notes(XPart, I, LT, N, Ns) :-
+    dr_seq_run(XPart, I, LT, A, B), dr_unseq_own(XPart, I, N, Own),
+    findall(J, ( nth0(J, XPart, tok(id, N1, _)), N1 == N, J =\= Own ), Js), ( member(J, Js), J >= A, J =< B -> Mode = plain ; Mode = fix ),   % a body's levels alone are the same by either mode
+    dr_arg_notes(LT, Mode, Ns).
+dr_seq_run(XPart, I, LT, A, B) :- dr_seq_back(XPart, I, LT, A), dr_seq_fwd(XPart, I, LT, B).
+dr_seq_back(XPart, I, LT, A) :- I > 0, I1 is I - 1, nth0(I1, XPart, tok(_, _, L1)), L1 == LT, !, dr_seq_back(XPart, I1, LT, A).
+dr_seq_back(_, I, _, I).
+dr_seq_fwd(XPart, I, LT, B) :- I1 is I + 1, nth0(I1, XPart, tok(_, _, L1)), L1 == LT, !, dr_seq_fwd(XPart, I1, LT, B).
+dr_seq_fwd(_, I, _, I).
+dr_unseq_own(XPart, I, N, Own) :- ( I > 0, I1 is I - 1, nth0(I1, XPart, tok(id, N1, _)), N1 == N -> Own = I1 ; I2 is I + 1, nth0(I2, XPart, tok(id, N2, _)), N2 == N -> Own = I2 ; Own = -1 ).
+dr_line_bool_macro(F, L) :- dr_tok_file(F, Ts), member(tok(id, N, L0), Ts), L0 == L, memberchk(N, [true, false, 'YES', 'NO']), catch(pp_defined(N), _, fail), !.
+%% THE PLACE OF AN UNEVALUATED OPERAND'S WORD (1.6.168; clang's place is the operand's): the J-th of the statement's sizeof and
+%% alignof words, where their count is the lowering's -- at(Spelling, Line, Origin) --, and `macro' where a token of its
+%% operand is a macro's: clang says none of an operand that a macro writes or is given, `SZ(i++)' over `#define SZ(x)
+%% sizeof(x)', `sizeof(ID(i++))' and a statement in a macro's argument. THE WORD ALONE A MACRO'S, `SZ(i++)' over `#define SZ
+%% sizeof', leaves the operand the file's: clang says the word at the operand's place, and `_Alignof''s own word with the
+%% note `expanded from macro' (a broken copy that took the word's file line showed that the rule said none)
+dr_sizeof_at(F, L, J, Total, Form, R) :- integer(J), dr_stmt_cands(F, L, Form, Pairs, _), member(Part-XPart, Pairs), dr_sizeof_idx(Part, 0, Is), length(Is, Total), nth1(J, Is, I-Sp), !,
+    nth0(I, XPart, tok(_, _, LT)), I1 is I + 1, length(Pre, I1), append(Pre, Rest, XPart), dr_sizeof_operand(Rest, Ops),
+    ( dr_line_file(LT, LF), \+ ( member(tok(_, _, LT2), Ops), \+ integer(LT2) ) -> R = at(Sp, LF, LT) ; R = macro ).
+dr_sizeof_idx([], _, []).
+dr_sizeof_idx([T|Ts], I, Is) :- I1 is I + 1, ( T = tok(_, K, _), memberchk(K, [sizeof, '_Alignof', '__alignof__', '__alignof', alignof]) -> Is = [I-K|Is1] ; Is = Is1 ), dr_sizeof_idx(Ts, I1, Is1).
+%% ... the operand's tokens: a group to its closing parenthesis, else the tokens to the next `;', `,' or closing bracket
+dr_sizeof_operand([T|Ts], [T|In]) :- T = tok(p, '(', _), !, dr_unseq_paren(Ts, 1, In, _).
+dr_sizeof_operand(Ts, Ops) :- dr_sizeof_unary(Ts, 0, Ops).
+dr_sizeof_unary([], _, []).
+dr_sizeof_unary([T|Ts], D, Ops) :- ( D =:= 0, T = tok(p, P, _), memberchk(P, [';', ',', ')', ']', '}']) -> Ops = [] ; dr_tok_depth(T, D, D1), Ops = [T|Ops1], dr_sizeof_unary(Ts, D1, Ops1) ).
+dr_unseq_part(St, St).
+dr_unseq_part(St, Part) :- append(_, [tok(kw, Kw, _), tok(p, '(', _)|Rest], St), memberchk(Kw, [if, while, for, switch]), dr_unseq_paren(Rest, 1, In, After), ( Part = In ; Part = After ).
+dr_unseq_paren([], _, [], []).
+dr_unseq_paren([T|Ts], D, In, After) :- dr_tok_depth(T, D, D1), ( D1 =:= 0 -> In = [], After = Ts ; In = [T|In1], dr_unseq_paren(Ts, D1, In1, After) ).
+%% a do's body passed -- a block to its brace, another statement to its `;' --, then its `while' and the condition's tokens
+dr_unseq_do([tok(p, '{', _)|Ts], W, Cond) :- !, dr_skip_braces(Ts, 1, [W, tok(p, '(', _)|Rest]), W = tok(kw, while, _), dr_unseq_paren(Rest, 1, Cond, _).
+dr_unseq_do(Ts, W, Cond) :- dr_stmt_toks(Ts, 0, St), append(St, [tok(p, ';', _), W, tok(p, '(', _)|Rest], Ts), !, W = tok(kw, while, _), dr_unseq_paren(Rest, 1, Cond, _).
+%% the modifying tokens of a run, each with its place in the run and the names beside it; a parenthesis beside it stands for
+%% any name
+dr_unseq_ops([], _, _, []).
+dr_unseq_ops([T|Ts], Prev, I, Os) :- I1 is I + 1,
+    (   T = tok(p, P, _), dr_unseq_op(P)
+    ->  ( Ts = [Next|_] -> true ; Next = none ), findall(X, ( member(Y, [Prev, Next]), dr_unseq_near(Y, X) ), Near), Os = [o(I, Near)|Os1]
+    ;   Os = Os1 ), dr_unseq_ops(Ts, T, I1, Os1).
+dr_unseq_near(tok(id, X, _), X).
+dr_unseq_near(tok(p, P, _), _) :- memberchk(P, ['(', ')']).
+dr_unseq_op(P) :- memberchk(P, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']).
 %% the line of the first sizeof among the arguments of the first call of N from a line
 dr_memaccess_line(F, L, N, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Run), dr_memaccess_sizeof(Rest, 1, L1), !.   % the first call of the name from that line that holds a sizeof: another call of it before, with none, is passed
 dr_memaccess_sizeof([tok(kw, sizeof, L)|_], _, L) :- !.
@@ -3327,6 +3411,10 @@ dr_warn_words(noproto_args(none), 'passing arguments to a function without a pro
 dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
 dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
     atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
+dr_warn_words(alignof_gnu(Sp), M, ' [-Wgnu-alignof-expression]') :- !, atomic_list_concat(['\'', Sp, '\' applied to an expression is a GNU extension'], M).   % 1.6.168
+dr_warn_words(uneval_side(_, _, _), 'expression with side effects has no effect in an unevaluated context', ' [-Wunevaluated-expression]') :- !.   % 1.6.168 (ir_uneval_stmt/1)
+dr_warn_words(unseq(modmod, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['multiple unsequenced modifications to \'', N, '\''], M).   % 1.6.168 (ir_unseq_stmt/1)
+dr_warn_words(unseq(moduse, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['unsequenced modification and access to \'', N, '\''], M).
 dr_warn_words(attr_fn_only(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['\'', A, '\' attribute only applies to functions'], W).   % 1.6.159 (ir_fattr_obj_warns/2)
 dr_warn_words(lib_redecl(N, _), W, ' [-Wincompatible-library-redeclaration]') :- !, atomic_list_concat(['incompatible redeclaration of library function \'', N, '\''], W).   % 1.6.159
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
@@ -3391,6 +3479,9 @@ dr_warn_words(null_deref, 'indirection of non-volatile null pointer will be dele
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
 dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- !, dr_never_null_words(K, N, W), ( Op == '==' -> E = equal ; E = 'not equal' ),
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3
+dr_warn_words(int_bool(shift, R), M, ' [-Wtautological-constant-compare]') :- !, atomic_list_concat(['converting the result of \'<<\' to a boolean always evaluates to ', R], M).   % 1.6.168 (ir_int_bool_warn/1)
+dr_warn_words(int_bool(cond, _), 'converting the result of \'?:\' with integer constants to a boolean always evaluates to \'true\'', ' [-Wtautological-constant-compare]') :- !.
+dr_warn_words(bool_cmp(K, R, In), M, Fl) :- !, ( In == in -> Fl = ' [-Wtautological-constant-compare]' ; Fl = ' [-Wtautological-constant-out-of-range-compare]' ), atomic_list_concat(['result of comparison of constant ', K, ' with boolean expression is always ', R], M).   % 1.6.168 (ir_bool_cmp_warn/3)
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1

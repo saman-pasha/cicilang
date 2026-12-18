@@ -860,6 +860,7 @@ own_words('`own\' is a keyword, the owner\'s word, and cannot name a variable, a
 %% C23, a tag of another kind, a struct defined in a member, an enumerator, a typedef of another type, a struct of no tag
 %% under one typedef name, a function that two headers define, a header with no guard included two times, a header's
 %% object defined in the file, and one in a header's arm that only the file's second run keeps, after a late header.
+%% A typedef's enum of no tag defined again has its enumerators' words too (1.6.168): the item could not be read.
 %% Each is read two times, the second over the reads of its headers that the store keeps:
 %% both roads refuse it. A struct defined again with the same content reads whole at C23, as clang takes it
 k170 :- check('a second definition at file scope is refused at its line with clang\'s words, on the cold road and the served one: a function, an object, an extern object\'s initializer, a struct at C17 and one of other content at C23, an enum of other values at C23, a tag of another kind, a struct defined in a member, an enumerator, a typedef of another type, a struct of no tag under one typedef name, a function of two headers, a header of no guard included two times, a header\'s object defined in the file, one in an arm that only the second run of the file keeps; a struct of the same content reads whole at C23',
@@ -873,6 +874,7 @@ k170 :- check('a second definition at file scope is refused at its line with cla
           r('redef_kind.c', 'redef_kind.c', 3, 17, 'use of \'s\' with tag type that does not match previous declaration'),
           r('redef_nested.c', 'redef_nested.c', 4, 17, 'redefinition of \'in\''),
           r('redef_enumerator.c', 'redef_enumerator.c', 4, 17, 'redefinition of enumerator \'X\''),
+          r('redef_tdenum.c', 'redef_tdenum.c', 4, 17, 'redefinition of enumerator \'A\''),
           r('redef_typedef.c', 'redef_typedef.c', 3, 17, 'typedef redefinition with different types (\'long\' vs \'int\')'),
           r('redef_anon.c', 'redef_anon.c', 4, 17, 'typedef redefinition with different types (\'struct S\' vs \'struct S\')'),
           r('redef_hdr.c', 'redef_h2.h', 1, 17, 'redefinition of \'twice\''),

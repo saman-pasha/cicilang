@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.167 the versions are: the module 1.6.167 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 295 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 325 (`ccl_lowering_version/1`,
+At 1.6.168 the versions are: the module 1.6.168 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 296 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 326 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -728,7 +728,16 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             attrnotes.c, the notes of a name that a macro is given;
                             errorder.c, the words of the file's tokens around an error; twentyerrors.c and twentyhard.c,
                             clang's stop at the twentieth error, a warning's and the lowering's own, each for the driver
-                            gate (1.6.167)
+                            gate (1.6.167); unsequenced.c, C's unsequenced uses of an object, unseqlines.c, their words
+                            at the modification's line in a statement of several lines, unseqmacros.c, the notes of a
+                            modification that a macro writes, uneval.c, side effects in an operand that is not
+                            evaluated, boolcmp.c, a constant beside a truth value, intbool.c, a shift's and a
+                            conditional's literals as a truth value, heldorder.c, the order of a full expression's
+                            words, and cfgknown.c, what clang's CFG knows of a condition and a value thrown away that
+                            no path reaches, each for the driver gate; enumagain.c over enumagain.h, a library header's
+                            typedef of an enum of no tag read again under the program's own header, for the driver
+                            gate, and redef_tdenum.c, the program's own second definition of one, for the reader gate's
+                            k170 (1.6.168)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -736,7 +745,8 @@ test/c/syslib/include/      library headers of the gates' own (1.6.166), a libra
                             lk_inner.h, lk_guard.h, lk_want.h, lk_ask.h, lk_stdc.h; lk_secure.h, the C library's functions
                             as macros over the _chk builtins, Apple's fortify headers' form, lk_defs.h, macros that a
                             file defines again, names in a value or uses for what clang says a word of, lk_many.h, 450
-                            macros, and lk_attrs.h, macros that write an attribute (1.6.167)
+                            macros, and lk_attrs.h, macros that write an attribute (1.6.167); lk_enum.h, a typedef of an
+                            enum of no tag, Apple's idtype_t's form (1.6.168)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,
@@ -1312,7 +1322,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             macrowords.cpp over ../c/macrowords.h, the words of what a macro of the program writes in C++,
                             unknownattrs.cpp over ../c/syslib/include/lk_attrs.h, the attributes that clang++ does not
                             know, and attrsubjects.cpp and attrsubjects3.cpp, an attribute's words by its subject in C++
-                            and the shapes of which no subject is told, for the driver gate (1.6.167)
+                            and the shapes of which no subject is told, for the driver gate (1.6.167); cfgknown.cpp,
+                            what clang++'s CFG knows of a condition, a constant alone, for the driver gate (1.6.168)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
