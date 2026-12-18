@@ -88,6 +88,10 @@ while [ $# -gt 0 ]; do
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
     -idirafter) need "$@"; shift; opts="$opts after_include($(q "$1"))," ;;
     -idirafter?*) opts="$opts after_include($(q "${1#-idirafter}"))," ;;
+    -isysroot) need "$@"; shift; opts="$opts isysroot($(q "$1")), link('-isysroot'), link($(q "$1"))," ;;   # a Darwin target's SDK and the root of its headers, over $SDKROOT, as clang reads it (1.6.174: it was `unknown argument')
+    -isysroot?*) opts="$opts isysroot($(q "${1#-isysroot}")), link('-isysroot'), link($(q "${1#-isysroot}"))," ;;
+    --sysroot) need "$@"; shift; opts="$opts sysroot($(q "$1")), link($(q "--sysroot=$1"))," ;;   # the root of a target's headers (1.6.174: it was `unknown argument')
+    --sysroot=*) opts="$opts sysroot($(q "${1#--sysroot=}")), link($(q "$1"))," ;;
     -isystem) need "$@"; shift; sysinc="$sysinc include($(q "$1"))," ;;   # a system directory, searched after every -I one, as clang searches it (1.6.103: it was `unknown argument')
     -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}"))," ;;
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
@@ -126,7 +130,7 @@ while [ $# -gt 0 ]; do
     -g1|-ggdb1|-gline-tables-only|-gline-directives-only) gdbg="debug(lines)," ;;   # the line tables alone (0.130)
     -g|-g[23]|-ggdb|-ggdb[23]|-gdwarf*|-gfull|-glldb|-gsce) gdbg="debug," ;;   # -g: the line tables (0.128), the variables, their types and the blocks (0.130)
     --target=*) opts="$opts target($(q "${1#--target=}")),"; tgt=1 ;;   # another machine (0.131): clang's spelling, both of them
-    -target) need "$@"; shift; opts="$opts target($(q "$1")),"; tgt=1 ;;
+    -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep,"; tgt=1 ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
     -fdebug-macro) dmac="debug_macro," ;;   # the macros in the debug information (0.134): with -g only, as clang
     -fno-debug-macro) dmac="" ;;
     -frtti) rtti="" ;;   # libc++ with RTTI, as clang++ has it (0.191); the last -frtti or -fno-rtti wins
@@ -135,6 +139,7 @@ while [ $# -gt 0 ]; do
     -fno-exceptions|-fno-cxx-exceptions) eh="no_exceptions," ;;   # libc++'s no-exceptions configuration, as clang++ -fno-exceptions (0.193)
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
+    -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said

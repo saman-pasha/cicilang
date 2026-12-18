@@ -284,7 +284,15 @@ cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp
 cpp_ita_type(base(Q, [typedef(scoped(P, X))]), Subs0, Canon, Text, Subs) :- is_list(P), cpp_ita_nstype(P, X, K), !, cpp_ita_type(base(Q, [typedef(K)]), Subs0, Canon, Text, Subs).   % A TYPE NAMED THROUGH ITS NAMESPACES (1.6.171, below)
 cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- cpp_ita_va_list(T0, Q), cpp_ita_va_abi(Q, T1), !, cpp_ita_type(T1, Subs0, Canon, Text, Subs).   % ... and where it is no parameter, `va_list *' (1.6.170)
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_c_struct(N, Name), !, cpp_ita_global(Name, Q, Subs0, Canon, Text, Subs).
+%% A LIBRARY NAMESPACE'S KEYED TYPE THAT NO TABLE HOLDS IS ITS BARE NAME'S (1.6.174, the mac job over 1.6.171): over Apple's SDK
+%% libc++'s `using size_t = decltype(sizeof(int));' is noted by its bare name, where no global `size_t' stood yet, and
+%% `__next_prime(size_t)' names it `std.size_t' after <sys/_types/_size_t.h> defined one, so its symbol was
+%% `_ZNSt3__112__next_primeENS_10std.size_tE', which libc++'s dylib has not; a key `NS.X' that is no typedef, no class and
+%% no tag is spelled as X's type where X is a typedef
+cpp_ita_type(base(Q, [typedef(K)]), Subs0, Canon, Text, Subs) :- cpp_ita_bare_key(K, N), cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs).
 cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- ccl_resolve_type(T0, T), cpp_ita_type_(T, Subs0, Canon, Text, Subs).
+cpp_ita_bare_key(K, N) :- atom(K), sub_atom(K, _, 1, _, '.'), \+ catch(ccl_typedef_of(K, _), _, fail), \+ cpp_class_known(K), \+ catch(ccl_tag(K, _), _, fail),
+    atomic_list_concat([P|Ps], '.', K), Ps \== [], P \== '', last(Ps, N), N \== '', catch(ccl_typedef_of(N, _), _, fail), !.
 %% A TYPE THAT A PATTERN NAMES THROUGH ITS NAMESPACES (1.6.171): `template <class T> int t2(T, n2::D &d)' in the namespace that
 %% holds n2 is `_ZN2n12t2IiEEiT_RNS_2n21DE' -- the pattern's words are spelled as they are written, and a name with a scope had
 %% no spelling, so every instance of a template whose parameters name a class, an enumeration or a template-id through a

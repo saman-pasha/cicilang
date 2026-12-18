@@ -134,6 +134,7 @@ rules of the code by topic; `HISTORY.md` is the record of every step.
 * **clang's arguments.** `cicilang` and `cicilang++` take what `clang` and
   `clang++` take: `-c -S -E -P -dM -emit-llvm -fsyntax-only -o -O0..-Oz -I
   -isystem -D -U -l -L -shared -std= -march= -mcpu= -W... -Werror -fno-rtti
+  --target= -isysroot --sysroot -mmacos-version-min= -mtargetos=
   --version`. Diagnostics are `file:line: error: what`.
   The default level is `-O0`, as clang's: a program over ccllib, whose
   functions are small and many, wants `-O2`. Where a build fails, a note

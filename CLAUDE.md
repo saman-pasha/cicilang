@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.173 the versions are: the module 1.6.173 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 301 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 331 (`ccl_lowering_version/1`,
+At 1.6.174 the versions are: the module 1.6.174 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 302 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 332 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -793,11 +793,20 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             and a string that a macro writes among them, depnested.c over lk_depouter.h, a deprecated
                             function of a library header that another includes, and implicitfns.c, aftererr_lib.c,
                             aftererr_stop.c, aftererr_clash.c and aftererr_tok.c, the words around an error of the unit,
-                            each for the driver gate (1.6.173)
+                            each for the driver gate (1.6.173); machosec2.c, sections that macros write with their
+                            notes, machosec3.c and machosec4.c, a string's macros alone and an attribute's macro alone,
+                            roots.c over roots/, the headers of the roots that -isysroot, --sysroot and $SDKROOT
+                            name, and alignargs.c and alignargs23.c, an alignment's argument that clang refuses and the
+                            forms that it takes, C23's alignas and constexpr among them, each for the driver gate
+                            (1.6.174)
+test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
+                            its two multiarch directories, include --, and sdk, a Darwin target's -- usr/local/include
+                            and usr/include --, each header rm1.h to rm4.h a value of its own, for the driver gate's
+                            check of -isysroot, --sysroot and $SDKROOT
 test/c/sdk/                 the test SDKs of Apple's form (1.6.173): MacOSX15.5.sdk with its full SDKSettings.json,
                             MacOSX14.2.sdk with settings that clang cannot parse, and MacOSX13.3.sdk with none, a header
                             in its usr/include; the driver gate's $SDKROOT under 17 triples and the objects' build
-                            versions
+                            versions, and -isysroot's under 15 (1.6.174)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,

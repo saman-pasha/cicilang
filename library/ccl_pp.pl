@@ -558,8 +558,8 @@ pp_host_macos(V) :- catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready,
     ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] ).
 %% A `darwin' TRIPLE OVER A macOS SDK TAKES THE SDK'S VERSION (1.6.173; clang's Darwin::AddDeploymentTarget, which takes no
 %% version from a `darwin' OS and infers it from the SDK, inferDeploymentTargetFromSDK and getSystemOrSDKMacOSVersion; the mac
-%% job over 1.6.170): the SDK is $SDKROOT, an absolute path that exists and is not `/', as clang makes it the default of
-%% -isysroot; its name is the path's last component that ends with `.sdk', and a name that begins with `MacOSX' is a macOS
+%% job over 1.6.170): the SDK is -isysroot's, else $SDKROOT, an absolute path that exists and is not `/', as clang makes it
+%% the default of -isysroot (1.6.174); its name is the path's last component that ends with `.sdk', and a name that begins with `MacOSX' is a macOS
 %% SDK of the `Version' of its SDKSettings.json, else of the name's digits; on a Mac the host's version where it is older.
 %% `x86_64-apple-darwin15' under the gates' $SDKROOT was macOS 10.11, where clang's is the Mac's 15.0, its CPU and macros
 %% with it, and `darwin19' 10.15; a `macos' triple keeps its own version
@@ -574,7 +574,7 @@ pp_sdk_version(V) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catc
 %% ... THE SDK, ITS NAME AND ITS SETTINGS: json(Version, Name) where SDKSettings.json has the keys that clang's DarwinSDKInfo
 %% asks -- `Version', `MaximumDeploymentTarget' and `CanonicalName' -- the name its `DisplayName', else its canonical name;
 %% bad where the file is there with one of them missing, which clang ignores with a word (dr_sdk_words/0); none where no file is
-pp_sdk_info(R, Nm, I) :- catch(os_env('SDKROOT', R), _, fail), atom(R), sub_atom(R, 0, 1, _, '/'), R \== '/', catch(exists_directory(R), _, fail),
+pp_sdk_info(R, Nm, I) :- ( nb_current('$ccl_isysroot', R), R \== none -> true ; catch(os_env('SDKROOT', R), _, fail) ), atom(R), sub_atom(R, 0, 1, _, '/'), R \== '/', catch(exists_directory(R), _, fail),
     atomic_list_concat(Cs, '/', R), reverse(Cs, Rs), member(C, Rs), atom_concat(Nm, '.sdk', C), !,
     atom_concat(R, '/SDKSettings.json', J),
     (   catch(read_file_to_codes(J, Js), _, fail)

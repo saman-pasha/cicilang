@@ -2,7 +2,9 @@
 # test/symnet.sh COMPILER [FLAG...] -- FILE... : the Itanium symbols that COMPILER's IR of each FILE defines or declares, a line a
 # file, `[name] symbol symbol ...' in sorted order (1.6.171). The driver gate runs it with cicilang++ over test/cpp/symnet_*.cpp
 # and holds the lines to test/cpp/symnet.syms, which this script wrote with clang++:
-#   sh test/symnet.sh clang++ -std=c++20 -- test/cpp/symnet_*.cpp > test/cpp/symnet.syms
+#   sh test/symnet.sh clang++ -std=c++20 --target=x86_64-linux-gnu -- test/cpp/symnet_*.cpp > test/cpp/symnet.syms
+# -- x86-64 Linux's symbols, which the gate asks of every host by that target (1.6.174: a Mac's own target names other
+# symbols, the mac job over 1.6.171, and `__float128' is no type of arm64's).
 # A table's own symbols (_ZTV, _ZTI, _ZTS), a local name's (_ZZ) and an unnamed namespace's are not listed: which unit emits a
 # table is the key function's matter, and a local name's are the C++ gate's (test/cpp/link/locals.cpp).
 cc=$1; shift; flags=

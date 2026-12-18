@@ -29,7 +29,7 @@ dr_drive(Inputs, Options) :-
     (   N > 0 -> true
     ;   ( dr_no_link(Options) ; Objects == [] ) -> true
     ;   ( memberchk(out(Out), Options) -> true ; Out = 'a.out' ),
-        findall(F, member(link(F), Options), LinkFlags),
+        findall(F, ( member(link(F), Options), \+ dr_link_dropped(F) ), LinkFlags),   % ... a Darwin version's flag none of a link on Linux, which gcc's cc refuses (1.6.174)
         dr_say(['link ', Out]),
         dr_catch(cicilang_link(Objects, LinkFlags, Out), E, dr_report(Out, E)) ),
     nb_getval('$dr_errors', N1),
@@ -51,12 +51,14 @@ dr_setup(Options, Flags) :-
     ( memberchk(ftm(FT), Options) -> nb_setval('$pp_ftm', FT) ; nb_setval('$pp_ftm', []) ),                                          % a cold header's process: the program's feature-test macros (0.214, pp_ftm_find/1)
     ( memberchk(no_rtti, Options) -> nb_setval('$ccl_rtti', no) ; nb_setval('$ccl_rtti', yes) ),                                       % -fno-rtti (0.191): libc++'s no-RTTI configuration, the program's typeid refused
     ( memberchk(no_exceptions, Options) -> nb_setval('$ccl_exceptions', no) ; nb_setval('$ccl_exceptions', yes) ),                     % -fno-exceptions (0.193): libc++'s no-exceptions configuration, the program's throw and try refused
-    ( memberchk(target(Tg), Options) -> dr_set_target(Tg) ; true ),                % --target=TRIPLE (0.131): another machine's macros, headers, types, ABI, back end and linker
+    findall(IR, member(isysroot(IR), Options), IRs), ( last(IRs, IR1) -> nb_setval('$ccl_isysroot', IR1) ; nb_setval('$ccl_isysroot', none) ),   % -isysroot and --sysroot, the last of each (1.6.174, pp_sdk_info/3, ccl_sdk_dirs/1)
+    findall(SR, member(sysroot(SR), Options), SRs), ( last(SRs, SR1) -> nb_setval('$ccl_sysroot', SR1) ; nb_setval('$ccl_sysroot', none) ),
+    ( dr_deploy_target(Options, Tg) -> dr_set_target(Tg), nb_setval('$dr_eff_target', Tg) ; nb_setval('$dr_eff_target', none) ),   % --target=TRIPLE (0.131): another machine's macros, headers, types, ABI, back end and linker; a Darwin one's version by -mmacos-version-min= and its kin (1.6.174)
     findall(D, ( member(O, Options), ( O = define(_) ; O = undef(_) ), D = O ), Ds), ccl_pp_cmdline(Ds),                       % -D and -U (0.112): the macros the command line defines and undefines, before every file's own
     retractall(ccl_include_dir(_)), forall(member(include(D), Options), assertz(ccl_include_dir(D))),   % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
-    ( memberchk(target(Tg1), Options) -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
+    ( nb_current('$dr_eff_target', Tg1), Tg1 \== none -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
@@ -65,6 +67,7 @@ dr_setup(Options, Flags) :-
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
+    dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
@@ -321,6 +324,145 @@ dr_no_link(O) :- ( memberchk(compile_only, O) ; memberchk(assembly, O) ; memberc
 dr_llvm_triple(T, T2) :- catch(pp_triple_version(T, darwin, _), _, fail), catch(pp_sdk_macos(_), _, fail), atomic_list_concat([A|_], '-', T),
     catch(pp_macos_version(Mj, Mn, Sb), _, fail), !, atomic_list_concat([A, '-apple-macosx', Mj, '.', Mn, '.', Sb], T2).
 dr_llvm_triple(T, T).
+%% A DARWIN TARGET'S VERSION BY ITS FLAGS (1.6.174; clang's Darwin::AddDeploymentTarget, getDeploymentTargetFromOSVersionArg and
+%% getDeploymentTargetFromTargetArg): -mmacos-version-min= (-mmacosx-version-min=), -mios-version-min= (-miphoneos-version-min=),
+%% -mios-simulator-version-min= (-miphonesimulator-version-min=), -mtvos-version-min= (-mappletvos-version-min=),
+%% -mtvos-simulator-version-min= (-mappletvsimulator-version-min=), -mwatchos-version-min= and -mwatchos-simulator-version-min=
+%% (-mwatchsimulator-version-min=) -- the last of a platform's, iOS's and its simulator's one group. Flags of two platforms are
+%% clang's `invalid argument 'A' not allowed with 'B''; over a `darwin' triple, or the host's on a Mac, the flag gives the platform,
+%% its version and its simulator, `arm64-apple-ios15.0.0'; over a triple of one platform with no version, the flag of its own
+%% platform gives the version; else the flag that the triple's own platform or version contradicts is `overriding 'F' option with
+%% '--target=T' [-Woverriding-option]'; on Linux each is `argument unused during compilation'. A version is one to three numbers,
+%% macOS's ten or more, each part below a hundred, else `invalid version number in 'F''. Every such flag was taken by nothing, and
+%% `--target=arm64-apple-darwin -miphoneos-version-min=15.0' was macOS 10.4
+dr_deploy_target(Options, Tg) :- nb_setval('$dr_deploy_words', []),
+    (   nb_current('$ccl_isysroot', IR), IR \== none, \+ exists_directory(IR), \+ exists_file(IR),
+        ( memberchk(target(TT), Options) -> dr_apple_triple(TT, _, _, _, _) ; catch(ccl_host_os(darwin), _, fail) )
+    ->  dr_deploy_word(w('missing-sysroot', ['no such sysroot directory: \'', IR, '\'']))   % a Darwin target's -isysroot that is not there, first, as clang's
+    ;   true ),
+    findall(f(F, P, Sim, V), ( member(cpu(F), Options), dr_vmin_kind(Pre, P, Sim), atom_concat(Pre, V, F) ), Fs),
+    findall(e(P, N, V), ( dr_vmin_env(P, N), catch(os_env(N, V), _, fail), atom(V), V \== '' ), Es),
+    findall(X, ( member(cpu(F), Options), atom_concat('-mtargetos=', X, F) ), TOs),
+    (   memberchk(target(T0), Options) -> Given = given(T0)
+    ;   ( Fs \== [] ; Es \== [] ; TOs \== [] ), catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(HT) ), _, fail) -> Given = host(HT)
+    ;   Given = none ),
+    ( last(TOs, TO) -> dr_deploy_tos(Given, TO, Fs, Options, Tg) ; dr_deploy(Given, Fs, Es, Options, Tg) ).
+%% ... no Darwin target: a macOS flag is unused, any other clang's `unsupported option', each in the command's order
+dr_deploy(none, Fs, _, _, _) :- !, dr_cpu_triple(T), dr_vmin_other(Fs, T), fail.
+%% ... A `darwin' TRIPLE WITH NO FLAG TAKES THE ENVIRONMENT'S VERSION (clang's getDeploymentTargetFromEnvironmentVariables):
+%% MACOSX_DEPLOYMENT_TARGET, IPHONEOS_, TVOS_, WATCHOS_, DRIVERKIT_ and XROS_DEPLOYMENT_TARGET, an empty one none; macOS's
+%% beside one of iOS, tvOS, watchOS or visionOS gives way to it on arm64 and wins on x86-64, and any other two are `conflicting
+%% deployment targets, both 'A' and 'B' are present in environment', the first taken; a version that is not valid is `invalid
+%% version number in 'MACOSX_DEPLOYMENT_TARGET=9'', the version as parsed, `abc' 0. On a Mac the host's triple is a `darwin' one
+dr_deploy(Given, [], Es, _, Tg) :- Es \== [], ( Given = given(T0) -> true ; Given = host(T0) ), dr_apple_triple(T0, Ar, darwin, _, _), !,
+    dr_env_pick(Es, Ar, e(P, N, V)), dr_vmin_parts(V, Ns), length(Ns, K),
+    (   K =< 3, dr_os_valid(P, '', Ns) -> dr_vmin_triple(Ar, P, Ns, no, '', Tg1)
+    ;   atomic_list_concat(Ns, '.', VT), atomic_list_concat([N, '=', VT], NV), dr_deploy_word(e(vmin_invalid(NV))), Tg1 = T0 ),
+    dr_x86_simulator(Tg1, Tg).
+dr_deploy(given(T0), [], _, Options, T) :- !, dr_triple_check(T0, given(T0), Options), dr_x86_simulator(T0, T).
+dr_deploy(host(T0), [], _, _, T0) :- !.
+dr_deploy(Given, Fs, _, Options, Tg) :- ( Given = given(T0) -> true ; Given = host(T0) ),
+    (   \+ dr_apple_triple(T0, _, _, _, _) -> dr_vmin_other(Fs, T0), Tg = T0
+    ;   ( dr_vmin_clash(Fs, A, B) -> dr_deploy_word(e(vmin_not_allowed(A, B))) ; true ),   % clang goes on with the first platform's flag
+        dr_vmin_pick(Fs, f(F, P, Sim, V)), dr_target_spell(Given, Options, TS),
+        (   V == '' -> dr_deploy_word(e(vmin_missing(F))), Tg1 = T0
+        ;   dr_vmin_parts(V, Ns), length(Ns, K),
+            (   dr_apple_triple(T0, Ar, darwin, _, _) -> ( K =< 3, dr_os_valid(P, '', Ns) -> dr_vmin_triple(Ar, P, Ns, Sim, '', Tg1) ; dr_deploy_word(e(vmin_invalid(F))), Tg1 = T0 )
+            ;   dr_apple_triple(T0, Ar, P0, V0, Env),
+                (   P0 == P, V0 == '' -> ( K =< 3, dr_os_valid(P, Env, Ns) -> dr_vmin_triple(Ar, P, Ns, no, Env, Tg1) ; dr_deploy_word(e(vmin_invalid(TS))), Tg1 = T0 )   % the platform the triple's, its error the triple's
+                ;   P0 == P, dr_vmin_parts(V0, N0), append(N0, [0, 0, 0], [X1, X2, X3|_]), append(Ns, [0, 0, 0], [X1, X2, X3|_]) -> Tg1 = T0, dr_triple_check(T0, Given, Options)
+                ;   dr_deploy_word(w('overriding-option', ['overriding \'', F, '\' option with \'', TS, '\''])), Tg1 = T0, dr_triple_check(T0, Given, Options) ) ) ),
+        dr_x86_simulator(Tg1, Tg) ).
+%% ... the triple's own version where it stands: a macOS major below 10, a minor or a micro of 100 or more, a Mac Catalyst below
+%% 13.1, `invalid version number in '--target=arm64-apple-macos9'', as clang's; it built
+dr_triple_check(T0, Given, Options) :- dr_apple_triple(T0, _, P0, V0, Env), P0 \== darwin, V0 \== '', atomic_list_concat(Ps, '.', V0), maplist(dr_vmin_digits, Ps), maplist(atom_number, Ps, Ns0),
+    append(Ns0, [0, 0, 0], [A, B, C|_]), \+ dr_os_valid(P0, Env, [A, B, C]), !, dr_target_spell(Given, Options, TS), dr_deploy_word(e(vmin_invalid(TS))).
+dr_triple_check(_, _, _).
+dr_target_spell(given(T0), Options, TS) :- !, ( memberchk(target_sep, Options) -> atom_concat('-target ', T0, TS) ; atom_concat('--target=', T0, TS) ).
+dr_target_spell(host(T0), _, TS) :- atom_concat('--target=', T0, TS).
+%% ... AND BY -mtargetos= (clang's getDeploymentTargetFromMTargetOSArg): `-mtargetos=ios15.2-simulator' over a `darwin' triple
+%% is `arm64-apple-ios15.2.0-simulator', the last one's -- an OS of macos, macosx, ios, tvos, watchos, xros or visionos, its
+%% version of numbers by dots, the first three taken, and a `simulator' or `macabi' environment --, no x86 simulator of its
+%% own; another word is `invalid OS value', no version or another text of one `invalid version number', and the bounds of a
+%% flag's version hold. With a triple of a platform it is `cannot specify '-mtargetos=ios15' along with
+%% '--target=arm64-apple-macos13'', with a version flag `cannot specify 'F' along with '-mtargetos=ios15'', and on Linux it is
+%% unused. It was taken by nothing
+dr_deploy_tos(none, TO, _, _, _) :- !, atom_concat('-mtargetos=', TO, F), dr_deploy_word(u(F)), fail.
+dr_deploy_tos(Given, TO, Fs, Options, Tg) :- ( Given = given(T0) -> true ; Given = host(T0) ), atom_concat('-mtargetos=', TO, F),
+    (   \+ dr_apple_triple(T0, _, _, _, _) -> dr_deploy_word(u(F)), Tg = T0
+    ;   \+ dr_apple_triple(T0, _, darwin, _, _) -> dr_target_spell(Given, Options, TS), dr_deploy_word(e(tos_with(F, TS))), Tg = T0
+    ;   Fs \== [] -> ( dr_vmin_clash(Fs, A, B) -> dr_deploy_word(e(vmin_not_allowed(A, B))) ; true ), dr_vmin_pick(Fs, f(F1, _, _, _)), dr_deploy_word(e(tos_with(F1, F))), Tg = T0
+    ;   dr_apple_triple(T0, Ar, darwin, _, _),
+        (   \+ dr_tos_os(TO, _, _) -> dr_deploy_word(e(tos_os(TO, F))), Tg = T0
+        ;   dr_tos_os(TO, P, Rest), atomic_list_concat([VT|EPs], '-', Rest), ( EPs = [E1|_], memberchk(E1, [simulator, macabi]) -> Env = E1 ; Env = '' ),
+            (   atomic_list_concat(Ps, '.', VT), maplist(dr_vmin_digits, Ps), maplist(atom_number, Ps, Ns0), ( length(Ns0, K), K > 3 -> length(Ns, 3), append(Ns, _, Ns0) ; Ns = Ns0 ),
+                dr_os_valid(P, Env, Ns)
+            ->  ( Env == simulator -> dr_vmin_triple(Ar, P, Ns, yes, '', Tg) ; dr_vmin_triple(Ar, P, Ns, no, Env, Tg) )
+            ;   dr_deploy_word(e(vmin_invalid(F))), Tg = T0 ) ) ).
+dr_tos_os(TO, P, Rest) :- member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, visionos-xros]), atom_concat(W, Rest, TO), !.
+dr_vmin_env(macos, 'MACOSX_DEPLOYMENT_TARGET').
+dr_vmin_env(ios, 'IPHONEOS_DEPLOYMENT_TARGET').
+dr_vmin_env(tvos, 'TVOS_DEPLOYMENT_TARGET').
+dr_vmin_env(watchos, 'WATCHOS_DEPLOYMENT_TARGET').
+dr_vmin_env(driverkit, 'DRIVERKIT_DEPLOYMENT_TARGET').
+dr_vmin_env(xros, 'XROS_DEPLOYMENT_TARGET').
+dr_env_pick(Es0, Ar, E) :-
+    (   memberchk(e(macos, _, _), Es0), \+ \+ ( member(e(Q, _, _), Es0), memberchk(Q, [ios, tvos, watchos, xros]) )
+    ->  ( ( sub_atom(Ar, 0, _, _, arm) ; sub_atom(Ar, 0, _, _, aarch64) ) -> Drop = [macos] ; Drop = [ios, tvos, watchos, xros] ),
+        findall(e(P, N, V), ( member(e(P, N, V), Es0), \+ memberchk(P, Drop) ), Es1)
+    ;   Es1 = Es0, Es0 = [e(_, _, V1)|Rest], forall(member(e(_, _, V2), Rest), dr_deploy_word(e(env_conflict(V1, V2)))) ),
+    Es1 = [E|_].
+dr_vmin_other(Fs, T) :- forall(member(f(F, P, Sim, _), Fs), ( P == macos -> dr_deploy_word(u(F)) ; dr_vmin_kind(Pre, P, Sim), dr_vmin_canon(Pre) -> dr_deploy_word(e(unsupported_option(Pre, T))) ; true )).
+dr_deploy_word(W) :- nb_getval('$dr_deploy_words', Ws), append(Ws, [W], Ws1), nb_setval('$dr_deploy_words', Ws1).
+%% ... said after the -W flags are read, as clang's driver says them before the compile: an error, a warning of its group, and
+%% `argument unused' that -Qunused-arguments keeps quiet
+dr_deploy_say(Options) :- ( nb_current('$dr_deploy_words', Ws) -> true ; Ws = [] ), nb_setval('$dr_deploy_words', []),
+    forall(member(W, Ws), dr_deploy_say_(W, Options)).
+dr_deploy_say_(e(E), _) :- dr_report(cicilang, error(E, cicilang)).
+dr_deploy_say_(w(G, Parts), _) :- dr_driver_warn(G, Parts).
+dr_deploy_say_(u(F), Options) :- ( memberchk(qunused, Options) -> true ; dr_cpu_other_say(unused, F, _) ).
+%% ... AN x86 TRIPLE OF iOS, tvOS, watchOS OR visionOS IS ITS SIMULATOR (clang's canInferSimulatorFromArch): `x86_64-apple-ios17' is
+%% `x86_64-apple-ios17-simulator', TARGET_OS_SIMULATOR 1, as the object's platform; it was the device's
+dr_x86_simulator(T0, T) :- dr_apple_triple(T0, Ar, P, V, ''), sub_atom(Ar, 0, _, _, x86_64), memberchk(P, [ios, tvos, watchos, xros]), !,
+    ( P == xros -> W = xros ; W = P ), atomic_list_concat([Ar, '-apple-', W, V, '-simulator'], T).
+dr_x86_simulator(T, T).
+%% ... a link on a host that is no Mac takes no version flag: its cc is gcc, `unrecognized command-line option'
+dr_link_dropped(F) :- \+ catch(ccl_host_os(darwin), _, fail), dr_vmin_kind(Pre, _, _), atom_concat(Pre, _, F), !.
+dr_vmin_kind('-mmacos-version-min=', macos, no).
+dr_vmin_kind('-mmacosx-version-min=', macos, no).
+dr_vmin_kind('-mios-version-min=', ios, no).
+dr_vmin_kind('-miphoneos-version-min=', ios, no).
+dr_vmin_kind('-mios-simulator-version-min=', ios, yes).
+dr_vmin_kind('-miphonesimulator-version-min=', ios, yes).
+dr_vmin_kind('-mtvos-version-min=', tvos, no).
+dr_vmin_kind('-mappletvos-version-min=', tvos, no).
+dr_vmin_kind('-mtvos-simulator-version-min=', tvos, yes).
+dr_vmin_kind('-mappletvsimulator-version-min=', tvos, yes).
+dr_vmin_kind('-mwatchos-version-min=', watchos, no).
+dr_vmin_kind('-mwatchos-simulator-version-min=', watchos, yes).
+dr_vmin_kind('-mwatchsimulator-version-min=', watchos, yes).
+%% ... the last flag of each platform, and two platforms' flags in clang's order: macOS's beside iOS's, tvOS's or watchOS's, iOS's
+%% beside tvOS's or watchOS's, tvOS's beside watchOS's
+%% ... the flag's own name, in clang's `unsupported option' of another target
+dr_vmin_canon(Pre) :- memberchk(Pre, ['-mios-version-min=', '-mios-simulator-version-min=', '-mtvos-version-min=', '-mtvos-simulator-version-min=', '-mwatchos-version-min=', '-mwatchos-simulator-version-min=']), !.
+dr_vmin_last(Fs, P, F) :- findall(X, ( member(X, Fs), X = f(_, P, _, _) ), Xs), last(Xs, F).
+dr_vmin_clash(Fs, A, B) :- dr_vmin_last(Fs, macos, f(A, _, _, _)), ( dr_vmin_last(Fs, ios, f(B, _, _, _)) -> true ; dr_vmin_last(Fs, tvos, f(B, _, _, _)) -> true ; dr_vmin_last(Fs, watchos, f(B, _, _, _)) ), !.
+dr_vmin_clash(Fs, A, B) :- dr_vmin_last(Fs, ios, f(A, _, _, _)), ( dr_vmin_last(Fs, tvos, f(B, _, _, _)) -> true ; dr_vmin_last(Fs, watchos, f(B, _, _, _)) ), !.
+dr_vmin_clash(Fs, A, B) :- dr_vmin_last(Fs, tvos, f(A, _, _, _)), dr_vmin_last(Fs, watchos, f(B, _, _, _)), !.
+dr_vmin_pick(Fs, F) :- member(P, [macos, ios, tvos, watchos]), dr_vmin_last(Fs, P, F), !.
+%% ... a version as clang's VersionTuple parses it: one to four numbers of digits, `015' 15; any other text is the version 0
+%% (`-mios-version-min=abc' is iOS 0.0.0, as clang's); four numbers, a minor or a micro of 100 or more, and a macOS major below
+%% 10 are `invalid version number'. A major of 100 or more clang takes, its macro's text a character past the digits
+dr_vmin_parts(V, Ns) :- atomic_list_concat(Ps, '.', V), length(Ps, K), K =< 4, maplist(dr_vmin_digits, Ps), maplist(atom_number, Ps, Ns), !.
+dr_vmin_parts(_, [0]).
+dr_vmin_digits(P) :- atom_codes(P, Cs), Cs \== [], forall(member(C, Cs), ( C >= 0'0, C =< 0'9 )).
+dr_os_valid(P, Env, Ns) :- append(Ns, [0, 0, 0], [A, B, C|_]), B < 100, C < 100, ( P == macos -> A >= 10 ; true ), ( Env == macabi -> [A, B] @>= [13, 1] ; true ).
+%% ... the triple of a platform and its version, clang's: `arm64-apple-macosx12.3.0', `x86_64-apple-ios15.0.0-simulator'
+dr_vmin_triple(Ar, P, Ns, Sim, Env, Tg) :- ( P == macos -> W = macosx ; W = P ), ( Sim == yes -> E = '-simulator' ; Env \== '' -> atom_concat('-', Env, E) ; E = '' ),
+    append(Ns, [0, 0, 0], [A, B, C|_]), atomic_list_concat([Ar, '-apple-', W, A, '.', B, '.', C, E], Tg).
+%% ... an Apple triple's arch, platform (macos, ios, tvos, watchos, xros, driverkit, or darwin), version and environment
+dr_apple_triple(T, Ar, P, V, Env) :- atom(T), atomic_list_concat([Ar, Vd, OS|Rest], '-', T), Vd == apple, ( Rest = [Env] -> true ; Rest == [] -> Env = '' ),
+    member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, driverkit-driverkit, darwin-darwin]), atom_concat(W, V, OS), !.
 dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
@@ -1706,6 +1848,12 @@ dr_diag(F, not_lowered(int_conversion(Dir, Site, A, B)), where(_, line(L))) :- !
 dr_diag(F, not_lowered(What), where(Fn, line(L))) :- !, dr_error(F, L, ['not lowered yet: ', What, ' (function ', Fn, ')']).
 dr_diag(F, compile_failed(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).
 dr_diag(F, unknown_target(T), _) :- !, dr_error(F, 0, ['unknown target triple \'', T, '\'']).
+dr_diag(F, vmin_not_allowed(A, B), _) :- !, dr_error(F, 0, ['invalid argument \'', A, '\' not allowed with \'', B, '\'']).   % two platforms' version flags (1.6.174, dr_deploy/4)
+dr_diag(F, vmin_invalid(A), _) :- !, dr_error(F, 0, ['invalid version number in \'', A, '\'']).
+dr_diag(F, tos_with(A, B), _) :- !, dr_error(F, 0, ['cannot specify \'', A, '\' along with \'', B, '\'']).   % -mtargetos= beside a triple or a version flag (1.6.174, dr_deploy_tos/5)
+dr_diag(F, tos_os(O, A), _) :- !, dr_error(F, 0, ['invalid OS value \'', O, '\' in \'', A, '\'']).
+dr_diag(F, env_conflict(A, B), _) :- !, dr_error(F, 0, ['conflicting deployment targets, both \'', A, '\' and \'', B, '\' are present in environment']).
+dr_diag(F, vmin_missing(A), _) :- !, dr_error(F, 0, ['missing version number in \'', A, '\'']).
 dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).   % a CPU flag, in clang's words (1.6.48)
 dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)
 dr_diag(F, unsupported_argument(A, O), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\'']).
@@ -2082,7 +2230,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ;   true ),
     ( \+ dr_scans_said(F), catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),   % the words of the file's tokens once a build (1.6.167, dr_scans_said/1)
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs) ; UWs = UWs0 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
+    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs) ; UWs = UWs1 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
     ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
@@ -2131,8 +2279,85 @@ dr_hard_word(w(macho_section(_), _, _)).   % ... and a Darwin target's section t
 %% other declaration is `argument to 'section' attribute is not valid for this target: mach-o section specifier requires a
 %% segment and section separated by a comma' at the string's line (ir_macho_section_fault/2); the lowering's word of the same
 %% place goes (dr_macho_said/2). The lowering said the first one of a file's declarations and ended the build
-dr_macho_section_words(F, Ws) :- catch(pp_os(darwin), _, fail), dr_tok_file(F, Ts), findall(W, dr_macho_section_word(Ts, W), Ws0), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
+dr_macho_section_words(F, Ws) :- catch(pp_os(darwin), _, fail), dr_tok_file(F, Ts0), ( dr_macho_by_macro(F, Ts0), catch(dr_xtok_file(F, Xs, _), _, fail) -> Ts = Xs ; Ts = Ts0 ),
+    findall(W, dr_macho_section_word(Ts, W), Ws0), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
 dr_macho_section_words(_, []).
+%% ... A SECTION THAT A MACRO WRITES (1.6.174): `section(SECNAME)' over `#define SECNAME "s"', or an attribute that a macro's body
+%% holds, is read in the file's tokens after their expansion, and the word says clang's note `expanded from macro 'SECNAME''
+%% at the macro's line (dr_uattr_emit/4); the lowering said it with no note, `-w' or not
+dr_macho_by_macro(_, Ts) :- append(_, [tok(id, N, _), tok(p, '(', _), tok(id, _, _)|_], Ts), memberchk(N, [section, '__section__']), !.
+dr_macho_by_macro(F, _) :- dr_macro_holds(F, attr).
+%% AN ALIGNMENT'S ARGUMENT, IN CLANG'S WORDS (1.6.174; clang's Sema::AddAlignedAttr): GCC's `aligned(E)' -- in __attribute__ or
+%% [[gnu::aligned(E)]], of an object, a member, a parameter, a typedef, a record -- and C's `_Alignas(E)', C23's `alignas(E)':
+%% a value that is not a power of 2 is `requested alignment is not a power of 2' -- 0 too, but `_Alignas(0)', which C takes --,
+%% one past 2^32 `requested alignment must be 4294967296 bytes or smaller', and a floating value, a string or an object's value
+%% `'aligned' attribute requires integer constant', each at the attribute's name; a value that the constant evaluation does not
+%% reach says nothing. In C: C++'s words add the constant evaluation's notes. Each was taken, the layout's alignment the value
+dr_align_words(F, Ws) :- \+ catch(ccl_lang(cpp), _, fail), dr_tok_file(F, Ts0), ( dr_align_by_macro(F, Ts0), catch(dr_xtok_file(F, Xs, _), _, fail) -> Ts = Xs ; Ts = Ts0 ),
+    dr_file_enums(Ts0, Es), nb_setval('$dr_align_file', f(Ts0, Es)),
+    findall(W, dr_align_word(Ts, W), Ws0), nb_setval('$dr_align_file', none), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
+dr_align_words(_, []).
+dr_align_by_macro(_, Ts) :- append(_, [tok(id, N, _), tok(p, '(', _), tok(id, _, _)|_], Ts), memberchk(N, [aligned, '__aligned__', '_Alignas', alignas]), !.
+dr_align_by_macro(F, _) :- dr_macro_holds(F, attr).
+dr_align_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|R0], Ts), memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(R0, 0, In, _),
+    append(_, [tok(id, N, NL), tok(p, '(', _)|R1], In), memberchk(N, [aligned, '__aligned__']), dr_group(R1, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
+dr_align_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']), ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ),
+    R1 = [tok(id, N, NL), tok(p, '(', _)|R2], memberchk(N, [aligned, '__aligned__']), dr_group(R2, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
+dr_align_word(Ts, W) :- append(_, [tok(id, N, NL), tok(p, '(', _)|R1], Ts), memberchk(N, ['_Alignas', alignas]), dr_group(R1, 0, [], Args, _, _), dr_align_check(alignas, Args, NL, W).
+dr_align_check(K, Args, NL, W) :- Args \== [], \+ ( member(tok(p, ',', _), Args) ),
+    (   Args = [tok(str, _, _)|_] -> M = '\'aligned\' attribute requires integer constant'
+    ;   catch(phrase(ccl_cond_expr(E), Args), _, fail),
+        dr_align_enums(E, E1),
+        (   dr_align_file_object(E1) -> M = '\'aligned\' attribute requires integer constant'   % C's const object is no integer constant, which the evaluation folds
+        ;   catch(ccl_const_eval(E1, V), _, fail) -> ( integer(V) -> dr_align_value(K, V, M) ; M = '\'aligned\' attribute requires integer constant' )
+        ;   ( dr_align_object(E1) ; dr_align_float(E1) ) -> M = '\'aligned\' attribute requires integer constant' ) ),
+    dr_uattr_emit(M, error, NL, W).
+dr_align_value(K, V, M) :- ( K == alignas, V =:= 0 -> fail ; V =< 0 -> M = 'requested alignment is not a power of 2' ; V /\ (V - 1) =\= 0 -> M = 'requested alignment is not a power of 2' ; V > 4294967296 -> M = 'requested alignment must be 4294967296 bytes or smaller' ).
+%% ... an argument whose value is an object's or a function's, which no constant evaluation gives
+dr_align_object(E) :- dr_align_id(E, N), atom(N), ( catch(ccl_type_of(id(N), T), _, fail), T \== unknown -> true ; nb_current('$dr_align_file', f(Ts, _)), dr_file_object(Ts, N) ), !.
+%% ... an object that the file declares with a scalar type's word before its name, `int x = 4;', `const int k = 8;': a build that
+%% the store serves leaves no table of the unit's names for the scans
+dr_file_object(Ts, N) :- append(Pre, [tok(kw, K, _), tok(id, N, _), tok(p, P, _)|_], Ts), dr_scalar_kw(K), memberchk(P, ['=', ';', ',', '[']),
+    \+ dr_constexpr_decl(Pre), !.
+dr_scalar_kw(K) :- memberchk(K, [int, char, short, long, float, double, unsigned, signed, '_Bool', bool]).
+dr_align_file_object(E) :- nb_current('$dr_align_file', f(Ts, _)), dr_align_id(E, N), atom(N), dr_file_object(Ts, N), !.
+%% ... C23's constexpr object is one: its specifiers, back to the last `;', `{' or `}'
+dr_constexpr_decl(Pre) :- reverse(Pre, Rs), dr_constexpr_back(Rs).
+dr_constexpr_back([tok(p, P, _)|_]) :- memberchk(P, [';', '{', '}']), !, fail.
+dr_constexpr_back([tok(_, constexpr, _)|_]) :- !.
+dr_constexpr_back([_|Rs]) :- dr_constexpr_back(Rs).
+%% ... AND THE FILE'S OWN ENUMERATORS BY THEIR VALUES, from its tokens: `enum E { P = 2, Q, R = Q * 2 + 1 }', each value its
+%% expression's or the last one's next, for the same reason; and C23's constexpr objects of a scalar type by their initializers'
+%% values, `constexpr int k3 = 3;' (1.6.174: a build that the store served said nothing of `alignas(k3)')
+dr_file_enums(Ts, Es) :- findall(Body, ( append(_, [tok(kw, enum, _)|R0], Ts), ( R0 = [tok(id, _, _), tok(p, '{', _)|R1] -> true ; R0 = [tok(p, '{', _)|R1] ), dr_brace_body(R1, 0, [], Body) ), Bodies),
+    foldl(dr_enum_body, Bodies, [], Es1),
+    findall(N-Init, ( append(Pre, [tok(kw, K, _), tok(id, N, _), tok(p, '=', _)|R], Ts), dr_scalar_kw(K), dr_constexpr_decl(Pre), dr_init_toks(R, 0, Init) ), Ps),
+    foldl(dr_constexpr_val, Ps, Es1, Es).
+dr_init_toks([T|_], 0, []) :- T = tok(p, P, _), memberchk(P, [',', ';']), !.
+dr_init_toks([T|Ts], D, [T|Is]) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_init_toks(Ts, D1, Is).
+dr_constexpr_val(N-Init, Es0, Es) :- ( catch(phrase(ccl_cond_expr(E0), Init), _, fail), dr_align_enums_in(Es0, E0, E1), catch(ccl_const_eval(E1, V), _, fail), integer(V) -> Es = [N-V|Es0] ; Es = Es0 ).
+dr_brace_body([tok(p, '}', _)|_], 0, Acc, Body) :- !, reverse(Acc, Body).
+dr_brace_body([T|Ts], D, Acc, Body) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_brace_body(Ts, D1, [T|Acc], Body).
+dr_enum_body(Body, Es0, Es) :- dr_top_split(Body, Items), dr_enum_items(Items, -1, Es0, Es).
+dr_enum_items([], _, Es, Es).
+dr_enum_items([[tok(id, N, _)|Rest]|Is], Prev, Es0, Es) :- !,
+    (   Rest = [tok(p, '=', _)|Xs], catch(phrase(ccl_cond_expr(E0), Xs), _, fail), dr_align_enums_in(Es0, E0, E1), catch(ccl_const_eval(E1, V), _, fail), integer(V) -> true
+    ;   Rest == [], integer(Prev) -> V is Prev + 1
+    ;   V = none ),
+    ( integer(V) -> Es1 = [N-V|Es0] ; Es1 = Es0 ), dr_enum_items(Is, V, Es1, Es).
+dr_enum_items([_|Is], _, Es0, Es) :- dr_enum_items(Is, none, Es0, Es).
+dr_top_split(Ts, Items) :- dr_top_split_(Ts, 0, [], Items).
+dr_top_split_([], _, Acc, Items) :- !, ( Acc == [] -> Items = [] ; reverse(Acc, I), Items = [I] ).
+dr_top_split_([tok(p, ',', _)|Ts], 0, Acc, [I|Items]) :- !, reverse(Acc, I), dr_top_split_(Ts, 0, [], Items).
+dr_top_split_([T|Ts], D, Acc, Items) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_top_split_(Ts, D1, [T|Acc], Items).
+dr_align_float(E) :- ( E = float(_) -> true ; compound(E), E =.. [_|As], member(A, As), dr_align_float(A) ), !.
+%% ... the file's enumerators by their values: the scope that the build leaves may hold a frame's name of theirs
+dr_align_enums(E0, E) :- ( nb_current('$dr_align_file', f(_, Es)) -> true ; Es = [] ), dr_align_enums_in(Es, E0, E).
+dr_align_enums_in(Es, id(N), int(V)) :- atom(N), ( memberchk(N-V, Es) -> true ; catch(ccl_enum_value(N, V), _, fail) ), integer(V), !.
+dr_align_enums_in(_, E, E) :- \+ compound(E), !.
+dr_align_enums_in(Es, E0, E) :- E0 =.. [F|As0], maplist(dr_align_enums_in(Es), As0, As), E =.. [F|As].
+dr_align_id(id(N), N).
+dr_align_id(E, N) :- compound(E), E \= id(_), E =.. [_|As], member(A, As), dr_align_id(A, N).
 dr_macho_section_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|R0], Ts), memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(R0, 0, In, _),
     append(_, [tok(id, N, _), tok(p, '(', _)|R1], In), memberchk(N, [section, '__section__']), append(Ss, [tok(p, ')', _)|_], R1), Ss = [tok(str, _, SL)|_],
     forall(member(X, Ss), X = tok(str, _, _)), findall(C, ( member(tok(str, V, _), Ss), ( atom(V) -> atom_codes(V, Cs) ; Cs = V ), member(C, Cs) ), All),
@@ -2145,7 +2370,7 @@ dr_macho_section_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, 
 dr_ws_by_line(Ws0, Ws) :- findall(L-W, ( member(W, Ws0), arg(3, W, L0), ( integer(L0) -> L = L0 ; dr_line_file(L0, L) ) ), LWs), keysort(LWs, S), findall(W, member(_-W, S), Ws).
 dr_by_line(As, [], As) :- !.
 dr_by_line(As, [B|Bs], Cs) :- arg(3, B, LB0), dr_line_file(LB0, LB), ( append(Pre, [A|Post], As), arg(3, A, LA0), dr_line_file(LA0, LA), LA > LB -> append(Pre, [B, A|Post], As1) ; append(As, [B], As1) ), !, dr_by_line(As1, Bs, Cs).
-dr_macho_said(GWs, w(macho_section(M0), P, L)) :- P == none, dr_warn_words(macho_section(M0), M, error), member(G, GWs), G = w(tokw(M1, error), _, L1), M1 == M, ( integer(L1) -> L2 = L1 ; dr_line_file(L1, L2) ), L2 == L, !.
+dr_macho_said(GWs, w(macho_section(M0), P, L)) :- P == none, dr_warn_words(macho_section(M0), M, error), member(G, GWs), ( G = w(tokw(M1, error), _, L1) ; G = w(mnoted(tokw(M1, error), _), _, L1) ), M1 == M, ( integer(L1) -> L2 = L1 ; dr_line_file(L1, L2) ), L2 == L, !.
 %% the lowering's error that ended the build, in its function, its line and its file, for the words of the bodies that end after it
 dr_unit_err_note(F, E) :- ( E = error(not_lowered(_), where(Fn, line(L))), integer(L) -> ( nb_current('$ir_fail_file', P), atom(P), P \== none, P \== F -> File = P ; atom(Fn), catch('$ir_hfile'(Fn, P1), _, fail), atom(P1) -> File = P1 ; File = F ), nb_setval('$dr_unit_err', e(Fn, L, File)) ; true ).
 %% an attribute that an error of its arguments dropped has no word of its own more: `warn_unused_result(1)' before a function

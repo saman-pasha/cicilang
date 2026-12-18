@@ -1957,8 +1957,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   error that the build goes on from; one of a segment and a section, `"__DATA" ",__ok"`, is taken, and a section longer
   than sixteen characters is clang's word too; C23's and C++'s `[[gnu::section("x")]]` likewise (fixture
   `test/c/machosec23.c`). The lowering said the first of the file and ended the build, and said none of a declaration
-  that it does not lower nor of `[[gnu::section]]`; the lowering's word of the same place goes, and a string that a macro
-  writes is the lowering's word, which the build goes on from and `-w` silences not.
+  that it does not lower nor of `[[gnu::section]]`; the lowering's word of the same place goes, and in C, where the walk of
+  the file's items and its headers' asked each one (`ir_darwin_hdrs/1`), the lowering asks none again (1.6.174,
+  `ir_item_darwin/2`: a section in the program's own header was said at the header's line and again as the file's line of
+  that number, `dws.c:3` after `./dwsh.h:3`, from 1.6.173 on, which the driver gate's check of 1.6.161 found). A string that a macro
+  writes, `section(SECNAME)` over `#define SECNAME "s"`, and an attribute that a macro's body holds say clang's note
+  `expanded from macro 'SECNAME'` of each macro, the file's tokens read after their expansion where one of them names a
+  macro so (1.6.174; `dr_macho_by_macro/2`; fixtures `test/c/machosec2.c`, which holds both forms, and `machosec3.c` and
+  `machosec4.c`, each one form alone); they were the lowering's words, with no note
+  and under `-w` too, in 1.6.173.
 - THE SDK'S WORDS OF A DARWIN TARGET (1.6.173; clang's Darwin toolchain over `$SDKROOT`, which it makes the default of
   `-isysroot`; `dr_sdk_words/0`, `dr_sdk_unsettled/6`, `dr_sdk_family/3`, `dr_sdk_target_text/4`, `dr_driver_warn/2`;
   the preprocessor's `pp_sdk_info/3`; the test SDKs `test/c/sdk/MacOSX15.5.sdk`, of full settings, `MacOSX14.2.sdk`, of
@@ -1969,7 +1976,75 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `DisplayName`, else their canonical name, else the SDK directory's name, and the target's triple with its version, the
   system's default where the triple has none. With no settings that clang reads, an arm64 `darwin` triple and Mac
   Catalyst say it too, by the platform's name and the SDK's version, `'macOS 13.3'` and `'arm64-apple-macosx13.3.0'`,
-  and visionOS says none. `-isysroot` is not read (Not done).
+  and visionOS says none. The SDK is `-isysroot`'s first since 1.6.174, its settings and its name as `$SDKROOT`'s
+  (below).
+- THE ROOTS OF A TARGET'S HEADERS ARE CLANG'S (1.6.174; clang's Darwin and Linux toolchains, `clang -E -v`;
+  `bin/cicilang`'s `isysroot(R)` and `sysroot(R)`, `ccl_root/1`, `ccl_root_os/1`, `ccl_sdkroot/1`, `ccl_sdk_dirs/1`,
+  `ccl_toolchain_dirs/1`, `ccl_target_key/1`, the preprocessor's `pp_sdk_info/3`; fixtures `test/c/roots.c` over
+  `test/c/roots/`, each header a value of its own): `-isysroot DIR` and `-isysrootDIR`, the last of them, are a Darwin
+  target's root -- the SDK whose settings and version `pp_sdk_info/3` reads, over `$SDKROOT` --, and `$SDKROOT`, an
+  absolute path that exists and is not `/`, where no `-isysroot` names one, then `--sysroot`; a Linux target's root is
+  `--sysroot DIR` or `--sysroot=DIR` alone, and its `-isysroot` and `$SDKROOT` none. A Darwin target searches
+  ROOT/usr/local/include and ROOT/usr/include, a Linux target ROOT/usr/local/include, ROOT/usr/include/TRIPLET by its
+  architecture, ROOT/include and ROOT/usr/include, each after this compiler's own headers, and no directory of the host;
+  a Darwin target's `-isysroot` that is not there is `no such sysroot directory: 'DIR' [-Wmissing-sysroot]`, first among
+  the driver's words. A C++ summary's key holds the root, and a unit that the store keeps under one root is built again
+  under another (a check builds `roots.c` under two roots in one store); the link takes `-isysroot DIR` and
+  `--sysroot=DIR` as clang's link does. Both flags were `unknown argument`; `$SDKROOT`'s usr/include stood before the host's directories, a
+  Linux target's too.
+- A DARWIN TARGET'S VERSION BY ITS FLAGS IS CLANG'S (1.6.174; clang's Darwin::AddDeploymentTarget and
+  getDeploymentTargetFromOSVersionArg; `dr_deploy_target/2`, `dr_deploy/5`, `dr_vmin_kind/3`, `dr_vmin_clash/3`,
+  `dr_vmin_pick/2`, `dr_vmin_parts/2`, `dr_os_valid/3`, `dr_vmin_triple/6`, `dr_apple_triple/5`, `dr_triple_check/3`,
+  `dr_target_spell/3`, `dr_vmin_other/2`, `dr_deploy_say/1`, `dr_link_dropped/1`; the driver gate's 43 forms of -E -dM
+  and 44 of the words' order and the object's platform): `-mmacos-version-min=` and `-mmacosx-`, `-mios-` and
+  `-miphoneos-`, `-mios-simulator-` and `-miphonesimulator-`, `-mtvos-` and `-mappletvos-`, `-mtvos-simulator-` and
+  `-mappletvsimulator-`, `-mwatchos-`, `-mwatchos-simulator-` and `-mwatchsimulator-version-min=`, the last of a
+  platform's, a simulator's one group with its device's. Over a `darwin` triple, or the host's on a Mac, the flag gives
+  the platform, the version as clang's VersionTuple parses it and the simulator, `arm64-apple-ios15.0.0`, `abc` the
+  version 0; over a triple of one platform with no version, its own platform's flag gives the version and the triple
+  keeps its environment; a flag that the triple's platform or version contradicts is `overriding
+  '-mmacos-version-min=12' option with '--target=arm64-apple-macos13' [-Woverriding-option]`, `'-target T'` by that
+  spelling. Flags of two platforms are `invalid argument '-mmacos-version-min=12' not allowed with
+  '-mios-version-min=15'` -- macOS's before iOS's, tvOS's or watchOS's, iOS's before tvOS's or watchOS's -- and the
+  first platform's goes on; an empty version is `missing version number in 'F'`; four numbers, a minor or a micro of 100
+  or more, a macOS major below 10 and a Mac Catalyst below 13.1 are `invalid version number in 'F'`, by the target's
+  spelling where the triple gave the platform, and a triple's own version is held to the same bounds. On a Linux target
+  a macOS flag is `argument unused during compilation` -- `-Qunused-arguments` quiet --, any other `unsupported option
+  '-mios-version-min=' for target 'x86_64-linux-gnu'` by its own name, in the command's order, and a link on Linux takes
+  no such flag, which gcc refuses. Each was taken by nothing: `--target=arm64-apple-darwin -mios-version-min=15` was
+  macOS 10.4, and a Linux link of `-mmacos-version-min=12` stopped at gcc's `unrecognized command-line option`.
+- ... AND BY THE ENVIRONMENT'S VARIABLES (1.6.174; clang's getDeploymentTargetFromEnvironmentVariables; `dr_vmin_env/2`,
+  `dr_env_pick/3`; the driver gate's 30 forms): a `darwin` triple with no flag, the host's on a Mac among them, takes
+  `MACOSX_DEPLOYMENT_TARGET`, `IPHONEOS_`, `TVOS_`, `WATCHOS_`, `DRIVERKIT_` or `XROS_DEPLOYMENT_TARGET`, an empty one
+  none; macOS's beside one of iOS, tvOS, watchOS or visionOS gives way on arm64 and wins on x86-64, and any other two
+  are `conflicting deployment targets, both '15' and '16' are present in environment`, the first taken; an invalid
+  version is `invalid version number in 'MACOSX_DEPLOYMENT_TARGET=9'`, the version as parsed. A triple of a platform
+  keeps its own.
+- ... AND BY -mtargetos= (1.6.174; clang's getDeploymentTargetFromMTargetOSArg; `dr_deploy_tos/5`, `dr_tos_os/3`; the
+  driver gate's 36 forms with the object's platform): the last `-mtargetos=` over a `darwin` triple is its OS -- macos,
+  macosx, ios, tvos, watchos, xros or visionos --, its version of numbers by dots, the first three taken, and a
+  `simulator` or `macabi` environment, `arm64-apple-ios15.2.0-simulator`, with no x86 simulator of its own; another word
+  is `invalid OS value 'driverkit21' in '-mtargetos=driverkit21'`, no version or another text of one `invalid version
+  number`, and a flag's bounds hold. Beside a triple of a platform it is `cannot specify '-mtargetos=ios15' along with
+  '--target=arm64-apple-macos13'`, beside a version flag `cannot specify '-mmacos-version-min=12' along with
+  '-mtargetos=ios15'`, the variables are not read, and on Linux it is unused. It was taken by nothing.
+- AN x86 TRIPLE OF iOS, tvOS, watchOS OR visionOS IS ITS SIMULATOR (1.6.174; clang's canInferSimulatorFromArch;
+  `dr_x86_simulator/2`): `x86_64-apple-ios17` is `x86_64-apple-ios17-simulator`, by a flag or a variable too --
+  `TARGET_OS_SIMULATOR` 1 and the object's platform the simulator's. It was the device's.
+- AN ALIGNMENT'S ARGUMENT IS SAID IN CLANG'S WORDS (1.6.174; clang's Sema::AddAlignedAttr; `dr_align_words/2`,
+  `dr_align_word/2`, `dr_align_check/4`, `dr_align_value/3`, `dr_align_enums/2`, `dr_file_enums/2`, `dr_file_object/2`,
+  `dr_constexpr_decl/1`, `dr_constexpr_val/3`; fixtures `test/c/alignargs.c` and `test/c/alignargs23.c`, built again
+  where the store serves the unit): in C, GCC's `aligned(E)` -- in
+  `__attribute__` or `[[gnu::aligned(E)]]`, of an object, a member, a parameter, a typedef, a record, a local -- and
+  `_Alignas(E)`, C23's `alignas(E)`: a value that is not a power of 2 is `requested alignment is not a power of 2` -- 0
+  and a negative one too, `_Alignas(0)` taken --, one past 2^32 `requested alignment must be 4294967296 bytes or
+  smaller`, and a floating value, a string, an object's value and a const object's, which C folds not, `'aligned'
+  attribute requires integer constant`, at the attribute's name, a macro's note with it; an enumerator stands for its
+  value and a C23 constexpr object is a constant. The file's own enumerators, its constexpr objects of a scalar type by
+  their initializers and its objects are read from its tokens, as a build that the store serves leaves no table of the
+  unit's names (`alignas(k3)` over `constexpr int k3 = 3;` said nothing there); a value that no evaluation reaches says
+  nothing. Each
+  was taken, the layout's alignment the value.
 
 ### Compile and link
 
@@ -13505,10 +13580,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   reader's rule of the name.
 - THE PROGRAM'S C++ SYMBOLS ARE HELD TO CLANG++'S OVER NETS OF DECLARATIONS (1.6.171; `test/symnet.sh`, the 16 files
   `test/cpp/symnet_*.cpp` since 1.6.172, `test/cpp/symnet.syms` written by the script with clang++ 23, 257 symbols; the
-  driver gate's
-  check, which the mac job runs too; and the pair `test/cpp/link/params_helper.cpp` by clang++ with `params_main.cpp` by
-  cicilang++, which link both ways and whose object's 42 symbols -- 16 strong, 5 weak, 21 undefined -- are clang++'s, in
-  the C++ gate, the cross gate and the Mac's gate). A net declares each function once and uses it once, so that both
+  driver gate's check, which the mac job runs too, asks x86-64 Linux's symbols by `--target=x86_64-linux-gnu` on every
+  host since 1.6.174 -- a Mac's own target names other symbols, and `__float128` is no type of arm64's, so the mac job
+  over 1.6.171 failed the check by the table's host --; and the pair `test/cpp/link/params_helper.cpp` by clang++ with
+  `params_main.cpp` by cicilang++, which link both ways and whose object's 42 symbols -- 16 strong, 5 weak, 21 undefined
+  -- are clang++'s, in the C++ gate, the cross gate and the Mac's gate). A net declares each function once and uses it
+  once, so that both
   compilers name its symbol; the first nets found each fault below, none of which a fixture of 1.6.140 to 1.6.156 had
   met:
   A PARAMETER'S ADJUSTED TYPE ([dcl.fct]/5; `cpp_ita_ptype/2`, `cpp_ita_top_adjust/2`; in a call's key
@@ -13546,6 +13623,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   an enumeration or a template-id through a namespace, `n2::B<T> &` and `n2::B<int> &`, kept this compiler's name,
   `t2.int`; the name is the one that the scope's namespaces key (`cpp_ns_key/3`) or the bare one. A scope that is a
   class or the pattern's parameter, `typename T::type`, is spelled by no clause still.
+  A LIBRARY NAMESPACE'S KEYED TYPE THAT NO TABLE HOLDS IS ITS BARE NAME'S (1.6.174, the mac job over 1.6.171;
+  `cpp_ita_bare_key/2`, a `cpp_ita_type/5` clause before the general one; the C++ gate's c50): over Apple's SDK libc++'s
+  `using size_t = decltype(sizeof(int));` is noted by its bare name, where no global `size_t` stood yet, and
+  `__next_prime(size_t)` names it `std.size_t` after the SDK's `<sys/_types/_size_t.h>` defined one, so the symbol was
+  `_ZNSt3__112__next_primeENS_10std.size_tE`, which libc++'s library has not, and `test/cpp/run/stdunorderedmap.cpp` did
+  not link on the Mac; a key `NS.X` that is no typedef, no class and no tag is spelled as X's type where X is a typedef,
+  `_ZNSt3__112__next_primeEm`. The order of the keys is no rule of this step's (Not done).
   Not listed by the nets: a table's own symbols, which the unit of the key function emits, a local name's, the C++
   gate's (`locals.cpp`), and an unnamed namespace's. (1.6.171)
 - THE TABLE OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.172; Itanium 5.2.3;
@@ -21264,7 +21348,10 @@ in the first topic (The ccllib gate).
   where a plain local's is 1); in C++ the program's call is the lowering's (`cpp_builtin_call/3`), where every one was
   0, and libc++'s stays 0. `__builtin_prefetch(p, rw, locality)` is `llvm.prefetch`, rw 0 and locality 3 where they are
   left out, the program's in C++ too; `__builtin_object_size(p, type)` and `__builtin_dynamic_object_size` are
-  `llvm.objectsize`, the least size for a type of 2 or 3; `__builtin_assume_aligned(p, a)` is p, a `void *`;
+  `llvm.objectsize`, the least size for a type of 2 or 3, a null pointer constant's `ptr null` and another integer's
+  pointer by `inttoptr` (1.6.174; the mac job over 1.6.171: `vsnprintf(0, 0, f, ap)` over Apple's `__darwin_obsz(0)`
+  wrote `ptr 0`, which LLVM refuses, and `test/c/run/valistcopy.c` did not build on the Mac);
+  `__builtin_assume_aligned(p, a)` is p, a `void *`;
   `__builtin_assume(e)` in C is `llvm.assume` of e, as C++23's `[[assume(e)]]` is, an operand that calls, assigns or
   steps dropped, as clang drops it (1.6.84, `ir_assume_effects/1`; it was `call to undeclared function`);
   `__builtin_frame_address(n)` and `__builtin_return_address(n)` are `llvm.frameaddress` and `llvm.returnaddress`, and
@@ -24484,11 +24571,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
-- THE SDK BEYOND `$SDKROOT`, WHAT 1.6.173 LEAVES (the driver topic's rules of the SDK): `-isysroot`, which clang reads
-  first, is not read, nor `-mmacos-version-min=` against the SDK. A Mach-O section whose string a macro writes, `#define
-  SECNAME "s"`, is the lowering's word, at each declaration and under `-w` too, with no note `expanded from macro
-  'SECNAME'`, as the file's tokens tell an attribute's own strings alone. An attribute's argument errors of `aligned` --
-  `'aligned' attribute requires an integer constant`, a power of 2 -- say nothing (found by 1.6.173's probes).
+- THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
+  alignments): a root's System/Library/Frameworks, which a Darwin target searches for `<Foo/Foo.h>`, is not searched; a
+  C++ build under `--sysroot` takes libc++ from this compiler's places, not from the root's usr/include/c++/v1; a
+  version flag's major of 100 or more, whose macro clang writes with a character past the digits, is no check's. In C++
+  an alignment's argument says nothing -- clang++ adds the constant evaluation's notes and a template instance's --, and
+  in C an enumerator or an object of a library header in an alignment's argument says nothing where the build's tables
+  hold it not, a build that the store serves. A library type's key follows the order of the headers that note it --
+  libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a key
+  that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not
+  held to one rule. A root's headers are the program's own unless a library's place holds them, where clang takes a root's
+  directories as the system's: a warning in such a header is said, where clang says none, and the root in the C++
+  summaries' key, which guards a root at a library's place (a Mac's SDK), is held by no check on this box.
 
 ### The safe part
 

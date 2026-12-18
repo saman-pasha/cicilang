@@ -980,7 +980,7 @@ ccl_cmdline_key(K) :- ( nb_current('$pp_cmdline', L), L \== [] -> msort(L, L1), 
 %% ... AND PER MACHINE (0.161): a header read for another machine (`--target=') is read under its macros -- `__aarch64__',
 %% `__CHAR_UNSIGNED__', the quad's `__LDBL_*' -- and this compiler's own `<limits.h>' and `<float.h>' have one path for every
 %% machine, so a host's summary of one was VALID for a target's read (its deps unchanged) and served it the host's limits
-ccl_target_key(K) :- ( nb_current('$ccl_target', target(A, O, T)), \+ ( catch(ccl_host_arch(A), _, fail), catch(ccl_host_os(O), _, fail) ) -> atom_concat('@', T, K) ; K = '' ).
+ccl_target_key(K) :- ( nb_current('$ccl_target', target(A, O, T)), \+ ( catch(ccl_host_arch(A), _, fail), catch(ccl_host_os(O), _, fail) ) -> atom_concat('@', T, K0) ; K0 = '' ), ( ccl_root(R) -> atomic_list_concat([K0, '@root=', R], K) ; K = K0 ).   % ... and the root of its headers that the command names (1.6.174, ccl_root/1)
 %% ... AND PER CONFIGURATION OF libc++ (0.191): a header read under -fno-rtti is read under other macros (`__cpp_rtti'
 %% undefined), and its deps are the same files; the default configuration adds nothing, so its summaries keep their names
 ccl_config_key(K) :- ( nb_current('$ccl_rtti', no) -> K1 = '@no-rtti' ; K1 = '' ), ( nb_current('$ccl_exceptions', no) -> K2 = '@no-exceptions' ; K2 = '' ), ( pp_opt_table(OT) -> atom_concat('@', OT, K3) ; K3 = '' ), ( pp_cpu_table(A, Kd, C) -> atomic_list_concat(['@', A, '-', Kd, '-', C], K4) ; K4 = '' ), ( nb_current('$ccl_cpu_flags', Fl), Fl \== [] -> term_to_atom(Fl, FA), atom_concat('@', FA, K5) ; K5 = '' ), atomic_list_concat([K1, K2, K3, K4, K5], K).   % ... and -fno-exceptions (0.193), and -O's and a CPU's macros (1.6.161, pp_opt_table/1, pp_cpu_table/3)
@@ -1462,7 +1462,8 @@ ccl_user_dirs(Ds) :-
 ccl_toolchain_dirs(Ds) :-
     ( ccl_lang(cpp) -> ccl_cxx_dirs(Cxx) ; Cxx = [] ),
     ccl_own_include_dirs(Own), ccl_sdk_dirs(Sdk),
-    append(Cxx, Own, D1), append(D1, ['/usr/local/include', '/opt/homebrew/include'], D2), append(D2, Sdk, D3),
+    ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), Loc = [RL] ; Loc = ['/usr/local/include', '/opt/homebrew/include'] ),   % a root's own local prefix, not the host's (1.6.174, ccl_root/1)
+    append(Cxx, Own, D1), append(D1, Loc, D2), append(D2, Sdk, D3),
     ccl_existing_dirs(D3, Ds).
 
 %% ONE C++ library, the first found: two libc++ trees on the path mix their
@@ -1482,9 +1483,13 @@ ccl_debian_llvm_roots(Ds) :-
         msort(Ps, Ss), reverse(Ss, Rs), findall(D, member(_-D, Rs), Ds)
     ;   Ds = [] ).
 ccl_own_include_dirs(Ds) :- ccl_library_dirs(Ls), findall(D, ( member(L, Ls), atom_concat(L, '/include', D) ), Ds).
+ccl_sdk_dirs(Ds) :- ccl_root(R), !,   % THE ROOT THAT THE COMMAND NAMES (1.6.174): a Darwin target's R/usr/include, a Linux target's multiarch directory, R/include and R/usr/include, as clang -E -v lists them
+    (   ccl_root_os(darwin) -> atom_concat(R, '/usr/include', D), Ds = [D]
+    ;   ( nb_current('$ccl_target', target(A, linux, _)) -> true ; catch(ccl_host_arch(A), _, fail) ), ( A == arm64 -> Tr = 'aarch64-linux-gnu' ; Tr = 'x86_64-linux-gnu' ),
+        atomic_list_concat([R, '/usr/include/', Tr], M), atom_concat(R, '/include', I), atom_concat(R, '/usr/include', U), Ds = [M, I, U] ).
 ccl_sdk_dirs(Ds) :- ccl_cross_sysroot(R), !, atom_concat(R, '/include', D), Ds = [D, '/usr/include'].   % ANOTHER MACHINE'S C LIBRARY (0.131): the cross sysroot's headers, as clang --target searches them, and never this host's multiarch directory
 ccl_sdk_dirs(Ds) :-
-    ( catch(os_env('SDKROOT', S), _, fail), S \== '' -> atom_concat(S, '/usr/include', D0), Ds = [D0|Ds1] ; Ds = Ds1 ),
+    Ds = Ds1,   % $SDKROOT is a Darwin target's root (ccl_root/1, 1.6.174), and no directory of a Linux target's
     ccl_multiarch_dirs(M),
     append(['/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include',
             '/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include'], M, D2),
@@ -1492,6 +1497,12 @@ ccl_sdk_dirs(Ds) :-
 %% a target of another machine (dr_set_target/1) on Debian and Ubuntu: the cross toolchain's sysroot, /usr/<triplet>
 ccl_cross_sysroot(R) :- nb_current('$ccl_target', target(A, linux, _)), \+ catch(ccl_host_arch(A), _, fail),
     ( A == arm64 -> R = '/usr/aarch64-linux-gnu' ; A == x86_64 -> R = '/usr/x86_64-linux-gnu' ), atom_concat(R, '/include', D), exists_directory(D).
+%% THE ROOT OF THE HEADERS THAT THE COMMAND NAMES (1.6.174; clang's Darwin and Linux toolchains): a Darwin target's -isysroot,
+%% else $SDKROOT, else its --sysroot; a Linux target's --sysroot, its -isysroot and $SDKROOT no root of the driver's directories
+ccl_root(R) :- ccl_root_os(O), ( O == darwin, nb_current('$ccl_isysroot', R), R \== none -> true ; O == darwin, ccl_sdkroot(R) -> true ; nb_current('$ccl_sysroot', R), R \== none ), atom(R), !.
+%% ... $SDKROOT, as clang makes it the default of a Darwin target's -isysroot: an absolute path that exists and is not `/'
+ccl_sdkroot(R) :- catch(os_env('SDKROOT', R), _, fail), atom(R), sub_atom(R, 0, 1, _, '/'), R \== '/', catch(exists_directory(R), _, fail).
+ccl_root_os(O) :- ( nb_current('$ccl_target', target(_, O0, _)) -> O = O0 ; catch(ccl_host_os(O), _, fail) ), !.
 %% DEBIAN AND UBUNTU SPLIT THE C LIBRARY'S HEADERS, and the split half comes FIRST: <bits/...>
 %% and <sys/cdefs.h> live in /usr/include/<triplet>, which clang searches before /usr/include
 %% (`clang -E -v' lists it there). Without it the closure of <stdio.h> stops at 146 lines against

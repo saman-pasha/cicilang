@@ -52,6 +52,7 @@ c_checks :-
     c22, c23, c24, c25, c26, c27, c28, c29, c30, c31, c32, c33,
     section('the Itanium mangler (0.73, 0.75): nine symbols of clang++ and the shipped library, spelled from the desugaring own terms -- substitutions, nested names, template instances, K, C1/D1, an operator, a prefix as a type'),
     c34,
+    c50,
     c35,
     c36,
     c37, c38, c39, c40, c41, c42, c43, c44, c45, c46, c47, c48,
@@ -234,6 +235,12 @@ c34 :- check('the Itanium mangler spells clang++ and the shipped library nine sy
       ita_name([inst(basic_ostream, [base([], [char]), base([], [typedef(ctc)])]), plain(sentry)], '$ctor', [], [param(ref([], base([], [typedef(bos)])), a)], '_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_'),
       ita_name([inst(basic_istream, [base([], [char]), base([], [typedef(ctc)])])], operator('>>'), [], [param(ref([], base([], [int])), a)], '_ZNSt3__113basic_istreamIcNS_11char_traitsIcEEErsERi'),
       ita_clear )).
+
+c50 :- check('the Itanium mangler spells a library namespace\'s keyed type that no table holds as its bare name\'s type (1.6.174, the mac job over 1.6.171): over Apple\'s SDK libc++\'s size_t is noted by its bare name and __next_prime(size_t) names it std.size_t, whose symbol was _ZNSt3__112__next_primeENS_10std.size_tE; a keyed name that a typedef holds keeps its own',
+    ( ita_facts, ccl_note_typedef(lkz_t, base([], [unsigned, long])), ccl_note_typedef('std.lkd_t', base([], [long])), ccl_note_typedef(lkd_t, base([], [int])),
+      ita_name([], '__next_prime', [], [param(base([], [typedef('std.lkz_t')]), n)], '_ZNSt3__112__next_primeEm'),
+      ita_name([], pd, [], [param(base([], [typedef('std.lkd_t')]), n)], '_ZNSt3__12pdEl'),
+      forall(member(N, [lkz_t, 'std.lkd_t', lkd_t]), ccl_tab_del('$ccl_typedefs', N)), ccl_tables_changed, ita_clear )).
 
 c37 :- check('the Itanium mangler spells a function type, an array and the substitutions among them (0.117): void (*)(int, ...) is PFvizE, int (&)[4] is RA4_i, and two void (*)() are PFvvE and S1_ -- the symbols std::set_terminate(void (*)()) is shipped under; volatile is V before K, the group one candidate: const volatile void * is PVKv and its second use S1_ (libc++\'s __cxx_atomic_notify_one)',
     ( ita_facts,

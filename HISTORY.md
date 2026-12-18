@@ -490,6 +490,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.171 | the program's C++ symbols are held to clang++'s over 13 nets of declarations, 200 symbols -- a parameter's adjusted type, an inline namespace, two namespaces that declare one name by the function's own name, a path that a deeper path ends with keyed by its whole, a member template's instance and its explicit instantiation, a template-id over a value parameter, a template whose pattern names a type through its namespaces, a pointer to a member of a class named through a scope, sizeof's type by an alias, a block's extern a member of its namespace --; and three faults of every version before it are mended: LLVM's `va_arg` stands in a block of its own where the list's address is a value, since a function that walks a `va_list` parameter stopped with a segmentation fault at `-O0` on x86-64; two declarations of a function compare their parameters' adjusted types, where `int f(int a[]);` before `int f(int *a) {...}` was `conflicting types`; a parameter of function type is the pointer to the function, where it was called through its slot; on aarch64 Linux a `va_list` argument is a copy; a value thrown away in a library header's macro's argument says the macro's note | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 743, driver 689, objects 29, proof, mac 52, cross 393, libcxx 24, cpp 2423, ccllib 806; 40 of 40 broken copies caught |
 | 1.6.172 | a const object of static storage is a `constant`, as clang's is, a class's table too, where each was a writable `global`; each declarator of a declaration is a name of its namespace, where `namespace n { int a = 1, b = 2; }` beside the file's own `b` was one object; an object of static storage that no constructor makes is destroyed after main, where its destructor never ran; a global array of objects is constructed element by element and destroyed, where `K kz[2];` was never constructed and `std::string names[2] = {...};` was refused; an `extern` definition that the run time makes, a global of a class of plain data given run-time items and `auto *p = &g;` at namespace scope build; a block's `thread_local` object is static and a thread's scalar is made once a thread; a scoped enumeration defined with its objects has its fixed type; a mutable member is written through a const object; a qualified name before its declaration is refused in clang++'s words; an explicit instantiation by its declarator alone and an instance that only a pointer names; the table of a class whose key function another unit defines is declared alone, and a pure slot holds `__cxa_pure_virtual`; 16 nets, 257 symbols | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 745, driver 694, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2453, ccllib 806; 85 of 85 broken copies caught |
 | 1.6.173 | the twelve driver checks that the mac job over 1.6.170 failed, mended from their reductions on a copy of the Mac's SDK that this box rebuilt from the job's kept text: a `darwin` triple's version from `$SDKROOT`, the SDK's words and its version in the object; a library builtin's `__builtin_` form with its function's attribute, a name that the unit owns or of C++ linkage none, the wide string functions; a Darwin target's section at each declaration, `[[gnu::section]]` among them; a deprecated function under a nested library header; and the words around an error: a body's words before an error were said after it from 1.6.167 (`RWs` named two lists), the words of code that no path reaches are said at the body's end, and a call of a function that nothing declares goes on, as clang's does | the flow gate GREEN, 0 findings; the chain owed to the next steps'; 28 of 28 broken copies caught |
+| 1.6.174 | the roots of a target's headers as clang's -- `-isysroot`, `$SDKROOT` and `--sysroot`, a Linux target's multiarch directory --, a Darwin target's version by `-mmacos-version-min=` and its twelve kin and by the six `*_DEPLOYMENT_TARGET` variables and by `-mtargetos=`, with clang's words, an x86 device's simulator, a section that a macro writes with its notes and an alignment's argument in clang's words, C23's constexpr objects where the store serves the unit; and the mac job's three faults over 1.6.171: an object size of a null pointer constant, a libc++ key that no table holds, the symbols' net by the host's target; and a section in the program's own header that 1.6.173 said twice | the C gates: flow 0 findings, reader 187, compile 745, driver 709 and 1 mended, objects 29, proof, mac 53; cpp, cross, libcxx and ccllib owed to 1.6.175's chain; 41 of 42 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38099,3 +38100,98 @@ target against x86-64 Linux's table. And the Mac's gate's `stdunorderedmap` did 
 SDK. No job runs over 1.6.172 or this step alone: the job over 1.6.174 carries the three steps.
 
 **THE GATES.** THE CHAIN DID NOT RUN OVER THIS STEP ALONE, on the owner's word to run fewer chains: the flow gate over its tree GREEN, 0 findings (692 s), and the driver gate's checks of its rules, each ok over its tree; the gates over the next steps' trees, each of which holds this step whole, carry its numbers.
+
+## 1.6.174 — the roots of a target's headers and a Darwin target's version as clang's, the alignments' and the sections' words, and the mac job's three faults over 1.6.171
+
+**1.6.174: `-isysroot` AND `--sysroot` NAME THE ROOT OF A TARGET'S HEADERS, AND A DARWIN TARGET'S VERSION COMES FROM
+`-mmacos-version-min=` AND ITS TWELVE KIN, FROM `-mtargetos=` AND FROM THE ENVIRONMENT'S SIX VARIABLES, EACH WITH CLANG'S WORDS; THE PROBES OF THE
+RECORDS THAT 1.6.173 LEFT FOUND THE NOTES OF A SECTION THAT A MACRO WRITES AND AN ALIGNMENT'S ARGUMENT; AND THE THREE FAULTS OF
+THE MAC JOB OVER 1.6.171 THAT 1.6.173 DID NOT MEND ARE MENDED FROM THEIR REDUCTIONS.** Every form was probed against clang 23
+first: 43 forms of the version flags in `-E -dM`'s macros and words, 44 in the words' order and the object's platform and
+version, 30 of the variables, 36 of `-mtargetos=`, 15 of the roots and 24 of `-isysroot`'s SDK, each held to clang's lines by
+a driver check of its own.
+
+**THE ROOTS.** Both flags were `unknown argument`. A Darwin target's root is `-isysroot`'s, else `$SDKROOT`'s, else
+`--sysroot`'s; a Linux target's is `--sysroot`'s alone. A Darwin target searches ROOT/usr/local/include and ROOT/usr/include, a
+Linux target ROOT/usr/local/include, its multiarch directory, ROOT/include and ROOT/usr/include, as `clang -E -v` lists them,
+and no directory of the host. `-isysroot`'s SDK gives the version of a `darwin` triple and the module's `SDK Version` over
+`$SDKROOT`'s; a Darwin target's `-isysroot` that is not there is `no such sysroot directory`. `$SDKROOT` was a directory of a
+Linux target's search too, and stood before the host's directories of a Darwin target's. The test roots `test/c/roots/` hold
+each header with a value of its own, so the check sees which directory gave it.
+
+**THE VERSIONS.** The thirteen spellings of the flags were taken by nothing: `--target=arm64-apple-darwin
+-mios-version-min=15` was macOS 10.4. Over a `darwin` triple the flag gives the platform, its version as clang's VersionTuple
+parses it -- `abc` is 0 -- and its simulator; over a triple of one platform with no version its own flag gives the version;
+else the flag that the triple contradicts is `overriding '-mmacos-version-min=12' option with '--target=arm64-apple-macos13'`,
+by `-target`'s spelling where the command wrote it so. Flags of two platforms are `invalid argument ... not allowed with ...`,
+the first platform's going on; an empty version is `missing version number`; four numbers, a minor or a micro of 100 or
+more, a macOS major below 10 and a Mac Catalyst below 13.1 are `invalid version number`, by the target's spelling where the
+triple gave the platform, and a triple's own version is held to the same bounds. On Linux a macOS flag is `argument unused
+during compilation` -- once, `-Qunused-arguments` quiet, no word of gcc's link, which refused it --, and any other is
+`unsupported option '-mios-version-min=' for target`. The words are said after the -W flags are read, so `-w`, `-Wno-` and
+`-Werror` act on them.
+
+**THE ENVIRONMENT.** A `darwin` triple with no flag, the host's on a Mac, takes `MACOSX_DEPLOYMENT_TARGET`,
+`IPHONEOS_DEPLOYMENT_TARGET` and their four kin: macOS's beside another gives way on arm64 and wins on x86-64, any other two
+are `conflicting deployment targets`, and an invalid one names the variable and the version as parsed.
+
+**-mtargetos=.** The last `-mtargetos=ios15.2-simulator` over a `darwin` triple is its OS, version and environment, with no
+x86 simulator of its own; another word is `invalid OS value`, no version `invalid version number`, and beside a triple of a
+platform or a version flag it is `cannot specify ... along with ...`, by 36 forms with the object's platform. It was taken by
+nothing.
+
+**AN x86 DEVICE IS ITS SIMULATOR.** `x86_64-apple-ios17` predefined `TARGET_OS_SIMULATOR` 0 and the device's platform in the
+object; clang's triple is `x86_64-apple-ios17.0.0-simulator`, for iOS, tvOS, watchOS and visionOS, by a flag and a variable too.
+
+**A SECTION THAT A MACRO WRITES.** 1.6.173 left `section(SECNAME)` over `#define SECNAME "s"` to the lowering, with no note.
+The file's tokens are read after their expansion where a section names a macro or a macro's body holds an attribute, and each
+word says clang's notes of the macros, an attribute in a macro's body and a macro of a macro among them (`test/c/machosec2.c`).
+
+**AN ALIGNMENT'S ARGUMENT.** `aligned(3)`, `_Alignas(5)`, `aligned(x)` and `aligned(1.5)` were taken, and a layout's alignment
+was the value. In C each is clang's error at the attribute's name now: not a power of 2 -- 0 and a negative value too,
+`_Alignas(0)` taken --, past 2^32, and not an integer constant -- a floating value, a string, an object's value and a const
+object's, which C does not fold --, with a macro's note; an enumerator stands for its value and C23's constexpr object is a
+constant. A first form asked the build's tables, and the build that the store serves left none: `aligned(E3)` over the
+file's own enumerator was `requires integer constant` with no target and right with one. The file's own enumerators and
+objects are read from its tokens.
+
+**THE STORE'S RUN, AND THE COPIES THAT NO CHECK CAUGHT.** The first run of the broken copies left five not caught. The checks
+built each fixture once, and two rules act only where the store serves a unit: the alignment's check builds its fixtures again
+in one store now, and that run found a fault of its own -- C23's `constexpr int k3 = 3;` had no value in the served build, and
+`alignas(k3)` said nothing; the file's constexpr objects of a scalar type are read from its tokens too (`dr_file_enums/2`). Two
+copies of the forms that read a section's macros were each covered by the other, as `test/c/machosec2.c` holds both forms:
+`machosec3.c` holds the string's macros alone and `machosec4.c` the attribute's macro alone. And a check builds `roots.c` under
+two roots in one store, each its own root's values. The copy of the root in the target's key (`@root=R`, `ccl_target_key/1`)
+stays not caught on this box: a root's headers here are the program's own, read in each run, and only a root at a library's
+place -- a Mac's SDK -- keeps its headers by their names in the C++ summaries, whose key it guards; Not done records it.
+
+**THE DRIVER GATE FOUND 1.6.173'S FAULT.** 1.6.173 went out with no chain of its own, and the driver gate over this step's
+tree failed one check, 1.6.161's of a section in the program's own header: `./dwsh.h:3` was said, and `dws.c:3` after it,
+the same words at the file's line of the same number. 1.6.173 let the build go on after a section's word, and the
+lowering's ask of each item said again what the walk of the file's items and its headers' (`ir_darwin_hdrs/1`) had said
+at the header's line; 1.6.173's own tree fails the check too. In C the lowering asks no item again where that walk ran
+(`ir_item_darwin/2`); C++'s units, which the desugaring makes, are asked at the lowering alone.
+
+**THE FLOW GATE'S SPLIT.** The first flow gate over the step's tree found `dr_macho_section_words/2`'s last clause after the
+alignment's helpers, which the step put between its clauses; the clause stands with the first again.
+
+**THE MAC JOB'S THREE FAULTS.** Each was reduced on the copy of the Mac's SDK that 1.6.173 rebuilt. `vsnprintf(0, 0, f, ap)`
+over Apple's `__darwin_obsz(0)` lowered `__builtin_object_size(0, 1)` as `llvm.objectsize(ptr 0, ...)`, which LLVM refuses;
+a null pointer constant is `ptr null` and another integer an `inttoptr`, as clang's. Over Apple's SDK libc++'s `using size_t =
+decltype(sizeof(int));` is noted by its bare name, as no global `size_t` stood yet, and `__next_prime(size_t)` names
+`std.size_t` after `<sys/_types/_size_t.h>` defined one: the symbol was `_ZNSt3__112__next_primeENS_10std.size_tE`, which
+libc++'s library has not. The mangler spells a library key that no table holds as its bare name's type,
+`_ZNSt3__112__next_primeEm`, and the C++ gate's new check c50 holds it; the order of the keys is recorded in Not done. And the
+net of the program's C++ symbols asked the Mac's own target against x86-64 Linux's table, where `__float128` is no type of
+arm64's: the check asks `--target=x86_64-linux-gnu` on every host.
+
+**THE BROKEN COPIES.** 42 copies of the step's rules, each a tree with one rule broken, run through the driver gate's checks
+that its rule names and held to the unbroken tree's lines, CAUGHT 41 OF 42: the five that the first run left were run
+again over the checks above, and four are caught; the copies of the constexpr objects' values and of the driver's mend, added
+with them, are caught; R7, the root in the target's key, is the one that no check on this box reaches. The copy of the
+mangler's bare key, which no Linux build meets, fails the C++ gate's c50.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.174 is started on its pushed commit, and its verdict is the next entry's; it carries 1.6.172 and
+1.6.173, over which no job ran.
+
+**THE GATES.** THE C GATES OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home, and not the whole chain, on the owner's word to run fewer chains: the flow gate GREEN, 0 findings (680 s, over the tree before the driver's mend; again over the mended tree, 682 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 745 ok and 0 failed (76 s); the driver RED, 709 ok and 1 failed (1651 s) -- 1.6.161's check of a section in the program's own header, 1.6.173's fault, mended above and its check ok over the mended tree; the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (261 s). The C++ gate, the cross gate, the library read and the ccllib gate are owed to the chain over 1.6.175's tree, which holds this step and 1.6.173 whole.
