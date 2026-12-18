@@ -55,7 +55,9 @@ dr_setup(Options, Flags) :-
     findall(SR, member(sysroot(SR), Options), SRs), ( last(SRs, SR1) -> nb_setval('$ccl_sysroot', SR1) ; nb_setval('$ccl_sysroot', none) ),
     ( dr_deploy_target(Options, Tg) -> dr_set_target(Tg), nb_setval('$dr_eff_target', Tg) ; nb_setval('$dr_eff_target', none) ),   % --target=TRIPLE (0.131): another machine's macros, headers, types, ABI, back end and linker; a Darwin one's version by -mmacos-version-min= and its kin (1.6.174)
     findall(D, ( member(O, Options), ( O = define(_) ; O = undef(_) ), D = O ), Ds), ccl_pp_cmdline(Ds),                       % -D and -U (0.112): the macros the command line defines and undefines, before every file's own
-    retractall(ccl_include_dir(_)), forall(member(include(D), Options), assertz(ccl_include_dir(D))),   % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
+    retractall(ccl_include_dir(_)), forall(member(include(D0), Options), ( dr_sysroot_dir(D0, D), assertz(ccl_include_dir(D)) )),   % -iwithsysroot's and -iframeworkwithsysroot's under the root (1.6.176, dr_sysroot_dir/2)
+    findall(D, ( member(sysdir(D0), Options), dr_sysroot_dir(D0, D) ), SyDs), nb_setval('$ccl_sys_dirs', SyDs),   % the system directories that the command names (1.6.176, ccl_sys_header/1)
+    % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
     ( nb_current('$dr_eff_target', Tg1), Tg1 \== none -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
@@ -71,6 +73,14 @@ dr_setup(Options, Flags) :-
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
+%% A DIRECTORY UNDER THE ROOT (1.6.176; clang's -iwithsysroot and -iframeworkwithsysroot, InitHeaderSearch's AddPath): an
+%% absolute name is joined to the root, a relative one stays; the root of a Darwin target is its headers' (ccl_root/1:
+%% -isysroot, $SDKROOT, --sysroot), another target's -isysroot, else its --sysroot -- clang's cc1 -isysroot
+dr_sysroot_dir(wsr(D), A) :- !, ( sub_atom(D, 0, 1, _, '/'), dr_withsysroot(R) -> atom_concat(R, D, A) ; A = D ).
+dr_sysroot_dir(fw(D0), fw(D)) :- !, dr_sysroot_dir(D0, D).
+dr_sysroot_dir(D, D).
+dr_withsysroot(R) :- ccl_root_os(darwin), !, ccl_root(R).
+dr_withsysroot(R) :- ( nb_current('$ccl_isysroot', R), R \== none -> true ; nb_current('$ccl_sysroot', R), R \== none ), atom(R).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
 %% -march=native; 1.6.48): the embedded LLVM takes clang's default CPU for the triple where no flag names one
 %% (module/ccl_llvm.cicili), `--cpu=NAME' and `--features=+a,+b'. On x86 the last -march= names the CPU -- `native' the
@@ -124,7 +134,7 @@ dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warn
 %% name of its directory, and the target's triple with its version, the system's default where the triple gives none. The SDK
 %% of a platform is named for it: MacOSX for macOS and Mac Catalyst, iPhone for iOS, AppleTV, Watch, XR and DriverKit; visionOS is
 %% told by the settings alone, an SDK of none saying nothing of it
-dr_sdk_words :- ( nb_current('$ccl_target', target(_, darwin, T)) -> true ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T) ), _, fail) ), atom(T),
+dr_sdk_words :- ( nb_current('$ccl_target', target(_, O, T0)) -> O == darwin, T = T0 ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T) ), _, fail) ), atom(T),   % another system's target on a Mac host says none (1.6.176: a Linux target's was the SDK's settings word)
     catch(pp_sdk_info(_, Nm, I), _, fail), !,
     ( I == bad -> dr_driver_warn('darwin-sdk-settings', ['SDK settings were ignored as \'SDKSettings.json\' could not be parsed']) ; true ),
     (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), \+ sub_atom(Nm, 0, _, _, Fam), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone
@@ -184,6 +194,7 @@ dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
 %% whose `apple-m1' the target's own table gives. Their macros were the Mac's, the M1's `__ARM_FEATURE_*' and SSE4.1 alone
 dr_apple_cpu(A, Fl, C) :- nb_current('$ccl_target', target(_, darwin, T)),
     (   sub_atom(T, 0, _, _, x86_64h) -> A = x86_64, Fl = march, C = 'core-avx2'
+    ;   sub_atom(T, 0, _, _, x86_64), sub_atom(T, _, _, _, driverkit) -> A = x86_64, Fl = march, C = nehalem   % DriverKit's on x86-64 (1.6.176), clang's getX86TargetCPU
     ;   ( sub_atom(T, 0, _, _, arm64) ; sub_atom(T, 0, _, _, aarch64) ),
         \+ ( sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ; sub_atom(T, _, _, _, simulator) ; sub_atom(T, _, _, _, macabi) ),
         A = aarch64, Fl = mcpu,
@@ -357,8 +368,8 @@ dr_deploy(none, Fs, _, _, _) :- !, dr_cpu_triple(T), dr_vmin_other(Fs, T), fail.
 dr_deploy(Given, [], Es, _, Tg) :- Es \== [], ( Given = given(T0) -> true ; Given = host(T0) ), dr_apple_triple(T0, Ar, darwin, _, _), !,
     dr_env_pick(Es, Ar, e(P, N, V)), dr_vmin_parts(V, Ns), length(Ns, K),
     (   K =< 3, dr_os_valid(P, '', Ns) -> dr_vmin_triple(Ar, P, Ns, no, '', Tg1)
-    ;   atomic_list_concat(Ns, '.', VT), atomic_list_concat([N, '=', VT], NV), dr_deploy_word(e(vmin_invalid(NV))), Tg1 = T0 ),
-    dr_x86_simulator(Tg1, Tg).
+    ;   atomic_list_concat(Ns, '.', VT), atomic_list_concat([N, '=', VT], NV), dr_deploy_word(e(vmin_invalid(NV))), dr_vmin_triple(Ar, P, Ns, no, '', Tg1) ),
+    ( dr_darwin_sdk -> Tg = Tg1 ; dr_x86_simulator(Tg1, Tg) ).   % an SDK's own environment, no x86 simulator (1.6.176)
 dr_deploy(given(T0), [], _, Options, T) :- !, dr_triple_check(T0, given(T0), Options), dr_x86_simulator(T0, T).
 dr_deploy(host(T0), [], _, _, T0) :- !.
 dr_deploy(Given, Fs, _, Options, Tg) :- ( Given = given(T0) -> true ; Given = host(T0) ),
@@ -367,9 +378,9 @@ dr_deploy(Given, Fs, _, Options, Tg) :- ( Given = given(T0) -> true ; Given = ho
         dr_vmin_pick(Fs, f(F, P, Sim, V)), dr_target_spell(Given, Options, TS),
         (   V == '' -> dr_deploy_word(e(vmin_missing(F))), Tg1 = T0
         ;   dr_vmin_parts(V, Ns), length(Ns, K),
-            (   dr_apple_triple(T0, Ar, darwin, _, _) -> ( K =< 3, dr_os_valid(P, '', Ns) -> dr_vmin_triple(Ar, P, Ns, Sim, '', Tg1) ; dr_deploy_word(e(vmin_invalid(F))), Tg1 = T0 )
+            (   dr_apple_triple(T0, Ar, darwin, _, _) -> ( K =< 3, dr_os_valid(P, '', Ns) -> dr_vmin_triple(Ar, P, Ns, Sim, '', Tg1) ; dr_deploy_word(e(vmin_invalid(F))), dr_vmin_triple(Ar, P, Ns, Sim, '', Tg1) )
             ;   dr_apple_triple(T0, Ar, P0, V0, Env),
-                (   P0 == P, V0 == '' -> ( K =< 3, dr_os_valid(P, Env, Ns) -> dr_vmin_triple(Ar, P, Ns, no, Env, Tg1) ; dr_deploy_word(e(vmin_invalid(TS))), Tg1 = T0 )   % the platform the triple's, its error the triple's
+                (   P0 == P, V0 == '' -> ( K =< 3, dr_os_valid(P, Env, Ns) -> dr_vmin_triple(Ar, P, Ns, no, Env, Tg1) ; dr_deploy_word(e(vmin_invalid(TS))), dr_vmin_triple(Ar, P, Ns, no, Env, Tg1) )   % the platform the triple's, its error the triple's
                 ;   P0 == P, dr_vmin_parts(V0, N0), append(N0, [0, 0, 0], [X1, X2, X3|_]), append(Ns, [0, 0, 0], [X1, X2, X3|_]) -> Tg1 = T0, dr_triple_check(T0, Given, Options)
                 ;   dr_deploy_word(w('overriding-option', ['overriding \'', F, '\' option with \'', TS, '\''])), Tg1 = T0, dr_triple_check(T0, Given, Options) ) ) ),
         dr_x86_simulator(Tg1, Tg) ).
@@ -391,14 +402,15 @@ dr_deploy_tos(none, TO, _, _, _) :- !, atom_concat('-mtargetos=', TO, F), dr_dep
 dr_deploy_tos(Given, TO, Fs, Options, Tg) :- ( Given = given(T0) -> true ; Given = host(T0) ), atom_concat('-mtargetos=', TO, F),
     (   \+ dr_apple_triple(T0, _, _, _, _) -> dr_deploy_word(u(F)), Tg = T0
     ;   \+ dr_apple_triple(T0, _, darwin, _, _) -> dr_target_spell(Given, Options, TS), dr_deploy_word(e(tos_with(F, TS))), Tg = T0
-    ;   Fs \== [] -> ( dr_vmin_clash(Fs, A, B) -> dr_deploy_word(e(vmin_not_allowed(A, B))) ; true ), dr_vmin_pick(Fs, f(F1, _, _, _)), dr_deploy_word(e(tos_with(F1, F))), Tg = T0
+    ;   Fs \== [] -> ( dr_vmin_clash(Fs, A, B) -> dr_deploy_word(e(vmin_not_allowed(A, B))) ; true ), dr_vmin_pick(Fs, f(F1, _, _, _)), dr_deploy_word(e(tos_with(F1, F))),
+        ( nb_getval('$dr_deploy_words', Ws0), nb_setval('$dr_deploy_words', []), dr_deploy_tos(Given, TO, [], Options, Tg2) -> Tg = Tg2 ; Tg = T0 ), nb_setval('$dr_deploy_words', Ws0)   % the -mtargetos= target that clang goes on with (1.6.176)
     ;   dr_apple_triple(T0, Ar, darwin, _, _),
         (   \+ dr_tos_os(TO, _, _) -> dr_deploy_word(e(tos_os(TO, F))), Tg = T0
         ;   dr_tos_os(TO, P, Rest), atomic_list_concat([VT|EPs], '-', Rest), ( EPs = [E1|_], memberchk(E1, [simulator, macabi]) -> Env = E1 ; Env = '' ),
             (   atomic_list_concat(Ps, '.', VT), maplist(dr_vmin_digits, Ps), maplist(atom_number, Ps, Ns0), ( length(Ns0, K), K > 3 -> length(Ns, 3), append(Ns, _, Ns0) ; Ns = Ns0 ),
                 dr_os_valid(P, Env, Ns)
             ->  ( Env == simulator -> dr_vmin_triple(Ar, P, Ns, yes, '', Tg) ; dr_vmin_triple(Ar, P, Ns, no, Env, Tg) )
-            ;   dr_deploy_word(e(vmin_invalid(F))), Tg = T0 ) ) ).
+            ;   dr_deploy_word(e(vmin_invalid(F))), ( atomic_list_concat(Ps1, '.', VT), maplist(dr_vmin_digits, Ps1), maplist(atom_number, Ps1, Ns1) -> dr_vmin_triple(Ar, P, Ns1, no, Env, Tg) ; Tg = T0 ) ) ) ).
 dr_tos_os(TO, P, Rest) :- member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, visionos-xros]), atom_concat(W, Rest, TO), !.
 dr_vmin_env(macos, 'MACOSX_DEPLOYMENT_TARGET').
 dr_vmin_env(ios, 'IPHONEOS_DEPLOYMENT_TARGET').
@@ -458,8 +470,14 @@ dr_vmin_parts(_, [0]).
 dr_vmin_digits(P) :- atom_codes(P, Cs), Cs \== [], forall(member(C, Cs), ( C >= 0'0, C =< 0'9 )).
 dr_os_valid(P, Env, Ns) :- append(Ns, [0, 0, 0], [A, B, C|_]), B < 100, C < 100, ( P == macos -> A >= 10 ; true ), ( Env == macabi -> [A, B] @>= [13, 1] ; true ).
 %% ... the triple of a platform and its version, clang's: `arm64-apple-macosx12.3.0', `x86_64-apple-ios15.0.0-simulator'
+%% -- AND OF A VERSION THAT IS NOT VALID, after its error, by its first three numbers (1.6.176; clang's Darwin::AddDeploymentTarget
+%% goes on): `-mios-version-min=15.100' over a `darwin' triple is `arm64-apple-ios15.100.0', whose SDK's word clang says, and
+%% `1.2.3.4' is `ios1.2.3'; it was the `darwin' triple, of no such word
 dr_vmin_triple(Ar, P, Ns, Sim, Env, Tg) :- ( P == macos -> W = macosx ; W = P ), ( Sim == yes -> E = '-simulator' ; Env \== '' -> atom_concat('-', Env, E) ; E = '' ),
     append(Ns, [0, 0, 0], [A, B, C|_]), atomic_list_concat([Ar, '-apple-', W, A, '.', B, '.', C, E], Tg).
+%% ... AN SDK THAT THE COMMAND OR $SDKROOT NAMES (1.6.176; clang infers no x86 simulator from an environment variable's version
+%% under one): -isysroot, --sysroot or an $SDKROOT that is there
+dr_darwin_sdk :- ( nb_current('$ccl_isysroot', R), R \== none ; nb_current('$ccl_sysroot', R2), R2 \== none ; catch(ccl_sdkroot(_), _, fail) ), !.
 %% ... an Apple triple's arch, platform (macos, ios, tvos, watchos, xros, driverkit, or darwin), version and environment
 dr_apple_triple(T, Ar, P, V, Env) :- atom(T), atomic_list_concat([Ar, Vd, OS|Rest], '-', T), Vd == apple, ( Rest = [Env] -> true ; Rest == [] -> Env = '' ),
     member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, driverkit-driverkit, darwin-darwin]), atom_concat(W, V, OS), !.
@@ -2224,7 +2242,12 @@ dr_kind(longjmp_fn_value, 'a function that may longjmp, taken as a value (only a
 dr_kind(K, K).
 %% the user's file's `#warning' lines, printed after its read in clang's shape (they count as no error)
 dr_pp_warnings :-
-    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), dr_pp_warnings_(Ws1) ) ; true ).
+    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), exclude(dr_sys_ppw, Ws1, Ws2), dr_pp_warnings_(Ws2) ) ; true ).
+%% NO WARNING IN A SYSTEM HEADER (1.6.176; clang's DiagnosticsEngine, SuppressSystemWarnings): a word of a header that a system
+%% directory holds (ccl_sys_header/1) is not said, its errors and `#warning' apart -- the preprocessor's (dr_sys_ppw/1) and the
+%% lowering's (dr_sys_word/1). Each was said, as a header of the program's own
+dr_sys_ppw(W) :- W =.. [warning, F, _, _|R], atom(F), catch(ccl_sys_header(F), _, fail), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).
+dr_sys_word(W) :- W = w(X, P, _), atom(P), P \== none, catch(ccl_sys_header(P), _, fail), \+ dr_hard_word(W), X \= ppw(_, ' [-W#warnings]').
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
@@ -2236,10 +2259,10 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
     ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs) ; UWs = UWs1 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
-    dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
-    ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
+    dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word, GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
+    ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word, Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
-    dr_pp_pending(F, PWs),
+    dr_pp_pending(F, PWs0), exclude(dr_sys_word, PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% AFTER AN ERROR OF THE UNIT, A FUNCTION THAT ENDS AFTER IT IS NOT WALKED (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings

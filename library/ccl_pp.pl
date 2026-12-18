@@ -513,6 +513,7 @@ pp_predef_macro(N, obj, Cs) :- \+ pp_darwin_gone(N),
     ;   pp_apple_kind(AK, Sim), AK \== macos, pp_apple_os_macro(AK, Sim, N, T) -> T \== '$undef'   % Apple's other systems' own (1.6.164, pp_apple_kind/2)
     ;   pp_x86_64h, pp_x86_64h_macro(N, T) -> T \== '$undef'   % ... and x86_64h's
     ;   pp_cpu_table(A, K, C), catch(ccl_cpu_mname(A, N), _, fail) -> ( ccl_cpu_macro(A, K, C, N, T) -> true ; T = '$undef' ), T \== '$undef'   % the CPU's own (1.6.161, library/ccl_cpumacros.pl)
+    ;   pp_arm64e, pp_predef(N, arm64e, T) -> true   % an arm64e triple's pointer authentication (1.6.176, pp_arm64e/0)
     ;   pp_target_table(TT), pp_predef(N, TT, T) -> T \== '$undef'                     % THE TARGET'S OWN, before the rest (0.131): Linux aarch64's long double, char and wchar_t; `$undef' is no macro
     ;   pp_predef(N, any, T) -> true
     ;   pp_os(O), pp_predef(N, O, T) -> true                                          % the host's own: __APPLE__ and __MACH__, or __linux__ and __ELF__
@@ -626,17 +627,19 @@ pp_apple_os_macro_('TARGET_IPHONE_SIMULATOR', _, Sim, T) :- ( Sim == yes -> T = 
 pp_apple_os_macro_('__APPLE_EMBEDDED_SIMULATOR__', _, Sim, T) :- ( Sim == yes -> T = '1' ; T = '$undef' ).
 pp_apple_os_macro_('TARGET_OS_MACCATALYST', _, Sim, T) :- ( Sim == macabi -> T = '1' ; T = '0' ).
 pp_apple_os_macro_('TARGET_OS_UIKITFORMAC', _, Sim, T) :- ( Sim == macabi -> T = '1' ; T = '0' ).
-pp_apple_os_macro_('__OBJC_BOOL_IS_BOOL', _, _, '1').
+pp_apple_os_macro_('__OBJC_BOOL_IS_BOOL', K, _, T) :- ( catch(pp_arch(x86_64), _, fail), \+ memberchk(K, [ios, tvos]) -> T = '0' ; T = '1' ).   % x86-64's iOS and tvOS alone, clang's isiOS() (1.6.176)
 pp_apple_os_macro_('__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__', _, _, '$undef').
 pp_apple_os_macro_('__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__', _, _, version).
 pp_apple_os_macro_('__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == ios -> T = version ; T = '$undef' ).
 pp_apple_os_macro_('__ENVIRONMENT_TV_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == tvos -> T = version ; T = '$undef' ).
 pp_apple_os_macro_('__ENVIRONMENT_WATCH_OS_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == watchos -> T = version ; T = '$undef' ).
 pp_apple_os_macro_('__ENVIRONMENT_DRIVERKIT_VERSION_MIN_REQUIRED__', K, _, T) :- ( K == driverkit -> T = version ; T = '$undef' ).
-pp_apple_os_version(K, Sim, V) :-
+pp_apple_os_version(K, Sim, V) :- pp_apple_ver_parts(K, Sim, Mj, Mn, Sb), pp_two_digits(Mn, A2), pp_two_digits(Sb, A3), pp_apple_major(Mj, MA), atomic_list_concat([MA, A2, A3], V).
+%% ... the system's version: the triple's, else clang's default
+pp_apple_ver_parts(K, Sim, Mj, Mn, Sb) :-
     ( nb_current('$ccl_target', target(Ar, _, Tr)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(Tr)), _, fail), ( sub_atom(Tr, 0, _, _, x86_64) -> Ar = x86_64 ; Ar = arm64 ) ),
     atomic_list_concat(Ps, '-', Tr), ( member(P, Ps), pp_apple_word(P, K, Vs), Vs \== '', atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) -> true ; pp_apple_default_version(K, Sim, Ar, Ns) ),
-    append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), pp_two_digits(Mn, A2), pp_two_digits(Sb, A3), pp_apple_major(Mj, MA), atomic_list_concat([MA, A2, A3], V).
+    append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]).
 %% ... the major as clang writes it: one character below 10, else '0' + Maj / 10 and '0' + Maj mod 10, `:0' for 100 (1.6.175)
 pp_apple_major(Mj, MA) :- ( Mj < 10 -> C is 0'0 + Mj, Cs = [C] ; C1 is 0'0 + Mj // 10, C2 is 0'0 + Mj mod 10, Cs = [C1, C2] ), atom_codes(MA, Cs).
 pp_apple_default_version(_, macabi, _, [13, 1]) :- !.
@@ -671,12 +674,20 @@ pp_macos_below(Num) :- catch(pp_os(darwin), _, fail), pp_macos_version(Mj, Mn, S
 %% isSizedDeallocationUnavailable, and x86-64's default CPU by the version): below macOS 10.13 C++'s `__cpp_aligned_new', below
 %% 10.12 its `__cpp_sized_deallocation', the system's library having not the functions there, and below 10.12 an x86-64 Mac's
 %% `__SSE4_1__', its default CPU core2 and not penryn. Each was predefined on every Darwin target
-pp_darwin_gone(N) :- memberchk(N-L-V, ['__cpp_aligned_new'-cpp-101300, '__cpp_sized_deallocation'-cpp-101200, '__SSE4_1__'-any-101200]),
-    ( L == cpp -> ccl_lang(cpp) ; N == '__SSE4_1__' -> catch(pp_arch(x86_64), _, fail), \+ pp_cpu_table(_, _, _) ; true ), pp_macos_below(V), !.
+pp_darwin_gone(N) :- memberchk(N-L-Bs, ['__cpp_aligned_new'-cpp-[macos-101300, ios-110000, tvos-110000, watchos-40000],
+        '__cpp_sized_deallocation'-cpp-[macos-101200, ios-100000, tvos-100000, watchos-30000], '__SSE4_1__'-any-[macos-101200]]),
+    ( L == cpp -> ccl_lang(cpp) ; N == '__SSE4_1__' -> catch(pp_arch(x86_64), _, fail), \+ pp_cpu_table(_, _, _) ; true ),
+    catch(pp_apple_kind(K, Sim), _, fail), !,
+    (   K == macos -> memberchk(macos-V, Bs), pp_macos_below(V)
+    ;   memberchk(K-V, Bs) -> pp_apple_ver_parts(K, Sim, Mj, Mn, Sb), Mj * 10000 + Mn * 100 + Sb < V
+    ;   N == '__SSE4_1__' ).   % ... AND APPLE'S OTHER SYSTEMS BY THEIR OWN VERSION (1.6.176; clang's isAlignedAllocationUnavailable by the platform): iOS and tvOS below 11 and 10, watchOS below 4 and 3, visionOS and DriverKit never; an x86 simulator's and Mac Catalyst's CPU core2, no SSE4.1 -- each was the host's macOS version's, 10.4 on Linux, and both C++ macros were gone on every such target
 pp_triple_version(T, K, Ns) :- atom(T), atomic_list_concat(Ps, '-', T), member(P, Ps),
     ( K == darwin -> atom_concat(darwin, Vs, P) ; atom_concat(macosx, Vs, P) -> true ; atom_concat(macos, Vs, P) ), !,
     ( Vs == '' -> Ns = [] ; atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) ).
 pp_target_table(TT) :- pp_os(O), pp_arch(A), atomic_list_concat([O, '_', A], TT).
+%% AN arm64e TRIPLE'S MACROS (1.6.176; clang's Darwin driver -fptrauth-* and AArch64TargetInfo): `__PTRAUTH__',
+%% `__PTRAUTH_INTRINSICS__' and `__arm64e__', on each of Apple's systems; they were not predefined, the CPU's alone
+pp_arm64e :- nb_current('$ccl_target', target(_, darwin, T)), atom(T), sub_atom(T, 0, _, _, arm64e).
 %% -O'S MACROS (1.6.161; clang's InitPreprocessor): at -O1 and above, -Og among them, `__OPTIMIZE__' is 1 and `__NO_INLINE__'
 %% is not defined, and at -Os and -Oz `__OPTIMIZE_SIZE__' is 1 too; -O0 and a read with no driver keep `__NO_INLINE__'. They
 %% were -O0's at every level, so a header's `#ifdef __OPTIMIZE__' road -- glibc's inline functions, its fortify -- was not
@@ -1316,6 +1327,7 @@ pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_chec
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
+pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
@@ -1718,6 +1730,18 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
 %% failed at the header's first name -- `#include \"x.h\"', which a slip of a shell wrote. A header's own run
 %% passes it over, as before
 pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_current_file(F), pp_e_top_file(F) ) -> throw(pp_error(L, 'expected "FILENAME" or <FILENAME>')) ; true ).
+%% #import (1.6.176; clang's HeaderSearch::ShouldEnterIncludeFile, an Objective-C directive that clang takes in C and C++ alike,
+%% its word `#import is a language extension' -pedantic's alone): an #include of a file that the run has not entered, which no
+%% later #include or #import enters again, as `#pragma once' keeps it -- a file that an #include entered before is not entered.
+%% The directive was passed over with no word: `#import "h.h"' read no header, and the build failed at h.h's first name
+pp_hash_import(Rest, Body, L, Out0, Out) :-
+    pp_ws(Rest, R1), pp_current_file(From),
+    ( pp_inc_name(R1, Spec), ccl_resolve_include(Spec, From, Path) -> true ; Path = none ),
+    (   Path \== none, pp_entered(Path) -> Out0 = Out
+    ;   atom_codes(import, Im), append(Pre, Post0, Body), append(Im, Post, Post0), !, atom_codes(include, In), append(In, Post, B1), append(Pre, B1, Body1),
+        pp_do_include(Rest, plain, Body1, L, Out0, Out),
+        ( Path \== none, nb_getval('$pp_once', O), \+ memberchk(Path, O) -> nb_setval('$pp_once', [Path|O]) ; true ) ).
+pp_entered(Path) :- ( nb_getval('$pp_once', O), memberchk(Path, O) -> true ; nb_getval('$pp_files', Fs), memberchk(Path, Fs) ).
 %% AN #include OF THE PROGRAM'S OWN HEADER THAT FINDS NO FILE STOPS THE BUILD AT THE HEADER'S LINE (1.6.170; C17 6.10.2, clang's
 %% words): `fatal error: 'nowhere.h' file not found' under the header's name, as the file's own #include has been since 1.6.22.
 %% The header's directives run in the file's run (pp_own_text/1), under the macros in force, so the directive is one that the
@@ -2767,6 +2791,9 @@ pp_predef('__SIZEOF_LONG_DOUBLE__', arm64, '8').
 pp_predef('__aarch64__', arm64, '1').
 pp_predef('__arm64', arm64, '1').
 pp_predef('__arm64__', arm64, '1').
+pp_predef('__PTRAUTH__', arm64e, '1').
+pp_predef('__PTRAUTH_INTRINSICS__', arm64e, '1').
+pp_predef('__arm64e__', arm64e, '1').
 %% LINUX ON AARCH64 (0.131), asked before `any' for --target=aarch64-linux-gnu (pp_target_table/1): clang 18's own
 %% `-dM -E' where it differs from what the tables answer -- an IEEE quad long double, an unsigned char and wchar_t, the
 %% generic armv8's features, none of Apple's names. `$undef' is no macro. Since 0.194 also what Linux has on either

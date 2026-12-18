@@ -898,6 +898,14 @@ ccl_raw_defines([include(_, _, file(P, How, U))|Is], Ds, Ts) :- \+ ccl_own_heade
 ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
+%% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
+%% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
+%% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's
+%% frameworks). Clang says no warning in it, `#warning' and an error apart (dr_sys_word/1); the header is read as before, the
+%% program's own where its path is no library's
+ccl_sys_header(P) :- atom(P), ccl_sys_dirs(Ds), member(D, Ds), ( D = fw(D0) -> true ; D0 = D ), atom(D0), atom_concat(D0, '/', D1), sub_atom(P, 0, _, _, D1), !.
+ccl_sys_dirs(Ds) :- ( nb_current('$ccl_sys_dirs', S), is_list(S) -> true ; S = [] ),
+    ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), ccl_sdk_dirs(Sd), ccl_root_frameworks(Fw), append([S, [RL|Sd], Fw], Ds) ; Ds = S ).
 %% the header through the preprocessor in the program file's mode: its includes read first and their macros made ready
 %% (ccl_pp_prescan/1), then its run and the read of its tokens. A run is a generation of the macros (pp_reset/0), so the
 %% header is read in its includer's prescan, before the includer's own run; the includer's configurations at its
@@ -1482,9 +1490,12 @@ ccl_user_dirs(Ds) :-
 ccl_toolchain_dirs(Ds) :-
     ( ccl_lang(cpp) -> ccl_cxx_dirs(Cxx) ; Cxx = [] ),
     ccl_own_include_dirs(Own), ccl_sdk_dirs(Sdk),
-    ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), Loc = [RL] ; Loc = ['/usr/local/include', '/opt/homebrew/include'] ),   % a root's own local prefix, not the host's (1.6.174, ccl_root/1)
+    ccl_local_dirs(Loc),
     append(Cxx, Own, D1), append(D1, Loc, D2), append(D2, Sdk, D3), ccl_root_frameworks(Fws), append(D3, Fws, D4),
     ccl_existing_dirs(D4, Ds).
+%% ... THE LOCAL PREFIX: a root's own, not the host's (1.6.174, ccl_root/1); Homebrew's a Darwin target's alone (1.6.176: a Linux
+%% target on a Mac searched /opt/homebrew/include, where clang searches no such directory for it)
+ccl_local_dirs(Loc) :- ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), Loc = [RL] ; ccl_root_os(darwin) -> Loc = ['/usr/local/include', '/opt/homebrew/include'] ; Loc = ['/usr/local/include'] ).
 %% ... A DARWIN TARGET'S FRAMEWORK DIRECTORIES (1.6.175; clang's DarwinClang::AddClangSystemIncludeArgs, as clang -E -v lists them):
 %% its root's System/Library/Frameworks, System/Library/SubFrameworks and Library/Frameworks after its headers, the host's own with
 %% no root; no other target's
@@ -1517,8 +1528,9 @@ ccl_sdk_dirs(Ds) :- ccl_cross_sysroot(R), !, atom_concat(R, '/include', D), Ds =
 ccl_sdk_dirs(Ds) :-
     Ds = Ds1,   % $SDKROOT is a Darwin target's root (ccl_root/1, 1.6.174), and no directory of a Linux target's
     ccl_multiarch_dirs(M),
-    append(['/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include',
-            '/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include'], M, D2),
+    ( ccl_root_os(darwin) -> Mac = ['/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include',
+            '/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include'] ; Mac = [] ),   % A MAC'S SDKs A DARWIN TARGET'S ALONE (1.6.176): a Linux target on a Mac read the SDK's <string.h>, where clang finds none
+    append(Mac, M, D2),
     append(D2, ['/usr/include'], Ds1).
 %% a target of another machine (dr_set_target/1) on Debian and Ubuntu: the cross toolchain's sysroot, /usr/<triplet>
 ccl_cross_sysroot(R) :- nb_current('$ccl_target', target(A, linux, _)), \+ catch(ccl_host_arch(A), _, fail),

@@ -109,7 +109,7 @@ k14 :- check('after hello.c, its headers are in the store, one clause per item',
     ( unit('hello.c', _), ccl_kb_ready, '$ccl_ast'(P, _, meta(included(_), N, _)), sub_atom(P, _, _, 0, '/stdio.h'), N > 0 )).
 
 k15 :- check('and hello.c itself, read whole, keyed by its time and the reader\'s version',
-    ( c('hello.c', P), '$ccl_ast'(P, key(T, V), meta(top, 3, [_, _])), number(T), ccl_reader_version(V) )).
+    ( c('hello.c', P), '$ccl_ast'(P, key(T, V), meta(top, 3, [_, _])), number(T), ccl_reader_version(RV), ( V == RV ; ccl_kb_key(P, key(_, V)), V \== RV ) )).   % ... the root's too where one is set, a Mac's $SDKROOT (1.6.176)
 
 k16 :- check('a cached read is the same AST as a fresh one',
     ( c('rich.c', P), cicilang_ast(P, A), ccl_kb_forget_file(P), cicilang_ast(P, B), A == B )).
@@ -993,6 +993,17 @@ k186 :- check('a library header\'s table keeps each macro\'s place, 200 names a 
       nb_getval('$pp_hdrs', Hs), member(hk(_, HP, Kind), Hs), sub_atom(HP, _, _, 0, '/lk_many.h'),
       pp_header_macro_in(Kind, HP, '#at:0', _, A0), sub_atom(A0, _, _, _, ' LK_M000:4 '), \+ sub_atom(A0, _, _, _, ' LK_M200:'),
       pp_header_macro_in(Kind, HP, '#at:2', _, A2), sub_atom(A2, _, _, _, ' LK_M449:453 '), \+ pp_header_macro_in(Kind, HP, '#at:LK_M000', _, _) ))).
+%% A LINUX TARGET'S DIRECTORIES ARE NO MAC'S (1.6.176; ccl_local_dirs/1, ccl_sdk_dirs/1): on a Mac, a Linux target read the Mac
+%% SDK's <string.h> and searched Homebrew's /opt/homebrew/include, where clang searches neither for it; a Darwin target with
+%% no root keeps both. The target is set for the check and put back after it
+k187 :- check('a Linux target\'s local and library directories are no Mac\'s, and a Darwin target\'s with no root are',
+    once(( ( nb_current('$ccl_target', T0) -> true ; T0 = '$none' ),
+      setup_call_cleanup(true,
+        ( nb_setval('$ccl_target', target(x86_64, linux, 'x86_64-unknown-linux-gnu')), \+ ccl_root(_),
+          ccl_local_dirs(L1), L1 == ['/usr/local/include'], ccl_sdk_dirs(S1), \+ ( member(D1, S1), sub_atom(D1, _, _, _, 'MacOSX.sdk') ),
+          nb_setval('$ccl_target', target(arm64, darwin, 'arm64-apple-macosx13.0.0')),
+          ( ccl_root(_) -> true ; ccl_local_dirs(L2), memberchk('/opt/homebrew/include', L2), ccl_sdk_dirs(S2), member(D2, S2), sub_atom(D2, _, _, _, 'MacOSX.sdk') ) ),
+        ( T0 == '$none' -> nb_delete('$ccl_target') ; nb_setval('$ccl_target', T0) )) ))).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1345,6 +1356,7 @@ t_checks :-
     k184,
     k185,
     k186,
+    k187,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),

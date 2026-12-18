@@ -308,7 +308,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `lk_macstdio.h` and `lk_maccdefs.h` -- no `mempcpy`, the copies and the formats macros over the `_chk` builtins over
   two lines, `sprintf` deprecated by a macro --, and the Mac's gate keeps, with MAC_KEEP, clang's `-E -dD` text of the
   C library's headers that the driver gate's checks include, in C and in C++ (`keep/sdkdecls.*`), from which the next
-  form is written.
+  form is written. A C++ PAIR THAT FAILS KEEPS WHAT SHOWS ITS CAUSE (1.6.176; `keep_pair` in `test/mac.sh`): the main
+  unit's IR, both objects' and the program's symbols by `nm -m`, the program's output, and lldb's run of it -- the stop,
+  the stack, the registers and the frame's code --, as the tables pair at -O2 stopped in the mac job over 1.6.174 with
+  `pointer being freed was not allocated`, which no other box shows.
 - AN x86-64 FLAG'S ROW OF THE DRIVER GATE NAMES ITS TARGET (1.6.166; `X64`, `--target=x86_64-linux-gnu`): with no target
   the flag is the host's, and an Apple silicon host's clang refuses it. The check that builds with `-mavx2` and runs is an
   x86-64 host's, skipped by name elsewhere. (1.6.166)
@@ -1402,7 +1405,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (0.257, the levels below). `-isystem DIR` is a directory searched
   after every `-I` one, `-iquote DIR` one for a quoted name alone, after the includer's directory and before `-I`'s, and
   `-idirafter DIR` one after every other directory, each in both spellings, as clang searches them (1.6.103: each was
-  `unknown argument`; `ccl_resolve_include/3`, `ccl_include_path/1`). EACH BUILD'S `-I` IS ITS OWN (1.6.103,
+  `unknown argument`; `ccl_resolve_include/3`, `ccl_include_path/1`), and the other flags of the path and the environment's variables in clang's places since 1.6.176 (below). EACH BUILD'S `-I` IS ITS OWN (1.6.103,
   `dr_drive/2`): the facts of `-I` are the store's, kept from build to build, and a build with `-I a` gave every later
   build a's directory -- a file that `-I b` built found a/h.h, and one with none too, where clang finds no file. Any
   other dash argument is `unknown argument`. `-fexperimental-library` acts (0.138), as clang++'s does: libc++ asks
@@ -2073,6 +2076,47 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   constant expression` and `declared here`, a floating one none; a later declarator of a list, `long lg = 32, lh = 3;`,
   is the file's object in C too. Each
   was taken, the layout's alignment the value.
+- THE INCLUDE PATH'S OTHER FLAGS AND THE ENVIRONMENT'S DIRECTORIES ARE CLANG'S (1.6.176; clang's driver addDirectoryList,
+  InitHeaderSearch and CompilerInvocation's `-iprefix`; `bin/cicilang`'s `envdirs`, `wsr(DIR)` and `sysdir(DIR)`,
+  `dr_sysroot_dir/2`, `dr_withsysroot/1`; fixtures `test/c/incdirs.c` and `test/c/incfw.c` over `test/c/incdirs/`, each
+  directory's `hd.h` or `Fw/fw.h` a value of its own; the driver gate's 29 forms in C and two in C++): the search is the
+  `-I` and `-F` directories in the command's order, then `$CPATH`'s, an `-I` directory each, then `-iwithprefixbefore`'s,
+  then `-isystem`'s and `-iwithsysroot`'s in the command's order, then `-iframework`'s, then `-iframeworkwithsysroot`'s,
+  then `$C_INCLUDE_PATH`'s -- `$CPLUS_INCLUDE_PATH`'s in C++ -- a system directory each, then this compiler's own and the
+  target's, then `-iwithprefix`'s, then `-idirafter`'s. `-iprefix P` is a text that `-iwithprefix D` and
+  `-iwithprefixbefore D` join to D as text; `-iwithsysroot /D` and `-iframeworkwithsysroot /D` join an absolute D to the
+  root -- a Darwin target's (`ccl_root/1`: `-isysroot`, `$SDKROOT`, `--sysroot`), another target's `-isysroot`, else its
+  `--sysroot` --, and a relative D stays as it is. An empty name in a variable's list is the working directory, and an
+  empty variable names none. `-iframeworkwithsysroot` gives the link no `-F`. Each flag takes both spellings. Each flag was
+  `unknown argument`, and neither variable was read: a Mac's Homebrew `<libintl.h>`, which the CI's `$CPATH` names, was not
+  found where an SDK is the root (the mac job of 1.6.174, the formats' checks in C and C++).
+- A SYSTEM HEADER SAYS NO WARNING (1.6.176; clang's DiagnosticsEngine, SuppressSystemWarnings and SrcMgr::C_System;
+  `ccl_sys_header/1`, `ccl_sys_dirs/1`, `dr_sys_word/1`, `dr_sys_ppw/1`; fixtures `test/c/syswarn.c`, `syswarn_root.c`,
+  `syswarn_undecl.c`, `syswarn_err.c`, `syswarn_missing.c` and `syswarn_stop.c` over `test/c/incdirs/sw/`, each header a
+  constant that its `char` does not hold, a `#warning` and a macro defined twice; the driver gate's ten forms): a header
+  under a directory of `-isystem`, `-iwithsysroot`, `-idirafter`, `-iwithprefix`, `-iframework`, `-iframeworkwithsysroot`
+  or `$C_INCLUDE_PATH`, or under the root's usr/local/include, its headers' directories and a Darwin root's frameworks,
+  says no warning -- the preprocessor's, `'DUP' macro redefined`, before a missing header's fatal error and a stop of the
+  read too, and the lowering's, `implicit conversion from 'int' to 'char' changes value from 300 to 44` --; its
+  `#warning` and its errors are said (a Darwin target's section that Mach-O refuses among them). An `-I` directory's and
+  an `-F` directory's headers say each word. Each was said, as a header of the program's own. The header is read as
+  before: a library's place, or `<...>`, makes it the library's.
+- A LINUX TARGET'S DIRECTORIES ARE NO MAC'S (1.6.176; `ccl_local_dirs/1`, `ccl_sdk_dirs/1`; the reader gate's `k187`): a
+  Darwin target with no root searches /usr/local/include, /opt/homebrew/include and the Command Line Tools' and Xcode's
+  SDKs, and a Linux target /usr/local/include and none of the others. On a Mac a Linux target read the SDK's `<string.h>`,
+  where clang finds none (the mac job of 1.6.174, the check of the words around an error). The SDK's words of a Linux
+  target are none on a Mac too (`dr_sdk_words/0`; the driver gate's forms of `$SDKROOT` over a Linux target, one SDK of
+  settings that clang cannot parse): the host's triple was taken, and its word was said.
+- A VERSION THAT IS NOT VALID GOES ON BY ITS FIRST THREE NUMBERS (1.6.176; clang's Darwin::AddDeploymentTarget, which goes on
+  after the error; `dr_deploy/5`, `dr_vmin_triple/6`, `dr_deploy_tos/5`, `dr_darwin_sdk/0`; the driver gate's 18 forms under
+  `test/c/sdk/MacOSX15.5.sdk` by `$SDKROOT`): after `invalid version number in 'F'` -- a flag's, a triple's,
+  `-mtargetos=`'s, a variable's -- the target is the platform's of the version's first three numbers,
+  `-mios-version-min=15.100` over a `darwin` triple `arm64-apple-ios15.100.0` and `1.2.3.4` `ios1.2.3`, and the SDK's word
+  names that triple; beside a version flag, `-mtargetos=`'s error is followed by the word of its own triple; and an x86-64
+  target of iOS or tvOS by a variable is no simulator under an SDK (a flag's is). Each stopped at the error with the
+  `darwin` triple, of no such word, and the variable's target was the simulator (the mac job of 1.6.174, four checks of the
+  versions; the driver gate's check of 1.6.174 leaves out two forms whose version is garbage under an SDK, whose words
+  clang takes from memory that it did not set).
 
 ### Compile and link
 
@@ -2621,7 +2665,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   taken or skipped, `unterminated conditional directive` at its `#if`; an `#if` of no expression `expected value in
   expression`; a `#define`, `#undef`, `#ifdef` or `#ifndef` of no name `macro name missing`, and of a name that is no
   identifier `macro name must be an identifier` (a `$` is a name's); a directive of no known name in a live group,
-  `#foo`, `invalid preprocessing directive` (an empty `#`, `#ident`, `#sccs`, `#assert`, `#unassert`, `#import` and
+  `#foo`, `invalid preprocessing directive` (an empty `#`, `#ident`, `#sccs`, `#assert`, `#unassert`, `#import` -- which acts since 1.6.176, below -- and
   `#warning` are taken); `#line abc` `#line directive requires a positive integer argument`, where a number of the
   goal's parse was thrown; and a `/*` that the file's end leaves open `unterminated /* comment` at its line, kept beside
   the file's lines (`'$pp_cmt:'` and the path) since a prescan reads them first. Each was taken with no word: the stray
@@ -2634,6 +2678,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   expression` (`pp_skip_group/4` keeps the `#elif`'s line, `elif(Ts, N)`); a skipped group's nested `#if` and a taken
   group's later `#elif` are asked nothing, as clang has it. Each was taken, the number read as it could be and the empty
   `#elif` as false.
+- `#import` IS AN `#include` OF A FILE ONCE (1.6.176; clang's HeaderSearch::ShouldEnterIncludeFile, an Objective-C directive
+  that clang takes in C and C++ alike; `pp_hash_import/5`, `pp_entered/1`; fixtures `test/c/hashimport.c` over `imp_a.h`,
+  `imp_b.h` and `imp_c.h`, and `hashimport_lib.c` over `test/c/syslib/include/lk_import.h`, a library header of no guard,
+  each built and run twice over the store and as C++): `#import` enters a file that the run has not entered, and no later
+  `#include` or `#import` enters it again, as `#pragma once` keeps it; a file that an `#include` entered is not entered by
+  `#import`. Its word `#import is a language extension` is `-pedantic`'s alone. It was passed over with no word: `#import
+  "h.h"` read nothing, and the build failed at the header's first name.
 - A NAME THAT NOTHING DEFINES BEFORE A `(` IN A CONDITION IS CLANG'S ERROR (1.6.166; clang's `EvaluateValue`,
   err_pp_function_like_macro_not_defined; reader 294; `pp_cond_fnlike/2` in `pp_cond_nums/2`): `#if FOO(1)` is
   `function-like macro 'FOO' is not defined` at the directive's line, in an operand that `&&` or `||` does not evaluate
@@ -2956,8 +3007,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   10 -- the triple's version, else clang's default: iOS 7.0 on arm64 and 5.0 on x86-64, tvOS 0, watchOS 2.0, visionOS 1.0,
   Mac Catalyst 13.1, DriverKit 19.0 --, and its default CPU's macros (the driver's topic, `dr_apple_cpu/3`); `x86_64h` has
   `__x86_64h` and `__x86_64h__`. Each had macOS's: TARGET_OS_OSX 1, `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` 1040 and
-  the M1's `__ARM_FEATURE_*`. The driver gate holds eighteen triples' `-E -dM` to clang's. The pointer authentication of
-  arm64e, whose `__PTRAUTH__` and `__arm64e__` clang predefines, is in Not done. (1.6.164)
+  the M1's `__ARM_FEATURE_*`. The driver gate holds eighteen triples' `-E -dM` to clang's. arm64e's macros are predefined
+  since 1.6.176 (below); its pointer authentication is in Not done. (1.6.164)
+- ... AND BY THEIR OWN VERSION (1.6.176; clang's Darwin::isAlignedAllocationUnavailable and isSizedDeallocationUnavailable by
+  the platform, getX86TargetCPU and DarwinTargetInfo; `pp_darwin_gone/1`, `pp_apple_ver_parts/5`, `pp_apple_os_macro/4`,
+  `dr_apple_cpu/3`, `pp_arm64e/0`; the driver gate's 13 triples of C++'s two macros and eight triples' whole `-E -dM`):
+  `__cpp_aligned_new` is not predefined below iOS and tvOS 11 and watchOS 4, `__cpp_sized_deallocation` below iOS and tvOS
+  10 and watchOS 3, and both are predefined on every visionOS and DriverKit; an x86 simulator and Mac Catalyst have no
+  `__SSE4_1__` on any host; x86-64 DriverKit's CPU is `nehalem`; `__OBJC_BOOL_IS_BOOL` is 1 on x86-64 iOS and tvOS alone of
+  x86-64's systems; and an `arm64e` triple predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__`. Both C++
+  macros went by macOS's version alone -- the host's on a Mac, so an x86 simulator had SSE4.1 there --, `__OBJC_BOOL_IS_BOOL`
+  was 1 on each, and arm64e's macros were none (the mac job of 1.6.174, the check of Apple's other systems).
 - A `darwin` TRIPLE OVER A macOS SDK TAKES THE SDK'S VERSION (1.6.173; clang's Darwin::AddDeploymentTarget, which takes
   no version from a `darwin` OS and infers it from the SDK, inferDeploymentTargetFromSDK and getSystemOrSDKMacOSVersion;
   `pp_macos_version/3`, `pp_sdk_macos/1`, `pp_sdk_info/3`, `pp_sdk_json_key/3`, `pp_ver_less/2`; the driver's
@@ -6366,7 +6426,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   EACH MACRO FILE THAT ITS INCLUDES REACH, at any depth, with what each loads (`ccl_kb_macro_deps/3` over
   `ccl_unit_macro_files/2`, the include nodes of the units read into it): a macro's call in it stands as its expansion,
   whichever header brought the macro file, and its own includes named that header alone. A file with no such include
-  keeps the deps that it had (reader `k15`). Until 0.282 the three named the macro file alone: `tree.pl` changed, and a
+  keeps the deps that it had (reader `k15`, whose key holds the root too where one is set, a Mac's `$SDKROOT`, since
+  1.6.176). Until 0.282 the three named the macro file alone: `tree.pl` changed, and a
   program over `<set.pl>` was served the IR that it had kept, in C from the store and in C++ from the IR cache. The
   driver gate: a macro file that loads another, the loaded file written again between two builds, in C and in C++; a
   third build is served. Reader 182. (0.282)
@@ -13610,7 +13671,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `test/cpp/symnet_*.cpp` since 1.6.172, `test/cpp/symnet.syms` written by the script with clang++ 23, 257 symbols; the
   driver gate's check, which the mac job runs too, asks x86-64 Linux's symbols by `--target=x86_64-linux-gnu` on every
   host since 1.6.174 -- a Mac's own target names other symbols, and `__float128` is no type of arm64's, so the mac job
-  over 1.6.171 failed the check by the table's host --; and the pair `test/cpp/link/params_helper.cpp` by clang++ with
+  over 1.6.171 failed the check by the table's host --, its lines sorted under `LC_ALL=C` since 1.6.176, as a Mac's locale
+  sorted them in another order; and the pair `test/cpp/link/params_helper.cpp` by clang++ with
   `params_main.cpp` by cicilang++, which link both ways and whose object's 42 symbols -- 16 strong, 5 weak, 21 undefined
   -- are clang++'s, in the C++ gate, the cross gate and the Mac's gate). A net declares each function once and uses it
   once, so that both
@@ -24536,8 +24598,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   after an item that elides a brace says none, and one in a compound literal or in a later declarator's list stands at
   the statement's line; a name that a macro writes beside the same name
   written in its statement has no note `expanded from macro`; the attribute of a declaration after the use counts,
-  where clang takes those before it; the header of an `-isystem` directory is read as the program's own, each warning in it
-  said, where clang says none in a system header. `volatile` alone on a declaration of a tag alone says none, where
+  where clang takes those before it. `volatile` alone on a declaration of a tag alone says none, where
   clang 23 says it with no place; `restrict`, `inline` and a storage word beside `typedef` there are clang's errors, not
   said; `attribute declaration must precede definition` is not said of a name that a macro writes; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute, and `pure` and `const` on a block's object (a file's are said since 1.6.159) --,
   nor has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no
@@ -24598,21 +24659,30 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   step of their own after it.
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
-  object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
+  object signs none (the macros are predefined since 1.6.176).
+- THE TABLES PAIR ON A MAC (the mac job over 1.6.174): `test/cpp/link/tables_main.cpp` by cicilang++ with `tables_helper.cpp`
+  by clang++ at -O2 stops with `pointer being freed was not allocated` at main+0xf00 on Apple silicon, where it runs on
+  x86-64 and aarch64 Linux, and the job over 1.6.175 stopped so too. THE CAUSE (found by a probe after 1.6.176's chain): on
+  Apple's arm64 a constructor and a destructor that is not the deleting one return `this` (clang's AppleARM64CXXABI,
+  HasThisReturn: `define ptr @_ZN5ShapeD2Ev(ptr returned %0)`), and clang++'s code at -O2 uses that value -- `Sq`'s deleting
+  destructor calls `Shape`'s base destructor and branches to `_ZdlPvm` with x0 as it returns. cicilang++'s `Shape::~Shape()`
+  returns nothing, so the delete took what x0 held after its body. Its constructors and destructors, and its calls of them,
+  are to return `this` on Apple's arm64 as clang++'s do; the Mac's gate keeps a failed pair's evidence since 1.6.176
+  (`keep_pair`).
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
   alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
   the instance, where clang++ says the word at the template's line and the note `in instantiation of template class
   'T<5>' requested here`; in C an enumerator or an object of a library header in an alignment's argument says nothing
   where the build's tables hold it not, a build that the store serves. A framework's headers under `-iframework` and a
-  root's are the program's own unless a library's place holds them, where clang takes them as the system's; a
-  framework header's `#include_next` that finds nothing says no fatal error, as a header that `<...>` finds is read as
-  the library's, whose missing `#include` says nothing; a framework's Modules and `#import` are not read, and
-  `-iframeworkwithsysroot` is `unknown argument`. A library type's key follows the order of the headers that note it --
+  root's are read as the program's own unless a library's place holds them, where clang takes them as the system's (their
+  warnings are not said since 1.6.176); a framework header's `#include_next` that finds nothing says no fatal error, as a
+  header that `<...>` finds is read as the library's, whose missing `#include` says nothing; a framework's Modules are not
+  read. A header of the program's own that `<...>` finds through `-I` is read as the library's too: its directives say no
+  word, its `#warning` and a macro defined twice in it none, where clang says each (1.6.176's probes). A library type's key follows the order of the headers that note it --
   libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a key
   that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not
-  held to one rule. A root's headers are the program's own unless a library's place holds them, where clang takes a root's
-  directories as the system's: a warning in such a header is said, where clang says none, and the root in the C++
-  summaries' key, which guards a root at a library's place (a Mac's SDK), is held by no check on this box.
+  held to one rule. A root's headers are read as the program's own unless a library's place holds them (their warnings
+  are not said since 1.6.176, `ccl_sys_header/1`), and the root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is held by no check on this box.
 
 ### The safe part
 

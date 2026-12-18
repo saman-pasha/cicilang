@@ -13,5 +13,5 @@ shift
 for f in "$@"; do
   n=$(basename "$f" .cpp)
   # shellcheck disable=SC2086
-  printf '[%s] %s\n' "$n" "$("$cc" $flags -S -emit-llvm -O0 -o - "$f" 2>/dev/null < /dev/null | grep -E '^(define|declare|@)' | sed -e 's/^[^@]*@"\{0,1\}\([A-Za-z0-9_.$]*\).*/\1/' | grep -E '^_Z' | grep -v -E '^_Z(T[VIS]|Z|N12_GLOBAL__N_1)' | sort -u | tr '\n' ' ' | sed -e 's/ $//')"
+  printf '[%s] %s\n' "$n" "$("$cc" $flags -S -emit-llvm -O0 -o - "$f" 2>/dev/null < /dev/null | grep -E '^(define|declare|@)' | sed -e 's/^[^@]*@"\{0,1\}\([A-Za-z0-9_.$]*\).*/\1/' | grep -E '^_Z' | grep -v -E '^_Z(T[VIS]|Z|N12_GLOBAL__N_1)' | LC_ALL=C sort -u | tr '\n' ' ' | sed -e 's/ $//')"
 done

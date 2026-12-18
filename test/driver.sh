@@ -3196,7 +3196,7 @@ check "the object's CPU is clang's: the triple's default with no flag, the host'
 # CPU's fmov of a zero; on Linux the atomic add is the outline helper's call in both since 1.6.164, which no count holds
 cpu_counts() { awk '{ m = $1; sub(/\..*/, "", m) } m ~ /^popcnt/ { m = "popcnt" } m ~ /^ldadd/ { m = "ldadd" } { c[m]++ } END { n = split("popcnt roundsd vroundsd pabsd vpabsd ldadd ldaxr sdot udot usdot movi fmov", k, " "); s = ""; for (i = 1; i <= n; i++) if (c[k[i]]) s = s " " k[i] "=" c[k[i]]; print s }' "$1"; }
 cpu_triples="x86_64-linux-gnu x86_64-apple-macosx10.11 x86_64-apple-macosx10.12 x86_64-apple-macosx12 x86_64-unknown-macosx12 x86_64-apple-darwin15 x86_64-apple-darwin16 x86_64-apple-driverkit x86_64h-apple-macosx12 aarch64-linux-gnu arm64-apple-macos arm64-apple-ios aarch64-apple-ios arm64e-apple-ios arm64-apple-xros arm64_32-apple-watchos arm64-apple-watchos arm64-apple-ios-simulator arm64-apple-ios14-macabi"
-check "each triple's default CPU is clang's: nineteen triples, a branch of clang 23's table each, the instructions of floor, a popcount, absolute values, an atomic add, a dot product and a zero as clang 23's (1.6.46)" "$(printf '%s\n' 'double floor(double);' 'double fl(double x) { return floor(x); }' 'int pc(unsigned x) { return __builtin_popcount(x); }' 'void ab(int *a) { for (int i = 0; i < 16; i++) a[i] = a[i] < 0 ? -a[i] : a[i]; }' 'int at(int *p) { return __atomic_fetch_add(p, 1, __ATOMIC_SEQ_CST); }' 'int ud(unsigned char *a, signed char *b) { int s = 0; for (int i = 0; i < 64; i++) s += a[i] * b[i]; return s; }' 'double zf(void) { return 0.0; }' > cpus.c; for t in $cpu_triples; do rm -f ours.s; "$CICILI" --target=$t -O2 -S cpus.c -o ours.s 2>&1 | head -1; echo "$t:$(cpu_counts ours.s)"; done)" "$(for t in $cpu_triples; do clang --target=$t -O2 -S cpus.c -o clang.s 2>/dev/null; echo "$t:$(cpu_counts clang.s)"; done)"
+check "each triple's default CPU is clang's: nineteen triples, a branch of clang 23's table each, the instructions of floor, a popcount, absolute values, an atomic add, a dot product and a zero as clang 23's (1.6.46)" "$(printf '%s\n' 'double floor(double);' 'double fl(double x) { return floor(x); }' 'int pc(unsigned x) { return __builtin_popcount(x); }' 'void ab(int *a) { for (int i = 0; i < 16; i++) a[i] = a[i] < 0 ? -a[i] : a[i]; }' 'int at(int *p) { return __atomic_fetch_add(p, 1, __ATOMIC_SEQ_CST); }' 'int ud(unsigned char *a, signed char *b) { int s = 0; for (int i = 0; i < 64; i++) s += a[i] * b[i]; return s; }' 'double zf(void) { return 0.0; }' > cpus.c; for t in $cpu_triples; do rm -f ours.s; "$CICILI" --target=$t -O2 -S cpus.c -o ours.s 2>&1 | head -1; echo "$t:$(cpu_counts ours.s)"; done)" "$(for t in $cpu_triples; do clang --target=$t -O2 -S cpus.c -o clang.s 2>&1 | head -1; echo "$t:$(cpu_counts clang.s)"; done)"
 # ... AND A CPU FLAG BESIDE --target IS READ BY THE TRIPLE'S ARCHITECTURE, NOT THE HOST'S (1.6.46; dr_cpu_x86/0):
 # -mcpu= names the CPU on aarch64 and -march= on x86_64, whatever the box is
 check "a CPU flag beside --target is read by the triple's architecture: -mcpu=apple-m1 on aarch64 Linux and -march=x86-64-v3 on x86_64 Linux, the instructions as clang 23's (1.6.46)" "$(for tf in 'aarch64-linux-gnu -mcpu=apple-m1' 'x86_64-linux-gnu -march=x86-64-v3'; do set -- $tf; rm -f ours.s; "$CICILI" --target=$1 $2 -O2 -S cpus.c -o ours.s 2>&1 | head -1; echo "$tf:$(cpu_counts ours.s)"; done)" "$(for tf in 'aarch64-linux-gnu -mcpu=apple-m1' 'x86_64-linux-gnu -march=x86-64-v3'; do set -- $tf; clang --target=$1 $2 -O2 -S cpus.c -o clang.s 2>/dev/null; echo "$tf:$(cpu_counts clang.s)"; done)"
@@ -3387,7 +3387,7 @@ L7: warning: 'extern' variable has an initializer [-Wextern-initializer]
 L10: warning: 'extern' variable has an initializer [-Wextern-initializer]
 L12: warning: 'extern' variable has an initializer [-Wextern-initializer]
 6 5 6 6 6 2 7 9"
-check "C++: such definitions link with a unit of clang++'s both ways and by one command, a namespace's object by its Itanium name (1.6.172; cpp_index_name/2)" "$(A="$ROOT/test/cpp/link/externdef_a.cpp"; B="$ROOT/test/cpp/link/externdef_b.cpp"; "${CICILI}++" -std=c++20 "$A" "$B" -o ed1 > ed1.out 2>&1 && ./ed1; "${CICILI}++" -std=c++20 -c "$A" -o ed_a.o > ed2.out 2>&1 && clang++ -std=c++20 -c "$B" -o ed_b.o && clang++ ed_a.o ed_b.o -o ed2 && ./ed2; clang++ -std=c++20 -c "$A" -o ed_ac.o && "${CICILI}++" -std=c++20 -c "$B" -o ed_bc.o > ed3.out 2>&1 && clang++ ed_ac.o ed_bc.o -o ed3 && ./ed3; nm ed_a.o | grep -c ' [BD] _ZN1n2ndE$')" "6 6 7
+check "C++: such definitions link with a unit of clang++'s both ways and by one command, a namespace's object by its Itanium name (1.6.172; cpp_index_name/2)" "$(A="$ROOT/test/cpp/link/externdef_a.cpp"; B="$ROOT/test/cpp/link/externdef_b.cpp"; "${CICILI}++" -std=c++20 "$A" "$B" -o ed1 > ed1.out 2>&1 && ./ed1; "${CICILI}++" -std=c++20 -c "$A" -o ed_a.o > ed2.out 2>&1 && clang++ -std=c++20 -c "$B" -o ed_b.o && clang++ ed_a.o ed_b.o -o ed2 && ./ed2; clang++ -std=c++20 -c "$A" -o ed_ac.o && "${CICILI}++" -std=c++20 -c "$B" -o ed_bc.o > ed3.out 2>&1 && clang++ ed_ac.o ed_bc.o -o ed3 && ./ed3; nm ed_a.o | grep -c ' [BDS] _\{0,1\}_ZN1n2ndE$')" "6 6 7
 6 6 7
 6 6 7
 1"
@@ -3434,14 +3434,17 @@ check "C: \$SDKROOT's version and words under a Darwin target, three SDKs under 
 # ... AND ITS VERSION IN THE OBJECT (1.6.173; ir_sdk_flag/1, pp_sdk_version/1): the module's `SDK Version' of the settings, Mac
 # Catalyst's by their VersionMap, a `darwin' triple's by the SDK's name where it has no settings, is LC_BUILD_VERSION's sdk, with
 # -g and without; the object's was `sdk n/a'
-sdk_o() { echo 'int x;' > sdko173.c; for s in MacOSX15.5 MacOSX14.2 MacOSX13.3; do for t in arm64-apple-darwin arm64-apple-ios17 x86_64-apple-macos13 x86_64-apple-darwin20 arm64-apple-ios13.1-macabi; do for g in -g0 -g; do SDKROOT="$R/sdk/$s.sdk" "$@" --target=$t $g -c sdko173.c -o sdko173.o 2>/dev/null; echo "[$s $t $g] $(llvm-objdump --macho --private-headers sdko173.o | grep -A5 'LC_BUILD_VERSION' | grep 'minos\|platform\|sdk' | tr -s ' ' | tr '\n' ' ')"; done; done; done; }
+sdk_o() { echo 'int x;' > sdko173.c; for s in MacOSX15.5 MacOSX14.2 MacOSX13.3; do for t in arm64-apple-darwin arm64-apple-ios17 x86_64-apple-macos13 x86_64-apple-darwin20 arm64-apple-ios13.1-macabi; do for g in -g0 -g; do SDKROOT="$R/sdk/$s.sdk" "$@" --target=$t $g -c sdko173.c -o sdko173.o 2>/dev/null; echo "[$s $t $g] $("$OD" --macho --private-headers sdko173.o | grep -A5 'LC_BUILD_VERSION' | grep 'minos\|platform\|sdk' | tr -s ' ' | tr '\n' ' ')"; done; done; done; }
 check "C: \$SDKROOT's version in a Darwin target's object, three SDKs under five triples, with -g and without, as clang's (1.6.173; ir_sdk_flag/1)" "$(sdk_o "$CICILI")" "$(sdk_o clang)"
+# UNDER AN SDK (a Mac's $SDKROOT) A `darwin' TRIPLE'S `-mios-version-min=abc' AND `=0' ARE NOT ASKED (1.6.176): clang's error and the
+# version of its SDK's word come of memory that it does not set -- `ios0.783.0', `ios0.763.0', the error said in one run and not in
+# the next, on this box under test/c/sdk's 15.5 too
 # A DARWIN TARGET'S VERSION BY ITS FLAGS (1.6.174; dr_deploy_target/2): -mmacos-version-min= and its twelve kin over a `darwin'
 # triple give the platform, its version and its simulator, over a triple of one platform with no version its version, and else
 # clang's `overriding' warning by the target's spelling; two platforms' flags, a missing and an invalid version are clang's
 # errors, and on Linux a macOS flag is unused and any other clang's `unsupported option'; an x86 triple of iOS, tvOS, watchOS or
 # visionOS is its simulator. 43 forms in -E -dM's version macros and words, 44 in the words' order and the object's platform
-dep_e() { echo 'int x;' > vm174.c; while IFS='|' read -r name args; do [ -z "$name" ] && continue; echo "[$name] $("$@" $args -E -dM vm174.c 2>&1 | grep 'VERSION_MIN_REQUIRED__\|TARGET_OS_SIMULATOR \|TARGET_OS_MACCATALYST \|warning:\|error:' | sed 's/^clang: //; s/^cicilang: //; s/^clang++: //' | sort | tr '\n' '|')"; done <<'DEPCASES'
+dep_e() { echo 'int x;' > vm174.c; while IFS='|' read -r name args; do [ -z "$name" ] && continue; case "$name" in (bad_word|ios_zero) [ -n "${SDKROOT:-}" ] && continue ;; esac; echo "[$name] $("$@" $args -E -dM vm174.c 2>&1 | grep 'VERSION_MIN_REQUIRED__\|TARGET_OS_SIMULATOR \|TARGET_OS_MACCATALYST \|warning:\|error:' | sed 's/^clang: //; s/^cicilang: //; s/^clang++: //' | sort | tr '\n' '|')"; done <<'DEPCASES'
 d_macos|--target=arm64-apple-darwin -mmacos-version-min=12
 d_macosx|--target=x86_64-apple-darwin20 -mmacosx-version-min=11.2
 d_ios|--target=arm64-apple-darwin -mios-version-min=15
@@ -3490,7 +3493,7 @@ check "C: a Darwin target's version by -mmacos-version-min= and its kin over 43 
 # A VERSION'S MAJOR OF 100 OR MORE (1.6.175; pp_apple_major/2, pp_macos_min/1): clang writes '0' + Maj / 10 and '0' + Maj mod 10,
 # `:00000' for macOS 100 and `<30405' for 123.4.5, past the digits; the macros were 1000000 and 1230405
 check "C: a Darwin target's version macros for a major of 100 or more, as clang writes them, on macOS, iOS, tvOS and watchOS (1.6.175; pp_apple_major/2)" "$(echo 'int x;' > vmaj.c; for p in 'arm64-apple-macos -mmacos-version-min=100' 'arm64-apple-macos -mmacos-version-min=123.4.5' 'arm64-apple-macos -mmacos-version-min=99.99.99' 'arm64-apple-ios -mios-version-min=100.2' 'arm64-apple-ios -mios-version-min=250' 'arm64-apple-tvos -mtvos-version-min=100' 'arm64-apple-watchos -mwatchos-version-min=100' 'arm64-apple-ios120.1' 'arm64-apple-macos101.2'; do set -- $p; t=$1; shift; echo "[$p] $("$CICILI" --target=$t "$@" -E -dM vmaj.c 2>&1 | grep 'VERSION_MIN_REQUIRED\|error' | sort | tr '\n' '|')"; done)" "$(for p in 'arm64-apple-macos -mmacos-version-min=100' 'arm64-apple-macos -mmacos-version-min=123.4.5' 'arm64-apple-macos -mmacos-version-min=99.99.99' 'arm64-apple-ios -mios-version-min=100.2' 'arm64-apple-ios -mios-version-min=250' 'arm64-apple-tvos -mtvos-version-min=100' 'arm64-apple-watchos -mwatchos-version-min=100' 'arm64-apple-ios120.1' 'arm64-apple-macos101.2'; do set -- $p; t=$1; shift; echo "[$p] $(clang --target=$t "$@" -E -dM vmaj.c 2>&1 | grep 'VERSION_MIN_REQUIRED\|error' | sort | tr '\n' '|')"; done)"
-dep_c() { echo 'int x;' > vm2174.c; while IFS='|' read -r name args; do [ -z "$name" ] && continue; out=$("$@" $args -c vm2174.c -o vm2174.o 2>&1 | grep 'warning:\|error:' | sed 's/^clang: //; s/^cicilang: //' | tr '\n' '|'); ob=$( [ -s vm2174.o ] && llvm-objdump --macho --private-headers vm2174.o 2>/dev/null | grep -A4 'LC_BUILD_VERSION' | grep 'minos\|platform' | tr -s ' ' | tr '\n' ' '); rm -f vm2174.o; echo "[$name] $out $ob"; done <<'DEPCASES'
+dep_c() { echo 'int x;' > vm2174.c; while IFS='|' read -r name args; do [ -z "$name" ] && continue; case "$name" in (o28) [ -n "${SDKROOT:-}" ] && continue ;; esac; out=$("$@" $args -c vm2174.c -o vm2174.o 2>&1 | grep 'warning:\|error:' | sed 's/^clang: //; s/^cicilang: //' | tr '\n' '|'); ob=$( [ -s vm2174.o ] && llvm-objdump --macho --private-headers vm2174.o 2>/dev/null | grep -A4 'LC_BUILD_VERSION' | grep 'minos\|platform' | tr -s ' ' | tr '\n' ' '); rm -f vm2174.o; echo "[$name] $out $ob"; done <<'DEPCASES'
 o1|--target=aarch64-linux-gnu -mios-version-min=15 -mmacos-version-min=12 -mtvos-version-min=1
 o2|--target=x86_64-linux-gnu -mmacos-version-min=
 o3|--target=arm64-apple-darwin -mmacos-version-min= -mios-version-min=15
@@ -3665,4 +3668,100 @@ check "C++: an alignment's argument that clang++ refuses, in its words and its n
 # THE LINK OF A VERSION FLAG ON LINUX (1.6.174; dr_link_dropped/1): the flag is no word of gcc's link, which refuses it, and its
 # warning is said once, as clang's; an iOS flag is clang's error
 check "C and C++: a program built and linked on Linux with -mmacos-version-min=, its one warning, -Qunused-arguments, and an iOS flag's error, as clang's (1.6.174; dr_link_dropped/1)" "$(case $(uname -s) in (Linux) printf '#include <stdio.h>\nint main(void){puts("hi");return 0;}\n' > lk174.c; cp lk174.c lk174.cpp; "$CICILI" -mmacos-version-min=12 lk174.c -o lk174a 2>&1 | grep -v 'cicilang: ok' | sed 's/^cicilang: //'; ./lk174a; "${CICILI}++" -mmacos-version-min=12 -Qunused-arguments lk174.cpp -o lk174b 2>&1 | grep -v 'cicilang: ok'; ./lk174b; "$CICILI" -mios-version-min=12 lk174.c -o lk174c 2>&1 | grep -v 'error(s)' | sed 's/^cicilang: //' ;; esac)" "$(case $(uname -s) in (Linux) clang -mmacos-version-min=12 lk174.c -o lk174d 2>&1 | sed 's/^clang: //'; ./lk174d; clang++ -mmacos-version-min=12 -Qunused-arguments lk174.cpp -o lk174e 2>&1; ./lk174e; clang -mios-version-min=12 lk174.c -o lk174f 2>&1 | sed 's/^clang: //' ;; esac)"
+# THE INCLUDE PATH'S OTHER FLAGS AND THE ENVIRONMENT'S DIRECTORIES (1.6.176; dr_sysroot_dir/2, bin/cicilang's envdirs):
+# test/c/incdirs/, a directory each a value of hd.h -- -I's and -F's, $CPATH's after them, -iwithprefixbefore's, -isystem's and
+# -iwithsysroot's in their order, -iframework's, -iframeworkwithsysroot's, $C_INCLUDE_PATH's ($CPLUS_INCLUDE_PATH's in C++),
+# -iwithprefix's, -idirafter's; -iwithsysroot's and -iframeworkwithsysroot's absolute name under the root that clang takes, a
+# Linux target's --sysroot, a Darwin target's -isysroot, and each flag's joined spelling. Each was `unknown argument', and
+# -iframeworkwithsysroot was -iframework's with `withsysroot' its directory
+inc_e() { I=$R/incdirs; echo 'int hd = 12;' > hd.h; while IFS='|' read -r name envs src args; do [ -z "$name" ] && continue; echo "[$name] $(eval "env -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH $envs" '"$@"' $args -E "$R/$src" 2>&1 | grep '^int \|error' | tr -d ' ' | tr '\n' '|')"; done <<INCF
+f1||incdirs.c|-I $I/a -isystem $I/d
+f2|CPATH=$I/b|incdirs.c|-isystem $I/d
+f3|CPATH=$I/b|incdirs.c|-I $I/a
+f4||incdirs.c|-iprefix $I/ -iwithprefixbefore c -isystem $I/d
+f5|CPATH=$I/b|incdirs.c|-iprefix $I/ -iwithprefixbefore c
+f6||incdirs.c|$X64 -isystem $I/d -iwithsysroot /e --sysroot=$I/r
+f7||incdirs.c|$X64 -iwithsysroot /e --sysroot=$I/r -isystem $I/d
+f8||incdirs.c|$X64 -iwithsysroot/e --sysroot=$I/r
+f9|C_INCLUDE_PATH=$I/g|incdirs.c|-idirafter $I/i
+f10|C_INCLUDE_PATH=$I/g|incdirs.c|-isystem $I/d
+f11||incdirs.c|-iprefix $I/ -iwithprefix h -idirafter $I/i
+f12||incdirs.c|-idirafter $I/i -iprefix $I/ -iwithprefix h
+f13||incdirs.c|-iprefix$I/ -iwithprefixh
+f14|CPLUS_INCLUDE_PATH=$I/cx|incdirs.c|-idirafter $I/i
+f15||incdirs.c|--target=arm64-apple-macos13 -isysroot $I/r -iwithsysroot /e
+f16|CPATH=$I/b:$I/a|incdirs.c|-isystem $I/d
+f17|C_INCLUDE_PATH=$I/nothere:$I/g|incdirs.c|-idirafter $I/i
+f18||incdirs.c|$X64 -isysroot $I/r -iwithsysroot /e
+f19|SDKROOT=$I/r|incdirs.c|--target=arm64-apple-macos13 -iwithsysroot /e
+f20|C_INCLUDE_PATH=$I/g|incdirs.c|-iprefix $I/ -iwithprefix h
+f21|CPATH=:$I/b|incdirs.c|-isystem $I/d
+f22|CPATH=|incdirs.c|-isystem $I/d
+f23||incdirs.c|-iprefix $I/ -iwithprefixbeforec -isystem $I/d
+w1||incfw.c|$X64 -iframework $I/fw1 -iframeworkwithsysroot /fw2 --sysroot=$I/r
+w2||incfw.c|$X64 -iframeworkwithsysroot /fw2 --sysroot=$I/r
+w3||incfw.c|$X64 -iframeworkwithsysroot/fw2 --sysroot=$I/r
+w4||incfw.c|--target=arm64-apple-macos13 -isysroot $I/r -iframeworkwithsysroot /fw2
+w5||incfw.c|$X64 -iframeworkwithsysroot /fw2 -iframework $I/fw1 --sysroot=$I/r
+w6||incfw.c|$X64 -iframeworkwithsysroot $I/r/fw2
+INCF
+rm -f hd.h; }
+check "C and C++: -iwithsysroot, -iframeworkwithsysroot, -iprefix, -iwithprefix, -iwithprefixbefore, \$CPATH, \$C_INCLUDE_PATH and \$CPLUS_INCLUDE_PATH, each directory in clang's place and under the root that clang takes, each spelling, as clang's (1.6.176; dr_sysroot_dir/2)" "$(inc_e "$CICILI"; I=$R/incdirs; for e in "CPLUS_INCLUDE_PATH=$I/cx" "C_INCLUDE_PATH=$I/g"; do echo "[c++ $e] $(env -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH $e "${CICILI}++" -idirafter $I/i -E "$R/incdirs.c" 2>&1 | grep '^int \|error' | tr -d ' ' | tr '\n' '|')"; done)" "$(inc_e clang; I=$R/incdirs; for e in "CPLUS_INCLUDE_PATH=$I/cx" "C_INCLUDE_PATH=$I/g"; do echo "[c++ $e] $(env -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH $e clang++ -x c++ -idirafter $I/i -E "$R/incdirs.c" 2>&1 | grep '^int \|error' | tr -d ' ' | tr '\n' '|')"; done)"
+# A SYSTEM HEADER SAYS NO WARNING (1.6.176; ccl_sys_header/1, dr_sys_word/1, dr_sys_ppw/1): test/c/syswarn.c's headers, each a
+# constant that its char holds not, a #warning and a macro defined twice, under -isystem, -idirafter, -iwithprefix, -iframework,
+# -iwithsysroot and $C_INCLUDE_PATH say their #warning alone, under -F all three, and under -I each its three; a root's
+# usr/include, a Linux --sysroot's and a Darwin -isysroot's, its #warning alone. Each said every word, as the program's own
+sw_e() { I=$R/incdirs/sw; while IFS='|' read -r name envs src args; do [ -z "$name" ] && continue; echo "[$name] $(eval "env -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH $envs" '"$@"' $args -fsyntax-only "$R/$src" 2>&1 | grep 'warning:\|error:' | sed 's/^[^ ]*\/\([^/:]*\):\([0-9]*\):[0-9]*:/\1:\2:/; s/^[^ ]*\/\([^/:]*\):\([0-9]*\):/\1:\2:/; s/^clang: //; s/^cicilang: //' | tr '\n' '|')"; done <<SWF
+s1|C_INCLUDE_PATH=$I/cinc|syswarn.c|$X64 -isystem $I/isys -idirafter $I/iaft -iprefix $I/ -iwithprefix iwp -iframework $I/fwk -F $I/fF -iwithsysroot /sw -iframeworkwithsysroot /fws --sysroot=$I/wsr
+s2||syswarn.c|-I $I/isys -I $I/iaft -I $I/iwp -F $I/fwk -F $I/fF -I $I/cinc -I $I/wsr/sw -F $I/wsr/fws
+s3||syswarn_root.c|$X64 --sysroot=$I/root
+s4||syswarn_root.c|--target=arm64-apple-macos13 -isysroot $I/root
+s5||syswarn_root.c|-I $I/root/usr/include
+s6||syswarn_undecl.c|-isystem $I/isys
+s7||syswarn_undecl.c|-I $I/isys
+s8||syswarn_err.c|--target=arm64-apple-macos13 -isystem $I/isys
+s9||syswarn_missing.c|-isystem $I/isys
+s10||syswarn_stop.c|-isystem $I/isys
+SWF
+}
+check "C: a system directory's header -- -isystem's, -idirafter's, -iwithprefix's, -iframework's, -iwithsysroot's, \$C_INCLUDE_PATH's and a root's -- says its #warning alone, an -I and an -F one each word, as clang's (1.6.176; ccl_sys_header/1, dr_sys_word/1)" "$(sw_e "$CICILI")" "$(sw_e clang)"
+# #import (1.6.176; pp_hash_import/5): test/c/hashimport.c -- a header that an #include entered, #imported; one #imported twice; one
+# #imported, then #included; a library header -- built and run, twice over the store and as C++; the directive was passed over,
+# and `#import "imp_b.h"' read nothing
+check "C and C++: #import, an #include of a file not entered yet that nothing enters again -- a library header of no guard among them --, built and run twice over the store and as C++, as clang's (1.6.176; pp_hash_import/5)" "$(L="${COCOLOG_LIBRARY:+$COCOLOG_LIBRARY:}$R/syslib"; for f in hashimport hashimport_lib; do for X in "$CICILI" "$CICILI" "${CICILI}++"; do rm -f hi176.x; COCOLOG_LIBRARY="$L" "$X" "$R/$f.c" -o hi176.x 2>&1 | grep -m1 error | sed 's/^[^:]*:\([0-9]*\): /\1: /'; [ -x hi176.x ] && { ./hi176.x; echo "exit $?"; }; done; done)" "$(for f in hashimport hashimport_lib; do for X in clang clang clang++; do rm -f hi176.r; case $X in (clang++) "$X" -w -x c++ -isystem "$R/syslib/include" "$R/$f.c" -o hi176.r ;; (*) "$X" -w -isystem "$R/syslib/include" "$R/$f.c" -o hi176.r ;; esac; [ -x hi176.r ] && { ./hi176.r; echo "exit $?"; }; done; done)"
+# A DARWIN TARGET UNDER AN SDK, WHAT A MAC'S JOB MET (1.6.176; dr_vmin_triple/6, dr_darwin_sdk/0, dr_deploy_tos/5): under test/c/sdk's
+# 15.5 by $SDKROOT, a version that is not valid -- a flag's, a triple's, -mtargetos's, an environment variable's -- is clang's error
+# and then the SDK's word of the triple of its first three numbers, `-mtargetos=' beside a version flag the word of -mtargetos's
+# triple, and an x86-64 target by an environment variable no simulator under an SDK, a version flag's one; the words stopped at
+# the error, and the variable's target was the simulator
+vsdk_e() { K=$R/sdk/MacOSX15.5.sdk; echo 'int x;' > vsdk176.c; while IFS='|' read -r name envs args; do [ -z "$name" ] && continue; echo "[$name] $(eval "env -u MACOSX_DEPLOYMENT_TARGET -u IPHONEOS_DEPLOYMENT_TARGET -u TVOS_DEPLOYMENT_TARGET -u WATCHOS_DEPLOYMENT_TARGET SDKROOT=$K $envs" '"$@"' $args -E -dM vsdk176.c 2>&1 | grep 'warning:\|error:\|TARGET_OS_SIMULATOR \|OS_VERSION_MIN_REQUIRED__' | sed 's/^clang: //; s/^cicilang: //' | LC_ALL=C sort | tr '\n' '|')"; done <<VSF
+v1||--target=arm64-apple-darwin -mios-version-min=1.2.3.4
+v2||--target=arm64-apple-darwin -mios-version-min=15.100
+v3||-target arm64-apple-ios -mios-version-min=15.100
+v4||--target=arm64-apple-tvos -mtvos-version-min=1.2.3.4
+v5||--target=arm64-apple-darwin -mtargetos=ios15 -mios-version-min=16
+v6||--target=arm64-apple-darwin -mtargetos=ios15.100
+v7||--target=arm64-apple-darwin -mtargetos=ios15 -mmacos-version-min=12
+v8||--target=arm64-apple-darwin -mios-version-min=16 -mmacos-version-min=12 -mtargetos=ios15
+v9|IPHONEOS_DEPLOYMENT_TARGET=15.100|--target=arm64-apple-darwin
+v10|IPHONEOS_DEPLOYMENT_TARGET=15|--target=x86_64-apple-darwin
+v11|TVOS_DEPLOYMENT_TARGET=15|--target=x86_64-apple-darwin
+v12||--target=x86_64-apple-darwin -mios-version-min=15
+v13||--target=x86_64-apple-ios15
+v14||--target=arm64-apple-darwin -mwatchos-version-min=9.100.1
+v15||--target=x86_64-apple-darwin -mtargetos=tvos16.1.1.5
+v16|IPHONEOS_DEPLOYMENT_TARGET=15|--target=x86_64-apple-darwin -isysroot $R/sdk/MacOSX13.3.sdk
+v17||$X64
+v18|SDKROOT=$R/sdk/MacOSX14.2.sdk|$X64
+VSF
+}
+check "C: a Darwin target under an SDK -- a version that is not valid, then the SDK's word of its triple, -mtargetos= beside a version flag, an x86 target by an environment variable no simulator -- over 16 forms, as clang's (1.6.176; dr_deploy/5, dr_darwin_sdk/0)" "$(vsdk_e "$CICILI")" "$(vsdk_e clang)"
+# APPLE'S OTHER SYSTEMS BY THEIR OWN VERSION (1.6.176; pp_darwin_gone/1, pp_apple_ver_parts/5, dr_apple_cpu/3, pp_arm64e/0): C++'s
+# `__cpp_aligned_new' and `__cpp_sized_deallocation' by iOS's, tvOS's and watchOS's versions, visionOS's and DriverKit's always;
+# an x86 simulator's and Mac Catalyst's no SSE4.1 on any host, `__OBJC_BOOL_IS_BOOL' x86-64's iOS and tvOS alone, x86-64
+# DriverKit's CPU nehalem; and arm64e's `__PTRAUTH__', `__PTRAUTH_INTRINSICS__' and `__arm64e__'. Both C++ macros were gone on
+# each such target, and SSE4.1 an x86 simulator's on a Mac, the host's macOS version taken for its own
+apple_e() { echo 'int x;' > ap176.c; cp ap176.c ap176.cpp; for t in arm64-apple-ios15 arm64-apple-ios10 arm64-apple-ios9 arm64-apple-tvos15 arm64-apple-tvos10 arm64-apple-tvos9 arm64-apple-watchos9 arm64-apple-watchos3 arm64-apple-watchos2 arm64-apple-xros1 arm64-apple-driverkit20 arm64-apple-ios13.1-macabi x86_64-apple-macos10.12; do echo "[$t] $(env -u SDKROOT "$2" --target=$t -E -dM ap176.cpp 2>/dev/null | grep '__cpp_aligned_new\|__cpp_sized_deallocation' | LC_ALL=C sort | tr '\n' '|')"; done
+  for t in x86_64-apple-ios15-simulator x86_64-apple-tvos15-simulator x86_64-apple-watchos9-simulator x86_64-apple-driverkit20 x86_64-apple-ios13.1-macabi arm64-apple-macos13 arm64e-apple-macos13 arm64e-apple-ios16; do echo "[$t] $(env -u SDKROOT "$1" --target=$t -E -dM ap176.c 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ ' | LC_ALL=C sort | cksum)"; done; }
+check "C and C++: Apple's other systems by their own version -- C++'s aligned new and sized delete, an x86 simulator's and Mac Catalyst's SSE4.1, x86-64's BOOL, DriverKit's CPU -- and arm64e's three macros, as clang's (1.6.176; pp_darwin_gone/1, pp_arm64e/0)" "$(apple_e "$CICILI" "${CICILI}++")" "$(apple_e clang clang++)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

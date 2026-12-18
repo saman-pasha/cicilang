@@ -61,7 +61,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; opts=""; sysinc=""; sysfw=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; opts=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 q() { case $1 in *\'*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
@@ -86,20 +86,30 @@ while [ $# -gt 0 ]; do
     -O|-Og) opt="-O1" ;;   # -O is -O1, and -Og's code is -O1's with its macros, `__OPTIMIZE__' among them, as clang's (1.6.161: both were `unknown argument')
     -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
-    -idirafter) need "$@"; shift; opts="$opts after_include($(q "$1"))," ;;
-    -idirafter?*) opts="$opts after_include($(q "${1#-idirafter}"))," ;;
+    -idirafter) need "$@"; shift; aft="$aft after_include($(q "$1")), sysdir($(q "$1"))," ;;   # a system directory, as clang's After group (1.6.176)
+    -idirafter?*) aft="$aft after_include($(q "${1#-idirafter}")), sysdir($(q "${1#-idirafter}"))," ;;
+    -iprefix) need "$@"; shift; ipre="$1" ;;   # THE PREFIX OF -iwithprefix AND -iwithprefixbefore (1.6.176; clang's CompilerInvocation): the prefix and the
+    -iprefix?*) ipre="${1#-iprefix}" ;;   # name joined as text, the first a directory after every other but -idirafter's, the second one after every -I and -F
+    -iwithprefixbefore) need "$@"; shift; wpb="$wpb include($(q "$ipre$1"))," ;;   # one; each was `unknown argument'
+    -iwithprefixbefore?*) wpb="$wpb include($(q "$ipre${1#-iwithprefixbefore}"))," ;;
+    -iwithprefix) need "$@"; shift; wpa="$wpa after_include($(q "$ipre$1")), sysdir($(q "$ipre$1"))," ;;
+    -iwithprefix?*) wpa="$wpa after_include($(q "$ipre${1#-iwithprefix}")), sysdir($(q "$ipre${1#-iwithprefix}"))," ;;
+    -iwithsysroot) need "$@"; shift; sysinc="$sysinc include(wsr($(q "$1"))), sysdir(wsr($(q "$1")))," ;;   # A SYSTEM DIRECTORY UNDER THE ROOT (1.6.176): an -isystem one whose absolute name is the root's, as clang takes it
+    -iwithsysroot?*) sysinc="$sysinc include(wsr($(q "${1#-iwithsysroot}"))), sysdir(wsr($(q "${1#-iwithsysroot}")))," ;;
+    -iframeworkwithsysroot) need "$@"; shift; sysfwr="$sysfwr include(fw(wsr($(q "$1")))), sysdir(fw(wsr($(q "$1"))))," ;;   # ... and a system framework directory, after every -iframework one, no flag of the link's
+    -iframeworkwithsysroot?*) sysfwr="$sysfwr include(fw(wsr($(q "${1#-iframeworkwithsysroot}")))), sysdir(fw(wsr($(q "${1#-iframeworkwithsysroot}"))))," ;;
     -isysroot) need "$@"; shift; opts="$opts isysroot($(q "$1")), link('-isysroot'), link($(q "$1"))," ;;   # a Darwin target's SDK and the root of its headers, over $SDKROOT, as clang reads it (1.6.174: it was `unknown argument')
     -isysroot?*) opts="$opts isysroot($(q "${1#-isysroot}")), link('-isysroot'), link($(q "${1#-isysroot}"))," ;;
     --sysroot) need "$@"; shift; opts="$opts sysroot($(q "$1")), link($(q "--sysroot=$1"))," ;;   # the root of a target's headers (1.6.174: it was `unknown argument')
     --sysroot=*) opts="$opts sysroot($(q "${1#--sysroot=}")), link($(q "$1"))," ;;
-    -isystem) need "$@"; shift; sysinc="$sysinc include($(q "$1"))," ;;   # a system directory, searched after every -I one, as clang searches it (1.6.103: it was `unknown argument')
-    -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}"))," ;;
+    -isystem) need "$@"; shift; sysinc="$sysinc include($(q "$1")), sysdir($(q "$1"))," ;;   # a system directory, searched after every -I one, as clang searches it (1.6.103: it was `unknown argument')
+    -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}")), sysdir($(q "${1#-isystem}"))," ;;
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
     -I*) opts="$opts include($(q "${1#-I}"))," ;;
     -F) need "$@"; shift; opts="$opts include(fw($(q "$1"))), link($(q "-F$1"))," ;;   # A FRAMEWORK DIRECTORY (1.6.175): <Fw/H.h> is Fw.framework/Headers/H.h there, searched among -I's in their order, as clang searches it, and the link's -FDIR, as clang's on a Mac (gcc's link takes it and does nothing)
     -F?*) opts="$opts include(fw($(q "${1#-F}"))), link($(q "$1"))," ;;
-    -iframework) need "$@"; shift; sysfw="$sysfw include(fw($(q "$1")))," ; opts="$opts link($(q "-F$1"))," ;;   # a system framework directory, after every -isystem one, as clang searches it (1.6.175)
-    -iframework?*) sysfw="$sysfw include(fw($(q "${1#-iframework}")))," ; opts="$opts link($(q "-F${1#-iframework}"))," ;;
+    -iframework) need "$@"; shift; sysfw="$sysfw include(fw($(q "$1"))), sysdir(fw($(q "$1")))," ; opts="$opts link($(q "-F$1"))," ;;   # a system framework directory, after every -isystem one, as clang searches it (1.6.175)
+    -iframework?*) sysfw="$sysfw include(fw($(q "${1#-iframework}"))), sysdir(fw($(q "${1#-iframework}")))," ; opts="$opts link($(q "-F${1#-iframework}"))," ;;
     -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
     -moutline-atomics|-mno-outline-atomics) opts="$opts cpu($(q "$1"))," ;;   # aarch64's outline atomics, a feature of the object and no flag of the link, as clang (1.6.164)
     -m*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # a feature flag the object's too, -mavx2 (1.6.164, dr_x86_flag/2), and the link's as before
@@ -154,7 +164,20 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-opts="$opts$sysinc$sysfw"
+# THE ENVIRONMENT'S DIRECTORIES (1.6.176; clang's driver addDirectoryList): $CPATH's an -I directory each, after the command's -I and
+# -F ones, and $C_INCLUDE_PATH's -- $CPLUS_INCLUDE_PATH's in C++ -- a system directory each, after -iframework's; an empty name is
+# the working directory, and an empty variable names none. Neither was read: a Mac's Homebrew <libintl.h>, which the CI's
+# CPATH names, was not found where an SDK is the root
+envdirs() { _ed_rest="$1"; _ed_kind="$2"; _ed_out=""
+  while :; do case "$_ed_rest" in (*:*) _ed_one="${_ed_rest%%:*}"; _ed_rest="${_ed_rest#*:}"; _ed_more=1 ;; (*) _ed_one="$_ed_rest"; _ed_more="" ;; esac
+    [ -n "$_ed_one" ] || _ed_one=.
+    if [ "$_ed_kind" = sys ]; then _ed_out="$_ed_out include($(q "$_ed_one")), sysdir($(q "$_ed_one")),"; else _ed_out="$_ed_out include($(q "$_ed_one")),"; fi
+    [ -n "$_ed_more" ] || break
+  done; printf '%s' "$_ed_out"; }
+cpathd=""; [ -n "${CPATH:-}" ] && cpathd=$(envdirs "$CPATH" user)
+if [ "${CICILANG_LANG:-c}" = cpp ]; then _lip="${CPLUS_INCLUDE_PATH:-}"; else _lip="${C_INCLUDE_PATH:-}"; fi
+langinc=""; [ -n "$_lip" ] && langinc=$(envdirs "$_lip" sys)
+opts="$opts$cpathd$wpb$sysinc$sysfw$sysfwr$langinc$wpa$aft"   # the -I and -F dirs, -iwithprefixbefore's, the system ones, -iframework's, -iframeworkwithsysroot's, then -iwithprefix's and -idirafter's, as clang (1.6.176)
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level

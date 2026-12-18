@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.175 the versions are: the module 1.6.175 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 303 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 333 (`ccl_lowering_version/1`,
+At 1.6.176 the versions are: the module 1.6.176 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 304 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 334 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -649,7 +649,8 @@ test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fi
                             clang++ -E text and IR, and each C fixture that the compile gate failed, its two -E texts and
                             its build's every line (1.6.161), each text's words apart and both links' commands (1.6.163),
                             clang's reference build, both objects' undefined and weak symbols and the headers' reads (1.6.166);
-                            clang's -E -dD text of the C library's headers that the driver gate's checks include (1.6.170)
+                            clang's -E -dD text of the C library's headers that the driver gate's checks include (1.6.170);
+                            a failed C++ pair's IR, symbols, output and lldb's run (1.6.176)
 test/cpp.pl, cpp.sh         the C++ gate
 test/libcxx.sh              the library read: the asserted headers read whole, and the C++ cache's warm
 test/ccllib.sh              the ccllib gate (0.273): each program of test/ccllib in its three runs -- cicilang as
@@ -804,12 +805,22 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             frameworks_next.c, a framework header's #include_next, frameworks_home.c, a later
                             directory's copy of a framework that the first one hides, and frameworks_nextown.c over
                             fwnext_h.h, an own header's #include_next with clang's warning, each for the driver gate
-                            (1.6.175)
+                            (1.6.175); incdirs.c and incfw.c over incdirs/, the include path's other flags and the
+                            environment's directories, syswarn.c, syswarn_root.c, syswarn_undecl.c, syswarn_err.c,
+                            syswarn_missing.c and syswarn_stop.c over incdirs/sw/, a system directory's header that says
+                            no warning, and hashimport.c over imp_a.h, imp_b.h and imp_c.h and hashimport_lib.c over
+                            syslib/include/lk_import.h, #import, each for the driver gate (1.6.176)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
                             System/Library/SubFrameworks and Library/Frameworks --, each header a value of its own, for
                             the driver gate's check of the frameworks
+test/c/incdirs/             the include path's directories (1.6.176): a, b, c, d, r/e, g, h, i and cx, each hd.h a value of
+                            its own, fw1 and r/fw2, each Fw.framework's fw.h, for the driver gate's check of -iwithsysroot,
+                            -iframeworkwithsysroot, -iprefix, -iwithprefix, -iwithprefixbefore, $CPATH, $C_INCLUDE_PATH and
+                            $CPLUS_INCLUDE_PATH; sw/, a header in each kind of directory -- isys, iaft, iwp, root/usr/include,
+                            fwk, fF, cinc, wsr/sw and wsr/fws --, a constant that its char does not hold, a #warning and a
+                            macro defined twice, for the check of a system header's warnings
 test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
                             its two multiarch directories, include --, and sdk, a Darwin target's -- usr/local/include
                             and usr/include --, each header rm1.h to rm4.h a value of its own, for the driver gate's
@@ -831,7 +842,8 @@ test/c/syslib/include/      library headers of the gates' own (1.6.166), a libra
                             copies and the formats macros over the _chk builtins, sprintf deprecated by a macro, and
                             lk_intl.h, GNU gettext's <libintl.h>, its form on a Mac, gettext a macro of libintl_gettext
                             (1.6.170); lk_depouter.h over lk_depinner.h, a function deprecated by a macro in a header that
-                            another library header includes, Apple's <stdio.h> over <sys/cdefs.h> (1.6.173)
+                            another library header includes, Apple's <stdio.h> over <sys/cdefs.h> (1.6.173); lk_import.h, a
+                            header of no guard, which #import after an #include enters not again (1.6.176)
 test/c/inc/                 the -I fixture: uses_box.c over box.h
 test/c/link/                two files linked into one program; the ABI against clang-built code (abi_main.c,
                             abi_helper.c), variadic calls (va_main.c, va_func.c, va.h), the decimal ABI against gcc,

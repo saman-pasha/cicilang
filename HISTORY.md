@@ -492,6 +492,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.173 | the twelve driver checks that the mac job over 1.6.170 failed, mended from their reductions on a copy of the Mac's SDK that this box rebuilt from the job's kept text: a `darwin` triple's version from `$SDKROOT`, the SDK's words and its version in the object; a library builtin's `__builtin_` form with its function's attribute, a name that the unit owns or of C++ linkage none, the wide string functions; a Darwin target's section at each declaration, `[[gnu::section]]` among them; a deprecated function under a nested library header; and the words around an error: a body's words before an error were said after it from 1.6.167 (`RWs` named two lists), the words of code that no path reaches are said at the body's end, and a call of a function that nothing declares goes on, as clang's does | the flow gate GREEN, 0 findings; the chain owed to the next steps'; 28 of 28 broken copies caught |
 | 1.6.174 | the roots of a target's headers as clang's -- `-isysroot`, `$SDKROOT` and `--sysroot`, a Linux target's multiarch directory --, a Darwin target's version by `-mmacos-version-min=` and its twelve kin and by the six `*_DEPLOYMENT_TARGET` variables and by `-mtargetos=`, with clang's words, an x86 device's simulator, a section that a macro writes with its notes and an alignment's argument in clang's words, C23's constexpr objects where the store serves the unit; and the mac job's three faults over 1.6.171: an object size of a null pointer constant, a libc++ key that no table holds, the symbols' net by the host's target; and a section in the program's own header that 1.6.173 said twice | the C gates: flow 0 findings, reader 187, compile 745, driver 709 and 1 mended, objects 29, proof, mac 53; cpp, cross, libcxx and ccllib owed to 1.6.175's chain; 41 of 42 broken copies caught |
 | 1.6.175 | the framework directories as clang's -- `-F`, `-iframework` and a Darwin target's root's System/Library/Frameworks, SubFrameworks and Library/Frameworks, a framework's Headers, PrivateHeaders and own frameworks, its home, clang's note --, a version's major of 100 or more as clang writes it, an alignment's argument in C++ with clang++'s notes; the chain carries 1.6.173 and 1.6.174 too | the chain: flow 0 findings, toolchain 17, reader 187, compile 745, driver 713, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 21 of 21 broken copies caught |
+| 1.6.176 | the mac job's failures over 1.6.174 mended -- a key of the root, `$CPATH`, the simulators' own versions, the checks' own faults, a Linux target's directories and SDK words, the version after its error --, the include path's other flags and the environment's directories as clang's, a system header that says no warning, `#import`, Apple's systems' C++ macros by their own version, arm64e's macros | the chain: flow 0 findings, toolchain 17, reader 188, compile 745, driver 718, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 58 of 58 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38266,3 +38267,80 @@ at -O2, whose program stops at `pointer being freed was not allocated' at its se
 reduction, and the job's run on 1.6.176's commit is its verdict. The job over 1.6.175 starts on 1.6.175's pushed commit.
 
 **THE GATES.** THE CHAIN OVER THIS STEP, which holds 1.6.173 and 1.6.174 whole, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (707 s); the toolchain GREEN, 17 ok (2 s); the reader GREEN, 187 ok (12 s); the compile gate GREEN, 745 ok and 0 failed (70 s); the driver GREEN, 713 ok and 0 failed (1567 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 396 ok (508 s); the library read GREEN, 24 ok (264 s); the C++ gate 2454 ok and 1 failed (2085 s): 1.6.173's staticmathnames.cpp, whose NAME.expect lacked the gate's last line, `exit 0'; the program printed what it should, `5 6 7', and the expect is mended in this step, the fixture built alone by the gate's command ok; the ccllib gate GREEN, 806 ok (2412 s).
+
+## 1.6.176 — the mac job's failures over 1.6.174, the include path's other flags and the environment's directories, a system header's warnings, #import, Apple's systems by their own version
+
+**1.6.176: THE MAC JOB'S FAILURES OVER 1.6.174 ARE MENDED, AND THE FORMS BESIDE THEM ARE CLANG'S.** The mac job over 1.6.174
+(run 50345671679) ended RED with 14 failures: the reader 1, the driver 12, the Mac's gate 1. This step finds each cause on
+this box, over the Mac's SDK headers that `test/c/sdk` and the job's kept `-E -dD` text give, and probes the forms beside it
+against clang 23 first.
+
+**THE CAUSES.** The reader's `k15` asked hello.c's key to be the reader's version alone, and on a Mac the key holds the root,
+`$SDKROOT`, since 1.6.174: the check takes that key now. The formats' checks in C and C++ include `<libintl.h>`, which only
+the job's `$CPATH` names -- Homebrew's /opt/homebrew/include --, and this compiler did not read `$CPATH`: the step reads it and
+its two kin. The check of Apple's other systems found SSE4.1 on an x86 iOS simulator, as the host's macOS version was taken
+for the simulator's own: the C++ macros and SSE4.1 go by each system's own version now. The default CPU's check dropped
+clang's standard error on its side, and a Mac's clang writes its word there: the check reads both. `test/symnet.sh` sorted
+by the locale, a Mac's of another order: `LC_ALL=C`. The extern definitions' check read `nm` for a Linux symbol, and
+Mach-O's has a leading underscore: the pattern takes both. The words around an error for a Linux target named the Mac SDK's
+`<string.h>`, which the compiler read for a Linux target: the Mac's SDKs and Homebrew's directory are a Darwin target's
+alone. The `$SDKROOT` check said the SDK's word of a Linux target by the host's triple, and its object's platform asked a
+bare `llvm-objdump`: no word for a Linux target, and the gate's `$OD`. Four checks of the versions met clang's word of the
+SDK after an error of the version, which clang says of the target that it goes on with, and two of their forms whose
+version is garbage give a version out of memory that clang did not set: the target goes on by the version's first three
+numbers, `-mtargetos=`'s beside a version flag by its own triple, and the two forms are skipped under an SDK. One failure
+stays: the tables pair at -O2 stops with `pointer being freed was not allocated` at main+0xf00 on Apple silicon alone.
+`test/mac.sh` keeps a failed pair's IR, symbols, output and lldb's run of it from the next job on. Its cause was found after
+this step's chain, by clang's IR of a reduction for `arm64-apple-macos13`: on Apple's arm64 a constructor and a destructor
+that is not the deleting one return `this`, and clang++'s deleting destructor of `Sq` calls `Shape`'s base destructor and
+branches to `_ZdlPvm` with x0 as that call returns it. cicilang++'s `Shape::~Shape()` returns nothing, so the delete took what
+x0 held. Not done records it, and the next step takes it.
+
+**THE INCLUDE PATH'S OTHER FLAGS.** Clang's driver and its header search give the order: `-I` and `-F` in the command's order,
+`$CPATH`'s (an empty name the working directory, an empty variable none), `-iwithprefixbefore`'s, `-isystem`'s and
+`-iwithsysroot`'s, `-iframework`'s, `-iframeworkwithsysroot`'s, `$C_INCLUDE_PATH`'s or `$CPLUS_INCLUDE_PATH`'s, the
+compiler's own and the target's, `-iwithprefix`'s and `-idirafter`'s. `-iprefix` joins as text, and the `withsysroot` flags
+join an absolute name to the root -- a Darwin target's `-isysroot`, else `$SDKROOT`, else `--sysroot`; another target's
+`-isysroot`, else `--sysroot`. Each of the five flags was `unknown argument`. 31 forms over `test/c/incdirs/`, two of them
+in C++, hold the order to clang's.
+
+**A SYSTEM HEADER SAYS NO WARNING.** Clang says no warning in a header of a system directory -- `-isystem`, `-idirafter`,
+`-iwithprefix`, `-iframework`, the `withsysroot` flags, `$C_INCLUDE_PATH` and the root's directories --, its `#warning` and
+its errors apart. Each word was said here, as a header of the program's own. The words are left out where they are said,
+the preprocessor's (`dr_sys_ppw/1`, `dr_pp_pending/2`'s list) and the lowering's (`dr_sys_word/1`), and the header is read
+as before. Ten forms hold it, a missing header's fatal error and a stop of the read among them, whose road says the
+preprocessor's words early.
+
+**#import.** The directive was passed over: `#import "h.h"` read nothing. It is an `#include` of a file that the run has not
+entered, which no later directive enters again. A first fixture did not catch the old fault, as a later `#include` hid it,
+and it was written again; the old compiler fails it with `use of undeclared identifier 'b'`.
+
+**APPLE'S SYSTEMS BY THEIR OWN VERSION.** C++'s `__cpp_aligned_new` and `__cpp_sized_deallocation` went by macOS's version on
+every Apple system; clang takes iOS's, tvOS's and watchOS's own and keeps both on visionOS and DriverKit. An x86 simulator
+and Mac Catalyst have no SSE4.1, x86-64 DriverKit's CPU is `nehalem`, `__OBJC_BOOL_IS_BOOL` is 0 on x86-64's systems but iOS
+and tvOS, and arm64e predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__`. The whole `-E -dM` of nine triples
+is clang's. arm64e's pointer authentication stays in Not done.
+
+**THE MAC'S HEADERS ON THIS BOX.** The SDK headers that a script of the session wrote from the job's kept `-E -dD` text, under
+/opt, let the Mac's failures be run here. They are no part of the repository, and they are removed.
+
+The reader is 304 and the lowering 334.
+
+**THE BROKEN COPIES.** 58 copies of the step's rules, each a tree with one rule broken -- in the library and in
+`bin/cicilang` --, run through the checks that its rule names, the driver gate's and the reader gate's `k187`, and held to the
+unbroken tree's lines, CAUGHT 58 OF 58. The first run of 62 copies left seven not caught. Two broke `dr_sys_ppw/1`, the
+preprocessor's early road, which no form took: a missing header's fatal error and a stop of the read take it now, and both
+copies are caught. One broke the Linux target's SDK word on a Mac's road, which a Linux host never takes: a form of
+`$SDKROOT` under an SDK of settings that clang cannot parse says the word under the copy, and it is caught. Three guards
+went: the store's key of the system directories (a read with a preprocessor's warning is never kept, and the lowering's
+words are asked at each build), the third clause of a file entered before `#import` (a library header is in the run's
+files too), and a cut of a version to three numbers (`dr_vmin_triple/6` takes three). One copy changed no rule: the order of
+`-iwithprefix`'s and `$C_INCLUDE_PATH`'s entries in the command's list, as the first are the after-list's.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (686 s); the toolchain GREEN, 17 ok (6 s); the reader GREEN, 188 ok (13 s); the compile gate GREEN, 745 ok and 0 failed (72 s); the driver GREEN, 718 ok and 0 failed (1719 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (243 s); the cross gate GREEN, 396 ok (495 s); the library read GREEN, 24 ok (256 s); the C++ gate GREEN, 2455 ok (2034 s); the ccllib gate GREEN, 806 ok (2191 s).
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.175 (run 50371324784, 100 minutes) ENDED RED with the 14 failures of the job over
+1.6.174, as 1.6.175 held none of this step's mends: the reader's check of hello.c's key, twelve checks of the driver (694 ok
+and 12 failed, in 4554 s on the Mac) and the Mac's gate's tables pair, which stopped with `Abort trap: 6` after `~Shape 1`; the
+toolchain, the compile gate, the objects gate and the proof GREEN, and the Mac's gate's other 53 checks -- the C library's 78
+headers read and their 6093 macros clang's. The job over this step is started with its commit.

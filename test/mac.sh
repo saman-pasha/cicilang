@@ -67,7 +67,19 @@ pair() {   # pair NAME WHAT [FLAG]: NAME_helper.cpp by clang++, NAME_main.cpp by
   if [ ! -x "$D/p_$_pn" ]; then printf 'FAIL %s: %s\n' "$_pw" "$(grep -a 'error' "$D/p_$_pn.log" | head -1 | cut -c1-140)"; grep -a -E 'error|note' "$D/p_$_pn.log" | sed -n '2,9p' | cut -c1-200 | sed 's/^/     /'; failures=$((failures + 1)); return; fi
   ( cd "$D" && timeout -s KILL 300 "./p_$_pn" > "p_$_pn.got" 2>&1 )
   if [ -s "$D/p_$_pn.want" ] && cmp -s "$D/p_$_pn.got" "$D/p_$_pn.want"; then printf 'ok   %s: %s\n' "$_pw" "$(tr '\n' ' ' < "$D/p_$_pn.got" | cut -c1-100)"
-  else printf 'FAIL %s\n' "$_pw"; diff "$D/p_$_pn.want" "$D/p_$_pn.got" | head -6 | sed 's/^/     /'; failures=$((failures + 1)); fi
+  else printf 'FAIL %s\n' "$_pw"; diff "$D/p_$_pn.want" "$D/p_$_pn.got" | head -6 | sed 's/^/     /'; failures=$((failures + 1)); keep_pair "$_pn" "$_pf"; fi
+}
+# ... AND A PAIR THAT FAILED (1.6.176): the main unit's IR at the pair's flags, both objects' and the program's symbols with their
+# sections and weakness, and the program's backtrace under lldb, where it stops -- the tables pair of 1.6.149 stopped at a free
+# on the job over 1.6.174, a crash report naming main alone
+keep_pair() {   # keep_pair NAME FLAG
+  [ -n "${MAC_KEEP:-}" ] && [ -d "$MAC_KEEP" ] || return 0
+  mkdir -p "$MAC_KEEP/keep"; _kp=$MAC_KEEP/keep/pair_$1
+  # shellcheck disable=SC2086
+  ( cd "$D" && ccl_xcapped "$CXX" $2 -S -emit-llvm "$LK/${1}_main.cpp" -o "$_kp.main.ll"; ccl_xcapped "$CXX" $2 -c "$LK/${1}_main.cpp" -o "p_$1.main.o"
+    nm -m "p_$1.main.o" > "$_kp.main.nm" 2>&1; nm -m "p_$1.o" > "$_kp.helper.nm" 2>&1; nm -m "p_$1" > "$_kp.prog.nm" 2>&1; cp "p_$1.got" "$_kp.got"
+    command -v lldb > /dev/null && timeout -s KILL 120 lldb --batch -o run -o bt -o 'register read' -o 'disassemble -f' -- "./p_$1" > "$_kp.lldb" 2>&1 ) > /dev/null 2>&1 < /dev/null
+  echo "     kept: keep/pair_$1.main.ll, .main.nm, .helper.nm, .prog.nm, .got, .lldb"
 }
 pair abi "classes cross a call to clang++'s code as the Itanium ABI lays them (0.161)"
 pair memptr "pointers to member functions both ways (0.161)"
