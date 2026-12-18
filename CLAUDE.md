@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.174 the versions are: the module 1.6.174 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 302 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 332 (`ccl_lowering_version/1`,
+At 1.6.175 the versions are: the module 1.6.175 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 303 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 333 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -798,7 +798,18 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             roots.c over roots/, the headers of the roots that -isysroot, --sysroot and $SDKROOT
                             name, and alignargs.c and alignargs23.c, an alignment's argument that clang refuses and the
                             forms that it takes, C23's alignas and constexpr among them, each for the driver gate
-                            (1.6.174)
+                            (1.6.174); frameworks.c over fw/, the headers of the framework directories that -F,
+                            -iframework and a Darwin target's root give, frameworks_none.c, a framework that holds no such
+                            header, frameworks_sub.c, a framework's own framework that the program's file does not find,
+                            frameworks_next.c, a framework header's #include_next, frameworks_home.c, a later
+                            directory's copy of a framework that the first one hides, and frameworks_nextown.c over
+                            fwnext_h.h, an own header's #include_next with clang's warning, each for the driver gate
+                            (1.6.175)
+test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
+                            own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
+                            Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
+                            System/Library/SubFrameworks and Library/Frameworks --, each header a value of its own, for
+                            the driver gate's check of the frameworks
 test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
                             its two multiarch directories, include --, and sdk, a Darwin target's -- usr/local/include
                             and usr/include --, each header rm1.h to rm4.h a value of its own, for the driver gate's
@@ -1434,7 +1445,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             machosec.cpp, a class's static member's section that Mach-O refuses, depnested.cpp over
                             ../c/syslib/include/lk_depouter.h, the nested header's deprecated function of C linkage, and
                             aftererr_tok.cpp, the words around an error of the file's tokens, for the driver gate
-                            (1.6.173)
+                            (1.6.173); alignargs.cpp, an alignment's argument that clang++ refuses, with its notes of the
+                            constant evaluation, and the forms that it takes, for the driver gate (1.6.175)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

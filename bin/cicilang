@@ -61,7 +61,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; opts=""; sysinc=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; opts=""; sysinc=""; sysfw=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 q() { case $1 in *\'*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
@@ -96,6 +96,10 @@ while [ $# -gt 0 ]; do
     -isystem?*) sysinc="$sysinc include($(q "${1#-isystem}"))," ;;
     -I) need "$@"; shift; opts="$opts include($(q "$1"))," ;;
     -I*) opts="$opts include($(q "${1#-I}"))," ;;
+    -F) need "$@"; shift; opts="$opts include(fw($(q "$1"))), link($(q "-F$1"))," ;;   # A FRAMEWORK DIRECTORY (1.6.175): <Fw/H.h> is Fw.framework/Headers/H.h there, searched among -I's in their order, as clang searches it, and the link's -FDIR, as clang's on a Mac (gcc's link takes it and does nothing)
+    -F?*) opts="$opts include(fw($(q "${1#-F}"))), link($(q "$1"))," ;;
+    -iframework) need "$@"; shift; sysfw="$sysfw include(fw($(q "$1")))," ; opts="$opts link($(q "-F$1"))," ;;   # a system framework directory, after every -isystem one, as clang searches it (1.6.175)
+    -iframework?*) sysfw="$sysfw include(fw($(q "${1#-iframework}")))," ; opts="$opts link($(q "-F${1#-iframework}"))," ;;
     -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
     -moutline-atomics|-mno-outline-atomics) opts="$opts cpu($(q "$1"))," ;;   # aarch64's outline atomics, a feature of the object and no flag of the link, as clang (1.6.164)
     -m*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # a feature flag the object's too, -mavx2 (1.6.164, dr_x86_flag/2), and the link's as before
@@ -150,7 +154,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-opts="$opts$sysinc"
+opts="$opts$sysinc$sysfw"
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level

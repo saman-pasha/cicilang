@@ -530,7 +530,11 @@ dr_unread_notes(_, _).
 %% directive is one that the build meets, in no group that a conditional skips
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
     (   I = include(_, system(_), _), catch(pp_beside(F, N), _, fail) -> dr_error(F, L, ['''', N, ''' file not found with <angled> include; use "quotes" instead'])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
-    ;   dr_fatal(F, L, ['''', N, ''' file not found']) ).
+    ;   dr_fatal(F, L, ['''', N, ''' file not found']), dr_fw_missing_note(F, L, N) ).
+%% ... AND A FRAMEWORK THAT HOLDS NO SUCH HEADER (1.6.175; clang's Preprocessor::LookupFile): `note: did not find header 'H.h' in
+%% framework 'Fw' (loaded from 'DIR')' at the #include's place, under the file's, an own header's and -E's words alike
+dr_fw_missing_note(F, L, N) :- ( atom(N), catch(ccl_framework_missing(N, Fw, H, D), _, fail) -> dr_note_line(F, L, ['did not find header ''', H, ''' in framework ''', Fw, ''' (loaded from ''', D, ''')']) ; true ).
+dr_fw_missing_note_m(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
 %% A HEADER OF THE PROGRAM'S OWN THAT ITS PREPROCESSED READ TOO STOPS IN STOPS THE BUILD AT THE HEADER'S LINE (1.6.36):
 %% `syntax error: could not read this item', the file's own words, under the header's name -- the read of the header
 %% that the program includes, or of one that such a header includes. The raw read stops at what C takes and the reader
@@ -1717,8 +1721,8 @@ dr_diag(_, syntax_error(cicilang_ast(File, char(C), line(L))), _) :- !, dr_hex4(
     ( catch(ccl_id_cp(more, C), _, fail) -> W = ' not allowed at the start of an identifier' ; W = ' not allowed in an identifier' ),
     dr_error(File, L, ['character <U+', H, '>', W]).
 dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer the type of ', N, ' from ', E]).
-dr_diag(F, pp_fatal(M), here(_, L)) :- !, dr_fatal(F, L, [M]).                      % -E's #include that finds no file (1.6.24)
-dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]) ; dr_fatal(F, L, [M]) ).   % ... and an own header's, at the header's line (1.6.170)
+dr_diag(F, pp_fatal(M), here(_, L)) :- !, dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M).                      % -E's #include that finds no file (1.6.24)
+dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
 dr_diag(F, pp_error(M), here(_, L)) :- !, dr_error(F, L, [M]).                      % the file's own #error, its text; an #embed of nothing
 dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
 dr_diag(F, list_literal(M), here(_, L)) :- !, dr_error(F, L, [M]).   % a list or map literal refused at its read (0.263)
@@ -2292,10 +2296,13 @@ dr_macho_by_macro(F, _) :- dr_macro_holds(F, attr).
 %% a value that is not a power of 2 is `requested alignment is not a power of 2' -- 0 too, but `_Alignas(0)', which C takes --,
 %% one past 2^32 `requested alignment must be 4294967296 bytes or smaller', and a floating value, a string or an object's value
 %% `'aligned' attribute requires integer constant', each at the attribute's name; a value that the constant evaluation does not
-%% reach says nothing. In C: C++'s words add the constant evaluation's notes. Each was taken, the layout's alignment the value
-dr_align_words(F, Ws) :- \+ catch(ccl_lang(cpp), _, fail), dr_tok_file(F, Ts0), ( dr_align_by_macro(F, Ts0), catch(dr_xtok_file(F, Xs, _), _, fail) -> Ts = Xs ; Ts = Ts0 ),
-    dr_file_enums(Ts0, Es), nb_setval('$dr_align_file', f(Ts0, Es)),
-    findall(W, dr_align_word(Ts, W), Ws0), nb_setval('$dr_align_file', none), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
+%% reach says nothing. Each was taken, the layout's alignment the value. IN C++ TOO (1.6.175), where a const integer of a constant
+%% initializer is a constant, a variable that is not const says clang++'s notes `read of non-const variable 'g' is not allowed in
+%% a constant expression' at the argument's place and `declared here' at its own, a const one of no constant initializer
+%% `initializer of 'ci' is not a constant expression', and a floating variable none
+dr_align_words(F, Ws) :- dr_tok_file(F, Ts0), ( dr_align_by_macro(F, Ts0), catch(dr_xtok_file(F, Xs, _), _, fail) -> Ts = Xs ; Ts = Ts0 ),
+    dr_file_enums(Ts0, Es), nb_setval('$dr_align_file', f(Ts0, Es)), nb_setval('$dr_align_src', F),
+    findall(W, dr_align_word(Ts, W), Ws0), nb_setval('$dr_align_file', none), nb_setval('$dr_align_src', none), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
 dr_align_words(_, []).
 dr_align_by_macro(_, Ts) :- append(_, [tok(id, N, _), tok(p, '(', _), tok(id, _, _)|_], Ts), memberchk(N, [aligned, '__aligned__', '_Alignas', alignas]), !.
 dr_align_by_macro(F, _) :- dr_macro_holds(F, attr).
@@ -2303,23 +2310,50 @@ dr_align_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)
     append(_, [tok(id, N, NL), tok(p, '(', _)|R1], In), memberchk(N, [aligned, '__aligned__']), dr_group(R1, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
 dr_align_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']), ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ),
     R1 = [tok(id, N, NL), tok(p, '(', _)|R2], memberchk(N, [aligned, '__aligned__']), dr_group(R2, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
-dr_align_word(Ts, W) :- append(_, [tok(id, N, NL), tok(p, '(', _)|R1], Ts), memberchk(N, ['_Alignas', alignas]), dr_group(R1, 0, [], Args, _, _), dr_align_check(alignas, Args, NL, W).
+dr_align_word(Ts, W) :- append(_, [tok(K, N, NL), tok(p, '(', _)|R1], Ts), memberchk(K, [id, kw]), memberchk(N, ['_Alignas', alignas]), dr_group(R1, 0, [], Args, _, _), dr_align_check(alignas, Args, NL, W).   % C++'s keyword (1.6.175)
 dr_align_check(K, Args, NL, W) :- Args \== [], \+ ( member(tok(p, ',', _), Args) ),
     (   Args = [tok(str, _, _)|_] -> M = '\'aligned\' attribute requires integer constant'
     ;   catch(phrase(ccl_cond_expr(E), Args), _, fail),
         dr_align_enums(E, E1),
-        (   dr_align_file_object(E1) -> M = '\'aligned\' attribute requires integer constant'   % C's const object is no integer constant, which the evaluation folds
+        (   catch(ccl_lang(cpp), _, fail), dr_align_cpp_var(E1, Nt) -> M = '\'aligned\' attribute requires integer constant'   % C++'s variable that is no constant (1.6.175)
+        ;   \+ catch(ccl_lang(cpp), _, fail), dr_align_file_object(E1) -> M = '\'aligned\' attribute requires integer constant'   % C's const object is no integer constant, which the evaluation folds
         ;   catch(ccl_const_eval(E1, V), _, fail) -> ( integer(V) -> dr_align_value(K, V, M) ; M = '\'aligned\' attribute requires integer constant' )
         ;   ( dr_align_object(E1) ; dr_align_float(E1) ) -> M = '\'aligned\' attribute requires integer constant' ) ),
-    dr_uattr_emit(M, error, NL, W).
+    dr_uattr_emit(M, error, NL, W0),
+    ( nonvar(Nt), Nt \== none, W0 = w(tokw(M, error), P, L), nb_current('$dr_align_src', F), atom(F), dr_align_var_notes(Nt, F, L, Ns) -> W = w(mnoted(tokw(M, error), Ns), P, L) ; W = W0 ).
+%% ... C++'s variable in the argument (1.6.175): the first name that the file declares with a scalar type, `none' for a floating
+%% one, nc(N, DL) for one that is not const, ni(N, DL) for a const integer whose initializer the evaluation does not reach; and
+%% clang++'s two notes of each, said as a word's own (dr_mnote_one/1)
+dr_align_var_notes(nc(N, DL), F, L, [t(F, L, T), t(F, DL, 'declared here')]) :- atomic_list_concat(['read of non-const variable \'', N, '\' is not allowed in a constant expression'], T).
+dr_align_var_notes(ni(N, DL), F, L, [t(F, L, T), t(F, DL, 'declared here')]) :- atomic_list_concat(['initializer of \'', N, '\' is not a constant expression'], T).
+dr_align_cpp_var(E, Nt) :- nb_current('$dr_align_file', f(Ts, _)), dr_align_id(E, N), atom(N), dr_file_decl(Ts, N, Kw, Pre, DL), !,
+    (   memberchk(Kw, [float, double]) -> Nt = none
+    ;   \+ dr_const_decl(Pre) -> Nt = nc(N, DL)
+    ;   \+ catch(ccl_const_eval(E, _), _, fail) -> Nt = ni(N, DL) ).
 dr_align_value(K, V, M) :- ( K == alignas, V =:= 0 -> fail ; V =< 0 -> M = 'requested alignment is not a power of 2' ; V /\ (V - 1) =\= 0 -> M = 'requested alignment is not a power of 2' ; V > 4294967296 -> M = 'requested alignment must be 4294967296 bytes or smaller' ).
 %% ... an argument whose value is an object's or a function's, which no constant evaluation gives
-dr_align_object(E) :- dr_align_id(E, N), atom(N), ( catch(ccl_type_of(id(N), T), _, fail), T \== unknown -> true ; nb_current('$dr_align_file', f(Ts, _)), dr_file_object(Ts, N) ), !.
+dr_align_object(E) :- dr_align_id(E, N), atom(N), ( catch(ccl_type_of(id(N), T), _, fail), T \== unknown -> true ; nb_current('$dr_align_file', f(Ts, _)), ( dr_file_object(Ts, N) ; dr_file_fn(Ts, N) ) ), !.
 %% ... an object that the file declares with a scalar type's word before its name, `int x = 4;', `const int k = 8;': a build that
 %% the store serves leaves no table of the unit's names for the scans
-dr_file_object(Ts, N) :- append(Pre, [tok(kw, K, _), tok(id, N, _), tok(p, P, _)|_], Ts), dr_scalar_kw(K), memberchk(P, ['=', ';', ',', '[']),
-    \+ dr_constexpr_decl(Pre), !.
+dr_file_object(Ts, N) :- dr_file_decl(Ts, N, _, Pre, _), \+ dr_constexpr_decl(Pre), !.
+%% ... a function that the file declares with a scalar or void result, `int fn();', a name that is no constant (1.6.175)
+dr_file_fn(Ts, N) :- append(_, [tok(kw, K, _), tok(id, N, _), tok(p, '(', _)|_], Ts), ( dr_scalar_kw(K) ; K == void ), !.
+%% ... the declaration of a name: its scalar type's word, the tokens before it and the name's place; a later declarator of a list
+%% too, `long lg = 32, lh = 3;' (1.6.175), its head back to the last `;', `{' or `}'
+dr_file_decl(Ts, N, K, Pre, NL) :- append(Pre, [tok(kw, K, _), tok(id, N, NL), tok(p, P, _)|_], Ts), dr_scalar_kw(K), memberchk(P, ['=', ';', ',', '[']), \+ dr_spec_in(Pre, [typedef]), !.   % a typedef's name is no object (1.6.175)
+dr_file_decl(Ts, N, K, Pre, NL) :- append(Pre0, [tok(p, ',', _), tok(id, N, NL), tok(p, P, _)|_], Ts), memberchk(P, ['=', ';', ',', '[']), reverse(Pre0, Rs), dr_align_decl_head(Rs, 0, K, Pre), \+ dr_spec_in(Pre, [typedef]), !.
 dr_scalar_kw(K) :- memberchk(K, [int, char, short, long, float, double, unsigned, signed, '_Bool', bool]).
+dr_align_decl_head([tok(p, P, _)|_], 0, _, _) :- memberchk(P, [';', '{', '}']), !, fail.
+dr_align_decl_head([tok(p, ')', _)|Rs], D, K, Pre) :- !, D1 is D + 1, dr_align_decl_head(Rs, D1, K, Pre).
+dr_align_decl_head([tok(p, '(', _)|Rs], D, K, Pre) :- !, D > 0, D1 is D - 1, dr_align_decl_head(Rs, D1, K, Pre).
+dr_align_decl_head([tok(kw, K, _)|Rs], 0, K, Pre) :- dr_scalar_kw(K), \+ ( Rs = [tok(kw, K2, _)|_], dr_scalar_kw(K2) ), !, reverse(Rs, Pre).
+dr_align_decl_head([_|Rs], D, K, Pre) :- dr_align_decl_head(Rs, D, K, Pre).
+%% ... C++'s const integer and a typedef: a word of the specifiers back to the last `;', `{' or `}'
+dr_const_decl(Pre) :- dr_spec_in(Pre, [const, constexpr]).
+dr_spec_in(Pre, Ws) :- reverse(Pre, Rs), dr_spec_back(Rs, Ws).
+dr_spec_back([tok(p, P, _)|_], _) :- memberchk(P, [';', '{', '}']), !, fail.
+dr_spec_back([tok(_, C, _)|_], Ws) :- memberchk(C, Ws), !.
+dr_spec_back([_|Rs], Ws) :- dr_spec_back(Rs, Ws).
 dr_align_file_object(E) :- nb_current('$dr_align_file', f(Ts, _)), dr_align_id(E, N), atom(N), dr_file_object(Ts, N), !.
 %% ... C23's constexpr object is one: its specifiers, back to the last `;', `{' or `}'
 dr_constexpr_decl(Pre) :- reverse(Pre, Rs), dr_constexpr_back(Rs).

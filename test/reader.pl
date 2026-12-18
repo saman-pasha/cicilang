@@ -1048,7 +1048,7 @@ lex_both(Cs, Lang, Std, T) :-
     ( phrase(ccl_lex(1, T1), Cs, R1), atom_codes(A, Cs), ccl_lex_lang(Lg), ccl_lex_native(A, 1, punct, Lg, T2, R2) -> Ok = true ; Ok = false ),
     nb_setval('$ccl_hash', M0), nb_setval('$ccl_lang', L0), nb_setval('$ccl_c_std', S0),
     Ok == true, T1 == T2, R1 == [], R2 == [], T = T1.
-lex_sdk(Name, Mode, Lang) :- ( ccl_include_path(Ds), member(D, Ds), atomic_list_concat([D, '/', Name], F), exists_file(F) -> lex_same(F, Mode, Lang) ; true ).
+lex_sdk(Name, Mode, Lang) :- ( ccl_include_path(Ds), member(D, Ds), atom(D), atomic_list_concat([D, '/', Name], F), exists_file(F) -> lex_same(F, Mode, Lang) ; true ).
 lex_same(File, Mode, Lang) :-
     nb_getval('$ccl_hash', M0), nb_getval('$ccl_lang', L0),
     ( Mode == punctsp -> H = punct, G = ccl_lex_marked(1, T1) ; H = Mode, G = ccl_lex(1, T1) ),

@@ -491,6 +491,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.172 | a const object of static storage is a `constant`, as clang's is, a class's table too, where each was a writable `global`; each declarator of a declaration is a name of its namespace, where `namespace n { int a = 1, b = 2; }` beside the file's own `b` was one object; an object of static storage that no constructor makes is destroyed after main, where its destructor never ran; a global array of objects is constructed element by element and destroyed, where `K kz[2];` was never constructed and `std::string names[2] = {...};` was refused; an `extern` definition that the run time makes, a global of a class of plain data given run-time items and `auto *p = &g;` at namespace scope build; a block's `thread_local` object is static and a thread's scalar is made once a thread; a scoped enumeration defined with its objects has its fixed type; a mutable member is written through a const object; a qualified name before its declaration is refused in clang++'s words; an explicit instantiation by its declarator alone and an instance that only a pointer names; the table of a class whose key function another unit defines is declared alone, and a pure slot holds `__cxa_pure_virtual`; 16 nets, 257 symbols | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 745, driver 694, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2453, ccllib 806; 85 of 85 broken copies caught |
 | 1.6.173 | the twelve driver checks that the mac job over 1.6.170 failed, mended from their reductions on a copy of the Mac's SDK that this box rebuilt from the job's kept text: a `darwin` triple's version from `$SDKROOT`, the SDK's words and its version in the object; a library builtin's `__builtin_` form with its function's attribute, a name that the unit owns or of C++ linkage none, the wide string functions; a Darwin target's section at each declaration, `[[gnu::section]]` among them; a deprecated function under a nested library header; and the words around an error: a body's words before an error were said after it from 1.6.167 (`RWs` named two lists), the words of code that no path reaches are said at the body's end, and a call of a function that nothing declares goes on, as clang's does | the flow gate GREEN, 0 findings; the chain owed to the next steps'; 28 of 28 broken copies caught |
 | 1.6.174 | the roots of a target's headers as clang's -- `-isysroot`, `$SDKROOT` and `--sysroot`, a Linux target's multiarch directory --, a Darwin target's version by `-mmacos-version-min=` and its twelve kin and by the six `*_DEPLOYMENT_TARGET` variables and by `-mtargetos=`, with clang's words, an x86 device's simulator, a section that a macro writes with its notes and an alignment's argument in clang's words, C23's constexpr objects where the store serves the unit; and the mac job's three faults over 1.6.171: an object size of a null pointer constant, a libc++ key that no table holds, the symbols' net by the host's target; and a section in the program's own header that 1.6.173 said twice | the C gates: flow 0 findings, reader 187, compile 745, driver 709 and 1 mended, objects 29, proof, mac 53; cpp, cross, libcxx and ccllib owed to 1.6.175's chain; 41 of 42 broken copies caught |
+| 1.6.175 | the framework directories as clang's -- `-F`, `-iframework` and a Darwin target's root's System/Library/Frameworks, SubFrameworks and Library/Frameworks, a framework's Headers, PrivateHeaders and own frameworks, its home, clang's note --, a version's major of 100 or more as clang writes it, an alignment's argument in C++ with clang++'s notes; the chain carries 1.6.173 and 1.6.174 too | the chain: flow 0 findings, toolchain 17, reader 187, compile 745, driver 713, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 21 of 21 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38195,3 +38196,73 @@ mangler's bare key, which no Linux build meets, fails the C++ gate's c50.
 1.6.173, over which no job ran.
 
 **THE GATES.** THE C GATES OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home, and not the whole chain, on the owner's word to run fewer chains: the flow gate GREEN, 0 findings (680 s, over the tree before the driver's mend; again over the mended tree, 682 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 745 ok and 0 failed (76 s); the driver RED, 709 ok and 1 failed (1651 s) -- 1.6.161's check of a section in the program's own header, 1.6.173's fault, mended above and its check ok over the mended tree; the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (261 s). The C++ gate, the cross gate, the library read and the ccllib gate are owed to the chain over 1.6.175's tree, which holds this step and 1.6.173 whole.
+
+## 1.6.175 — the framework directories, a version's major of 100, C++'s alignment words, and the chain over 1.6.173 to 1.6.175
+
+**1.6.175: THE FRAMEWORK DIRECTORIES ARE CLANG'S, A VERSION'S MAJOR OF 100 OR MORE IS WRITTEN AS CLANG WRITES IT, AND AN
+ALIGNMENT'S ARGUMENT IS SAID IN C++ TOO; THE CHAIN RUNS OVER THE THREE STEPS THAT IT OWES.** The records that 1.6.174 left in
+Not done, each probed against clang 23 first.
+
+**THE FRAMEWORK DIRECTORIES.** `-F DIR`, `-FDIR` and `-iframework DIR` were `unknown argument`, and no framework was searched:
+on a Mac, `#include <CoreFoundation/CoreFoundation.h>` found no file. Clang's search list (`clang -E -v`) has `-F`'s directories
+among `-I`'s in the command's order, `-iframework`'s after every `-isystem` one, and a Darwin target's
+ROOT/System/Library/Frameworks, ROOT/System/Library/SubFrameworks and ROOT/Library/Frameworks after its headers, the host's
+own with no root; a Linux target's root holds none. `<Fw/Rest>` is DIR/Fw.framework/Headers/Rest, else its PrivateHeaders/Rest,
+and a header of X.framework finds X.framework/Frameworks/Sub.framework's `<Sub/H.h>` after the path, which the program's own
+file does not. The probes found clang's framework cache: the first directory that holds Fw.framework is its home, and no later
+one is asked for Fw -- `-F A -F B` finds no header that B's copy alone holds, and a framework header's `#include_next` of its own
+framework finds none. A framework that holds no such header says `note: did not find header 'H.h' in framework 'Fw' (loaded
+from 'DIR')` under the fatal error, -E's too. An `#include_next` in a header of the program's own that the file's directory
+gave says clang's `-Winclude-next-absolute-path` warning, as it searches from the path's start -- a framework header's
+`#include_next` that finds nothing says no fatal error here, as a header that `<...>` finds is read as the library's, and
+Not done names it. A first form left out the note of every missing `#include_next`; clang says it beside that warning,
+and the form went. The link takes `-FDIR` for both flags, as
+clang's on a Mac; gcc's link on Linux takes it and does nothing, so no rule drops it. The include path holds `fw(DIR)` entries,
+and the store's key, the module path and the reader gate's walk of the path take them (`test/c/frameworks.c` over `test/c/fw/`,
+four files beside it).
+
+**A C++ BUILD UNDER `--sysroot`.** 1.6.174 recorded that it takes libc++ from this compiler's places, not from the root's
+usr/include/c++/v1. clang++ does the same where its own installation has libc++ (`clang++ --sysroot R -stdlib=libc++ -E -v`
+lists /usr/lib/llvm-23/include/c++/v1 and no directory of the root's), so the record goes.
+
+**A VERSION'S MAJOR OF 100 OR MORE.** clang writes the version macros' major as `'0' + Maj / 10` and `'0' + Maj mod 10`, so
+macOS 100 is `:00000`, 123.4.5 `<30405` and iOS 250 `I00000`; the macros were the number, `1000000`. Nine forms of flags and
+triples hold it.
+
+**AN ALIGNMENT'S ARGUMENT IN C++.** 1.6.174 said C's words alone. clang++ says the same words, takes a const integer of a constant
+initializer as a constant, and adds the constant evaluation's notes: a variable that is not const says `read of non-const
+variable 'g' is not allowed in a constant expression` at the argument and `declared here` at its own place, a const one of no
+constant initializer `initializer of 'ci' is not a constant expression`, a floating one no note. The notes are the word's own
+(1.6.169's `t(F, L, Text)`), and a later declarator of a list, `long lg = 32, lh = 3;`, is the file's object in C too
+(`test/cpp/alignargs.cpp`). A template's parameter in an alignment stays a record: clang++ says the word at the template's line
+with the instance's note.
+
+**WHAT STAYS.** arm64e's pointer authentication is not taken: clang's IR signs every function's address that is a value,
+`ptrauth (ptr @f, i32 0)`, gives each indirect call a `"ptrauth"(i32 0, i64 0)` bundle, puts four attributes on every function
+and three module flags, and signs C++'s tables with discriminators; each touches the whole lowering, and no box of the gates runs
+an arm64e program. `-mcpu=CPU+EXT+EXT`'s macros over the whole set and an over-aligned new's later faults stay too.
+
+The reader is 303 and the lowering 333.
+
+**THE BROKEN COPIES.** 21 copies of the step's rules, each a tree with one rule broken, run through the driver gate's checks
+that its rule names and held to the unbroken tree's lines, CAUGHT 21 OF 21. The first run left two not caught: a framework
+entry in `#include_next`'s walk changed nothing that a build says, and the walk takes no framework directory now; and a C++
+guard of an object's type changed nothing either, with `alignas` of a type's name, a typedef's and a class's, in the fixture,
+and the guard went. The fixture's typedef found a fault on the way: `typedef long LT;` was read as a variable that is not const,
+and a declaration under `typedef` is no object now.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.174 (run 50345671679, 106 minutes), WHICH CARRIES 1.6.172 AND 1.6.173, ENDED RED: the toolchain, the
+compile gate (its fixtures whole), the objects gate and the proof GREEN; the reader 1 failure, the driver 691 ok and 12
+failed, the Mac's gate 1 failure. Each is a check of 1.6.109 to 1.6.174 that met the Mac's SDK, by `$SDKROOT` since 1.6.170,
+or the Mac's own tools: the reader's check of hello.c's key, which holds the root since 1.6.174 where a root is set; the
+formats' check, in C and in C++, of a file that includes <libintl.h>, which the job's `$CPATH` names and this compiler did not
+read; Apple's other systems on an x86
+simulator under a macOS SDK; the default CPU's and the version flags' checks, whose texts meet clang's `-Wincompatible-sysroot`
+word, which clang says after an invalid version where this compiler stops, with a version that clang does not initialize;
+the symbols of the nets, sorted on the Mac in the C locale where the table was sorted in this box's; a namespace's extern
+definitions across a link; the words around an error for a Linux target, whose headers the Mac has not, where this compiler
+read the SDK's; the SDK's words of a Linux target, and llvm-objdump by its bare name; and the tables pair of 1.6.149, built
+at -O2, whose program stops at `pointer being freed was not allocated' at its second delete. 1.6.176 mends each from its
+reduction, and the job's run on 1.6.176's commit is its verdict. The job over 1.6.175 starts on 1.6.175's pushed commit.
+
+**THE GATES.** THE CHAIN OVER THIS STEP, which holds 1.6.173 and 1.6.174 whole, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (707 s); the toolchain GREEN, 17 ok (2 s); the reader GREEN, 187 ok (12 s); the compile gate GREEN, 745 ok and 0 failed (70 s); the driver GREEN, 713 ok and 0 failed (1567 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 396 ok (508 s); the library read GREEN, 24 ok (264 s); the C++ gate 2454 ok and 1 failed (2085 s): 1.6.173's staticmathnames.cpp, whose NAME.expect lacked the gate's last line, `exit 0'; the program printed what it should, `5 6 7', and the expect is mended in this step, the fixture built alone by the gate's command ok; the ccllib gate GREEN, 806 ok (2412 s).

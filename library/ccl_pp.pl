@@ -546,7 +546,7 @@ pp_version_text(W, Cs) :- ( catch(ccl_version(V), _, fail) -> true ; V = '1' ),
 %% that pthread.h's, regex.h's and the secure headers' macros of 10.7 and on were not there
 pp_macos_min(Cs) :- pp_macos_version(Mj, Mn, Sb),
     (   Mj * 100 + Mn < 1010 -> D1 is Mj // 10, D2 is Mj mod 10, D3 is min(Mn, 9), D4 is min(Sb, 9), format(codes(Cs), '~d~d~d~d', [D1, D2, D3, D4])
-    ;   N is Mj * 10000 + Mn * 100 + Sb, format(codes(Cs), '~d', [N]) ).
+    ;   C1 is 0'0 + Mj // 10, C2 is 0'0 + Mj mod 10, format(codes(R), '~d~d~d~d', [Mn // 10, Mn mod 10, Sb // 10, Sb mod 10]), Cs = [C1, C2|R] ).   % A MAJOR OF 100 OR MORE (1.6.175; clang's getDarwinDefines writes '0' + Maj / 10): 100 is `:00000', 123.4.5 `<30405'
 pp_macos_version(Mj, Mn, Sb) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) -> true ; T = '' ),
     (   pp_triple_version(T, darwin, _), pp_sdk_macos(VS) -> ( pp_host_macos(VH), pp_ver_less(VH, VS) -> V = VH ; V = VS )   % a `darwin' triple over a macOS SDK (1.6.173, below)
     ;   pp_triple_version(T, darwin, [Ma|_]) -> ( Ma =< 19 -> M1 is Ma - 4, V = [10, M1] ; M1 is Ma - 9, V = [M1] )
@@ -636,7 +636,9 @@ pp_apple_os_macro_('__ENVIRONMENT_DRIVERKIT_VERSION_MIN_REQUIRED__', K, _, T) :-
 pp_apple_os_version(K, Sim, V) :-
     ( nb_current('$ccl_target', target(Ar, _, Tr)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(Tr)), _, fail), ( sub_atom(Tr, 0, _, _, x86_64) -> Ar = x86_64 ; Ar = arm64 ) ),
     atomic_list_concat(Ps, '-', Tr), ( member(P, Ps), pp_apple_word(P, K, Vs), Vs \== '', atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) -> true ; pp_apple_default_version(K, Sim, Ar, Ns) ),
-    append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), pp_two_digits(Mn, A2), pp_two_digits(Sb, A3), atomic_list_concat([Mj, A2, A3], V).
+    append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), pp_two_digits(Mn, A2), pp_two_digits(Sb, A3), pp_apple_major(Mj, MA), atomic_list_concat([MA, A2, A3], V).
+%% ... the major as clang writes it: one character below 10, else '0' + Maj / 10 and '0' + Maj mod 10, `:0' for 100 (1.6.175)
+pp_apple_major(Mj, MA) :- ( Mj < 10 -> C is 0'0 + Mj, Cs = [C] ; C1 is 0'0 + Mj // 10, C2 is 0'0 + Mj mod 10, Cs = [C1, C2] ), atom_codes(MA, Cs).
 pp_apple_default_version(_, macabi, _, [13, 1]) :- !.
 pp_apple_default_version(ios, _, A, V) :- !, ( A == x86_64 -> V = [5] ; V = [7] ).
 pp_apple_default_version(tvos, _, _, [0]) :- !.
@@ -1495,6 +1497,8 @@ pp_dir_tail(include, Rest, T) :- pp_ws(Rest, R1), ( R1 = [0'"|R2] -> append(_, [
 %% ... AN #include_next IN THE FILE ITSELF (1.6.124; clang's -Winclude-next-outside-header): `#include_next in primary source file;
 %% will search from start of include path', before the words of its extra tokens
 pp_next_outside(include_next, L) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), !, pp_warn(F, L, ['#include_next in primary source file; will search from start of include path'], ' [-Winclude-next-outside-header]').
+pp_next_outside(include_next, L) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F, _|_]), atom(F), ccl_include_path(Ds), \+ ccl_dirs_after(Ds, F, _), !,   % ... AND IN A HEADER THAT NO DIRECTORY OF THE PATH GAVE (1.6.175; clang's -Winclude-next-absolute-path): one beside the file, which searches from the path's start
+    pp_warn(F, L, ['#include_next in file found relative to primary source file or found by absolute path; will search from start of include path'], ' [-Winclude-next-absolute-path]').
 pp_next_outside(_, _).
 pp_warn_note(F, L, Parts, Flag, Note) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, Note)|Ws]).
 pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag)|Ws]).

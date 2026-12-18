@@ -224,7 +224,7 @@ ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -
     append([U, [q|Q], [a|A]], Raw),
     (   Raw == [q, a] -> V = V1
     ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs)
-    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a]) -> X = D ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).
+    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
 %% ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a report of another program's author): the command line's -D and -U,
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
@@ -1426,17 +1426,37 @@ ccl_resolve_include(local(N), From, Path) :-
 ccl_resolve_include(local(N), _, Path) :- nb_current('$ccl_quote_dirs', Qs), member(D, Qs), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.   % -iquote's directories, for a quoted name alone, after the includer's and before -I's, as clang searches them (1.6.103: each was `unknown argument')
 ccl_resolve_include(Spec, _, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
-    ccl_include_path(Dirs), member(D, Dirs), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.
+    ccl_include_path(Dirs), member(D, Dirs), ccl_dir_file(D, N, P), !, Path = P.
+ccl_resolve_include(Spec, From, Path) :- ( Spec = local(N) ; Spec = system(N) ), atom(From), ccl_subframework_file(From, N, P), !, Path = P.   % a framework's own frameworks, for its headers alone, after the path (1.6.175)
 ccl_resolve_include(next(Spec), From, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), ( ccl_dirs_after(Dirs, From, Rest) -> true ; Rest = Dirs ),
-    member(D, Rest), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.
+    member(D, Rest), ccl_dir_file(D, N, P), !, Path = P.
+%% A FRAMEWORK DIRECTORY OF THE PATH (1.6.175; clang's HeaderSearch::LookupFile and DirectoryLookup::DoFrameworkLookup): `-F DIR',
+%% `-iframework DIR' and a Darwin target's System/Library/Frameworks, System/Library/SubFrameworks and Library/Frameworks under its
+%% root stand in the path as fw(DIR), and `<Fw/Rest>' is DIR/Fw.framework/Headers/Rest, else DIR/Fw.framework/PrivateHeaders/Rest;
+%% a name of no `/' is no framework's. THE FIRST DIRECTORY OF THE PATH THAT HOLDS Fw.framework IS ITS HOME (clang's framework cache):
+%% no later one is asked for Fw, so `-F A -F B' finds no header that B's Fw alone holds, and a framework header's #include_next
+%% none. Each was `unknown argument', and `#include <CoreFoundation/CoreFoundation.h>' found no file
+ccl_dir_file(D, N, P) :- atom(D), !, atomic_list_concat([D, '/', N], P), exists_file(P).
+ccl_dir_file(fw(D), N, P) :- sub_atom(N, B, 1, A, '/'), !, sub_atom(N, 0, B, _, Fw), sub_atom(N, _, A, 0, Rest), Fw \== '', Rest \== '',
+    ccl_framework_home(Fw, D), member(Sub, ['Headers', 'PrivateHeaders']), atomic_list_concat([D, '/', Fw, '.framework/', Sub, '/', Rest], P), exists_file(P), !.
+ccl_framework_home(Fw, D) :- ccl_include_path(Dirs), member(fw(H), Dirs), atomic_list_concat([H, '/', Fw, '.framework'], X), exists_directory(X), !, D = H.
+%% ... A FRAMEWORK'S OWN FRAMEWORKS (clang's HeaderSearch::LookupSubframeworkHeader): a header of X.framework's Headers or
+%% PrivateHeaders that includes `<Sub/H.h>' finds X.framework/Frameworks/Sub.framework's, where the path finds none
+ccl_subframework_file(From, N, P) :- sub_atom(From, B, _, _, '.framework/'), sub_atom(From, 0, B, _, X0), atom_concat(X0, '.framework', X),
+    sub_atom(N, NB, 1, NA, '/'), !, sub_atom(N, 0, NB, _, Fw), sub_atom(N, _, NA, 0, Rest),
+    member(Sub, ['Headers', 'PrivateHeaders']), atomic_list_concat([X, '/Frameworks/', Fw, '.framework/', Sub, '/', Rest], P), exists_file(P), !.
+%% ... THE FRAMEWORK THAT HOLDS NO SUCH HEADER, for clang's note under `'Fw/H.h' file not found': `did not find header 'H.h' in
+%% framework 'Fw' (loaded from 'DIR')', the first framework directory of the path that holds Fw.framework
+ccl_framework_missing(N, Fw, H, D) :- sub_atom(N, B, 1, A, '/'), !, sub_atom(N, 0, B, _, Fw), sub_atom(N, _, A, 0, H), Fw \== '', H \== '',
+    ccl_framework_home(Fw, D0), !, D = D0.
 %% an imported module's interface: read earlier in this run, else NAME.cppm (and kin) beside the importer, then on the path
 ccl_module_path(N, Path) :- nb_current('$ccl_modules', M), memberchk(N-Path, M), !.
 ccl_module_path(N, Path) :- atomic_list_concat(Parts, ':', N), atomic_list_concat(Parts, '-', Base), ccl_global('$ccl_file', From, none),
     ( From == none -> Dirs0 = [] ; file_directory_name(From, D0), Dirs0 = [D0] ), ccl_include_path(Ds), append(Dirs0, Ds, Dirs),
-    member(D, Dirs), member(E, ['.cppm', '.ccm', '.cxxm', '.ixx', '.mpp']), atomic_list_concat([D, '/', Base, E], Path), exists_file(Path), !.
-ccl_dirs_after([D|Ds], From, Ds) :- atom_concat(D, '/', DP), atom_concat(DP, Base, From), \+ sub_atom(Base, _, _, _, '/'), !.
+    member(D, Dirs), atom(D), member(E, ['.cppm', '.ccm', '.cxxm', '.ixx', '.mpp']), atomic_list_concat([D, '/', Base, E], Path), exists_file(Path), !.
+ccl_dirs_after([D|Ds], From, Ds) :- atom(D), atom_concat(D, '/', DP), atom_concat(DP, Base, From), \+ sub_atom(Base, _, _, _, '/'), !.   % a framework directory, fw(DIR), none (1.6.175)
 ccl_dirs_after([_|Ds], From, Rest) :- ccl_dirs_after(Ds, From, Rest).
 
 ccl_include_path(Dirs) :-
@@ -1463,8 +1483,14 @@ ccl_toolchain_dirs(Ds) :-
     ( ccl_lang(cpp) -> ccl_cxx_dirs(Cxx) ; Cxx = [] ),
     ccl_own_include_dirs(Own), ccl_sdk_dirs(Sdk),
     ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), Loc = [RL] ; Loc = ['/usr/local/include', '/opt/homebrew/include'] ),   % a root's own local prefix, not the host's (1.6.174, ccl_root/1)
-    append(Cxx, Own, D1), append(D1, Loc, D2), append(D2, Sdk, D3),
-    ccl_existing_dirs(D3, Ds).
+    append(Cxx, Own, D1), append(D1, Loc, D2), append(D2, Sdk, D3), ccl_root_frameworks(Fws), append(D3, Fws, D4),
+    ccl_existing_dirs(D4, Ds).
+%% ... A DARWIN TARGET'S FRAMEWORK DIRECTORIES (1.6.175; clang's DarwinClang::AddClangSystemIncludeArgs, as clang -E -v lists them):
+%% its root's System/Library/Frameworks, System/Library/SubFrameworks and Library/Frameworks after its headers, the host's own with
+%% no root; no other target's
+ccl_root_frameworks(Fws) :- ccl_root_os(darwin), !, ( ccl_root(R) -> true ; R = '' ),
+    findall(fw(D), ( member(Sub, ['/System/Library/Frameworks', '/System/Library/SubFrameworks', '/Library/Frameworks']), atom_concat(R, Sub, D) ), Fws).
+ccl_root_frameworks([]).
 
 %% ONE C++ library, the first found: two libc++ trees on the path mix their
 %% wrappers (the SDK's ctype.h under LLVM's cctype defines _LIBCPP_CTYPE_H
@@ -1512,7 +1538,7 @@ ccl_root_os(O) :- ( nb_current('$ccl_target', target(_, O0, _)) -> O = O0 ; catc
 %% keeps whichever is there, so macOS, where neither exists, is untouched.
 ccl_multiarch_dirs(['/usr/include/x86_64-linux-gnu', '/usr/include/aarch64-linux-gnu']).
 ccl_existing_dirs([], []).
-ccl_existing_dirs([D|Ds], Es) :- ccl_existing_dirs(Ds, Es1), ( exists_directory(D), \+ memberchk(D, Es1) -> Es = [D|Es1] ; Es = Es1 ).
+ccl_existing_dirs([D|Ds], Es) :- ccl_existing_dirs(Ds, Es1), ( D = fw(D0) -> true ; D0 = D ), ( exists_directory(D0), \+ memberchk(D, Es1) -> Es = [D|Es1] ; Es = Es1 ).   % a framework directory too, fw(DIR) (1.6.175)
 ccl_split([], _, [[]]).
 ccl_split([C|Cs], Sep, Parts) :- ccl_split(Cs, Sep, [P|Ps]), ( C =:= Sep -> Parts = [[], P|Ps] ; Parts = [[C|P]|Ps] ).
 ccl_atoms([], []).

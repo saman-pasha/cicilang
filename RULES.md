@@ -1992,6 +1992,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   under another (a check builds `roots.c` under two roots in one store); the link takes `-isysroot DIR` and
   `--sysroot=DIR` as clang's link does. Both flags were `unknown argument`; `$SDKROOT`'s usr/include stood before the host's directories, a
   Linux target's too.
+- THE FRAMEWORK DIRECTORIES ARE CLANG'S (1.6.175; clang's HeaderSearch::LookupFile, DoFrameworkLookup and
+  LookupSubframeworkHeader, DarwinClang::AddClangSystemIncludeArgs; `bin/cicilang`'s `include(fw(DIR))`,
+  `ccl_dir_file/3`, `ccl_framework_home/2`, `ccl_subframework_file/3`, `ccl_root_frameworks/1`,
+  `ccl_framework_missing/4`, the driver's `dr_fw_missing_note/3`; fixtures `test/c/frameworks.c`, `frameworks_none.c`,
+  `frameworks_sub.c`, `frameworks_next.c` and `frameworks_home.c` over `test/c/fw/`): `-F DIR` and `-FDIR` stand among the `-I` directories in the command's order,
+  `-iframework DIR` after every `-isystem` one, and a Darwin target's ROOT/System/Library/Frameworks,
+  ROOT/System/Library/SubFrameworks and ROOT/Library/Frameworks after its headers, the host's own with no root; a Linux
+  target's root holds none. In such a directory `<Fw/Rest>` is DIR/Fw.framework/Headers/Rest, else
+  DIR/Fw.framework/PrivateHeaders/Rest, a name of no `/' no framework's; a header of X.framework that includes `<Sub/H.h>`
+  finds X.framework/Frameworks/Sub.framework's after the path, which the program's own file does not. The first
+  directory of the path that holds Fw.framework is its home, as clang's framework cache keeps it: no later directory is
+  asked for Fw, so `-F A -F B` finds no header that B's copy alone holds, and a framework header's `#include_next` of its
+  own framework none. A framework that holds no such header says clang's `note: did not find header 'H.h' in framework
+  'Fw' (loaded from 'DIR')` under the fatal error, -E's too; an `#include_next` in a header that no directory of the path
+  gave, one beside the file, says clang's `#include_next in file found relative to primary source file or found by
+  absolute path; will search from start of include path [-Winclude-next-absolute-path]` (`pp_next_outside/2`, fixture
+  `frameworks_nextown.c` over `fwnext_h.h`), and searches from the path's start, as before; the link takes `-FDIR`
+  for both flags, as clang's on a Mac, which gcc's link on Linux takes and does nothing with. Each flag was `unknown
+  argument`, and `#include <CoreFoundation/CoreFoundation.h>` found no file.
 - A DARWIN TARGET'S VERSION BY ITS FLAGS IS CLANG'S (1.6.174; clang's Darwin::AddDeploymentTarget and
   getDeploymentTargetFromOSVersionArg; `dr_deploy_target/2`, `dr_deploy/5`, `dr_vmin_kind/3`, `dr_vmin_clash/3`,
   `dr_vmin_pick/2`, `dr_vmin_parts/2`, `dr_os_valid/3`, `dr_vmin_triple/6`, `dr_apple_triple/5`, `dr_triple_check/3`,
@@ -2013,6 +2032,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   '-mios-version-min=' for target 'x86_64-linux-gnu'` by its own name, in the command's order, and a link on Linux takes
   no such flag, which gcc refuses. Each was taken by nothing: `--target=arm64-apple-darwin -mios-version-min=15` was
   macOS 10.4, and a Linux link of `-mmacos-version-min=12` stopped at gcc's `unrecognized command-line option`.
+- A VERSION'S MAJOR OF 100 OR MORE IS WRITTEN AS CLANG WRITES IT (1.6.175; clang's getDarwinDefines; `pp_apple_major/2`,
+  `pp_macos_min/1`; the driver gate's nine forms): the version macros' major is `'0' + Maj / 10` and `'0' + Maj mod 10`,
+  characters past the digits -- macOS 100 is `:00000`, 123.4.5 `<30405`, iOS 250 `I00000`, a triple's `ios120.1`
+  `<00100` --, and one character below 10 for iOS, tvOS and watchOS. They were the number, `1000000`.
 - ... AND BY THE ENVIRONMENT'S VARIABLES (1.6.174; clang's getDeploymentTargetFromEnvironmentVariables; `dr_vmin_env/2`,
   `dr_env_pick/3`; the driver gate's 30 forms): a `darwin` triple with no flag, the host's on a Mac among them, takes
   `MACOSX_DEPLOYMENT_TARGET`, `IPHONEOS_`, `TVOS_`, `WATCHOS_`, `DRIVERKIT_` or `XROS_DEPLOYMENT_TARGET`, an empty one
@@ -2043,7 +2066,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   value and a C23 constexpr object is a constant. The file's own enumerators, its constexpr objects of a scalar type by
   their initializers and its objects are read from its tokens, as a build that the store serves leaves no table of the
   unit's names (`alignas(k3)` over `constexpr int k3 = 3;` said nothing there); a value that no evaluation reaches says
-  nothing. Each
+  nothing. IN C++ TOO (1.6.175; `dr_align_cpp_var/2`, `dr_align_var_notes/4`, `dr_file_decl/5`; fixture
+  `test/cpp/alignargs.cpp`): the same words, a const integer of a constant initializer a constant, and a variable that is
+  not const says clang++'s notes `read of non-const variable 'g' is not allowed in a constant expression` at the
+  argument's place and `declared here` at its own, a const one of no constant initializer `initializer of 'ci' is not a
+  constant expression` and `declared here`, a floating one none; a later declarator of a list, `long lg = 32, lh = 3;`,
+  is the file's object in C too. Each
   was taken, the layout's alignment the value.
 
 ### Compile and link
@@ -24572,12 +24600,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none, and the macros are not predefined, the CPU's (`apple-a12`) alone.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
-  alignments): a root's System/Library/Frameworks, which a Darwin target searches for `<Foo/Foo.h>`, is not searched; a
-  C++ build under `--sysroot` takes libc++ from this compiler's places, not from the root's usr/include/c++/v1; a
-  version flag's major of 100 or more, whose macro clang writes with a character past the digits, is no check's. In C++
-  an alignment's argument says nothing -- clang++ adds the constant evaluation's notes and a template instance's --, and
-  in C an enumerator or an object of a library header in an alignment's argument says nothing where the build's tables
-  hold it not, a build that the store serves. A library type's key follows the order of the headers that note it --
+  alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
+  the instance, where clang++ says the word at the template's line and the note `in instantiation of template class
+  'T<5>' requested here`; in C an enumerator or an object of a library header in an alignment's argument says nothing
+  where the build's tables hold it not, a build that the store serves. A framework's headers under `-iframework` and a
+  root's are the program's own unless a library's place holds them, where clang takes them as the system's; a
+  framework header's `#include_next` that finds nothing says no fatal error, as a header that `<...>` finds is read as
+  the library's, whose missing `#include` says nothing; a framework's Modules and `#import` are not read, and
+  `-iframeworkwithsysroot` is `unknown argument`. A library type's key follows the order of the headers that note it --
   libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a key
   that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not
   held to one rule. A root's headers are the program's own unless a library's place holds them, where clang takes a root's
