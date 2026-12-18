@@ -487,6 +487,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.168 | C's `-Wunsequenced` is clang's -- `i = i++;`, `a[i] = i++;` --, each full expression walked as clang's SequenceChecker walks it, the word at its modification's line with the note `expanded from macro` where a macro writes it; a warning held to the body's end is not said behind what clang's CFG knows of a condition -- `i * 0`, `1 | i`, a truth value beside a constant, a logical operator that one side decides --, C++ keeping the constant's rule, nor a value thrown away where no path reaches its part; the words of a full expression's end in clang's order; side effects in an operand that is not evaluated, none of a variable length array's, and GNU's `_Alignof` of an expression; a constant beside a truth value, a left shift's and a conditional's literals as one; and the reader: a typedef's enum of no tag read a second time -- Apple's `idtype_t` in the program's own header read with its macros expanded, the cause of the mac job's `tvector` failures, found on this box --, the program's own second definition `redefinition of enumerator` | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 740, driver 678, objects 29, proof, mac 51, cross 388, libcxx 24, cpp 2415, ccllib 806; 102 of 102 broken copies caught |
 | 1.6.169 | clang's errors of an attribute are said -- `'noreturn' attribute takes no arguments`, `'alias' attribute takes one argument`, a string that is none at its argument, and two attributes that are not compatible with the note at the other one --, the build stopped and `-ferror-limit=N` its stop; an attribute's subject is told in every scope -- a block's object, a parameter, a member, a typedef, a record, an enumeration, an enumerator and a label, a namespace's declarations, two declarators and more, a type that is a typedef's name --, the table clang 23's answer for ten subjects, each form of the arguments, each pair, the names that GCC knows and the time of each word; a declaration's words in clang's order, its parse's, GCC's position, the type attributes', each declarator's; a scope that is `__clang__`; and the reader: a parameter's attributes were its function's -- a weak symbol, a word of a call thrown away --, `deprecated(1)` made a deprecated name, a block's typedef with an alignment and an attribute before a label's name were syntax errors, each found by the step's nets | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 683, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 66 of 66 broken copies caught |
 | 1.6.170 | the words that a Mac's headers change are clang's -- strncat's size and a memory function's size through Apple's macros over the `_chk` builtins, an undeclared library function an error that the lowering goes on from, the object size of type 1 and 3, a wide format by the target's own wide type, a deprecated function of C linkage in C++ with the note of the macro that wrote the attribute, a format through `format_arg`, a C++ enumeration at its promoted type --; the notes of a format's word in a macro's argument by the word's ranges, and the notes of a macro in another's argument in the order of the expansions; and found beside them: an #include of an own header that finds no file stops the build at the header's line, where it was lost with no word and the build exited 0, an angle include of a file beside the including one is clang's error, `__builtin_va_list` is a type name wherever one may stand, and a `va_list` parameter has the target ABI's type in its symbol | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 741, driver 687, objects 29, proof, mac 51, cross 389, libcxx 24, cpp 2416, ccllib 806; 45 of 45 broken copies caught |
+| 1.6.171 | the program's C++ symbols are held to clang++'s over 13 nets of declarations, 200 symbols -- a parameter's adjusted type, an inline namespace, two namespaces that declare one name by the function's own name, a path that a deeper path ends with keyed by its whole, a member template's instance and its explicit instantiation, a template-id over a value parameter, a template whose pattern names a type through its namespaces, a pointer to a member of a class named through a scope, sizeof's type by an alias, a block's extern a member of its namespace --; and three faults of every version before it are mended: LLVM's `va_arg` stands in a block of its own where the list's address is a value, since a function that walks a `va_list` parameter stopped with a segmentation fault at `-O0` on x86-64; two declarations of a function compare their parameters' adjusted types, where `int f(int a[]);` before `int f(int *a) {...}` was `conflicting types`; a parameter of function type is the pointer to the function, where it was called through its slot; on aarch64 Linux a `va_list` argument is a copy; a value thrown away in a library header's macro's argument says the macro's note | the chain GREEN: flow 0 findings, toolchain 17, reader 187, compile 743, driver 689, objects 29, proof, mac 52, cross 393, libcxx 24, cpp 2423, ccllib 806; 40 of 40 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -37845,3 +37846,105 @@ comes that far. The fixture names a section that Mach-O takes in the next step, 
 verdict is the next entry's.
 
 **THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (878 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 741 ok and 0 failed (68 s); the driver GREEN, 687 ok and 0 failed (1390 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 51 ok (250 s); the cross gate GREEN, 389 ok (539 s); the library read GREEN, 24 ok (289 s); the C++ gate GREEN, 2416 ok (2230 s); the ccllib gate GREEN, 806 ok (2472 s).
+
+## 1.6.171 — the program's C++ symbols over nets of declarations, a parameter's adjusted type in C and C++, a `va_list` parameter that is walked, a block's extern
+
+**1.6.171: THE PROGRAM'S C++ SYMBOLS ARE HELD TO CLANG++'S OVER 13 NETS OF DECLARATIONS, 200 SYMBOLS, AND THE FAULTS THAT THE
+NETS AND THE PROBES BESIDE THEM FOUND ARE MENDED -- THREE OF THEM IN PROGRAMS THAT EVERY VERSION UP TO 1.6.170 BUILT WRONG OR
+REFUSED: A FUNCTION THAT WALKS A `va_list` PARAMETER STOPPED WITH A SEGMENTATION FAULT AT `-O0` ON x86-64; `int f(int a[]);`
+BEFORE `int f(int *a) { ... }` WAS `conflicting types`; AND A PARAMETER OF FUNCTION TYPE WAS CALLED THROUGH THE SLOT THAT HOLDS
+IT.** The step began as the next one after 1.6.170, whose chain ran while it was made: the mac job's failed link of
+`stdunorderedmap` named a symbol with `std.size_t` in it, and the question was which other symbols of the program's own code are
+not clang++'s. A net answers it: a file that declares every form once and uses it once, both compilers' IR listed by
+`test/symnet.sh` and compared. The first net of 28 declarations was the same but for one line; the nets after it were not.
+
+**WHAT THE NETS FOUND, each against clang++ 23.** A PARAMETER'S ADJUSTED TYPE: `int f(const int, int[3], int(int))` was
+`_Z1fKiA3_iFiiE`, clang++'s `_Z1fiPiPFiiE` -- a top-level qualifier is dropped, an array and a function are their pointers,
+through a typedef too, a class's `K::fn_t` among them, and a declaration `int d(int a[]);` with its definition `int d(int *a)`
+was two functions. AN INLINE NAMESPACE: the functions of `namespace lb { inline namespace v1 { ... } }` had a plain name, `f`,
+and its classes' members no `v1`. TWO NAMESPACES THAT DECLARE ONE NAME: the namespace pass names the second `b.f`, and that name
+was the symbol's last part, `_ZN1b3b.fEi` -- every program with `a::f` and `b::f` since 1.6.140, which no pair of that step had.
+A PATH THAT A DEEPER PATH ENDS WITH: beside a global `f`, `a::f` and `c::a::f`, the rule of the shortest suffix gave `a::f` no
+key, and it shared the bare name with the global function -- LLVM's `invalid redefinition of function` where both are defined, a
+call of the global `f` sent to `a::f`'s symbol where both are declared only. A MEMBER TEMPLATE'S INSTANCE kept this compiler's
+name, `K.mt.int.int.int_p.fn_int_int_p`, and its explicit instantiation was `not lowered yet`. A TEMPLATE-ID OVER A VALUE
+PARAMETER, `Arr<T, N> &`, left its function's instance with the name `fd.int.4`, and an array's bound that is a parameter was
+empty, `RA_T_`. A TYPE THAT A PATTERN NAMES THROUGH ITS NAMESPACES, `template <class T> int t2(T, n2::D &d)`, left every
+instance with this compiler's name, `t2.int`: a pattern's words are spelled as they are written, and a name with a scope had no
+spelling. A POINTER TO A MEMBER OF A CLASS NAMED THROUGH A SCOPE, `T (n2::D::*)`, was `type_error(text, scoped([n2], 'D'))`, the
+build's one line, and a prototype by `n2::E::*` before a definition by `n1::n2::E::*` left the definition a plain name. sizeof'S TYPE BY AN ALIAS IN A NAMESPACE, libc++'s `using size_t = decltype(sizeof(int));`, was its
+own name's typedef, the cause of the Mac's symbol. A BLOCK'S EXTERN, `extern int other_n;` in a namespace's function, was a
+local of the function, read with no value, and a block's `extern int other_fn(int);` a plain name.
+
+**WHAT THE PROBES BESIDE THEM FOUND.** A PARAMETER OF FUNCTION TYPE: the fixture of the adjusted types was to be built as C
+too, and its C build stopped at run time -- `int apply(int f(int), int x) { return f(x); }` called the slot. The reader adjusts
+the type now, a typedef of a function type too, and `(` before a type's name in a parameter begins a function's parameters, `int
+f1(I (I));`. TWO DECLARATIONS BY THE TWO FORMS: `int rows(int a[], int m[][2], char *argv[]);` then `int rows(int *a, int
+(*m)[2], char **argv) { ... }` was `conflicting types for 'rows'`, since 1.6.77's rule compared the types as written. Of 25
+pairs, clang takes 19 and refuses 6, and so does the compiler. THE `va_list`: the probe of AAPCS64's copy of a list (a Not done
+record of 1.6.170) ran on x86-64 too and stopped there with a segmentation fault -- in the committed 1.6.169 tree and in every
+tree before it. LLVM expands `va_arg` into three blocks on x86-64, and at `-O0` its fast register allocator keeps no copy of an
+address that the same block computed; the callee read `gp_offset` over the register that held the list's address and read the
+address again from a slot that nothing had written. clang's own build of the IR text stopped too. The instruction stands in a
+block of its own now where the list's address is a value. No gate had seen it: the compile gate and the cross gate build at
+`-O1`, where the other allocator ran the code, and no driver check walked a `va_list` parameter. A VALUE THROWN AWAY in an
+argument of a library header's macro says the macro's note at the header's line, the second use of a parameter its own notes.
+
+**THE FIXTURES AND THE CHECKS.** `test/symnet.sh` and `test/cpp/symnet_*.cpp`, 13 nets, with `test/cpp/symnet.syms`,
+clang++ 23's 200 symbols; the pair `test/cpp/link/params_helper.cpp` by clang++ with `params_main.cpp` by cicilang++, each
+defining a part and calling the other's, and the main unit's 42 symbols against clang++'s (16 strong, 5 weak, 21 undefined), in
+the C++ gate, the cross gate and the Mac's gate; `blockext_a.cpp` with `blockext_b.cpp`, by one command and by two, and with
+clang++'s second unit; the run fixtures `test/c/run/fnparams.c` and `valistcopy.c`, built as C and as C++, for aarch64, and at
+`-O0` by the driver gate; `test/c/link/valist_twice.c`, whose line on aarch64 is gcc's, `707 303 7-8 22 303`, at `-O0` and at
+`-O2`; `test/c/redeclparams.list`, the 25 pairs; `test/c/hdrcomma.c`, 13 lines as clang's; `test/cpp/run/nspaths.cpp` and
+`scopedmemptr.cpp`. Two driver checks hold them.
+
+**WHAT IS LEFT, in `RULES.md`'s Not done.** A class template's instance that is named behind a pointer alone is made all the
+same, and an instance that cannot be made is refused where clang++ takes the program; an operator of the global namespace that a
+namespace's own operator hides is taken; a name used through `::` before its declaration is taken; a function whose name begins
+with two underscores keeps its plain name; a member template's explicit instantiation whose arguments the declarator alone gives
+is refused by name. On the Mac, `__next_prime`'s symbol waits for the mac job over this commit.
+
+**TWO SCRATCH FILES IN 1.6.170'S COMMIT.** That commit took `test/c/c.cl` and `test/c/c.tr`, a probe's two outputs of four
+and two lines that stood in the tree's `test/c` when it was ported: `git add -A` takes every file that `.gitignore` does not
+name. This commit removes them, and the commit script refuses a new file of a kind that the repository has none of (its
+extension is none of the 24 that the repository's files have), named before `git add`.
+
+**THE BROKEN COPIES.** 40 copies of the step's rules, each a tree with one rule broken, run through the checks that its rule names -- the step's two
+driver checks, the aarch64 probe of a `va_list`'s copy, the params pair against clang++'s helper with its object's symbols --
+and held to the unbroken tree's lines. THE FIRST RUN, OF 39 COPIES OVER TEN NETS, CAUGHT 35. The four that no check caught were
+each read: the clause of a function type in the redeclaration's adjustment was dead, since the reader adjusts such a parameter
+first, and is gone; a typedef of a function type that a class or a namespace declares reaches the mangler's and the call key's
+clauses of a function, and the net `symnet_typedefs.cpp` holds them; and the scoped class of a pointer to member was resolved by
+two clauses, of which the second decided nothing -- the probe for it found one more fault, a prototype by `n2::E::*` before a
+definition by `n1::n2::E::*`, whose definition kept a plain name. A SECOND RUN, OF 39 COPIES OVER TWELVE NETS, CAUGHT 37: the two
+clauses that it left -- the type's own resolution of a scoped class, and a function type in the call key's adjustment -- decided
+nothing in any probe, and are gone; the probe of the first found the largest fault of the nets, a template whose pattern names
+a type through its namespaces, which has a net and four copies of its own. A THIRD RUN, OF 41 COPIES OVER 13 NETS, CAUGHT 40:
+the late note of a function over a scoped name decided nothing once a scoped name is spelled where it stands, and is gone. THE
+LAST RUN, OVER THE STEP'S TREE AS IT IS COMMITTED, CAUGHT 40 OF 40.
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.170 (run 50273724915, 107 minutes) ENDED RED, AS THE ONE BEFORE IT: the reader and the compile
+gate GREEN (717 fixtures), the objects gate 29 and the proof GREEN. THE DRIVER HAS 668 ok AND 12 FAILED, where the run
+over 1.6.169 had 660 and 16: seven of the sixteen pass now -- strncat's size, the copies of a literal, sprintf's least
+length, the count of a format's arguments, a bool's and an enumeration's words in C++, and the two of a memory
+function's size --, nine are the same, and three are new. THE THREE NEW ONES ARE 1.6.170'S OWN: the gates give clang
+the SDK by `$SDKROOT` since that step, and with an SDK clang takes a `darwin` triple's deployment target from the SDK
+and not from the triple -- `x86_64-apple-darwin15` is macOS 15.5 there, with `__SSE4_1__` and the CPU of that version
+--, so `-E -dM`'s check, the old deployment target's and the default CPU's differ by that triple alone; a directory of
+Apple's form, `MacOSX15.5.sdk` with its `SDKSettings.json`, shows the same on this box. Of the nine, the check of
+Apple's other systems differs in every triple now, by one line: clang's `warning: using sysroot for 'macOS 15.5' but
+targeting 'arm64-apple-ios15.0.0' [-Wincompatible-sysroot]`, which the check's text takes with the macros; the check of
+an attribute's subject is the Mach-O section's word of the entry before; four C++ checks of the formats and the fortify
+words lack one note, `expanded from macro '__deprecated_msg'` at `<sys/cdefs.h>`'s line 218, under the note of
+`sprintf`'s and `vsprintf`'s deprecation; the check of the memory functions lacks two warnings through the SDK's
+`#define memcpy(dest, ...)`, whose arguments are `__VA_ARGS__`; the check of a const function's call lacks one warning;
+and the check of the library builtins over the box's headers says four warnings in C++ that clang++ says not on a Mac
+-- of `wcschr`, which is libc++'s own overload there, and of `toupper` and `isdigit`, which Apple's `<_ctype.h>`
+defines inline outside its linkage specification, so that they are C++ functions and no builtins; clang++ on this box
+says the same over the job's kept text. The job's artifact holds clang's text of the SDK's headers
+(`keep/sdkdecls.c.i`), and a step after this one mends each from its reduction. The Mac's gate has 51 and 1,
+`stdunorderedmap`'s link, whose cause this step mends. The job over this step's commit is started, and its verdict is
+the next entry's.
+
+**THE GATES.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (688 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 187 ok (13 s); the compile gate GREEN, 743 ok and 0 failed (68 s); the driver GREEN, 689 ok and 0 failed (1369 s); the objects GREEN, 29 ok (6 s); the proof GREEN (1 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 52 ok (248 s); the cross gate GREEN, 393 ok (483 s); the library read GREEN, 24 ok (274 s); the C++ gate GREEN, 2423 ok (3034 s); the ccllib gate GREEN, 806 ok (2455 s).

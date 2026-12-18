@@ -2499,9 +2499,17 @@ dr_tok_is(lit(V), tok(K, V1, _)) :- \+ memberchk(K, [p, id, kw, pp, pragma, othe
 %% its notes; a binary operator's operands and an index give two ranges, `P2(x + 1, 2)', and none is said. The macro defined in the
 %% file itself, on that line
 dr_macro_arg_note(F, L, Tok, N) :- dr_one_range(Tok), dr_macro_arg_at(F, L, Tok, N).
-dr_macro_arg_at(F, L, Tok, n(F, DL, M)) :- dr_tok_file(F, Ts), append(_, [tok(id, M, L), tok(p, '(', _)|Rest], Ts), catch(pp_macro(M, Ps, Body), _, fail), is_list(Ps),
-    dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], Args), nth0(I, Args, Arg), member(T, Arg), dr_tok_is(Tok, T), !, dr_macro_param(I, Ps, P),
-    memberchk(tok(_, P, _), Body), dr_define_line(F, M, P, DL), !.
+dr_macro_arg_at(F, L, Tok, N) :- dr_tok_file(F, Ts), append(_, [tok(id, M, L), tok(p, '(', _)|Rest], Ts), catch(pp_macro(M, Ps, Body), _, fail), is_list(Ps),
+    dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], Args), nth0(I, Args, Arg), member(T, Arg), dr_tok_is(Tok, T), !,
+    (   dr_macro_param(I, Ps, P), memberchk(tok(_, P, _), Body), dr_define_line(F, M, P, DL) -> N = n(F, DL, M)
+    ;   dr_macro_arg_x(F, L, Tok, N) ).   % a macro of another file, a library header's (1.6.171)
+%% ... THE ARGUMENT OF A MACRO OF ANOTHER FILE (1.6.171): the file's tokens with the bodies in place say where the argument stands,
+%% and the note is at the header's line -- `memcpy(d, s, (n, 4))' over Apple's `#define memcpy(dest, ...)' says `note: expanded
+%% from macro 'memcpy'' in <string.h>. The note was found in the file's own #define lines alone
+dr_macro_arg_x(F, L, Tok, Ns) :- integer(L), catch(dr_xwindow(F, L, Xs, _), _, fail),
+    findall(LT, ( member(T, Xs), T = tok(_, _, LT), LT = a(_, _, _), dr_line_file(LT, L0), L0 == L, dr_tok_is(Tok, T) ), LTs), LTs = [_|_],
+    ( nb_current('$dr_argx', k(F1, L1, Tok1, K0)), F1 == F, L1 == L, Tok1 == Tok -> K is K0 + 1 ; K = 1 ), nb_setval('$dr_argx', k(F, L, Tok, K)),   % the K-th word of the line's token is the K-th place of it: a macro that uses its parameter twice, `strcpy((n, d), s)'
+    ( nth1(K, LTs, LTk) -> true ; last(LTs, LTk) ), dr_line_notes(LTk, Ns), Ns \== [].
 dr_macro_param(I, Ps, P) :- nth0(I, Ps, P0), P0 \= va(_), !, P = P0.   % the I-th argument's parameter, or the variadic one past the named (1.6.119)
 dr_macro_param(I, Ps, P) :- last(Ps, va(P)), length(Ps, NP), I >= NP - 1.
 dr_one_range(id(_)) :- !.

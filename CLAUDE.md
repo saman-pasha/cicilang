@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.170 the versions are: the module 1.6.170 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 298 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 328 (`ccl_lowering_version/1`,
+At 1.6.171 the versions are: the module 1.6.171 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 299 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 329 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -238,6 +238,13 @@ In `RULES.md`:
   which only the gates' environment puts first on the path. A probe in a shell without it showed twenty words of a rule of
   1.6.167 as wrong, by clang 18's answers, and the rule was right. A probe whose answer decides a rule says `clang
   --version` first, and a table's generator names the clang that it asked in the file that it writes.
+- THE COMMAND'S DEFAULT IS `-O0`, AND THE COMPILE GATE BUILDS AT `-O1` (1.6.171): a function that walks a `va_list`
+  parameter stopped with a segmentation fault at `-O0` on x86-64 in every version up to 1.6.170, and the gates were
+  GREEN, since LLVM's other register allocator ran the code that the compile gate and the cross gate build. A rule about
+  the code that the lowering writes is proved by a build with no `-O` flag too: the fixture is named in a driver check,
+  or in the C++ gate's list of the C fixtures built as C++. AND A NET FINDS WHAT A FIXTURE OF THE RULE DOES NOT: a file
+  that declares every form once and uses it once, held to clang's whole output (`test/symnet.sh`), found seven faults of
+  the symbols that the pairs of 1.6.140 to 1.6.156, each written for its rule, had passed.
 - A FINDING THAT ANOTHER PROGRAM'S AUTHOR REPORTS IS RUN FROM ITS REDUCTION, ITS CAUSE IS FOUND HERE, AND THE FORMS
   BESIDE IT ARE PROBED (0.290): of thirteen findings of a program of 25,000 lines, the cause that the report supposed
   was wrong for one (`<netdb.h>` was lost to a comment on a `#define` line, not to the feature macros) and too narrow
@@ -364,8 +371,11 @@ In `RULES.md`:
   its chain did not run and claiming nothing GREEN but those; the chain runs over the finished task, and its commit
   carries the numbers. (0.271)
 - Never commit build output or scratch: `library/*.so`, `module/*.c` (but `module/bidrt.c`, a source: `.gitignore` excepts it, 0.138), `module/*.o`, `module/sdk.cicili`,
-  `module/ccl_uninames.h`, `module/ccl_xid.h`, `proof/forty2`, `proof/*.o`, `KB/`, `*.log` (`.gitignore`). (from the
-  start, 0.103, 0.221)
+  `module/ccl_uninames.h`, `module/ccl_xid.h`, `proof/forty2`, `proof/*.o`, `KB/`, `*.log` (`.gitignore`). A PROBE
+  WRITES ITS OUTPUT OUTSIDE THE TREE: `git add -A` takes every file that `.gitignore` does not name, and 1.6.170's
+  commit took `test/c/c.cl` and `test/c/c.tr`, a probe's two outputs in the tree's `test/c`; 1.6.171 removes them, and
+  the step's commit refuses a new file whose extension no file of the repository has. (from the start, 0.103, 0.221,
+  1.6.171)
 
 ## Where things are
 
@@ -617,6 +627,9 @@ test/reader.pl, reader.sh   the reader's gate
 test/compile.pl, compile.sh the compiler's gate
 test/driver.sh              the command's gate
 test/abisig.awk             an IR text's calling conventions, a line a function, for the driver gate (0.244)
+test/symnet.sh              the Itanium symbols that a compiler's IR of each file defines or declares, a line a file
+                            (1.6.171): the driver gate runs it with cicilang++ over test/cpp/symnet_*.cpp and holds the
+                            lines to test/cpp/symnet.syms, which the script wrote with clang++
 test/cclhdrs.awk            each definition of ccllib's C headers and its guard, for the ccllib gate (1.6.7)
 test/objects.sh             the objects layer's gate
 test/cross.sh               another machine's gate: every C run fixture and the ABI on aarch64 Linux, under qemu
@@ -760,7 +773,10 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             notes of a format's word in a macro's argument, fmtnotes2.c over lk_macstdio.h and
                             lk_macstring.h, the same through a library header's macros, fmtargfn.c over lk_intl.h, a
                             format through GCC's format_arg, and valistparam.c, __builtin_va_list a type name wherever
-                            one may stand, each for the driver gate (1.6.170)
+                            one may stand, each for the driver gate (1.6.170); hdrcomma.c over lk_macstring.h, a value
+                            thrown away in an argument of a library header's macro, and redeclparams.list, 25 pairs of
+                            declarations of one function, a line a program, each clang's verdict, for the driver gate
+                            (1.6.171)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -787,7 +803,8 @@ test/c/link/                two files linked into one program; the ABI against c
                             blockfn_def.c, 1.6.14); _BitInt values across the calls both ways, as clang passes them
                             (bitint_main.c and bitint_helper.c over bitint.h, 1.6.57); three units over two macro files
                             that define one predicate, built by one command in any order (mfiles_a.c, mfiles_b.c,
-                            mfiles_c.c, 1.6.130)
+                            mfiles_c.c, 1.6.130); a va_list handed twice to a function that walks it, the cross gate's
+                            line of aarch64 against gcc's (valist_twice.c, 1.6.171)
 test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.std, NAME.needs (0.224), NAME.ref
                             (0.225); pp_defs.h, fileconst.h, ppinclude.h, hdrdefs.h, ftmacro.h, embed.txt, empty.txt;
                             ctext.pl, the macro file of ctext.c (0.260); tvector.pl, tvhdr.h and
@@ -975,7 +992,10 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             places and assigned, built as C and as C++ (1.6.165); weaklate.c over weaklate.h, #pragma weak
                             after an #include of the program's own header that follows the file's own __STDC_WANT_* macro
                             (1.6.166); labelattrs.c, GNU's attributes of a label (1.6.167); blocktypedefs.c, a block's
-                            typedefs with an alignment and GNU's attributes before a label's name (1.6.169)
+                            typedefs with an alignment and GNU's attributes before a label's name (1.6.169); fnparams.c,
+                            parameters of function type and of array type, a second declaration that writes the other
+                            form and a parenthesized type's name in a parameter, and valistcopy.c, a va_list handed to
+                            functions that walk it, each built as C and as C++, and at -O0 by the driver gate (1.6.171)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1358,7 +1378,13 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             in C++, its note in the header with the macro's, fmtargfn.cpp over lk_intl.h, a format
                             through format_arg in C++, fmtenumpromo.cpp, a C++ enumeration of no written type held at
                             its promoted type on three targets, and valistnames.cpp, a parameter of the variable
-                            argument list's type in a symbol on four targets, for the driver gate (1.6.170)
+                            argument list's type in a symbol on four targets, for the driver gate (1.6.170);
+                            symnet_decls.cpp, symnet_adjust.cpp, symnet_typedefs.cpp, symnet_members.cpp,
+                            symnet_tmpl.cpp, symnet_tmpl2.cpp, symnet_explicit.cpp, symnet_inline.cpp,
+                            symnet_memptr.cpp, symnet_scoped.cpp, symnet_names.cpp, symnet_paths.cpp and
+                            symnet_blockext.cpp, 13 nets
+                            of declarations, and symnet.syms, clang++'s 200 symbols of them by test/symnet.sh, for the
+                            driver gate (1.6.171)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1391,7 +1417,13 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             libredef_b.cpp, two units of one command over <byteswap.h> and <cstdint>, the second's
                             static function of <byteswap.h>'s name no clash, for the driver gate (1.6.156); internal_a.cpp and internal_b.cpp, two units' static objects, arrays, functions and
                             templates of one name, the instances over them each unit's own by clang++'s `L_ZL' symbols, by two
-                            commands and by one, and static members as arguments by clang++'s symbols (1.6.165)
+                            commands and by one, and static members as arguments by clang++'s symbols (1.6.165);
+                            params_helper.cpp by clang++ and params_main.cpp by cicilang++ over params.h, a parameter's
+                            adjusted type, an inline namespace's names, a member template's explicit instances and
+                            templates over a template-id of a value parameter both ways, the main unit's 42 symbols
+                            against clang++'s, the cross gate's and the Mac's too; blockext_a.cpp and blockext_b.cpp, a
+                            block's extern objects and functions that another unit defines, by one command and by two
+                            in the driver gate and with clang++'s second unit in the C++ gate (1.6.171)
 test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flags, .stdin, .needs; bag.h, hunit.h,
                             ppinclude.h, basem.cppm and mathm.cppm (for modules.cpp), embed26.txt; hdrmacro.h and
                             hdrmacro2.h, of hdrmacro.cpp (0.268); opcpp.cpp over ../../c/run/topers.pl, operators on
@@ -1651,7 +1683,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             namespace's class, object and function as a qualified name's template arguments and its
                             names in its namespace's later blocks (1.6.165); labelattrs.cpp, GNU's attributes of a label in
                             C++, a labeled declaration's cleanup among them (1.6.167); bitattrs.cpp, GNU's attributes
-                            after a bit-field's width, beside a literal's own suffix (1.6.169)
+                            after a bit-field's width, beside a literal's own suffix (1.6.169); nspaths.cpp, a global
+                            name beside a namespace's and a deeper namespace's of the path's last name, and
+                            scopedmemptr.cpp, pointers to members of a class named through a scope (1.6.171)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

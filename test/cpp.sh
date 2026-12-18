@@ -130,6 +130,27 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
     nm locals.o | awk '$2 != "U" && $3 ~ /^_?_ZZ/ {print $3}' | sed -E 's/([CD])[12]E/\1xE/' | sort -u > locals.syms
     if [ -s locals.syms ] && cmp -s locals_ref.syms locals.syms; then echo "ok   local classes' and closures' members take clang++'s Itanium names of local entities ($(wc -l < locals.syms | tr -d ' ') symbols)"; else echo "FAIL local classes' and closures' Itanium names (test/cpp/link/locals.cpp)"; diff locals_ref.syms locals.syms | head -8; failures=$((failures + 1)); fi
   else echo "FAIL test/cpp/link/locals.cpp did not build"; cat locals_ref.log locals.log | head -4; failures=$((failures + 1)); fi
+  # ... A PARAMETER'S ADJUSTED TYPE, AN INLINE NAMESPACE, A MEMBER TEMPLATE'S INSTANCE AND A TEMPLATE-ID OVER A VALUE PARAMETER
+  # (1.6.171): params_helper.cpp by clang++, params_main.cpp by cicilang++, each defining a part and calling the other's -- a
+  # parameter const at the top, an array and a function in a free function, a constructor, a method and an operator, an inline
+  # namespace's functions, object, classes and enumeration, a member template's explicit instances and templates over `Arr<T, N>',
+  # `Arr<T, N + 1>' and `Bo<!B>' -- and the symbols that the main unit's object defines and asks for against clang++'s
+  ccl_ref_cxx params_helper
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/params_main.cpp" params_helper.o -o params 2>&1 && ./params)
+  if [ "$got" = "74 13 14
+5 10 1 22 12 307
+11 21 7 9 7 21 31 41 12
+7 18 24
+667" ]; then echo "ok   a parameter's adjusted type, an inline namespace, a member template's instance and a template-id over a value parameter cross a link with clang++'s code both ways by their Itanium names"; else echo "FAIL the adjusted parameters, inline namespaces and member templates' instances by their Itanium names (test/cpp/link/params_*.cpp)"; echo "     got  $got"; ccl_ref_said params_helper; failures=$((failures + 1)); fi
+  if "$CXXREF" ${CXXSDK:+-isysroot "$CXXSDK"} -std=c++17 -w -c "$ROOT/test/cpp/link/params_main.cpp" -o params_ref.o > params_ref.log 2>&1 && "$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/link/params_main.cpp" -o params_main.o > params_main.log 2>&1; then
+    for _po in params_ref params_main; do nm $_po.o | awk '$NF ~ /^_?_Z/ { k = (NF == 2) ? $1 : $2; print $NF, (k == "U") ? "undefined" : (k ~ /^[VW]$/) ? "weak" : (k ~ /^[A-Z]$/) ? "strong" : "local" }' | grep -v ' local$' | sort -u > $_po.syms; done
+    if [ "$(wc -l < params_ref.syms | tr -d ' ')" -ge 40 ] && cmp -s params_ref.syms params_main.syms; then echo "ok   the symbols that such a unit defines, keeps for the other units and asks for are clang++'s ($(wc -l < params_main.syms | tr -d ' ') symbols: $(grep -c ' strong$' params_main.syms) strong, $(grep -c ' weak$' params_main.syms) weak, $(grep -c ' undefined$' params_main.syms) undefined)"; else echo "FAIL the symbols of test/cpp/link/params_main.cpp against clang++'s"; diff params_ref.syms params_main.syms | head -8; failures=$((failures + 1)); fi
+  else echo "FAIL test/cpp/link/params_main.cpp did not build"; cat params_ref.log params_main.log | head -4; failures=$((failures + 1)); fi
+  # ... AND A BLOCK'S EXTERN IN C++ (1.6.171; [basic.link]/7): blockext_a.cpp by cicilang++ names the objects and the functions
+  # that blockext_b.cpp, built by clang++, defines at file scope and in two namespaces
+  ccl_ref_cxx blockext_b
+  got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/blockext_a.cpp" blockext_b.o -o blockext 2>&1 && ./blockext)
+  if [ "$got" = "1 0 5 1 6 20 4 12 9" ]; then echo "ok   a block's extern object and function are members of the innermost enclosing namespace, as clang++'s unit defines them"; else echo "FAIL a block's extern in C++ against clang++'s unit (test/cpp/link/blockext_*.cpp)"; echo "     got  $got"; ccl_ref_said blockext_b; failures=$((failures + 1)); fi
   # ... THE PROGRAM'S TABLES BY THE KEY FUNCTION (1.6.149): tables_helper.cpp by clang++, tables_main.cpp by cicilang++ at -O2, each
   # unit's objects called, named and cast in the other, a template's explicit instance and functions over its instances among them;
   # and the tables that the main unit defines, and whether each is strong or weak, as clang++'s object of the unit defines them,
@@ -345,9 +366,10 @@ if [ "$got" = "exit 10" ]; then echo "ok   templates.cpp, the reader's fixture (
 # with no declaration, which C++ declares where no header did (1.6.47); framebuiltins.c's alloca and complex functions
 # (1.6.54); fndesignators.c's calls through `*' of a pointer to a function (1.6.57); releasers.c's functions that free what
 # their parameter points to, wholecopies.c's pointers that hold another's value, staticowners.c's own pointers of static
-# storage and ljvolatile.c's volatile pointers across a longjmp (1.6.126); extvectors.c's ext vectors and their swizzles (1.6.165)
+# storage and ljvolatile.c's volatile pointers across a longjmp (1.6.126); extvectors.c's ext vectors and their swizzles (1.6.165);
+# fnparams.c's parameters of function and of array type and valistcopy.c's va_list handed to a function that walks it (1.6.171)
 echo "-- ccllib in cicilang++: a ccllib run fixture of test/c/run built as C++ prints what its C build prints (CCLLIB.md's phase 0.10)"
-for n in structdrops ownrelease mixedkept ownerkept ownerholders declarators anonholders ctext autodrop tvector literal operators operators2 born dropassign typednames contswitch loadedptr mirror unread lazy hdrvec regnames regnames23 condarr statret staticrows shadowed ownmacros hdrinst widearr longlit ownundef outparam ownwords staticfree statichide discarded xmacro ownparams shadowborrow loopjoins nullcopies looppasses nulldecls reallocs handout staticrecords arrayreturns globalnames stmtstatics libbuiltins framebuiltins fndesignators releasers wholecopies staticowners ljvolatile recordholds outmemory noreturnswitch ljswitch noreturnptr operators3 ccvector staticaddrs elemassign extvectors; do
+for n in structdrops ownrelease mixedkept ownerkept ownerholders declarators anonholders ctext autodrop tvector literal operators operators2 born dropassign typednames contswitch loadedptr mirror unread lazy hdrvec regnames regnames23 condarr statret staticrows shadowed ownmacros hdrinst widearr longlit ownundef outparam ownwords staticfree statichide discarded xmacro ownparams shadowborrow loopjoins nullcopies looppasses nulldecls reallocs handout staticrecords arrayreturns globalnames stmtstatics libbuiltins framebuiltins fndesignators releasers wholecopies staticowners ljvolatile recordholds outmemory noreturnswitch ljswitch noreturnptr operators3 ccvector staticaddrs elemassign extvectors fnparams valistcopy; do
   got=$(ccl_capped "$CPP_FIXTURE_SECS" "$ROOT/bin/cicilang++" "$ROOT/test/c/run/$n.c" -o "$D/ccl_$n" && { timeout -s KILL "$CPP_RUN_SECS" "$D/ccl_$n" < /dev/null; echo "exit $?"; })
   if [ "$got" = "$(cat "$ROOT/test/c/run/$n.expect")" ]; then echo "ok   $n.c, built as C++ by cicilang++, prints what its C build prints"
   else echo "FAIL $n.c built as C++ by cicilang++"; echo "$got" | diff "$ROOT/test/c/run/$n.expect" - 2>&1 | head -6 | cut -c1-300 | sed 's/^/     /'; failures=$((failures + 1)); fi

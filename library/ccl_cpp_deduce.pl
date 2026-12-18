@@ -759,10 +759,10 @@ cpp_type_key(ptr(Q, T), K) :- !, cpp_type_key(T, K0), findall(C, ( member(X-C, [
 cpp_type_key(ref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '_r', K).
 cpp_type_key(rref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '_rr', K).
 cpp_type_key(arr(B, T), K) :- !, cpp_type_key(T, K0), ( catch(once(ccl_const_eval(B, V)), _, fail), integer(V) -> atomic_list_concat([K0, '_a', V], K) ; atom_concat(K0, '_a', K) ).   % ITS BOUND IS PART OF IT (0.167): `T &' over an `int[3]' and an `int[5]' named one instance, and the second read the first's sizeof
-cpp_type_key(memptr(C, _, T), K) :- !, cpp_type_key(T, TK), atomic_list_concat([C, '_mp_', TK], K).
+cpp_type_key(memptr(C, _, T), K) :- !, cpp_type_key(T, TK), cpp_memptr_class_key(C, CK), atomic_list_concat([CK, '_mp_', TK], K).
 cpp_type_key(tname(mt(C, N)), K) :- !, atomic_list_concat([C, '.', N], K).   % a member alias template (0.109)
 cpp_type_key(tname(X), X) :- !.
-cpp_type_key(fn(R, Ps, V0), K) :- !, cpp_fn_q(V0, V, Qs), cpp_type_key(R, RK), findall(PK, ( member(P, Ps), cpp_param_type_of(P, PT), cpp_type_key(PT, PK) ), PKs),   % a FUNCTION TYPE keys by its result and its parameters' types, never their names: `(*pf)(basic_ostream &)' declared and `(*__pf)(basic_ostream &__os)' defined are one
+cpp_type_key(fn(R, Ps, V0), K) :- !, cpp_fn_q(V0, V, Qs), cpp_type_key(R, RK), findall(PK, ( member(P, Ps), cpp_param_type_of(P, PT0), cpp_param_fn_type(PT0, PT), cpp_type_key(PT, PK) ), PKs),   % its parameters adjusted (1.6.171; [dcl.fct]/5): `void (&)(const S, S[1])' is the type of `void vg(S, S *)'   % a FUNCTION TYPE keys by its result and its parameters' types, never their names: `(*pf)(basic_ostream &)' declared and `(*__pf)(basic_ostream &__os)' defined are one
     ( V == true -> Vs = [z] ; Vs = [] ), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), ( memberchk(noexcept, Qs) -> NX = nx ; NX = '' ), atomic_list_concat([CV, NX, fn, RQ], FW), append([FW, RK|PKs], Vs, Ks), atomic_list_concat(Ks, '_', K).   % ... and a member function type's qualifiers (0.181): `Kfn_int_int', `fnO_int_int'; a noexcept one's `nxfn' (0.198)
 cpp_type_key(int(big(A)), A) :- !.                                                       % a literal past 2^60 (0.94)
 cpp_type_key(uint(big(A)), K) :- !, atom_concat(A, u, K).
@@ -786,6 +786,12 @@ cpp_type_key(bool(false), '0') :- !.
 cpp_type_key(addr(id(X)), X) :- atom(X), cpp_nttp_fn_name(X), !.   % a function's address keys as its name (0.206; cpp_nttp_as/4)
 cpp_type_key(id(X), X) :- !.
 cpp_type_key(X, K) :- term_to_atom(X, A), atom_codes(A, Cs), findall(C, ( member(C, Cs), ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ) ), Ds), atom_codes(K, Ds).
+%% the class of a pointer to member in a key: its name, and where the declarator names it through a scope -- `T (n2::D::*)', `int
+%% n1::n2::D::*p' -- the key of the type that the scoped name is, one key for each spelling of the class (1.6.171). The scoped
+%% name was spelled as it stood, a term for atomic_list_concat/2: `type_error(text, scoped([n2], 'D'))', the build's one line,
+%% with no place
+cpp_memptr_class_key(C, C) :- atomic(C), !.
+cpp_memptr_class_key(C0, K) :- cpp_type_key(base([], [typedef(C0)]), K).
 %% A FUNCTION TYPE'S THIRD FIELD: the ellipsis mark, and a member function type's qualifiers where the reader kept them,
 %% q(V, Qs) (0.181; `const', `volatile', `&', `&&', in that order)
 cpp_fn_q(q(V, Qs), V, Qs) :- !.
@@ -1090,7 +1096,7 @@ cpp_member_explicit_instance_(C, M, Explicit, Name) :-
     (   cpp_member_explicit_candidate(Cands, C, M, Explicit, TPs, method(L, Qs, Ret, M, Ps, V, Body), B) -> ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M)
     ;   cpp_refuse(0, no_matching_template(M)) ),
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
-    cpp_mangle_q(C, MName, Qs1, Ps1, Name),
+    cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
     ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
@@ -1137,9 +1143,17 @@ cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_fewest_conversions(Hs, [h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)|_]), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_trace(member_holds(C, Name)),   % the member template's instance chosen, with its deduced keys, NAMED BY ITS SUBSTITUTED QUALIFIERS (0.114): the `.rq<fold>' of a constrained member (0.112) folded the raw clause here and the substituted one where the instance is declared, so the call named nothing (ranges::begin over an array, `rangesarray.cpp')
+    cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
     ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
+%% ... and the instance of a member template of the program's class is kept with what its Itanium name is made of (1.6.171,
+%% cpp_ita_member_instance/10 in cpp_member_itas/0): its class, the template's name, the parameters' bindings, its result and
+%% its parameters as the template writes them, its qualifiers
+cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs) :-
+    (   atom(C), atom(M), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ catch('$cpp_minst'(Name, _, _, _, _, _, _, _, _), _, fail)
+    ->  assertz('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs))
+    ;   true ).
 cpp_member_holding([], _, _, _, []).
 cpp_member_holding([TPs-method(L, Qs, Ret, M, Ps0, V, Body)|Cs], C, Explicit, As0, Hs) :- cpp_conv_enter(Saved),
     (   memberchk(explicit_this(EN, ET), Qs) -> ( cpp_obj_expr_now(EO) -> Ps = [param(ET, EN)|Ps0], As = [EO|As0], Usable = yes ; Ps = Ps0, As = As0, Usable = no ) ; Ps = Ps0, As = As0, Usable = yes ),   % C++23's EXPLICIT OBJECT PARAMETER (0.117): the object is the first argument, the candidate's first parameter its declared type; a call that names no object has no such candidate

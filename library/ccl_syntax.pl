@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(298).   % 298 (1.6.170): GNU's deprecated on a function's declarator is noted in C++ too, the qualifier gattr(deprecated(Line, Words)) of its type, and dropped from every other declarator and at a tag (ccl_gattrs_kept/3, ccl_dep_split/2, ccl_member_dep/2): a kept read of a C++ header holds the note; GCC's format_arg is the qualifier gattr(format_arg(N)) of a function's result; `__builtin_va_list' is a type name of the first environment; and a missing #include of an own header stops the read
+ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
+%% ccl_reader_version(298).   % 298 (1.6.170): GNU's deprecated on a function's declarator is noted in C++ too, the qualifier gattr(deprecated(Line, Words)) of its type, and dropped from every other declarator and at a tag (ccl_gattrs_kept/3, ccl_dep_split/2, ccl_member_dep/2): a kept read of a C++ header holds the note; GCC's format_arg is the qualifier gattr(format_arg(N)) of a function's result; `__builtin_va_list' is a type name of the first environment; and a missing #include of an own header stops the read
 %% ccl_reader_version(297).   % 297 (1.6.169): a parameter's attributes leave no note for its function -- weak, alias, section, warn_unused_result, pure, const, deprecated, format and gnu_inline on a parameter were the function's (ccl_param_notes_saved/1) --; deprecated with arguments that are no strings is not taken (ccl_deprecated_taken/1), nor a vector's count that is a string or a floating number (ccl_vec_note/2); gnu_inline in a body is no note of the body's function (ccl_gnu_inline_saved/1); a block's typedef with an alignment is read (a variable's name twice in ccl_block_item//3); GNU's attributes before a label's name are read (ccl_label_lead//0).
 %% ccl_reader_version(296).   % 296 (1.6.168): C's typedef of an enum of no tag is read a second time -- its enumerators noted once (ccl_typedef_enum/2) --, where the test of the note failed the item: a library header's text in a flattened read of the program's own header under the unit's tables read no further, and the program's own second definition was `could not read this item' where the redefinitions' walk refuses it. 295 (1.6.167): GNU's attributes of a label are read and dropped, `out: __attribute__((unused));' (ccl_label_attrs//0); a header's table holds each macro's place, a text a file under `#at:I' (pp_place_note/2, pp_place_groups/3), by which a call that the macro's body writes is said with clang's note and the file's #define of the name again with `previous definition is here' at the header's line (pp_redef_warn/2); a word of the file's text holds its column, lex(C) (pp_warn_lex/5); the compiler's <stddef.h> spells NULL as clang's; 294 (1.6.166): a library header's raw read that is not its text is read preprocessed -- an item in a conditional's arm, an item that names a macro (ccl_raw_lib_arms/2, ccl_raw_lib_names/2), a header that only its includer may read left to the includer's (ccl_raw_cut_inside/1, ccl_pp_errored/0) --, a library table's __STDC_WANT_* definition is no configuration of a later #include (pp_ftm_lib_table/1), `__has_attribute' and the scoped forms answer by clang's spellings and each language has its own attribute test (pp_vendor_attribute/2, pp_c_clang_attribute/1, pp_builtin_name/1), an undefined function-like name in a condition is refused (pp_cond_fnlike/2), a builtin macro is the compiler's alone and the command line's -D of one warns (pp_compiler_defined/1, pp_cmdline_warns/0), and a Mac host's own version is a macOS target's of no version (pp_host_macos/1): each changes what a kept read holds
 %% ccl_reader_version(293).   % 293 (1.6.165): `__has_feature(attribute_ext_vector_type)' answers 1 (pp_builtin_answer/3); the predefined macros of -march=native are the host CPU's and its features', and -mcpu=CPU+EXT's the CPU's and the extensions' (dr_native_cpu/1, dr_native_flags/1, pp_cpu_flag_line/3), which the store's key holds. 292 (1.6.164): a member function's qualifiers inside its declarator's parentheses, `const int (&view() const)[3]', are its own (ccl_inner_mquals/4, ccl_fn_inner_quals/3), where the read refused it; the predefined macros of Apple's other systems, of x86_64h and of the feature flags and the extensions (pp_apple_os_macro/4, pp_x86_64h_macro/2, pp_cpu_flag_macro/2), and the store's key holds the flags (ccl_config_key/2). 291 (1.6.163): an availability attribute's version after introduced=, deprecated= or obsoleted= is no number that 1.6.85's check refuses, and Apple's headers are read whole again (pp_avail_version/4); and a header's table names under `#guarded' what its run defined under #ifndef N alone (pp_sguard_note/1, pp_yield_kept/2). 290 (1.6.162): `__has_feature(nullability)' and its kin answer 1 on every target, as clang's, so a C++ summary of libc++ holds `_Nonnull' on Linux too (pp_apple_feature/2). 289 (1.6.161): the store's key holds the command line's macros, the target, -fno-rtti, -fno-exceptions and -O's macros (ccl_kb_macros_key/2), a file that holds #line is kept in no store, -O's `__OPTIMIZE__', the attributes' and features' answers, an old deployment target's macros and a named CPU's (pp_cpu_table/3)
@@ -1569,10 +1570,32 @@ ccl_redef_obj_type(N, T, Sto, Init, F, L, r(Ns, Ts, Ds, Es), S) :-
 ccl_redef_fn_check(N, T, F, L, r(Ns, Ts, Ds, Es), S) :-
     (   memberchk(ft(N, T0), Ns) -> ( ccl_redef_obj_compat(T0, T) -> S = r(Ns, Ts, Ds, Es) ; ccl_refuse_at(F, L, ['conflicting types for \'', N, '\'']) )
     ;   S = r([ft(N, T)|Ns], Ts, Ds, Es) ).
-ccl_redef_obj_compat(T0, T) :- catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K0), ccl_canon_unown(K10, K),
+ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K0), ccl_canon_unown(K10, K),
     ( ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
     ccl_redef_ptr_quals(T0, P0), ccl_redef_ptr_quals(T, P), P0 == P.
 ccl_redef_obj_compat(_, _).
+%% TWO DECLARATIONS OF A FUNCTION COMPARE THEIR PARAMETERS' ADJUSTED TYPES (1.6.171; C17 6.7.6.3/15: "each parameter declared
+%% with function or array type is taken as having the adjusted type and each parameter declared with qualified type is taken as
+%% having the unqualified version of its declared type"): `int rows(int a[], int m[][2], char *argv[]);' and its definition
+%% `int rows(int *a, int (*m)[2], char **argv) { ... }' are one function, and so are `int f(const int);' and `int f(int)', `int
+%% g(int cb(int));' and `int g(int (*cb)(int))', at each level of a pointer to a function. They were `conflicting types for
+%% 'rows'', a refusal of a program that clang builds -- a header that writes `char *argv[]' before a definition with `char **'
+ccl_redef_adjust(T0, fn(R, Ps, V)) :- catch(ccl_resolve_type(T0, fn(R0, Ps0, V)), _, fail), is_list(Ps0), !, ccl_redef_adjust_ps(Ps0, Ps), ccl_redef_adjust_in(R0, R).
+ccl_redef_adjust(T, T).
+ccl_redef_adjust_ps([], []).
+ccl_redef_adjust_ps([P0|Ps0], [P|Ps]) :-
+    (   P0 = param(T0, N) -> ccl_redef_adjust_p(T0, T), P = param(T, N)
+    ;   P0 = param(T0, N, D) -> ccl_redef_adjust_p(T0, T), P = param(T, N, D)
+    ;   P = P0 ),
+    ccl_redef_adjust_ps(Ps0, Ps).
+ccl_redef_adjust_p(T0, T) :- catch(ccl_resolve_type(T0, R), _, fail), nonvar(R),
+    (   R = arr(_, E) -> ccl_redef_adjust_in(E, E1), T = ptr([], E1)
+    ;   R = ptr(_, X) -> ccl_redef_adjust_in(X, X1), T = ptr([], X1)
+    ;   T0 = base(Q, Sp), is_list(Q) -> findall(W, ( member(W, Q), \+ ccl_canon_cv(W) ), Q1), T = base(Q1, Sp)
+    ;   T = T0 ), !.
+ccl_redef_adjust_p(T, T).
+%% ... and inside a pointer, an array or a result, a function type's parameters alone
+ccl_redef_adjust_in(T0, T) :- ( T0 = ptr(Q, X) -> ccl_redef_adjust_in(X, X1), T = ptr(Q, X1) ; T0 = arr(N, E) -> ccl_redef_adjust_in(E, E1), T = arr(N, E1) ; T0 = fn(_, Ps, _), is_list(Ps) -> ccl_redef_adjust(T0, T) ; T = T0 ).
 %% THE WORD `own' IS NO PART OF C'S TYPE: a prototype's `node *own' (the pointer's) and the definition's `own node *p' (the
 %% pointee's, where C's grammar puts it) name one type, which clang reads with `own' defined empty; the canonical type keeps
 %% a base's qualifiers and drops a pointer's, so the two differed and `static int sum(node *own, int n);' then its
@@ -4774,6 +4797,7 @@ ccl_direct(Env, paren(decl(Ptrs, name(Q), Sfx))) --> ccl_cpp, { \+ ccl_in_block 
 %% array's bound follows; they go on the function suffix, `fn(Ps, iq(V, Qs))', and the method's rules take them off as its own
 %% (ccl_fn_inner_quals/3). It was `syntax error: could not read this item', in the class and defined out of it alike
 ccl_direct(Env, paren(decl(Ptrs, name(N), Sfx))) --> ccl_cpp, ccl_p('('), ccl_pointers(Ptrs), { Ptrs \== [] }, ccl_id(N), ccl_suffixes(Env, Sfx0), { Sfx0 = [fn(_, _)|_] }, ccl_inner_mquals(Sfx0, Sfx), { Sfx \== Sfx0 }, ccl_p(')'), !.
+ccl_direct(_, none, S, S) :- nb_current('$ccl_in_param', yes), S = [tok(p, '(', _), tok(id, N, _), tok(p, P, _)|_], memberchk(P, [')', ',', '*', '&', '&&', '[', '(', '...']), ccl_param_type_name(N), !.   % IN A PARAMETER, `(' BEFORE A TYPE'S NAME BEGINS A FUNCTION'S PARAMETERS (1.6.171, reader 299; C17 6.7.6.3/11, "an identifier [that] can be treated either as a typedef name or as a parameter name ... shall be taken as a typedef name", [dcl.ambig.res]): `int f(I (I))' and `int f(int (S))' declare a parameter of function type, where the name in the parentheses was read as the parameter's own
 ccl_direct(Env, paren(D)) --> ccl_p('('), ccl_decl_syntax(Env, D), ccl_p(')'), !.
 ccl_direct(_, none) --> [].
 ccl_inner_mquals([fn(Ps, V)|Ss], [fn(Ps, iq(V, Qs))|Ss]) --> ccl_inner_mqual(Q), !, ccl_inner_mquals_(Qs1), { Qs = [Q|Qs1] }.
@@ -4873,7 +4897,7 @@ ccl_param_list(Env, [P|Ps], Var) --> ccl_param(Env, P), ( ccl_p(','), !, ccl_par
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
 ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
 ccl_param_rest(Env, Base, param(pack(T), N)) --> ccl_cpp, ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `Ts &&... args': a pack
-ccl_param_rest(Env, Base, P) --> ccl_abstract_or_declarator(Env, Base, N, T00), ccl_attrs, { ccl_vec_take(T00, T0), ccl_layout_clear }, ccl_tie(T0, T), ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
+ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_vec_take(T00, T0), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
 %% A PARAMETER'S ATTRIBUTES LEAVE NO NOTE FOR ITS FUNCTION (1.6.169): the notes of GCC's weak, alias, section, warn_unused_result,
 %% pure, const, deprecated and format ('$ccl_gattrs') and of gnu_inline stood after the parameter's read and the function's
 %% declarator took them -- `int k(float a, double *p __attribute__((warn_unused_result)))' was a function whose result a call
@@ -4884,6 +4908,18 @@ ccl_param_notes_saved(pn(R, G, GI)) :- ccl_run_notes_saved(R), ( nb_current('$cc
 ccl_param_notes_put(pn(R, G, gi(Y, At))) :- ccl_run_notes_put(R), b_setval('$ccl_gattrs', G), b_setval('$ccl_gnu_inline', Y), b_setval('$ccl_gnu_inline_at', At).
 ccl_param_default(T, N, param(T, N, E)) --> ccl_cpp, ccl_p('='), !, ccl_initializer(E).        % C++'s default argument -- an expression, or a BRACED LIST (`_Pred __pred = {}', every ranges algorithm of libc++ at C++20; the four C++20 headers stopped there, 0.93)
 ccl_param_default(T, N, param(T, N)) --> [].
+%% A PARAMETER OF FUNCTION TYPE IS A POINTER TO THE FUNCTION (1.6.171, reader 299; C17 6.7.6.3/8, "a declaration of a parameter
+%% as `function returning type' shall be adjusted to `pointer to function returning type'", [dcl.fct]/5): `int apply(int f(int),
+%% int x) { return f(x); }' and a parameter whose type is a typedef of a function type, `fn_t f'. The parameter kept the function
+%% type: its call was a call of the slot that holds it, a program that stopped at run time, clang's warning of a function's
+%% address was said of it, a declaration `int d(int g(int));' and its definition `int d(int (*g)(int)) { ... }' were C's
+%% `conflicting types', and in C++ two functions
+ccl_param_adjust(fn(R, Ps, V), ptr([], fn(R, Ps, V))) :- !.
+ccl_param_adjust(base(Q, [typedef(N)]), ptr([], base(Q, [typedef(N)]))) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), ccl_fn_type_named(T0, 8), !.
+ccl_param_adjust(T, T).
+ccl_param_type_name(N) :- ccl_known_typedef(genv, N), \+ ccl_local_variable(N).
+ccl_fn_type_named(fn(_, _, _), _) :- !.
+ccl_fn_type_named(base(_, [typedef(M)]), D) :- D > 0, atom(M), catch(ccl_typedef_of(M, T), _, fail), D1 is D - 1, ccl_fn_type_named(T, D1).
 
 ccl_mk_type(D, Base, Name, Type) :- ccl_mk_type_(D, Base, Name, Type0), ccl_note_cxfn(Name, Type0), ccl_constexpr_fold(Type0, Type1), ccl_align_fold(Base, Type1, Type).
 %% A FUNCTION OF THE PROGRAM'S DECLARED `constexpr' (1.6.156): its name joins `'$ccl_cxfns'', since the fold below takes the word off its

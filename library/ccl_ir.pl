@@ -46,7 +46,8 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(328).   % 328 (1.6.170): strncat's size over the _chk builtin; an undeclared library function is an error that the lowering goes on from, the call the builtin's; a deprecated function of C linkage in C++; the object size of type 1 and 3, a member's own; a wide format by the target's own wide type; a format through a function that format_arg marks; a C++ enumeration's argument held at its promoted type; a va_list parameter's Itanium name by the target -- a kept IR of a unit with such a call holds other words or symbols
+ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
+%% ccl_lowering_version(328).   % 328 (1.6.170): strncat's size over the _chk builtin; an undeclared library function is an error that the lowering goes on from, the call the builtin's; a deprecated function of C linkage in C++; the object size of type 1 and 3, a member's own; a wide format by the target's own wide type; a format through a function that format_arg marks; a C++ enumeration's argument held at its promoted type; a va_list parameter's Itanium name by the target -- a kept IR of a unit with such a call holds other words or symbols
 %% ccl_lowering_version(327).   % 327 (1.6.169): the driver says clang's errors of an attribute's arguments, of two attributes that are not compatible and of an attribute on a subject of every scope (dr_uattr_item_words/6, dr_uattr_decls/3), and a build that such an error stops keeps no IR; the reader's notes of a parameter's attributes, of deprecated with arguments that are no strings and of gnu_inline in a body changed what a function is told (ccl_param_notes_saved/1, ccl_deprecated_taken/1, ccl_gnu_inline_saved/1): a kept IR of the older rules is not served.
 %% ccl_lowering_version(326).   % 326 (1.6.168): C says clang's -Wunsequenced over each full expression (ir_unseq_stmt/2), -Wunevaluated-expression of a sizeof's and an alignof's operand with side effects and -Wgnu-alignof-expression (ir_uneval_stmt/1), a constant compared with a truth value (ir_bool_cmp_warn/3) and a shift's and a conditional's literals as a truth value (ir_int_bool_warn/1); a warning held to the body's end is not said behind what clang's CFG knows -- `x * 0', `x | 1', a comparison that its operands fix, two comparisons of one name that no value fits (ir_cfg_never/2, ir_cfg_op/3) --, nor a value thrown away whose named part no path reaches (ir_unused_dead/1); a full expression's conversion and comparison words come after its thrown-away value's (ir_warn_stage/1), a comma's word after its left operand's own. 325 (1.6.167): a memory function's size that is the sizeof of another expression of the pointer's own type says the type's words, a pointee by a typedef's name too (ir_memaccess_fits/7, ir_memaccess_same/2), a _chk builtin's size too (ir_memaccess_fn/2); in C++ a library builtin is named as the program wrote it (ir_cpp_written/3, cpp_builtin_written/3) and a _chk builtin keeps its name through the desugaring, a direct call of the library's `__memcpy_chk' no builtin's (ir_chk_builtin/1); the driver's words of what a macro of the program writes -- a call's format and size (dr_macro_calls/5), a logical not, a dangling else, sizeof over sizeof (dr_xwindow/4), a specifier twice, `packed', a double that rounds to zero (dr_xtok_file/3), a literal's words in a body and in an argument (dr_lit_macro_warns/5), a deprecated name through a function-like macro, a value's note in a header (dr_obj_define_at/4) --, a memory size's word at the sizeof's line (dr_memaccess_line/4), and the command line's second definition of a name (pp_cmdline_walk/3); 324 (1.6.166): a Darwin target's `%D', `%O' and `%U' are conversions and its `L' before an integer conversion a warning with the note of `ll' (ir_fmt_bsd/2, ir_fmt_lm_ok/3); in C++ a scoped enumeration's argument says nothing, its pointer fits no conversion and it is no star amount (ir_fmt_scoped/1, ir_fmt_scoped_ptr/1, ir_fmt_amount_arg/12); the unit's #pragma weak names stand across a header read in its parse (ccl_weak_saved/1), which made an alias `undeclared' and a weak definition strong; a call thrown away of a C library function that clang's library builtins mark const or pure warns, pure before const, and const and pure on one declaration (ir_fn_fattr/3, ir_lib_fattr/3, ir_attr_const_pure_warn/3); a Darwin conversion's written letter in a flag's and a length modifier's words (ir_fmt_written/3)
 %% ccl_lowering_version(323).   % 323 (1.6.165): a template's instance over a name of internal linkage or of an unnamed namespace is `internal' with clang++'s `L_ZL' in its symbol, a static member as an argument its own symbol (ir_sym_unit_own/1, cpp_ita_extname/2, cpp_ita_ownsym/2), an unnamed namespace's names in a qualified name's template arguments and in its namespace's later blocks (cpp_anon_map/2, cpp_anon_reopen/5), and a command's second file its own templates ('$cpp_run_gen'); a noexcept function's handler calls clang++'s `__clang_call_terminate', a linkonce_odr hidden helper of the unit (ir_handler/3); sincos on Darwin is llvm.sincos (ir_math_call_emit/6); an ext vector's swizzles are its elements, as values, as places and assigned (ir_ext_swizzle/4); an over-aligned new's fault has clang++'s note. 322 (1.6.164): a noexcept function's handler that no landing pad reaches is no code (ir_try/3), `__atomic_compare_exchange_n' is lowered, and an over-aligned new and delete below macOS 10.13 are clang++'s words (cpp_aligned_check/1). 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
@@ -3518,7 +3519,7 @@ ir_expr_(va_arg(AP, T0), V, T, LL) :- !, ccl_resolve_type(T0, T), ir_type(T, LL)
     ;   ir_arch(aapcs), ir_is_aggregate(T) -> ir_va_arg_darwin(P, T, LL, V)                   % Apple's arm64: an aggregate expanded as clang expands it (0.160); a scalar, __int128 among them, is LLVM's own va_arg there, as clang has it
     ;   ( ir_is_aggregate(T) ; LL == i128 ; LL == x86_fp80 ; ir_vec_ll(LL) ; ir_bitint_bits(T, W), W > 32, W =\= 64 ), \+ ir_arch(aapcs)   % a _BitInt by its classes too (1.6.57: LLVM's va_arg read an i100 as no caller passes it), a vector by its classes too (0.162): LLVM's va_arg read an integer vector from the general registers
     ->  ( ir_va_arg_aggregate(P, T, LL, V0) -> V = V0 ; ir_fail(va_arg_of_aggregate(T0)) )   % a struct, a union, a complex, or an __int128 (two INTEGER eightbytes, 16-aligned in the overflow area) (0.117: x86-64's expansion below)
-    ;   ir_fresh(V), ir_ins([V, ' = va_arg ptr ', P, ', ', LL]) ).
+    ;   ir_va_arg_block(P), ir_fresh(V), ir_ins([V, ' = va_arg ptr ', P, ', ', LL]) ).
 ir_expr_(offsetof(T0, D), N, T, i64) :- !, ccl_size_type(T), ( ccl_offsetof(T0, D, N) -> true ; ir_fail(offsetof(T0, D)) ).
 ir_expr_(sizeof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ir_cpp_sizeof_refused(ET) -> true ; \+ ccl_lang(cpp), catch(ccl_resolve_type(ET, arr(none, _)), _, fail) -> ir_sizeof_refuse(ET) ; ccl_sizeof_value(ET, N) -> true ; ir_sizeof_refuse(ET) ).   % an array of no bound refused in C (1.6.120)
 ir_expr_(alignof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ccl_const_eval(alignof_type(ET), N) -> true ; ir_fail(alignof_type(ET)) ).
@@ -5907,6 +5908,14 @@ ir_widen128(V, T, LL, W) :- ( LL == i128 -> W = V ; ir_is_bool(T) -> ir_op1(zext
 %% address as a value, and so is the pointer a parameter of that type decayed to; Apple's arm64 has a `char *', an object, whose
 %% address is its variable's place -- its value had been taken for the address, and `va_arg' read through the char pointer
 ir_va_list_addr(AP, P) :- ( ir_arch(aapcs), catch(pp_os(darwin), _, fail) -> ir_lval(AP, P, _, _) ; ir_expr(AP, P, _, _) ).
+%% LLVM's `va_arg' IN A BLOCK OF ITS OWN WHERE THE LIST'S ADDRESS IS A VALUE (1.6.171). On x86-64 LLVM expands the instruction
+%% into three blocks (X86's EmitVAARGWithCustomInserter), and at -O0 its fast register allocator keeps no copy of an address
+%% that the SAME block computed: `static int sum(int n, va_list ap) { ... va_arg(ap, int) ... }' loaded the parameter's
+%% pointer, read gp_offset over the register that held it, and read the pointer again from a stack slot that nothing had
+%% written -- a segmentation fault in every function that walks a `va_list' parameter, a `va_list *' or a list in a struct,
+%% where -O2 (another allocator) ran. An address that an earlier block computed is live across blocks, which that allocator
+%% does store, so the block ends before the instruction; an alloca's or a global's address is no register
+ir_va_arg_block(P) :- ( atom(P), sub_atom(P, 0, 2, _, '%t'), sub_atom(P, 2, _, 0, D), catch(atom_number(D, N), _, fail), integer(N) -> ir_label(L), ir_block(L) ; true ).
 ir_va_intrinsic('__builtin_va_start', 'llvm.va_start', 1).
 ir_va_intrinsic('__builtin_va_end', 'llvm.va_end', 1).
 ir_va_intrinsic('__builtin_va_copy', 'llvm.va_copy', 2).
@@ -6242,6 +6251,10 @@ ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ( PT0 = ref(_, _) ; PT0
 %% `sum(std::list<int>{1, 2, 3})' over `int sum(std::list<int> l)' walked the list for ever
 ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ir_param_abi(PT0, PT, Abi, R0, R1), Abi = indirect(LL, _), ir_arg_in_place(A, PT, LL, P), !,
     atomic_list_concat(['ptr ', P], P1), ir_args_(As, Ps, R1, P2, L2), Parts = [P1|P2], PLLs = [ptr|L2].
+ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ir_va_list_copied(PT0), !,   % ON AAPCS64 LINUX A `va_list' ARGUMENT IS A COPY OF THE CALLER'S LIST (1.6.171, below)
+    ir_param_abi(PT0, _, _, R0, R1), ir_expr(A, V0, _, _), ir_tmp('[4 x i64]', Tmp),
+    ir_note_extern('llvm.va_copy', raw('declare void @llvm.va_copy(ptr, ptr)')), ir_ins(['call void @llvm.va_copy(ptr ', Tmp, ', ptr ', V0, ')']),
+    atomic_list_concat(['ptr ', Tmp], P1), ir_args_(As, Ps, R1, P2, L2), Parts = [P1|P2], PLLs = [ptr|L2].
 ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
     ir_param_abi(PT0, PT, Abi, R0, R1), ir_expr(A, V0, T0, L0), ir_void_check(passing, T0, PT),
     (   ( Abi == scalar ; ir_bitint_type(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_int_ptr_check(passing, A, T0, PT), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
@@ -6257,6 +6270,15 @@ ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
 ir_args_([A|As], [], R0, Parts, []) :-
     ir_expr(A, V0, T0), ir_void_vararg(A, T0), ir_promote_arg(V0, T0, V, T), ir_abi(T, Abi0), ir_regs_take(R0, T, Abi0, Abi, R1),
     ir_arg_parts(Abi, T, V, P1, _), ir_args_(As, [], R1, P2, _), append(P1, P2, Parts).
+%% ON AAPCS64 LINUX A `va_list' ARGUMENT IS A COPY OF THE CALLER'S LIST (1.6.171; the AAPCS64's `va_list' is a struct of 32
+%% bytes, passed by a pointer to a copy that the caller makes, clang's `ptr align 8 dead_on_return'): the callee's `va_arg' moves
+%% the copy, and the caller's list stands. The list is kept as an array of words here (ccl_va_list_type/2), and an array
+%% argument is its own address, so a callee of clang's moved the caller's list: `vsnprintf(0, 0, f, ap)' and then
+%% `vsnprintf(b, n, f, ap)', which C leaves undefined and that target makes work, printed other values than clang's program.
+%% x86-64's list is an array in the ABI too, and Apple's arm64 has a `char *': neither is copied
+ir_va_list_copied(T) :- ir_arch(aapcs), \+ catch(pp_os(darwin), _, fail), ir_va_list_named(T, 8).
+ir_va_list_named(base(_, [typedef('__builtin_va_list')]), _) :- !.
+ir_va_list_named(base(_, [typedef(N)]), D) :- D > 0, atom(N), catch(ccl_typedef_of(N, T), _, fail), D1 is D - 1, ir_va_list_named(T, D1).
 %% a parameter of GCC's transparent union (1.6.83): the union's own `transparent' marker, or its typedef's qualifier
 ir_transparent_union(T) :- catch(ccl_resolve_type(T, R), _, fail), R = base(Q, [union(_, Ms)]), ( memberchk(transparent_union, Q) ; is_list(Ms), memberchk(transparent, Ms) ), !.
 ir_arg_parts(scalar, T, V, [Part], [AL]) :- ir_type(T, LL), ir_scalar_abi_ll(T, AL), ir_to_abi(LL, AL, V, VA), ir_ext(T, AL, E), ir_ext_param(E, AL, ALA), atomic_list_concat([ALA, ' ', VA], Part).
@@ -7821,6 +7843,7 @@ ir_locals([var(N, T, Init)|Vs], Sto) :-
         ( Init == none -> ir_fail(reference_unbound(N)) ; ir_void_ref(T1, Init), ir_ref_to(Init, T1, P), ir_ins(['store ptr ', P, ', ptr ', Addr]) )   % of the base sub-object, for a derived object over a base at an offset (ir_ref_to)
     ;   Sto == nrvo, nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), nb_getval('$ir_ret', RT), ir_same_object(RT, T1)   % THE NAMED RETURN VALUE (0.199, the desugaring's cpp_nrvo/3): the result object itself
     ->  ir_local(N, T1, '%agg.result'), ir_init('%agg.result', T1, Init)
+    ;   ( T1 = fn(_, _, _) ; Sto == extern ), ir_block_extern_sym(N, T1, Sym) -> ir_note_extern(Sym, T), atom_concat('@', Sym, SA), nb_getval('$ir_env', [F0|E0]), nb_setval('$ir_env', [[N-loc(SA, T1)|F0]|E0])   % C++: one that the unit declares nowhere else (1.6.171, below)
     ;   T1 = fn(_, _, _) -> ir_note_extern(N, T), ir_local_extern(N, T1)   % a local prototype
     ;   Sto == extern -> ir_note_extern(N, T), ir_local_extern(N, T1)
     ;   ccl_void_typed(T1) -> ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_void_typedef_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_fail(void_variable) )   % `void x;', `auto x = f();' (1.6.14): `variable has incomplete type 'void''; a typeof type as written (1.6.41)
@@ -7852,6 +7875,19 @@ ir_has_vla(arr(NE, E)) :- ( \+ ccl_const_eval(NE, _) -> true ; ir_has_vla(E) ).
 %% after them, a function and an object that another unit defines. C alone: C++'s name is its mangled one, the desugaring's
 ir_local_extern(N, T) :- ccl_lang(c), !, ir_gname(N, T, S), atom_concat('@', S, A), nb_getval('$ir_env', [F|E]), nb_setval('$ir_env', [[N-loc(A, T)|F]|E]), ccl_declare(N, T).
 ir_local_extern(_, _).
+%% IN C++ A BLOCK'S DECLARATION OF AN OBJECT OR A FUNCTION THAT THE UNIT DECLARES NOWHERE ELSE IS A MEMBER OF THE INNERMOST
+%% ENCLOSING NAMESPACE (1.6.171; [basic.link]/7, [namespace.memdef]): `int f() { extern int other; return other; }' names another
+%% unit's `other', in a namespace's function `n::other', `_ZN1n5otherE', and a member function's is its class's namespace's; a
+%% function so declared has its Itanium name, `_Z8other_fni'. The name was `use of undeclared identifier 'other'': C had the rule
+%% (ir_local_extern/2, 1.6.14), and C++ only where a declaration at namespace scope named the object too
+ir_block_extern_sym(N, T, Sym) :- ccl_lang(cpp), atom(N), \+ ir_lookup(N, _), ir_block_extern_ns(NP),
+    (   T = fn(_, Ps, V) -> \+ catch(cpp_c_name(N), _, fail), ( V == true -> V1 = true ; V1 = false ), catch(cpp_program_ita(NP, N, Ps, V1, Sym), _, fail)
+    ;   NP == [] -> Sym = N
+    ;   findall(P, ( member(Sg, NP), atom(Sg), atom_length(Sg, L), atom_concat(L, Sg, P) ), Ps0), atom_length(N, LN), append(['_ZN'|Ps0], [LN, N, 'E'], Parts), atomic_list_concat(Parts, Sym) ).
+ir_block_extern_ns(NP) :- nb_current('$ir_fn', Fn), atom(Fn),
+    (   catch('$cpp_own_ns'(Fn, NP0), _, fail) -> NP = NP0
+    ;   atomic_list_concat([C|[_|_]], '.', Fn), catch('$cpp_own_ns'(C, NP0), _, fail) -> NP = NP0   % a member function: its class's namespace
+    ;   NP = [] ).
 %% A REFERENCE TO VOID AND A REFERENCE BOUND TO A VOID VALUE (1.6.14; [dcl.ref]/1, [dcl.init.ref]/5) are refused in clang's
 %% words: `auto &r = f();' deduces a reference to void, `cannot form a reference to 'void'', and `int &r = f();' is `non-const
 %% lvalue reference to type 'int' cannot bind to a temporary of type 'void'', a const or an rvalue one `reference to type 'const

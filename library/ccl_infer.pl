@@ -1051,6 +1051,7 @@ ccl_lib_code(s, ptr([], base([], [char]))).  ccl_lib_code(c, ptr([], base([const
 ccl_lib_code(l, T) :- ccl_va_list_type([], T).   % an array type, which a parameter's lowering makes a pointer
 ccl_lib_code(d, base([], [double])).  ccl_lib_code(f, base([], [float])).  ccl_lib_code(e, base([], [long, double])).   % the reals, and the complex of each (1.6.54)
 ccl_lib_code(dx, base([], ['_Complex', double])).  ccl_lib_code(fx, base([], ['_Complex', float])).  ccl_lib_code(ex, base([], ['_Complex', long, double])).
+ccl_size_type(T) :- ccl_lang(cpp), !, T = base([], [unsigned, long]).   % C++ (1.6.171): the type itself, never the name `size_t', which a namespace may declare by it -- libc++'s `using size_t = decltype(sizeof(int));' was its own name's typedef, a cycle
 ccl_size_type(T) :- ( ccl_typedef_of(size_t, _) -> T = base([], [typedef(size_t)]) ; T = base([], [unsigned, long]) ).
 ccl_sizeof_expr(sizeof(_)).
 ccl_sizeof_expr(sizeof_type(_)).

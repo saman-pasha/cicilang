@@ -1024,7 +1024,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
@@ -1136,7 +1136,7 @@ cpp_note_fns([_|Is]) :- cpp_note_fns(Is).
 %% they had. The desugaring keeps its own names; the lowering asks the table at a symbol (ir_gname/3): the name of the
 %% function where it has one definition of its name, `F.Key' where the name is overloaded (cpp_fn_name/4)
 cpp_note_itas([], _).
-cpp_note_itas([namespace(_, N, Js)|Is], P) :- !, ( atom(N), N \== anon, \+ cpp_anon_seg(N) -> append(P, [N], P1), cpp_note_itas(Js, P1) ; true ), cpp_note_itas(Is, P).   % AN UNNAMED NAMESPACE, `_GLOBAL__N_1' since 0.192, keeps its names (1.6.146): its functions are each unit's own, and two units defined them twice at the link
+cpp_note_itas([namespace(_, N0, Js)|Is], P) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon, \+ cpp_anon_seg(N) -> append(P, [N], P1), cpp_note_itas(Js, P1) ; true ), cpp_note_itas(Is, P).   % AN UNNAMED NAMESPACE, `_GLOBAL__N_1' since 0.192, keeps its names (1.6.146): its functions are each unit's own, and two units defined them twice at the link
 cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas(Js, P), cpp_note_itas(Is, P).   % the program's own header, read whole
 cpp_note_itas([function(_, Sto, R, N, Ps, V, _)|Is], P) :- atom(N), !, ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(Sto, N, Ps, V, P) ), cpp_note_itas(Is, P).   % AN ASM LABEL NAMES THE SYMBOL (1.6.146): `int gm_seven() asm("gm_impl");' was called as `_Z8gm_sevenv'
 cpp_note_itas([function(_, Sto, _, operator(Op), Ps, V, _)|Is], P) :- !, cpp_note_op_ita(Sto, Op, Ps, V, P), cpp_note_itas(Is, P).
@@ -1146,13 +1146,19 @@ cpp_note_itas([declare(_, base(_, [class(_, _, _, Ms)]))|Is], P) :- is_list(Ms),
            ( atom(N) -> ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(none, N, Ps, V, P) ) ; N = operator(Op) -> cpp_note_op_ita(none, Op, Ps, V, P) ; true )),
     cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
-cpp_note_ita(Sto, N, Ps, V, P) :- cpp_note_ita_(Sto, N, N, Ps, V, P).
+cpp_note_ita(Sto, N, Ps, V, P) :- cpp_ita_short(N, P, F), cpp_note_ita_(Sto, N, F, Ps, V, P).
 cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ sub_atom(N, 0, 2, _, '__'), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
     cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail), !,
     (   catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) -> assertz('$cpp_ita'(N, K, Sym))
     ;   ( cpp_term_mentions_functor(Ps, tmpl) ; cpp_term_mentions_functor(Ps, typedef) ) -> assertz('$cpp_ita_late'(N, K, F, Ps, V, P))   % A PARAMETER OVER A TEMPLATE'S INSTANCE (1.6.149): `int u1(const TD<int> &)' is
     ;   true ).                                                                             % `_Z2u1RK2TDIiE', spelled once the walk made the instance (cpp_member_itas/0); AND OVER A TYPEDEF OF ONE (1.6.156): `int h1(std::string &)' is `_Z2h1RNSt3__112basic_string...', where the instance was not made at the note
 cpp_note_ita_(_, _, _, _, _, _).
+%% ... THE FUNCTION'S OWN NAME IN ITS SYMBOL, NOT THE DESUGARING'S (1.6.171): where two namespaces declare one name, `a::f' and
+%% `b::f', the namespace pass names the second by its path, `b.f', and that name was the symbol's last part -- `_ZN1b3b.fEi' where
+%% clang++ has `_ZN1b1fEi', a symbol that no unit of clang++'s finds and that none of its callers asks for. The path's parts, the
+%% namespaces that hold the function (an inline one may be left out of the desugaring's name), are taken off
+cpp_ita_short(N, P, F) :- P \== [], atom(N), atomic_list_concat(Parts, '.', N), Parts = [_, _|_], append(Pre, [F0], Parts), F0 \== '', forall(member(X, Pre), memberchk(X, P)), !, F = F0.
+cpp_ita_short(N, _, N).
 %% ... A FREE OPERATOR TOO (1.6.147; <operator-name>): `P operator+(const P &, const P &)', the desugaring's `op.plus.2', is
 %% `_ZplRK1PS1_', in a namespace `_ZN3geoplENS_1PES0_'; a literal operator `_Zli3_kmy'. An allocation function is its
 %% symbol already (0.202), and a conversion function is a member
@@ -1181,6 +1187,9 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
            ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2), atomic_list_concat([C, '.dtor_del.0'], DN), cpp_ita_sym_put(DN, T0) )),
     forall(( catch('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V), _, fail), \+ '$cpp_ita_sym'(Name, _), catch(cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Tg), _, fail) ),
            cpp_ita_sym_put(Name, Tg)),
+    forall(( catch('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs), _, fail), \+ '$cpp_ita_sym'(Name, _), cpp_ita_prog_class(C, _, Path, Chain),
+             catch(cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Tg), _, fail) ),
+           cpp_ita_sym_put(Name, Tg)),   % a member template's instance (1.6.171): `K::a1<int>(int)' is `_ZN1K2a1IiEEiT_'
     forall(( cpp_ita_local_class(C, Ms), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
              catch(cpp_ita_local_member(C, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _) ),
            ( cpp_ita_sym_put(MN, Tg), cpp_ita_local_odr(C, [MN]) )),
@@ -1398,6 +1407,13 @@ cpp_explicit_member_def(L, Tm, M, T) :- ( catch(cpp_type(base([], [typedef(Tm)])
     ;   cpp_refuse(L, explicit_instantiation) ).
 cpp_explicit_named(method(_, _, _, M, Ps, _, _), M, Ps).
 cpp_explicit_named(ctor(_, _, Ps, _, _), '$ctor', Ps).
+%% ... AND OF A MEMBER TEMPLATE'S INSTANCE (1.6.171; [temp.explicit]/3): `template int K::mt<int>(const int, int[2]) const;' makes the
+%% instance that the template-id names (cpp_member_explicit_instance/4) and keeps it for the other units, `weak_odr'; it was
+%% refused, `not lowered yet: explicit_instantiation'. One whose arguments the declarator alone would deduce is refused still
+cpp_explicit_mt_def(L, Path, M, TArgs0) :-
+    (   catch(cpp_scope_class(Path, C), _, fail), catch('$cpp_mt'(C, M, _, _), _, fail)
+    ->  cpp_call_targs(TArgs0, TArgs), cpp_member_explicit_instance(C, M, TArgs, Name), cpp_explicit_def_note(L, Name)
+    ;   cpp_refuse(L, explicit_instantiation) ).
 cpp_explicit_member(method(_, _, _, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(ctor(_, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(dtor(_, _, B)) :- B = block(_).
@@ -1534,6 +1550,8 @@ cpp_item(template(_, _, _), []) :- !.
 cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(N, fn(R, Ps, V), _)])), []) :- nb_getval('$cpp_in_lib', no), N \= scoped(_, _), !, cpp_at_line(L, cpp_explicit_fn_def(L, N, R, Ps, V)).
 cpp_item(explicit_instantiation(L, declare(_, base(_, [S]))), []) :- nb_getval('$cpp_in_lib', no), ( S = class(Tm, none) ; S = struct(Tm, none) ), Tm = tmpl(_, _), !, cpp_at_line(L, cpp_explicit_class_def(L, Tm)).
 cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, M), T, _)])), []) :- nb_getval('$cpp_in_lib', no), atom(M), is_list(Path), last(Path, Tm), Tm = tmpl(_, _), !, cpp_at_line(L, cpp_explicit_member_def(L, Tm, M, T)).
+cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, tmpl(M, TArgs)), fn(_, _, _), _)])), []) :- nb_getval('$cpp_in_lib', no), atom(M), is_list(Path), TArgs \== [], !,
+    cpp_at_line(L, cpp_explicit_mt_def(L, Path, M, TArgs)).   % a member template's instance (1.6.171)
 cpp_item(explicit_instantiation(L, ctor_def(_, N, [pattern(Args)], Ps, _, none)), []) :- nb_getval('$cpp_in_lib', no), atom(N), !, cpp_at_line(L, cpp_explicit_member_def(L, tmpl(N, Args), '$ctor', fn(none, Ps, false))).
 cpp_item(explicit_instantiation(L, _), _) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse(L, explicit_instantiation).   % a variable template's and a nested class's: refused by name, where it was dropped (1.6.148)
 cpp_item(concept(_, _, _), []) :- !.                                                               % C++20: a constraint, checked where a template is instantiated

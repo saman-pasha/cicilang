@@ -1230,6 +1230,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   costliest -- beside six busy loops on four cores cocolog's own check charged `last/2` 13.3 ms against `msort/2`'s 2.4
   to 5.6 ms, one run in forty. A reading of which predicate cost the most is the least over a few runs, as a benchmark
   takes its fastest round, since a pause only adds. (0.225)
+- THE COMPILE GATE BUILDS AT `-O1`, SO A FAULT OF THE UNOPTIMIZED BUILD IS HELD BY A CHECK THAT BUILDS AT `-O0` (1.6.171;
+  `test/compile.pl`'s `cicilang_compile(IR, Obj, ['-O1'])`, since 0.248): the command's default is `-O0`, which the driver
+  gate's checks and the C++ gate's builds of the C run fixtures use. A function that walks a `va_list` parameter stopped
+  with a segmentation fault at `-O0` on x86-64 in every version up to 1.6.170 (the lowering's topic, `ir_va_arg_block/1`), and
+  no gate said so: the compile gate's `-O1` ran, the cross gate builds at `-O1` too, and no driver check walked such a
+  list. A run fixture whose rule is about the code that the lowering writes is named in a driver check that builds it with
+  no `-O` flag, as `test/c/run/valistcopy.c` and `fnparams.c` are. (1.6.171)
 
 ## The driver and the commands
 
@@ -5441,6 +5448,27 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   vsprintf(char *, const char *, __builtin_va_list);`, was the reader's syntax error, and C++'s
   `sizeof(__builtin_va_list)` an undeclared identifier. Found by a header of Apple's form, whose `vsprintf` is declared
   so.
+- A PARAMETER OF FUNCTION TYPE IS A POINTER TO THE FUNCTION (1.6.171, reader 299; C17 6.7.6.3/8, [dcl.fct]/5;
+  `ccl_param_adjust/2` in `ccl_param_rest//3`, `ccl_fn_type_named/2`; fixture `test/c/run/fnparams.c`, built as C and as
+  C++, at `-O0` by the driver gate): `int apply(int f(int), int x) { return f(x); }`, and a parameter whose type is a typedef
+  of a function type, `fn_t f`, are read as `int (*f)(int)`. The parameter kept the function type: a call of it was a
+  call of the slot that holds the pointer -- a program that stopped at run time --, `f ? f(x) : 0` said clang's warning of
+  a function's address, which is always true, and `f = g;` was refused. AND IN A PARAMETER, `(` BEFORE A TYPE'S NAME
+  BEGINS A FUNCTION'S PARAMETERS (C17 6.7.6.3/11: "an identifier that can be interpreted either as a typedef name or as a
+  parameter name shall be taken as a typedef name"; a `ccl_direct//4` clause under `'$ccl_in_param'`,
+  `ccl_param_type_name/1`): `int f1(I (I));` is `int f1(I (*)(I))`, a function of one unnamed parameter, where the read
+  took `(I)` as a parenthesized name; a name that a local declares is a name still. (1.6.171)
+- TWO DECLARATIONS OF A FUNCTION COMPARE THEIR PARAMETERS' ADJUSTED TYPES (1.6.171, reader 299; C17 6.7.6.3/15;
+  `ccl_redef_adjust/2`, `ccl_redef_adjust_p/2`, `ccl_redef_adjust_in/2` in `ccl_redef_obj_compat/2`; the 25 pairs of
+  `test/c/redeclparams.list`, each clang's verdict in the driver gate): an array is the pointer to its element, a
+  function the pointer to it, a top-level qualifier is dropped, at each level of a pointer to a function and in the
+  result. `int rows(int a[], int m[][2], char *argv[]);` then `int rows(int *a, int (*m)[2], char **argv) { ... }` was
+  `conflicting types for 'rows'`, a refusal of a program that clang builds -- a header that writes `char *argv[]` before
+  a definition that writes `char **argv` -- since 1.6.77, whose rule compared the types as written. Nineteen pairs are
+  taken (`int a[const 3]` and `int *const a`, `int n, int a[n]` and `int *a`, `int cb(int)` and `int (*cb)(int)`, `const
+  int a` and `int a`) and six are refused still, each `conflicting types`: another element, an array for an integer,
+  another bound of an inner array, a pointer to const for a pointer, another parameter of the function, another result.
+  (1.6.171)
 
 ## The C++ reader
 
@@ -9607,6 +9635,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   function template, variable template, member function, member class, or static data member`; one of a variable
   template, of a nested class and of no template is refused by name, `not lowered yet: explicit_instantiation`.
   `explicitinsts.cpp`, `test/cpp/link/insts_main.cpp`, `explicit_none.cpp`, `explicit_plain.cpp`. (1.6.148)
+- ... AND OF A MEMBER TEMPLATE'S INSTANCE (1.6.171; [temp.explicit]/3; `cpp_explicit_mt_def/4`, a `cpp_item/2` clause of
+  `scoped(Path, tmpl(M, Args))`; `test/cpp/link/params_main.cpp`): `template int M::mt<int>(const int, int[2], int(int))
+  const;` and a static one's, `template int M::ma<int, 3>(int (&)[3], const int);`, make the instance that the
+  template-id names (`cpp_member_explicit_instance/4`) and keep it for the other units, `weak_odr`. It was `not lowered
+  yet: explicit_instantiation`. One whose arguments the declarator alone would give, `template int M::mt(const int, ...)
+  const;`, is refused by that name still. (1.6.171)
 - A DECLARATION'S CANDIDATE IS ITS DEFINITION'S (1.6.148; [temp.over.link]/6; `cpp_defined_twin/7` in
   `cpp_explicit_instance/3` and `cpp_deduce_target/3`): `template <class T> T twice(T);` before its definition is one
   template with it, and an explicit template-id or a pointer's target took the declaration, whose instance is the shipped
@@ -13265,6 +13299,50 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   its resolution, which keeps it as an array of words (`ccl_va_list_type/2`), by its typedefs down to
   `__builtin_va_list`: the symbol was `_Z4vlogPKcA3_m`, which no object of clang++ defines or calls. Found beside the
   reader's rule of the name.
+- THE PROGRAM'S C++ SYMBOLS ARE HELD TO CLANG++'S OVER NETS OF DECLARATIONS (1.6.171; `test/symnet.sh`, the 13 files
+  `test/cpp/symnet_*.cpp`, `test/cpp/symnet.syms` written by the script with clang++ 23, 200 symbols; the driver gate's
+  check, which the mac job runs too; and the pair `test/cpp/link/params_helper.cpp` by clang++ with `params_main.cpp` by
+  cicilang++, which link both ways and whose object's 42 symbols -- 16 strong, 5 weak, 21 undefined -- are clang++'s, in
+  the C++ gate, the cross gate and the Mac's gate). A net declares each function once and uses it once, so that both
+  compilers name its symbol; the first nets found each fault below, none of which a fixture of 1.6.140 to 1.6.156 had
+  met:
+  A PARAMETER'S ADJUSTED TYPE ([dcl.fct]/5; `cpp_ita_ptype/2`, `cpp_ita_top_adjust/2`; in a call's key
+  `cpp_param_fn_type/2`, in a function type's key `cpp_type_key/2`): a top-level `const` or `volatile` is dropped, an
+  array is the pointer to its element and a function the pointer to it, through a typedef too, a class's and a
+  namespace's, `K::fn_t` -- `int f(const int, int[3], int(int))` is `_Z1fiPiPFiiE`, where it was `_Z1fKiA3_iFiiE`; a declaration `int d(int a[]);` and its definition
+  `int d(int *a) { ... }` are one function, where they were two, one with a plain name.
+  AN INLINE NAMESPACE IS IN THE SYMBOL (Itanium 5.1.2; `cpp_note_itas/2`'s clause of a namespace, `cpp_prog_scope/2` by
+  `'$cpp_own_ns_full'`): `lb::v1::f(int)` of `namespace lb { inline namespace v1 { ... } }` is `_ZN2lb2v11fEi`, and a
+  class's members, a template's instances and an object too; the functions had no Itanium name at all, a plain `f`.
+  THE FUNCTION'S OWN NAME, NOT THE DESUGARING'S (`cpp_ita_short/3` in `cpp_note_ita/5`): where two namespaces declare one
+  name the namespace pass names the second by its path, `b.f`, and that name was the symbol's last part, `_ZN1b3b.fEi`
+  where clang++ has `_ZN1b1fEi` -- every program with `a::f` and `b::f`, since 1.6.140.
+  A MEMBER TEMPLATE'S INSTANCE (<nested-name> with <template-args>; `cpp_ita_member_instance/10`, `'$cpp_minst'` by
+  `cpp_minst_note/9` in `cpp_try_member/5` and `cpp_member_explicit_instance_/4`, spelled in `cpp_member_itas/0`):
+  `template <class T> int mt(const T, T[2], T(T)) const` of `K` over int is `_ZNK1K2mtIiEEiT_PS1_PFS1_S1_E`, a static one
+  no `K`; it kept this compiler's name, `K.mt.int.int.int_p.fn_int_int_p`.
+  A TEMPLATE-ID OVER A VALUE PARAMETER, AND AN ARRAY'S BOUND THAT IS ONE (Itanium 5.1.5.4, <expression>;
+  `cpp_lenc_with_pattern/3` around `cpp_ita_own_fn_inst_/8`, `cpp_ita_dep_tmpl/6`, `cpp_ita_type_/5`'s clause of an
+  array): an instance is spelled in its pattern's words, so `Arr<T, N> &` is `R3ArrIT_XT0_EE`, `Arr<T, N + 1> &`
+  `R3ArrIT_XplT0_Li1EEE`, `Bo<!B>` `2BoIXntT_EE`, the template's name a second time its substitution, and `T (&)[N]` is
+  `RAT0__T_`, where it was `RA_T_`; the instance of the first kept the name `fd.int.4`.
+  sizeof'S TYPE IN C++ IS THE TYPE ITSELF (`ccl_size_type/1`): an `unsigned long`, never the name `size_t`, which a
+  namespace may declare by it -- libc++'s `using size_t = decltype(sizeof(int));` was its own name's typedef, a cycle, and
+  a function of the alias was `_ZN...ENS_10std.size_tE` in the mac job's link of `stdunorderedmap` (`__next_prime`).
+  A POINTER TO A MEMBER OF A CLASS NAMED THROUGH A SCOPE (`cpp_memptr_class_key/2` in `cpp_type_key/2`,
+  `cpp_ita_memptr_class/2`; fixture `test/cpp/run/scopedmemptr.cpp`): `T (n2::D::*)` in the namespace that holds `n2`
+  kept the scoped name where a class's name is asked, `type_error(text, scoped([n2], 'D'))`, the build's one line, with
+  no place; and a prototype by `n2::E::*` before a definition by `n1::n2::E::*` is one symbol, the class the one that
+  the scope's namespaces name, where the definition kept a plain name, `g11`.
+  A TYPE THAT A PATTERN NAMES THROUGH ITS NAMESPACES (`cpp_ita_nstype/3`, a `cpp_ita_type/5` clause of a scoped name and
+  one of a template-id over no parameter of the pattern; `test/cpp/symnet_scoped.cpp`): `template <class T> int t2(T,
+  n2::D &d)` in the namespace that holds `n2` is `_ZN2n12t2IiEEiT_RNS_2n21DE`. An instance is spelled in its pattern's
+  words, and a name with a scope had no spelling there, so every instance of a template whose parameters name a class,
+  an enumeration or a template-id through a namespace, `n2::B<T> &` and `n2::B<int> &`, kept this compiler's name,
+  `t2.int`; the name is the one that the scope's namespaces key (`cpp_ns_key/3`) or the bare one. A scope that is a
+  class or the pattern's parameter, `typename T::type`, is spelled by no clause still.
+  Not listed by the nets: a table's own symbols, which the unit of the key function emits, a local name's, the C++
+  gate's (`locals.cpp`), and an unnamed namespace's. (1.6.171)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 
@@ -13779,6 +13857,13 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   where <string> was unread it won the name from the class template that <iosfwd> declares: its body names
   `std::basic_string<_CharT, _Traits, polymorphic_allocator<_CharT>>`, which resolved through it again without end, and
   a call over `const std::string &` ran to the memory cap with no trace line (`fwdstring.cpp`). (0.88, 0.112, 0.181)
+- ... AND A PATH THAT A DEEPER PATH OF THE NAME ENDS WITH IS KEYED BY ITS WHOLE (1.6.171; `cpp_ns_own_suffix/3` in
+  `cpp_ns_quals_/2`; fixtures `test/cpp/run/nspaths.cpp`, `test/cpp/symnet_paths.cpp`): beside a global `f`, `a::f` and
+  `c::a::f`, no suffix of `[a]` is its own, since `[c, a]` ends with it, and the rule of the shortest suffix gave `a::f`
+  no key. It kept the bare name beside the global function: where both were defined, LLVM's `invalid redefinition of
+  function '_ZN1a1fEi'`; where both were declared only, a call of the global `f` went to `a::f`'s symbol. Its key is its
+  whole path, `a.f`, and the deeper path's is longer, `c.a.f`. A name that a library header declares too keeps the
+  0.221 rule (`cpp_lib_name_quals/3`: bare where no suffix is its own). (1.6.171)
 - A QUALIFIED CLASS NAME THAT TWO HEADERS' READS DECLARE IN TWO NAMESPACES takes its namespace's items (0.218;
   `cpp_cross_key/3` in `cpp_type/2`, after `cpp_ns_key/3`): a read keys apart only the names that collide in it, so
   `__traits` is bare in `<string>`'s read (std::__variant_detail's: `<string>` holds `<variant>`'s implementation) and
@@ -20240,6 +20325,14 @@ in the first topic (The ccllib gate).
   (`dr_macro_join/2`). A SIZEOF THAT THE BODY OF A MACRO IN THE ARGUMENT WRITES, `memset(r, 0, SIZE(r))`, is named by
   that macro, clang's immediate macro name, at the file's line (`dr_memaccess_arg/3`). Found by the mac job over
   1.6.168, whose `sprintf` check had three such words.
+- THE NOTE OF A VALUE THROWN AWAY IN A LIBRARY HEADER'S MACRO'S ARGUMENT (1.6.171; `dr_macro_arg_at/4`, `dr_macro_arg_x/4`
+  over `dr_xwindow/4`; fixture `test/c/hdrcomma.c` over `test/c/syslib/include/lk_macstring.h`, 13 lines as clang's):
+  `memcpy(d, s, (n, 4));` where `memcpy` is a macro of a library header, Apple's fortify form, says clang's `left operand
+  of comma operator has no effect` and the note `expanded from macro 'memcpy'` at the header's #define line. The note was
+  looked for in the file's own #define lines alone (1.6.115), and a header's macro said none. Where the macro uses its
+  parameter twice -- `strcpy((n, d), s)`, whose body names `dest` in the call and in the object size -- clang says the
+  warning twice, each with the notes of its own place: the K-th word of one token on one line takes the K-th place of
+  that token in the expanded text (`'$dr_argx'`), the second through `__lk_mobsz` too. (1.6.171)
 - A MACRO'S CALL THAT ANOTHER MACRO'S ARGUMENT WRITES IS IN PLACE BEFORE THE ARGUMENT IS (1.6.170; C17 6.10.3.1, an
   argument is macro-replaced before it is put in the body; `dr_macro_subst_at/7`, `dr_pre_tok/6`, `dr_line_notes/2`
   over `dr_line_norm/2`; fixture `test/c/fmtnotes.c`): clang's notes stand in the order of the expansions, so
@@ -21401,6 +21494,35 @@ in the first topic (The ccllib gate).
 - A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): GNU's `pure' and `const' on a file's object,
   `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line
   (ir_fattr_obj_warns/2); the reader keeps each on the object's type. C's. (1.6.159)
+- LLVM'S `va_arg` STANDS IN A BLOCK OF ITS OWN WHERE THE LIST'S ADDRESS IS A VALUE (1.6.171, lowering 329;
+  `ir_va_arg_block/1` in `ir_expr_/4`'s clause of `va_arg`; fixture `test/c/run/valistcopy.c`, built at `-O0` and `-O2`
+  by the driver gate, as C++ by the C++ gate and for aarch64 by the cross gate). On x86-64 LLVM expands the instruction
+  into three blocks (X86's `EmitVAARGWithCustomInserter`), and at `-O0` its fast register allocator keeps no copy of an
+  address that the SAME block computed: `static int sum(int n, va_list ap) { ... va_arg(ap, int) ... }` loaded the
+  parameter's pointer, read `gp_offset` over the register that held it, and read the pointer again from a stack slot that
+  nothing had written -- a segmentation fault in every function that walks a `va_list` parameter, a `va_list *` or a list
+  in a struct, in every version up to 1.6.170; clang's own build of the IR text stopped too. An address that an earlier
+  block computed is live across blocks, which that allocator stores, so the block ends before the instruction; an
+  alloca's or a global's address is no register, and takes no block. `-O1` and `-O2`, another allocator, ran, which is
+  why no gate saw it (the gates' topic). An aggregate's, an `__int128`'s and a `long double`'s `va_arg`, which the
+  lowering expands itself (0.117), were right. (1.6.171)
+- ON AARCH64 LINUX A `va_list` ARGUMENT IS A COPY OF THE CALLER'S LIST (1.6.171, lowering 329; AAPCS64's rule of a
+  composite larger than 16 bytes, clang's `ptr dead_on_return`; an `ir_args_/5` clause, `ir_va_list_copied/1`,
+  `ir_va_list_named/2`; `test/c/link/valist_twice.c`, gcc's line at `-O0` and at `-O2` in the cross gate): the argument is
+  `llvm.va_copy` of the list into a temporary of 32 bytes, and the callee walks the copy, so a second walk of the caller's
+  list reads the first arguments again -- `707 303 7-8 22 303`, where the caller's own list was handed and the line was
+  x86-64's, `711 ...`. C leaves the caller's list indeterminate after such a call, and x86-64's array makes it so; a
+  program written for one machine reads what that machine's compilers give. A parameter whose type names
+  `__builtin_va_list` through typedefs is such a list; Apple's arm64, whose list is a `char *`, passes the pointer's
+  value. (1.6.171)
+- A BLOCK'S EXTERN IN C++ IS A MEMBER OF THE INNERMOST ENCLOSING NAMESPACE (1.6.171, lowering 329; [basic.link]/7;
+  `ir_block_extern_sym/3`, `ir_block_extern_ns/1` in `ir_locals/1`; `test/cpp/link/blockext_a.cpp` with `blockext_b.cpp`,
+  by one command and by two in the driver gate and with clang++'s second unit in the C++ gate;
+  `test/cpp/symnet_blockext.cpp`): `namespace n { int f() { extern int other_n; return other_n; } }` names
+  `_ZN1n7other_nE`, in a member function its class's namespace's, a function `extern int other_fn(int);` its Itanium
+  symbol, `_ZN1n7other_fEi`, and at file scope the plain name. An object that the unit declares nowhere else was a local
+  of the function, read with no value, and a function was a plain name, which no unit defines. A name that the unit
+  declares at namespace scope is that declaration's, as before. (1.6.171)
 
 ## Time and memory
 
@@ -24353,7 +24475,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`wcschr`, `toupper`, `isdigit`: the forms are not known on this box; the Mac's gate keeps their text from 1.6.170).
   Two of Apple's other systems' eighteen
   lines of predefined macros, the x86-64 iOS simulators'. The C++ math calls' check, whose output is empty on a Mac;
-  `stdunorderedmap`'s link, `__next_prime`; and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
+  `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an alias, mended in 1.6.171, the mac job to say);
+  and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
   AN ATTRIBUTE THAT THE COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `fastcall`, `ifunc`, `ms_abi`, `naked`,
   `no_split_stack`, `regparm`, `stdcall`, `sysv_abi`, `target`, `tls_model`, `visibility` and C's `overloadable`, by
   which Apple's headers define `OS_OVERLOADABLE`. A `__STDC_WANT_*` NAME THAT ONE LIBRARY HEADER DEFINES AND ANOTHER
@@ -24374,13 +24497,31 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
-- FOUND BESIDE 1.6.170'S PROBES: ON AARCH64 LINUX A `va_list` ARGUMENT IS THE CALLER'S OWN LIST, where the ABI passes a
-  copy of the 32-byte struct by a pointer (clang's `ptr align 8 dead_on_return`): a callee's `va_arg` moves the caller's
-  list, so a caller that reads its list again after the call -- which C leaves indeterminate, and x86-64's array makes
-  so -- sees another value than clang's program on that target. AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S
-  DIRECTORY HOLDS clang reads the file and says the errors after it; the build stops at the error. THE NOTES OF A
-  VALUE THROWN AWAY in a macro's argument (1.6.115, `dr_macro_arg_note/4`) are found in the file's own #define lines
-  alone, as a string plus an integer's were before this step: a library header's macro has none.
+- FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang reads the
+  file and says the errors after it; the build stops at the error. (The `va_list` argument on aarch64 Linux and the note
+  of a value thrown away in a library header's macro's argument are done, 1.6.171.)
+- FOUND BESIDE 1.6.171'S PROBES, each against clang++ 23: A CLASS TEMPLATE'S INSTANCE THAT IS NAMED BEHIND A POINTER ALONE
+  IS MADE ALL THE SAME -- `template <int N> struct A { int v[N]; }; A<-1> *p;` and a member `Inc<long> *n;` of a template
+  whose body no `long` fits are clang++'s programs, since no use asks the class complete ([temp.inst]/2), and here `'v'
+  declared as an array with a negative size` and `not lowered yet: no_member_type(...)`; an instance over a class that is
+  complete later, `Node<X> *` before `struct X { ... };`, builds. AN OPERATOR OF THE GLOBAL NAMESPACE THAT A NAMESPACE'S
+  OWN OPERATOR HIDES is taken for operands whose namespaces do not hold it: in `namespace b { int operator+(S, S); ...
+  t + s ... }` with `int operator+(a::S, b::S);` at file scope, clang++ says `invalid operands to binary expression`. A
+  NAME USED BEFORE ITS DECLARATION through `::`, `::f(x)` before `int f(int)`, is taken, where clang++ says `no member
+  named 'f' in the global namespace`. A FUNCTION WHOSE NAME BEGINS WITH TWO UNDERSCORES keeps its plain name
+  (`cpp_note_ita_/6`'s guard of the library's and the compiler's own names), where clang++ gives the program's
+  `int __helper(int)` `_Z8__helperi`. AN UNNAMED NAMESPACE'S INLINE NAMESPACE is not in its functions' internal names,
+  which no other unit names. A MEMBER TEMPLATE'S EXPLICIT INSTANTIATION whose arguments the declarator alone gives is
+  refused by name. THE TABLE OF A CLASS WHOSE KEY FUNCTION THE UNIT DOES NOT DEFINE is emitted with internal names
+  (`K.vtable`) beside its type information, where clang++'s unit emits neither. ON THE MAC, `stdunorderedmap`'s link by
+  `__next_prime`'s symbol waits for the mac job over this step's commit: the alias of sizeof's type is mended here, and
+  Apple's `<__cstddef/size_t.h>` is not read on this box.
+- WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
+  (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
+  `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
+  stops at the driver's attribute words before the lowering runs -- a class's static member's `section("x")` in
+  `test/cpp/attrscopes.cpp` said no word on the Mac beside that file's other errors, and the fixture names a section that
+  Mach-O takes since 1.6.171, as its check is of the subjects.
 - WHAT THE ATTRIBUTE WORDS LEAVE (1.6.167, 1.6.169; the driver's topic of an attribute that clang does not know): the
   words are the file's own -- an attribute in the program's own header says none, where clang says it in the header
   after the include's chain; on one line a specifier's word comes before an attribute's, where clang orders them by

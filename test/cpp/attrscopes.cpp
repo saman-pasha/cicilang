@@ -19,6 +19,6 @@ struct K19 : public B18, K17 { __attribute__((cold)) short m : 3; unsigned n : 5
 void k20(void) { static long v __attribute__((cold)); (void)v; }
 void k21(long __attribute__((cold)), int b);
 extern long w22; void k22(void) { extern long w22 __attribute__((cold)); (void)w22; }
-struct K23 { static long m __attribute__((section("x"))); int n __attribute__((cold)); };
+struct K23 { static long m __attribute__((section("__DATA,__x"))); int n __attribute__((cold)); };   // a name that Mach-O takes too: on a Mac the check is this file by clang++
 extern long w24; void cl24(long *); void k24(void) { extern long w24 __attribute__((cleanup(cl24))); (void)w24; }
 int main() { return 0; }

@@ -299,7 +299,7 @@ cpp_relops_path(NP) :- append(_, [rel_ops], NP), !.
 cpp_ns_quals_([], []).
 cpp_ns_quals_([N-P0|Ps], Qs) :- cpp_ns_run(Ps, N, Rest, Later),
     (   Later == [] -> Qs1 = []
-    ;   findall(q(Ns, N, P), ( member(P, Later), cpp_ns_unique_suffix(P, [P0|Later], Ns) ), Qs0), Qs1 = [q(bare, N, P0)|Qs0] ),
+    ;   findall(q(Ns, N, P), ( member(P, Later), cpp_ns_own_suffix(P, [P0|Later], Ns) ), Qs0), Qs1 = [q(bare, N, P0)|Qs0] ),
     cpp_ns_quals_(Rest, Qs2), append(Qs1, Qs2, Qs).
 %% A COLLIDED NAME IS KEYED BY THE SHORTEST SUFFIX OF ITS NAMESPACE PATH THAT NO OTHER PATH DECLARING IT ENDS WITH
 %% (0.112; 0.88's key was the innermost namespace alone): libc++ has `ranges::__transform::__fn' (the algorithm) and
@@ -311,6 +311,11 @@ cpp_ns_unique_suffix(P, All, Ns) :- length(P, Len), between(1, Len, K), cpp_last
 cpp_last_n(L, K, S) :- length(L, Len), ( Len =< K -> S = L ; D is Len - K, length(Pre, D), append(Pre, S, L) ).
 cpp_ns_run([N-P|Ps], N, Rest, [P|Later]) :- !, cpp_ns_run(Ps, N, Rest, Later).
 cpp_ns_run(Ps, _, Ps, []).
+%% ... AND A PATH THAT A DEEPER PATH OF THE NAME ENDS WITH IS KEYED BY ITS WHOLE (1.6.171): beside a global `f', `a::f' and
+%% `c::a::f' -- no suffix of `[a]' is its own, since `[c, a]' ends with it --, the rule above gave `a::f' no key, so it kept the
+%% bare name beside the global function: two definitions of one name, LLVM's `invalid redefinition of function', and where the
+%% two were declared only, a call of the global `f' went to `a::f''s symbol. The deeper path's key is longer, `c.a.f'
+cpp_ns_own_suffix(P, All, Ns) :- ( cpp_ns_unique_suffix(P, All, Ns0) -> Ns = Ns0 ; P \== [], atomic_list_concat(P, '.', Ns) ).
 cpp_index_flat([], _).
 cpp_index_flat([in(Path, I)|Fs], Qs) :-
     (   cpp_index_name(I, N)

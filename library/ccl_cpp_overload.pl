@@ -838,6 +838,7 @@ cpp_params_in_scope(Ps, Goal) :- cpp_in_frame(( forall(( member(P, Ps), cpp_para
 %% and `f(const int x)' defined are one function, and their keys must agree (the keys carry qualifiers since 0.95)
 cpp_param_fn_type(base(Q, S), base(Q1, S)) :- !, cpp_no_cv(Q, Q1).
 cpp_param_fn_type(ptr(Q, T), ptr(Q1, T)) :- !, cpp_no_cv(Q, Q1).
+cpp_param_fn_type(arr(_, E), ptr([], E)) :- !.   % an array parameter is a pointer to its element (1.6.171; [dcl.fct]/5): `int d(int a[]);' and `int d(int *a) { ... }' are one function, where they were two, one with a plain name; a parameter of function type is a pointer from the read on (ccl_param_adjust/2)
 cpp_param_fn_type(T, T).
 cpp_no_cv(Q, Q1) :- findall(X, ( member(X, Q), X \== const, X \== volatile ), Q1).
 cpp_cv_key(Q, CV) :- findall(X, ( member(X, [const, volatile]), cpp_q_in(X, Q) ), CV).

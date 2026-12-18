@@ -82,14 +82,27 @@ cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :-
 %% ... AND THE PROGRAM'S OWN TEMPLATE'S INSTANCE (1.6.132), which this compiler emits under a name of its own: at file scope the
 %% name is unscoped, `_Z5twiceIiET_S0_' -- the template's name a candidate, no `N ... E' --, in a namespace nested as above
 cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Name) :- atom(F), cpp_plain_ns_name(F, N, NP),
-    cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args), nb_setval('$cpp_ita_tps', Refs),
-    (   cpp_ita_own_fn_inst_(NP, N, TPs, Args, Ret, Ps, V, Name0) -> nb_setval('$cpp_ita_tps', []), Name = Name0
-    ;   nb_setval('$cpp_ita_tps', []), fail ).
+    cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
+    cpp_lenc_with_pattern(Refs, Ps, cpp_ita_own_fn_inst_(NP, N, TPs, Args, Ret, Ps, V, Name)).   % in the pattern's words (1.6.171): a template-id over a value parameter, `Arr<T, N> &', is `R3ArrIT_XT0_EE'; the instance kept this compiler's name, `fd.int.4'
 cpp_ita_own_fn_inst_([], F, TPs, Args, Ret, Ps, V, Name) :- !,
     ccl_byte_length(F, L), atomic_list_concat([L, F], C1), cpp_ita_level(C1, '', L, F, [], T1, Subs2),
     cpp_ita_fn_targs(TPs, Args, Subs2, AText, Subs3), cpp_ita_type(Ret, Subs3, _, RText, Subs4), cpp_ita_params(Ps, V, Subs4, PText, _),
     atomic_list_concat(['_Z', T1, 'I', AText, 'E', RText, PText], Name).
 cpp_ita_own_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :- cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name).
+%% ... AND A MEMBER TEMPLATE'S INSTANCE OF THE PROGRAM'S CLASS (1.6.171; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]
+%% <template-prefix> <template-args> E): the class's chain, then the member's name, a candidate with its prefix, its
+%% arguments, and after the `E' the result and the parameters as the template writes them -- `template<class T> int a2(T, T *)'
+%% of `K' over int is `_ZN1K2a2IiEEiT_PS1_', a const one `_ZNK1K...'. It kept this compiler's name, `K.a2.int.int.int_p', which no
+%% unit that clang++ built finds
+cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Name) :- atom(M),
+    cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
+    cpp_lenc_with_pattern(Refs, Ps, cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name)).
+cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name) :-
+    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
+    cpp_ita_ns(Path, '', '', [], C0, T0, Subs1), cpp_ita_chain(Chain, C0, T0, Subs1, C1, T1, Subs2),
+    ccl_byte_length(M, L), atomic_list_concat([C1, L, M], C2), cpp_ita_level(C2, T1, L, M, Subs2, T2, Subs3),
+    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), cpp_ita_type(Ret, Subs4, _, RText, Subs5), cpp_ita_params(Ps, V, Subs5, PText, _),
+    atomic_list_concat(['_ZN', CV, RQ, T2, 'I', AText, 'EE', RText, PText], Name).
 %% A FUNCTION TEMPLATE'S ARGUMENTS BY ITS PARAMETERS (0.221; Itanium 5.1.5.4 and its <template-param-decl>, as clang 18 and 21
 %% spell them): a type is its type and a type pack `J ... E'; a value is `L', its parameter's type, the number, `E' (0.137's
 %% cpp_ita_value/3) -- and where the parameter's type is a placeholder or another parameter, the parameter's declaration
@@ -229,7 +242,20 @@ cpp_ita_ptypes([_|Ps], Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, Text, Sub
 %% and `_Z4vlogPKcPc' on Apple's arm64, a `char *'. The type is asked before its resolution, which keeps it as an array of words
 %% (ccl_va_list_type/2): the symbol was `_Z4vlogPKcA3_m', which no object of clang++ defines or calls
 cpp_ita_ptype(PT0, PT) :- cpp_ita_va_list(PT0, Q), cpp_ita_va_abi(Q, T), !, ( T = arr(_, E) -> PT = ptr([], E) ; PT = T ).
+cpp_ita_ptype(PT0, PT) :- catch(cpp_ita_top_adjust(PT0, PT1), _, fail), !, PT = PT1.
 cpp_ita_ptype(PT, PT).
+%% A FUNCTION'S PARAMETER IN ITS SYMBOL IS THE ADJUSTED TYPE (1.6.171; [dcl.fct]/5, the Itanium ABI's <bare-function-type>): its
+%% top-level cv-qualifiers are no part of the function's type, an array is a pointer to its element and a function a pointer to
+%% it -- `int f(const int, int *const, int[3], int[2][3], int g(int))' is `_Z1fiPiS_PA3_iPFiiE'. A function type's parameters
+%% were adjusted so since 0.236 (cpp_ita_param_type/2); a function's own were spelled as written, `_Z1fKiKPiA3_iA2_A3_iFiiE', a
+%% name that no object of clang++ has, so a program of two compilers did not link where a declaration wrote `const' or `[]'.
+%% The type as written is kept where it needs no change: a typedef's name may be a C struct's name for linkage (0.94)
+cpp_ita_top_adjust(pack(_), _) :- !, fail.
+cpp_ita_top_adjust(base(Q, S), base(Q1, S)) :- is_list(Q), ( memberchk(const, Q) ; memberchk(volatile, Q) ), !, subtract(Q, [const, volatile], Q1).
+cpp_ita_top_adjust(ptr(Q, P), ptr(Q1, P)) :- is_list(Q), ( memberchk(const, Q) ; memberchk(volatile, Q) ), !, subtract(Q, [const, volatile], Q1).
+cpp_ita_top_adjust(arr(_, E), ptr([], E)) :- !.
+cpp_ita_top_adjust(fn(R, Ps, V), ptr([], fn(R, Ps, V))) :- !.
+cpp_ita_top_adjust(T0, T) :- T0 = base(_, [typedef(N)]), atom(N), \+ cpp_ita_tparam(N, _), ccl_resolve_type(T0, T1), T1 \== T0, cpp_ita_top_adjust(T1, T).   % through a typedef: `typedef const int CI;', `typedef int A3[3];'
 cpp_ita_va_abi(Q, T) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ), \+ ( A == arm64, once(catch(pp_os(darwin), _, fail)) ),
     ( A == arm64 -> T = base(Q, ['$std_va_list']) ; T = arr(int(1), base(Q, ['$va_list_tag'])) ).
 cpp_ita_va_list(base(Q, [typedef(N)]), Q) :- atom(N), cpp_ita_va_name(N, 8).
@@ -253,9 +279,21 @@ cpp_ita_type(base(Q, [decltype(E)]), Subs0, Canon, Text, Subs) :- cpp_ita_depend
     cpp_ita_whole(C1, T1, Subs1, T2, Subs2), ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T2, Subs2, Text, Subs) ; Canon = C1, Text = T2, Subs = Subs2 ).
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), cpp_ita_dep_args(Args), !, cpp_ita_dep_tmpl(N, Args, Subs0, C1, T1, Subs1),   % ... a template-id over an expression, `1AIXplT_Li1EEE'
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
+cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), \+ cpp_ita_dep_args(Args),   % ... and one over no parameter of the pattern is its instance (1.6.171): `template <class T> int f(T, B<int> &)'
+    catch(cpp_type_or_self(base(Q, [typedef(tmpl(N, Args))]), T1), _, fail), T1 \= base(_, [typedef(tmpl(_, _))]), !, cpp_ita_type(T1, Subs0, Canon, Text, Subs).
+cpp_ita_type(base(Q, [typedef(scoped(P, X))]), Subs0, Canon, Text, Subs) :- is_list(P), cpp_ita_nstype(P, X, K), !, cpp_ita_type(base(Q, [typedef(K)]), Subs0, Canon, Text, Subs).   % A TYPE NAMED THROUGH ITS NAMESPACES (1.6.171, below)
 cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- cpp_ita_va_list(T0, Q), cpp_ita_va_abi(Q, T1), !, cpp_ita_type(T1, Subs0, Canon, Text, Subs).   % ... and where it is no parameter, `va_list *' (1.6.170)
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_c_struct(N, Name), !, cpp_ita_global(Name, Q, Subs0, Canon, Text, Subs).
 cpp_ita_type(T0, Subs0, Canon, Text, Subs) :- ccl_resolve_type(T0, T), cpp_ita_type_(T, Subs0, Canon, Text, Subs).
+%% A TYPE THAT A PATTERN NAMES THROUGH ITS NAMESPACES (1.6.171): `template <class T> int t2(T, n2::D &d)' in the namespace that
+%% holds n2 is `_ZN2n12t2IiEEiT_RNS_2n21DE' -- the pattern's words are spelled as they are written, and a name with a scope had
+%% no spelling, so every instance of a template whose parameters name a class, an enumeration or a template-id through a
+%% namespace kept this compiler's name, `t2.int'. The name is the one that the scope's namespaces key (cpp_ns_key/3), or the
+%% bare one; a scope that is a class or a template's parameter, `T::type', is spelled by no clause still
+cpp_ita_nstype(P, tmpl(N, Args), tmpl(K, Args)) :- !, atom(N), cpp_ita_nstype_name(P, N, K).
+cpp_ita_nstype(P, N, K) :- atom(N), cpp_ita_nstype_name(P, N, K).
+cpp_ita_nstype_name(P, N, K) :- findall(Sg, ( member(Sg, P), Sg \== global ), NP), catch('$cpp_ns_names'(NsL), _, fail), forall(member(Sg, NP), ( atom(Sg), memberchk(Sg, NsL) )),
+    ( catch(cpp_ns_key(P, N, K0), _, fail) -> K = K0 ; K = N ).
 cpp_ita_c_struct(N, Name) :- \+ catch('$cpp_type_ns'(N, _), _, fail), \+ cpp_class_known(N), \+ catch('$cpp_inst'(N, _), _, fail), ccl_typedef_of(N, T), cpp_ita_c_struct_(N, T, Name).   % a type of the program in a namespace of its own is none (0.180)
 cpp_ita_c_struct(N, N) :- \+ catch('$cpp_type_ns'(N, _), _, fail), \+ ccl_typedef_of(N, _), catch(ccl_tag(N, Ms), _, fail), Ms \== none, \+ ccl_is_enum_tag(Ms), cpp_ita_c_tag(N), \+ catch('$cpp_inst'(N, _), _, fail), !.   % A C STRUCT NAMED BY ITS TAG ALONE (0.134): <time.h>'s `struct tm', which no typedef names -- `time_put<char>::put(iter_type, ios_base &, char_type, const tm *, const char_type *, const char_type *)' is shipped as `..3putES4_RNS_8ios_baseEcPK2tmPKcSC_', the typedef road found no name for `tm', and the call kept this compiler's own: an undefined symbol at the link of every `std::put_time' and `std::get_time'
 cpp_class_known(N) :- catch(cpp_class_l(N, _), _, fail).   % ... in a process WITHOUT the desugaring's registries too (the mangler's own check, test/cpp.pl's c34, spells its symbols with no class registered: an existence error there, 0.94's first gate)
@@ -324,15 +362,20 @@ cpp_ita_type_(rref(_, T), Subs0, Canon, Text, Subs) :- cpp_ita_type(T, Subs0, C0
 cpp_ita_type_(fn(Ret, Ps, V), Subs0, Canon, Text, Subs) :-
     cpp_ita_fn(Ret, Ps, V, Subs0, Canon, Text0, Subs2), cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
 cpp_ita_type_(arr(NE, E), Subs0, Canon, Text, Subs) :-
-    ( nonvar(NE), ccl_const_eval(NE, K) -> true ; K = '' ),
+    (   nonvar(NE), NE = id(X), atom(X), cpp_ita_tparam(X, Code) -> K = Code   % a bound that is the template's parameter (1.6.171; <array-type> ::= A <dimension expression> _ <type>): `T (&)[N]' is `RAT0__T_', where it was `RA_T_'
+    ;   nonvar(NE), ccl_const_eval(NE, K) -> true ; K = '' ),
     cpp_ita_type(E, Subs0, EC, ET, Subs1),
     atomic_list_concat(['A', K, '_', EC], Canon), atomic_list_concat(['A', K, '_', ET], Text0), cpp_ita_whole(Canon, Text0, Subs1, Text, Subs).
-cpp_ita_type_(memptr(C, _, T), Subs0, Canon, Text, Subs) :- atom(C),
+cpp_ita_type_(memptr(C0, _, T), Subs0, Canon, Text, Subs) :- cpp_ita_memptr_class(C0, C),
     cpp_ita_type(base([], [typedef(C)]), Subs0, CC, CT, Subs1),
     (   ccl_resolve_type(T, fn(R, Ps, V))   % THE FUNCTION TYPE OF A POINTER TO MEMBER takes a place in the table and is never substituted (0.181), as clang's mangler has it: `_Z2k1PFiiEM1AFiiE', `_Z2k8M1AKFiiEM1BKFiiE' -- it was `M1AS_'
     ->  cpp_ita_fn(R, Ps, V, Subs1, TC, TT, Subs1b), atomic_list_concat(['M', CC, TC], Canon), cpp_ita_note('$mfn'(Canon), Subs1b, Subs2)   % ... a place of its own, keyed by the whole: the same pointer to member again is the whole's substitution, and takes none
     ;   cpp_ita_type(T, Subs1, TC, TT, Subs2), atomic_list_concat(['M', CC, TC], Canon) ),
     atomic_list_concat(['M', CT, TT], Text0), cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
+%% ... the class of a pointer to member: its name, and where a pattern names it through a scope, `T n2::D::*' in a template of
+%% the namespace that holds n2, the class that the scope names (1.6.171): the instance kept this compiler's name, `tm.int'
+cpp_ita_memptr_class(C, C) :- atom(C), !.
+cpp_ita_memptr_class(scoped(P, N), K) :- is_list(P), cpp_ita_nstype(P, N, K), atom(K).
 %% A FUNCTION TYPE'S SPELLING: `[V][K] F <result> <parameters> [R|O] E', a member function type's qualifiers among it (0.181;
 %% the reader's q(V, Qs)): `M1AKFiiE' for `int (A::*)(int) const', `M1AFiiOE' for `&&' -- the qualified type ONE candidate
 cpp_ita_fn(Ret, Ps, V0, Subs0, Canon, Text, Subs) :- cpp_fn_q(V0, V, Qs),
@@ -409,6 +452,7 @@ cpp_class_scope_(C, Path, [Lv]) :- \+ catch(cpp_hdr_ns(C, _), _, fail), ( catch(
 %% its own (`1A', `N2ns1AE', a plain struct's too, `N2ns1PE'), its template's instance (`3BoxIiE'), nested (above:
 %% `N5Outer5InnerE'); a local class's or a closure's name, which has a dot, none; the program's functions keep this
 %% compiler's names
+cpp_prog_scope(N, Path) :- atom(N), catch('$cpp_own_ns_full'(N, P), _, fail), !, Path = P.   % an inline namespace is in the class's symbols (1.6.171): `lb::v1::S::m()' is `_ZN2lb2v11S1mEv'
 cpp_prog_scope(N, Path) :- atom(N), catch('$cpp_type_ns'(N, P), _, fail), !, Path = P.
 cpp_prog_scope(N, []) :- atom(N), \+ sub_atom(N, _, _, _, '.'), \+ catch('$cpp_lib'(N), _, fail).
 cpp_last_segment(C, Last) :- atomic_list_concat(Segs, '.', C), ccl_last(Segs, Last).
@@ -622,7 +666,7 @@ cpp_ita_names_tparam(T) :- compound(T), T \= typedef(_), T =.. [_|As], member(A,
 %% a template-id over the pattern's words: its name a candidate, then the template-id; each argument a type, a literal, or `X
 %% <expression> E'
 cpp_ita_dep_tmpl(N, Args, Subs0, Canon, Text, Subs) :- cpp_prog_scope(N, Path), cpp_last_segment(N, L0), ccl_byte_length(L0, K), atomic_list_concat([K, L0], Src),
-    (   Path == [] -> cpp_ita_note(Src, Subs0, Subs1), C1 = Src, T1 = Src
+    (   Path == [] -> C1 = Src, ( cpp_ita_sub(Src, Subs0, Code) -> T1 = Code, Subs1 = Subs0 ; T1 = Src, cpp_ita_note(Src, Subs0, Subs1) )   % the template's name a second time is its substitution (1.6.171): `Arr<T, N> *, Arr<T, 2> &' is `P3ArrIT_XT0_EERS0_IS1_Li2EE'
     ;   cpp_ita_ns(Path, '', '', Subs0, C0, T0, Subs00), atom_concat(C0, Src, C1), cpp_ita_level(C1, T0, '', Src, Subs00, T1, Subs1) ),
     cpp_ita_dep_targs(Args, Subs1, AC, AT, Subs2), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2),
     ( Path == [] -> Canon = C2, Text0 = T2 ; atomic_list_concat(['N', C2, 'E'], Canon), atomic_list_concat(['N', T2, 'E'], Text0) ),
