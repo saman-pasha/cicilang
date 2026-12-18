@@ -1,0 +1,5 @@
+// a scope that is another predefined macro (1.6.169): its body stands there, clang's parse stops at it, and no word of the
+// attribute is said -- `[[__GNUC__::cold]]' was `unknown attribute '__GNUC__::cold' ignored'
+[[__GNUC__::cold]] void c1(void);
+[[__STDC__::x]] void c2(void);
+int main(void) { return 0; }

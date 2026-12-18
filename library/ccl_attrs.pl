@@ -5,7 +5,16 @@
 %% attribute' is said of Name under Key -- g, GNU's syntax, or b(Scope), the brackets' with a scope or '' --; and
 %% ccl_attr_has(Name, Key, Lang, Arch): clang may suggest Name there. Lang is c, cpp or any, Arch x86_64, aarch64 or any.
 %% ccl_attr_ignored(Name, Lang, Arch): `'Name' attribute ignored' on every subject, an attribute of another language;
-%% ccl_attr_on(Name, Subject, Lang, Arch, Words): before Subject -- object, a file's, or function -- clang says `'Name' Words'.
+%% ccl_attr_ignored_but(Name, Forms, Lang, Arch): but with these forms of arguments, of which a subject says another word;
+%% ccl_attr_on(Name, Subject, Lang, Arch, Words): before Subject -- object, a file's, function, local, a block's object of
+%% automatic storage, param, member, typedef, record, enum, enumerator or label -- clang says `'Name' Words';
+%% ccl_attr_gcc(Name, Lang, Arch): GCC knows Name, and clang says so of a list after a definition's parameters;
+%% ccl_attr_msg(Id, Level, Before, After, Flag), a word of an attribute's arguments around the name;
+%% ccl_attr_args(Name, Subject, Forms, Lang, Arch, Ids): the words of Name before Subject with each of the forms of arguments;
+%% ccl_attr_mode(Name, Subject, Forms, Lang, Arch, Mode): when the words of Name with these forms are said -- type, before the
+%% declaration attributes' words and once for all the declarators; types, before them and of each declarator; odd, in an order
+%% or a number that the probes did not settle; no row, with the declaration attributes' and of each declarator;
+%% ccl_attr_pair(A, B, Subject, Lang, Arch, Words): the words of B after A on one declaration, p(Level, At, Text, Flag).
 ccl_attr_name_row(0, ['NSObject', 'Owner', 'Pointer', 'RootSignature', 'WaveSize', '_Alignas', '_Nonnull', '_Noreturn', '_Null_unspecified', '_Nullable', '_Nullable_result', '__arm_agnostic', '__arm_in', '__arm_inout', '__arm_locally_streaming', '__arm_new', '__arm_out', '__arm_preserves', '__arm_streaming', '__arm_streaming_compatible', '__asm', '__asm__', '__cdecl', '__clang_arm_builtin_alias', '__clang_arm_mve_strict_polymorphism', '__const', '__constant', '__constant__', '__cudart_builtin__', '__device__', '__device_builtin__', '__device_builtin_surface_type__', '__device_builtin_texture_type__', '__fastcall', '__forceinline', '__funcref', '__generic', '__global', '__global__', '__grid_constant__', '__host__', '__kernel', '__kindof', '__launch_bounds__', '__local', '__managed__', '__multiple_inheritance', '__noinline__', '__pascal', '__private', '__ptr32', '__ptr64', '__ptrauth', '__read_only', '__read_write', '__regcall', '__shared__', '__single_inheritance', '__sptr', '__stdcall']).
 ccl_attr_name_row(1, ['__thiscall', '__unsafe_unretained', '__unspecified_inheritance', '__uptr', '__vectorcall', '__virtual_inheritance', '__w64', '__write_only', '_cdecl', '_fastcall', '_pascal', '_stdcall', '_thiscall', '_vectorcall', aarch64_sve_pcs, aarch64_vector_pcs, abi_tag, acquire_capability, acquire_handle, acquire_shared_capability, acquired_after, acquired_before, address_space, alias, align, align_value, alignas, aligned, alloc_align, alloc_size, allocate, allocating, allocator, always_destroy, always_inline, amdgpu_flat_work_group_size, amdgpu_kernel, amdgpu_max_num_work_groups, amdgpu_num_sgpr, amdgpu_num_vgpr, amdgpu_waves_per_eu, analyzer_noreturn, annotate, annotate_type, argument_with_type_tag, arm_sve_vector_bits, artificial, asm, assert_capability, assert_exclusive_lock, assert_shared_capability, assert_shared_lock, assume, assume_aligned, atomic, availability, available_only_in_default_eval_method, binding, blocking, blocks]).
 ccl_attr_name_row(2, [bounded, bpf_fastcall, branch, btf_decl_tag, btf_type_tag, builtin_alias, callable_when, callback, called_once, capability, carries_dependency, cdecl, cf_audited_transfer, cf_consumed, cf_returns_not_retained, cf_returns_retained, cf_unknown_transfer, cfi_canonical_jump_table, cfi_salt, cfi_unchecked_callee, clang_builtin_alias, cleanup, clspv_libclc_builtin, cluster_dims, cmse_nonsecure_call, cmse_nonsecure_entry, code_align, code_seg, cold, column_major, common, const, constant, constant_id, constexpr, constinit, constructor, consumable, consumable_auto_cast_state, consumable_set_state_on_read, contained_type, convergent, coro_await_elidable, coro_await_elidable_argument, coro_disable_lifetimebound, coro_lifetimebound, coro_only_destroy_when_complete, coro_return_type, coro_wrapper, counted_by, counted_by_or_null, cpu_dispatch, cpu_specific, cudart_builtin, 'declare simd', 'declare target', 'declare variant', deprecated, destructor, device]).
@@ -1528,173 +1537,7006 @@ ccl_attr_ignored(shared, any, any).
 ccl_attr_ignored(sized_by, cpp, any).
 ccl_attr_ignored(sized_by_or_null, cpp, any).
 ccl_attr_ignored(standalone_debug, c, any).
+ccl_attr_ignored(sycl_kernel, any, any).
+ccl_attr_ignored(sycl_special_class, any, any).
+ccl_attr_ignored(transparent_union, cpp, any).
+ccl_attr_ignored(trivial_abi, c, any).
+ccl_attr_ignored_but(btf_decl_tag, [n(1), n(2), n(3), ns], cpp, any).
+ccl_attr_ignored_but(btf_type_tag, [n(1), n(2), n(3), ns], cpp, any).
+ccl_attr_ignored_but(cfi_salt, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any).
+ccl_attr_ignored_but(counted_by, [n(2), n(3), e, ns, sn, ss, sss], cpp, any).
+ccl_attr_ignored_but(counted_by_or_null, [n(2), n(3), e, ns, sn, ss, sss], cpp, any).
+ccl_attr_ignored_but(sized_by, [n(2), n(3), e, ns, sn, ss, sss], cpp, any).
+ccl_attr_ignored_but(sized_by_or_null, [n(2), n(3), e, ns, sn, ss, sss], cpp, any).
+ccl_attr_on('__const', bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', enum, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', label, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', local, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', member, any, any, 'attribute only applies to functions').
 ccl_attr_on('__const', object, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', param, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', record, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on('__const', typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(aarch64_sve_pcs, enum, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(aarch64_sve_pcs, enumerator, any, aarch64, 'attribute only applies to functions and methods').
 ccl_attr_on(aarch64_sve_pcs, function, any, x86_64, 'calling convention is not supported for this target').
+ccl_attr_on(aarch64_sve_pcs, label, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(aarch64_sve_pcs, record, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(aarch64_vector_pcs, enum, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(aarch64_vector_pcs, enumerator, any, aarch64, 'attribute only applies to functions and methods').
 ccl_attr_on(aarch64_vector_pcs, function, any, x86_64, 'calling convention is not supported for this target').
+ccl_attr_on(aarch64_vector_pcs, label, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(aarch64_vector_pcs, record, any, aarch64, 'attribute only applies to functions and methods').
+ccl_attr_on(acquire_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_handle, bitfield, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, enum, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, enumerator, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, label, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, local, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, member, any, any, 'attribute only applies to functions, typedefs, and parameters').
 ccl_attr_on(acquire_handle, object, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, record, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_handle, slocal, any, any, 'attribute only applies to functions, typedefs, and parameters').
+ccl_attr_on(acquire_shared_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_shared_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_shared_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_shared_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquire_shared_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(acquired_after, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(acquired_after, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_after, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(acquired_before, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(acquired_before, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(align_value, bitfield, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(align_value, enum, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(align_value, enumerator, any, any, 'attribute only applies to variables and typedefs').
 ccl_attr_on(align_value, function, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(align_value, label, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(align_value, member, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(align_value, record, any, any, 'attribute only applies to variables and typedefs').
+ccl_attr_on(alloc_align, bitfield, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, enum, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, enumerator, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, label, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, local, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, member, any, any, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(alloc_align, object, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, param, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, record, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, slocal, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_align, typedef, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, bitfield, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, enum, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, enumerator, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, label, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, local, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, member, any, any, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(alloc_size, object, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, param, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, record, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, slocal, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(alloc_size, typedef, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(always_destroy, bitfield, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, enum, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, enumerator, any, any, 'attribute only applies to variables').
 ccl_attr_on(always_destroy, function, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, label, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, member, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, record, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_destroy, typedef, any, any, 'attribute only applies to variables').
+ccl_attr_on(always_inline, bitfield, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, enum, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, enumerator, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, label, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, local, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, member, any, any, 'attribute only applies to functions and statements').
 ccl_attr_on(always_inline, object, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, param, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, record, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, slocal, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(always_inline, typedef, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(analyzer_noreturn, bitfield, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, enum, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, enumerator, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, label, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, local, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, member, any, any, 'attribute only applies to functions, methods and blocks').
 ccl_attr_on(analyzer_noreturn, object, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, param, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, record, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, slocal, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(analyzer_noreturn, typedef, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(artificial, bitfield, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, enum, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, enumerator, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, label, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, local, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, member, any, any, 'attribute only applies to inline functions').
 ccl_attr_on(artificial, object, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, param, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, record, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, slocal, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(artificial, typedef, any, any, 'attribute only applies to inline functions').
+ccl_attr_on(assert_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_exclusive_lock, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_exclusive_lock, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_exclusive_lock, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_exclusive_lock, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_exclusive_lock, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_lock, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_lock, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_lock, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_lock, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assert_shared_lock, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(assume_aligned, bitfield, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, enum, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, enumerator, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, label, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, local, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, member, any, any, 'attribute only applies to Objective-C methods and functions').
 ccl_attr_on(assume_aligned, object, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, param, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, record, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, slocal, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(assume_aligned, typedef, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(callable_when, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(callable_when, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(callable_when, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(callback, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(callback, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(cdecl, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cdecl, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cdecl, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cdecl, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cf_consumed, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(cf_consumed, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(cf_consumed, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_consumed, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(cf_returns_not_retained, bitfield, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, enum, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, enumerator, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, label, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, local, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, member, any, any, 'attribute only applies to functions, methods, and parameters').
 ccl_attr_on(cf_returns_not_retained, object, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, record, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, slocal, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_not_retained, typedef, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, bitfield, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, enum, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, enumerator, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, label, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, local, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, member, any, any, 'attribute only applies to functions, methods, and parameters').
 ccl_attr_on(cf_returns_retained, object, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, record, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, slocal, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cf_returns_retained, typedef, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(cfi_unchecked_callee, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cfi_unchecked_callee, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cfi_unchecked_callee, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cfi_unchecked_callee, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(cleanup, bitfield, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, enum, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, enumerator, any, any, 'attribute only applies to local variables').
 ccl_attr_on(cleanup, function, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, label, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, member, any, any, 'attribute only applies to local variables').
 ccl_attr_on(cleanup, object, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, param, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, record, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, slocal, any, any, 'attribute only applies to local variables').
+ccl_attr_on(cleanup, typedef, any, any, 'attribute only applies to local variables').
+ccl_attr_on(clspv_libclc_builtin, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(clspv_libclc_builtin, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(clspv_libclc_builtin, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(cold, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(cold, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(common, bitfield, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, enum, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, enumerator, any, any, 'attribute only applies to variables').
 ccl_attr_on(common, function, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, label, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, member, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, record, any, any, 'attribute only applies to variables').
+ccl_attr_on(common, typedef, any, any, 'attribute only applies to variables').
+ccl_attr_on(const, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(const, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(const, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(constructor, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(constructor, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(consumable, bitfield, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, enum, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, enumerator, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable, function, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, label, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, local, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, member, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable, object, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, param, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, record, c, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, slocal, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable, typedef, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, bitfield, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, enum, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, enumerator, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable_auto_cast_state, function, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, label, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, local, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, member, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable_auto_cast_state, object, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, param, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, record, c, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, slocal, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_auto_cast_state, typedef, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, bitfield, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, enum, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, enumerator, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable_set_state_on_read, function, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, label, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, local, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, member, any, any, 'attribute only applies to classes').
 ccl_attr_on(consumable_set_state_on_read, object, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, param, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, record, c, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, slocal, any, any, 'attribute only applies to classes').
+ccl_attr_on(consumable_set_state_on_read, typedef, any, any, 'attribute only applies to classes').
+ccl_attr_on(convergent, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(convergent, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(convergent, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(coro_await_elidable, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, enumerator, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_await_elidable, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, member, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_await_elidable, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable, typedef, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_await_elidable_argument, bitfield, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, enum, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, enumerator, cpp, any, 'attribute only applies to parameters').
 ccl_attr_on(coro_await_elidable_argument, function, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, label, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, local, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, member, cpp, any, 'attribute only applies to parameters').
 ccl_attr_on(coro_await_elidable_argument, object, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, record, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, slocal, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_await_elidable_argument, typedef, cpp, any, 'attribute only applies to parameters').
+ccl_attr_on(coro_disable_lifetimebound, bitfield, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, enum, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, enumerator, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, label, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, local, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, member, cpp, any, 'attribute only applies to functions').
 ccl_attr_on(coro_disable_lifetimebound, object, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, param, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, record, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, slocal, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_disable_lifetimebound, typedef, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_lifetimebound, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, enumerator, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_lifetimebound, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, member, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_lifetimebound, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_lifetimebound, typedef, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, enumerator, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_only_destroy_when_complete, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, member, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_only_destroy_when_complete, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_only_destroy_when_complete, typedef, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, enumerator, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_return_type, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, member, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(coro_return_type, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_return_type, typedef, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(coro_wrapper, bitfield, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, enum, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, enumerator, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, label, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, local, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, member, cpp, any, 'attribute only applies to functions').
 ccl_attr_on(coro_wrapper, object, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, param, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, record, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, slocal, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(coro_wrapper, typedef, cpp, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(cpu_dispatch, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_dispatch, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(cpu_specific, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(cpu_specific, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(destructor, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(destructor, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(diagnose_as_builtin, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_as_builtin, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(diagnose_if, bitfield, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, enum, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, enumerator, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, label, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, local, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, member, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
 ccl_attr_on(diagnose_if, object, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, param, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, record, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, slocal, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(diagnose_if, typedef, any, any, 'attribute only applies to functions, Objective-C methods, and Objective-C properties').
+ccl_attr_on(disable_sanitizer_instrumentation, bitfield, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, enum, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, enumerator, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, label, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, local, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, member, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, param, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, record, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_sanitizer_instrumentation, typedef, any, any, 'attribute only applies to functions, Objective-C methods, and global variables').
+ccl_attr_on(disable_tail_calls, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(disable_tail_calls, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(disable_tail_calls, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enable_if, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(enable_if, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(enable_if, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(enforce_read_only_placement, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(enforce_read_only_placement, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(enforce_read_only_placement, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_read_only_placement, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(enforce_tcb, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(enforce_tcb, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(enforce_tcb_leaf, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enforce_tcb_leaf, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(enum_extensibility, bitfield, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, enumerator, any, any, 'attribute only applies to enums').
 ccl_attr_on(enum_extensibility, function, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, label, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, local, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, member, any, any, 'attribute only applies to enums').
 ccl_attr_on(enum_extensibility, object, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, param, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, record, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, slocal, any, any, 'attribute only applies to enums').
+ccl_attr_on(enum_extensibility, typedef, any, any, 'attribute only applies to enums').
+ccl_attr_on(exclude_from_explicit_instantiation, bitfield, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, enum, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, enumerator, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, label, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, member, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, record, c, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclude_from_explicit_instantiation, typedef, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(exclusive_lock_function, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_lock_function, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_lock_function, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_lock_function, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_lock_function, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_locks_required, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_locks_required, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_locks_required, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_locks_required, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_locks_required, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_trylock_function, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_trylock_function, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_trylock_function, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_trylock_function, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(exclusive_trylock_function, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
 ccl_attr_on(fastcall, function, any, any, 'calling convention is not supported for this target').
+ccl_attr_on(flag_enum, bitfield, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, enumerator, any, any, 'attribute only applies to enums').
 ccl_attr_on(flag_enum, function, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, label, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, local, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, member, any, any, 'attribute only applies to enums').
 ccl_attr_on(flag_enum, object, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, param, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, record, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, slocal, any, any, 'attribute only applies to enums').
+ccl_attr_on(flag_enum, typedef, any, any, 'attribute only applies to enums').
+ccl_attr_on(force_align_arg_pointer, bitfield, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, enum, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, enumerator, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, label, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, local, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, member, any, x86_64, 'attribute only applies to functions').
 ccl_attr_on(force_align_arg_pointer, object, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, param, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, record, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, slocal, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(force_align_arg_pointer, typedef, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(format, bitfield, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, enum, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, enumerator, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, label, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, local, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, member, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
 ccl_attr_on(format, object, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, param, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, record, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, slocal, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format, typedef, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_arg, bitfield, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, enum, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, enumerator, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, label, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, local, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, member, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
 ccl_attr_on(format_arg, object, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, param, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, record, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, slocal, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_arg, typedef, any, any, 'attribute only applies to Objective-C methods and non-K&R-style functions').
+ccl_attr_on(format_matches, bitfield, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, enum, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, enumerator, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, label, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, local, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, member, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
 ccl_attr_on(format_matches, object, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, param, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, record, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, slocal, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(format_matches, typedef, any, any, 'attribute only applies to Objective-C methods, blocks, and non-K&R-style functions').
+ccl_attr_on(function_return, bitfield, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, enum, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, enumerator, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, label, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, local, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, member, any, x86_64, 'attribute only applies to functions').
 ccl_attr_on(function_return, object, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, param, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, record, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, slocal, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(function_return, typedef, any, x86_64, 'attribute only applies to functions').
+ccl_attr_on(gcc_struct, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(gcc_struct, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(gcc_struct, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gcc_struct, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(gnu_inline, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(gnu_inline, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(gnu_inline, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(guarded_by, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(guarded_by, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_by, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(guarded_var, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(guarded_var, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(hot, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(hot, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(hot, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(ibaction, bitfield, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, enum, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, enumerator, any, any, 'attribute only applies to Objective-C instance methods').
 ccl_attr_on(ibaction, function, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, label, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, local, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, member, any, any, 'attribute only applies to Objective-C instance methods').
 ccl_attr_on(ibaction, object, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, param, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, record, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, slocal, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ibaction, typedef, any, any, 'attribute only applies to Objective-C instance methods').
+ccl_attr_on(ifunc, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(ifunc, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(ifunc, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(intel_ocl_bicc, enum, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(intel_ocl_bicc, enumerator, any, x86_64, 'attribute only applies to functions and methods').
 ccl_attr_on(intel_ocl_bicc, function, any, aarch64, 'calling convention is not supported for this target').
+ccl_attr_on(intel_ocl_bicc, label, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(intel_ocl_bicc, record, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(internal_linkage, bitfield, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, enum, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, enumerator, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, label, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, member, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, param, c, any, 'attribute only applies to variables and functions').
+ccl_attr_on(internal_linkage, param, cpp, any, 'attribute only applies to variables, functions and classes').
+ccl_attr_on(internal_linkage, record, c, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(internal_linkage, typedef, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(interrupt, bitfield, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, enum, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, enumerator, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, label, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, local, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, member, any, x86_64, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(interrupt, object, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, param, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, record, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, slocal, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(interrupt, typedef, any, x86_64, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(leaf, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(leaf, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(leaf, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(loader_uninitialized, bitfield, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, enum, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, enumerator, any, any, 'attribute only applies to global variables').
 ccl_attr_on(loader_uninitialized, function, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, label, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, local, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, member, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, param, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, record, any, any, 'attribute only applies to global variables').
+ccl_attr_on(loader_uninitialized, typedef, any, any, 'attribute only applies to global variables').
+ccl_attr_on(lock_returned, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(lock_returned, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(lock_returned, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(lockable, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(lockable, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(lockable, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lockable, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(locks_excluded, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(locks_excluded, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(locks_excluded, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(locks_excluded, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(locks_excluded, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(lto_visibility_public, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(lto_visibility_public, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(lto_visibility_public, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(lto_visibility_public, typedef, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(m68k_rtd, function, any, any, 'calling convention is not supported for this target').
+ccl_attr_on(malloc, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(malloc, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(malloc_span, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(malloc_span, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(maybe_undef, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(maybe_undef, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(maybe_undef, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(maybe_undef, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(mig_server_routine, bitfield, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, enum, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, enumerator, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, label, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, local, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, member, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
 ccl_attr_on(mig_server_routine, object, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, param, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, record, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, slocal, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(mig_server_routine, typedef, any, any, 'attribute only applies to functions, Objective-C methods, and blocks').
+ccl_attr_on(modular_format, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(modular_format, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(modular_format, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(ms_abi, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ms_abi, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ms_abi, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ms_abi, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ms_struct, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(ms_struct, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(ms_struct, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(ms_struct, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(naked, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(naked, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(naked, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(no_builtin, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_builtin, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_destroy, bitfield, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, enum, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, enumerator, any, any, 'attribute only applies to variables').
 ccl_attr_on(no_destroy, function, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, label, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, member, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, record, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_destroy, typedef, any, any, 'attribute only applies to variables').
+ccl_attr_on(no_instrument_function, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(no_instrument_function, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_instrument_function, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(no_profile_instrument_function, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(no_profile_instrument_function, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_profile_instrument_function, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_randomize_layout, bitfield, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, enum, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, enumerator, c, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(no_randomize_layout, function, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, label, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, local, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, member, c, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(no_randomize_layout, object, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, param, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, slocal, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_randomize_layout, typedef, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(no_specializations, bitfield, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, enum, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, enumerator, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, label, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, local, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, member, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, param, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, record, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, slocal, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_specializations, typedef, any, any, 'attribute only applies to class templates, function templates, and variable templates').
+ccl_attr_on(no_stack_protector, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(no_stack_protector, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_stack_protector, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(no_thread_safety_analysis, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(no_thread_safety_analysis, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(nocommon, bitfield, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, enum, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, enumerator, any, any, 'attribute only applies to variables').
 ccl_attr_on(nocommon, function, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, label, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, member, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, record, any, any, 'attribute only applies to variables').
+ccl_attr_on(nocommon, typedef, any, any, 'attribute only applies to variables').
+ccl_attr_on(noconvergent, bitfield, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, enum, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, enumerator, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, label, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, local, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, member, any, any, 'attribute only applies to functions and statements').
 ccl_attr_on(noconvergent, object, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, param, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, record, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, slocal, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noconvergent, typedef, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(nodebug, bitfield, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, enum, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, enumerator, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, label, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, member, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, param, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(nodebug, record, any, any, 'attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables').
+ccl_attr_on(noduplicate, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(noduplicate, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(noduplicate, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(noescape, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(noescape, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(noescape, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noescape, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(noinline, bitfield, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, enum, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, enumerator, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, label, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, local, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, member, any, any, 'attribute only applies to functions and statements').
 ccl_attr_on(noinline, object, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, param, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, record, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, slocal, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(noinline, typedef, any, any, 'attribute only applies to functions and statements').
+ccl_attr_on(nonnull, bitfield, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, enum, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, enumerator, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, label, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, local, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, member, any, any, 'attribute only applies to functions, methods, and parameters').
 ccl_attr_on(nonnull, object, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, record, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, slocal, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonnull, typedef, any, any, 'attribute only applies to functions, methods, and parameters').
+ccl_attr_on(nonstring, enum, any, any, 'attribute only applies to variables and non-static data members').
+ccl_attr_on(nonstring, enumerator, any, any, 'attribute only applies to variables and non-static data members').
 ccl_attr_on(nonstring, function, any, any, 'attribute only applies to variables and non-static data members').
+ccl_attr_on(nonstring, label, any, any, 'attribute only applies to variables and non-static data members').
+ccl_attr_on(nonstring, record, any, any, 'attribute only applies to variables and non-static data members').
+ccl_attr_on(nonstring, typedef, any, any, 'attribute only applies to variables and non-static data members').
+ccl_attr_on(noreturn, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(noreturn, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(noreturn, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(noreturn, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(not_tail_called, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(not_tail_called, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(not_tail_called, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(ns_consumed, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(ns_consumed, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(ns_consumed, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumed, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(ns_consumes_self, bitfield, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, enum, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, enumerator, any, any, 'attribute only applies to Objective-C methods').
 ccl_attr_on(ns_consumes_self, function, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, label, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, local, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, member, any, any, 'attribute only applies to Objective-C methods').
 ccl_attr_on(ns_consumes_self, object, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, param, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, record, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, slocal, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_consumes_self, typedef, any, any, 'attribute only applies to Objective-C methods').
+ccl_attr_on(ns_returns_autoreleased, bitfield, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, local, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, member, any, any, 'attribute only applies to functions and methods').
 ccl_attr_on(ns_returns_autoreleased, object, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, slocal, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_autoreleased, typedef, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, bitfield, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, local, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, member, any, any, 'attribute only applies to functions and methods').
 ccl_attr_on(ns_returns_not_retained, object, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, slocal, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_not_retained, typedef, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_retained, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_retained, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_retained, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(ns_returns_retained, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(optnone, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(optnone, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(optnone, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(os_consumed, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_consumed, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_consumed, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumed, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_consumes_this, bitfield, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, enum, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, enumerator, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, label, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, local, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, member, any, any, 'attribute only applies to non-static member functions').
 ccl_attr_on(os_consumes_this, object, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, param, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, record, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, slocal, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_consumes_this, typedef, any, any, 'attribute only applies to non-static member functions').
+ccl_attr_on(os_returns_not_retained, bitfield, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, enum, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, enumerator, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, label, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, local, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, member, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
 ccl_attr_on(os_returns_not_retained, object, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, record, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, slocal, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_not_retained, typedef, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, bitfield, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, enum, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, enumerator, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, label, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, local, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, member, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
 ccl_attr_on(os_returns_retained, object, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, record, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, slocal, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained, typedef, any, any, 'attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_returns_retained_on_non_zero, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_returns_retained_on_non_zero, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_non_zero, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_returns_retained_on_zero, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(os_returns_retained_on_zero, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(os_returns_retained_on_zero, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(overflow_behavior, enum, any, any, 'attribute only applies to variables, typedefs, and data members').
+ccl_attr_on(overflow_behavior, enumerator, any, any, 'attribute only applies to variables, typedefs, and data members').
+ccl_attr_on(overflow_behavior, label, any, any, 'attribute only applies to variables, typedefs, and data members').
+ccl_attr_on(overflow_behavior, record, any, any, 'attribute only applies to variables, typedefs, and data members').
+ccl_attr_on(ownership_holds, bitfield, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, enum, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, enumerator, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, label, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, local, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, member, any, any, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(ownership_holds, object, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, param, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, record, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, slocal, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_holds, typedef, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, bitfield, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, enum, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, enumerator, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, label, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, local, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, member, any, any, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(ownership_returns, object, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, param, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, record, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, slocal, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_returns, typedef, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, bitfield, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, enum, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, enumerator, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, label, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, local, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, member, any, any, 'attribute only applies to non-K&R-style functions').
 ccl_attr_on(ownership_takes, object, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, param, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, record, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, slocal, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(ownership_takes, typedef, any, any, 'attribute only applies to non-K&R-style functions').
+ccl_attr_on(param_typestate, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(param_typestate, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(param_typestate, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(param_typestate, typedef, any, any, 'attribute only applies to parameters').
 ccl_attr_on(pascal, function, any, any, 'calling convention is not supported for this target').
+ccl_attr_on(pass_dynamic_object_size, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(pass_dynamic_object_size, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(pass_dynamic_object_size, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_dynamic_object_size, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(pass_object_size, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(pass_object_size, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(pass_object_size, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(patchable_function_entry, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(patchable_function_entry, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(patchable_function_entry, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(personality, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(personality, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(personality, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(preferred_name, bitfield, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, enum, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, enumerator, any, any, 'attribute only applies to class templates').
 ccl_attr_on(preferred_name, function, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, label, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, local, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, member, any, any, 'attribute only applies to class templates').
 ccl_attr_on(preferred_name, object, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, param, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, record, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, slocal, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preferred_name, typedef, any, any, 'attribute only applies to class templates').
+ccl_attr_on(preserve_all, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_all, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_all, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_all, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_most, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_most, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_most, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(preserve_most, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(pt_guarded_by, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(pt_guarded_by, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_by, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, enum, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, enumerator, any, any, 'attribute only applies to non-static data members and global variables').
 ccl_attr_on(pt_guarded_var, function, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, label, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, local, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, param, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, record, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(pt_guarded_var, typedef, any, any, 'attribute only applies to non-static data members and global variables').
+ccl_attr_on(ptrauth_vtable_pointer, bitfield, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, enum, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, enumerator, any, any, 'attribute only applies to classes').
 ccl_attr_on(ptrauth_vtable_pointer, function, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, label, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, local, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, member, any, any, 'attribute only applies to classes').
 ccl_attr_on(ptrauth_vtable_pointer, object, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, param, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, record, c, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, slocal, any, any, 'attribute only applies to classes').
+ccl_attr_on(ptrauth_vtable_pointer, typedef, any, any, 'attribute only applies to classes').
+ccl_attr_on(pure, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(pure, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(pure, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(randomize_layout, bitfield, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, enum, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, enumerator, c, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(randomize_layout, function, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, label, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, local, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, member, c, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(randomize_layout, object, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, param, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, slocal, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(randomize_layout, typedef, c, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(reentrant_capability, bitfield, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, enum, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, enumerator, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
 ccl_attr_on(reentrant_capability, function, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, label, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, local, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, member, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
 ccl_attr_on(reentrant_capability, object, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, param, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(reentrant_capability, slocal, any, any, 'attribute only applies to structs, unions, classes, and typedefs').
+ccl_attr_on(regcall, enum, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(regcall, enumerator, any, x86_64, 'attribute only applies to functions and methods').
 ccl_attr_on(regcall, function, any, aarch64, 'calling convention is not supported for this target').
+ccl_attr_on(regcall, label, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(regcall, record, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(release_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_generic_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_generic_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_generic_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_generic_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_generic_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_handle, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(release_handle, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(release_handle, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_handle, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(release_shared_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_shared_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_shared_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_shared_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(release_shared_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_shared_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_shared_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_shared_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_shared_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(requires_shared_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(retain, bitfield, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, enum, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, enumerator, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, label, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, local, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, member, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, param, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, record, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(retain, typedef, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(return_typestate, bitfield, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, enum, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, enumerator, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, label, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, local, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, member, any, any, 'attribute only applies to functions and parameters').
 ccl_attr_on(return_typestate, object, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, record, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, slocal, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(return_typestate, typedef, any, any, 'attribute only applies to functions and parameters').
+ccl_attr_on(returns_nonnull, bitfield, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, enum, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, enumerator, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, label, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, local, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, member, any, any, 'attribute only applies to Objective-C methods and functions').
 ccl_attr_on(returns_nonnull, object, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, param, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, record, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, slocal, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_nonnull, typedef, any, any, 'attribute only applies to Objective-C methods and functions').
+ccl_attr_on(returns_twice, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(returns_twice, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(returns_twice, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(scoped_lockable, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(scoped_lockable, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, member, any, any, 'attribute only applies to structs, unions, and classes').
 ccl_attr_on(scoped_lockable, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(scoped_lockable, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(sentinel, bitfield, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, enum, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, enumerator, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, label, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, local, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, member, any, any, 'attribute only applies to functions, methods and blocks').
 ccl_attr_on(sentinel, object, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, param, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, record, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, slocal, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(sentinel, typedef, any, any, 'attribute only applies to functions, methods and blocks').
+ccl_attr_on(set_typestate, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, member, any, any, 'attribute only applies to functions').
 ccl_attr_on(set_typestate, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(set_typestate, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(shared_lock_function, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_lock_function, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_lock_function, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_lock_function, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_lock_function, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_locks_required, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_locks_required, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_locks_required, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_locks_required, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_locks_required, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_trylock_function, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_trylock_function, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_trylock_function, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_trylock_function, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(shared_trylock_function, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(stack_protector_ignore, bitfield, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, enum, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, enumerator, any, any, 'attribute only applies to local variables').
 ccl_attr_on(stack_protector_ignore, function, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, label, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, member, any, any, 'attribute only applies to local variables').
 ccl_attr_on(stack_protector_ignore, object, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, param, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, record, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, slocal, any, any, 'attribute only applies to local variables').
+ccl_attr_on(stack_protector_ignore, typedef, any, any, 'attribute only applies to local variables').
+ccl_attr_on(standalone_debug, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, enumerator, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(standalone_debug, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, member, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(standalone_debug, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(standalone_debug, typedef, cpp, any, 'attribute only applies to classes').
 ccl_attr_on(stdcall, function, any, any, 'calling convention is not supported for this target').
+ccl_attr_on(swift_async, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(swift_async, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_context, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, enumerator, any, any, 'attribute only applies to parameters').
 ccl_attr_on(swift_async_context, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, member, any, any, 'attribute only applies to parameters').
 ccl_attr_on(swift_async_context, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_context, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_async_error, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, member, any, any, 'attribute only applies to functions and Objective-C methods').
 ccl_attr_on(swift_async_error, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_async_error, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(swift_context, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, enumerator, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, member, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_context, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, enumerator, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, member, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_error_result, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, enumerator, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, member, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swift_indirect_result, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(swiftasynccall, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftasynccall, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftasynccall, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftasynccall, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftcall, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftcall, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftcall, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(swiftcall, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(sysv_abi, enum, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(sysv_abi, enumerator, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(sysv_abi, label, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(sysv_abi, record, any, any, 'attribute only applies to functions and methods').
+ccl_attr_on(test_typestate, bitfield, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, enum, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, enumerator, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, label, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, local, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, member, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, object, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, param, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, record, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, slocal, any, any, 'attribute only applies to functions').
+ccl_attr_on(test_typestate, typedef, any, any, 'attribute only applies to functions').
+ccl_attr_on(thiscall, function, any, any, 'calling convention is not supported for this target').
+ccl_attr_on(transparent_union, bitfield, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, enum, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, enumerator, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, function, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, label, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, local, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, member, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, object, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, param, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, slocal, c, any, 'attribute only applies to unions').
+ccl_attr_on(transparent_union, typedef, c, any, 'attribute only applies to unions').
+ccl_attr_on(trivial_abi, bitfield, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, enum, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, enumerator, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, function, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, label, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, local, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, member, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, object, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, param, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, slocal, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(trivial_abi, typedef, cpp, any, 'attribute only applies to classes').
+ccl_attr_on(try_acquire_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_shared_capability, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_shared_capability, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_shared_capability, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_shared_capability, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(try_acquire_shared_capability, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(uninitialized, bitfield, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, enum, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, enumerator, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, function, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, label, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, member, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, object, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, param, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, record, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, slocal, any, any, 'attribute only applies to local variables').
+ccl_attr_on(uninitialized, typedef, any, any, 'attribute only applies to local variables').
+ccl_attr_on(unlock_function, enum, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(unlock_function, enumerator, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(unlock_function, label, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(unlock_function, record, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(unlock_function, typedef, any, any, 'attribute only applies to functions, variables, and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, enum, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, enumerator, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, label, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, local, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, object, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, param, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, record, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, slocal, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(unsafe_buffer_usage, typedef, any, any, 'attribute only applies to functions and non-static data members').
+ccl_attr_on(use_handle, bitfield, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, enum, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, enumerator, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, function, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, label, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, local, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, member, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, object, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, record, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, slocal, any, any, 'attribute only applies to parameters').
+ccl_attr_on(use_handle, typedef, any, any, 'attribute only applies to parameters').
+ccl_attr_on(used, bitfield, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, enum, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, enumerator, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, label, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, local, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, member, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, param, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, record, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(used, typedef, any, any, 'attribute only applies to variables with non-local storage, functions, and Objective-C methods').
+ccl_attr_on(vectorcall, enum, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(vectorcall, enumerator, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(vectorcall, function, any, aarch64, 'calling convention is not supported for this target').
+ccl_attr_on(vectorcall, label, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(vectorcall, record, any, x86_64, 'attribute only applies to functions and methods').
+ccl_attr_on(warn_unused, bitfield, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, enum, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, enumerator, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, function, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, label, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, local, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, member, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, object, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, param, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, slocal, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused, typedef, any, any, 'attribute only applies to structs, unions, and classes').
+ccl_attr_on(warn_unused_result, bitfield, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, enumerator, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, label, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, local, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, member, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, object, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, param, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(warn_unused_result, slocal, any, any, 'attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs').
+ccl_attr_on(weak, bitfield, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, enum, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, enumerator, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, label, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, member, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, record, c, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak, typedef, any, any, 'attribute only applies to variables, functions, and classes').
+ccl_attr_on(weak_import, bitfield, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, enum, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, enumerator, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, label, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, member, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, record, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(weak_import, typedef, any, any, 'attribute only applies to variables and functions').
+ccl_attr_on(xray_always_instrument, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, member, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_always_instrument, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, member, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_log_args, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, bitfield, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, enum, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, enumerator, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, label, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, local, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, member, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, object, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, param, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, record, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, slocal, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_on(xray_never_instrument, typedef, any, any, 'attribute only applies to functions and Objective-C methods').
+ccl_attr_gcc('__const', any, any).
+ccl_attr_gcc(abi_tag, any, any).
+ccl_attr_gcc(alias, any, any).
+ccl_attr_gcc(aligned, any, any).
+ccl_attr_gcc(alloc_align, any, any).
+ccl_attr_gcc(alloc_size, any, any).
+ccl_attr_gcc(always_inline, any, any).
+ccl_attr_gcc(artificial, any, any).
+ccl_attr_gcc(assume_aligned, any, any).
+ccl_attr_gcc(cdecl, any, any).
+ccl_attr_gcc(cleanup, any, any).
+ccl_attr_gcc(cold, any, any).
+ccl_attr_gcc(common, any, any).
+ccl_attr_gcc(const, any, any).
+ccl_attr_gcc(constructor, any, any).
+ccl_attr_gcc(deprecated, any, any).
+ccl_attr_gcc(destructor, any, any).
+ccl_attr_gcc(dllexport, any, any).
+ccl_attr_gcc(dllimport, any, any).
+ccl_attr_gcc(error, any, any).
+ccl_attr_gcc(fallthrough, any, any).
+ccl_attr_gcc(far, any, any).
+ccl_attr_gcc(fastcall, any, any).
+ccl_attr_gcc(flatten, any, any).
+ccl_attr_gcc(force_align_arg_pointer, any, any).
+ccl_attr_gcc(format, any, any).
+ccl_attr_gcc(format_arg, any, any).
+ccl_attr_gcc(format_matches, any, any).
+ccl_attr_gcc(function_return, any, any).
+ccl_attr_gcc(gcc_struct, any, any).
+ccl_attr_gcc(gnu_inline, any, any).
+ccl_attr_gcc(hot, any, any).
+ccl_attr_gcc(ifunc, any, any).
+ccl_attr_gcc(init_priority, any, any).
+ccl_attr_gcc(interrupt, any, any).
+ccl_attr_gcc(leaf, any, any).
+ccl_attr_gcc(long_call, any, any).
+ccl_attr_gcc(malloc, any, any).
+ccl_attr_gcc(may_alias, any, any).
+ccl_attr_gcc(micromips, any, any).
+ccl_attr_gcc(mips16, any, any).
+ccl_attr_gcc(mode, any, any).
+ccl_attr_gcc(model, any, any).
+ccl_attr_gcc(ms_abi, any, any).
+ccl_attr_gcc(ms_struct, any, any).
+ccl_attr_gcc(naked, any, any).
+ccl_attr_gcc(near, any, any).
+ccl_attr_gcc(no_address_safety_analysis, any, any).
+ccl_attr_gcc(no_caller_saved_registers, any, any).
+ccl_attr_gcc(no_instrument_function, any, any).
+ccl_attr_gcc(no_profile_instrument_function, any, any).
+ccl_attr_gcc(no_randomize_layout, any, any).
+ccl_attr_gcc(no_sanitize_address, any, any).
+ccl_attr_gcc(no_sanitize_thread, any, any).
+ccl_attr_gcc(no_split_stack, any, any).
+ccl_attr_gcc(nocf_check, any, any).
+ccl_attr_gcc(nocommon, any, any).
+ccl_attr_gcc(nodebug, any, any).
+ccl_attr_gcc(noinline, any, any).
+ccl_attr_gcc(nomicromips, any, any).
+ccl_attr_gcc(nomips16, any, any).
+ccl_attr_gcc(nonnull, any, any).
+ccl_attr_gcc(nonstring, any, any).
+ccl_attr_gcc(noreturn, any, any).
+ccl_attr_gcc(nothrow, any, any).
+ccl_attr_gcc(packed, any, any).
+ccl_attr_gcc(patchable_function_entry, any, any).
+ccl_attr_gcc(pcs, any, any).
+ccl_attr_gcc(pure, any, any).
+ccl_attr_gcc(randomize_layout, any, any).
+ccl_attr_gcc(regcall, any, any).
+ccl_attr_gcc(regparm, any, any).
+ccl_attr_gcc(retain, any, any).
+ccl_attr_gcc(returns_nonnull, any, any).
+ccl_attr_gcc(returns_twice, any, any).
+ccl_attr_gcc(section, any, any).
+ccl_attr_gcc(selectany, any, any).
+ccl_attr_gcc(sentinel, any, any).
+ccl_attr_gcc(short_call, any, any).
+ccl_attr_gcc(signal, any, any).
+ccl_attr_gcc(stdcall, any, any).
+ccl_attr_gcc(sysv_abi, any, any).
+ccl_attr_gcc(target, any, any).
+ccl_attr_gcc(target_clones, any, any).
+ccl_attr_gcc(target_version, any, any).
+ccl_attr_gcc(thiscall, any, any).
+ccl_attr_gcc(tls_model, any, any).
+ccl_attr_gcc(transparent_union, any, any).
+ccl_attr_gcc(unused, any, any).
+ccl_attr_gcc(used, any, any).
+ccl_attr_gcc(vector_size, any, any).
+ccl_attr_gcc(visibility, any, any).
+ccl_attr_gcc(warn_unused, any, any).
+ccl_attr_gcc(warn_unused_result, any, any).
+ccl_attr_gcc(warning, any, any).
+ccl_attr_gcc(weak, any, any).
+ccl_attr_gcc(weakref, any, any).
+ccl_attr_gcc(zero_call_used_regs, any, any).
+ccl_attr_msg(1, error, 'expected string literal as argument of ', ' attribute', '').
+ccl_attr_msg(2, error, '', ' attribute only applies to parameters and implicit object parameters', '').
+ccl_attr_msg(3, warning, '', ' attribute only applies to functions', ' [-Wignored-attributes]').
+ccl_attr_msg(4, warning, '', ' attribute only applies to parameters', ' [-Wignored-attributes]').
+ccl_attr_msg(5, error, '', ' attribute only applies to functions', '').
+ccl_attr_msg(6, error, '', ' attribute takes one argument', '').
+ccl_attr_msg(7, error, '', ' attribute only applies to kernel functions', '').
+ccl_attr_msg(8, warning, '', ' attribute only applies to Objective-C methods, blocks, and non-K&R-style functions', ' [-Wignored-attributes]').
+ccl_attr_msg(9, error, '', ' attribute only applies to Objective-C interfaces and Objective-C protocols', '').
+ccl_attr_msg(10, warning, '', ' attribute only applies to local variables', ' [-Wignored-attributes]').
+ccl_attr_msg(11, error, '', ' attribute takes no arguments', '').
+ccl_attr_msg(12, error, '', ' attribute only applies to tag types, typedefs, Objective-C interfaces, and Objective-C protocols', '').
+ccl_attr_msg(13, warning, '', ' attribute only applies to functions, Objective-C methods, and global variables', ' [-Wignored-attributes]').
+ccl_attr_msg(14, error, '', ' attribute only applies to functions, Objective-C methods, and blocks', '').
+ccl_attr_msg(15, warning, '', ' attribute only applies to non-static member functions', ' [-Wignored-attributes]').
+ccl_attr_msg(16, warning, '', ' attribute only applies to structs, unions, classes, and typedefs', ' [-Wignored-attributes]').
+ccl_attr_msg(17, warning, '', ' attribute only applies to Objective-C methods and functions', ' [-Wignored-attributes]').
+ccl_attr_msg(18, error, '', ' attribute only applies to Objective-C interfaces', '').
+ccl_attr_msg(19, error, '', ' attribute only applies to Objective-C methods', '').
+ccl_attr_msg(20, error, '', ' attribute only applies to Objective-C methods and Objective-C properties', '').
+ccl_attr_msg(21, error, '', ' attribute only applies to functions and Objective-C methods', '').
+ccl_attr_msg(22, warning, '', ' attribute only applies to classes', ' [-Wignored-attributes]').
+ccl_attr_msg(23, warning, '', ' attribute only applies to non-K&R-style functions', ' [-Wignored-attributes]').
+ccl_attr_msg(24, error, '', ' attribute only applies to typedefs', '').
+ccl_attr_msg(25, warning, '', ' attribute only applies to functions, methods, and parameters', ' [-Wignored-attributes]').
+ccl_attr_msg(26, error, '', ' attribute only applies to functions, Objective-C methods, and global variables', '').
+ccl_attr_msg(27, error, '', ' attribute only applies to Objective-C protocols', '').
+ccl_attr_msg(28, error, '', ' attribute only applies to variables and functions', '').
+ccl_attr_msg(29, warning, '', ' attribute only applies to functions and Objective-C methods', ' [-Wignored-attributes]').
+ccl_attr_msg(30, error, '', ' attribute only applies to non-static non-const member functions', '').
+ccl_attr_msg(31, warning, '', ' attribute only applies to structs, unions, and classes', ' [-Wignored-attributes]').
+ccl_attr_msg(32, error, '', ' attribute only applies to functions and global variables', '').
+ccl_attr_msg(33, warning, '', ' attribute only applies to Objective-C methods and non-K&R-style functions', ' [-Wignored-attributes]').
+ccl_attr_msg(34, warning, '', ' attribute only applies to unions', ' [-Wignored-attributes]').
+ccl_attr_msg(35, warning, '', ' attribute only applies to functions, Objective-C methods, Objective-C properties, and parameters', ' [-Wignored-attributes]').
+ccl_attr_msg(36, error, '', ' attribute only applies to non-K&R-style functions', '').
+ccl_attr_msg(37, warning, '', ' attribute only applies to variables, functions, and classes', ' [-Wignored-attributes]').
+ccl_attr_msg(38, warning, '', ' attribute only applies to functions, Objective-C methods, and blocks', ' [-Wignored-attributes]').
+ccl_attr_msg(39, warning, '', ' attribute only applies to Objective-C instance methods', ' [-Wignored-attributes]').
+ccl_attr_msg(40, error, '', ' attribute only applies to variables', '').
+ccl_attr_msg(41, warning, '', ' attribute only applies to functions and statements', ' [-Wignored-attributes]').
+ccl_attr_msg(42, warning, '', ' attribute only applies to variables', ' [-Wignored-attributes]').
+ccl_attr_msg(43, error, '', ' attribute only applies to structs, unions, classes, and typedefs', '').
+ccl_attr_msg(44, error, '', ' attribute only applies to enums', '').
+ccl_attr_msg(45, warning, '', ' attribute only applies to global variables', ' [-Wignored-attributes]').
+ccl_attr_msg(46, warning, '', ' attribute only applies to inline functions', ' [-Wignored-attributes]').
+ccl_attr_msg(47, error, '', ' attribute only applies to parameters, Objective-C methods, and functions', '').
+ccl_attr_msg(48, error, '', ' attribute only applies to functions, global variables, Objective-C methods, and Objective-C properties', '').
+ccl_attr_msg(49, warning, '', ' attribute only applies to functions and parameters', ' [-Wignored-attributes]').
+ccl_attr_msg(50, warning, '', ' attribute only applies to variables with non-local storage, functions, and Objective-C methods', ' [-Wignored-attributes]').
+ccl_attr_msg(51, warning, '', ' attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs', ' [-Wignored-attributes]').
+ccl_attr_msg(52, error, '', ' attribute only applies to structs, unions, and classes', '').
+ccl_attr_msg(53, warning, '', ' attribute only applies to variables and typedefs', ' [-Wignored-attributes]').
+ccl_attr_msg(54, error, '', ' attribute only applies to classes', '').
+ccl_attr_msg(55, error, '', ' attribute only applies to thread-local variables', '').
+ccl_attr_msg(56, error, '', ' attribute takes no more than 1 argument', '').
+ccl_attr_msg(57, warning, '', ' attribute only applies to enums', ' [-Wignored-attributes]').
+ccl_attr_msg(58, warning, '', ' attribute only applies to typedefs, functions, function pointers, Objective-C methods, and variables', ' [-Wignored-attributes]').
+ccl_attr_msg(59, error, '', ' attribute takes no more than 2 arguments', '').
+ccl_attr_msg(60, error, '', ' attribute only applies to functions, statements and variables', '').
+ccl_attr_msg(61, warning, '', ' attribute only applies to functions, methods and blocks', ' [-Wignored-attributes]').
+ccl_attr_msg(62, error, '', ' attribute only applies to Objective-C methods and functions', '').
+ccl_attr_msg(63, warning, '', ' attribute only applies to Objective-C methods', ' [-Wignored-attributes]').
+ccl_attr_msg(64, error, '', ' attribute takes at least 1 argument', '').
+ccl_attr_msg(65, warning, '', ' attribute only applies to functions and methods', ' [-Wignored-attributes]').
+ccl_attr_msg(66, error, '', ' attribute only applies to non-TLS global variables', '').
+ccl_attr_msg(67, warning, '', ' attribute only applies to functions, Objective-C methods, and Objective-C properties', ' [-Wignored-attributes]').
+ccl_attr_msg(68, warning, '', ' attribute only applies to functions, typedefs, and parameters', ' [-Wignored-attributes]').
+ccl_attr_msg(69, error, '', ' attribute only applies to structs, variables, functions, and namespaces', '').
+ccl_attr_msg(70, warning, '', ' attribute only applies to class templates, function templates, and variable templates', ' [-Wignored-attributes]').
+ccl_attr_msg(71, error, '', ' attribute requires an integer constant', '').
+ccl_attr_msg(72, warning, '', ' attribute only applies to variables and functions', ' [-Wignored-attributes]').
+ccl_attr_msg(73, warning, '', ' attribute only applies to class templates', ' [-Wignored-attributes]').
+ccl_attr_msg(74, warning, '', ' attribute only applies to non-static data members and global variables', ' [-Wignored-attributes]').
+ccl_attr_msg(75, error, '', ' attribute only applies to non-static data members', '').
+ccl_attr_msg(76, warning, '', ' attribute only applies to functions, variables, and non-static data members', ' [-Wignored-attributes]').
+ccl_attr_msg(77, warning, '', ' attribute only applies to variables, typedefs, and data members', ' [-Wignored-attributes]').
+ccl_attr_msg(78, warning, '', ' attribute only applies to variables and non-static data members', ' [-Wignored-attributes]').
+ccl_attr_msg(79, warning, '', ' attribute only applies to functions and non-static data members', ' [-Wignored-attributes]').
+ccl_attr_msg(80, error, '', ' attribute only applies to bit-field data members', '').
+ccl_attr_msg(81, error, '', ' attribute only applies to variables, functions, structs, interfaces, and namespaces', '').
+ccl_attr_msg(82, error, '', ' attribute only applies to variables, functions, structs, unions, classes, non-static data members, and typedefs', '').
+ccl_attr_msg(83, error, '', ' attribute only applies to variables, enums, typedefs, and non-static data members', '').
+ccl_attr_msg(84, error, '', ' attribute requires exactly 3 arguments', '').
+ccl_attr_msg(85, error, '', ' attribute requires exactly 2 arguments', '').
+ccl_attr_msg(86, error, '', ' attribute takes at least 2 arguments', '').
+ccl_attr_msg(87, error, '', ' attribute takes at least 3 arguments', '').
+ccl_attr_msg(88, error, '', ' attribute only applies to named declarations, types, and value declarations', '').
+ccl_attr_msg(89, warning, '', ' calling convention is not supported for this target', ' [-Wignored-attributes]').
+ccl_attr_msg(90, error, '', ' attribute only applies to types and namespaces', '').
+ccl_attr_msg(91, error, '', ' attribute only applies to global variables', '').
+ccl_attr_msg(92, warning, '', ' attribute only applies to variables, functions and classes', ' [-Wignored-attributes]').
+ccl_attr_args('NSObject', bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('NSObject', typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('__arm_agnostic', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_agnostic', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_in', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_inout', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_new', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_out', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__arm_preserves', typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args('__asm', bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__asm', typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args('__clang_arm_builtin_alias', bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', function, [n(2), n(3), b, e, ns, sn, ss, sss], any, aarch64, [6]).
+ccl_attr_args('__clang_arm_builtin_alias', label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__clang_arm_builtin_alias', typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args('__const', bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args('__const', label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args('__const', typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(aarch64_sve_pcs, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_sve_pcs, enum, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_sve_pcs, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_sve_pcs, enumerator, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_sve_pcs, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_sve_pcs, function, [e], any, x86_64, [89]).
+ccl_attr_args(aarch64_sve_pcs, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_sve_pcs, label, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_sve_pcs, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_sve_pcs, record, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_vector_pcs, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_vector_pcs, enum, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_vector_pcs, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_vector_pcs, enumerator, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_vector_pcs, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_vector_pcs, function, [e], any, x86_64, [89]).
+ccl_attr_args(aarch64_vector_pcs, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_vector_pcs, label, [e], any, aarch64, [65]).
+ccl_attr_args(aarch64_vector_pcs, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(aarch64_vector_pcs, record, [e], any, aarch64, [65]).
+ccl_attr_args(abi_tag, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, bitfield, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(abi_tag, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, enum, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(abi_tag, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, enumerator, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(abi_tag, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, function, [b, e], any, any, [64]).
+ccl_attr_args(abi_tag, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, label, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(abi_tag, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, local, [b, e], any, any, [64]).
+ccl_attr_args(abi_tag, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, member, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(abi_tag, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, object, [b, e], any, any, [64]).
+ccl_attr_args(abi_tag, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, param, [b, e], any, any, [64]).
+ccl_attr_args(abi_tag, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, slocal, [b, e], any, any, [64]).
+ccl_attr_args(abi_tag, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(abi_tag, typedef, [b, e, s, ss, sss], any, any, [69]).
+ccl_attr_args(acquire_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_handle, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, bitfield, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, enum, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, enumerator, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(acquire_handle, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, label, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, local, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, member, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, object, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(acquire_handle, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, record, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, slocal, [e, s, sn, ss, sss], any, any, [68]).
+ccl_attr_args(acquire_handle, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(acquire_handle, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(acquire_shared_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_shared_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_shared_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_shared_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquire_shared_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(acquired_after, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(acquired_after, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, member, [b, e], any, any, [64]).
+ccl_attr_args(acquired_after, object, [b, e], any, any, [64]).
+ccl_attr_args(acquired_after, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_after, slocal, [b, e], any, any, [64]).
+ccl_attr_args(acquired_after, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(acquired_before, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, member, [b, e], any, any, [64]).
+ccl_attr_args(acquired_before, object, [b, e], any, any, [64]).
+ccl_attr_args(acquired_before, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(acquired_before, slocal, [b, e], any, any, [64]).
+ccl_attr_args(acquired_before, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(address_space, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, bitfield, [s], any, any, [71]).
+ccl_attr_args(address_space, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, local, [s], any, any, [71]).
+ccl_attr_args(address_space, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, member, [s], any, any, [71]).
+ccl_attr_args(address_space, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, object, [s], any, any, [71]).
+ccl_attr_args(address_space, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, param, [s], any, any, [71]).
+ccl_attr_args(address_space, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, slocal, [s], any, any, [71]).
+ccl_attr_args(address_space, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(address_space, typedef, [s], any, any, [71]).
+ccl_attr_args(alias, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, bitfield, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, enum, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, enumerator, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(alias, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, label, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, local, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, member, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(alias, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, param, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, record, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(alias, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(alias, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(alias, typedef, [b, e, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(align_value, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(align_value, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(align_value, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(align_value, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [53]).
+ccl_attr_args(align_value, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(align_value, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(aligned, bitfield, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, enum, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, enumerator, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, label, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, local, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, member, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, object, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, param, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, record, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, slocal, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(aligned, typedef, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(alloc_align, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(alloc_align, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_align, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(alloc_size, function, [b, e], any, any, [64]).
+ccl_attr_args(alloc_size, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(alloc_size, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(allocate, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocate, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(allocating, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(allocating, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(allocating, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(allocating, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(allocating, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_destroy, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_destroy, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_destroy, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_destroy, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_destroy, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_destroy, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(always_inline, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(always_inline, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(always_inline, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(amdgpu_flat_work_group_size, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, function, [n(1), n(3), b, e, s, sss], any, any, [85]).
+ccl_attr_args(amdgpu_flat_work_group_size, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_flat_work_group_size, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_kernel, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, bitfield, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, enum, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, enumerator, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, label, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, local, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, member, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, object, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, param, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, record, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, slocal, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_kernel, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(amdgpu_kernel, typedef, [b, e], any, any, [5]).
+ccl_attr_args(amdgpu_max_num_work_groups, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, function, [b, e], any, any, [64]).
+ccl_attr_args(amdgpu_max_num_work_groups, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_max_num_work_groups, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(amdgpu_num_sgpr, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_sgpr, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(amdgpu_num_vgpr, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_num_vgpr, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(amdgpu_waves_per_eu, function, [b, e], any, any, [64]).
+ccl_attr_args(amdgpu_waves_per_eu, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(amdgpu_waves_per_eu, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [7]).
+ccl_attr_args(analyzer_noreturn, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, bitfield, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, enum, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, enumerator, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, label, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, local, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, member, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, object, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, param, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, record, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, slocal, [e], any, any, [61]).
+ccl_attr_args(analyzer_noreturn, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(analyzer_noreturn, typedef, [e], any, any, [61]).
+ccl_attr_args(annotate, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(annotate, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, enum, [b, e], any, any, [64]).
+ccl_attr_args(annotate, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, enumerator, [b, e], any, any, [64]).
+ccl_attr_args(annotate, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, function, [b, e], any, any, [64]).
+ccl_attr_args(annotate, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, label, [b, e], any, any, [64]).
+ccl_attr_args(annotate, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, local, [b, e], any, any, [64]).
+ccl_attr_args(annotate, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, member, [b, e], any, any, [64]).
+ccl_attr_args(annotate, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, object, [b, e], any, any, [64]).
+ccl_attr_args(annotate, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, param, [b, e], any, any, [64]).
+ccl_attr_args(annotate, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, record, [b, e], any, any, [64]).
+ccl_attr_args(annotate, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, slocal, [b, e], any, any, [64]).
+ccl_attr_args(annotate, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate, typedef, [b, e], any, any, [64]).
+ccl_attr_args(annotate_type, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(annotate_type, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(argument_with_type_tag, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(argument_with_type_tag, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(argument_with_type_tag, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(arm_sve_vector_bits, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(arm_sve_vector_bits, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(arm_sve_vector_bits, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(arm_sve_vector_bits, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(artificial, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(artificial, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [46]).
+ccl_attr_args(asm, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(asm, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(assert_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_exclusive_lock, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_exclusive_lock, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_exclusive_lock, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_exclusive_lock, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_exclusive_lock, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_lock, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_lock, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_lock, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_lock, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assert_shared_lock, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(assume_aligned, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(assume_aligned, function, [b, e], any, any, [64]).
+ccl_attr_args(assume_aligned, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(assume_aligned, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(availability, bitfield, [b], any, any, [6]).
+ccl_attr_args(availability, enum, [b], any, any, [6]).
+ccl_attr_args(availability, enumerator, [b], any, any, [6]).
+ccl_attr_args(availability, function, [b], any, any, [6]).
+ccl_attr_args(availability, label, [b], any, any, [6]).
+ccl_attr_args(availability, local, [b], any, any, [6]).
+ccl_attr_args(availability, member, [b], any, any, [6]).
+ccl_attr_args(availability, object, [b], any, any, [6]).
+ccl_attr_args(availability, param, [b], any, any, [6]).
+ccl_attr_args(availability, record, [b], any, any, [6]).
+ccl_attr_args(availability, slocal, [b], any, any, [6]).
+ccl_attr_args(availability, typedef, [b], any, any, [6]).
+ccl_attr_args(available_only_in_default_eval_method, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(available_only_in_default_eval_method, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocking, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocking, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocking, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocking, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocking, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(blocks, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, bitfield, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, local, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, member, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(blocks, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(blocks, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(btf_decl_tag, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, bitfield, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, enum, [b, e, s, sn, ss, sss], c, any, [82]).
+ccl_attr_args(btf_decl_tag, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, enumerator, [b, e, s, sn, ss, sss], c, any, [82]).
+ccl_attr_args(btf_decl_tag, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, function, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, label, [b, e, s, sn, ss, sss], c, any, [82]).
+ccl_attr_args(btf_decl_tag, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, local, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, member, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, object, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, param, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, record, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, slocal, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_decl_tag, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_decl_tag, typedef, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, bitfield, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, enum, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, enumerator, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, function, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, label, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, local, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, member, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, object, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, param, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, record, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, slocal, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(btf_type_tag, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(btf_type_tag, typedef, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(callable_when, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, bitfield, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, enum, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, enumerator, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, label, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, local, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, member, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, object, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, param, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, record, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, slocal, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callable_when, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(callable_when, typedef, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(callback, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(callback, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(capability, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, bitfield, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, enum, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, enumerator, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, function, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, label, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, local, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, member, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, object, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, param, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(capability, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, slocal, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(capability, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(capability, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(carries_dependency, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(carries_dependency, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(carries_dependency, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(carries_dependency, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [47]).
+ccl_attr_args(cdecl, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cdecl, enum, [e], any, any, [65]).
+ccl_attr_args(cdecl, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cdecl, enumerator, [e], any, any, [65]).
+ccl_attr_args(cdecl, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cdecl, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cdecl, label, [e], any, any, [65]).
+ccl_attr_args(cdecl, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cdecl, record, [e], any, any, [65]).
+ccl_attr_args(cf_audited_transfer, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_audited_transfer, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_audited_transfer, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_consumed, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_consumed, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_consumed, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(cf_returns_not_retained, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, bitfield, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, enum, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, enumerator, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, label, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, local, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, member, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, object, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, record, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, slocal, [e], any, any, [25]).
+ccl_attr_args(cf_returns_not_retained, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_not_retained, typedef, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, bitfield, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, enum, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, enumerator, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, label, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, local, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, member, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, object, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, record, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, slocal, [e], any, any, [25]).
+ccl_attr_args(cf_returns_retained, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_returns_retained, typedef, [e], any, any, [25]).
+ccl_attr_args(cf_unknown_transfer, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cf_unknown_transfer, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cf_unknown_transfer, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cfi_canonical_jump_table, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_canonical_jump_table, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cfi_salt, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_salt, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cfi_unchecked_callee, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cfi_unchecked_callee, enum, [e], any, any, [65]).
+ccl_attr_args(cfi_unchecked_callee, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cfi_unchecked_callee, enumerator, [e], any, any, [65]).
+ccl_attr_args(cfi_unchecked_callee, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cfi_unchecked_callee, label, [e], any, any, [65]).
+ccl_attr_args(cfi_unchecked_callee, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cfi_unchecked_callee, record, [e], any, any, [65]).
+ccl_attr_args(clang_builtin_alias, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(clang_builtin_alias, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(clang_builtin_alias, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(cleanup, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(cleanup, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(cleanup, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(clspv_libclc_builtin, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(clspv_libclc_builtin, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(clspv_libclc_builtin, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(code_seg, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(code_seg, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(cold, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(cold, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cold, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(common, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(common, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(common, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(common, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(common, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(common, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(const, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(const, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(const, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(constructor, function, [s], any, any, [71]).
+ccl_attr_args(constructor, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(constructor, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(consumable, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [22]).
+ccl_attr_args(consumable, record, [n(2), n(3), b, e, ns, sn, ss, sss], cpp, any, [6]).
+ccl_attr_args(consumable, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(consumable_auto_cast_state, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_auto_cast_state, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(consumable_set_state_on_read, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(consumable_set_state_on_read, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(convergent, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(convergent, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(convergent, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(coro_await_elidable, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_await_elidable, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_await_elidable_argument, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_await_elidable_argument, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_await_elidable_argument, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [4]).
+ccl_attr_args(coro_disable_lifetimebound, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_disable_lifetimebound, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_disable_lifetimebound, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_lifetimebound, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_lifetimebound, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_lifetimebound, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_only_destroy_when_complete, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_only_destroy_when_complete, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_return_type, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_return_type, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(coro_wrapper, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(coro_wrapper, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(coro_wrapper, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [3]).
+ccl_attr_args(counted_by, bitfield, [b], c, any, [64]).
+ccl_attr_args(counted_by, enum, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, enumerator, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, function, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, label, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, local, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, member, [b], c, any, [64]).
+ccl_attr_args(counted_by, object, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, param, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, record, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, slocal, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by, typedef, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, bitfield, [b], c, any, [64]).
+ccl_attr_args(counted_by_or_null, enum, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, enumerator, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, function, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, label, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, local, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, member, [b], c, any, [64]).
+ccl_attr_args(counted_by_or_null, object, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, param, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, record, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, slocal, [n(1), b, s], c, any, [75]).
+ccl_attr_args(counted_by_or_null, typedef, [n(1), b, s], c, any, [75]).
+ccl_attr_args(cpu_dispatch, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, function, [b, e], any, any, [64]).
+ccl_attr_args(cpu_dispatch, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_dispatch, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, function, [b, e], any, any, [64]).
+ccl_attr_args(cpu_specific, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(cpu_specific, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(deprecated, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, bitfield, [sss], any, any, [59]).
+ccl_attr_args(deprecated, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, enum, [sss], any, any, [59]).
+ccl_attr_args(deprecated, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, enumerator, [sss], any, any, [59]).
+ccl_attr_args(deprecated, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, function, [sss], any, any, [59]).
+ccl_attr_args(deprecated, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, label, [sss], any, any, [59]).
+ccl_attr_args(deprecated, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, local, [sss], any, any, [59]).
+ccl_attr_args(deprecated, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, member, [sss], any, any, [59]).
+ccl_attr_args(deprecated, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, object, [sss], any, any, [59]).
+ccl_attr_args(deprecated, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, param, [sss], any, any, [59]).
+ccl_attr_args(deprecated, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, record, [sss], any, any, [59]).
+ccl_attr_args(deprecated, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, slocal, [sss], any, any, [59]).
+ccl_attr_args(deprecated, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(deprecated, typedef, [sss], any, any, [59]).
+ccl_attr_args(destructor, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(destructor, function, [s], any, any, [71]).
+ccl_attr_args(destructor, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(destructor, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(device_kernel, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, bitfield, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, enum, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, enumerator, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, label, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, local, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, member, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, object, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, param, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, record, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, slocal, [b, e], any, any, [5]).
+ccl_attr_args(device_kernel, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(device_kernel, typedef, [b, e], any, any, [5]).
+ccl_attr_args(diagnose_as_builtin, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, function, [b, e], any, any, [64]).
+ccl_attr_args(diagnose_as_builtin, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_as_builtin, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(diagnose_if, bitfield, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, bitfield, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, enum, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, enum, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, enumerator, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, enumerator, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, function, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, function, [n(1), b, e, ns, s, ss], any, any, [87]).
+ccl_attr_args(diagnose_if, label, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, label, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, local, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, local, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, member, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, member, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, object, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, object, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, param, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, param, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, record, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, record, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, slocal, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, slocal, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(diagnose_if, typedef, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(diagnose_if, typedef, [n(1), e, ns, s, ss, sss], any, any, [67]).
+ccl_attr_args(dimension, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(dimension, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(disable_sanitizer_instrumentation, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(disable_sanitizer_instrumentation, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(disable_sanitizer_instrumentation, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_sanitizer_instrumentation, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(disable_sanitizer_instrumentation, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [13]).
+ccl_attr_args(disable_tail_calls, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(disable_tail_calls, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(disable_tail_calls, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enable_if, bitfield, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, bitfield, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, enum, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, enum, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, enumerator, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, enumerator, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, function, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, function, [n(1), b, e, s, sss], any, any, [85]).
+ccl_attr_args(enable_if, label, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, label, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, local, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, local, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, member, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, member, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, object, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, object, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, param, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, param, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, record, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, record, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, slocal, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, slocal, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enable_if, typedef, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(enable_if, typedef, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(enforce_read_only_placement, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(enforce_read_only_placement, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_read_only_placement, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(enforce_tcb, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, bitfield, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, enum, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, enumerator, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(enforce_tcb, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, label, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, local, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, member, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, object, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, param, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, record, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, slocal, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb, typedef, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, bitfield, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, enum, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, enumerator, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(enforce_tcb_leaf, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, label, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, local, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, member, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, object, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, param, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, record, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, slocal, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enforce_tcb_leaf, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(enforce_tcb_leaf, typedef, [e, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(enum_extensibility, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(enum_extensibility, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(enum_extensibility, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(error, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, bitfield, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, enum, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, enumerator, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(error, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, label, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, local, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, member, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, object, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, param, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, record, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, slocal, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(error, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(error, typedef, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(exclude_from_explicit_instantiation, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [37]).
+ccl_attr_args(exclude_from_explicit_instantiation, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(exclude_from_explicit_instantiation, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(exclusive_lock_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_lock_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_lock_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_lock_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_lock_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_locks_required, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_locks_required, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_locks_required, function, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_locks_required, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_locks_required, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_locks_required, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_trylock_function, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_trylock_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_trylock_function, function, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_trylock_function, local, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, member, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, object, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, param, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(exclusive_trylock_function, slocal, [b, e], any, any, [64]).
+ccl_attr_args(exclusive_trylock_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(export_name, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(export_name, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ext_vector_type, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ext_vector_type, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ext_vector_type, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ext_vector_type, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ext_vector_type, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(ext_vector_type, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6, 6]).
+ccl_attr_args(external_source_symbol, bitfield, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, enum, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, enumerator, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, function, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, label, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, local, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, member, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, object, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, param, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, record, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, slocal, [b], any, any, [64]).
+ccl_attr_args(external_source_symbol, typedef, [b], any, any, [64]).
+ccl_attr_args(fastcall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(fastcall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(fastcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(fastcall, function, [e], any, any, [89]).
+ccl_attr_args(fastcall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(fastcall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(flag_enum, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(flag_enum, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flag_enum, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [57]).
+ccl_attr_args(flatten, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(flatten, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(flatten, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(force_align_arg_pointer, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, bitfield, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, enum, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, enumerator, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, label, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, local, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, member, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, object, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, param, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, record, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, slocal, [e], any, x86_64, [3]).
+ccl_attr_args(force_align_arg_pointer, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(force_align_arg_pointer, typedef, [e], any, x86_64, [3]).
+ccl_attr_args(format, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(format, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_arg, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(format_arg, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_arg, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [33]).
+ccl_attr_args(format_matches, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(format_matches, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(format_matches, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [8]).
+ccl_attr_args(function_return, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, bitfield, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, enum, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, enumerator, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, function, [b, e, sn, ss, sss], any, x86_64, [6]).
+ccl_attr_args(function_return, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, label, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, local, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, member, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, object, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, param, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, record, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, slocal, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(function_return, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(function_return, typedef, [e, s, sn, ss, sss], any, x86_64, [3]).
+ccl_attr_args(gcc_struct, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(gcc_struct, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gcc_struct, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(gnu_inline, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(gnu_inline, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(gnu_inline, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(guarded_by, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(guarded_by, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, member, [b, e], any, any, [64]).
+ccl_attr_args(guarded_by, object, [b, e], any, any, [64]).
+ccl_attr_args(guarded_by, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_by, slocal, [b, e], any, any, [64]).
+ccl_attr_args(guarded_by, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(guarded_var, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(guarded_var, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(guarded_var, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(guarded_var, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(guarded_var, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(hot, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(hot, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(hot, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ibaction, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(ibaction, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [39]).
+ccl_attr_args(iboutlet, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(iboutlet, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ifunc, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, bitfield, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, enum, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, enumerator, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ifunc, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, label, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, local, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, member, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, object, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, param, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, record, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, slocal, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(ifunc, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(ifunc, typedef, [e, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(import_module, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_module, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(import_name, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_priority, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(init_priority, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(init_priority, object, [s], cpp, any, [71]).
+ccl_attr_args(init_priority, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(init_priority, param, [s], cpp, any, [71]).
+ccl_attr_args(init_priority, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_priority, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(init_priority, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(init_seg, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(init_seg, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(intel_ocl_bicc, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(intel_ocl_bicc, enum, [e], any, x86_64, [65]).
+ccl_attr_args(intel_ocl_bicc, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(intel_ocl_bicc, enumerator, [e], any, x86_64, [65]).
+ccl_attr_args(intel_ocl_bicc, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(intel_ocl_bicc, function, [e], any, aarch64, [89]).
+ccl_attr_args(intel_ocl_bicc, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(intel_ocl_bicc, label, [e], any, x86_64, [65]).
+ccl_attr_args(intel_ocl_bicc, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(intel_ocl_bicc, record, [e], any, x86_64, [65]).
+ccl_attr_args(intel_reqd_sub_group_size, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(intel_reqd_sub_group_size, function, [s], any, any, [71]).
+ccl_attr_args(intel_reqd_sub_group_size, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(intel_reqd_sub_group_size, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(internal_linkage, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(internal_linkage, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(internal_linkage, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(internal_linkage, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(internal_linkage, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(internal_linkage, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(internal_linkage, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(internal_linkage, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(internal_linkage, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(internal_linkage, param, [e], c, any, [72]).
+ccl_attr_args(internal_linkage, param, [e], cpp, any, [92]).
+ccl_attr_args(internal_linkage, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(internal_linkage, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [37]).
+ccl_attr_args(internal_linkage, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(internal_linkage, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(interrupt, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, x86_64, [23]).
+ccl_attr_args(interrupt_save_fp, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(interrupt_save_fp, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(leaf, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(leaf, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(leaf, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lifetime_capture_by, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lifetime_capture_by_global, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_global, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lifetime_capture_by_this, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_this, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lifetime_capture_by_unknown, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetime_capture_by_unknown, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetimebound, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetimebound, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetimebound, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetimebound, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(lifetimebound, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lifetimebound, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [2]).
+ccl_attr_args(loader_uninitialized, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(loader_uninitialized, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(loader_uninitialized, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(loader_uninitialized, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [45]).
+ccl_attr_args(lock_returned, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(lock_returned, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lock_returned, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(lockable, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lockable, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lockable, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(locks_excluded, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(locks_excluded, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(locks_excluded, function, [b, e], any, any, [64]).
+ccl_attr_args(locks_excluded, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(locks_excluded, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(locks_excluded, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(lto_visibility_public, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(lto_visibility_public, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(lto_visibility_public, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(m68k_rtd, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(m68k_rtd, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(m68k_rtd, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(m68k_rtd, function, [e], any, any, [89]).
+ccl_attr_args(m68k_rtd, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(m68k_rtd, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(malloc, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(malloc, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(malloc_span, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(malloc_span, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(matrix_type, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(matrix_type, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(matrix_type, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(matrix_type, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(may_alias, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(may_alias, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(maybe_undef, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(maybe_undef, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(maybe_undef, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(mig_server_routine, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(mig_server_routine, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(mig_server_routine, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [38]).
+ccl_attr_args(min_vector_width, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(min_vector_width, function, [s], any, any, [71]).
+ccl_attr_args(min_vector_width, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(min_vector_width, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(minsize, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(minsize, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(minsize, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(mode, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [83]).
+ccl_attr_args(mode, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [83]).
+ccl_attr_args(mode, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [83]).
+ccl_attr_args(mode, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [83]).
+ccl_attr_args(mode, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(mode, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(model, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, bitfield, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, enum, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, enumerator, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, function, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, label, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, local, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, member, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, object, [b, e, sn, ss, sss], any, x86_64, [6]).
+ccl_attr_args(model, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, param, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, record, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(model, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, slocal, [b, e, sn, ss, sss], any, x86_64, [6]).
+ccl_attr_args(model, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(model, typedef, [b, e, s, sn, ss, sss], any, x86_64, [66]).
+ccl_attr_args(modular_format, bitfield, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, bitfield, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, enum, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, enum, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, enumerator, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, enumerator, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, function, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, function, [n(1), b, e, s], any, any, [86]).
+ccl_attr_args(modular_format, label, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, label, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, local, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, local, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, member, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, member, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, object, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, object, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, param, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, param, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, record, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, record, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, slocal, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, slocal, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(modular_format, typedef, [n(2), n(3), sn], any, any, [1]).
+ccl_attr_args(modular_format, typedef, [n(1), e, ns, s, ss, sss], any, any, [3]).
+ccl_attr_args(ms_abi, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_abi, enum, [e], any, any, [65]).
+ccl_attr_args(ms_abi, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_abi, enumerator, [e], any, any, [65]).
+ccl_attr_args(ms_abi, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_abi, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_abi, label, [e], any, any, [65]).
+ccl_attr_args(ms_abi, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_abi, record, [e], any, any, [65]).
+ccl_attr_args(ms_struct, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ms_struct, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(ms_struct, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(naked, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(naked, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(naked, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(neon_polyvector_type, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, bitfield, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, function, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, local, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, member, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, object, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, param, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, slocal, [s], any, any, [71]).
+ccl_attr_args(neon_polyvector_type, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_polyvector_type, typedef, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, bitfield, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, function, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, local, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, member, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, object, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, param, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, slocal, [s], any, any, [71]).
+ccl_attr_args(neon_vector_type, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(neon_vector_type, typedef, [s], any, any, [71]).
+ccl_attr_args(no_address_safety_analysis, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_address_safety_analysis, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_address_safety_analysis, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_address_safety_analysis, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_address_safety_analysis, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_builtin, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, bitfield, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, enum, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, enumerator, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, label, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, local, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, member, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, object, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, param, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, record, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, slocal, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_builtin, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_builtin, typedef, [e, s, ss, sss], any, any, [3]).
+ccl_attr_args(no_caller_saved_registers, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_caller_saved_registers, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, x86_64, [11]).
+ccl_attr_args(no_destroy, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_destroy, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_destroy, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_destroy, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_destroy, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_destroy, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(no_field_protection, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_field_protection, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_field_protection, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_field_protection, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(no_instrument_function, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_instrument_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_instrument_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(no_outline, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_outline, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_outline, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [14]).
+ccl_attr_args(no_profile_instrument_function, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_profile_instrument_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_profile_instrument_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_randomize_layout, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(no_randomize_layout, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_randomize_layout, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(no_sanitize, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, bitfield, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, enum, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, enumerator, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, function, [b, e], any, any, [64]).
+ccl_attr_args(no_sanitize, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, label, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, local, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, member, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, object, [b, e], any, any, [64]).
+ccl_attr_args(no_sanitize, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, param, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, record, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, slocal, [b, e], any, any, [64]).
+ccl_attr_args(no_sanitize, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(no_sanitize, typedef, [b, e, s, ss, sss], any, any, [26]).
+ccl_attr_args(no_sanitize_address, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_sanitize_address, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_sanitize_address, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_address, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_sanitize_address, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [32]).
+ccl_attr_args(no_sanitize_memory, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_sanitize_memory, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_memory, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_sanitize_thread, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_sanitize_thread, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_specializations, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, bitfield, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, enum, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, enumerator, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, label, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, local, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, member, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, param, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, record, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, slocal, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_specializations, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(no_specializations, typedef, [e, s, sn, ss, sss], any, any, [70]).
+ccl_attr_args(no_speculative_load_hardening, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_speculative_load_hardening, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_speculative_load_hardening, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(no_split_stack, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_split_stack, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_split_stack, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(no_stack_protector, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_stack_protector, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_stack_protector, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(no_thread_safety_analysis, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(no_thread_safety_analysis, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(nocommon, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nocommon, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nocommon, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nocommon, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(nocommon, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nocommon, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [42]).
+ccl_attr_args(noconvergent, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noconvergent, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noconvergent, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(nodebug, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nodebug, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nodebug, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nodebug, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [58]).
+ccl_attr_args(nodebug, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nodebug, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noderef, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noderef, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noderef, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noderef, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nodiscard, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(nodiscard, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(noduplicate, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noduplicate, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noduplicate, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(noescape, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noescape, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noescape, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(noinline, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noinline, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(noinline, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [41]).
+ccl_attr_args(nomerge, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nomerge, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nomerge, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nomerge, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nomerge, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nomerge, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nomerge, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [60]).
+ccl_attr_args(nonallocating, enum, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonallocating, enumerator, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonallocating, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonallocating, label, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonallocating, record, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonblocking, enum, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonblocking, enumerator, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonblocking, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonblocking, label, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonblocking, record, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(nonnull, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonnull, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [25]).
+ccl_attr_args(nonstring, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(nonstring, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(nonstring, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(nonstring, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(nonstring, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(nonstring, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nonstring, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [78]).
+ccl_attr_args(noreturn, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, enum, [e], any, any, [65]).
+ccl_attr_args(noreturn, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, enumerator, [e], any, any, [65]).
+ccl_attr_args(noreturn, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, label, [e], any, any, [65]).
+ccl_attr_args(noreturn, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, record, [e], any, any, [65]).
+ccl_attr_args(noreturn, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(noreturn, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(not_tail_called, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(not_tail_called, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(not_tail_called, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(nothrow, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nouwtable, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_consumed, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_consumed, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumed, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(ns_consumes_self, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_consumes_self, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [63]).
+ccl_attr_args(ns_error_domain, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(ns_error_domain, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_error_domain, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [44]).
+ccl_attr_args(ns_returns_autoreleased, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, bitfield, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, enum, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, enumerator, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, label, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, local, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, member, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, object, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, record, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, slocal, [e], any, any, [65]).
+ccl_attr_args(ns_returns_autoreleased, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_autoreleased, typedef, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, bitfield, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, enum, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, enumerator, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, label, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, local, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, member, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, object, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, record, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, slocal, [e], any, any, [65]).
+ccl_attr_args(ns_returns_not_retained, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_not_retained, typedef, [e], any, any, [65]).
+ccl_attr_args(ns_returns_retained, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, enum, [e], any, any, [65]).
+ccl_attr_args(ns_returns_retained, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, enumerator, [e], any, any, [65]).
+ccl_attr_args(ns_returns_retained, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, label, [e], any, any, [65]).
+ccl_attr_args(ns_returns_retained, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, record, [e], any, any, [65]).
+ccl_attr_args(ns_returns_retained, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(ns_returns_retained, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, bitfield, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, enum, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, enumerator, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, label, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, local, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, member, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, object, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, param, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, record, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, slocal, [b, e], any, any, [5]).
+ccl_attr_args(nvptx_kernel, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(nvptx_kernel, typedef, [b, e], any, any, [5]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_arc_weak_reference_unavailable, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_boxable, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_boxable, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_boxable, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_bridge, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(objc_bridge, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_bridge_mutable, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_bridge_mutable, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_mutable, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [52]).
+ccl_attr_args(objc_bridge_related, bitfield, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, enum, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, enumerator, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, function, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, label, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, local, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, member, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, object, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, param, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, slocal, [b], any, any, [52]).
+ccl_attr_args(objc_bridge_related, typedef, [b], any, any, [52]).
+ccl_attr_args(objc_class_stub, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_class_stub, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_designated_initializer, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_designated_initializer, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_exception, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_exception, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_gc, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_gc, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_gc, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_gc, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_independent_class, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_independent_class, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_method_family, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_method_family, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_ownership, enum, [n(1), s], any, any, [40]).
+ccl_attr_args(objc_ownership, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_ownership, enumerator, [n(1), s], any, any, [40]).
+ccl_attr_args(objc_ownership, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_ownership, label, [n(1), s], any, any, [40]).
+ccl_attr_args(objc_ownership, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_ownership, record, [n(1), s], any, any, [40]).
+ccl_attr_args(objc_ownership, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(objc_precise_lifetime, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_precise_lifetime, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_precise_lifetime, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_precise_lifetime, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_precise_lifetime, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(objc_precise_lifetime, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [40]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_protocol_requires_explicit_implementation, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [27]).
+ccl_attr_args(objc_requires_property_definitions, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_property_definitions, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_requires_super, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_requires_super, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [19]).
+ccl_attr_args(objc_returns_inner_pointer, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_returns_inner_pointer, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [20]).
+ccl_attr_args(objc_root_class, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_root_class, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_name, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, bitfield, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, enum, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, enumerator, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, function, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, label, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, local, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, member, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, object, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, param, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, record, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, slocal, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_name, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(objc_runtime_name, typedef, [b, e, s, sn, ss, sss], any, any, [9]).
+ccl_attr_args(objc_runtime_visible, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_runtime_visible, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(objc_subclassing_restricted, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(opencl_constant, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_constant, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_constant, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_constant, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_constant, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(opencl_generic, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_generic, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(opencl_global, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_device, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_device, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_device, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_device, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_host, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_host, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_host, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_global_host, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_local, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_local, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_local, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_local, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_local, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(opencl_private, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(opencl_private, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(optnone, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(optnone, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(optnone, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(os_consumed, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_consumed, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumed, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_consumes_this, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_consumes_this, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [15]).
+ccl_attr_args(os_returns_not_retained, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_not_retained, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_not_retained, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_not_retained, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_retained, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_retained, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [35]).
+ccl_attr_args(os_returns_retained_on_non_zero, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_retained_on_non_zero, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_non_zero, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(os_returns_retained_on_zero, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(os_returns_retained_on_zero, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(overflow_behavior, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [77]).
+ccl_attr_args(overflow_behavior, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [77]).
+ccl_attr_args(overflow_behavior, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [77]).
+ccl_attr_args(overflow_behavior, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [77]).
+ccl_attr_args(overloadable, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(overloadable, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(overloadable, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(ownership_holds, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, function, [b, e], any, any, [64]).
+ccl_attr_args(ownership_holds, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_holds, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, function, [b, e], any, any, [64]).
+ccl_attr_args(ownership_returns, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_returns, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, function, [b, e], any, any, [64]).
+ccl_attr_args(ownership_takes, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(ownership_takes, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [23]).
+ccl_attr_args(packed, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(packed, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(param_typestate, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(param_typestate, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(param_typestate, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pascal, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pascal, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pascal, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pascal, function, [e], any, any, [89]).
+ccl_attr_args(pascal, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pascal, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pass_dynamic_object_size, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pass_dynamic_object_size, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_dynamic_object_size, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pass_object_size, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(pass_object_size, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(patchable_function_entry, bitfield, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, bitfield, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, enum, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, enum, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, enumerator, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, enumerator, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, function, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, function, [b, e], any, any, [64]).
+ccl_attr_args(patchable_function_entry, label, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, label, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, local, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, local, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, member, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, member, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, object, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, object, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, param, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, param, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, record, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, record, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, slocal, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, slocal, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(patchable_function_entry, typedef, [n(3)], any, any, [1]).
+ccl_attr_args(patchable_function_entry, typedef, [n(1), n(2), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(pcs, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pcs, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pcs, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pcs, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pcs, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(pcs, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(pcs, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(personality, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(personality, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(personality, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pointer_field_protection, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(pointer_field_protection, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], c, any, [54]).
+ccl_attr_args(pointer_field_protection, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_field_protection, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(pointer_with_type_tag, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(pointer_with_type_tag, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(pointer_with_type_tag, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [36]).
+ccl_attr_args(preferred_name, bitfield, [e], any, any, [73]).
+ccl_attr_args(preferred_name, enum, [e], any, any, [73]).
+ccl_attr_args(preferred_name, enumerator, [e], any, any, [73]).
+ccl_attr_args(preferred_name, function, [e], any, any, [73]).
+ccl_attr_args(preferred_name, label, [e], any, any, [73]).
+ccl_attr_args(preferred_name, local, [e], any, any, [73]).
+ccl_attr_args(preferred_name, member, [e], any, any, [73]).
+ccl_attr_args(preferred_name, object, [e], any, any, [73]).
+ccl_attr_args(preferred_name, param, [e], any, any, [73]).
+ccl_attr_args(preferred_name, record, [e], any, any, [73]).
+ccl_attr_args(preferred_name, slocal, [e], any, any, [73]).
+ccl_attr_args(preferred_name, typedef, [e], any, any, [73]).
+ccl_attr_args(preferred_type, bitfield, [b, e], any, any, [6]).
+ccl_attr_args(preferred_type, enum, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, enumerator, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, function, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, label, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, local, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, member, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, object, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, param, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, record, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, slocal, [b, e], any, any, [80]).
+ccl_attr_args(preferred_type, typedef, [b, e], any, any, [80]).
+ccl_attr_args(preserve_all, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_all, enum, [e], any, any, [65]).
+ccl_attr_args(preserve_all, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_all, enumerator, [e], any, any, [65]).
+ccl_attr_args(preserve_all, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_all, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_all, label, [e], any, any, [65]).
+ccl_attr_args(preserve_all, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_all, record, [e], any, any, [65]).
+ccl_attr_args(preserve_most, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_most, enum, [e], any, any, [65]).
+ccl_attr_args(preserve_most, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_most, enumerator, [e], any, any, [65]).
+ccl_attr_args(preserve_most, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_most, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_most, label, [e], any, any, [65]).
+ccl_attr_args(preserve_most, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(preserve_most, record, [e], any, any, [65]).
+ccl_attr_args(preserve_none, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pt_guarded_by, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(pt_guarded_by, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, member, [b, e], any, any, [64]).
+ccl_attr_args(pt_guarded_by, object, [b, e], any, any, [64]).
+ccl_attr_args(pt_guarded_by, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_by, slocal, [b, e], any, any, [64]).
+ccl_attr_args(pt_guarded_by, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pt_guarded_var, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pt_guarded_var, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pt_guarded_var, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(pt_guarded_var, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pt_guarded_var, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [74]).
+ccl_attr_args(ptrauth_vtable_pointer, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, record, [n(1), n(2), b, e, ns, s, sn, ss], cpp, any, [87]).
+ccl_attr_args(ptrauth_vtable_pointer, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(ptrauth_vtable_pointer, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [22]).
+ccl_attr_args(pure, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(pure, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(pure, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(randomize_layout, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(randomize_layout, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(randomize_layout, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [31]).
+ccl_attr_args(reentrant_capability, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(reentrant_capability, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [16]).
+ccl_attr_args(reentrant_capability, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, enum, [e], any, x86_64, [65]).
+ccl_attr_args(regcall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, enumerator, [e], any, x86_64, [65]).
+ccl_attr_args(regcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, function, [e], any, aarch64, [89]).
+ccl_attr_args(regcall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, label, [e], any, x86_64, [65]).
+ccl_attr_args(regcall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(regcall, record, [e], any, x86_64, [65]).
+ccl_attr_args(register, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(register, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(regparm, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, bitfield, [s], any, any, [71]).
+ccl_attr_args(regparm, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, function, [s], any, any, [71]).
+ccl_attr_args(regparm, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, local, [s], any, any, [71]).
+ccl_attr_args(regparm, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, member, [s], any, any, [71]).
+ccl_attr_args(regparm, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, object, [s], any, any, [71]).
+ccl_attr_args(regparm, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, param, [s], any, any, [71]).
+ccl_attr_args(regparm, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, slocal, [s], any, any, [71]).
+ccl_attr_args(regparm, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(regparm, typedef, [s], any, any, [71]).
+ccl_attr_args(reinitializes, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(reinitializes, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [30]).
+ccl_attr_args(release_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_generic_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_generic_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_generic_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_generic_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_generic_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_handle, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, bitfield, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, enum, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, enumerator, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, function, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, label, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, local, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, member, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, object, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(release_handle, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, record, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, slocal, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_handle, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(release_handle, typedef, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(release_shared_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_shared_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_shared_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_shared_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(release_shared_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(reqd_work_group_size, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(reqd_work_group_size, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(reqd_work_group_size, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(require_constant_initialization, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(require_constant_initialization, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_constant_initialization, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(require_constant_initialization, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], cpp, any, [91]).
+ccl_attr_args(require_explicit_initialization, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(require_explicit_initialization, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(require_explicit_initialization, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(require_explicit_initialization, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [75]).
+ccl_attr_args(requires_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_capability, function, [b, e], any, any, [64]).
+ccl_attr_args(requires_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_shared_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_shared_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_shared_capability, function, [b, e], any, any, [64]).
+ccl_attr_args(requires_shared_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_shared_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(requires_shared_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(resource_class, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(resource_class, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(retain, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(retain, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(retain, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(retain, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(retain, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(return_typestate, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(return_typestate, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(return_typestate, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(return_typestate, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [49]).
+ccl_attr_args(returns_nonnull, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(returns_nonnull, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_nonnull, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [17]).
+ccl_attr_args(returns_twice, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(returns_twice, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(returns_twice, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(riscv_rvv_vector_bits, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(riscv_rvv_vector_bits, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(riscv_rvv_vector_bits, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(riscv_rvv_vector_bits, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(riscv_vector_cc, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(riscv_vls_cc, function, [n(2), n(3), ns, sn, ss, sss], any, any, [56]).
+ccl_attr_args(riscv_vls_cc, function, [s], any, any, [71]).
+ccl_attr_args(scoped_lockable, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(scoped_lockable, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(scoped_lockable, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(section, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, bitfield, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, enum, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, enumerator, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(section, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, label, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, local, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, member, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(section, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, param, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, record, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(section, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(section, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(section, typedef, [b, e, s, sn, ss, sss], any, any, [48]).
+ccl_attr_args(selectany, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(selectany, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sentinel, bitfield, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, bitfield, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, enum, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, enum, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, enumerator, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, enumerator, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, label, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, label, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, local, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, local, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, member, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, member, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, object, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, object, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, param, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, param, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, record, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, record, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, slocal, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, slocal, [n(1), e], any, any, [61]).
+ccl_attr_args(sentinel, typedef, [n(3), sss], any, any, [59]).
+ccl_attr_args(sentinel, typedef, [n(1), e], any, any, [61]).
+ccl_attr_args(set_typestate, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(set_typestate, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(shader, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shader, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, bitfield, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, enum, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, enumerator, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, function, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, label, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, local, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, member, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, object, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, param, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(shared_capability, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, slocal, [b, e, s, sn, ss, sss], any, any, [43]).
+ccl_attr_args(shared_capability, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(shared_capability, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(shared_lock_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_lock_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_lock_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_lock_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_lock_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_locks_required, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_locks_required, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_locks_required, function, [b, e], any, any, [64]).
+ccl_attr_args(shared_locks_required, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_locks_required, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_locks_required, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_trylock_function, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_trylock_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_trylock_function, function, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_trylock_function, local, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, member, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, object, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, param, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(shared_trylock_function, slocal, [b, e], any, any, [64]).
+ccl_attr_args(shared_trylock_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(sized_by, bitfield, [b], c, any, [64]).
+ccl_attr_args(sized_by, enum, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, enumerator, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, function, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, label, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, local, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, member, [b], c, any, [64]).
+ccl_attr_args(sized_by, object, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, param, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, record, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, slocal, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by, typedef, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, bitfield, [b], c, any, [64]).
+ccl_attr_args(sized_by_or_null, enum, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, enumerator, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, function, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, label, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, local, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, member, [b], c, any, [64]).
+ccl_attr_args(sized_by_or_null, object, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, param, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, record, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, slocal, [n(1), b, s], c, any, [75]).
+ccl_attr_args(sized_by_or_null, typedef, [n(1), b, s], c, any, [75]).
+ccl_attr_args(speculative_load_hardening, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(speculative_load_hardening, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(speculative_load_hardening, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(stack_protector_ignore, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(stack_protector_ignore, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(stack_protector_ignore, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(standalone_debug, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(standalone_debug, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(standalone_debug, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(stdcall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(stdcall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(stdcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(stdcall, function, [e], any, any, [89]).
+ccl_attr_args(stdcall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(stdcall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(suppress, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, enum, [b, e, s, ss, sss], any, any, [81]).
+ccl_attr_args(suppress, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, enumerator, [b, e, s, ss, sss], any, any, [81]).
+ccl_attr_args(suppress, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, label, [b, e, s, ss, sss], any, any, [81]).
+ccl_attr_args(suppress, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(suppress, typedef, [b, e, s, ss, sss], any, any, [81]).
+ccl_attr_args(swift_async, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(swift_async, function, [b, e], any, any, [64]).
+ccl_attr_args(swift_async, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_context, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_async_context, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_context, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_async_error, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, function, [n(3), sss], any, any, [59]).
+ccl_attr_args(swift_async_error, function, [b, e], any, any, [64]).
+ccl_attr_args(swift_async_error, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_error, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(swift_async_name, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, bitfield, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, enum, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, enumerator, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, function, [e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_async_name, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, label, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, local, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, member, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, object, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, param, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, record, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, slocal, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_async_name, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_async_name, typedef, [b, e, s, sn, ss, sss], any, any, [62]).
+ccl_attr_args(swift_attr, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, bitfield, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, function, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, local, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, member, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, object, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, param, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, slocal, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_attr, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_attr, typedef, [sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_bridge, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, bitfield, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_bridge, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, enumerator, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, function, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, label, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, local, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, member, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, object, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, param, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_bridge, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, slocal, [b, e, s, sn, ss, sss], any, any, [12]).
+ccl_attr_args(swift_bridge, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_bridge, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_bridged_typedef, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [24]).
+ccl_attr_args(swift_bridged_typedef, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_context, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_context, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_context, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_error, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [21]).
+ccl_attr_args(swift_error_result, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_error_result, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_error_result, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_indirect_result, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_indirect_result, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(swift_name, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, bitfield, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, local, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, member, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_name, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(swift_name, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(swift_newtype, bitfield, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, enum, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, enumerator, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, function, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, label, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, local, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, member, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, object, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, param, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, record, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, slocal, [b], any, any, [24]).
+ccl_attr_args(swift_newtype, typedef, [b], any, any, [6]).
+ccl_attr_args(swift_objc_members, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_objc_members, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [18]).
+ccl_attr_args(swift_private, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_private, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swift_wrapper, bitfield, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, enum, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, enumerator, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, function, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, label, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, local, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, member, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, object, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, param, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, record, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, slocal, [b], any, any, [24]).
+ccl_attr_args(swift_wrapper, typedef, [b], any, any, [6]).
+ccl_attr_args(swiftasynccall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftasynccall, enum, [e], any, any, [65]).
+ccl_attr_args(swiftasynccall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftasynccall, enumerator, [e], any, any, [65]).
+ccl_attr_args(swiftasynccall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftasynccall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftasynccall, label, [e], any, any, [65]).
+ccl_attr_args(swiftasynccall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftasynccall, record, [e], any, any, [65]).
+ccl_attr_args(swiftcall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftcall, enum, [e], any, any, [65]).
+ccl_attr_args(swiftcall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftcall, enumerator, [e], any, any, [65]).
+ccl_attr_args(swiftcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftcall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftcall, label, [e], any, any, [65]).
+ccl_attr_args(swiftcall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(swiftcall, record, [e], any, any, [65]).
+ccl_attr_args(sysv_abi, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sysv_abi, enum, [e], any, any, [65]).
+ccl_attr_args(sysv_abi, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sysv_abi, enumerator, [e], any, any, [65]).
+ccl_attr_args(sysv_abi, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sysv_abi, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sysv_abi, label, [e], any, any, [65]).
+ccl_attr_args(sysv_abi, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(sysv_abi, record, [e], any, any, [65]).
+ccl_attr_args(target, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, bitfield, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, enum, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, enumerator, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(target, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, label, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, local, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, member, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, object, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, param, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, record, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, slocal, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target, typedef, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, bitfield, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, bitfield, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, enum, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, enum, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, enumerator, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, enumerator, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, function, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, label, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, label, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, local, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, local, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, member, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, member, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, object, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, object, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, param, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, param, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, record, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, record, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, slocal, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, slocal, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_clones, typedef, [n(1), n(2), n(3), ns, sn], any, any, [1]).
+ccl_attr_args(target_clones, typedef, [b, e, s, ss, sss], any, any, [5]).
+ccl_attr_args(target_version, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, bitfield, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, enum, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, enumerator, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, function, [b, e, sn, ss, sss], any, aarch64, [6]).
+ccl_attr_args(target_version, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, label, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, local, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, member, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, object, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, param, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, record, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, slocal, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(target_version, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(target_version, typedef, [b, e, s, sn, ss, sss], any, aarch64, [5]).
+ccl_attr_args(test_typestate, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(test_typestate, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [3]).
+ccl_attr_args(thiscall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(thiscall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(thiscall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(thiscall, function, [e], any, any, [89]).
+ccl_attr_args(thiscall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(thiscall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(tls_model, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, bitfield, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, enum, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, enumerator, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, function, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, label, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, local, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, member, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, param, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, record, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, slocal, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(tls_model, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(tls_model, typedef, [b, e, s, sn, ss, sss], any, any, [55]).
+ccl_attr_args(transparent_union, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, bitfield, [e], c, any, [34]).
+ccl_attr_args(transparent_union, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, enum, [e], c, any, [34]).
+ccl_attr_args(transparent_union, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, enumerator, [e], c, any, [34]).
+ccl_attr_args(transparent_union, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, function, [e], c, any, [34]).
+ccl_attr_args(transparent_union, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, label, [e], c, any, [34]).
+ccl_attr_args(transparent_union, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, local, [e], c, any, [34]).
+ccl_attr_args(transparent_union, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, member, [e], c, any, [34]).
+ccl_attr_args(transparent_union, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, object, [e], c, any, [34]).
+ccl_attr_args(transparent_union, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, param, [e], c, any, [34]).
+ccl_attr_args(transparent_union, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, slocal, [e], c, any, [34]).
+ccl_attr_args(transparent_union, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, [11]).
+ccl_attr_args(transparent_union, typedef, [e], c, any, [34]).
+ccl_attr_args(trivial_abi, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(trivial_abi, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(trivial_abi, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], cpp, any, [22]).
+ccl_attr_args(try_acquire_capability, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_capability, function, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_capability, local, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, member, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, object, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, param, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_capability, slocal, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_shared_capability, bitfield, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_shared_capability, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_shared_capability, function, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_shared_capability, local, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, member, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, object, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, param, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(try_acquire_shared_capability, slocal, [b, e], any, any, [64]).
+ccl_attr_args(try_acquire_shared_capability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(type_visibility, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, bitfield, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, function, [s], any, any, [90]).
+ccl_attr_args(type_visibility, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, local, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, member, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, record, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(type_visibility, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(type_visibility, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(unavailable, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, bitfield, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, enum, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, enumerator, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, function, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, label, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, local, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, member, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, object, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, param, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, record, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, slocal, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(unavailable, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(unavailable, typedef, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(uninitialized, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(uninitialized, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(uninitialized, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [10]).
+ccl_attr_args(unlock_function, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(unlock_function, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(unlock_function, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(unlock_function, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(unlock_function, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [76]).
+ccl_attr_args(unsafe_buffer_usage, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unsafe_buffer_usage, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unsafe_buffer_usage, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unsafe_buffer_usage, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unsafe_buffer_usage, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [79]).
+ccl_attr_args(unused, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(unused, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(use_handle, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, bitfield, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, enum, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, enumerator, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, function, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, label, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, local, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, member, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, object, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(use_handle, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, record, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, slocal, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(use_handle, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(use_handle, typedef, [e, s, sn, ss, sss], any, any, [4]).
+ccl_attr_args(used, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(used, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(used, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(used, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(used, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [50]).
+ccl_attr_args(using_if_exists, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [88]).
+ccl_attr_args(uuid, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(uuid, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(vec_type_hint, bitfield, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, enum, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, enumerator, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, function, [b, e], any, any, [6]).
+ccl_attr_args(vec_type_hint, label, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, local, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, member, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, object, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, param, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, record, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, slocal, [b, e], any, any, [5]).
+ccl_attr_args(vec_type_hint, typedef, [b, e], any, any, [5]).
+ccl_attr_args(vecreturn, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(vecreturn, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], c, any, [54]).
+ccl_attr_args(vecreturn, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vecreturn, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [54]).
+ccl_attr_args(vector_size, bitfield, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, enum, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, enumerator, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, label, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, record, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, slocal, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vector_size, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(vectorcall, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(vectorcall, enum, [e], any, x86_64, [65]).
+ccl_attr_args(vectorcall, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(vectorcall, enumerator, [e], any, x86_64, [65]).
+ccl_attr_args(vectorcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(vectorcall, function, [e], any, aarch64, [89]).
+ccl_attr_args(vectorcall, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(vectorcall, label, [e], any, x86_64, [65]).
+ccl_attr_args(vectorcall, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(vectorcall, record, [e], any, x86_64, [65]).
+ccl_attr_args(visibility, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, bitfield, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, enum, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, enumerator, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, label, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, local, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, member, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, object, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, param, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, record, [b, e, sn, ss, sss], c, any, [6]).
+ccl_attr_args(visibility, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, slocal, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(visibility, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(visibility, typedef, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(warn_unused, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(warn_unused, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [31]).
+ccl_attr_args(warn_unused_result, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, bitfield, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, enum, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(warn_unused_result, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, enumerator, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, function, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(warn_unused_result, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, label, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, local, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, member, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, object, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, param, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, record, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(warn_unused_result, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, slocal, [e, s, sn, ss, sss], any, any, [51]).
+ccl_attr_args(warn_unused_result, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warn_unused_result, typedef, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(warning, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, bitfield, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, enum, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, enumerator, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(warning, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, label, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, local, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, member, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, object, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, param, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, record, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, slocal, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(warning, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(warning, typedef, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(weak, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, [11]).
+ccl_attr_args(weak, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], c, any, [37]).
+ccl_attr_args(weak, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [37]).
+ccl_attr_args(weak_import, bitfield, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, bitfield, [e], any, any, [72]).
+ccl_attr_args(weak_import, enum, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, enum, [e], any, any, [72]).
+ccl_attr_args(weak_import, enumerator, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, enumerator, [e], any, any, [72]).
+ccl_attr_args(weak_import, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, label, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, label, [e], any, any, [72]).
+ccl_attr_args(weak_import, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, member, [e], any, any, [72]).
+ccl_attr_args(weak_import, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, record, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, record, [e], any, any, [72]).
+ccl_attr_args(weak_import, slocal, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(weak_import, typedef, [e], any, any, [72]).
+ccl_attr_args(weakref, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, bitfield, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, enum, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, enumerator, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, function, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(weakref, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, label, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, local, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(weakref, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, member, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, object, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(weakref, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, param, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(weakref, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, record, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(weakref, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, slocal, [sn, ss, sss], any, any, [56]).
+ccl_attr_args(weakref, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(weakref, typedef, [b, e, s, sn, ss, sss], any, any, [28]).
+ccl_attr_args(work_group_size_hint, bitfield, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, enum, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, enumerator, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, function, [n(1), n(2), b, e, ns, s, sn, ss], any, any, [84]).
+ccl_attr_args(work_group_size_hint, label, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, record, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, slocal, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(work_group_size_hint, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(xray_always_instrument, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(xray_always_instrument, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_always_instrument, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, [6]).
+ccl_attr_args(xray_log_args, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_log_args, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, bitfield, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, enum, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, enumerator, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, [11]).
+ccl_attr_args(xray_never_instrument, label, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, record, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, slocal, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(xray_never_instrument, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, [29]).
+ccl_attr_args(zero_call_used_regs, bitfield, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, bitfield, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, enum, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, enum, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, enumerator, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, enumerator, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, function, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, function, [b, e, sn, ss, sss], any, any, [6]).
+ccl_attr_args(zero_call_used_regs, label, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, label, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, local, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, local, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, member, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, member, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, object, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, object, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, param, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, param, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, record, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, record, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, slocal, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, slocal, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_args(zero_call_used_regs, typedef, [n(1), n(2), n(3), ns], any, any, [1]).
+ccl_attr_args(zero_call_used_regs, typedef, [b, e, s, sn, ss, sss], any, any, [5]).
+ccl_attr_mode('Owner', function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('Owner', local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Owner', member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Owner', object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Owner', param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('Owner', typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Pointer', function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('Pointer', local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Pointer', member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Pointer', object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('Pointer', param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('Pointer', typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode('__clang_arm_mve_strict_polymorphism', typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(aarch64_sve_pcs, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(aarch64_sve_pcs, function, [b, e], any, x86_64, types).
+ccl_attr_mode(aarch64_vector_pcs, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(aarch64_vector_pcs, function, [b, e], any, x86_64, types).
+ccl_attr_mode(address_space, local, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(address_space, member, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(address_space, object, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(address_space, param, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(address_space, typedef, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(allocating, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(amdgpu_kernel, local, [b, e], any, any, odd).
+ccl_attr_mode(amdgpu_kernel, member, [b, e], any, any, odd).
+ccl_attr_mode(amdgpu_kernel, object, [b, e], any, any, odd).
+ccl_attr_mode(amdgpu_kernel, typedef, [b, e], any, any, odd).
+ccl_attr_mode(arm_sve_vector_bits, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(arm_sve_vector_bits, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(arm_sve_vector_bits, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(arm_sve_vector_bits, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(arm_sve_vector_bits, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(arm_sve_vector_bits, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(assume, function, [n(2), n(3), e, ns, sn, ss, sss], any, any, types).
+ccl_attr_mode(assume, local, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(assume, local, [e], any, any, type).
+ccl_attr_mode(assume, member, [n(2), n(3), e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(assume, object, [n(2), n(3), e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(assume, param, [n(2), n(3), e, ns, sn, ss, sss], any, any, types).
+ccl_attr_mode(assume, typedef, [e], any, any, type).
+ccl_attr_mode(availability, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(availability, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(availability, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(availability, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(availability, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(availability, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(blocking, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(btf_type_tag, function, [b, e, sn, ss, sss], any, any, types).
+ccl_attr_mode(btf_type_tag, function, [s], cpp, any, types).
+ccl_attr_mode(btf_type_tag, local, [b, e, sn, ss, sss], any, any, type).
+ccl_attr_mode(btf_type_tag, local, [s], cpp, any, type).
+ccl_attr_mode(btf_type_tag, member, [b, e, sn, ss, sss], any, any, type).
+ccl_attr_mode(btf_type_tag, member, [s], cpp, any, type).
+ccl_attr_mode(btf_type_tag, object, [b, e, sn, ss, sss], any, any, type).
+ccl_attr_mode(btf_type_tag, object, [s], cpp, any, type).
+ccl_attr_mode(btf_type_tag, param, [b, e, sn, ss, sss], any, any, types).
+ccl_attr_mode(btf_type_tag, param, [s], cpp, any, types).
+ccl_attr_mode(btf_type_tag, typedef, [b, e, sn, ss, sss], any, any, type).
+ccl_attr_mode(btf_type_tag, typedef, [s], cpp, any, type).
+ccl_attr_mode(cdecl, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(cmse_nonsecure_call, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(contained_type, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(contained_type, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(contained_type, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(contained_type, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(contained_type, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(contained_type, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(counted_by, function, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by, function, [e], any, any, types).
+ccl_attr_mode(counted_by, local, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by, local, [e], any, any, type).
+ccl_attr_mode(counted_by, member, [n(2), n(3), e, ns, sn, ss, sss], cpp, any, odd).
+ccl_attr_mode(counted_by, member, [e], c, any, type).
+ccl_attr_mode(counted_by, object, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by, object, [e], any, any, type).
+ccl_attr_mode(counted_by, param, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by, param, [e], any, any, types).
+ccl_attr_mode(counted_by, typedef, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by, typedef, [e], any, any, type).
+ccl_attr_mode(counted_by_or_null, function, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by_or_null, function, [e], any, any, types).
+ccl_attr_mode(counted_by_or_null, local, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by_or_null, local, [e], any, any, type).
+ccl_attr_mode(counted_by_or_null, member, [n(2), n(3), e, ns, sn, ss, sss], cpp, any, odd).
+ccl_attr_mode(counted_by_or_null, member, [e], c, any, type).
+ccl_attr_mode(counted_by_or_null, object, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by_or_null, object, [e], any, any, type).
+ccl_attr_mode(counted_by_or_null, param, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by_or_null, param, [e], any, any, types).
+ccl_attr_mode(counted_by_or_null, typedef, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(counted_by_or_null, typedef, [e], any, any, type).
+ccl_attr_mode(device_kernel, local, [b, e], any, any, odd).
+ccl_attr_mode(device_kernel, member, [b, e], any, any, odd).
+ccl_attr_mode(device_kernel, object, [b, e], any, any, odd).
+ccl_attr_mode(device_kernel, typedef, [b, e], any, any, odd).
+ccl_attr_mode(ext_vector_type, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(ext_vector_type, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(ext_vector_type, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(ext_vector_type, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(ext_vector_type, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(ext_vector_type, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(external_source_symbol, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(external_source_symbol, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(external_source_symbol, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(external_source_symbol, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(external_source_symbol, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(external_source_symbol, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(fastcall, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(iboutletcollection, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(iboutletcollection, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(iboutletcollection, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(iboutletcollection, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(iboutletcollection, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(iboutletcollection, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(init_priority, local, [n(1), s], cpp, any, odd).
+ccl_attr_mode(init_priority, object, [s], cpp, any, odd).
+ccl_attr_mode(intel_ocl_bicc, function, [b, e], any, aarch64, types).
+ccl_attr_mode(intel_ocl_bicc, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(m68k_rtd, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(matrix_type, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(matrix_type, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(matrix_type, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(matrix_type, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(matrix_type, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(matrix_type, typedef, [n(1), n(3), b, e, s, sss], any, any, odd).
+ccl_attr_mode(matrix_type, typedef, [n(2), ns, sn, ss], any, any, types).
+ccl_attr_mode(ms_abi, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(neon_polyvector_type, function, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(neon_polyvector_type, local, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_polyvector_type, member, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_polyvector_type, object, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_polyvector_type, param, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(neon_polyvector_type, typedef, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_vector_type, function, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(neon_vector_type, local, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_vector_type, member, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_vector_type, object, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(neon_vector_type, param, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(neon_vector_type, typedef, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(no_caller_saved_registers, function, [b, e], any, aarch64, types).
+ccl_attr_mode(no_caller_saved_registers, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(no_caller_saved_registers, local, [b, e], any, aarch64, type).
+ccl_attr_mode(no_caller_saved_registers, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(no_caller_saved_registers, member, [b, e], any, aarch64, type).
+ccl_attr_mode(no_caller_saved_registers, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(no_caller_saved_registers, object, [b, e], any, aarch64, type).
+ccl_attr_mode(no_caller_saved_registers, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(no_caller_saved_registers, param, [b, e], any, aarch64, types).
+ccl_attr_mode(no_caller_saved_registers, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(no_caller_saved_registers, typedef, [b, e], any, aarch64, type).
+ccl_attr_mode(no_caller_saved_registers, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nocf_check, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(nocf_check, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nocf_check, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nocf_check, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nocf_check, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(nocf_check, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nomerge, local, [b, e], any, any, odd).
+ccl_attr_mode(nomerge, object, [b, e], any, any, odd).
+ccl_attr_mode(nonallocating, function, [n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(nonblocking, function, [n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(noreturn, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(noreturn, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(noreturn, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(noreturn, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(noreturn, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(noreturn, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(nothrow, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], cpp, any, types).
+ccl_attr_mode(ns_returns_retained, function, [b, e], any, any, types).
+ccl_attr_mode(nvptx_kernel, local, [b, e], any, any, odd).
+ccl_attr_mode(nvptx_kernel, member, [b, e], any, any, odd).
+ccl_attr_mode(nvptx_kernel, object, [b, e], any, any, odd).
+ccl_attr_mode(nvptx_kernel, typedef, [b, e], any, any, odd).
+ccl_attr_mode(objc_bridge_related, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(objc_bridge_related, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(objc_bridge_related, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(objc_bridge_related, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(objc_bridge_related, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(objc_bridge_related, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(opencl_global_device, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, odd).
+ccl_attr_mode(opencl_global_device, object, [b, e], c, any, types).
+ccl_attr_mode(opencl_global_device, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(opencl_global_device, typedef, [b, e], any, any, types).
+ccl_attr_mode(opencl_global_host, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], c, any, odd).
+ccl_attr_mode(opencl_global_host, object, [b, e], c, any, types).
+ccl_attr_mode(opencl_global_host, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, odd).
+ccl_attr_mode(opencl_global_host, typedef, [b, e], any, any, types).
+ccl_attr_mode(overflow_behavior, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(overflow_behavior, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(overflow_behavior, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(overflow_behavior, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(overflow_behavior, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(overflow_behavior, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(pascal, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(pcs, function, [b, e, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preferred_name, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preferred_name, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_name, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_name, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_name, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preferred_name, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_type, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preferred_type, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_type, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_type, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preferred_type, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preferred_type, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(preserve_all, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preserve_most, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(preserve_none, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(regcall, function, [b, e], any, aarch64, types).
+ccl_attr_mode(regcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(regparm, function, [n(1)], any, aarch64, types).
+ccl_attr_mode(regparm, function, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(regparm, local, [n(1)], any, aarch64, type).
+ccl_attr_mode(regparm, local, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(regparm, member, [n(1)], any, aarch64, type).
+ccl_attr_mode(regparm, member, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(regparm, object, [n(1)], any, aarch64, type).
+ccl_attr_mode(regparm, object, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(regparm, param, [n(1)], any, aarch64, types).
+ccl_attr_mode(regparm, param, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(regparm, typedef, [n(1)], any, aarch64, type).
+ccl_attr_mode(regparm, typedef, [n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(riscv_rvv_vector_bits, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(riscv_rvv_vector_bits, local, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(riscv_rvv_vector_bits, member, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(riscv_rvv_vector_bits, object, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(riscv_rvv_vector_bits, param, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(riscv_rvv_vector_bits, typedef, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(riscv_vector_cc, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(riscv_vls_cc, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(sized_by, function, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by, function, [e], any, any, types).
+ccl_attr_mode(sized_by, local, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by, local, [e], any, any, type).
+ccl_attr_mode(sized_by, member, [n(2), n(3), e, ns, sn, ss, sss], cpp, any, odd).
+ccl_attr_mode(sized_by, member, [e], c, any, type).
+ccl_attr_mode(sized_by, object, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by, object, [e], any, any, type).
+ccl_attr_mode(sized_by, param, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by, param, [e], any, any, types).
+ccl_attr_mode(sized_by, typedef, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by, typedef, [e], any, any, type).
+ccl_attr_mode(sized_by_or_null, function, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by_or_null, function, [e], any, any, types).
+ccl_attr_mode(sized_by_or_null, local, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by_or_null, local, [e], any, any, type).
+ccl_attr_mode(sized_by_or_null, member, [n(2), n(3), e, ns, sn, ss, sss], cpp, any, odd).
+ccl_attr_mode(sized_by_or_null, member, [e], c, any, type).
+ccl_attr_mode(sized_by_or_null, object, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by_or_null, object, [e], any, any, type).
+ccl_attr_mode(sized_by_or_null, param, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by_or_null, param, [e], any, any, types).
+ccl_attr_mode(sized_by_or_null, typedef, [n(2), n(3), ns, sn, ss, sss], any, any, odd).
+ccl_attr_mode(sized_by_or_null, typedef, [e], any, any, type).
+ccl_attr_mode(stdcall, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swift_newtype, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swift_newtype, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_newtype, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_newtype, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_newtype, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swift_newtype, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_wrapper, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swift_wrapper, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_wrapper, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_wrapper, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swift_wrapper, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swift_wrapper, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(swiftasynccall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(swiftcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(sycl_kernel_entry_point, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(sycl_kernel_entry_point, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(sycl_kernel_entry_point, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(sycl_kernel_entry_point, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(sycl_kernel_entry_point, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(sycl_kernel_entry_point, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(sysv_abi, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(thiscall, function, [n(1), n(2), n(3), b, e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(type_tag_for_datatype, function, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(type_tag_for_datatype, local, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(type_tag_for_datatype, member, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(type_tag_for_datatype, object, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(type_tag_for_datatype, param, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(type_tag_for_datatype, typedef, [n(1), n(2), n(3), e, ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(vec_type_hint, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(vec_type_hint, local, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(vec_type_hint, member, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(vec_type_hint, object, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(vec_type_hint, param, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(vec_type_hint, typedef, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, type).
+ccl_attr_mode(vector_size, function, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, types).
+ccl_attr_mode(vector_size, local, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(vector_size, member, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(vector_size, object, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(vector_size, param, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, types).
+ccl_attr_mode(vector_size, typedef, [n(2), n(3), b, e, ns, sn, ss, sss], any, any, type).
+ccl_attr_mode(vectorcall, function, [b, e], any, aarch64, types).
+ccl_attr_mode(vectorcall, function, [n(1), n(2), n(3), ns, s, sn, ss, sss], any, any, types).
+ccl_attr_mode(weakref, function, [b, e], any, any, odd).
+ccl_attr_mode(weakref, local, [b, e, s], any, any, odd).
+ccl_attr_mode(weakref, object, [b, e], any, any, odd).
+ccl_attr_pair(aarch64_sve_pcs, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, cdecl, function, any, aarch64, [p(error, b, 'cdecl and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, ms_abi, function, any, aarch64, [p(error, b, 'ms_abi and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, preserve_all, function, any, aarch64, [p(error, b, 'preserve_all and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, preserve_most, function, any, aarch64, [p(error, b, 'preserve_most and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, preserve_none, function, any, aarch64, [p(error, b, 'preserve_none and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, swiftasynccall, function, any, aarch64, [p(error, b, 'swiftasynccall and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, swiftcall, function, any, aarch64, [p(error, b, 'swiftcall and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_sve_pcs, sysv_abi, function, any, aarch64, [p(error, b, 'cdecl and aarch64_sve_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, cdecl, function, any, aarch64, [p(error, b, 'cdecl and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, ms_abi, function, any, aarch64, [p(error, b, 'ms_abi and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, preserve_all, function, any, aarch64, [p(error, b, 'preserve_all and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, preserve_most, function, any, aarch64, [p(error, b, 'preserve_most and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, preserve_none, function, any, aarch64, [p(error, b, 'preserve_none and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, swiftasynccall, function, any, aarch64, [p(error, b, 'swiftasynccall and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, swiftcall, function, any, aarch64, [p(error, b, 'swiftcall and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(aarch64_vector_pcs, sysv_abi, function, any, aarch64, [p(error, b, 'cdecl and aarch64_vector_pcs attributes are not compatible', '')]).
+ccl_attr_pair(allocating, nonallocating, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(allocating, nonblocking, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(always_destroy, no_destroy, object, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(always_inline, not_tail_called, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(always_inline, optnone, function, any, any, [p(warning, a, '\'%A\' attribute ignored', ' [-Wignored-attributes]'), p(note, b, 'conflicting attribute is here', '')]).
+ccl_attr_pair(blocking, nonblocking, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, ms_abi, function, any, any, [p(error, b, 'ms_abi and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, preserve_all, function, any, any, [p(error, b, 'preserve_all and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, preserve_most, function, any, any, [p(error, b, 'preserve_most and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, preserve_none, function, any, any, [p(error, b, 'preserve_none and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, regcall, function, any, x86_64, [p(error, b, 'regcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, swiftcall, function, any, any, [p(error, b, 'swiftcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cdecl, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(cf_audited_transfer, cf_unknown_transfer, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(cf_unknown_transfer, cf_audited_transfer, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(cold, hot, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(common, internal_linkage, object, c, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(convergent, noconvergent, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(hot, cold, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(intel_ocl_bicc, cdecl, function, any, x86_64, [p(error, b, 'cdecl and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, ms_abi, function, any, x86_64, [p(error, b, 'ms_abi and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, preserve_all, function, any, x86_64, [p(error, b, 'preserve_all and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, preserve_most, function, any, x86_64, [p(error, b, 'preserve_most and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, preserve_none, function, any, x86_64, [p(error, b, 'preserve_none and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, regcall, function, any, x86_64, [p(error, b, 'regcall and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, swiftasynccall, function, any, x86_64, [p(error, b, 'swiftasynccall and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, swiftcall, function, any, x86_64, [p(error, b, 'swiftcall and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, sysv_abi, function, any, x86_64, [p(error, b, 'cdecl and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(intel_ocl_bicc, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and intel_ocl_bicc attributes are not compatible', '')]).
+ccl_attr_pair(internal_linkage, common, object, c, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(minsize, optnone, function, any, any, [p(warning, a, '\'%A\' attribute ignored', ' [-Wignored-attributes]'), p(note, b, 'conflicting attribute is here', '')]).
+ccl_attr_pair(ms_abi, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, cdecl, function, any, any, [p(error, b, 'cdecl and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, preserve_all, function, any, any, [p(error, b, 'preserve_all and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, preserve_most, function, any, any, [p(error, b, 'preserve_most and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, preserve_none, function, any, any, [p(error, b, 'preserve_none and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, regcall, function, any, x86_64, [p(error, b, 'regcall and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, swiftcall, function, any, any, [p(error, b, 'swiftcall and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, sysv_abi, function, any, any, [p(error, b, 'cdecl and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(ms_abi, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and ms_abi attributes are not compatible', '')]).
+ccl_attr_pair(no_destroy, always_destroy, object, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(no_speculative_load_hardening, speculative_load_hardening, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(noconvergent, convergent, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(nonallocating, allocating, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(nonblocking, allocating, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(nonblocking, blocking, function, any, any, [p(error, b, '\'%B\' and \'%A\' attributes are not compatible', '')]).
+ccl_attr_pair(not_tail_called, always_inline, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(optnone, always_inline, function, any, any, [p(warning, b, '\'%b\' attribute ignored', ' [-Wignored-attributes]'), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(optnone, minsize, function, any, any, [p(warning, b, '\'%B\' attribute ignored', ' [-Wignored-attributes]'), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(preserve_all, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, cdecl, function, any, any, [p(error, b, 'cdecl and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, ms_abi, function, any, any, [p(error, b, 'ms_abi and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, preserve_most, function, any, any, [p(error, b, 'preserve_most and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, preserve_none, function, any, any, [p(error, b, 'preserve_none and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, regcall, function, any, x86_64, [p(error, b, 'regcall and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, swiftcall, function, any, any, [p(error, b, 'swiftcall and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, sysv_abi, function, any, any, [p(error, b, 'cdecl and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_all, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and preserve_all attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, cdecl, function, any, any, [p(error, b, 'cdecl and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, ms_abi, function, any, any, [p(error, b, 'ms_abi and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, preserve_all, function, any, any, [p(error, b, 'preserve_all and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, preserve_none, function, any, any, [p(error, b, 'preserve_none and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, regcall, function, any, x86_64, [p(error, b, 'regcall and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, swiftcall, function, any, any, [p(error, b, 'swiftcall and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, sysv_abi, function, any, any, [p(error, b, 'cdecl and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_most, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and preserve_most attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, cdecl, function, any, any, [p(error, b, 'cdecl and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, ms_abi, function, any, any, [p(error, b, 'ms_abi and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, preserve_all, function, any, any, [p(error, b, 'preserve_all and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, preserve_most, function, any, any, [p(error, b, 'preserve_most and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, regcall, function, any, x86_64, [p(error, b, 'regcall and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, swiftcall, function, any, any, [p(error, b, 'swiftcall and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, sysv_abi, function, any, any, [p(error, b, 'cdecl and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(preserve_none, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and preserve_none attributes are not compatible', '')]).
+ccl_attr_pair(regcall, cdecl, function, any, x86_64, [p(error, b, 'cdecl and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, ms_abi, function, any, x86_64, [p(error, b, 'ms_abi and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, preserve_all, function, any, x86_64, [p(error, b, 'preserve_all and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, preserve_most, function, any, x86_64, [p(error, b, 'preserve_most and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, preserve_none, function, any, x86_64, [p(error, b, 'preserve_none and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, swiftasynccall, function, any, x86_64, [p(error, b, 'swiftasynccall and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, swiftcall, function, any, x86_64, [p(error, b, 'swiftcall and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, sysv_abi, function, any, x86_64, [p(error, b, 'cdecl and regcall attributes are not compatible', '')]).
+ccl_attr_pair(regcall, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and regcall attributes are not compatible', '')]).
+ccl_attr_pair(speculative_load_hardening, no_speculative_load_hardening, function, any, any, [p(error, b, '\'%b\' and \'%A\' attributes are not compatible', ''), p(note, a, 'conflicting attribute is here', '')]).
+ccl_attr_pair(swiftasynccall, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, cdecl, function, any, any, [p(error, b, 'cdecl and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, ms_abi, function, any, any, [p(error, b, 'ms_abi and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, preserve_all, function, any, any, [p(error, b, 'preserve_all and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, preserve_most, function, any, any, [p(error, b, 'preserve_most and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, preserve_none, function, any, any, [p(error, b, 'preserve_none and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, regcall, function, any, x86_64, [p(error, b, 'regcall and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, swiftcall, function, any, any, [p(error, b, 'swiftcall and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, sysv_abi, function, any, any, [p(error, b, 'cdecl and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftasynccall, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and swiftasynccall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, cdecl, function, any, any, [p(error, b, 'cdecl and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, ms_abi, function, any, any, [p(error, b, 'ms_abi and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, preserve_all, function, any, any, [p(error, b, 'preserve_all and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, preserve_most, function, any, any, [p(error, b, 'preserve_most and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, preserve_none, function, any, any, [p(error, b, 'preserve_none and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, regcall, function, any, x86_64, [p(error, b, 'regcall and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, sysv_abi, function, any, any, [p(error, b, 'cdecl and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(swiftcall, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and swiftcall attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, aarch64_sve_pcs, function, any, aarch64, [p(error, b, 'aarch64_sve_pcs and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, aarch64_vector_pcs, function, any, aarch64, [p(error, b, 'aarch64_vector_pcs and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, ms_abi, function, any, any, [p(error, b, 'ms_abi and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, preserve_all, function, any, any, [p(error, b, 'preserve_all and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, preserve_most, function, any, any, [p(error, b, 'preserve_most and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, preserve_none, function, any, any, [p(error, b, 'preserve_none and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, regcall, function, any, x86_64, [p(error, b, 'regcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, swiftasynccall, function, any, any, [p(error, b, 'swiftasynccall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, swiftcall, function, any, any, [p(error, b, 'swiftcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(sysv_abi, vectorcall, function, any, x86_64, [p(error, b, 'vectorcall and cdecl attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, cdecl, function, any, x86_64, [p(error, b, 'cdecl and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, intel_ocl_bicc, function, any, x86_64, [p(error, b, 'intel_ocl_bicc and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, ms_abi, function, any, x86_64, [p(error, b, 'ms_abi and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, preserve_all, function, any, x86_64, [p(error, b, 'preserve_all and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, preserve_most, function, any, x86_64, [p(error, b, 'preserve_most and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, preserve_none, function, any, x86_64, [p(error, b, 'preserve_none and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, regcall, function, any, x86_64, [p(error, b, 'regcall and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, swiftasynccall, function, any, x86_64, [p(error, b, 'swiftasynccall and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, swiftcall, function, any, x86_64, [p(error, b, 'swiftcall and vectorcall attributes are not compatible', '')]).
+ccl_attr_pair(vectorcall, sysv_abi, function, any, x86_64, [p(error, b, 'cdecl and vectorcall attributes are not compatible', '')]).

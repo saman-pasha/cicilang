@@ -74,7 +74,8 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(296).   % 296 (1.6.168): C's typedef of an enum of no tag is read a second time -- its enumerators noted once (ccl_typedef_enum/2) --, where the test of the note failed the item: a library header's text in a flattened read of the program's own header under the unit's tables read no further, and the program's own second definition was `could not read this item' where the redefinitions' walk refuses it. 295 (1.6.167): GNU's attributes of a label are read and dropped, `out: __attribute__((unused));' (ccl_label_attrs//0); a header's table holds each macro's place, a text a file under `#at:I' (pp_place_note/2, pp_place_groups/3), by which a call that the macro's body writes is said with clang's note and the file's #define of the name again with `previous definition is here' at the header's line (pp_redef_warn/2); a word of the file's text holds its column, lex(C) (pp_warn_lex/5); the compiler's <stddef.h> spells NULL as clang's; 294 (1.6.166): a library header's raw read that is not its text is read preprocessed -- an item in a conditional's arm, an item that names a macro (ccl_raw_lib_arms/2, ccl_raw_lib_names/2), a header that only its includer may read left to the includer's (ccl_raw_cut_inside/1, ccl_pp_errored/0) --, a library table's __STDC_WANT_* definition is no configuration of a later #include (pp_ftm_lib_table/1), `__has_attribute' and the scoped forms answer by clang's spellings and each language has its own attribute test (pp_vendor_attribute/2, pp_c_clang_attribute/1, pp_builtin_name/1), an undefined function-like name in a condition is refused (pp_cond_fnlike/2), a builtin macro is the compiler's alone and the command line's -D of one warns (pp_compiler_defined/1, pp_cmdline_warns/0), and a Mac host's own version is a macOS target's of no version (pp_host_macos/1): each changes what a kept read holds
+ccl_reader_version(297).   % 297 (1.6.169): a parameter's attributes leave no note for its function -- weak, alias, section, warn_unused_result, pure, const, deprecated, format and gnu_inline on a parameter were the function's (ccl_param_notes_saved/1) --; deprecated with arguments that are no strings is not taken (ccl_deprecated_taken/1), nor a vector's count that is a string or a floating number (ccl_vec_note/2); gnu_inline in a body is no note of the body's function (ccl_gnu_inline_saved/1); a block's typedef with an alignment is read (a variable's name twice in ccl_block_item//3); GNU's attributes before a label's name are read (ccl_label_lead//0).
+%% ccl_reader_version(296).   % 296 (1.6.168): C's typedef of an enum of no tag is read a second time -- its enumerators noted once (ccl_typedef_enum/2) --, where the test of the note failed the item: a library header's text in a flattened read of the program's own header under the unit's tables read no further, and the program's own second definition was `could not read this item' where the redefinitions' walk refuses it. 295 (1.6.167): GNU's attributes of a label are read and dropped, `out: __attribute__((unused));' (ccl_label_attrs//0); a header's table holds each macro's place, a text a file under `#at:I' (pp_place_note/2, pp_place_groups/3), by which a call that the macro's body writes is said with clang's note and the file's #define of the name again with `previous definition is here' at the header's line (pp_redef_warn/2); a word of the file's text holds its column, lex(C) (pp_warn_lex/5); the compiler's <stddef.h> spells NULL as clang's; 294 (1.6.166): a library header's raw read that is not its text is read preprocessed -- an item in a conditional's arm, an item that names a macro (ccl_raw_lib_arms/2, ccl_raw_lib_names/2), a header that only its includer may read left to the includer's (ccl_raw_cut_inside/1, ccl_pp_errored/0) --, a library table's __STDC_WANT_* definition is no configuration of a later #include (pp_ftm_lib_table/1), `__has_attribute' and the scoped forms answer by clang's spellings and each language has its own attribute test (pp_vendor_attribute/2, pp_c_clang_attribute/1, pp_builtin_name/1), an undefined function-like name in a condition is refused (pp_cond_fnlike/2), a builtin macro is the compiler's alone and the command line's -D of one warns (pp_compiler_defined/1, pp_cmdline_warns/0), and a Mac host's own version is a macOS target's of no version (pp_host_macos/1): each changes what a kept read holds
 %% ccl_reader_version(293).   % 293 (1.6.165): `__has_feature(attribute_ext_vector_type)' answers 1 (pp_builtin_answer/3); the predefined macros of -march=native are the host CPU's and its features', and -mcpu=CPU+EXT's the CPU's and the extensions' (dr_native_cpu/1, dr_native_flags/1, pp_cpu_flag_line/3), which the store's key holds. 292 (1.6.164): a member function's qualifiers inside its declarator's parentheses, `const int (&view() const)[3]', are its own (ccl_inner_mquals/4, ccl_fn_inner_quals/3), where the read refused it; the predefined macros of Apple's other systems, of x86_64h and of the feature flags and the extensions (pp_apple_os_macro/4, pp_x86_64h_macro/2, pp_cpu_flag_macro/2), and the store's key holds the flags (ccl_config_key/2). 291 (1.6.163): an availability attribute's version after introduced=, deprecated= or obsoleted= is no number that 1.6.85's check refuses, and Apple's headers are read whole again (pp_avail_version/4); and a header's table names under `#guarded' what its run defined under #ifndef N alone (pp_sguard_note/1, pp_yield_kept/2). 290 (1.6.162): `__has_feature(nullability)' and its kin answer 1 on every target, as clang's, so a C++ summary of libc++ holds `_Nonnull' on Linux too (pp_apple_feature/2). 289 (1.6.161): the store's key holds the command line's macros, the target, -fno-rtti, -fno-exceptions and -O's macros (ccl_kb_macros_key/2), a file that holds #line is kept in no store, -O's `__OPTIMIZE__', the attributes' and features' answers, an old deployment target's macros and a named CPU's (pp_cpu_table/3)
 %% ccl_reader_version(288).   % 288 (1.6.160): `#pragma weak A = B''s alias is marked `pweak', the alias that a Darwin target takes where GCC's alias attribute is refused (ccl_weak_take/3, ccl_weak_alias_type/3)
 %% ccl_reader_version(287).   % 287 (1.6.159): a bit-field of a record of no name is refused by the key's place (ccl_mf_record_text/3), where a read that took it is kept; #pragma pack's words and notes changed (pp_pack_at_note/3, pp_pack_end_say/4)
@@ -2118,6 +2119,10 @@ ccl_gnu_inline_item(_, I, I) :- I = function(L, extern, _, N, _, _, Body), ccl_l
     memberchk(inline, Ws), !, ccl_here(F, _), ( nb_current('$ccl_ext_inlines', Ns) -> true ; Ns = [] ), nb_setval('$ccl_ext_inlines', [N-F-L|Ns]).   % C99's external inline definition: its note for the walk's words (1.6.41, ccl_redef_name/6)
 ccl_gnu_inline_item(_, I0, I) :- ccl_lang(c), b_getval('$ccl_gnu_inline', yes), nb_current('$ccl_gnu_inline_at', at(GL)), ( nb_current('$ccl_file_sto_words', Ws) -> true ; Ws = [] ), \+ memberchk(inline, Ws), ccl_ginl_mark(I0, GL, I), !.   % ... AND ON A FUNCTION THAT IS NOT INLINE IT IS IGNORED (1.6.125; clang's -Wignored-attributes): the result's qualifier gattr(ignored(gnu_inline, Line)), which the lowering says at the attribute's line (ir_attr_ignored/1)
 ccl_gnu_inline_item(_, I, I).
+%% gnu_inline in a body is no attribute of the body's function (1.6.169): `void k(void) { float * __attribute__((gnu_inline)) v = 0; }'
+%% said `'gnu_inline' attribute requires function to be marked 'inline'' of k -- the note as it stood before the body
+ccl_gnu_inline_saved(gi(Y, At)) :- ( nb_current('$ccl_gnu_inline', Y) -> true ; Y = no ), ( nb_current('$ccl_gnu_inline_at', At) -> true ; At = none ).
+ccl_gnu_inline_put(gi(Y, At)) :- b_setval('$ccl_gnu_inline', Y), b_setval('$ccl_gnu_inline_at', At).
 ccl_ginl_mark(function(L, S, Ret0, N, Ps, V, B), GL, function(L, S, Ret, N, Ps, V, B)) :- atom(N), ccl_add_gattr(ignored(gnu_inline, GL), Ret0, Ret).
 ccl_ginl_mark(declaration(L, S, Base, [var(N, fn(R0, Ps, V), Init)]), GL, declaration(L, S, Base, [var(N, fn(R, Ps, V), Init)])) :- atom(N), ccl_add_gattr(ignored(gnu_inline, GL), R0, R).
 %% A MACRO FILE'S HEADER BY ITS ABSOLUTE PATH (0.290): the macro file's path is as the inclusion path gave it, relative to the
@@ -2476,7 +2481,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
-    ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
+    ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
     { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L), ccl_fn_line_note(L, NL) }.
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
@@ -3573,7 +3578,7 @@ ccl_hidden_note(S, S) :- ( S = [tok(id, V, _), tok(p, '(', _), tok(str, [104, 10
 %% A VECTOR TYPE'S ATTRIBUTE (0.162): GCC's `vector_size(Bytes)' and clang's `ext_vector_type(N)', in either spelling, are read and
 %% KEPT for the declarator or the alias they stand on (ccl_vec_take/2), where every other attribute is dropped: the declared type
 %% becomes `base(Q, [vector(size | ext, E, Element)])' (the Vector types topic). The note is the item's (reset per item, ccl_externals/4).
-ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]) -> nb_setval('$ccl_vec', vec(K, E)) ; true ).
+ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]), E \= str(_), E \= float(_) -> nb_setval('$ccl_vec', vec(K, E)) ; true ).   % a string or a floating number is no count: clang's `vector_size attribute requires an integer constant', said of the tokens (1.6.169; the lowering refused the type, `not lowered yet')
 ccl_vec_word(vector_size, size).
 ccl_vec_word('__vector_size__', size).
 ccl_vec_word(ext_vector_type, ext).
@@ -3608,8 +3613,8 @@ ccl_layout_scan([tok(id, W, L)|R]) :- memberchk(W, [gnu_inline, '__gnu_inline__'
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(id, K0, _), tok(p, ',', _), tok(int, F, _), tok(p, ',', _), tok(int, A, _), tok(p, ')', _)|R]) :- memberchk(W, [format, '__format__']), ccl_format_kind(K0, K), integer(F), integer(A), !, ccl_gattr_note(format(K, F, A)), ccl_layout_scan(R).   % GCC's format (1.6.109, ir_fmt_fn/4)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(int, P, _), tok(p, ')', _)|R]) :- memberchk(W, [init_priority, '__init_priority__']), integer(P), !, ccl_gattr_note(init_priority(P)), ccl_layout_scan(R).   % C++'s init_priority (1.6.103, cpp_ginit_put/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_lang(c), memberchk(W, [warn_unused_result, '__warn_unused_result__']), !, ccl_gattr_note(fattr(wur)), ccl_layout_scan(R).   % C's warn_unused_result and deprecated (1.6.124, ccl_deprecated_word/1)
-ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs, _), tok(p, E, _)|R]) :- ccl_lang(c), ccl_deprecated_word(W), memberchk(E, [')', ',']), !, atom_codes(M, Cs), ccl_gattr_note(deprecated(L, M)), ccl_layout_scan(R).   % its second argument, the replacement, is no part of the words (1.6.125)
-ccl_layout_scan([tok(id, W, L)|R]) :- ccl_lang(c), ccl_deprecated_word(W), !, ccl_gattr_note(deprecated(L, none)), ccl_layout_scan(R).
+ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs0, _)|R0]) :- ccl_lang(c), ccl_deprecated_word(W), ccl_deprecated_taken([tok(p, '(', 0), tok(str, Cs0, 0)|R0]), ccl_dep_msg(R0, Cs0, Cs, [tok(p, E, _)|R]), memberchk(E, [')', ',']), !, atom_codes(M, Cs), ccl_gattr_note(deprecated(L, M)), ccl_layout_scan(R).   % its second argument, the replacement, is no part of the words (1.6.125); the message in pieces, `deprecated("a" "b")', whole (1.6.169, ccl_dep_msg/4)
+ccl_layout_scan([tok(id, W, L)|R]) :- ccl_lang(c), ccl_deprecated_word(W), !, ( ccl_deprecated_taken(R) -> ccl_gattr_note(deprecated(L, none)) ; true ), ccl_layout_scan(R).   % arguments that are no strings: clang's parse refuses the attribute, and the name is not deprecated (1.6.169, ccl_deprecated_taken/1)
 ccl_layout_scan([tok(K, W, _)|R]) :- memberchk(K, [id, kw]), ccl_fattr_word(W, A), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(fattr(A)), ccl_layout_scan(R).   % GCC's const and pure (1.6.113, ccl_fattr_word/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).   % GCC's noreturn (1.6.15, ccl_noreturn_note/1)
@@ -3620,6 +3625,17 @@ ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(id, M0, _), tok(p, ')', _)|R
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_mode_word(W), ccl_mode_here, !, ( R = [tok(p, '(', _)|_] -> ccl_mode_refuse(W, L) ; ccl_refuse_line(L, ['\'', W, '\' attribute takes one argument']) ).   % GCC's mode (1.6.8, ccl_mode_refuse/2)
 ccl_layout_scan(R0) :- ccl_attr_skip(R0, R), R \== R0, !, ccl_layout_scan(R).
 ccl_layout_scan(_).
+%% `deprecated' alone, with an empty list, or with one or two strings is clang's attribute; `deprecated(1)' and `deprecated("s", 1)'
+%% are `expected string literal as argument of 'deprecated' attribute', said of the tokens (the driver's dr_uattr_arg_words/6), and
+%% the attribute is dropped: the name was deprecated here, and a use of it said so
+ccl_deprecated_taken(R) :- R \= [tok(p, '(', _)|_], !.
+ccl_deprecated_taken([tok(p, '(', _), tok(p, ')', _)|_]) :- !.
+ccl_deprecated_taken([tok(p, '(', _)|R]) :- ccl_dep_strings(R, R1), ( R1 = [tok(p, ')', _)|_] -> true ; R1 = [tok(p, ',', _)|R2], ccl_dep_strings(R2, [tok(p, ')', _)|_]) ).
+ccl_dep_strings([tok(str, _, _)|R], R1) :- ccl_dep_strings_(R, R1).
+ccl_dep_strings_([tok(str, _, _)|R], R1) :- !, ccl_dep_strings_(R, R1).
+ccl_dep_strings_(R, R).
+ccl_dep_msg([tok(str, C1, _)|R0], Cs0, Cs, R) :- !, append(Cs0, C1, Cs1), ccl_dep_msg(R0, Cs1, Cs, R).
+ccl_dep_msg(R, Cs, Cs, R).
 %% GCC'S `const' AND `pure' ON A FUNCTION (1.6.113; GCC's manual, the common function attributes): the qualifier gattr(fattr(K)) of
 %% its result (ccl_gattr_take/2), which the lowering asks of a call thrown away (ir_call_fattr/2) -- the program's functions and
 %% the C library's, glibc's `__attribute_pure__' strlen and `__attribute__ ((__const__))' abs among them. They were read and dropped
@@ -4845,10 +4861,18 @@ ccl_empty_params(Var) :- ( ccl_lang(cpp) -> Var = false ; ccl_c23_ -> Var = fals
 ccl_param_list(_, [], true) --> ccl_p('...'), !.
 ccl_param_list(Env, [P|Ps], Var) --> ccl_param(Env, P), ( ccl_p(','), !, ccl_param_list(Env, Ps, Var) ; { Ps = [], Var = false } ).
 %% C++23: an explicit object parameter, `this Self &self': its type wrapped as this(T), for the desugaring
-ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_run_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_run_notes_put(Sv) }.
-ccl_param(Env, P) --> { ccl_run_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_run_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
+ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
+ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
 ccl_param_rest(Env, Base, param(pack(T), N)) --> ccl_cpp, ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `Ts &&... args': a pack
 ccl_param_rest(Env, Base, P) --> ccl_abstract_or_declarator(Env, Base, N, T00), ccl_attrs, { ccl_vec_take(T00, T0), ccl_layout_clear }, ccl_tie(T0, T), ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
+%% A PARAMETER'S ATTRIBUTES LEAVE NO NOTE FOR ITS FUNCTION (1.6.169): the notes of GCC's weak, alias, section, warn_unused_result,
+%% pure, const, deprecated and format ('$ccl_gattrs') and of gnu_inline stood after the parameter's read and the function's
+%% declarator took them -- `int k(float a, double *p __attribute__((warn_unused_result)))' was a function whose result a call
+%% may not throw away, `void k(char *p __attribute__((weak)))' a weak function, and `__attribute__((deprecated))' on a parameter
+%% its function's. They are put back as they stood before the parameter, with the cleanup's and the constructors' (1.6.8)
+ccl_param_notes_saved(pn(R, G, GI)) :- ccl_run_notes_saved(R), ( nb_current('$ccl_gattrs', G) -> true ; G = [] ),
+    ( nb_current('$ccl_gnu_inline', Y) -> true ; Y = no ), ( nb_current('$ccl_gnu_inline_at', At) -> true ; At = none ), GI = gi(Y, At).
+ccl_param_notes_put(pn(R, G, gi(Y, At))) :- ccl_run_notes_put(R), b_setval('$ccl_gattrs', G), b_setval('$ccl_gnu_inline', Y), b_setval('$ccl_gnu_inline_at', At).
 ccl_param_default(T, N, param(T, N, E)) --> ccl_cpp, ccl_p('='), !, ccl_initializer(E).        % C++'s default argument -- an expression, or a BRACED LIST (`_Pred __pred = {}', every ranges algorithm of libc++ at C++20; the four C++20 headers stopped there, 0.93)
 ccl_param_default(T, N, param(T, N)) --> [].
 
@@ -4998,7 +5022,7 @@ ccl_block_item(Env, Env, using(L, U)) --> ccl_cpp, ccl_line(L), ccl_kw(using), !
 ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_qname(Env, type, Q), ccl_p(';').   % A NAMESPACE ALIAS IN A BLOCK ([namespace.alias], a block-declaration; 1.6.21), as the file scope's (ccl_external//3): `namespace di = deep::inner;' in a body was a syntax error
 ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statement(Env, S), !.   % a typed call by name over an instance begins a statement, no declaration (0.305, ccl_typed_name_stmt_ahead/2)
 ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, Base), ccl_block_declarators(Env0, Base, Ds0), ccl_p(';'), !, { ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },
-    { Sto == typedef -> ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, Ds1), I = typedef(L, Ds1), ccl_note_item(I)
+    { Sto == typedef -> ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT), I = typedef(L, DsT), ccl_note_item(I)   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
     ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_note_item(I0), ccl_block_tag_split(I0, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.
 ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).
@@ -5180,6 +5204,7 @@ ccl_statement_(Env, default(L, S)) --> ccl_line(L), ccl_kw(default), !, ccl_p(':
 %% scope-bound, like Cicili's cleanup); a call is never followed by a block
 ccl_statement_(Env, defer(L, Vars, Body)) --> ccl_line(L), ccl_id(defer), ccl_p('('), ccl_defer_vars(Vars), ccl_p(')'), ccl_peek(p, '{'), !, ccl_compound(Env, Body).
 ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_label_body(Env, S).   % GNU's attributes of the label first (1.6.167, ccl_label_attrs//0)
+ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_label_lead, ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_label_body(Env, S).   % ... and before the label, `__attribute__((unused)) out: ;' (1.6.169, ccl_label_lead//0)
 ccl_statement_(_, empty) --> ccl_p(';'), !.
 ccl_statement_(_, S) --> ccl_line(L), ccl_expr(E), ccl_p(';'), { ccl_stmt_of(L, E, S) }.   % a macro's result may be a statement
 %% GNU'S ATTRIBUTES OF A LABEL (1.6.167; GCC's manual, Label Attributes; clang's ParseLabeledStatement): `out: __attribute__((unused));'
@@ -5189,6 +5214,8 @@ ccl_label_attrs(S0, S) :- S0 = [tok(id, A, _)|_], memberchk(A, ['__attribute__',
 ccl_label_attrs(S, S).
 ccl_label_attr_run --> ccl_id(A), { memberchk(A, ['__attribute__', '__attribute']) }, !, ccl_p('('), ccl_p('('), ccl_balanced, ccl_p(')'), ccl_p(')'), ccl_label_attr_run.
 ccl_label_attr_run --> [].
+%% GNU's attributes before a label's name (1.6.169): clang reads them and says its word of each; the statement was no statement
+ccl_label_lead(S0, S) :- S0 = [tok(id, A, _)|_], memberchk(A, ['__attribute__', '__attribute']), ccl_label_attr_run(S0, S), S = [tok(id, _, _), tok(p, ':', _)|_].
 ccl_bind_cond(L, Tmp, [declaration(L, none, base([], [auto]), [var(Tmp, base([], [auto]), E)]), bindings(L, yes, Ns, id(Tmp))]) -->
     ( ccl_kw(const) ; [] ), ccl_kw(auto), ( ccl_p('&&') ; ccl_p('&') ; [] ), ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_p('='), ccl_expr(E),
     { ccl_own_bound(L, Ps), ccl_gensym(bindif, Tmp), ccl_note_item(declaration(L, none, base([], [auto]), [var(Tmp, base([], [auto]), E)])), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.
@@ -5760,7 +5787,7 @@ ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
 %% (cpp_expr). The imaginary mark `i' after a number stays GNU's (the lexer takes it with the number).
-ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], !, { ccl_far(L), ccl_udl_spelled(E0, Sfx, L, E1) }.
+ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], { \+ memberchk(Sfx, ['__attribute__', '__attribute']) }, !, { ccl_far(L), ccl_udl_spelled(E0, Sfx, L, E1) }.   % ... but GNU's attribute word after a bit-field's width, `unsigned m : 5 __attribute__((unused));', which was the literal's suffix and the list its call (1.6.169)
 ccl_udl(E0, udl(if, E0)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(kw, if, L)], !, { ccl_far(L) }.   % `3if' (0.179): <complex>'s suffix, which lexes as the keyword
 ccl_udl(E, E) --> [].
 %% ... AN INTEGER'S SPELLING THAT IS NOT ITS VALUE'S DECIMAL DIGITS (1.6.100; [lex.ext]/3): a hexadecimal, an octal, a binary one

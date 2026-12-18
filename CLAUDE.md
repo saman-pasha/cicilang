@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.168 the versions are: the module 1.6.168 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 296 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 326 (`ccl_lowering_version/1`,
+At 1.6.169 the versions are: the module 1.6.169 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 297 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 327 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -234,6 +234,10 @@ In `RULES.md`:
   their sentences compared that rebuild with clang++'s whole build of the twin; five of nine sentences were wrong in
   their direction. A build is timed after a change of its file, a cache that can serve the timed run is off or is named
   in the words, and a number that looks too good is asked what it measured before it is written.
+- A PROBE ASKS THE CLANG THAT THE GATES ASK (1.6.169): the box has `/usr/bin/clang`, clang 18, beside the gates' clang 23,
+  which only the gates' environment puts first on the path. A probe in a shell without it showed twenty words of a rule of
+  1.6.167 as wrong, by clang 18's answers, and the rule was right. A probe whose answer decides a rule says `clang
+  --version` first, and a table's generator names the clang that it asked in the file that it writes.
 - A FINDING THAT ANOTHER PROGRAM'S AUTHOR REPORTS IS RUN FROM ITS REDUCTION, ITS CAUSE IS FOUND HERE, AND THE FORMS
   BESIDE IT ARE PROBED (0.290): of thirteen findings of a program of 25,000 lines, the cause that the report supposed
   was wrong for one (`<netdb.h>` was lost to a comment on a `#define` line, not to the feature macros) and too narrow
@@ -407,7 +411,9 @@ module/gen-libattrs.sh      writes library/ccl_libattrs.pl: the C library's func
 module/gen-attrs.pl         writes library/ccl_attrs.pl: clang's attribute spellings in its own order, read out of
                             libclang-cpp.so, what clang knows and may suggest in each syntax and scope, and its words of a
                             file's object and of a function in seven forms of each, from clang's own answers in C and C++
-                            for two machines (1.6.167)
+                            for two machines (1.6.167); and of eight subjects more, of each form of an attribute's
+                            arguments, of two attributes on one declaration, the names that GCC knows and when each word
+                            is said, each line asked again after one that clang dies on (1.6.169)
 module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's architecture and the extensions whose macros
                             over the CPU are not the architecture's, from clang's -### and -E -dM (1.6.165)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
@@ -464,7 +470,9 @@ library/ccl_libattrs.pl     clang 23's library builtins that are const or pure, 
                             When, Type), loaded at a unit's first call thrown away of a function that no declaration marks
 library/ccl_attrs.pl        clang 23's attribute names, generated (1.6.167): ccl_attr_name_row(I, Ns), sixty a row,
                             ccl_attr_scopes(Ss), ccl_attr_known(Name, Key, Lang, Arch), ccl_attr_has/4, ccl_attr_ignored/3 and
-                            ccl_attr_on(Name, Subject, Lang, Arch, Words), loaded at a file's first attribute
+                            ccl_attr_on(Name, Subject, Lang, Arch, Words), loaded at a file's first attribute; and
+                            ccl_attr_ignored_but/4, ccl_attr_gcc/3, ccl_attr_msg/5, ccl_attr_args(Name, Subject, Forms,
+                            Lang, Arch, Ids), ccl_attr_mode/6 and ccl_attr_pair/6 (1.6.169)
 library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1.6.165): ccl_arm_cpu_arch(Cpu, Arch),
                             ccl_arm_cpu_ext(Cpu, Ext) and ccl_arm_cpu_ext_macro(Cpu, Ext, Name, Body), loaded at a run's first
                             such flag
@@ -737,7 +745,12 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             no path reaches, each for the driver gate; enumagain.c over enumagain.h, a library header's
                             typedef of an enum of no tag read again under the program's own header, for the driver
                             gate, and redef_tdenum.c, the program's own second definition of one, for the reader gate's
-                            k170 (1.6.168)
+                            k170 (1.6.168); attrargs.c, clang's errors of an attribute's arguments, attrpairs.c, two
+                            attributes that are not compatible, attrscopes.c, an attribute's subject in every scope, two
+                            declarators and GCC's position, attrscopes2.c, the shapes that the walk leaves, attrclang.c
+                            and attrclang2.c, a predefined macro as an attribute's scope, paramattrs.c, a parameter's
+                            attributes, which are no function's, and depargs.c, deprecated with arguments that are no
+                            strings, each for the driver gate (1.6.169)
 test/c/syslib/include/      library headers of the gates' own (1.6.166), a library directory of the reader gate's and the
                             driver gate's runs by COCOLOG_LIBRARY: the forms of Apple's SDK that the mac job met --
                             lk_types/lk_intmax.h, lk_machine.h over lk_i386/lk_arch.h and lk_arm/lk_arch.h, lk_plain.h,
@@ -947,7 +960,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             over four types, built as C and as C++ (1.6.164); extvectors.c, ext vectors' swizzles as values,
                             places and assigned, built as C and as C++ (1.6.165); weaklate.c over weaklate.h, #pragma weak
                             after an #include of the program's own header that follows the file's own __STDC_WANT_* macro
-                            (1.6.166); labelattrs.c, GNU's attributes of a label (1.6.167)
+                            (1.6.166); labelattrs.c, GNU's attributes of a label (1.6.167); blocktypedefs.c, a block's
+                            typedefs with an alignment and GNU's attributes before a label's name (1.6.169)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1323,7 +1337,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             unknownattrs.cpp over ../c/syslib/include/lk_attrs.h, the attributes that clang++ does not
                             know, and attrsubjects.cpp and attrsubjects3.cpp, an attribute's words by its subject in C++
                             and the shapes of which no subject is told, for the driver gate (1.6.167); cfgknown.cpp,
-                            what clang++'s CFG knows of a condition, a constant alone, for the driver gate (1.6.168)
+                            what clang++'s CFG knows of a condition, a constant alone, for the driver gate (1.6.168);
+                            attrscopes.cpp, an attribute's subject in a namespace, a linkage specification and a class,
+                            and attrscopes2.cpp, the shapes that the walk leaves in C++, for the driver gate (1.6.169)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1615,7 +1631,8 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             a noexcept function through clang++'s __clang_call_terminate, and anontargs.cpp, an unnamed
                             namespace's class, object and function as a qualified name's template arguments and its
                             names in its namespace's later blocks (1.6.165); labelattrs.cpp, GNU's attributes of a label in
-                            C++, a labeled declaration's cleanup among them (1.6.167)
+                            C++, a labeled declaration's cleanup among them (1.6.167); bitattrs.cpp, GNU's attributes
+                            after a bit-field's width, beside a literal's own suffix (1.6.169)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

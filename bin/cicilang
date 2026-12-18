@@ -138,6 +138,7 @@ while [ $# -gt 0 ]; do
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
+    -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
     -f*|-pedantic|-g*) ;;   # accepted for clang's sake
     -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
     *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1 ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;
