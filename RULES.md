@@ -3504,14 +3504,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `library/include` are the one exception; C++ compiles against libc++ as it is. (0.41)
 - They sit in each `$COCOLOG_LIBRARY` directory plus `/include` (`ccl_own_include_dirs/1`): after libc++'s tree in C++,
   before `/usr/local/include` and the system's headers. The guard is `_CICILANG_<NAME>_H` (`__CCL_STDATOMIC_H`). (M2)
-- `stddef.h`: LP64's `size_t`, `ptrdiff_t`, `wchar_t` (C only), `max_align_t`, `NULL` as `((void *)0)` in both
-  languages (C++'s `NULL` reads as C's cast), `offsetof` over `__builtin_offsetof`; at C23 `nullptr_t` and
-  `unreachable()`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include <stddef.h>` and
-  the others clang's header names, on every inclusion, as clang's header clears it (0.179): left defined, it made every
-  later inclusion one more request, which libc++ 18's `<stddef.h>` answers by `#include_next` alone -- so at C++23,
-  whose headers include `<cstddef>` after a C header, `::nullptr_t` was never declared, `<cstddef>` stopped at its
-  `#error` and a read stopped at its first `nullptr_t`: `<complex>` at `unique_ptr<T[]>::reset`, its literal operators
-  lost (a partial read is silent). libc++ 21's `<stddef.h>` reads no request. `complexlit.cpp`. (0.93, 0.179)
+- `stddef.h`: LP64's `size_t`, `ptrdiff_t`, `wchar_t` (C only, the target's `__WCHAR_TYPE__`: an `unsigned int` on aarch64 Linux,
+  where it was an `int` on every machine until 1.6.181, and C's `L'a'` and `L"x"`'s elements are of that type too, `ccl_type_of/2`
+  and `ir_expr_/4` by `ir_wchar_words/1`, where they were `wchar_t` of no integer that `_Generic` took; fixtures
+  `test/c/run/widechars.c` and `widechars2.c`, a file that declares no `wchar_t`, the compile gate's and the cross gate's),
+  `max_align_t`, `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads as C's cast), `offsetof` over `__builtin_offsetof`;
+  at C23 `nullptr_t` and `unreachable()`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include
+  <stddef.h>` and the others clang's header names, on every inclusion, as clang's header clears it (0.179): left defined, it made
+  every later inclusion one more request, which libc++ 18's `<stddef.h>` answers by `#include_next` alone -- so at C++23, whose
+  headers include `<cstddef>` after a C header, `::nullptr_t` was never declared, `<cstddef>` stopped at its `#error` and a read
+  stopped at its first `nullptr_t`: `<complex>` at `unique_ptr<T[]>::reset`, its literal operators lost (a partial read is
+  silent). libc++ 21's `<stddef.h>` reads no request. `complexlit.cpp`. (0.93, 0.179)
 - `stdarg.h`: `va_list` is `__builtin_va_list`, `va_start`, `va_arg`, `va_end`, `va_copy` the builtins; glibc's
   `__need___va_list` gets `__gnuc_va_list` alone, as from clang's header. `test/c/run/varargs.c`. (0.108)
 - `limits.h` defines `_GCC_LIMITS_H_` and the limits from the predefined macros (`__INT_MAX__` and kin, the widths at
@@ -20471,19 +20474,19 @@ in the first topic (The ccllib gate).
   applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
   header's name after the include's chain. They are said at once, in the function's order of its words
   (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
-- ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3;
-  `ir_deprecated_use/3`, `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`,
-  `dr_deprecated_file/5`, `dr_top_id/4`): a name whose declaration has `deprecated` -- GCC's
-  `__attribute__((deprecated))` and `((deprecated("words")))`, C23's `[[deprecated]]` and `[[deprecated("words")]]` --
-  is `'old1' is deprecated [-Wdeprecated-declarations]`, with the words `'old2' is deprecated: use new1`, at each call
-  by the name, each value of the name -- an object's and a function's taken as a pointer -- and each place of it, an
-  assignment's left side; and clang's note `'old1' has been explicitly marked deprecated here` stands at the attribute's
-  line, in the file that declares the name: the reader's line names no file, so the driver finds it by the tokens -- the
-  file itself, then each header that it includes, a library's too, the first that names the name outside every brace
-  within three lines of the attribute's line, and where none does, a block's declaration, the file itself (1.6.125: the
-  file that writes the word `deprecated` at that line is asked first, and the word stands at the name's own line; the
-  rules of 1.6.125 below). A use in a function that is deprecated itself says none. Said at once, before a word that the
-  body keeps to its end. Each built with no word. The driver gate's checks of 1.6.124. (1.6.124, 1.6.125)
+- ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3; `ir_deprecated_use/3`,
+  `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`, `dr_deprecated_file/5`, `dr_top_id/4`): a
+  name whose declaration has `deprecated` -- GCC's `__attribute__((deprecated))` and `((deprecated("words")))`, C23's
+  `[[deprecated]]` and `[[deprecated("words")]]` -- is `'old1' is deprecated [-Wdeprecated-declarations]`, with the words `'old2'
+  is deprecated: use new1`, at each call by the name of a function -- a call through a pointer's name says the value's word once
+  (`ir_deprecated_call/1`, 1.6.181; it said two) --, each value of the name -- an object's and a function's taken as a pointer --
+  and each place of it, an assignment's left side; and clang's note `'old1' has been explicitly marked deprecated here` stands at
+  the attribute's line, in the file that declares the name: the reader's line names no file, so the driver finds it by the tokens
+  -- the file itself, then each header that it includes, a library's too, the first that names the name outside every brace within
+  three lines of the attribute's line, and where none does, a block's declaration, the file itself (1.6.125: the file that writes
+  the word `deprecated` at that line is asked first, and the word stands at the name's own line; the rules of 1.6.125 below). A
+  use in a function that is deprecated itself says none. Said at once, before a word that the body keeps to its end. Each built
+  with no word. The driver gate's checks of 1.6.124, and of 1.6.181 over `test/c/depcalls.c`. (1.6.124, 1.6.125, 1.6.181)
 - THE WORDS OF A CALL THAT A MACRO'S BODY WRITES (1.6.167; clang's DiagnosticRenderer, its macro backtrace; the driver's
   `dr_macro_calls/5`, `dr_fn_macro/3`, `dr_define_body/4`, `dr_macro_subst/6`, `dr_line_file/2`, `dr_line_notes/2`,
   `dr_macro_note/3`, `dr_call_macro/4`, `dr_macro_body/3`, the preprocessor's `pp_macro_place/3`): a format's and a
@@ -20656,7 +20659,7 @@ in the first topic (The ccllib gate).
   each of its parameters of type words, `*`, a name or none, and an array's bounds is a declaration of its own. TWO
   DECLARATORS AND MORE: a list before the first declarator's `*` or name is each one's, and clang says its words of each
   -- `__attribute__((cold)) int a, b;` twice, `__attribute__((cold)) int a, *b, c[2];` three times --, a declarator's
-  own list once. NOT TOLD: two function declarators; a bit-field whose width is no literal; a list after a body that
+  own list once; two function declarators and more since 1.6.181 (`dr_uattr_more_fns/5`). NOT TOLD: a bit-field whose width is no literal; a list after a body that
   declares an object; a block's `extern`; a class that is `final`, a member function and C++'s other declarators.
   `test/c/attrscopes.c`, 101 lines of clang's on two machines, 73 of them `only applies to`, `test/cpp/attrscopes.cpp`,
   25 lines, and `attrscopes2.c` and `test/cpp/attrscopes2.cpp`, the shapes that the walk leaves, one word and none (a
@@ -20683,21 +20686,71 @@ in the first topic (The ccllib gate).
   function's type, fi(Params, Variadic, PointerResult, Array, NamePlace) -- each parameter a pointer to a character, another
   pointer or an array, an integer's type words, another type, or unknown where a typedef's name or a parenthesized shape stands;
   C's `()` no prototype, C++'s none; a `*` before the declarator, or a declarator inside another, a pointer result, and so is a
-  typedef's name among the specifiers where the file's typedef has a `*` or a pointer's typedef (`dr_uattr_tynames/5`). A CALLING
-  CONVENTION and `noreturn`, attributes of a function's type, say a function's words, `'stdcall' calling convention is not
-  supported for this target`, once for every declarator, an array of the pointers' too, and no argument's word. NONNULL is
-  `'nonnull' attribute applied to function with no pointer arguments` where no parameter is a pointer and no `...` ends them.
-  SENTINEL is `'sentinel' attribute only supported for variadic functions` of an object, a block's and a static local's of no
-  `...`, the subject's word of a typedef and a member, and `'sentinel' attribute requires named arguments` of `()`. ALLOC_SIZE is
-  `'alloc_size' attribute only applies to return values that are pointers` where the result is no pointer, else each argument in
-  its order is `'alloc_size' attribute parameter 1 is out of bounds` or `'alloc_size' attribute argument may only refer to a
-  function parameter of integer type` at the argument's line, errors. FORMAT(printf, F, A) is `'format' attribute parameter 2 is
-  out of bounds`, `format argument not a string type` where F's parameter is no pointer to a character, and of A, where `...` ends
-  the parameters, `'format' attribute parameter 3 is out of bounds` where A is not its place, else `GCC requires a function with
-  the 'format' attribute to be variadic [-Wgcc-compat]` at the declarator's name and the error where A is not after F. An array of
-  the pointers and C's `()` say the subject's words of the four. Declarators of other types under one list say each one's words in
-  their order, an object among them its own. A parameter's type that the tokens do not tell says nothing. Each said nothing, or
-  the subject's word.
+  typedef's name among the specifiers where the file's typedef has a `*` or a pointer's typedef (`dr_uattr_tdkind/2`), and a
+  parameter of a typedef's name alone has the typedef's kind since 1.6.181. A CALLING CONVENTION and `noreturn`, attributes of a
+  function's type, say a function's words, `'stdcall' calling convention is not supported for this target`, once for every
+  declarator, an array of the pointers' too, and no argument's word. NONNULL is `'nonnull' attribute applied to function with no
+  pointer arguments` where no parameter is a pointer and no `...` ends them. SENTINEL is `'sentinel' attribute only supported for
+  variadic functions` of an object, a block's and a static local's of no `...`, the subject's word of a typedef and a member, and
+  `'sentinel' attribute requires named arguments` of `()`. ALLOC_SIZE is `'alloc_size' attribute only applies to return values
+  that are pointers` where the result is no pointer, else each argument in its order is `'alloc_size' attribute parameter 1 is out
+  of bounds` or `'alloc_size' attribute argument may only refer to a function parameter of integer type` at the argument's line,
+  errors. FORMAT(printf, F, A) is `'format' attribute parameter 2 is out of bounds`, `format argument not a string type` where F's
+  parameter is no pointer to a character, and of A, where `...` ends the parameters, `'format' attribute parameter 3 is out of
+  bounds` where A is not its place, else `GCC requires a function with the 'format' attribute to be variadic [-Wgcc-compat]` at
+  the declarator's name and the error where A is not after F. An array of the pointers and C's `()` say the subject's words of the
+  four. Declarators of other types under one list say each one's words in their order, an object among them its own. A parameter's
+  type that the tokens do not tell says nothing. Each said nothing, or the subject's word.
+- ... AND A FUNCTION'S OWN (1.6.181; clang's handleNonNullAttr, handleSentinelAttr, handleAllocSizeAttr, handleFormatAttr,
+  handleNoCfCheckAttr and its checks of the calling conventions, of pcs and of regparm; `dr_uattr_fn_note/5`,
+  `dr_uattr_fn_words/7`, `dr_uattr_nonnull_idx/10`, `dr_uattr_cc_variadic/5`, `dr_uattr_cf_word/6`, `dr_uattr_cf_rule/8`,
+  `dr_uattr_tdkind/2`; fixtures `test/c/fnargs.c` and its C++ twin, on x86-64 and aarch64, and `test/c/fnpcs.c`, the driver gate's
+  checks): a function's declaration keeps its type by the declaration's number, fi/5 as a pointer's, and the four attributes say a
+  pointer's words of it -- of C's `()` sentinel's `requires named arguments` and the others' an object's, `'nonnull' attribute
+  only applies to functions, methods, and parameters` --; the table's words of the arguments' count stay first. NONNULL(I, ...)
+  is, of each index in its order, `'nonnull' attribute parameter N is out of bounds` where it is below 1 or past the parameters
+  and no `...` ends them, an error and the last word, else `'nonnull' attribute only applies to pointer arguments` where its
+  parameter is no pointer, and after them the bare form's `applied to function with no pointer arguments` where no error stopped
+  them, of a function and of a pointer to one. SENTINEL(N, P) is `'sentinel' parameter 1 less than zero` and `'sentinel' parameter
+  2 not 0 or 1`, errors, then the bare form's words, a typedef's and a member's subject word too; a negative whole number is its
+  value. A CALLING CONVENTION THAT REFUSES `...` -- vectorcall, regcall, swiftcall and swiftasynccall -- of a function or a
+  pointer whose parameters end in `...` is clang's error `variadic function cannot use vectorcall calling convention` where the
+  target takes the convention. NOCF_CHECK is `'nocf_check' attribute ignored; use -fcf-protection to enable the attribute` of a
+  function, of an object of each kind and of a pointer to a function, once for the declaration and before its declaration
+  attributes' words, and of a record, an enumeration, an enumerator and a label `... only applies to functions and function
+  pointers`, on aarch64 `unknown attribute 'nocf_check' ignored`; PCS("aapcs") and PCS("aapcs-vfp") of a function and of a pointer
+  to one are `'pcs' calling convention is not supported for this target`, another string clang's error `invalid PCS type`;
+  REGPARM(N) on aarch64 is clang's error `'regparm' is not valid on this platform`. A parameter or a result of a typedef's name
+  alone has the kind of the file's typedef, a `char *`'s a string's. Each said nothing. AN ATTRIBUTE OF A FUNCTION'S TYPE ON AN
+  OBJECT -- noreturn, a calling convention, pcs and regparm, not nocf_check, whose word is its own -- of an object, a block's, a
+  static local, a member and a typedef is `'noreturn' only applies to function types; type here is 'int'`, of each declarator by
+  its own type and in their order (`dr_uattr_tyhere/5`, `dr_uattr_ty_note/5`, `dr_uattr_ty_head/3`, `dr_uattr_ty_decl/3`,
+  `dr_uattr_ty_compose/3`; fixture `test/c/tyhere.c`, the driver gate's check): the type as clang spells it, the base's words in
+  their canonical order, `unsigned int`, `long double`, `signed char`, a tag, `const` and `volatile` before them, then the `*`s
+  and their qualifiers and the bounds, `int (*)[3]`, `char *const`, a parenthesized pointer's `int (*)` -- clang keeps the
+  parentheses --, and a typedef's name with its type, `'t4' (aka 'int')`, composed with the declarator's own `*`s and bounds, `'A3
+  *' (aka 'int (*)[3]')`, of a parameter its own type, `'int[3]'` unadjusted, by its declaration (`dr_uattr_param_ty/3`), and in
+  C++ `bool`, a reference's `'int &'` and a class's name, `'S5'` (`dr_uattr_classes/2`); `preserve_none` says after each type's
+  word of a list before the declarators clang's second word, `'preserve_none' attribute only applies to functions and function
+  pointers`, and a list after a declarator its type's word alone; a declarator that the tokens do not spell says nothing. A
+  DECLARATION OF SEVERAL FUNCTIONS, `__attribute__((nonnull)) void fe(int), ff(char *);`, says the specifiers' lists' words by
+  each declarator's type, `d(J, Word)`, and its own lists' of each (`dr_uattr_more_fns/5`, `dr_uattr_fns_marks/11`), and a calling
+  convention's first word alone, since clang holds the attribute invalid after it; a list before a declarator past the first, `int
+  a, __attribute__((unused)) b;`, is read (reader 308, `ccl_init_declarators//3`), where it stopped the read, `could not read this
+  item`, in C and in C++ (fixtures `test/c/twofns.c`, `test/cpp/twofns.cpp`, `test/c/typarams.c` and `test/cpp/tyhere.cpp`, the
+  driver gate's check). FORMAT'S ARCHETYPES (`dr_uattr_fmt_kind/2`; fixture `test/c/fmtkinds.c`): printf's checks of the format's
+  parameter and of the first argument's are each archetype's that clang knows -- syslog, printf0, freebsd_kprintf, kprintf,
+  zcmn_err, os_log, os_trace, strfmon, NSString, CFString and the gnu_ forms --, strftime's third argument other than 0 is clang's
+  error `strftime format attribute requires 3rd parameter to be 0`, the GCC diagnostics' archetypes say nothing, and another name
+  is `'format' attribute argument not supported: bogus`, the attribute as written; each said nothing. A LIBRARY HEADER'S TYPEDEF
+  among the specifiers, `size_t`, `FILE`, `uint8_t`, `caddr_t`, is a type's name of the walk, by the reader's table of the unit's
+  typedefs (`dr_uattr_libtd/2`), where the declaration was read by no rule: a parameter of it has the kind of its type
+  (`dr_uattr_canon_kind/2`), and an object's `type here is` names it with its canonical type, `'size_t' (aka 'unsigned long')`,
+  `'FILE *' (aka 'struct _IO_FILE *')`, the variable argument list's `'__builtin_va_list'`, a record of no tag by the typedef that
+  names it, `'mbstate_t' (aka '__mbstate_t')` and `'div_t'` with no aka (`dr_uattr_lib_text/2`, `dr_uattr_canon_text/2`); a
+  typedef's qualifiers over a pointer stand after its `*`, `'const caddr_t *' (aka 'char *const *')`, the file's typedefs' too
+  (`dr_uattr_qual_text/3`, which spelled `'const char **'`), and C++'s character types are type words (fixtures
+  `test/c/libtypes.c` and `test/cpp/libtypes.cpp`, the driver gate's check).
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_item_words/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
   `ccl_attr_msg/5`): `__attribute__((noreturn(1)))` is `'noreturn' attribute takes no arguments`,
@@ -20867,14 +20920,17 @@ in the first topic (The ccllib gate).
   L"ab")` in a unit that declares no `wchar_t`, as one over Apple's `<stdio.h>` alone, said `format specifies type
   'wchar_t *' (aka 'int *') but the argument has type 'int *'`, and a unit whose own typedef of the name is another
   type said it on aarch64. The name's type was asked.
-- IN C++ A DEPRECATED FUNCTION OF C LINKAGE (1.6.170; clang++'s -Wdeprecated-declarations; the reader's
-  `ccl_gattrs_kept/3`, `ccl_dep_notes_less/2`, `ccl_dep_split/2`, `ccl_member_dep/2`, the lowering's `ir_dep_named/1`;
-  fixture `test/cpp/macdeprecated.cpp` over `lk_macstdio.h`): `sprintf(b, "x")` in C++ over Apple's `<stdio.h>`, whose
-  `sprintf` and `vsprintf` have `__deprecated_msg(...)`, is `'sprintf' is deprecated: This function is provided for
-  compatibility reasons only. ...` with its notes. The reader notes GNU's `deprecated` on a function's declarator in C++
-  too, the qualifier `gattr(deprecated(Line, Words))` of its type, and drops it from every other declarator and at a
-  tag; the lowering says the word of a name that is the function's own, one that the desugaring gave no other symbol.
-  In C++ no deprecated name was said (Not done: the rest of C++'s).
+- IN C++ A DEPRECATED FUNCTION OF C LINKAGE (1.6.170; clang++'s -Wdeprecated-declarations; the reader's `ccl_gattrs_kept/3`,
+  `ccl_dep_notes_less/2`, `ccl_dep_split/2`, `ccl_member_dep/2`, the lowering's `ir_dep_named/1`; fixture
+  `test/cpp/macdeprecated.cpp` over `lk_macstdio.h`): `sprintf(b, "x")` in C++ over Apple's `<stdio.h>`, whose `sprintf` and
+  `vsprintf` have `__deprecated_msg(...)`, is `'sprintf' is deprecated: This function is provided for compatibility reasons only.
+  ...` with its notes. The reader notes GNU's `deprecated` on a function's declarator in C++ too, the qualifier
+  `gattr(deprecated(Line, Words))` of its type, and since 1.6.181 on an object's declarator of a namespace's declaration and of a
+  block's that is no typedef (`ccl_dep_object/0`; fixtures `test/cpp/depobjs.cpp` and `test/cpp/deptypedefs.cpp`, the driver
+  gate's checks), and drops it from every other declarator -- a typedef's, whose note at a block made each object of the type `'y'
+  is deprecated`, and a member's -- and at a tag; the lowering says the word of a name that is the function's own, one that the
+  desugaring gave no other symbol. In C++ no deprecated name was said, and no object's until 1.6.181 (Not done: a typedef's, a
+  member's and a tag's).
 - THE NOTE OF A DEPRECATED NAME WHOSE ATTRIBUTE A MACRO WRITES (1.6.170; `dr_deprecated_file/5`, `dr_dep_attr_macro/2`,
   `dr_dep_attr_note/4`, `dr_top_id/4`; fixtures `test/c/macdeprecated.c`, `test/cpp/macdeprecated.cpp`): the header's
   line has the macro's name and no `deprecated`, and the note was said in the file that used the name where a name of
@@ -24834,13 +24890,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the program's own header and file; the tables pair's run on Apple silicon is the mac job's to prove; a thunk returns the
   `this` that it was given where clang's returns `undef`, which no caller reads; and a header of the program's own that
   `<...>` finds through `-I` is read as the library's (the record of the roots below).
-- WHAT 1.6.179 AND 1.6.180 LEAVE (the rules of const and pure, of a predefined macro's line and of a pointer to a function's
-  subject and type): of a pointer to a function, `nonnull` and `sentinel` with arguments, `format` of another archetype
-  (strftime's, NSString's) and a parameter of a typedef's type say no word, nor `vectorcall` and `regcall` on one of `...` the
-  x86-64 error `variadic function cannot use vectorcall calling convention`; C++'s use of a deprecated block's pointer to a
-  function says no `'lp' is deprecated`; `pcs`, `nocf_check` and `regparm` where the target has them not say no word, of a
-  function or an object either; and the order table holds the sets that the generator asked, so a target or a flag of another set
-  may name a line that clang's buffer has not.
+- WHAT 1.6.179 TO 1.6.181 LEAVE (the rules of const and pure, of a predefined macro's line and of a pointer's and a function's
+  attributes): a qualified name among C++'s specifiers, `std::size_t`, is read by no rule of its attributes; C++'s use of a
+  deprecated typedef, member or tag says no word; and the order table holds the sets that the generator asked, so a target or a
+  flag of another set may name a line that clang's buffer has not.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
   alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
   the instance, where clang++ says the word at the template's line and the note `in instantiation of template class

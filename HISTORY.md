@@ -497,6 +497,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.178 | an Apple system of any vendor as a Darwin target and the SDK's word of it as clang's -- a vendor other than Apple's, arm64 for aarch64 --, the check of Apple's other systems without the Mac's own macros, a thunk of an Apple arm64 D1's `this`, `-imacros`, `-include`'s and `-imacros`'s missing file under `-E`, a header lowered once by its file, `#include_next`'s absolute path, no unused-result word of a const function of no value | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 726, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 27 of 27 broken copies caught |
 | 1.6.179 | const and pure on a function of no value as clang's `attribute ignored`, in C and in C++ with its brackets' spelling, and on an object of any type `only applies to functions`; a pointer to a function's and a typedef's function type's attributes told; a predefined macro defined again by the file or by `-D` with its note at clang's `<built-in>` line, by the order of `module/gen-predeforder.pl`; a value's notes of a predefined macro; the note of the last `-D`; each macro of one line; under `-E` the program's own header's #include that finds nothing | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 729, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 38 of 38 broken copies caught |
 | 1.6.180 | a pointer to a function's nonnull, sentinel, alloc_size, format and calling conventions by its function's type, its array's and C's `()`'s the object's words, declarators of other types each its own; a constant past 2^59 converted to a narrower type; `-E` after an #include that finds no file, its `In file included from` lines and the text after it; `-include`'s `./FILE`; a function-like macro's name as an object's; C++'s `packed` where it packs nothing and a tag's declaration alone in clang++'s words | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 735, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 53 of 53 broken copies caught |
+| 1.6.181 | a function's own nonnull indexes, sentinel's arguments, alloc_size and format by its parameters and result, C's `()` an object's words; a parameter's and a result's typedef by its kind; vectorcall, regcall, swiftcall and swiftasynccall over `...`; nocf_check, pcs and regparm in clang's words; noreturn, a calling convention, pcs and regparm on an object with each declarator's type spelled as clang's; a call through a deprecated pointer said once | flow 0 findings, the step's driver checks ok; its chain did not run (1.6.182's carries it); 97 of 97 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38642,3 +38643,132 @@ over the same tree, and the line above is that run's.
 **THE MAC JOB OVER 1.6.179** (run 50458030056) was cancelled 49 minutes in, while its driver gate ran, by no step of this
 session: its reader and compile gates were GREEN, and 361 of the driver gate's checks had passed with none failed. The objects
 gate, the proof and the Mac's gate did not run. The job over this step's commit runs them.
+
+## 1.6.181 — a function's own nonnull, sentinel, alloc_size and format, a calling convention over `...`, nocf_check, pcs and regparm, a function type's attribute on an object, several functions in one declaration, C++'s deprecated objects, format's archetypes
+
+**1.6.181: THE ATTRIBUTES OF A FUNCTION'S TYPE THAT 1.6.180 LEFT.** 1.6.180 gave a pointer to a function the words of its
+function's type. A function's own declaration had none of them: `void b1(int, char *) __attribute__((nonnull(1)));` said no
+word where clang says `'nonnull' attribute only applies to pointer arguments`. Each form was probed against clang 23 first, on
+x86-64 and on aarch64, and each rule is held to clang's words by the driver gate.
+
+**A FUNCTION'S TYPE.** The walk keeps a function's type by its declaration's number, as a pointer's: its parameters' kinds,
+whether `...` ends them, and whether its result is a pointer. nonnull, sentinel, alloc_size and format say a pointer's words of
+it. C's `()` says sentinel's `requires named arguments` and the others' words of an object.
+
+**THE ARGUMENTS.** nonnull's indexes are clang's in their order: an index below 1 or past the parameters, where no `...` ends
+them, is `'nonnull' attribute parameter 1 is out of bounds`, an error and the last word; an index of a parameter that is no
+pointer is `'nonnull' attribute only applies to pointer arguments`; and after them the bare form's `applied to function with no
+pointer arguments` where no error stopped them. sentinel's two arguments are `'sentinel' parameter 1 less than zero` and
+`'sentinel' parameter 2 not 0 or 1`, errors, then the bare form's words; a typedef's and a member's sentinel says its subject's
+word after the errors of its arguments, as clang's does. Each, of a function and of a pointer to one, said nothing.
+
+**A TYPEDEF'S KIND.** A parameter of a typedef's name alone has the kind of the file's typedef: `typedef char *CP;` is a string
+for format, `typedef int TI;` an integer for alloc_size and no pointer for nonnull, and an array's typedef a pointer, as a
+parameter's type adjusts. Each was a type that the tokens did not tell, and it said nothing.
+
+**A CALLING CONVENTION OVER `...`.** vectorcall, regcall, swiftcall and swiftasynccall of a function or a pointer whose
+parameters end in `...` are clang's error `variadic function cannot use vectorcall calling convention` where the target takes
+the convention; on aarch64 vectorcall and regcall keep their `not supported for this target`.
+
+**NOCF_CHECK, PCS AND REGPARM.** The table of clang's words, which module/gen-attrs.pl asked of an attribute with no arguments
+or of a word that names no type, has none of them. nocf_check is `'nocf_check' attribute ignored; use -fcf-protection to enable
+the attribute` of a function, of an object of each kind and of a pointer to a function, once for the declaration and before
+its declaration attributes' words, and of a record, an enumeration's key, an enumerator and a label `... only applies to
+functions and function pointers`, on aarch64 `unknown attribute 'nocf_check' ignored`. pcs("aapcs") and pcs("aapcs-vfp") are `'pcs' calling convention is not
+supported for this target` of a function and of a pointer, another string clang's error `invalid PCS type`. regparm on aarch64
+is clang's error `'regparm' is not valid on this platform`.
+
+**AN ATTRIBUTE OF A FUNCTION'S TYPE ON AN OBJECT.** noreturn, the calling conventions, pcs and regparm on an object, a
+block's, a static local, a member and a typedef are clang's `'noreturn' only applies to function types; type here is 'int'`,
+of each declarator by its own type and in their order. The walk spells the type as clang does: the base's words in their
+canonical order, `unsigned int`, `long double`, `signed char`, a tag, `const` and `volatile` before them, then the `*`s and
+their qualifiers and the bounds, `int (*)[3]`, `char *const`, a parenthesized pointer's `int (*)`, whose parentheses clang
+keeps, and a typedef's name with the typedef's type after it, `'t4'
+(aka 'int')`, composed with the declarator's own `*`s and bounds, `'A3 *' (aka 'int (*)[3]')`. preserve_none says clang's
+second word, `'preserve_none' attribute only applies to functions and function pointers`, after each type's word of a list
+before the declarators. The walk reads a pointer to an array, `int (*k)[3]`, and a parenthesized pointer, `(*q)`, as an
+object's declarators now: a list before them said no word of them. Each said nothing; the generator's table has no such word,
+since it names the type.
+
+**A DECLARATION OF SEVERAL FUNCTIONS.** `void fi(int), __attribute__((nonnull)) fj(int);` stopped the read: `could not read
+this item`. GCC's lists before a declarator past the first are read now, in C and C++, `int a, __attribute__((unused)) b;`
+among them, and the reader is 308. The walk reads a declaration of several functions, `__attribute__((nonnull)) void fe(int),
+ff(char *);`: the specifiers' lists say their words by each declarator's type, as clang applies them to each, and a calling
+convention says its first word alone, since clang holds the attribute invalid after it -- of `vectorcall` over `a3(int, ...),
+a4(int, ...)` one error, of `b1(int), b2(int, ...)` the error of b2. Each such declaration said nothing.
+
+**A PARAMETER'S TYPE AND C++'S.** noreturn and the other attributes of a function's type on a parameter say clang's `type here
+is 'int'` by the parameter's own type, an array's `'int[3]'` as written. In C++ the words of an object's type are said too:
+`bool`, a reference's `'int &'`, and a class's name as written, `'S5'` or `'struct S5'`.
+
+**C++'S DEPRECATED OBJECTS.** C++ kept GNU's deprecated on a function's declarator alone since 1.6.170. An object's declarator
+of a namespace's declaration and of a block's keeps the note now, and its use is clang++'s `'b3' is deprecated` with its note.
+A typedef's note is not kept: at a block it made each object of the type deprecated, `'y' is deprecated`, which clang does not
+say. The words of a C++ typedef's, member's and tag's use stay in the Not done list.
+
+**FORMAT'S ARCHETYPES.** The checks of format's parameters were printf's, scanf's and strfmon's alone. They are each archetype's
+that clang knows now -- syslog, printf0, the kernels', os_log, os_trace, NSString, CFString and the gnu_ forms --, strftime's
+third argument other than 0 is clang's error `strftime format attribute requires 3rd parameter to be 0`, the GCC diagnostics'
+archetypes say nothing, and a name that clang knows not is `'format' attribute argument not supported: bogus`.
+
+**A LIBRARY HEADER'S TYPEDEFS.** The walk knew the file's own typedefs alone, so a declaration over `size_t`, `FILE` or
+`uint8_t` was read by no rule of its attributes: `__attribute__((alloc_size(1))) void *f4(FILE *f);` said nothing where
+clang says its error. The walk asks the reader's table of the unit's typedefs now: a parameter of such a type has the kind of
+its type, and an object's `type here is` names it with its canonical type as clang does, `'FILE *' (aka 'struct _IO_FILE
+*')`, `'va_list' (aka '__builtin_va_list')`, `'mbstate_t' (aka '__mbstate_t')` by the typedef that names a record of no tag,
+and `'div_t'` with no aka. A typedef's qualifiers over a pointer stand after its `*`, `'const caddr_t *' (aka 'char *const
+*')`: the file's typedefs' were `'const char **'`. C++'s `wchar_t`, `char8_t`, `char16_t` and `char32_t` are type words.
+
+**WIDE CHARACTERS.** A probe of `wchar_t` in a library typedef's words found that the compiler's own `<stddef.h>` gave
+`typedef int wchar_t;` on every machine, where clang's `wchar_t` is an `unsigned int` on aarch64 Linux: `(wchar_t)-1 > 0` was
+0 there, and 1 by clang's build. The header names the target's `__WCHAR_TYPE__` now. And C's `L'a'` and an element of
+`L"x"` were of a type `wchar_t` that is no integer of C's, which `_Generic` matched to no association, int's or unsigned
+int's: they are of the target's integer now, as clang's are. `test/c/run/widechars.c` holds both on each machine, and
+`test/c/run/widechars2.c` a literal's own type in a file that declares no `wchar_t`.
+
+**A CALL THROUGH A DEPRECATED POINTER.** `__attribute__((deprecated)) void (*lp)(void) = 0; lp();` said `'lp' is deprecated`
+twice in C, once as a call by the name and once as the name's value. The call by the name is a function's alone now, and the
+value says the word once, as clang's.
+
+**WHAT THE PROBES FOUND.** Each fixture was built by clang 23 and by this compiler with `-fsyntax-only` on x86-64 and on
+aarch64, and the words were compared line by line. Beside the forms that this step takes, the probes found forms that it
+leaves, now in the Not done list: a qualified name among C++'s specifiers, `std::size_t`, which the walk does not read,
+and C++'s use of a deprecated typedef. Two forms of the include path were read and left for a step of their own: a header of the program's
+own that `<...>` finds through `-I`, which the preprocessor and the reader both take as the library's by the quoted form of
+its #include, and a library header's #include that finds no file under `-nobuiltininc`, which clang stops at, and which the
+preprocessor passes over in every library header, since a branch that it takes and clang's does not may name a file that no
+build asks.
+
+The lowering is 339.
+
+**THE BROKEN COPIES.** 97 copies of the step's rules, each a tree with one rule broken and run through the check that names
+the rule: the driver gate's two checks of the step and 1.6.180's of alloc_size and format. Each is caught. The first run, over
+32, caught 28. Of the four that it did not catch, one broke a guard that kept a function's type for the lists before its name,
+between its stars and after its parameters alone: a list between the stars was in no fixture, and the guard is gone, since a
+type kept for a function of no such list is asked of nothing. Two broke the name `aarch64` beside `arm64` in the tests of the
+machine, which the preprocessor answers `arm64` on each aarch64 target: their copies break `arm64` now. One broke a clause that
+gave a typedef's and a member's sentinel their subject's word before its arguments' errors. A fixture of `sentinel(-1)` on a
+typedef of a pointer to a function asked clang, and clang says the error first, `'sentinel' parameter 1 less than zero`: the
+clause was wrong, and it is gone. Before the first run the mark that nonnull's index of a pointer
+set was found to be one that no word needed, and it is gone. The words of a type on an object came after it, with 17 copies of
+their own: their first run caught 15. The two that it did not catch broke two guards that kept an aka from a typedef's type
+of a `*` or a bound beside a declarator's own `*` or bound, `A3 *k44` after `typedef int A3[3];`, of which the walk said
+nothing: the texts are composed now, as clang spells them, `'A3 *' (aka 'int (*)[3]')`, `'t4p *' (aka 'int **')` and `'A3
+*[2]' (aka 'int (*[2])[3]')`, the guards are gone, and four copies of the composition took their places. Four copies more broke
+the rules of preserve_none, of nocf_check on an enumeration's key and a label, of a pointer to an array and of a
+parenthesized pointer's spelling. Then the step took a list before a declarator past the first,
+a declaration of several functions, a parameter's type, C++'s types, C++'s deprecated objects and format's archetypes, and
+each rule had a copy, 26 more, and five copies whose text the step moved were written again: each was caught. One guard had no copy that a check caught: the typedef among the storage words
+that a namespace's declaration keeps no deprecated note of, since a namespace's typedef's note made no word, at a block or in
+a namespace; it is gone, and the block's guard has a check of its own. The library typedefs and the wide characters
+had 16 more, three of them run on aarch64 under qemu beside clang's build, since the header's `wchar_t` is an `int` on x86-64
+either way. The last run, over the final code, did not catch two: they broke the type of a wide literal and of a wide string's
+element in the lowering, and `widechars.c` includes `<stddef.h>`, whose `wchar_t` is the target's integer either way. A
+fixture with no `<stddef.h>`, `test/c/run/widechars2.c`, catches both on aarch64, and the last run caught each of the 97.
+
+**THE CHAIN** did not run over this step, by the owner's rule of 0.271 and the word to run fewer chains: it runs over the
+finished task, 1.6.182's tree, which holds this step, and its numbers are that step's. Over this step's tree: the flow gate
+GREEN, 0 findings (753 s); the driver gate's checks of the step and of 1.6.180's alloc_size and format, each ok, and the run
+fixtures `widechars.c` and `widechars2.c`, each ok on x86-64 and beside clang's build on aarch64 under qemu.
+
+**THE MAC JOB OVER 1.6.180** (run 50475735000) runs while this step is committed; its verdict is the next entry's.

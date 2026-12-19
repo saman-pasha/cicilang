@@ -1100,12 +1100,12 @@ ccl_type_of(imagi(Sp, _), base([], ['_Complex'|Sp])) :- !.   % `3i', `2ui', `3li
 ccl_type_of(chr(_), base([], [char])) :- ccl_lang(cpp), !.   % C++: a character literal is a char (C's is an int): `cout << ' '' takes the char inserter, not operator<<(int)
 ccl_type_of(chr(_), base([], [int])) :- !.
 ccl_type_of(str(_), ptr([], base(Q, [char]))) :- !, ccl_literal_quals(Q).   % the pointer a literal decays to: `const char *' in C++, whose literal is `const char[N]' ([lex.string]/10; 0.167), `char *' in C, whose is `char[N]' (6.4.5/6)
-ccl_type_of(wstr(_), ptr([], base(Q, [wchar_t]))) :- !, ccl_literal_quals(Q).                          % L"...": wchar_t's, u"..." char16_t's, U"..." char32_t's
+ccl_type_of(wstr(_), ptr([], base(Q, Ws))) :- !, ccl_literal_quals(Q), ir_wchar_words(Ws).   % C's wchar_t is the target's __WCHAR_TYPE__, an int or an unsigned int (1.6.181)                          % L"...": wchar_t's, u"..." char16_t's, U"..." char32_t's
 ccl_type_of(u16str(_), ptr([], base(Q, [char16_t]))) :- !, ccl_literal_quals(Q).
 ccl_type_of(u32str(_), ptr([], base(Q, [char32_t]))) :- !, ccl_literal_quals(Q).
 ccl_type_of(u8str(_), ptr([], base(Q, [char8_t]))) :- ccl_lang(cpp), !, ccl_literal_quals(Q).   % u8"...": C++20's `const char8_t[N]', C23's `char8_t[N]', the typedef of unsigned char (0.196; the node is C23's and C++20's alone, ccl_string_node/3)
 ccl_type_of(u8str(_), ptr([], base([], [unsigned, char]))) :- !.
-ccl_type_of(wchr(_), base([], [wchar_t])) :- !.
+ccl_type_of(wchr(_), base([], Ws)) :- !, ir_wchar_words(Ws).
 ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)

@@ -4,7 +4,7 @@
 typedef unsigned long size_t;
 typedef long ptrdiff_t;
 #ifndef __cplusplus
-typedef int wchar_t;
+typedef __WCHAR_TYPE__ wchar_t;   /* the target's: an int, and on aarch64 Linux an unsigned int (1.6.181) */
 #endif
 typedef long double max_align_t;
 #ifdef __cplusplus

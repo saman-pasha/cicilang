@@ -3929,4 +3929,36 @@ in180_in() { mkdir -p d2 && printf '#warning w here\n' > ww.h && cp ww.h d2/ww.h
   for a in "-include ww.h" "-include ./ww.h" "-include d2/ww.h" "-include ./d2/ww.h" "-include $PWD/ww.h" "-imacros ww.h"; do echo "[$a] $("$1" -fsyntax-only $a inm.c 2>&1 < /dev/null | grep 'warning:\|In file included' | sed 's/:\([0-9]*\):[0-9]*: warning/:\1: warning/' | tr '\n' '|')"; done; }
 in180_e() { mkdir -p in180.d && ( cd in180.d && in180_in "$1" ); }
 check "C: a file that -include or -imacros names by a relative path is clang's './ww.h' in its words, as clang's (1.6.180; dr_pre_display/2)" "$(in180_e "$CICILI")" "$(in180_e clang)"
+# THE ARGUMENTS OF nonnull, sentinel, alloc_size AND format OF A FUNCTION, A CALLING CONVENTION OF `...', AND nocf_check, pcs AND
+# regparm (1.6.181; dr_uattr_fn_words/7, dr_uattr_nonnull_idx/10, dr_uattr_cc_variadic/5, dr_uattr_cf_word/6, dr_uattr_tdkind/2):
+# test/c/fnargs.c and its C++ twin on two machines -- each index of nonnull against the parameters, sentinel's two arguments, a
+# typedef's kind as a parameter and as a result, vectorcall, regcall, swiftcall and swiftasynccall over `...', nocf_check on every
+# subject, pcs's two strings and regparm on aarch64 --; test/c/fnpcs.c, pcs of another string, clang's error; and
+# test/c/depcalls.c, a call through a deprecated pointer, its word once -- each said nothing, and the call's word twice
+check "C and C++: nonnull's indexes, sentinel's arguments, alloc_size and format of a function by its parameters and result, a calling convention that refuses '...', nocf_check, pcs and regparm, on two machines, as clang's (1.6.181; dr_uattr_fn_words/7, dr_uattr_nonnull_idx/10, dr_uattr_cc_variadic/5, dr_uattr_cf_word/6)" "$(fp180_e "$CICILI" fnargs)" "$(fp180_e clang fnargs)"
+fa181_e() { for f in fnpcs depcalls; do for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$f $t] $("$1" $t -fsyntax-only "$R/$f.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; done; }
+check "C: pcs of a string that names no convention is clang's 'invalid PCS type', and a call through a deprecated pointer says its word once, on two machines, as clang's (1.6.181; dr_uattr_cf_rule/8, ir_deprecated_call/1)" "$(fa181_e "$CICILI")" "$(fa181_e clang)"
+# AN ATTRIBUTE OF A FUNCTION'S TYPE ON AN OBJECT (1.6.181; dr_uattr_tyhere/5, dr_uattr_ty_note/5, dr_uattr_ty_head/3, dr_uattr_ty_decl/3):
+# test/c/tyhere.c on two machines -- noreturn, the calling conventions, pcs and regparm on a file's object, a block's, a static
+# local, a member and a typedef, each declarator by its own type: the words of the base, a tag, the qualifiers, the stars and the
+# bounds, and a typedef's name with its aka -- each said nothing
+ty181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$t] $("$1" $t -fsyntax-only "$R/tyhere.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C: an attribute of a function's type on an object is clang's 'only applies to function types; type here is' with each declarator's type in clang's spelling, on two machines, as clang's (1.6.181; dr_uattr_tyhere/5, dr_uattr_ty_decl/3)" "$(ty181_e "$CICILI")" "$(ty181_e clang)"
+# A DECLARATION OF SEVERAL FUNCTIONS, A PARAMETER'S TYPE AND C++'S (1.6.181): GCC's attributes before a declarator past the first
+# are read, the specifiers' lists of a declaration of several functions say each one's words by its type, a calling
+# convention's first alone, and a function type's attribute on a parameter and in C++ names the type as clang does; and C++'s
+# use of a deprecated object says clang++'s word with its note
+tf181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do for f in twofns typarams; do echo "[$f $t] $("$1" $t -fsyntax-only "$R/$f.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; for f in twofns tyhere; do echo "[$f++ $t] $("$1++" $t -fsyntax-only "$ROOT/test/cpp/$f.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; done; }
+check "C and C++: GCC's attributes before a declarator past the first, the specifiers' lists of a declaration of several functions by each one's type, a calling convention's first word alone, and a function type's attribute on a parameter and in C++ by its type, on two machines, as clang's (1.6.181; ccl_init_declarators//3, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_classes/2)" "$(tf181_e "$CICILI")" "$(tf181_e clang)"
+dp181_e() { "$1++" -fsyntax-only "$ROOT/test/cpp/depobjs.cpp" 2>&1 < /dev/null | fmtf; }
+check "C++: a deprecated object's use -- a file's, a namespace's, a block's, a static local's, one declarator of several, an extern one's message -- is clang++'s -Wdeprecated-declarations with its note (1.6.181; ccl_dep_object/0)" "$(dp181_e "$CICILI")" "$(dp181_e clang)"
+check "C++: an object of a block's deprecated typedef and of a file's says no word of its own, whose type's words C++ does not say yet (1.6.181; ccl_dep_object/0)" "$("$CICILI++" -fsyntax-only "$ROOT/test/cpp/deptypedefs.cpp" 2>&1 < /dev/null | fmtf)" ""
+# FORMAT'S ARCHETYPES (1.6.181): printf's checks are each known archetype's, strftime's third argument is 0, and a name that
+# clang knows not is its warning
+fk181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$t] $("$1" $t -fsyntax-only "$R/fmtkinds.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C: format's archetypes -- syslog's, printf0's, the kernels', os_log's, strfmon's, NSString's and the others' checks, strftime's third argument that is not 0, the GCC diagnostics' none and an archetype that clang knows not -- on two machines, as clang's (1.6.181; dr_uattr_fmt_kind/2)" "$(fk181_e "$CICILI")" "$(fk181_e clang)"
+# A LIBRARY HEADER'S TYPEDEFS (1.6.181): a declaration whose specifiers name a library header's typedef is read by the
+# attributes' rules, its parameters' kinds by the typedef's type, and its words name the type with its canonical type
+lt181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$t] $("$1" $t -fsyntax-only "$R/libtypes.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; echo "[++ $t] $("$1++" $t -fsyntax-only "$ROOT/test/cpp/libtypes.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C and C++: a declaration over a library header's typedef -- size_t, FILE, uint8_t, div_t, va_list, mbstate_t -- says the attributes' words by its type, its canonical type the aka, on two machines, as clang's (1.6.181; dr_uattr_libtd/2, dr_uattr_lib_text/2)" "$(lt181_e "$CICILI")" "$(lt181_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

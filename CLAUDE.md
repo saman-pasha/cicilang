@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.180 the versions are: the module 1.6.180 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 307 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 338 (`ccl_lowering_version/1`,
+At 1.6.181 the versions are: the module 1.6.181 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 308 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 339 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -828,7 +828,13 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             macros defined again, and predefnotes.c, values that predefined macros write, each for the
                             driver gate (1.6.179); fptypes.c, ten attributes over the shapes of a pointer to a function,
                             fpargs.c, alloc_size's and format's arguments against its parameters, and wideconv.c, constants
-                            past 2^59 converted to narrower types, each for the driver gate (1.6.180)
+                            past 2^59 converted to narrower types, each for the driver gate (1.6.180); fnargs.c, the arguments
+                            of nonnull, sentinel, alloc_size and format of a function, a calling convention over `...',
+                            nocf_check, pcs and regparm, fnpcs.c, pcs of another string, depcalls.c, calls through a
+                            deprecated pointer, tyhere.c, a function type's attribute on an object of each type, twofns.c, a
+                            declaration of several functions and lists before a declarator past the first, typarams.c, a
+                            parameter's type, fmtkinds.c, format's archetypes, and libtypes.c, a library header's typedefs among
+                            the specifiers, each for the driver gate (1.6.181)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -1080,7 +1086,9 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             form and a parenthesized type's name in a parameter, and valistcopy.c, a va_list handed to
                             functions that walk it, each built as C and as C++, and at -O0 by the driver gate (1.6.171);
                             constobjects.c, const objects of static storage read, and written through a cast in
-                            children that trap, and threadconsts.c, a thread's const objects in two threads (1.6.172)
+                            children that trap, and threadconsts.c, a thread's const objects in two threads (1.6.172);
+                            widechars.c, wide characters by the target's wchar_t, told apart by _Generic, and widechars2.c,
+                            a wide literal's own type in a file that declares no wchar_t (1.6.181)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1492,7 +1500,10 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             types on four targets and run, for the driver gate (1.6.177); cpvoid.cpp, fnattrobjs.cpp,
                             attrfptr.cpp, predefredef.cpp and predefnotes.cpp, the C fixtures' twins, for the driver gate
                             (1.6.179); fptypes.cpp, fpargs.cpp and wideconv.cpp, the C fixtures' twins, and tagalone.cpp, a
-                            tag's declaration alone in clang++'s words, for the driver gate (1.6.180)
+                            tag's declaration alone in clang++'s words, for the driver gate (1.6.180); fnargs.cpp and twofns.cpp, the C
+                            fixtures' twins, tyhere.cpp, a function type's attribute on C++'s objects and parameters, depobjs.cpp,
+                            C++'s deprecated objects, deptypedefs.cpp, objects of a deprecated typedef, and libtypes.cpp, the C
+                            fixture's twin, for the driver gate (1.6.181)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

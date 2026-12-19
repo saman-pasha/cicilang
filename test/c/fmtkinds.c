@@ -1,0 +1,24 @@
+__attribute__((format(strftime, 3, 0))) unsigned long s1(const char *f);
+__attribute__((format(strftime, 1, 0))) unsigned long s2(int f);
+__attribute__((format(gnu_strftime, 1, 2))) unsigned long s3(const char *f, ...);
+__attribute__((format(__strftime__, 1, 1))) unsigned long s4(const char *f);
+__attribute__((format(syslog, 2, 3))) void y1(int p, const char *f, ...);
+__attribute__((format(syslog, 1, 2))) void y2(int p, const char *f, ...);
+__attribute__((format(syslog, 3, 4))) void y3(int p, const char *f, ...);
+__attribute__((format(printf0, 1, 2))) void p1(int f, ...);
+__attribute__((format(printf0, 1, 3))) void p2(const char *f, ...);
+__attribute__((format(freebsd_kprintf, 1, 2))) void k1(int f, ...);
+__attribute__((format(os_log, 1, 2))) void o1(int f, ...);
+__attribute__((format(os_trace, 1, 2))) void o2(int f, ...);
+__attribute__((format(gnu_strfmon, 1, 2))) void m1(int f, ...);
+__attribute__((format(kprintf, 1, 2))) void k2(int f, ...);
+__attribute__((format(zcmn_err, 1, 2))) void k3(int f, ...);
+__attribute__((format(gcc_diag, 1, 2))) void k4(int f, ...);
+__attribute__((__format__(bogus2, 1, 2))) void b2(const char *f, ...);
+__attribute__((format(gnu_bogus, 1, 2))) void b3(const char *f, ...);
+__attribute__((format(__bogus__, 1, 2))) void b4(const char *f, ...);
+__attribute__((format(NSString, 1, 2))) void n1(int f, ...);
+__attribute__((format(CFString, 5, 2))) void n2(const char *f, ...);
+__attribute__((format(printf, 1, 2))) int (*fp1)(const char *, int);
+typedef __attribute__((format(strftime, 1, 2))) unsigned long (*FS)(const char *, ...);
+int main(void) { return 0; }
