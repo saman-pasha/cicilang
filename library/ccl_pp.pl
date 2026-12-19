@@ -425,13 +425,18 @@ pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), a
 %% THE MACROS DEFINED AT THE RUN'S END, AS `-dM' SAYS THEM (1.6.126; clang's -dM with -E): a `#define' a line, sorted by the
 %% name, the body as its line wrote it with one space where it had white space -- the names that the run defined, the
 %% predefined ones, and those of the tables of the headers that it passed, each asked of the table as a use is
-pp_dump_macros(Codes) :- pp_run_names(Rs), findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _, '(') -> sub_atom(N0, 0, B, _, N) ; N = N0 ) ), Ps0),   % a function-like one by its name, which an #undef names (1.6.161: `__INT64_C(c)' was listed after glibc's #undef)
+pp_dump_macros(Codes) :- pp_run_names(Rs), pp_predef_cands(Ps),
     ( nb_current('$pp_hdrs', Hs) -> true ; Hs = [] ), findall(N, ( member(hk(_, P, Kind), Hs), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail), atom(N) ), Hn),
-    ( pp_cpu_table(A, _, _) -> findall(N, catch(ccl_cpu_mname(A, N), _, fail), Cn) ; Cn = [] ),   % the CPU's, which no fact of the table names (1.6.161)
-    ( pp_apple_kind(AK, _), AK \== macos -> findall(N, pp_apple_os_name(N), An) ; pp_x86_64h -> An = ['__x86_64h', '__x86_64h__'] ; An = [] ),   % ... and Apple's other systems' and x86_64h's (1.6.164)
-    findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),   % ... and the feature flags' (1.6.164)
-    append([Rs, Ps0, Hn, Cn, An, Fn], All0), sort(All0, All),
+    append([Rs, Ps, Hn], All0), sort(All0, All),
     findall(L, ( member(N, All), atom(N), N \== '__FLT_EVAL_METHOD__', pp_dump_line(N, L) ), Ls), append(Ls, Codes).   % clang's builtin macro, which its -dM lists not
+%% ... THE NAMES THAT MAY BE PREDEFINED (1.6.179, out of pp_dump_macros/1): the tables' names, a function-like one by its name, which
+%% an #undef names (1.6.161: `__INT64_C(c)' was listed after glibc's #undef); the CPU's, which no fact of the table names (1.6.161);
+%% Apple's other systems' and x86_64h's, and the feature flags' (1.6.164)
+pp_predef_cands(Ps) :- findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _, '(') -> sub_atom(N0, 0, B, _, N) ; N = N0 ) ), Ps0),
+    ( pp_cpu_table(A, _, _) -> findall(N, catch(ccl_cpu_mname(A, N), _, fail), Cn) ; Cn = [] ),
+    ( pp_apple_kind(AK, _), AK \== macos -> findall(N, pp_apple_os_name(N), An) ; pp_x86_64h -> An = ['__x86_64h', '__x86_64h__'] ; An = [] ),
+    findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),
+    append([Ps0, Cn, An, Fn], Ps).
 pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
     ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
     atom_codes(N, NC), ( is_list(Ps) -> pp_dump_params(Ps, PC0), append([0'(|PC0], [0')], PC) ; PC = [] ),
@@ -493,7 +498,7 @@ pp_ndebug_hidden('NDEBUG') :- nb_current('$pp_stack', St), St \== [], last(St, R
 %% undefines N, the later of a -D and a -U of one name winning. The list is a process's own global, read where a
 %% name's macro is first looked for, so a header's table made in the same process is made under it too.
 ccl_pp_cmdline(Os) :- pp_cmdline_list(Os, [], L), nb_setval('$pp_cmdline', L),
-    findall(N-I, ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ; O = undef(N) ) ), As), nb_setval('$pp_cmdline_at', As),
+    findall(N-I, ( nth1(I, Os, O), O = define(T), atom_codes(T, Cs), pp_cmd_define(Cs, N, _) ), As0), reverse(As0, As), nb_setval('$pp_cmdline_at', As),   % each name's LAST -D first (1.6.179: the note named the first option of the name, a -U too)
     findall(op(I, N, K), ( nth1(I, Os, O), ( O = define(T) -> atom_codes(T, Cs), pp_cmd_define(Cs, N, D), K = define(D) ; O = undef(N), K = undef ) ), Ops), nb_setval('$pp_cmdline_ops', Ops).   % each name's line of clang's `<command line>' (1.6.124, pp_redef_warn/2)
 pp_cmdline_list([], L, L).
 pp_cmdline_list([define(T)|Os], L0, L) :- !, atom_codes(T, Cs), pp_cmd_define(Cs, N, D), pp_cmdline_put(N, D, L0, L1), pp_cmdline_list(Os, L1, L).
@@ -1448,9 +1453,19 @@ pp_redef_warn(Rest, L) :- nb_getval('$pp_top', yes), pp_ws(Rest, R1), pp_word(R1
     ;   pp_lang_builtin(N) -> pp_warn(F, L, ['redefining builtin macro'], ' [-Wbuiltin-macro-redefined]')
     ;   catch(pp_defined(N), _, fail), catch(pp_header_macro(N, Ps0, Cs0), _, fail), catch(pp_macro_place(N, F0, L0), _, fail)   % A LIBRARY HEADER'S (1.6.167): the note at the header's own #define, its table's place (pp_place_note/2, pp_macro_place/3)
     ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note(F0, L0, 'previous definition is here')) )
+    ;   pp_compiler_defined(N), catch(pp_defined(N), _, fail), catch(pp_predef_macro(N, Ps0, Cs0), _, fail), pp_predef_line(N, I)   % A PREDEFINED ONE (1.6.179): the note at its line of clang's `<built-in>' buffer
+    ->  ( Ps0 == Ps, pp_body_norm(Cs0, B0), pp_body_norm(Cs, B1), B0 == B1 -> true ; pp_warn_note(F, L, ['\'', N, '\' macro redefined'], ' [-Wmacro-redefined]', note('<built-in>', I, 'previous definition is here')) )
     ;   true ),
     nb_setval(AK, at(G, F, L)).
 pp_redef_warn(_, _).
+%% ... ITS LINE IN CLANG'S `<built-in>' BUFFER (1.6.179; library/ccl_predeforder.pl, made by module/gen-predeforder.pl): clang writes
+%% its predefined macros as the lines of one buffer, in one order on each machine, and `#define __x86_64__ 2' is `'__x86_64__'
+%% macro redefined' with the note `<built-in>:379: note: previous definition is here'. The line is one more than the count of the
+%% build's predefined names and the buffer's empty lines before the name in the machine's order; the build's names are those that
+%% -dM lists, which the command line's -D and -U change not (pp_predef_cands/1). It said nothing
+pp_predef_line(N, I) :- atom(N), pp_arch(A), catch(ensure_loaded(library(ccl_predeforder)), _, fail), catch(ccl_predef_rank(A, N, R), _, fail), !,
+    pp_predef_cands(Cs), findall(M, ( member(M, Cs), ccl_predef_rank(A, M, RM), RM < R, catch(pp_predef_macro(M, _, _), _, fail) ), Ms0), sort(Ms0, Ms),
+    findall(RB, ( ccl_predef_blank(A, RB), RB < R ), Bs), length(Ms, K1), length(Bs, K2), I is K1 + K2 + 1.
 %% A MACRO'S PLACE IN A HEADER'S OWN RUN (1.6.167): the file and the line of its #define, kept beside the macro under the
 %% run's key of places (`$pp@:N', which the file's run fills for every macro, above) and written into the header's table,
 %% a text a file under `#at:I' (ccl_pp_macros/1, pp_place_groups/3), so that the driver names the line where a call that
@@ -1493,11 +1508,13 @@ pp_cmdline_warns :- ( nb_current('$pp_cmdline_ops', Os) -> true ; Os = [] ), pp_
     ( Cs == [] -> true ; ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), reverse(Cs, Rs), append(Ws, Rs, Ws1), nb_setval('$pp_warnings', Ws1) ).   % the list is the newest first: these are the oldest
 pp_cmdline_walk([], _, []).
 pp_cmdline_walk([op(I, N, undef)|Os], Ds, Cs) :- !, ( pp_builtin_shape(N) -> Cs = [warning('<command line>', I, 'undefining builtin macro', ' [-Wbuiltin-macro-redefined]')|Cs1] ; Cs = Cs1 ),
-    ( select(N-_, Ds, Ds1) -> true ; Ds1 = Ds ), pp_cmdline_walk(Os, Ds1, Cs1).
+    ( select(N-_, Ds, Ds1) -> true ; Ds1 = Ds ), pp_cmdline_walk(Os, [N-u|Ds1], Cs1).   % a name taken away: a -D of it after defines it afresh (1.6.179)
 pp_cmdline_walk([op(I, N, define(def(Ps, B)))|Os], Ds, Cs) :-
     (   pp_builtin_shape(N) -> Cs = [warning('<command line>', I, 'redefining builtin macro', ' [-Wbuiltin-macro-redefined]')|Cs1]
     ;   memberchk(N-d(I0, Ps0, B0), Ds), \+ ( Ps0 == Ps, pp_body_norm(B0, X), pp_body_norm(B, Y), X == Y )
     ->  atomic_list_concat(['\'', N, '\' macro redefined'], M), Cs = [warning('<command line>', I, M, ' [-Wmacro-redefined]', note('<command line>', I0, 'previous definition is here'))|Cs1]
+    ;   \+ memberchk(N-_, Ds), catch(pp_predef_macro(N, Ps0, B0), _, fail), \+ ( Ps0 == Ps, pp_body_norm(B0, X), pp_body_norm(B, Y), X == Y ), pp_predef_line(N, I0)   % A PREDEFINED ONE (1.6.179): `-D__SSE2__=5', its note at clang's `<built-in>' line (pp_predef_line/2)
+    ->  atomic_list_concat(['\'', N, '\' macro redefined'], M), Cs = [warning('<command line>', I, M, ' [-Wmacro-redefined]', note('<built-in>', I0, 'previous definition is here'))|Cs1]
     ;   Cs = Cs1 ),
     ( select(N-_, Ds, Ds1) -> true ; Ds1 = Ds ), pp_cmdline_walk(Os, [N-d(I, Ps, B)|Ds1], Cs1).
 pp_builtin_shape(N) :- memberchk(N, ['__LINE__', '__FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__COUNTER__', '__INCLUDE_LEVEL__', '__TIMESTAMP__', '__BASE_FILE__']), !.
@@ -1756,6 +1773,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
     ;   pp_e_top_file(From) -> pp_spec_name(Spec0, N), atomic_list_concat(['''', N, ''' file not found'], M), throw(pp_fatal(L, M))   % -E: the run stops, as clang -E's (1.6.24)
+    ;   nb_current('$pp_e_top', T), T \== none, atom(From), ccl_own_header(From) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % -E: in the program's own header too, at its line (1.6.179)
     ;   Out0 = Out ).
 %% AN #include WHOSE OPERAND IS NO NAME, AS WRITTEN OR AS ITS MACROS MAKE IT, IS REFUSED IN THE PROGRAM'S FILE (1.6.22; C17
 %% 6.10.2/4): clang's `expected "FILENAME" or <FILENAME>' at its line, where it was dropped with no word and the program

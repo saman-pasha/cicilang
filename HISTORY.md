@@ -495,6 +495,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.176 | the mac job's failures over 1.6.174 mended -- a key of the root, `$CPATH`, the simulators' own versions, the checks' own faults, a Linux target's directories and SDK words, the version after its error --, the include path's other flags and the environment's directories as clang's, a system header that says no warning, `#import`, Apple's systems' C++ macros by their own version, arm64e's macros | the chain: flow 0 findings, toolchain 17, reader 188, compile 745, driver 718, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 58 of 58 broken copies caught |
 | 1.6.177 | on Apple's arm64 a constructor and a destructor that is not the deleting one return `this`, as clang++'s, the tables pair's cause; `-nostdinc`, `-nostdlibinc`, `-nobuiltininc`, `-nostdinc++`, `-cxx-isystem`, the long spellings of the include flags, `-I-` and a directory named twice as clang's; `-include`; `#pragma GCC system_header`, a linemarker's flag 3, `--system-header-prefix` and `-Wsystem-headers`; a file-scope object's word before a later `#warning` | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 722, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 44 of 44 broken copies caught |
 | 1.6.178 | an Apple system of any vendor as a Darwin target and the SDK's word of it as clang's -- a vendor other than Apple's, arm64 for aarch64 --, the check of Apple's other systems without the Mac's own macros, a thunk of an Apple arm64 D1's `this`, `-imacros`, `-include`'s and `-imacros`'s missing file under `-E`, a header lowered once by its file, `#include_next`'s absolute path, no unused-result word of a const function of no value | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 726, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 27 of 27 broken copies caught |
+| 1.6.179 | const and pure on a function of no value as clang's `attribute ignored`, in C and in C++ with its brackets' spelling, and on an object of any type `only applies to functions`; a pointer to a function's and a typedef's function type's attributes told; a predefined macro defined again by the file or by `-D` with its note at clang's `<built-in>` line, by the order of `module/gen-predeforder.pl`; a value's notes of a predefined macro; the note of the last `-D`; each macro of one line; under `-E` the program's own header's #include that finds nothing | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 729, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 38 of 38 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38486,3 +38487,84 @@ this step mends, the same two as over 1.6.176: the reader GREEN, the compile gat
 4963 s on the Mac) -- the default CPU's check, which meets the SDK's word of `x86_64-unknown-macosx12` and clang's `arm64` for
 `aarch64`, and the check of Apple's other systems --, the objects gate and the proof GREEN, and the Mac's gate GREEN, 53 ok:
 the tables pair, which 1.6.177 mended, passes on Apple silicon. The job over this step is started with its commit.
+
+## 1.6.179 — const and pure where clang ignores them, a predefined macro's line, a pointer to a function's attributes
+
+**1.6.179: WHAT 1.6.178 LEFT OF THE ATTRIBUTE WORDS AND OF THE PREDEFINED MACROS IS TAKEN.** Each form was probed against
+clang 23 first, and each rule is held to clang's words by the driver gate.
+
+**CONST AND PURE WHERE CLANG IGNORES THEM.** A function of no value that a declaration or a definition marks `const` or
+`pure` is clang's `'const' attribute on function returning 'void'; attribute ignored`, after the word of the two together; a
+typedef of void is `'void'` too, and its calls say no `ignoring return value`. C++ says the word, and the word of the two
+together, `'const' attribute imposes more restrictions; 'pure' attribute ignored`, too, and C++'s
+`[[gnu::const]]` and `[[gnu::pure]]` are kept on the function, as C's are. An object of any type is `'const' attribute only
+applies to functions`: a pointer, an array, a pointer to a function, its array, one whose result is a pointer and one whose
+result is a pointer to a function. The words on an object are the driver's walk of the subjects in C now, as in C++: the
+lowering said them from 1.6.159 at file scope, each name of a declaration once and with no note, where clang says each
+attribute as it is written, `__attribute__((const, const)) int y;` twice, and a macro's attribute with its notes. Each said
+nothing, a pointer's and a macro's word but once.
+
+**A POINTER TO A FUNCTION'S SUBJECT.** The walk of the attributes' subjects reads a declarator `(*fp)(...)`, its array and a
+typedef's function type. Clang's word of such a subject is an `int`'s for the attributes that a function's type does not take,
+and another for those that it takes: the probe of 34 attributes over the shapes found eleven of the second kind. The subject is
+`fptr(S)`: it says S's word where it is one of the four that clang says of both (`only applies to functions`, `... and
+statements`, `... and Objective-C methods` and `used`'s), and of the arguments the parse's word alone, as before; the other
+eleven stay in Not done. A result's `*` before the declarator, `int *(*fs)(void)`, is the same shape. 22 attributes over five
+shapes in C, and 20 in C++, with `nonnull`'s and `alloc_size`'s forms that say nothing, hold it to clang's.
+
+**A PREDEFINED MACRO DEFINED AGAIN.** `#define __x86_64__ 2` is clang's `'__x86_64__' macro redefined` with the note
+`<built-in>:379: note: previous definition is here`, and the command line's `-D` of one the same at its `<command line>` line.
+Clang writes its predefined macros as the lines of one buffer. The order of the lines depends on the machine alone: the new
+generator, `module/gen-predeforder.pl`, asks clang's `-E -dD` under 6,852 sets -- each target of the gates, each language
+level, -O, each CPU and each feature flag and extension -- and merges them into one order for x86-64 and one for arm64, and
+it stops where no one order holds them. A line is then one more than the count of the build's own predefined names and the
+buffer's two empty lines before the name. The same table names a predefined macro's line in a value's notes,
+`<built-in>:60: note: expanded from macro '__INT_MAX__'`.
+
+**TWO FAULTS BESIDE THEM.** The file's `#define` of a name that the command line defined named the first `-D` of it, or a
+`-U`, where clang names the last `-D`. Three values of one line that three macros write each named the first macro; the
+line's K-th word of a value now names its K-th macro of the value.
+
+**THE CHAIN OVER 1.6.178 FOUND ONE MORE.** Its driver gate's check of `-imacros` ran in the gate's working directory, where
+1.6.170's check had left an `im3.h` whose #include finds nothing, and `-imacros im3.h` read that file first, as it must. Under
+`-E` clang said the fatal error at the header's line, and this compiler said nothing: `-E` passed over a missing #include of
+the program's own header. The check runs in a directory of its own now, and `-E` says the error, by the file's #include, two
+levels down, by `-include` and by `-imacros`.
+
+**WHAT IS LEFT.** A library header's `#include` that finds nothing says nothing: the probe of `-nobuiltininc` showed it on
+this box too, `stdio.h:34: fatal error: 'stddef.h' file not found`, and it stays in Not done, as do a header of the program's
+own that `<...>` finds and the words before a stop. A constant at `LONG_MAX` converted to a narrower type says no word, a fault
+that the probes of the notes found; it is in Not done.
+
+The flow gate's first run over the step's tree found `ccl_predef_rank/3` and `ccl_predef_blank/2` defined nowhere: the gate
+loads the generated tables and charts the rest, and it loads the new table now.
+
+**THE C++ GATE MET THE NEW WORD.** clang++ predefines `_GNU_SOURCE`, so a file's `#define _GNU_SOURCE` built as C++ is its
+`'_GNU_SOURCE' macro redefined` with the note at its <built-in> line, and this compiler says it now too. The C++ gate held the
+C++ build of `test/c/run/outmemory.c` to the C build's words, which say none; the fixture defines the name under `#ifndef`
+now, as `handout.c` does.
+
+The reader is 307 and the lowering 337.
+
+**THE BROKEN COPIES.** 38 copies of the step's rules, each a tree with one rule broken and run through the check that names
+the rule: the driver gate's three checks of the step and two of 1.6.169's. Each is caught. The first run, over 40, caught 34.
+Of the six that it did not catch, two broke forms that no fixture had -- const and pure in either order on a function of no
+value, and a typedef's function type that `nonnull` and `alloc_size` mark --, and the fixtures have them now. Four broke guards
+that no form reached, and they are gone: the lowering's clause of a function's result inside a pointer's type, its test of a
+typedef's storage class, a table of the subjects whose words the walk did not say of a pointer to a function, and `attribute
+ignored` among the words that a pointer to a function shares with an `int`. A probe beside them asked clang of an attribute
+written twice, `__attribute__((const, const)) int y;`, and clang says two words, where the lowering's rule of 1.6.159 said
+one: the reader keeps an object's attributes as a set. The words of const and pure on an object are the driver's walk's now,
+whose tokens hold each list as it is written, in C as in C++, and the walk reads a pointer to a function inside another and a
+declarator's name that is a macro which no `(` calls. The fifteen copies of the walk ran again over the final code, and each
+is caught.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (589 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 745 ok and 0 failed (54 s); the driver GREEN, 729 ok and 0 failed (1391 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (234 s); the cross gate GREEN, 396 ok (441 s); the library read GREEN, 24 ok (239 s); the C++ gate 2454 ok and 1 failed (1843 s): outmemory.c built as C++, whose `#define _GNU_SOURCE' is clang++'s `'_GNU_SOURCE' macro redefined' with its note at the <built-in> line since this step: clang++ predefines it, and the gate held the build's words to the C build's, which says none; the fixture defines it under `#ifndef', as handout.c does, and is built alone by the gate's command ok; the ccllib gate GREEN, 806 ok (2029 s).
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.178 (run 50443542604, 111 minutes) ENDED RED with 1 failure of the driver: the reader
+GREEN, the compile gate GREEN, 721 ok, the driver 718 ok and 1 failed (in 5275 s on the Mac), the objects gate and the proof
+GREEN, and the Mac's gate GREEN, 54 ok. The failure is the default CPU's check, which 1.6.178 mended but for one word: the
+SDK's word of a triple that it does not fit, `warning: using sysroot for 'macOS 15.5' but targeting 'arm64-apple-ios7.0.0'
+[-Wincompatible-sysroot]`, is this command's own, `cicilang: warning`, where clang's is `clang: warning`, and the check held the
+lines whole. Each word and each count is clang's. 1.6.180 holds the check to the words after the command's name. The job over
+this step is started with its commit.

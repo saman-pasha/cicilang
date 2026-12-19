@@ -2832,6 +2832,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `#include_next in primary source file; will search from start of include path [-Winclude-next-outside-header]`, before
   the words of its extra tokens (1.6.124). They said nothing. The driver gate's four checks of 1.6.123 and its check of
   1.6.124's leftovers. (1.6.123, 1.6.124)
+- A PREDEFINED MACRO DEFINED AGAIN (1.6.179; clang's HandleDefineDirective over its `<built-in>` buffer; `pp_redef_warn/2`,
+  `pp_cmdline_walk/3`, `pp_predef_line/2`, `pp_predef_cands/1`; `library/ccl_predeforder.pl`, made by `module/gen-predeforder.pl`;
+  fixture `test/c/predefredef.c` and its C++ twin under 15 command lines, the driver gate's check): a #define of a predefined
+  name that is no builtin macro's, with another body or other parameters, is `'__x86_64__' macro redefined [-Wmacro-redefined]`
+  with the note `<built-in>:379: note: previous definition is here`, and the command line's `-D` of one the same at its line of
+  `<command line>`; the same body, an #undef or a `-U` before it, says none. Clang writes its predefined macros as the lines of
+  one buffer, two empty lines after `__GCC_CONSTRUCTIVE_SIZE`, in one order on each machine that holds every set that a target,
+  a language and its level, -O, a CPU and the feature flags give: the generator asks clang's `-E -dD` under 6,852 sets and
+  merges them, x86-64's and arm64's apart, and stops where no one order holds them. The line is one more than the count of the
+  build's predefined names -- those that `-dM` lists, the command line's `-D` and `-U` changing none -- and the empty lines
+  before the name. Each said nothing. AND THE FILE'S #define OF A NAME THAT THE COMMAND LINE DEFINED names the LAST `-D` of
+  it at its line (`'$pp_cmdline_at'`): `-DX -DX=1` named the first `-D`, and `-UX -DX=1` the `-U`.
 - THE WORDS OF THE FILE'S TEXT ARE CLANG'S WARNINGS (1.6.124; clang's `Lexer`, `CharLiteralParser`,
   `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_one/3`, `pp_lit_body/6`,
   `pp_esc_known/1`, `pp_esc_rest/3`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
@@ -6909,6 +6921,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   instead`, in the file (`dr_missing_include/2`) and in its own header; it was a fatal error in the file and no word in
   the header. clang reads the file after the error; the build stops at the error here (Not done). Found by a probe
   beside the Mac's headers.
+- ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
+  program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
+  clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled
+  include's error. `-E` said nothing and wrote the text as if the line were not there; the 1.6.178 check of `-imacros`, which
+  ran in the gate's working directory, met it in the `im3.h` that 1.6.170's check had left there, and it runs in a directory
+  of its own now.
 - EACH DECLARATOR OF A DECLARATION IS A NAME OF ITS NAMESPACE (1.6.172; [dcl.pre]/3, [basic.scope.namespace]/1;
   `cpp_ns_declarators_units/2`, `cpp_ns_declarators/2`, `cpp_ns_declarators_apart/2`, before the names are gathered in
   `cpp_ns_resolve/2`): an item is indexed by its first declarator's name (`cpp_index_name/2`), so `namespace n { int a =
@@ -19965,11 +19983,25 @@ in the first topic (The ccllib gate).
   none on aarch64 Linux. PURE IS ASKED BEFORE CONST, as clang's DiagnoseUnusedExprResult asks them over the declaration's
   attributes and the builtin's: `__attribute__((const)) double nan(const char *);` is the pure warning, and so is a
   function that one declaration marks const and another pure. CONST AND PURE ON ONE DECLARATION (`ir_attr_const_pure_warn/3`,
-  in C): `'const' attribute imposes more restrictions; 'pure' attribute ignored [-Wignored-attributes]` at the
-  declaration's line, in either order, in two attribute lists and on a definition, and the call is then the const
-  warning; it said nothing. `test/c/libattrs.c`, 296 library builtins declared by hand, as C and as C++ on x86-64 Linux,
+  in C, and in C++ since 1.6.179): `'const' attribute imposes more restrictions; 'pure' attribute ignored
+  [-Wignored-attributes]` at the declaration's line, in either order, in two attribute lists and on a definition, and the
+  call is then the const warning; it said nothing. `test/c/libattrs.c`, 296 library builtins declared by hand, as C and as C++ on x86-64 Linux,
   aarch64 Linux and arm64 macOS, at C23 and at C++20, and `test/c/libattrs_hdr.c` over the box's headers, each held to
   clang's by a driver check. WHAT IT LEAVES is in Not done. (1.6.166)
+- ... AND ONE OF THEM ON A FUNCTION OF NO VALUE OR ON AN OBJECT (1.6.179; clang's handleConstAttr and handlePureAttr and their
+  subjects; `ir_attr_cp_void_warn/3`, `ir_call_fattr/2`, the reader's `ccl_skip_attr//0`, and the driver's walk of the
+  subjects, `dr_uattr_on_word/5`, `dr_uattr_odecl/5`, `dr_uattr_fdecl/3`; fixtures `test/c/cpvoid.c` and `fnattrobjs.c` and
+  their C++ twins, the driver gate's check): a function of no value that a declaration or a definition marks `const` or
+  `pure` is `'const' attribute on function returning 'void'; attribute ignored [-Wignored-attributes]` at each declaration
+  that has it, after the word of the two together, which leaves `const` and which C++ says too -- a typedef of void is
+  `'void'` too, and its calls say no `ignoring return value` --, in C and in C++; C++'s `[[gnu::const]]` and `[[gnu::pure]]`
+  are kept on the function, as C's are (the reader 307), so their calls thrown away are clang++'s word. ON AN OBJECT the
+  words are the walk's in C too, as in C++, each attribute as it is written: `__attribute__((const, const)) int y;` is two
+  words, as clang's, and a macro's attribute has its notes -- the lowering said them from 1.6.159, each name of a
+  declaration once and with no note (`ir_fattr_obj_warns/2`, gone) --; an object of any type is told -- a pointer, an array,
+  a pointer to a function, its array, one whose result is a pointer, `int *(*fs)(void)`, and one whose result is a pointer
+  to a function, `int (*(*fx)(void))(int)` -- and a declarator's name inside `( ... )(...)` may be a macro's, which no `(`
+  calls. Each said nothing, a pointer's and a macro's word but once, and C++'s brackets' spelling was dropped.
 - ... AND C++'S `__builtin_expect` THROWN AWAY (1.6.115; `cpp_stmt_/3`): a statement of `__builtin_expect(x, 1);` keeps
   its call, which the desugaring folded to its first argument, so that the lowering says clang++'s `ignoring return
   value of function declared with const attribute [-Wunused-value]`, as of `__builtin_popcount`, `__builtin_clz` and
@@ -20208,6 +20240,11 @@ in the first topic (The ccllib gate).
   word, which clang says at its `=`, says none. A macro of a header's said none until 1.6.167, which names it where it
   is defined and asks that the macro write THAT value (the rule of a value that a header's macro writes, below). The
   driver gate's checks of 1.6.121. (1.6.121, 1.6.167)
+- ... A PREDEFINED MACRO'S NOTE, AND EACH MACRO OF ONE LINE (1.6.179; `dr_obj_define_at/4`, `dr_value_mnote/4`; fixture
+  `test/c/predefnotes.c` and its C++ twin on two machines, the driver gate's check): a value that a predefined macro writes,
+  directly or through the program's macro, is noted at the macro's line of clang's `<built-in>` buffer, `<built-in>:60: note:
+  expanded from macro '__INT_MAX__'` (`pp_predef_line/2`), where the chain stopped at the program's macro; and the line's K-th
+  word of one value is its K-th macro of that value -- `char c = MYMAX; char d = __INT_MAX__;` on one line each named MYMAX.
 - ... THE NOTES OF A PARAMETER AND OF AN ARRAY (1.6.106; `ir_args_noted/3`, `ir_arg_note/2`, `ir_fdecl_note/2`,
   `ir_fdecl_vars/2`, `ir_index_base/2`, `ir_array_shown/2`, the driver's `dr_param_line/7` and `dr_member_line/4`):
   under a pointer's warning at an argument, C's `passing argument to parameter 'p' here` at the line of the parameter in
@@ -20615,6 +20652,16 @@ in the first topic (The ccllib gate).
   generator did not ask, 2088 or 4524 declarations a file: 137,858 words the same as clang's, and 11 that clang says
   not, each another rule's -- the lowering's `not lowered yet` of a vector type, the safe part's `declared 'noreturn'
   should not return`.
+- ... AND A POINTER TO A FUNCTION'S SUBJECT (1.6.179; `dr_uattr_odecl/5`, `dr_uattr_odecls/6`, `dr_attr_fptr_word/1`;
+  `dr_uattr_fdecl/3`; fixture `test/c/attrfptr.c`, 22 attributes over five shapes, `nonnull`'s and `alloc_size`'s forms that
+  say nothing, a result's pointer, a nested pointer and a macro's name, and its C++ twin of 20, the driver gate's check): a
+  declarator `(*fp)(...)`, its array `(*fa[2])(...)`, the same after a result's `*`, `int *(*fs)(void)`, inside another,
+  `(*(*fx)(void))(int)`, with a name that is a macro which no `(` calls, and a typedef's function type `F(...)` are told, of a
+  file's object, a block's, a member and a typedef, their subject `fptr(S)`, whose words are S's where clang says the same of
+  an `int` and of them -- `only applies to functions`, `... and statements`, `... and Objective-C methods` and `used`'s --
+  and no word of the arguments but the parse's, of a pair or of a time; the attributes that a function's
+  type or pointer takes (`noreturn`, `nothrow`, `nonnull`, `format`, `sentinel`, `alloc_size`, `warn_unused_result`, a
+  calling convention) say other words, which stay in Not done. Such a declaration was not told, and said nothing.
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_item_words/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
   `ccl_attr_msg/5`): `__attribute__((noreturn(1)))` is `'noreturn' attribute takes no arguments`,
@@ -22002,8 +22049,9 @@ in the first topic (The ccllib gate).
   default promotions change (ir_lib_fits/2). A builtin over a va_list, whose type is the target's, and the _chk forms say none.
   C's. (1.6.159)
 - A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): GNU's `pure' and `const' on a file's object,
-  `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line
-  (ir_fattr_obj_warns/2); the reader keeps each on the object's type. C's. (1.6.159)
+  `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line; the reader
+  keeps each on the object's type. The driver's walk of the subjects says them in C and in C++ since 1.6.179
+  (dr_uattr_on_word/5), each as it is written; the lowering's ir_fattr_obj_warns/2 said them in C before. (1.6.159, 1.6.179)
 - LLVM'S `va_arg` STANDS IN A BLOCK OF ITS OWN WHERE THE LIST'S ADDRESS IS A VALUE (1.6.171, lowering 329;
   `ir_va_arg_block/1` in `ir_expr_/4`'s clause of `va_arg`; fixture `test/c/run/valistcopy.c`, built at `-O0` and `-O2`
   by the driver gate, as C++ by the C++ gate and for aarch64 by the cross gate). On x86-64 LLVM expands the instruction
@@ -24614,7 +24662,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   reads; clang's note `expanded from macro` past a value thrown away, a string plus an integer and a comparison whose
   operator a macro writes (`-Wtautological-constant-out-of-range-compare` through `#define LT(a, b) (!a < b)`) -- a
   macro of the compiler's own header, `char c = INT_MAX;`, is noted at this compiler's `library/include/limits.h`, where
-  clang names its own header's line and then the `<built-in>` line of the predefined macro that it expands, and `{ T }`
+  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179), and `{ T }`
   over `#define T true` notes T alone, not stdbool's `true` after it --, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
   conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
   argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
@@ -24657,8 +24705,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   dangling else say nothing where the macro's window of 600 tokens ends before them, nor does a sizeof division or a logical not in a global's initializer, which
   no lowering of an expression reaches; a
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
-  them first; a macro defined again says nothing where the earlier definition is a predefined name's -- clang's note names
-  `<built-in>` --; a preprocessor's word after a `#line` stands at the file's own line,
+  them first; a preprocessor's word after a `#line` stands at the file's own line,
   where clang counts from the directive; a C++ class's member declaration that declares nothing says none, and C++'s
   struct of no name at file scope is taken where clang++ refuses (`anonymous structs and classes must be class
   members`). OF 1.6.124'S WARNINGS: the words of the file's text are the file's own -- a literal, a comment and a
@@ -24746,9 +24793,20 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   no `<stddef.h>` where clang stops with `'stddef.h' file not found`; under `-Wsystem-headers` a system header's conversion
   word before a missing header's fatal error is not said, as the read's stop says the preprocessor's words alone, and so of
   the program's own header and file; the tables pair's run on Apple silicon is the mac job's to prove; a thunk returns the
-  `this` that it was given where clang's returns `undef`, which no caller reads; `const` and `pure` on a function of no value
-  say no `attribute ignored` (since 1.6.178 their calls say no `ignoring return value` either, `ir_call_fattr/2`); and a
-  header of the program's own that `<...>` finds through `-I` is read as the library's (the record of the roots below).
+  `this` that it was given where clang's returns `undef`, which no caller reads; and a header of the program's own that
+  `<...>` finds through `-I` is read as the library's (the record of the roots below).
+- WHAT 1.6.179 LEAVES (the rules of const and pure, of a predefined macro's line and of a pointer to a function's subject): a
+  pointer to a function and a typedef's function type say no word where clang's differs from an `int`'s -- `noreturn`,
+  `nothrow`, `nonnull`'s `applied to function with no pointer arguments`, `sentinel`, `alloc_size`, `format`'s `format argument
+  not a string type`, `warn_unused_result`, a calling convention --, nor `packed`'s `attribute ignored` in C++, whose table row
+  of an object has none; C++'s use of a deprecated block's pointer to a function says no `'lp' is deprecated`; a constant at
+  `LONG_MAX` converted to a narrower type, `char g = __LONG_MAX__;`, says no `implicit conversion ... changes value`, where
+  300L and 4294967296L do -- the wrapping of a value of 64 bits fails --; and the order table holds the sets that the generator
+  asked, so a target or a flag of another set may name a line that clang's buffer has not. Under `-E` an own header's missing
+  #include says its error without clang's `In file included from` lines, and the run stops there, where clang's goes on with
+  the text; a file that `-include` or `-imacros` names is said by its absolute path, where clang writes `./im3.h`. A
+  declarator's name that is a function-like macro which no `(` calls, `__attribute__((const)) int fpo;` after `#define fpo(x)
+  x`, says no word of its lists, where it is no pointer to a function, since the walk tells no name of a macro there.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
   alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
   the instance, where clang++ says the word at the template's line and the note `in instantiation of template class
@@ -25007,8 +25065,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   calls), `=/2` 4.6 %, `atom_codes/2` 3.0 % (1.48 million calls), `pp_word/3` 3.0 %, `nb_getval/2` 2.5 % -- and offers
   no cut. (0.120, 0.184, 0.187, 0.188, 0.189, 0.241)
 - The flow gate charts the twenty-six hand-written files of `library/` and the nine gate programs of `test/` (0.161):
-  the three generated tables (`ccl_bidrt.pl`, `ccl_uninames.pl`, `ccl_xid.pl`) are loaded, not charted. `test/why.sh` is
-  no gate.
+  the generated tables (`ccl_bidrt.pl`, `ccl_uninames.pl`, `ccl_xid.pl`, `ccl_wgroups.pl`, `ccl_cpus.pl`, `ccl_cpumacros.pl`,
+  `ccl_cpuflags.pl`, `ccl_cpuexts.pl`, `ccl_libattrs.pl`, `ccl_attrs.pl` and, since 1.6.179, `ccl_predeforder.pl`) are loaded,
+  not charted -- a table that the gate does not load is a name `defined nowhere` at each call. `test/why.sh` is no gate.
 - THE COLD READ OF A TREE OF HEADERS IS ITS HEADERS' PREPROCESSED READS, EACH WITH ITS WHOLE TREE (measured at 0.294,
   the Ambitious session's finding 18): a unit that includes `<openssl/ssl.h>` takes 26 s on a cold store, 294 million
   steps, seven times the 41 million of a unit of 27 glibc headers for 1.4 times its text. The reads are as many in both
@@ -25112,7 +25171,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   declared without calling convention`, `'cold' attribute does not appear on the first declaration`, a pair whose two
   names stand on two declarations. THE SUBJECTS that the walk does not tell (the driver's topic): two function
   declarators (clang's word of each), a bit-field whose width is no literal, a list after a body that declares an
-  object, a block's `extern` function, a function's typedef, C++'s `int w(int(3));`, a class that is `final`, a member function
+  object, a block's `extern` function, C++'s `int w(int(3));`, a class that is `final`, a member function
   and a class template's members, and every declaration in the brackets' syntax; and the words of another text --
   `'noreturn' only applies to function types; type here is 'int'`, `'NSObject' attribute may be put on a typedef only`,
   `automatic variable qualified with an address space`, an extern object's `'used' attribute ignored on a non-definition

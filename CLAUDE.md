@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.178 the versions are: the module 1.6.178 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 306 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 336 (`ccl_lowering_version/1`,
+At 1.6.179 the versions are: the module 1.6.179 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 307 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 337 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -433,6 +433,9 @@ module/gen-attrs.pl         writes library/ccl_attrs.pl: clang's attribute spell
                             is said, each line asked again after one that clang dies on (1.6.169)
 module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's architecture and the extensions whose macros
                             over the CPU are not the architecture's, from clang's -### and -E -dM (1.6.165)
+module/gen-predeforder.pl   writes library/ccl_predeforder.pl: the order of clang's predefined macros in its <built-in> buffer,
+                            one order a machine that holds the sets of clang's -E -dD under 6,852 targets, levels and flags
+                            (1.6.179)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -493,6 +496,9 @@ library/ccl_attrs.pl        clang 23's attribute names, generated (1.6.167): ccl
 library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1.6.165): ccl_arm_cpu_arch(Cpu, Arch),
                             ccl_arm_cpu_ext(Cpu, Ext) and ccl_arm_cpu_ext_macro(Cpu, Ext, Name, Body), loaded at a run's first
                             such flag
+library/ccl_predeforder.pl  clang 23's predefined macros in the order of its <built-in> buffer, generated (1.6.179):
+                            ccl_predef_rank(Arch, Name, Rank) and ccl_predef_blank(Arch, Rank), loaded at a #define of a
+                            predefined name and at a note of one
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call
@@ -816,7 +822,11 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             preinc.c over preinc/, -include's files, and fileorder.c over fileorder_h.h, a file-scope
                             object's word beside a #warning, each for the driver gate (1.6.177); imacros.c, imacros_obj.c,
                             imacros_two.c and imacros_three.c over imacros/, -imacros's files, and twospell_once.c and
-                            twospell_guard.c over twospell/, a header by two spellings, each for the driver gate (1.6.178)
+                            twospell_guard.c over twospell/, a header by two spellings, each for the driver gate (1.6.178);
+                            cpvoid.c, const and pure on functions of no value, fnattrobjs.c, on objects of each type, a
+                            macro's among them, attrfptr.c, 22 attributes over five shapes of a pointer to a function, predefredef.c, predefined
+                            macros defined again, and predefnotes.c, values that predefined macros write, each for the
+                            driver gate (1.6.179)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -1477,7 +1487,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             (1.6.173); alignargs.cpp, an alignment's argument that clang++ refuses, with its notes of the
                             constant evaluation, and the forms that it takes, for the driver gate (1.6.175); thisret.cpp,
                             constructors and destructors whose result is this on Apple's arm64, held to clang++'s result
-                            types on four targets and run, for the driver gate (1.6.177)
+                            types on four targets and run, for the driver gate (1.6.177); cpvoid.cpp, fnattrobjs.cpp,
+                            attrfptr.cpp, predefredef.cpp and predefnotes.cpp, the C fixtures' twins, for the driver gate
+                            (1.6.179)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

@@ -2716,10 +2716,7 @@ dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == non
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
     ( Ns == [] -> dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
-dr_ir_warnings_([w(attr_fn_only(A), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_attr_spelled(F, L, A, Sp), _, fail), Sp \== A, !, dr_ir_warnings_([w(attr_fn_only(Sp), P, L)|Ws], F0, Last).   % the name as it is written, `__const__' (1.6.169)
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
-%% the spelling of pure or const in an attribute's list on the line: the name, `__name__', and GNU's `__const'
-dr_attr_spelled(F, L, A, Sp) :- dr_tok_file(F, Ts), atomic_list_concat(['__', A, '__'], U), atom_concat('__', A, V), append(_, [tok(p, Pv, _), tok(_, Sp, L0)|_], Ts), L0 == L, memberchk(Pv, ['(', ',']), memberchk(Sp, [A, U, V]), !.
 %% THE LINE OF AN UNSEQUENCED WORD (1.6.168; clang's place is the modification's operator): where the statement that begins
 %% at the word's line runs over several lines, the word stands at the line of the K-th of the statement's `++', `--' and
 %% assignment tokens, the lowering's number of it (ir_us_number/4) -- the tokens' count is the lowering's and the K-th stands
@@ -3019,7 +3016,8 @@ dr_valued(bitfield_trunc(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bitfield_one(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bfi(X), V) :- dr_valued(X, V).
 dr_value_mnote(F, L, V, N) :- integer(L), dr_tok_file(F, Ts), findall(M, dr_value_macro(Ts, L, M), Ms), Ms \== [],
-    ( Ms = [M] -> \+ catch(dr_macro_other_value(M, V), _, fail) ; member(M, Ms), catch(dr_macro_value(M, V), _, fail) -> true ), dr_macro_chain(F, M, N), !.
+    ( Ms = [M] -> \+ catch(dr_macro_other_value(M, V), _, fail) ; findall(M1, ( member(M1, Ms), catch(dr_macro_value(M1, V), _, fail) ), Vs), Vs = [M0|_], ( Vs = [_, _|_] -> dr_vl_next(F, L, mv(V), K), ( nth1(K, Vs, M) -> true ; last(Vs, M) ) ; M = M0 ) ),   % the line's K-th word of the value is its K-th macro of it (1.6.179: three on a line each said the first's)
+    dr_macro_chain(F, M, N), !.
 dr_value_macro(Ts, L, M) :- append(Pre, [tok(id, M, L0)|Post], Ts), L0 == L, reverse(Pre, R), dr_value_open(R, 0, R1), dr_value_before(R1), dr_value_after(Post), catch(pp_macro(M, obj, _), _, fail).
 dr_value_open([tok(p, '(', _)|R], K, R1) :- !, K1 is K + 1, dr_value_open(R, K1, R1).
 dr_value_open(R, K, k(K, R)).
@@ -3048,7 +3046,8 @@ dr_macro_chain(F, M, N) :- dr_obj_define_at(F, M, DF, DL),
 %% an object-like macro's #define: the file's own line, else the place that the run or a header's table kept (1.6.167,
 %% pp_macro_place/3) -- a macro of the program's own header, `./hv.h:1: note: expanded from macro 'HVAL'', and a library
 %% header's, `/usr/include/stdio.h:100: note: expanded from macro 'BUFSIZ'', each said no note
-dr_obj_define_at(F, M, DF, DL) :- ( catch(dr_obj_define_line(F, M, DL0), _, fail) -> DF = F, DL = DL0 ; catch(pp_macro_place(M, DF, DL), _, fail), atom(DF), integer(DL) ).
+dr_obj_define_at(F, M, DF, DL) :- ( catch(dr_obj_define_line(F, M, DL0), _, fail) -> DF = F, DL = DL0 ; catch(pp_macro_place(M, DF, DL), _, fail), atom(DF), integer(DL) -> true
+    ; catch(pp_compiler_defined(M), _, fail), catch(pp_predef_line(M, DL), _, fail), DF = '<built-in>' ).   % A PREDEFINED ONE (1.6.179): its line of clang's `<built-in>' buffer, `<built-in>:60: note: expanded from macro '__INT_MAX__'' (pp_predef_line/2)
 %% C: STDBOOL'S `TRUE' FOR A ONE-BIT FIELD SAYS NOTHING (1.6.121; clang's AnalyzeBitFieldAssignment: a value 1 for a one-bit
 %% field, not in C++, whose first token is in a system header's macro, written `true' where the file expands it -- isInSystemMacro
 %% and findMacroSpelling): `b.one = true;', `b.one = (true);', `b.one = true + 0;', `.one = true' and `{ true }' are quiet;
@@ -3744,6 +3743,7 @@ dr_uattr_timed(_, _, _, Ts, Ts).
 %% the table's words of a name with this form of arguments: a word that names its argument at the argument's line. Of a
 %% declaration whose subject is not told, the word of a string that is none alone, which clang's parse says before it knows
 %% the subject, where the table has it for an object and for a function
+dr_uattr_arg_words(fptr(_), W, Form, LT, ALT, Ws) :- !, dr_uattr_arg_words(none, W, Form, LT, ALT, Ws).   % a pointer to a function's: the parse's alone, as before its subject was told (1.6.179)
 dr_uattr_arg_words(none, W, Form, _, ALT, Ws) :- !,
     (   Form \== b, Form \== x, atom(W), dr_attr_name_norm(g, W, N), dr_attr_in(args(object, Form, Ids), N, g), dr_attr_in(args(function, Form, Ids2), N, g), Ids == Ids2,
         forall(member(Id, Ids), ( ccl_attr_msg(Id, error, Pre, _, _), Pre \== '' ))
@@ -3830,6 +3830,7 @@ dr_attr_names(Ns) :- findall(N, ( ccl_attr_name_row(_, R), member(N, R) ), Ns).
 dr_attr_scope_norm(S0, S) :- ( memberchk(S0, ['_Clang', '__clang__']) -> S = clang ; S0 == '__gnu__' -> S = gnu ; S = S0 ).
 dr_attr_name_norm(Key, N0, N) :- ( ( Key == g ; Key = b(S), memberchk(S, ['', gnu, clang]) ), atom_length(N0, L), L >= 4, sub_atom(N0, 0, 2, _, '__'), sub_atom(N0, _, 2, 0, '__') -> L2 is L - 4, sub_atom(N0, 2, L2, _, N) ; N = N0 ).
 %% clang's answer for this build's language and machine
+dr_attr_in(on(fptr(Sub), W), N, Key) :- !, dr_attr_in(on(Sub, W), N, Key), dr_attr_fptr_word(W).   % a pointer to a function (1.6.179, dr_uattr_odecl/5)
 dr_attr_in(Table, N, Key) :- dr_attr_xobject(Table, T1), !, \+ ( T1 = args(_, _, _), N == init_priority, ccl_lang(cpp) ), dr_attr_in(T1, N, Key).   % a block's extern object
 dr_attr_in(Table, N, Key) :- ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ),
     ( Table == known -> ccl_attr_known(N, Key, L, A) ; Table == has -> ccl_attr_has(N, Key, L, A) ; Table = on(Sub, Words) -> ccl_attr_on(N, Sub, L, A, Words) ; Table = args(Sub, Form, Ids) -> ccl_attr_args(N, Sub, Forms, L, A, Ids), memberchk(Form, Forms) ; Table = pair(NA, Sub, Ps) -> ccl_attr_pair(NA, N, Sub, L, A, Ps) ; Table == gcc -> ccl_attr_gcc(N, L, A) ; Table = ignored_but(IForm) -> ccl_attr_ignored_but(N, IForms, L, A), memberchk(IForm, IForms) ; Table = mode(Sub, Form, Mode) -> ccl_attr_mode(N, Sub, Forms, L, A, Mode), memberchk(Form, Forms) ; ccl_attr_ignored(N, L, A) ), ( L == any ; L == Lang ), ( A == any ; A == Arch ), !.
@@ -3837,6 +3838,12 @@ dr_attr_in(Table, N, Key) :- ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch
 %% function is `'cold' attribute only applies to functions' -- but of C++'s `init_priority', which clang refuses there by its
 %% scope before it reads the argument; and C's `pure' and `const' on it are the driver's, since the lowering says them of a
 %% file's object alone (dr_uattr_on_word/5)
+%% A POINTER TO A FUNCTION AND A TYPEDEF'S FUNCTION TYPE (1.6.179) have the subject's word where clang says the same of an `int' and
+%% of them: `only applies to functions', `... and statements', `... and Objective-C methods' and `used''s -- `attribute ignored' of
+%% every subject is no subject's (ccl_attr_ignored/3); the table holds no row of the arguments, of a pair or of a time of
+%% fptr(S). Clang says other words of the attributes that a function's type or pointer takes -- `nonnull', `format', `sentinel',
+%% `alloc_size', a calling convention -- and none of `noreturn', `nothrow' and `warn_unused_result'
+dr_attr_fptr_word(W) :- atom(W), memberchk(W, ['attribute only applies to functions', 'attribute only applies to functions and statements', 'attribute only applies to functions and Objective-C methods', 'attribute only applies to variables with non-local storage, functions, and Objective-C methods']).
 dr_attr_xobject(on(xobject, W), on(object, W)).
 dr_attr_xobject(args(xobject, F, I), args(object, F, I)).
 dr_attr_xobject(pair(NA, xobject, Ps), pair(NA, object, Ps)).
@@ -3849,10 +3856,10 @@ dr_attr_xobject(mode(xobject, F, M), mode(object, F, M)).
 %% with one declarator, an object, or `(' before `)' or a first parameter of type words, a function, a definition too where
 %% no list follows its parameters. The name is no macro of the run and no group that the preprocessor skipped lies among the
 %% declaration's lines. Arguments change no word of `only applies to', which clang says before it counts them; a calling
-%% convention's is said of a name with none, where clang's is an error. C's `pure' and `const' on an object are the
-%% lowering's (1.6.159, ir_fattr_obj_warns/2). Each such attribute was dropped with no word
-dr_uattr_on_word(Sub, Bare, W, M, ' [-Wignored-attributes]') :- atom(W), dr_attr_name_norm(g, W, N), \+ ( Sub == object, \+ ccl_lang(cpp), memberchk(N, [pure, const, '__const']) ),   % ... `__const' too, which the reader takes for const (1.6.169: it was said twice)
-   
+%% convention's is said of a name with none, where clang's is an error. Each such attribute was dropped with no word. `pure'
+%% and `const' on an object are this walk's in C too since 1.6.179, each written attribute once and a macro's with its notes,
+%% as clang says them: the lowering said them from 1.6.159, each name of a declaration once and with no note
+dr_uattr_on_word(Sub, Bare, W, M, ' [-Wignored-attributes]') :- atom(W), dr_attr_name_norm(g, W, N),
     dr_attr_in(on(Sub, Words), N, g), ( Bare == yes -> true ; sub_atom(Words, 0, _, _, 'attribute only applies to') ), atomic_list_concat(['\'', W, '\' ', Words], M).
 %% dr_uattr_decls(+Tokens, +Skipped, -Marks): EACH LIST OF A DECLARATION WHOSE SUBJECT IS TOLD, In-m(Subject, Id, Declarators,
 %% Index, Gcc), in the tokens' order. 1.6.167 told a file's object and a function; 1.6.169 WALKS EVERY SCOPE -- the file's and,
@@ -3921,8 +3928,9 @@ dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_head(Ts, 
         ( P == ';' -> dr_uattr_marks(PLs, m(function, N1, 1, 1, no), QMs) ; PLs \== [], dr_uattr_fn_lines(Ts, PLs) -> dr_uattr_marks(PLs, m(function, N1, 1, 1, gcc), QMs) ; QMs = [] ),
         dr_uattr_marks(HLs, m(function, N1, 1, 0, no), HMs), dr_uattr_marks(SLs, m(function, N1, 1, 0, no), SMs), append(HMs, SMs, M1), append(M1, PMs, M2), append(M2, QMs, Marks)
     ;   C == rec, Td == no, Sto == none, dr_uattr_bdecl(Ts1, BLs, Rest) -> Hist = [], dr_uattr_marks(HLs, m(bitfield, N1, 1, 0, no), HMs), dr_uattr_marks(BLs, m(bitfield, N1, 1, 1, no), DMs), append(HMs, DMs, Marks)
-    ;   dr_uattr_odecls(Ts1, Td, 1, DLs, Rest), length(DLs, K), Hist = [],
-        ( Td == yes -> Sub = typedef ; C == file -> Sub = object ; C == fn, Sto == static -> Sub = slocal ; C == fn, Sto == extern -> Sub = xobject ; Sto == none, ( C == fn -> Sub = local ; Sub = member ) ),
+    ;   dr_uattr_odecls(Ts1, Td, Fp, 1, DLs, Rest), length(DLs, K), Hist = [],
+        ( Td == yes -> Sub0 = typedef ; C == file -> Sub0 = object ; C == fn, Sto == static -> Sub0 = slocal ; C == fn, Sto == extern -> Sub0 = xobject ; Sto == none, ( C == fn -> Sub0 = local ; Sub0 = member ) ),
+        ( Fp == yes -> Sub = fptr(Sub0) ; Sub = Sub0 ),   % a pointer to a function or a typedef's function type (1.6.179, dr_uattr_odecl/5)
         dr_uattr_marks(HLs, m(Sub, N1, K, 0, no), HMs), findall(In-m(Sub, N1, K, I, no), ( member(I-Ls, DLs), member(In, Ls) ), DMs), append(HMs, DMs, Marks) ).
 %% a declaration's specifiers: the lists among them, type words, a record's key and tag, a typedef's name where no type stood
 %% yet, the storage's words and `typedef' -- f(Type, Storage, Typedef)
@@ -3944,11 +3952,25 @@ dr_uattr_dstars_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], [In|Ls], Re
 dr_uattr_dstars_(Ts, [], Ts).
 %% the declarators of an object's shape to the `;', I-Lists each: a second one and more, where clang says a word of the
 %% specifiers' lists of each
-dr_uattr_odecls(Ts, Td, I, [I-Ls|More], Rest) :- dr_uattr_dstars(Ts, Ls1, [tok(id, Name, _)|Ts1]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _),
-    dr_uattr_lists(Ts1, Ls2, Ts2), dr_uattr_arrays(Ts2, Ls3, Ts3), ( Ts3 = [tok(p, '=', _)|Ts4], Td == no -> dr_uattr_value(Ts4, 0, Ts5) ; Ts5 = Ts3 ),
+dr_uattr_odecls(Ts, Td, Fp, I, [I-Ls|More], Rest) :- dr_uattr_odecl(Ts, Td, Fp, Ls1, Ts1), dr_uattr_lists(Ts1, Ls2, Ts2), dr_uattr_arrays(Ts2, Ls3, Ts3), ( Ts3 = [tok(p, '=', _)|Ts4], Td == no -> dr_uattr_value(Ts4, 0, Ts5) ; Ts5 = Ts3 ),
     append(Ls1, Ls2, Ls12), append(Ls12, Ls3, Ls),
-    (   Ts5 = [tok(p, ',', _)|Ts6] -> I1 is I + 1, dr_uattr_odecls(Ts6, Td, I1, More, Rest)
+    (   Ts5 = [tok(p, ',', _)|Ts6] -> I1 is I + 1, dr_uattr_odecls(Ts6, Td, Fp, I1, More, Rest)
     ;   Ts5 = [tok(p, ';', _)|_], More = [], Rest = Ts5 ).
+%% ... ONE DECLARATOR'S `*', NAME AND WHAT CLOSES IT (1.6.179): a pointer to a function, `(*fp)(void)', its array `(*fa[2])(int)', and a
+%% typedef's function type, `F(void)', are an object's and a typedef's shapes too, Fp `yes' -- clang's `'const' attribute only applies
+%% to functions' of `__attribute__((const)) void (*fp)(void);' was said of no such declarator. Their subject is fptr(Subject), whose
+%% words are the subject's where clang says the same of both (dr_attr_in/3)
+dr_uattr_odecl(Ts0, _, yes, Ls, Rest) :- dr_uattr_dstars(Ts0, Ls0, [tok(p, '(', _), tok(p, '*', L)|Ts]), dr_uattr_fdecl([tok(p, '*', L)|Ts], Ls1, Rest), !,   % a result's `*' before it, `int *(*fs)(void)'
+    append(Ls0, Ls1, Ls).
+dr_uattr_odecl(Ts, Td, Fp, Ls, Rest) :- dr_uattr_dstars(Ts, Ls, [tok(id, Name, _)|Ts1]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _),
+    ( Td == yes, Ts1 = [tok(p, '(', _)|Ts2] -> Fp = yes, dr_unseq_paren(Ts2, 1, _, Rest) ; Rest = Ts1 ).
+%% ... the inside of `( ... )(...)': its `*', their lists, and the name and its arrays or another such declarator inside,
+%% `(*(*fx)(void))(int)', a pointer to a function whose result is a pointer to a function (1.6.179), then the `)' and the
+%% parameters
+dr_uattr_fdecl([tok(p, '*', L)|Ts], Ls, Rest) :- dr_uattr_dstars([tok(p, '*', L)|Ts], Ls1, Ts1), dr_uattr_fdecl_(Ts1, Ls2, [tok(p, ')', _), tok(p, '(', _)|Ts2]),
+    dr_unseq_paren(Ts2, 1, _, Rest), append(Ls1, Ls2, Ls).
+dr_uattr_fdecl_([tok(id, _, _)|Ts], Ls, Rest) :- dr_uattr_arrays(Ts, Ls, Rest).   % a name of a macro too, `(*fpm)', which no `(' calls
+dr_uattr_fdecl_([tok(p, '(', _), tok(p, '*', L)|Ts], Ls, Rest) :- dr_uattr_fdecl([tok(p, '*', L)|Ts], Ls, Rest).
 %% a bit-field's declarator: the name, its lists, the `:', the width and the lists after it, to the `;'
 dr_uattr_bdecl(Ts, Ls, Rest) :- dr_uattr_dstars(Ts, Ls1, [tok(id, Name, _)|Ts1]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), dr_uattr_lists(Ts1, Ls2, [tok(p, ':', _)|Ts2]),
     dr_uattr_width(Ts2, Ts3), dr_uattr_lists(Ts3, Ls3, Rest), Rest = [tok(p, ';', _)|_], append(Ls1, Ls2, Ls12), append(Ls12, Ls3, Ls).
@@ -4112,7 +4134,6 @@ dr_warn_words(alignof_gnu(Sp), M, ' [-Wgnu-alignof-expression]') :- !, atomic_li
 dr_warn_words(uneval_side(_, _, _), 'expression with side effects has no effect in an unevaluated context', ' [-Wunevaluated-expression]') :- !.   % 1.6.168 (ir_uneval_stmt/1)
 dr_warn_words(unseq(modmod, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['multiple unsequenced modifications to \'', N, '\''], M).   % 1.6.168 (ir_unseq_stmt/1)
 dr_warn_words(unseq(moduse, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['unsequenced modification and access to \'', N, '\''], M).
-dr_warn_words(attr_fn_only(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['\'', A, '\' attribute only applies to functions'], W).   % 1.6.159 (ir_fattr_obj_warns/2)
 dr_warn_words(lib_redecl(N, _), W, ' [-Wincompatible-library-redeclaration]') :- !, atomic_list_concat(['incompatible redeclaration of library function \'', N, '\''], W).   % 1.6.159
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
@@ -4132,6 +4153,7 @@ dr_warn_words(return_type(some), 'non-void function does not return a value in a
 dr_warn_words(unused_cmp(K, _), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % C's value thrown away with no effect (1.6.105, ir_unused_warn/1)
 dr_warn_words(unused_value, 'expression result unused', ' [-Wunused-value]') :- !.
 dr_warn_words(attr_const_pure, '\'const\' attribute imposes more restrictions; \'pure\' attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.166 (ir_attr_const_pure_warn/3)
+dr_warn_words(attr_cp_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['\'', A, '\' attribute on function returning \'void\'; attribute ignored'], W).   % 1.6.179 (ir_attr_cp_void_warn/3)
 dr_warn_words(attr_void(A), W, ' [-Wignored-attributes]') :- !, atomic_list_concat(['attribute \'', A, '\' cannot be applied to functions without return value'], W).   % 1.6.124
 dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared with \'warn_unused_result\' attribute', ' [-Wunused-result]') :- !.   % 1.6.124
 dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_concat(['ignoring return value of function declared with \'', S, '::warn_unused_result\' attribute'], W).   % 1.6.125: `[[gnu::warn_unused_result]]', its scope as written

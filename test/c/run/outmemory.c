@@ -4,7 +4,9 @@
    and the result's test says on which road it holds none. The end pointer of strtol and the save pointer of strtok_r
    hold a place in the string. Each address made the pointer an anchor, which no rule followed: a leak was built, and
    the program's own allocator was `no owner behind: '*out''. */
+#ifndef _GNU_SOURCE   /* clang++ defines it, and its word of a definition again is said (1.6.179) */
 #define _GNU_SOURCE
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
