@@ -486,6 +486,20 @@ ccl_path_cfg(P, Cfg) :- nb_current('$ccl_path_cfgs', Ps), memberchk(P-Cfg, Ps), 
 ccl_inc_kind(system(_), system) :- !.
 ccl_inc_kind(next(_), system) :- !.
 ccl_inc_kind(_, local).
+%% ... A HEADER THAT `<...>' FINDS IN A USER'S DIRECTORY IS THE PROGRAM'S OWN (1.6.182; clang's HeaderSearch, whose DirectoryLookup
+%% of -I is a user's, SrcMgr::C_User): `#include <aocfg.h>' under `-Iangleown' reads angleown/aocfg.h as the program's, its #warning,
+%% a macro of it defined again and the includer's macros its own; it was read as a library's, `#ifdef' of the includer's macro false
+%% in it and its words not said
+ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), is_list(Ks), memberchk(usr(_), Ks),
+    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !.   % a system directory's and a library's place's file stays the system's by its place (ccl_sys_header/1), read so as it was
+%% ... and so its #include is read as a quoted one; where the includer's directory or -iquote's hold a file of its name, which the
+%% quoted search would find first, as the quoted #include of the file that `<...>' found, by its whole path
+ccl_angle_local(system(N), From, local(L)) :- ccl_angle_own(N, F), !,
+    (   (   atom(From), From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0)
+        ;   nb_current('$ccl_quote_dirs', Qs), member(Q, Qs), atomic_list_concat([Q, '/', N], P), exists_file(P) )
+    ->  absolute_file_name(F, L)
+    ;   L = N ).
+ccl_angle_local(Spec, _, Spec).
 
 %% ---- a .pl included: its predicates are macros ---------------------------------
 %% `#include "m.pl"' loads the Prolog file (ensure_loaded/1: a second load

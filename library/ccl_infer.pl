@@ -129,6 +129,12 @@ ccl_const_eval(bool(true), 1) :- !.                                            %
 ccl_const_eval(comma(A, B), V) :- !, ( ccl_const_eval(A, _) -> true ; A = cast(base(_, [void]), _) ), ccl_const_eval(B, V).   % THE COMMA OPERATOR IS A CONSTANT EXPRESSION (C++11, [expr.const]): the right operand's value, the left one a constant or a `(void)' cast of anything. libc++ writes its conjunction as `_IsSame<__all_dummy<_Preds...>, __all_dummy<((void)_Preds, true)...>>', and unfolded the second instance was keyed by the term's spelling, so `__all<true, true, true>' was FALSE and every tuple constructed from another tuple lost its converting constructor (0.93)
 ccl_const_eval(bool(false), 0) :- !.
 ccl_const_eval(chr(C), C) :- !.
+%% A STRING LITERAL'S ELEMENT AT A CONSTANT INDEX (1.6.182; C 6.6/10's other forms, which clang folds): `"ab"[1]' and `L"\xff"[0]'
+%% are the element's value as its type has it, the NUL at the literal's length -- a global's initializer, an enumerator, a case's
+%% label, a static assertion; each was `not lowered yet: global_init(index(str(...), int(1)))' or `expression is not an integer
+%% constant expression'
+ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, length(Us, Len), N =< Len,
+    ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
 ccl_const_eval(scoped(P, N), V) :- is_list(P), atom(N), ( ccl_lang(cpp), catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), \+ ccl_scoped_enumerator(K), !, ccl_const_eval(id(K), V).   % a bare key that a scoped enumeration's enumerator holds is left to the desugaring's road (1.6.84, mended after chain87: `n::y' beside `enum class A { y }' was A::y)   % A NAMESPACE'S CONSTANT (1.6.84), by its key where two namespaces declare the name (cpp_ns_key/3): `case n::lo:' and `enum { X = n::hi };' were no constant
 ccl_const_eval(id(N), V) :- !, ccl_locals(Ls),   % a name is a constant only where no PLAIN local shadows it (0.94; the locals, ccl_frame_constant/3)
     ( ccl_frame_with(Ls, N, F) -> ccl_frame_constant(F, N, V) ; ccl_body_constant(N, V0) -> V = V0 ; ccl_named_constant(N, V0) -> V = V0 ; ccl_enum_value(N, V) ).
@@ -187,6 +193,13 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% (a name the tables lack) keeps the mathematical shift.
 ccl_const_eval(bin('<<', A, B), V) :- !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op('<<', X, Y, V0), ccl_shl_wrap(A, V0, V).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... a string literal's elements, each a value (1.6.182): a narrow one's bytes, a wide one's code points (the body is UTF-8, the
+%% lowering's ir_utf8_decode/2), a char16_t one's units
+ccl_lit_units(str(S), S).
+ccl_lit_units(u8str(S), S).
+ccl_lit_units(wstr(S), Us) :- ir_utf8_decode(S, Us).
+ccl_lit_units(u32str(S), Us) :- ir_utf8_decode(S, Us).
+ccl_lit_units(u16str(S), Ws) :- ir_utf8_decode(S, Us), ir_utf16(Us, Ws).
 %% the bit counts' fold (1.6.89): the operand's value and the width it is counted over, then the count
 ccl_bit_fold(B, X, Rest, V) :- ccl_bit_builtin(B, I), !, ccl_bit_dir(I, Dir), ccl_bit_operand(B, X, W, V0),
     ( Dir \== pop, ccl_bit_zero(V0, W) -> Rest = [Fb], ccl_const_eval(Fb, V), integer(V) ; ccl_bit_count(Dir, W, V0, V) ).

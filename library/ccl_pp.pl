@@ -1571,12 +1571,40 @@ pp_skip_note(Ls, Rest) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_])
 pp_skip_note(_, _).
 pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ), !, pp_lit_toks(T, F).
 pp_lit_warns(_, _).
-pp_lit_toks([], _).
-pp_lit_toks([X|Xs], F) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_one(A, A, L), _, fail) -> true ; true ), pp_lit_toks(Xs, F).
-pp_lit_one(A, S, L) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, Body), \+ memberchk(0'R, Pre), pp_lit_body(Body, Q, S, L, 0, N),
+pp_lit_toks(Xs, F) :- pp_lit_toks(Xs, F, 0).
+pp_lit_toks([], _, _).
+pp_lit_toks([X|Xs], F, D) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_one(A, A, L, D), _, fail) -> true ; true ), pp_lit_depth(T, Xs, D, D1), pp_lit_toks(Xs, F, D1).
+%% ... a literal in a function-like macro's arguments is the macro's to paste, to stringize or to write (1.6.182): its escapes'
+%% range is not told -- `WIDE("\x1234")' of `#define WIDE(s) L ## s' is a wide string, as clang's literal parser reads it after
+%% the paste
+pp_lit_depth(tok(id, N, _), [Y|_], 0, open) :- pp_unwrap(Y, tok(p, '(', _), _), catch(pp_macro(N, Ps, _), _, fail), Ps \== obj, !.
+pp_lit_depth(tok(p, '(', _), _, open, 1) :- !.
+pp_lit_depth(tok(p, '(', _), _, D, D1) :- integer(D), D > 0, !, D1 is D + 1.
+pp_lit_depth(tok(p, ')', _), _, D, D1) :- integer(D), D > 1, !, D1 is D - 1.
+pp_lit_depth(tok(p, ')', _), _, 1, 0) :- !.
+pp_lit_depth(_, _, D, D).
+pp_lit_one(A, S, L, D) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, Body), \+ memberchk(0'R, Pre), ( D == 0 -> pp_lit_range(Pre, Q, Body, S, L) ; true ), pp_lit_body(Body, Q, S, L, 0, N),
     (   Q =:= 39, Pre == [], N >= 2, N =\= 4
     ->  pp_lit_note(L, S, 'multi-character character constant', ' [-Wmultichar]'), ( N > 4 -> pp_lit_note(L, S, 'character constant too long for its type', '') ; true )
     ;   true ).
+%% AN ESCAPE PAST ITS LITERAL'S ELEMENT (1.6.182; C 6.4.4.4/9, [lex.ccon]/8, clang's CharLiteralParser and StringLiteralParser):
+%% `'\x1234'', `"\777"', `u"\x10000"' and `L'\x100000000'' are clang's errors `hex escape sequence out of range' and `octal
+%% escape sequence out of range', an element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L
+%% one's; the build had the escape's low bits and no word
+pp_lit_range(Pre, Q, Body, S, L) :- ( Pre == [0'u] -> Bits = 16 ; ( Pre == [0'U] ; Pre == [0'L] ) -> Bits = 32 ; Bits = 8 ), Max is (1 << Bits) - 1,
+    forall(pp_lit_esc(Body, Q, K, V), ( V > Max -> atomic_list_concat([K, ' escape sequence out of range'], M), pp_lit_note(L, S, M, error) ; true )).
+pp_lit_esc([92, 0'x, 0'{|R], Q, K, V) :- append(Ds, [0'}|R1], R), !, ( pp_esc_value(Ds, 16, V), K = hex ; pp_lit_esc(R1, Q, K, V) ).
+pp_lit_esc([92, 0'x|R], Q, K, V) :- !, pp_esc_digits(R, pp_hexdig, Ds, R1), ( Ds \== [], pp_esc_value(Ds, 16, V), K = hex ; pp_lit_esc(R1, Q, K, V) ).
+pp_lit_esc([92, 0'o, 0'{|R], Q, K, V) :- append(Ds, [0'}|R1], R), !, ( pp_esc_value(Ds, 8, V), K = octal ; pp_lit_esc(R1, Q, K, V) ).
+pp_lit_esc([92, D|R], Q, K, V) :- D >= 0'0, D =< 0'7, !, pp_esc_take3([D|R], 3, Ds, R1), ( pp_esc_value(Ds, 8, V), K = octal ; pp_lit_esc(R1, Q, K, V) ).
+pp_lit_esc([92, _|R], Q, K, V) :- !, pp_lit_esc(R, Q, K, V).
+pp_lit_esc([_|R], Q, K, V) :- pp_lit_esc(R, Q, K, V).
+pp_esc_digits([C|R], G, [C|Ds], R1) :- call(G, C), !, pp_esc_digits(R, G, Ds, R1).
+pp_esc_digits(R, _, [], R).
+pp_esc_take3([C|R], N, [C|Ds], R1) :- N > 0, pp_octal(C), !, N1 is N - 1, pp_esc_take3(R, N1, Ds, R1).
+pp_esc_take3(R, _, [], R).
+pp_esc_value(Ds, B, V) :- foldl(pp_esc_digit(B), Ds, 0, V).
+pp_esc_digit(B, C, V0, V) :- ( C >= 0'0, C =< 0'9 -> D is C - 0'0 ; C >= 0'a -> D is C - 0'a + 10 ; D is C - 0'A + 10 ), V is V0 * B + D.
 pp_lit_note(L, S, M, Fl) :- ( nb_current('$pp_lits', Ls) -> true ; Ls = [] ), nb_setval('$pp_lits', [lit(L, S, M, Fl)|Ls]).   % each with its literal as written, for its place in its line (pp_text_warns/2)
 pp_lit_prefix([Q|B], [], Q, B) :- ( Q =:= 34 ; Q =:= 39 ), !.
 pp_lit_prefix([C|Cs], [C|Pre], Q, B) :- ( pp_ident_start(C) ; C =:= 0'8 ), pp_lit_prefix(Cs, Pre, Q, B).
@@ -1759,8 +1787,8 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     (   pp_inc_name(R1, Spec0) -> Cmp = no
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec0), Cmp = yes ),
     !,
-    ( How == next -> Spec = next(Spec0) ; Spec = Spec0 ),
     pp_current_file(From),
+    ( How == next -> Spec = next(Spec0) ; ccl_angle_local(Spec0, From, Spec) ),   % the program's own header that `<...>' finds in a user's directory, read as a quoted one (1.6.182)
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
     ->  pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)

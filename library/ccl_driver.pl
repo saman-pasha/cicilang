@@ -3388,7 +3388,7 @@ dr_lit_kind(K) :- atom(K), ( sub_atom(K, _, _, _, str) ; sub_atom(K, _, _, _, ch
 dr_line_written(L) :- integer(L), !.
 dr_line_written(a(O, _, _)) :- dr_line_written(O).
 %% the words of a literal as it is spelled, by the preprocessor's walk of its characters
-dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0), _, fail) -> true ; true ), nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
+dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0, 1), _, fail) -> true ; true ), nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
 %% the string and character literals of a macro's body line, in their order: each one's token, lexed alone, and its spelling
 dr_lit_line(M, BL, Lits) :- nb_getval('$dr_lit_memo', Mm), ( memberchk(k(M, BL)-Lits0, Mm) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), nb_setval('$dr_lit_memo', [k(M, BL)-Lits1|Mm]), Lits = Lits1 ).
 dr_lit_line_(M, BL, Lits) :- integer(BL), BL > 0, pp_macro_place(M, DF, _), dr_file_lines(DF, Ss), nth1(BL, Ss, S0), string_codes(S0, Cs0), dr_strip_cont(Cs0, Cs, _), dr_lit_spells(Cs, 0' , Sps),
@@ -4486,6 +4486,11 @@ dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's
 dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
+dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3
+dr_warn_words(vol_step(K, A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat([K, ' of object of volatile-qualified type \'', A, '\' is deprecated'], M).   % 1.6.182, ir_vol_step_warn/2
+dr_warn_words(uchar_conv(A, B, K), M, ' [-Wcharacter-conversion]') :- !, ( K == lose -> H = 'may lose precision and change' ; H = 'may change' ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' ', H, ' the meaning of the represented code unit'], M).   % 1.6.182, ir_uchar_conv_word/4
+dr_warn_words(uchar_point(A, B, Ch, U), M, ' [-Wcharacter-conversion]') :- !, ( Ch == none -> P = '' ; atomic_list_concat(['\'', Ch, '\' '], P) ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code point ', P, 'U+', U], M).
+dr_warn_words(uchar_cunit(A, B, H), M, ' [-Wcharacter-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code unit <0x', H, '>'], M).
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
 dr_warn_words(switch_bool, 'switch condition has boolean value', ' [-Wswitch-bool]') :- !.   % 1.6.123, ir_switch_warns/4
 dr_warn_words(switch_overflow(V, W), M, ' [-Wswitch]') :- !, atomic_list_concat(['overflow converting case value to switch condition type (', V, ' to ', W, ')'], M).

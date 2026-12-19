@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(339).   % 339 (1.6.181): a call through a deprecated pointer says its word once, a function's own type its attributes' words, a declaration of several functions each one's, a parameter's and C++'s object's type its word, format's archetypes theirs and a library header's typedef its words, and C's wide literals are the target's wchar_t, so a kept build's words and IR are other (ir_deprecated_call/1, dr_uattr_fn_words/7, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_fmt_kind/2, dr_uattr_libtd/2, ir_wchar_words/1). 338 (1.6.180): a constant past the engine's integers converted to a narrower type says clang's word, so a kept build's words are other (ir_const_conv/4). 337 (1.6.179): `const' and `pure' on a function of no value and on an object of any type say clang's words, the latter the driver's walk in C too, a predefined macro's notes name its `<built-in>' line, so a kept build's words are other (ir_attr_cp_void_warn/3, dr_uattr_on_word/5, pp_predef_line/2). 336 (1.6.178): a thunk of an Apple arm64 D1 returns `this', and the SDK's word of a triple of another vendor, so a kept build's IR and words are other (ir_ita_thunk/2, dr_vendor/2). 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
+ccl_lowering_version(340).   % 340 (1.6.182): a wide string's escapes are their values, a value past 2^21 decoded from seven bytes, a string literal's element at a constant index is a constant, and an escape past its literal's range is clang's error, so a kept build's IR and words are other (ir_utf8_decode/2, ccl_const_eval/2's index, pp_lit_range/5). 339 (1.6.181): a call through a deprecated pointer says its word once, a function's own type its attributes' words, a declaration of several functions each one's, a parameter's and C++'s object's type its word, format's archetypes theirs and a library header's typedef its words, and C's wide literals are the target's wchar_t, so a kept build's words and IR are other (ir_deprecated_call/1, dr_uattr_fn_words/7, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_fmt_kind/2, dr_uattr_libtd/2, ir_wchar_words/1). 338 (1.6.180): a constant past the engine's integers converted to a narrower type says clang's word, so a kept build's words are other (ir_const_conv/4). 337 (1.6.179): `const' and `pure' on a function of no value and on an object of any type say clang's words, the latter the driver's walk in C too, a predefined macro's notes name its `<built-in>' line, so a kept build's words are other (ir_attr_cp_void_warn/3, dr_uattr_on_word/5, pp_predef_line/2). 336 (1.6.178): a thunk of an Apple arm64 D1 returns `this', and the SDK's word of a triple of another vendor, so a kept build's IR and words are other (ir_ita_thunk/2, dr_vendor/2). 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
 %% ccl_lowering_version(331).   % 331 (1.6.173): a library builtin's __builtin_ form has its function's attribute (ir_builtin_fattr/2) and a builtin's name that the unit owns none (ir_lib_name_own/1); the wide string functions are library builtins; a call of a function that nothing declares, and of abs, labs and llabs, goes on (ir_call/4); the words in code that no path reaches are held to the body's end (ir_warn_held_dead/1); a Darwin target's module names the SDK's version (ir_sdk_flag/1) and its section that Mach-O refuses is said at each declaration
 %% ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
 %% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
@@ -2288,11 +2288,34 @@ ir_ptr_warn(_, _, _, _).
 %% It built with no word
 ir_const_conv_warn(E, ET, T) :- ir_const_conv_word(E, ET, T, W), !, ir_warn(W).
 ir_const_conv_warn(_, _, _).
+ir_const_conv_word(E, ET, T, W) :- ir_uchar_conv_word(E, ET, T, W), W \== none, !.
 ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
 ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
 %% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),
 %% g(\n 300, 4);' said it at the statement's line
+%% ... C++'S UNICODE CHARACTER TYPE FOR ANOTHER (1.6.182; clang 23's -Wcharacter-conversion) at an initializer, an assignment, an
+%% argument and a return: a value that is no constant, `implicit conversion from 'char32_t' to 'char16_t' may lose precision and change
+%% the meaning of the represented code unit' to a narrower type and `... may change the meaning of the represented code unit' from
+%% char8_t to a wider one -- char16_t to char32_t says nothing --; a constant that is one code unit of the same code point in both
+%% types nothing, a char8_t's past ASCII `... changes the meaning of the code unit <0x80>', and another `implicit conversion from
+%% 'char32_t' to 'char16_t' changes the meaning of the code point '𐀀' U+10000', the character not shown where it is a control,
+%% where -Wconstant-conversion's `changes value from 65536 to 0' was said
+ir_uchar_conv_word(E, ET, T, W) :- ET \== unknown, ir_uchar_name(ET, A), ir_uchar_name(T, B), A \== B,
+    (   catch(ccl_const_eval(E, V), _, fail), integer(V)
+    ->  (   ir_uchar_unit(A, V), ir_uchar_unit(B, V) -> W = none
+        ;   A == char8_t, V >= 128 -> format(atom(H), '~|~`0t~16r~2+', [V]), upcase_atom(H, HU), W = uchar_cunit(A, B, HU)
+        ;   V >= 0, V =< 1114111, \+ ( V >= 55296, V =< 57343 ) -> format(atom(U), '~|~`0t~16r~4+', [V]), upcase_atom(U, UU), ( V >= 32, \+ ( V >= 127, V =< 159 ) -> char_code(Ch, V) ; Ch = none ), W = uchar_point(A, B, Ch, UU) )
+    ;   ir_uchar_size(A, SA), ir_uchar_size(B, SB), ( SA > SB -> W = uchar_conv(A, B, lose) ; A == char8_t -> W = uchar_conv(A, B, change) ; W = none ) ).
+%% C++20'S STEP OF A VOLATILE OBJECT (1.6.182; [depr.volatile.type]/1, clang's -Wdeprecated-volatile): `g++', `++g', `g--' and
+%% `--g' over an object of a volatile type are `increment of object of volatile-qualified type 'volatile int' is deprecated' and
+%% `decrement ...', below C++20 nothing; a compound assignment says nothing, as clang 23's (C++23's P2327). It said nothing
+ir_vol_step_warn(E, Op) :- ccl_lang(cpp), ccl_std_at_least(20), catch(( ccl_type_of(E, T0), ccl_unref(T0, T), ccl_resolve_type(T, base(Q, _)) ), _, fail), memberchk(volatile, Q), !,
+    ir_type_aka(T, A), ( Op == add -> K = increment ; K = decrement ), ir_warn(vol_step(K, A)).
+ir_vol_step_warn(_, _).
+ir_uchar_size(char8_t, 1).
+ir_uchar_size(char16_t, 2).
+ir_uchar_size(char32_t, 4).
 ir_site_conv_warn(passing, E, ET, T) :- nb_current('$ir_arg_note', a(C, _, I, _)), ir_const_conv_word(E, ET, T, W), !, ir_warn(noted(W, arg(C, I))).
 ir_site_conv_warn(_, E, ET, T) :- ir_const_conv_warn(E, ET, T).
 %% C AND C++: A FLOATING LITERAL FOR AN INTEGER (1.6.106; clang's -Wliteral-conversion): a literal, `-' before it too, whose value
@@ -2947,11 +2970,17 @@ ir_utf16([U|Us], Ws) :- U > 65535, !, V is U - 65536, H is 55296 + (V >> 10), Lo
 ir_utf16([U|Us], [U|Ws]) :- ir_utf16(Us, Ws).
 ir_wstring_elems([], _, []).
 ir_wstring_elems([U|Us], EL, [E|Es]) :- atomic_list_concat([EL, ' ', U], E), ir_wstring_elems(Us, EL, Es).
+%% A SEQUENCE IS ITS LEAD AND ITS CONTINUATION BYTES (1.6.182): two to four, and seven after the lead 254, which the readers write
+%% for a wide string's escape past 2^21 (ccl_utf8/3, ccl_lx_put_ext); a lead with too few bytes after it is a byte as it stands
 ir_utf8_decode([], []).
-ir_utf8_decode([A|Bs], [U|Us]) :- A >= 240, Bs = [B, C, D|Bs1], !, U is (A - 240) * 262144 + (B - 128) * 4096 + (C - 128) * 64 + (D - 128), ir_utf8_decode(Bs1, Us).
-ir_utf8_decode([A|Bs], [U|Us]) :- A >= 224, Bs = [B, C|Bs1], !, U is (A - 224) * 4096 + (B - 128) * 64 + (C - 128), ir_utf8_decode(Bs1, Us).
-ir_utf8_decode([A|Bs], [U|Us]) :- A >= 192, Bs = [B|Bs1], !, U is (A - 192) * 64 + (B - 128), ir_utf8_decode(Bs1, Us).
+ir_utf8_decode([A|Bs], [U|Us]) :- A >= 192, ir_utf8_lead(A, N, V0), length(Cs, N), append(Cs, Bs1, Bs), ir_utf8_conts(Cs, V0, U), !, ir_utf8_decode(Bs1, Us).
 ir_utf8_decode([A|Bs], [A|Us]) :- ir_utf8_decode(Bs, Us).
+ir_utf8_lead(A, 6, 0) :- A >= 254, !.
+ir_utf8_lead(A, 3, V) :- A >= 240, !, V is A - 240.
+ir_utf8_lead(A, 2, V) :- A >= 224, !, V is A - 224.
+ir_utf8_lead(A, 1, V) :- V is A - 192.
+ir_utf8_conts([], V, V).
+ir_utf8_conts([C|Cs], V0, V) :- V1 is V0 * 64 + C - 128, ir_utf8_conts(Cs, V1, V).
 ir_string(S, Ref) :-
     nb_getval('$ir_strings', Ss), length(Ss, K), atomic_list_concat(['@.str.', K], Ref),
     length(S, N0), N is N0 + 1, ir_escape(S, Esc),
@@ -3450,7 +3479,7 @@ ir_expr_(bin(Op, A, B), V, T, LL) :- memberchk(Op, ['+', '-', '*', '/']), ccl_ty
     ccl_complex_usual(TA0, TB0, T), ir_type(T, LL), ir_complex_elem(LL, EL),
     ir_expr(A, VA, TA, LA), ir_expr(B, VB, TB, LB), ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, T, LL, B1),
     ir_complex_parts(A1, LL, Ar, Ai), ir_complex_parts(B1, LL, Br, Bi), ccl_complex_real(T, RT), ir_complex_op(Op, RT, EL, Ar, Ai, Br, Bi, Rr, Ri), ir_complex_make(LL, Rr, Ri, V).
-ir_expr_(bin(Op, A, B), V, T, LL) :- !, ( Op == '+' -> ir_str_plus_warn(A, B) ; true ), ir_expr(A, VA, TA, LA), ir_binary(Op, A, VA, TA, LA, B, V, T, LL).
+ir_expr_(bin(Op, A, B), V, T, LL) :- !, ( Op == '+' -> ir_str_plus_warn(A, B) ; true ), ir_expr(A, VA, TA, LA), ir_binary(Op, A, VA, TA, LA, B, V, T, LL), ( ccl_lang(cpp), catch(ccl_type_of(B, TB), _, fail) -> ir_uchar_mix_warn(Op, TA, TB) ; true ).
 ir_expr_(neg(E), V, T, LL) :- ccl_type_of(E, T0), ccl_is_complex(T0), !, ir_expr(E, V0, T, LL), ir_complex_parts(V0, LL, R, I), ir_complex_elem(LL, EL),   % the negation of a complex: both components
     ( ir_fp_ll(EL) -> ir_fresh(R1), ir_ins([R1, ' = fneg ', EL, ' ', R]), ir_fresh(I1), ir_ins([I1, ' = fneg ', EL, ' ', I])
     ; ir_fop(sub, EL, 0, R, R1), ir_fop(sub, EL, 0, I, I1) ), ir_complex_make(LL, R1, I1, V).                    % an integer complex negates by subtraction (0.103)
@@ -3478,10 +3507,10 @@ ir_expr_(member(E, N), V, T, LL) :- ir_ext_swizzle(E, N, T, Is), !, ir_expr(E, E
         ir_fresh(V), ir_ins([V, ' = shufflevector ', EL, ' ', EV, ', ', EL, ' poison, <', K, ' x i32> <', Body, '>']) ).
 ir_expr_(member(E, N), V, T, LL) :- !, ir_lval(member(E, N), Slot, T0, LT), ir_load_slot(Slot, T0, LT, V0), ir_value_ll(LT, LL0), ir_bf_promote(Slot, V0, T0, LL0, V, T, LL).
 ir_expr_(arrow(E, N), V, T, LL) :- !, ir_lval(arrow(E, N), Slot, T0, LT), ir_load_slot(Slot, T0, LT, V0), ir_value_ll(LT, LL0), ir_bf_promote(Slot, V0, T0, LL0, V, T, LL).
-ir_expr_(preinc(E), V, T, LL) :- !, ir_step(E, add, pre, _, V, T, LL).
-ir_expr_(predec(E), V, T, LL) :- !, ir_step(E, sub, pre, _, V, T, LL).
-ir_expr_(postinc(E), V, T, LL) :- !, ir_step(E, add, post, _, V, T, LL).
-ir_expr_(postdec(E), V, T, LL) :- !, ir_step(E, sub, post, _, V, T, LL).
+ir_expr_(preinc(E), V, T, LL) :- !, ir_vol_step_warn(E, add), ir_step(E, add, pre, _, V, T, LL).
+ir_expr_(predec(E), V, T, LL) :- !, ir_vol_step_warn(E, sub), ir_step(E, sub, pre, _, V, T, LL).
+ir_expr_(postinc(E), V, T, LL) :- !, ir_vol_step_warn(E, add), ir_step(E, add, post, _, V, T, LL).
+ir_expr_(postdec(E), V, T, LL) :- !, ir_vol_step_warn(E, sub), ir_step(E, sub, post, _, V, T, LL).
 %% A CAST TO A REFERENCE TYPE IS A BIND, never a conversion: `static_cast<_Tp &&>(__t)' is std::forward's whole
 %% body, and taken as a value conversion it loaded the int and made a pointer of it (`inttoptr'), so every element
 %% a libc++ container constructed held the low half of an address. The value of a reference is its address.
@@ -3573,7 +3602,7 @@ ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C
     ; ccl_null_constant(A), ccl_is_pointer(TB) -> T = TB      % `c ? 0 : p' is a POINTER, the literal zero a null pointer constant ([expr.cond]/7, C 6.5.15/6): it was an int, the pointer arm went through `ptrtoint ... to i32' and back, and a heap address lost its high half (libc++'s `deque::end()': `__map_.empty() ? 0 : *__mp + ...', a crash at the first push_back)
     ; ccl_nullptr_type(TA), \+ ccl_nullptr_type(TB) -> ( TB \== unknown -> T = TB ; T = ptr([], base([], [void])) )   % A `std::nullptr_t' ARM TAKES THE OTHER'S TYPE ([expr.cond]/7, as ccl_type_of/2 has it; 0.206): `refuse ? nullptr : std::malloc(n)' was a `std::nullptr_t', null whichever arm was taken
     ; \+ ccl_lang(cpp), ccl_is_integer(TA), ccl_is_pointer(TB) -> T = TB   % C: an integer beside a pointer is the pointer (1.6.114): `c ? 7 : p' cut the pointer to 32 bits
-    ; T = TA ), ir_type(T, LL), ir_cond_mismatch_warn(A, TA, B, TB),
+    ; T = TA ), ir_type(T, LL), ir_cond_mismatch_warn(A, TA, B, TB), ir_uchar_mix_warn(cond, TA, TB),
     ir_label(LT), ir_label(LF), ir_label(LE), ir_cond(C, CC), ir_end(['br i1 ', CC, ', label %', LT, ', label %', LF]), ir_warn_mark(M1),
     ir_block(LT), ir_dead_when(C, zero, ir_expr(A, VA0, TA1, LA)), ir_convert(VA0, TA1, LA, T, LL, VA), ir_arm_join(VA, ['br label %', LE], InA), ir_warn_mark(M2),
     ir_block(LF), ir_dead_when(C, nonzero, ir_expr(B, VB0, TB1, LB)), ir_convert(VB0, TB1, LB, T, LL, VB), ir_arm_join(VB, ['br label %', LE], InB),
@@ -3669,7 +3698,7 @@ ir_assign('=', L, R, Slot, V, LT, LL) :- !, ir_c_assignable(L), ir_warn_mark(M0)
 %% RIGHT operand comes first, then the place and the load of the left (0.197, as `='): `n += next()' over a next() that
 %% increments n read the n it left, where the load came before the call.
 ir_assign(Op, L, R, Slot, V, LT, LL) :-
-    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
+    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT), ir_uchar_mix_warn(compound(BinOp), LT, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
     (   ir_atomic_binop(BinOp, RmwOp0), atom(Slot), ir_atomic_q(LT), ( ir_int_ll(LL) ; memberchk(LL, [float, double, half, fp128]), memberchk(RmwOp0, [add, sub]) )   % `x += n' on an `_Atomic' object: one atomicrmw (0.99), a float's `fadd' or `fsub' (0.206; C17 6.5.16.2/3)
     ->  ir_rmw_fp(LL, RmwOp0, RmwOp), ir_convert(RV0, RT, RL, LT, LL, RV), ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', RmwOp, ' ptr ', Slot, ', ', LL, ' ', RV, ' seq_cst']),
         ir_fresh(V), ir_ins([V, ' = ', RmwOp, ' ', LL, ' ', Old, ', ', RV])
@@ -3956,7 +3985,7 @@ ir_cmp_words(Op, pair(A, B), ptr_int_cmp(K, A, B)) :- ( memberchk(Op, ['==', '!=
 %% pointer `comparison of array 'a' equal to a null pointer is always false', a function's with clang's two notes; and a constant
 %% that the other operand's type does not hold, in the comparison's type, `result of comparison of constant 256 with expression
 %% of type 'unsigned char' is always false', which clang holds to the body's end. Each was compared with no word
-ir_cmp_more(Op, A, TA, B, TB) :- ir_enum_cmp_warn(Op, A, B), ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_bool_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; true ).
+ir_cmp_more(Op, A, TA, B, TB) :- ir_uchar_cmp_warn(Op, A, TA, B, TB), ir_enum_cmp_warn(Op, A, B), ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_bool_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; true ).
 %% ... AND A COMPARISON OF TWO ENUMERATION TYPES (1.6.109; clang's -Wenum-compare): an operand of one enumeration -- a name, a member,
 %% a cast, an enumerator of a named enum -- beside one of another is `comparison of different enumeration types ('enum A' and 'enum
 %% B')', each by its type as written, `'TA' (aka 'enum A')', an enumerator by its enum, `'enum A'' in C and `'A'' in C++; a cast to an
@@ -3967,6 +3996,25 @@ ir_enum_side(id(N), K, S) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerato
     ( catch(( ccl_typedef_of(Tag, TT), ccl_resolve_type(TT, base(_, [enum(anon, Ms)])) ), _, fail) -> K = Ms ; K = Tag ).   % a typedef's unnamed enum by its members (1.6.111): `a == A1' of `AT a' compares one enumeration
 ir_enum_side(id(N), Ms, S) :- atom(N), nb_current('$ccl_enums', L), memberchk('$ta'(N)-TD, L), catch(( ccl_typedef_of(TD, T), ccl_resolve_type(T, base(_, [enum(anon, Ms)])) ), _, fail), !, ir_type_aka(base([], [typedef(TD)]), S).   % C's enumerator of an unnamed enum by the typedef that names it, `'AT'' (1.6.111)
 ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown, ccl_resolve_type(T, base(_, [E])) ), _, fail), compound(E), E = enum(Tag, Ms), !, ( atom(Tag), Tag \== anon -> K = Tag ; K = Ms ), ir_type_aka(T, S).
+%% C++'S UNICODE CHARACTER TYPES MIXED (1.6.182; clang 23's -Wcharacter-conversion): two operands of char8_t, char16_t and
+%% char32_t, of two of them, are `arithmetic between different Unicode character types 'char16_t' and 'char32_t'' under + - * / %,
+%% `bitwise operation between ...' under & | ^, `conditional expression between ...' as a conditional's arms, each by its
+%% unqualified name, a constant among them; and `comparing values of different Unicode code unit types 'char16_t' and 'char32_t'
+%% may compare different code points' under a comparison, but where one operand is a constant that is one code unit of the same
+%% code point in both types -- ASCII beside char8_t, no surrogate and below 2^16 beside char16_t; `compound assignment of
+%% different Unicode character types ...' under += and its kin; and an implicit conversion's word at its site (ir_uchar_conv_word/4).
+%% A shift, a logical operator and a cast say nothing. Each was said by no rule
+ir_uchar_name(T, N) :- nonvar(T), catch(ccl_resolve_type(T, base(_, Ws)), _, fail), Ws = [N], memberchk(N, [char8_t, char16_t, char32_t]), !.
+ir_uchar_mix_warn(Op, TA, TB) :- ( memberchk(Op, ['+', '-', '*', '/', '%']) -> K = arith ; memberchk(Op, ['&', '|', '^']) -> K = bit ; Op == cond -> K = cond ; Op = compound(B0), memberchk(B0, ['+', '-', '*', '/', '%', '&', '|', '^']) -> K = compound ),
+    ir_uchar_name(TA, A), ir_uchar_name(TB, B), A \== B, !, ir_warn(uchar_mix(K, A, B)).
+ir_uchar_mix_warn(_, _, _).
+ir_uchar_cmp_warn(Op, X, TA, Y, TB) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_uchar_name(TA, A), ir_uchar_name(TB, B), A \== B,
+    \+ ir_uchar_same_point(X, A, B), \+ ir_uchar_same_point(Y, B, A), !, ir_warn(uchar_mix(cmp, A, B)).
+ir_uchar_cmp_warn(_, _, _, _, _).
+ir_uchar_same_point(E, Own, Other) :- catch(ccl_const_eval(E, V), _, fail), integer(V), ir_uchar_unit(Own, V), ir_uchar_unit(Other, V).
+ir_uchar_unit(char8_t, V) :- V >= 0, V < 128.
+ir_uchar_unit(char16_t, V) :- V >= 0, V < 65536.
+ir_uchar_unit(char32_t, V) :- V >= 0, V =< 1114111, \+ ( V >= 55296, V =< 57343 ).
 ir_self_cmp_warn(Op, A, TA, B) :- memberchk(Op-R, ['=='-true, '<='-true, '>='-true, '!='-false, '<'-false, '>'-false]), ir_same_operand(A, B),
     \+ catch(ccl_const_eval(A, _), _, fail), catch(( ccl_resolve_type(TA, RT), \+ ccl_is_float(RT), \+ ccl_is_complex(RT) ), _, fail), !, ir_warn(self_cmp(R)).
 ir_same_operand(id(N), id(M)) :- atom(N), N == M, !.
@@ -8993,6 +9041,7 @@ ir_sizeof_div_warn(E, R) :- ir_sizeof_operand_type(E, LT), ( R = sizeof_type(RT)
     ;   LR = arr(_, ET), ccl_resolve_type(ET, ER), \+ ER = arr(_, _), \+ ir_plain_char(ER), ccl_size_of(ET, ES), ccl_size_of(RT, RS), ES =\= RS
     ->  ir_type_aka(ET, ETx), ir_type_aka(RT, RTx), ( RK == type -> ir_type_text(RT, RTp) ; RTp = expr ), ir_sizeof_decl_note(Nm, Note), ir_kw_warn(sizeof_arr_div(Nm, ETx, RTx, RTp, Note), L)
     ;   true ).
+ir_sizeof_operand_type(E, T) :- functor(E, K, 1), ccl_string_kind(K), ccl_type_of(E, ptr(_, ET)), !, T = arr(none, ET).   % A STRING LITERAL IS AN ARRAY OF ITS ELEMENTS (1.6.182), no pointer: `sizeof(L"ab") / sizeof(L'a')' said the pointer's word, its decayed type a pointer to the char's, and `sizeof(L"ab") / sizeof(short)' no array's
 ir_sizeof_operand_type(E, T) :- ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T).
 ir_plain_char(base(_, S)) :- is_list(S), memberchk(char, S).
 %% ... the operand's declaration, for the note: a local's line, a parameter's place in its function, a global's line

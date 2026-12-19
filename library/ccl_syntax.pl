@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(308).   % 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
+ccl_reader_version(309).   % 309 (1.6.182): a wide string's escape past 127 is its value's UTF-8 in the body, not its low byte (ccl_escape_codes//3, the native lexer's ccl_lx_string_k), a value past 2^21 seven bytes, the lead 254 (ccl_utf8_ext/4), and a wide character's value past a signed wchar_t's range is the wchar_t's (ccl_wchr_value/2), so a kept read is other. 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
 %% ccl_reader_version(301).   % 301 (1.6.173): a `darwin' triple over $SDKROOT's macOS SDK predefines the SDK's version (pp_macos_version/3, pp_sdk_macos/1), so a cached read of a library header under it differs; the library headers' files of a run are named (pp_header_files/1)
 %% ccl_reader_version(300).   % 300 (1.6.172): a qualified name of the global namespace or of a namespace is noted where nothing declares its name yet (ccl_use_qual/2), refused at the file's end where a later declaration of the very scope names it, and a qualified call notes the declarations that it saw (ccl_use_call/4)
 %% ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
@@ -234,9 +234,9 @@ ccl_token(L0, L, tok(pp, Text, L0)) --> [35], !, ccl_pp_line(L0, L, Cs), { atom_
 %% the literal. A PLAIN ONE of several bytes is a MULTI-CHARACTER constant ([lex.ccon]/2, C 6.4.4.4/10), an `int' whose
 %% value is its bytes in order, the last four kept (`'ab'' 24930; ccl_chr_token/3), which neither lexer read.
 ccl_token(L0, L, tok(K, S, L0))     --> { ccl_lang(cpp) }, ccl_raw_prefix(K), [0'R, 34], ccl_raw_delim(D), [0'(], !, ccl_raw_body(D, S, L0, L).
-ccl_token(L, L, tok(K, S, L))       --> ccl_lit_prefix(_, K), [34], !, ccl_str_body(S).
+ccl_token(L, L, tok(K, S, L))       --> ccl_lit_prefix(_, K), [34], !, ccl_str_body(K, S).
 ccl_token(L, L, tok(K, C, L))       --> ccl_lit_prefix(_, WK), [39], !, { ccl_wchr_kind(WK, K) }, ccl_wchr_body(C), [39].
-ccl_token(L, L, tok(str, S, L))     --> [34], !, ccl_str_body(S).
+ccl_token(L, L, tok(str, S, L))     --> [34], !, ccl_str_body(str, S).
 ccl_token(L, L, T)                  --> [39], !, ccl_chr_items(Is), [39], { ccl_chr_token(Is, L, T) }.
 ccl_token(L, L, tok(num, Cs, L))    --> [D], { ccl_digit(D), nb_getval('$ccl_hash', punct) }, !, ccl_pp_number(Ds), { Cs = [D|Ds] }.   % the preprocessor's mode: a number as spelled, suffix and all, for `##'
 ccl_token(L, L, tok(num, Cs, L))    --> [0'., D], { ccl_digit(D), nb_getval('$ccl_hash', punct) }, !, ccl_pp_number(Ds), { Cs = [0'., D|Ds] }.   % `.5': a pp-number starts with a dot too (0.108)
@@ -280,10 +280,10 @@ ccl_raw_body(D, Cs, L0, L) --> [C], { C >= 128 }, !, { ccl_text_bytes(C, Cs, Cs1
 ccl_raw_body(D, [C|Cs], L0, L) --> [C], { ( C =:= 10 -> L1 is L0 + 1 ; L1 = L0 ) }, ccl_raw_body(D, Cs, L1, L).
 ccl_raw_codes([]) --> [].
 ccl_raw_codes([C|Cs]) --> [C], ccl_raw_codes(Cs).
-ccl_str_body([])     --> [34], !.
-ccl_str_body(Cs)     --> [92], !, ccl_escape_codes(Cs, Cs1), ccl_str_body(Cs1).
-ccl_str_body(Cs)     --> [C], { C >= 128 }, !, { ccl_text_bytes(C, Cs, Cs1) }, ccl_str_body(Cs1).
-ccl_str_body([C|Cs]) --> [C], ccl_str_body(Cs).
+ccl_str_body(_, [])     --> [34], !.
+ccl_str_body(K, Cs)     --> [92], !, ccl_escape_codes(K, Cs, Cs1), ccl_str_body(K, Cs1).
+ccl_str_body(K, Cs)     --> [C], { C >= 128 }, !, { ccl_text_bytes(C, Cs, Cs1) }, ccl_str_body(K, Cs1).
+ccl_str_body(K, [C|Cs]) --> [C], ccl_str_body(K, Cs).
 %% A LITERAL'S BODY IS ITS UTF-8 BYTES, as the native lexer hands them back (0.196): read in characters (cocolog 2's default
 %% units) a character past ASCII is one code, its bytes put in its place (ccl_text_bytes/3); read in bytes it is a byte
 ccl_text_bytes(C, Cs, T) :- ccl_text_chars, !, ccl_utf8(C, Cs, T).
@@ -315,8 +315,13 @@ ccl_chr_bytes([r(C)|Is], Bs) :- ccl_text_bytes(C, Bs, Bs1), ccl_chr_bytes(Is, Bs
 ccl_multichar([], V0, V) :- ( V0 >= 2147483648 -> V is V0 - 4294967296 ; V = V0 ).
 ccl_multichar([B|Bs], V0, V) :- V1 is (V0 * 256 + B) mod 4294967296, ccl_multichar(Bs, V1, V).
 %% an escape in a string: a universal character name is its code point in UTF-8, the rest one byte
-ccl_escape_codes(Cs, Cs1) --> ccl_ucn(U), !, { ccl_utf8(U, Cs, Cs1) }.
-ccl_escape_codes([C|Cs], Cs) --> ccl_escape(C).
+ccl_escape_codes(_, Cs, Cs1) --> ccl_ucn(U), !, { ccl_utf8(U, Cs, Cs1) }.
+%% A WIDE STRING'S ESCAPE PAST 127 IS ITS VALUE'S UTF-8 (1.6.182; C 6.4.5/5, [lex.string]/10: an escape's value is one element):
+%% the body is UTF-8 that the lowering decodes (ir_utf8_decode/2), and the native lexer put the escape's low eight bits --
+%% `L"\x1234"[0]' was 0x34, `U"\x10ffff"[0]' 0xff, `L"\777"[0]' 0xff --, this reader the bare value, which the decoder took
+%% with the bytes after it. A narrow string's escape is a byte, its low eight bits, as the native lexer has it: a value past
+%% them is clang's error (pp_lit_range/5)
+ccl_escape_codes(K, Cs, Cs1) --> ccl_escape(C), { ( C >= 128, memberchk(K, [wstr, u16str, u32str]) -> ccl_utf8(C, Cs, Cs1) ; B is C /\ 255, Cs = [B|Cs1] ) }.
 ccl_escape_chr(C) --> ccl_ucn(C), !.
 ccl_escape_chr(C) --> ccl_escape(C).
 %% \uXXXX, \UXXXXXXXX, and C++23's \u{...}: the code point (the native lexer agrees)
@@ -357,7 +362,12 @@ ccl_byte_length(A, N) :- string_bytes(A, Bs, utf8), length(Bs, N).
 ccl_utf8(U, [U|T], T) :- U < 128, !.
 ccl_utf8(U, [A, B|T], T) :- U < 2048, !, A is 192 + U // 64, B is 128 + U mod 64.
 ccl_utf8(U, [A, B, C|T], T) :- U < 65536, !, A is 224 + U // 4096, B is 128 + (U // 64) mod 64, C is 128 + U mod 64.
-ccl_utf8(U, [A, B, C, D|T], T) :- A is 240 + U // 262144, B is 128 + (U // 4096) mod 64, C is 128 + (U // 64) mod 64, D is 128 + U mod 64.
+ccl_utf8(U, [A, B, C, D|T], T) :- U < 2097152, !, A is 240 + U // 262144, B is 128 + (U // 4096) mod 64, C is 128 + (U // 64) mod 64, D is 128 + U mod 64.
+%% ... a value past 2^21 as seven bytes (1.6.182), the lead 254 and six continuations -- a wide string's escape, `L"\x7fffffff"', as
+%% the native lexer's ccl_lx_put_ext writes it
+ccl_utf8(U, [254|T0], T) :- ccl_utf8_ext(6, U, T0, T).
+ccl_utf8_ext(0, _, T, T) :- !.
+ccl_utf8_ext(N, U, [B|T0], T) :- N1 is N - 1, B is 128 + ((U >> (6 * N1)) /\ 63), ccl_utf8_ext(N1, U, T0, T).
 
 %% A HEX FLOAT (C99 6.4.4.2, 0.108): `0x1.8p1', `0x.8p-2', `0x1p3' -- the binary exponent is required, the value the
 %% hex mantissa times two to it; the native lexer spells it for strtod, and k84 compares the two. A long double one keeps
@@ -5934,7 +5944,7 @@ ccl_primary_(K, S0, X)           --> { ccl_string_kind(K) }, !, [_], ccl_strings
 ccl_primary_(chr, C, chr(V))     --> !, [_], { ccl_plain_chr_value(C, V) }.
 ccl_primary_(u8chr, _, _)        --> { \+ ccl_lang(cpp), \+ ccl_c_at_least(23) }, !, [tok(_, _, L)], { ccl_far(L), ccl_refuse(['use of undeclared identifier \'u8\'']) }.   % BELOW C23 NO u8 CHARACTER (1.6.85), clang's words: `u8' a name of nothing before the literal; it was C23's unsigned char
 ccl_primary_(u8chr, C, X)        --> !, [_], { ccl_u8chr_node(C, X) }.
-ccl_primary_(wchr, C, wchr(C))    --> !, [_].
+ccl_primary_(wchr, C0, wchr(C))   --> !, [_], { ccl_wchr_value(C0, C) }.
 ccl_primary_(u16chr, C, u16chr(C)) --> !, [_].
 ccl_primary_(u32chr, C, u32chr(C)) --> !, [_].
 %% C++ primaries: this, true, false, nullptr, the casts, a functional cast of
@@ -6289,3 +6299,8 @@ ccl_u8chr_node(C, chr(V)) :- ccl_plain_chr_value(C, V).
 %% ccl_char_unsigned/0), as clang has it. It was 233 on both, and `c == '\xff'' over `char c = '\xff';' was false
 ccl_plain_chr_value(C, V) :- integer(C), C >= 128, C =< 255, \+ catch(ccl_char_unsigned, _, fail), !, V is C - 256.
 ccl_plain_chr_value(C, C).
+%% A WIDE CHARACTER'S VALUE IS A wchar_t'S (1.6.182; C 6.4.4.4/11, [lex.ccon]/7): an escape past a signed wchar_t's range,
+%% `L'\xffffffff'', is -1 where wchar_t is an int, as clang has it, and 4294967295 where it is unsigned (__WCHAR_UNSIGNED__,
+%% aarch64 Linux); the native lexer gave no token past an int's range, `expected expression'
+ccl_wchr_value(C0, C) :- integer(C0), C0 >= 2147483648, C0 < 4294967296, \+ catch(pp_predef_macro('__WCHAR_UNSIGNED__', obj, _), _, fail), !, C is C0 - 4294967296.
+ccl_wchr_value(C, C).

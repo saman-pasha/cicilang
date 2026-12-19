@@ -64,6 +64,15 @@ kb_lock() {
 inputs=""; opts=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
+# -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
+# `cicilang++ f.c', and `cicilang++ -x c f.c' a C build over no store; a command of both languages is refused by name. Each was
+# `unknown argument'
+_xl=""; _xn=""; for _a in "$@"; do case "$_xn$_a" in -x) _xn=v ;; v*) _xl="$_xl ${_a#v}"; _xn="" ;; -x?*) _xl="$_xl ${_a#-x}" ;; esac; done
+case " $_xl " in *" c "*" c++ "*|*" c++ "*" c "*) echo "$me: error: -x of two languages in one command is not done" >&2; exit 1 ;; esac
+case "${CICILANG_LANG:-c}:$_xl" in
+  cpp:*" c") CICILANG_LANG=c exec "$0" "$@" ;;
+  c:*" c++") CICILANG_LANG=cpp exec "$0" --no-kb "$@" ;;
+esac
 q() { case $1 in *\'*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
 while [ $# -gt 0 ]; do
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
@@ -183,6 +192,8 @@ while [ $# -gt 0 ]; do
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
+    -x) need "$@"; shift; case $1 in c|c++|none) ;; c-header|c++-header|cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
+    -x?*) case ${1#-x} in c|c++|none) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.181 the versions are: the module 1.6.181 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 308 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 339 (`ccl_lowering_version/1`,
+At 1.6.182 the versions are: the module 1.6.182 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 309 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 340 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -834,7 +834,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             deprecated pointer, tyhere.c, a function type's attribute on an object of each type, twofns.c, a
                             declaration of several functions and lists before a declarator past the first, typarams.c, a
                             parameter's type, fmtkinds.c, format's archetypes, and libtypes.c, a library header's typedefs among
-                            the specifiers, each for the driver gate (1.6.181)
+                            the specifiers, each for the driver gate (1.6.181); angleown.c over angleown/, an own header
+                            that <...> finds through -I, escrange.c, escapes past their literal's element, and sizeoflits.c,
+                            a string literal's sizeof over an element's, each for the driver gate (1.6.182)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -854,6 +856,10 @@ test/c/preinc/              -include's files (1.6.177): inc1.h, a macro and an o
                             that inc1.h's macro asks for
 test/c/imacros/             -imacros's files (1.6.178): im.h, a macro and an object, im2.h, a macro over im.h's, and im3.h, a
                             condition over im.h's macro
+test/c/angleown/            an own header that <...> finds through -I (1.6.182): aocfg.h, a #warning, a value by the includer's
+                            macro and a macro that the includer defines again; sub/angleown2.c beside sub/aocfg.h and q/aocfg.h,
+                            -iquote's, headers of its name that <...> never reads; sys/aosys.h, a system directory's, and
+                            sysown.c, its includer
 test/c/twospell/            a header by two spellings (1.6.178): q.h of #pragma once and g.h of a guard, each a constant that
                             its char does not hold
 test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
@@ -1088,7 +1094,8 @@ test/c/run/                 C programs built and run: NAME.c, NAME.expect, NAME.
                             constobjects.c, const objects of static storage read, and written through a cast in
                             children that trap, and threadconsts.c, a thread's const objects in two threads (1.6.172);
                             widechars.c, wide characters by the target's wchar_t, told apart by _Generic, and widechars2.c,
-                            a wide literal's own type in a file that declares no wchar_t (1.6.181)
+                            a wide literal's own type in a file that declares no wchar_t (1.6.181); widestrs.c, wide strings'
+                            escapes and a literal's elements as constants, built as C and as C++ (1.6.182)
 test/c/safe/                C programs the safe part refuses: NAME.c, NAME.expect; dropnone.pl, the macro file of
                             drop_leaks.c (0.262); borrow_after_grow.c, borrow_after_push.c, elem_after_push.c,
                             grow_through_ptr.c, const_replace.c and const_local.c, the safety rules of 0.265;
@@ -1503,7 +1510,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             tag's declaration alone in clang++'s words, for the driver gate (1.6.180); fnargs.cpp and twofns.cpp, the C
                             fixtures' twins, tyhere.cpp, a function type's attribute on C++'s objects and parameters, depobjs.cpp,
                             C++'s deprecated objects, deptypedefs.cpp, objects of a deprecated typedef, and libtypes.cpp, the C
-                            fixture's twin, for the driver gate (1.6.181)
+                            fixture's twin, for the driver gate (1.6.181); escrange.cpp and sizeoflits.cpp, the C fixtures'
+                            twins, uchars.cpp, two Unicode character types mixed, and volsteps.cpp, C++20's step of a
+                            volatile object, for the driver gate (1.6.182)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

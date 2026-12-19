@@ -1506,6 +1506,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   Until 0.257 a value of none of these stood among the arguments accepted and ignored: `-std=c2y` and `-std=c1x` built
   at the default, GNU C17, and `-std=c++20` over a C file was dropped. The driver gate's check (`no -std= is ignored`).
   (0.42, 0.57, 0.108, 0.214, 0.257)
+- `-x LANG` AND `-xLANG` (1.6.182; clang's `-x`): `cicilang -x c++ f.c` builds the file as C++, as `cicilang++` does, and
+  `cicilang++ -x c f.c` as C over no store (`bin/cicilang`'s first pass, which runs the command again with `CICILANG_LANG`); `-x
+  none` is taken; a command of both languages is refused by name; a language that clang knows and this compiler builds not,
+  `c-header` and its kin, is refused by name, and one that clang knows not is its `language not recognized: 'foo'`. Each was
+  `unknown argument`. The driver gate's check. (1.6.182)
 
 ### `ccl_drive/2`
 
@@ -2177,6 +2182,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `darwin` triple, of no such word, and the variable's target was the simulator (the mac job of 1.6.174, four checks of the
   versions; the driver gate's check of 1.6.174 leaves out two forms whose version is garbage under an SDK, whose words
   clang takes from memory that it did not set).
+- A STRING LITERAL IN SIZEOF IS AN ARRAY OF ITS ELEMENTS (1.6.182; `ir_sizeof_operand_type/2`): `sizeof(L"ab") / sizeof(L'a')`
+  says no `-Wsizeof-pointer-div` -- its decayed type, a pointer to the char's, said `'sizeof (?)' will return the size of the
+  pointer` --, and `sizeof(L"ab") / sizeof(short)` says clang's `-Wsizeof-array-div`, `element type is 'int', not 'short'`, with
+  no note of a declaration. `test/c/sizeoflits.c`, `test/cpp/sizeoflits.cpp`. (1.6.182)
+- C++'S UNICODE CHARACTER TYPES MIXED (1.6.182; clang 23's -Wcharacter-conversion): two operands of `char8_t`, `char16_t` and
+  `char32_t`, of two of them, are `arithmetic between different Unicode character types 'char16_t' and 'char32_t'` under `+ - * /
+  %`, `bitwise operation between ...` under `& | ^`, `conditional expression between ...` as a conditional's arms and `compound
+  assignment of ...` under `+=` and its kin, a constant among them (`ir_uchar_mix_warn/3`); `comparing values of different Unicode
+  code unit types ... may compare different code points` under a comparison, unless one operand is a constant that is one code
+  unit of one code point in both types (`ir_uchar_cmp_warn/5`); and at an initializer, an assignment, an argument and a return,
+  `implicit conversion from 'char32_t' to 'char16_t' may lose precision and change the meaning of the represented code unit` to a
+  narrower type, `... may change the meaning ...` from `char8_t` to a wider one, of a `char8_t` constant past ASCII `... changes
+  the meaning of the code unit <0x80>`, and of another constant that is no code unit of the target `... changes the meaning of the
+  code point '𐀀' U+10000`, the character not shown where it is a control, where -Wconstant-conversion's `changes value from 65536
+  to 0` was said (`ir_uchar_conv_word/4`). A shift, a logical operator and a cast say nothing. `test/cpp/uchars.cpp`. (1.6.182)
+- C++20'S STEP OF A VOLATILE OBJECT (1.6.182; [depr.volatile.type]/1, clang's -Wdeprecated-volatile): `g++`, `++g`, `g--` and
+  `--g` over an object of a volatile type are `increment of object of volatile-qualified type 'volatile int' is deprecated` and
+  `decrement ...` at C++20 and later (`ir_vol_step_warn/2`); a compound assignment says nothing, as clang 23's. A volatile
+  parameter's and result's type and the use of an assignment's result to a volatile object are not told (Not done).
+  `test/cpp/volsteps.cpp`. (1.6.182)
 
 ### Compile and link
 
@@ -2529,6 +2554,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - The escapes are C's, GNU's `\e`, `\xHH`, `\x{...}`, `\o{...}`, `\u{...}`, `\uXXXX`, `\UXXXXXXXX`, and `\NNN` with up
   to three octal digits (`ccl_escape//1`, `ccl_ucn//1`; `ccl_lx_escape`, `ccl_lx_ucn`). A code point goes into a string
   as UTF-8 (`ccl_utf8/3`, `ccl_lx_put_utf8`), into a char as itself. Why: `\101` read as `\1` then `01`. (0.43)
+- A WIDE STRING'S ESCAPE IS ONE ELEMENT OF ITS VALUE (1.6.182; C 6.4.5/5, [lex.string]/10): an escape past 127 in `L"..."`,
+  `u"..."` and `U"..."` goes into the body as its value's UTF-8, which the lowering decodes into the element
+  (`ccl_escape_codes//3`, `ccl_lx_string_k`), and a value past 2^21 as seven bytes, the lead 254 and six continuations, which no
+  source's text is (`ccl_utf8/3`, `ccl_lx_put_ext`, `ir_utf8_decode/2`). The native lexer put the escape's low eight bits, a
+  silent miscompile: `L"\x1234"[0]` was 0x34, `U"\x10ffff"[0]` and `L"\777"[0]` 0xff; and its escape was an `int`, so
+  `L'\x80000000'` was no token, `expected expression` (`ccl_lx_escape`, an `i64` now). A narrow and a u8 string's escape stays a
+  byte. A lead with too few bytes after it is a byte as it stands. `test/c/run/widestrs.c` on both machines, the C++ gate's too,
+  and the reader gate's k84 holds the DCG's body to the native lexer's over `test/c/lexer.c`. (1.6.182)
+- A WIDE CHARACTER'S VALUE IS A wchar_t'S (1.6.182; C 6.4.4.4/11, [lex.ccon]/7): an escape past a signed `wchar_t`'s range,
+  `L'\xffffffff'`, is -1 where `wchar_t` is an `int` and 4294967295 where it is unsigned (`__WCHAR_UNSIGNED__`, aarch64 Linux), as
+  clang has it (`ccl_wchr_value/2`). `test/c/run/widestrs.c`. (1.6.182)
+- AN ESCAPE PAST ITS LITERAL'S ELEMENT IS CLANG'S ERROR (1.6.182; C 6.4.4.4/9, [lex.ccon]/8): `'\x1234'`, `"\777"`, `u"\x10000"`
+  and `L'\x100000000'` are `hex escape sequence out of range` and `octal escape sequence out of range` at the literal's line, an
+  element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L one's (`pp_lit_range/5` over
+  `pp_lit_esc/4`, the file's own literals that the preprocessor's run reads). A literal among a function-like macro's arguments is
+  the macro's (`pp_lit_depth/4`): `WIDE("\x1234")` of `#define WIDE(s) L ## s` is a wide string after the paste, as clang's
+  literal parser reads it. The build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the
+  driver gate's check. (1.6.182)
 
 ### `\N{NAME}`
 
@@ -6654,6 +6697,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   implementation). Until 0.260 the path was joined to the includer's directory and never found, the include `missing`:
   a program built until the first name that the header declares (`not lowered yet: undeclared(twice_h)`), and a macro
   file named so was no macro file. The driver gate. (0.260)
+- A HEADER THAT `<...>` FINDS IN A USER'S DIRECTORY IS THE PROGRAM'S OWN (1.6.182; clang's HeaderSearch: `-I`'s DirectoryLookup is
+  a user's, SrcMgr::C_User): `#include <aocfg.h>` under `-Iangleown` reads angleown/aocfg.h as the program's header -- the
+  includer's macros before it (`#ifdef AO_WANT` true in it), its `#warning`, a macro of it defined again after it -- by its
+  `#include` read as a quoted one (`ccl_angle_local/3`, `ccl_angle_own/2`, in `pp_do_include/6`); where the includer's directory
+  or `-iquote`'s hold a file of its name, which the quoted search would find first, by the whole path of the file that `<...>`
+  found. It was read as the library's: a silent miscompile, `0 7` where clang's build prints `3 7`, and no word. A header that
+  `-isystem` or the library's places hold stays the system's, beside `-I` too. `test/c/angleown.c` and `test/c/angleown/sysown.c`
+  over `test/c/angleown/`, the driver gate's check. (1.6.182)
 
 ### The C++ summary cache
 
@@ -11924,6 +11975,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - The door serves template arguments (`cpp_targ_value/2`), statics, array bounds, const locals and file-scope
   constants; a `consteval` call asks `cpp_const_fold/2` itself. What does not fold stays as it was: a call stays a call.
   (0.72, 0.99)
+- A STRING LITERAL'S ELEMENT AT A CONSTANT INDEX IS A CONSTANT (1.6.182; C 6.6/10's other forms, which clang folds): `"ab"[1]`,
+  `L"\xff"[0]` and `u"\U00010000"[1]` are the element's value as its type has it, a char's sign and a char16_t's units, the NUL at
+  the literal's length (`ccl_const_eval/2`'s `index`, `ccl_lit_units/2`) -- a global's initializer, an enumerator, a case's label,
+  a static assertion. `int a = "ab"[1];` was `not lowered yet: global_init(index(...))` and `enum { E = "ab"[1] };` `expression is
+  not an integer constant expression`. A file's array whose bound folds so says no `-Wgnu-folding-constant` (Not done).
+  `test/c/run/widestrs.c`. (1.6.182)
 
 ### `ccl_const_eval`: literals, names and operators
 
@@ -24883,34 +24940,36 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none (the macros are predefined since 1.6.176).
-- WHAT 1.6.177 AND 1.6.178 LEAVE (the rules of the include path's flags, a system header's marks and `this` on Apple's
-  arm64): a C library header's `#include` that the path does not find says nothing, so `-nobuiltininc` reads `<stdio.h>` with
-  no `<stddef.h>` where clang stops with `'stddef.h' file not found`; under `-Wsystem-headers` a system header's conversion
-  word before a missing header's fatal error is not said, as the read's stop says the preprocessor's words alone, and so of
-  the program's own header and file; the tables pair's run on Apple silicon is the mac job's to prove; a thunk returns the
-  `this` that it was given where clang's returns `undef`, which no caller reads; and a header of the program's own that
-  `<...>` finds through `-I` is read as the library's (the record of the roots below).
+- WHAT 1.6.177 AND 1.6.178 LEAVE (the rules of the include path's flags, a system header's marks and `this` on Apple's arm64): a C
+  library header's `#include` that the path does not find says nothing, so `-nobuiltininc` reads `<stdio.h>` with no `<stddef.h>`
+  where clang stops with `'stddef.h' file not found`; under `-Wsystem-headers` a system header's conversion word before a missing
+  header's fatal error is not said, as the read's stop says the preprocessor's words alone, and so of the program's own header and
+  file; the tables pair's run on Apple silicon is the mac job's to prove; and a thunk returns the `this` that it was given where
+  clang's returns `undef`, which no caller reads.
 - WHAT 1.6.179 TO 1.6.181 LEAVE (the rules of const and pure, of a predefined macro's line and of a pointer's and a function's
   attributes): a qualified name among C++'s specifiers, `std::size_t`, is read by no rule of its attributes; C++'s use of a
   deprecated typedef, member or tag says no word; and the order table holds the sets that the generator asked, so a target or a
   flag of another set may name a line that clang's buffer has not.
-- THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
-  alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
-  the instance, where clang++ says the word at the template's line and the note `in instantiation of template class
-  'T<5>' requested here`; in C an enumerator or an object of a library header in an alignment's argument says nothing
-  where the build's tables hold it not, a build that the store serves. A framework's headers under `-iframework` and a
-  root's are read as the program's own unless a library's place holds them, where clang takes them as the system's (their
-  warnings are not said since 1.6.176); a framework header's `#include_next` that finds nothing says no fatal error, as a
-  header that `<...>` finds is read as the library's, whose missing `#include` says nothing; a framework's Modules are not
-  read. A header of the program's own that `<...>` finds through `-I` is read as the library's too: its directives say no
-  word, its `#warning` and a macro defined twice in it none, where clang says each (1.6.176's probes). A library type's key follows the order of the headers that note it --
-  libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a key
-  that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not
-  held to one rule. A root's headers are read as the program's own unless a library's place holds them (their warnings
-  are not said since 1.6.176, `ccl_sys_header/1`), and the root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is held by no check on this box.
-
-### The safe part
-
+- WHAT 1.6.182 LEAVES (the rules of the wide literals, the escapes' range, the angle include of an own header and C++'s character
+  types): the attribute walk reads the file alone, so an attribute's word in the program's own header, `<...>`'s or `"..."`'s, is
+  not said; an escape past its range in a literal that a macro writes, or in a macro's argument that the macro does not paste,
+  says no error; a file's array whose bound folds but is no constant expression, `int a[n];` over `const int n = 3;`, says no
+  `-Wgnu-folding-constant`; C++20's volatile parameter and result and the use of an assignment's result to a volatile object say
+  no `-Wdeprecated-volatile`; `-Xclang` is `unknown argument`; and `sizeof(L"ab") / sizeof(wchar_t)` in a C file that declares no
+  `wchar_t` is `not lowered yet`, where clang says `use of undeclared identifier 'wchar_t'`.
+- THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
+  1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
+  clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
+  enumerator or an object of a library header in an alignment's argument says nothing where the build's tables hold it not, a
+  build that the store serves. A framework's headers under `-iframework` and a root's are read as the program's own unless a
+  library's place holds them, where clang takes them as the system's (their warnings are not said since 1.6.176); a framework
+  header's `#include_next` that finds nothing says no fatal error, as a header that `<...>` finds is read as the library's, whose
+  missing `#include` says nothing; a framework's Modules are not read. A library type's key follows the order of the headers that
+  note it -- libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a
+  key that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not held to
+  one rule. A root's headers are read as the program's own unless a library's place holds them (their warnings are not said since
+  1.6.176, `ccl_sys_header/1`), and the root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is
+  held by no check on this box. ### The safe part
 - A library header's functions are not checked (`cpp_library_function/1`, `'$cpp_libfn'`): 0.45's decision, which the
   owner confirmed at 0.190; in C, a library header's function that the unit uses and lowers with it is not either
   (`ck_library_fn/1`, `'$ir_hlib'/1`; 0.212). What a library object holds is followed since 0.216, and what a local's

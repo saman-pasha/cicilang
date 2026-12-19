@@ -3961,4 +3961,30 @@ check "C: format's archetypes -- syslog's, printf0's, the kernels', os_log's, st
 # attributes' rules, its parameters' kinds by the typedef's type, and its words name the type with its canonical type
 lt181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$t] $("$1" $t -fsyntax-only "$R/libtypes.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; echo "[++ $t] $("$1++" $t -fsyntax-only "$ROOT/test/cpp/libtypes.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
 check "C and C++: a declaration over a library header's typedef -- size_t, FILE, uint8_t, div_t, va_list, mbstate_t -- says the attributes' words by its type, its canonical type the aka, on two machines, as clang's (1.6.181; dr_uattr_libtd/2, dr_uattr_lib_text/2)" "$(lt181_e "$CICILI")" "$(lt181_e clang)"
+# AN OWN HEADER THAT <...> FINDS THROUGH -I (1.6.182; ccl_angle_local/3): test/c/angleown.c's `#include <aocfg.h>' over
+# test/c/angleown/ reads the header as the program's -- the file's macro before it, its #warning, a macro of it defined again
+# after it --, built and run, and so under -iquote angleown/q and from angleown/sub, each of which holds another aocfg.h, and
+# angleown/sys's header through -isystem beside -I stays the system's, its words not said; it was the library's, `0 7' and no word
+ao182_e() { "$1" -I "$R/angleown" "$R/angleown.c" -o "$D/ao182_$2" 2>&1 < /dev/null | fmtf | tr '\n' '|'; "$D/ao182_$2"
+  "$1" -I "$R/angleown" "$R/angleown/sub/angleown2.c" -o "$D/ao182_$2s" 2>&1 < /dev/null | fmtf | tr '\n' '|'; "$D/ao182_$2s"
+  "$1" -iquote "$R/angleown/q" -I "$R/angleown" "$R/angleown.c" -o "$D/ao182_$2q" 2>&1 < /dev/null | fmtf | tr '\n' '|'; "$D/ao182_$2q"
+  "$1" -I "$R/angleown" -isystem "$R/angleown/sys" "$R/angleown/sysown.c" -o "$D/ao182_$2y" 2>&1 < /dev/null | fmtf | tr '\n' '|'; "$D/ao182_$2y"; }
+check "C: an own header that <...> finds through -I is read as the program's -- the macros of the file before it, its #warning, a macro of it defined again after it --, where the includer's directory and -iquote's hold a header of its name too, and -isystem's header beside -I stays the system's, built and run, as clang's (1.6.182; ccl_angle_local/3)" "$(ao182_e "$CICILI" a)" "$(ao182_e clang r)"
+# AN ESCAPE PAST ITS LITERAL'S ELEMENT, AND A LITERAL'S SIZEOF OVER AN ELEMENT'S (1.6.182; pp_lit_range/5, ir_sizeof_operand_type/2):
+# test/c/escrange.c and its C++ twin, `hex escape sequence out of range' and `octal escape sequence out of range' by each kind of
+# literal; test/c/sizeoflits.c and its twin, a string literal an array of its elements -- no -Wsizeof-pointer-div, and
+# -Wsizeof-array-div where an element's size is not the divisor's
+es182_e() { for f in escrange sizeoflits; do echo "[$f] $("$1" -fsyntax-only "$R/$f.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; echo "[++ $f] $("$1++" -fsyntax-only "$ROOT/test/cpp/$f.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C and C++: an escape past its literal's element is clang's error, by each kind of literal, and a string literal over an element's size is an array's, as clang's (1.6.182; pp_lit_range/5, ir_sizeof_operand_type/2)" "$(es182_e "$CICILI")" "$(es182_e clang)"
+# -x LANG (1.6.182; bin/cicilang's -x): `-x c++' over a .c file builds it as C++, `-x c' under the C++ command as C, `-xc' joined, and
+# a language that clang knows not is its error; each was `unknown argument'
+x182_e() { printf 'struct S { int f() { return 4; } };\nint main() { return S().f(); }\n' > "$D/x182_$2.c"; "$1" -x c++ "$D/x182_$2.c" -o "$D/x182_$2a" 2>&1 < /dev/null | fmtf; "$D/x182_$2a"; echo "rc $?"
+  printf 'int main(void) { int new = 5, class = 0; return new + class; }\n' > "$D/x182_$2b.c"; "$1++" -x c "$D/x182_$2b.c" -o "$D/x182_$2b" 2>&1 < /dev/null | fmtf; "$D/x182_$2b"; echo "rc $?"
+  "$1" -xc -fsyntax-only "$D/x182_$2b.c" 2>&1 < /dev/null; echo "rc $?"; "$1" -x foo "$D/x182_$2b.c" 2>&1 < /dev/null | sed 's/^[a-z+]*: //'; }
+check "C and C++: -x c++ builds a .c file as C++, -x c under the C++ command as C, -xc joined, and a language that clang knows not is its error, as clang's (1.6.182; bin/cicilang's -x)" "$(x182_e "$CICILI" a)" "$(x182_e clang r)"
+# C++'S UNICODE CHARACTER TYPES MIXED AND C++20'S STEP OF A VOLATILE OBJECT (1.6.182; ir_uchar_mix_warn/3, ir_uchar_conv_word/4,
+# ir_vol_step_warn/2): test/cpp/uchars.cpp's -Wcharacter-conversion at C++20 and test/cpp/volsteps.cpp's -Wdeprecated-volatile at C++17
+# and C++20
+uv182_e() { echo "[uchars] $("$1" -std=c++20 -fsyntax-only "$ROOT/test/cpp/uchars.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; for s in c++17 c++20; do echo "[volsteps $s] $("$1" -std=$s -fsyntax-only "$ROOT/test/cpp/volsteps.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C++: two Unicode character types in arithmetic, a bitwise operation, a comparison, a conditional, a compound assignment and an implicit conversion, and C++20's step of a volatile object, as clang++'s (1.6.182; ir_uchar_mix_warn/3, ir_uchar_conv_word/4, ir_vol_step_warn/2)" "$(uv182_e "$CICILI++")" "$(uv182_e clang++)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

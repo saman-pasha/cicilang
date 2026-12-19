@@ -498,6 +498,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.179 | const and pure on a function of no value as clang's `attribute ignored`, in C and in C++ with its brackets' spelling, and on an object of any type `only applies to functions`; a pointer to a function's and a typedef's function type's attributes told; a predefined macro defined again by the file or by `-D` with its note at clang's `<built-in>` line, by the order of `module/gen-predeforder.pl`; a value's notes of a predefined macro; the note of the last `-D`; each macro of one line; under `-E` the program's own header's #include that finds nothing | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 729, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 38 of 38 broken copies caught |
 | 1.6.180 | a pointer to a function's nonnull, sentinel, alloc_size, format and calling conventions by its function's type, its array's and C's `()`'s the object's words, declarators of other types each its own; a constant past 2^59 converted to a narrower type; `-E` after an #include that finds no file, its `In file included from` lines and the text after it; `-include`'s `./FILE`; a function-like macro's name as an object's; C++'s `packed` where it packs nothing and a tag's declaration alone in clang++'s words | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 735, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 53 of 53 broken copies caught |
 | 1.6.181 | a function's own nonnull indexes, sentinel's arguments, alloc_size and format by its parameters and result, C's `()` an object's words; a parameter's and a result's typedef by its kind; vectorcall, regcall, swiftcall and swiftasynccall over `...`; nocf_check, pcs and regparm in clang's words; noreturn, a calling convention, pcs and regparm on an object with each declarator's type spelled as clang's; a call through a deprecated pointer said once | flow 0 findings, the step's driver checks ok; its chain did not run (1.6.182's carries it); 97 of 97 broken copies caught |
+| 1.6.182 | an own header that `<...>` finds through `-I` read as the program's; a wide string's escape one element of its value, a wide character's value a wchar_t's; an escape past its literal's element clang's error; a literal's element at a constant index a constant; `-x LANG`; C++'s Unicode character types mixed and C++20's volatile step in clang's words; a literal in sizeof an array | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 747, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 43 of 43 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38772,3 +38773,74 @@ GREEN, 0 findings (753 s); the driver gate's checks of the step and of 1.6.180's
 fixtures `widechars.c` and `widechars2.c`, each ok on x86-64 and beside clang's build on aarch64 under qemu.
 
 **THE MAC JOB OVER 1.6.180** (run 50475735000) runs while this step is committed; its verdict is the next entry's.
+
+## 1.6.182 — wide strings' escapes and a wide character's value, an escape past its range, a literal's element as a constant, an own header by `<...>`, `-x`, C++'s Unicode character types and a volatile step
+
+**1.6.182: WHAT 1.6.181 LEFT, AND THE FAULTS BESIDE IT.** The step began at 1.6.181's records: a header of the program's own that
+`<...>` finds through `-I`. A probe of 1.6.181's wide characters beside it found a silent miscompile of every wide string's
+escape, and the forms beside both were probed against clang 23 on x86-64 and on aarch64. 1.6.181 was committed with its flow
+gate and its copies, and this step's chain holds both steps.
+
+**AN OWN HEADER BY `<...>`.** `#include <aocfg.h>` under `-Iangleown` read angleown/aocfg.h as a library header: the includer's
+`#define AO_WANT 3` before it was not seen, `#ifdef AO_WANT` was false in it, and the program printed `0 7` where clang's build
+prints `3 7`. Its `#warning` and a macro of it that the includer defined again said no word. clang takes a header of `-I`'s
+directory as the user's. The `#include` is read as a quoted one now; where the includer's directory or `-iquote`'s hold a file of
+its name, which the quoted search would find first, by the whole path of the file that `<...>` found. A header of `-isystem` beside
+`-I` stays the system's.
+
+**WIDE STRINGS' ESCAPES.** The native lexer put an escape's low eight bits into every string's body: `L"\x1234"[0]` was 0x34,
+`u"\xffff"[0]`, `U"\x10ffff"[0]` and `L"\777"[0]` 0xff, and `L"\xffab-"` gave a value of neither, as the decoder took the next
+bytes with the lead. A wide string's escape past 127 is its value's UTF-8 now, and a value past 2^21 seven bytes, the lead 254
+and six continuations, which the lowering decodes; the DCG's text is the same, and the reader gate's k84 holds the two lexers to
+one body. The escape was an `int`, so `L'\x80000000'` was no token, `expected expression`; it is an `i64`. A wide character
+past a signed `wchar_t`'s range is the `wchar_t`'s value, `L'\xffffffff'` -1 on x86-64 and 4294967295 on aarch64 Linux.
+
+**AN ESCAPE PAST ITS RANGE.** `'\x1234'`, `"\777"`, `u"\x10000"` and `L'\x100000000'` said nothing and built the low bits; each
+is clang's `hex escape sequence out of range` or `octal escape sequence out of range` now, by the literal's kind. A literal in a
+function-like macro's arguments is the macro's: `WIDE("\x1234")` of `#define WIDE(s) L ## s` is a wide string after the paste.
+
+**A LITERAL'S ELEMENT AS A CONSTANT.** `int a = "ab"[1];` at file scope was `not lowered yet: global_init(index(...))`, and `enum
+{ E = "ab"[1] };` `expression is not an integer constant expression`; clang folds both, a case's label and a static assertion
+too. The constant evaluator takes a literal's element at a constant index now, as its type has it.
+
+**`-x LANG`.** `-x c++` and `-x c` were `unknown argument`. `cicilang -x c++ f.c` builds as C++ now and `cicilang++ -x c f.c` as
+C, and an unknown language is clang's `language not recognized`.
+
+**C++'S UNICODE CHARACTER TYPES AND A VOLATILE STEP.** clang 23's -Wcharacter-conversion of two of `char8_t`, `char16_t` and
+`char32_t` -- arithmetic, a bitwise operation, a comparison, a conditional, a compound assignment and an implicit conversion at
+each site -- said no word; a `return U'\x10000';` from a `char16_t` function said -Wconstant-conversion's `changes value from
+65536 to 0`. Each is clang's word now. And C++20's step of a volatile object is clang's -Wdeprecated-volatile. A string literal
+in `sizeof` is an array: `sizeof(L"ab") / sizeof(L'a')` said `'sizeof (?)' will return the size of the pointer`.
+
+Not done, each a record: the attribute walk over the program's own headers; an escape's range in a literal that a macro writes;
+-Wgnu-folding-constant of a file's array whose bound folds; C++20's volatile parameter and result; `-Xclang`.
+
+The reader is 309 and the lowering 340.
+
+**THE BROKEN COPIES.** 43 copies of the step's rules, each a tree with one rule broken and run through the checks that name
+the rule: the driver gate's four checks of the step, the run fixture `widestrs.c` on x86-64 and beside clang's build on aarch64,
+and the reader gate's k84; three copies of the native lexer built their tree's own module. The first run, over 47, caught 35.
+Of the twelve that it did not catch, five broke guards that no program reaches, and they are gone: the compare flag that the
+`#include` of an own header by `<...>` set, the prescan's two conversions of such a spec, which a kept build after the header's
+change did not need, and the test of a user's directory before the conversion, which a system directory's header passes either
+way, read the system's by its place, at the same cost. Two broke the DCG's wide escape and its seven-byte form, which no build
+of a program reaches: the reader gate's k84 holds the DCG's tokens to the native lexer's over `test/c/lexer.c`, which now writes
+wide strings with escapes past 127 and past 2^21. A char16_t's unit that is no surrogate and the place of a cut in the
+conversion's word decide nothing, and are gone; `ccl_lang(cpp)` before a Unicode character type's name decided nothing, as C
+has no such type of its own, and is gone. The others got cases: `%` and `|` among the operators, a macro's call before a
+literal on its line, the char8_t constants past ASCII and a control's code point, which clang says by `<0x80>` and with no
+character, and `test/c/angleown/sysown.c`, a system header beside `-I`. The last run, over the final code, caught each of the
+43.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP AND 1.6.181, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (876 s); the toolchain GREEN, 17 ok (2 s); the reader GREEN, 189 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (81 s); the driver GREEN, 747 ok and 0 failed (1844 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (250 s); the cross gate GREEN, 399 ok (504 s); the library read GREEN, 24 ok (276 s); the C++ gate GREEN, 2456 ok (2196 s); the ccllib gate GREEN, 806 ok (2302 s).
+
+**THE MAC JOB OVER 1.6.180** (run 50475735000, 117 minutes) ENDED RED with 1 failure of the driver: the reader GREEN, the
+compile gate GREEN, the driver 727 ok and 1 failed (in 5587 s on the Mac), the objects gate and the proof GREEN, and the Mac's
+gate GREEN, 53 ok. The failed check is 1.6.179's of a predefined macro defined again: on Apple silicon, the note of
+`__APPLE__` is at `<built-in>:460` in C and at 527 in C++, where the compiler says 459 and 526, for the host's target and
+for `--target=arm64-apple-macos14`; the other targets' notes are right. The kept text of the C library's headers
+(`keep/sdkdecls.c.i`) shows the cause: the Mac's clang, Homebrew's 23.1.7, defines `__HAVE_FUNCTION_MULTI_VERSIONING 1`
+after `__ARM_FEATURE_RCPC`, and the box's clang 23.1.6 does not, on any target -- its driver gives `-target-feature -fmv`
+where the runtime library is not compiler-rt, and the box's clang, Ubuntu's, takes libgcc on every target, where the Mac's takes
+the platform's, compiler-rt on Apple's systems. 1.6.183 mends it. THE MAC JOB OVER
+1.6.181 (run 50477375690) runs while this step is committed; its verdict is the next entry's.
