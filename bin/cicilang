@@ -76,6 +76,25 @@ esac
 # A WORD OF THE COMMAND AS A QUOTED ATOM OF THE GOAL: its quotes and its backslashes escaped (1.6.183: a backslash was the goal's
 # escape, so `-DS="a\\\\b"' gave the program one backslash where clang gives two, and `-MQ 'e\'' a goal that cocolog could not read)
 q() { case $1 in *\'*|*\\*) printf "'%s'" "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
+# A COMPILATION DATABASE'S ENTRY (1.6.185; clang's -MJ FILE): a line of JSON an input, `{ "directory": ..., "file": ..., "output":
+# ..., "arguments": [...]},', its arguments clang's -- the command, -xc or -xc++, the input, -o and the output, the mode's flag, the
+# command's other words in their order, a joined -D, -U or -I two words, and the target's triple, which the driver writes in place of
+# @TRIPLE@ (dr_mj_write/1); -MJ- the standard output. It was `unknown argument'. The mode's flag keeps its place among the words
+mjf=""; mjr=""; mjin=""; mjmode=link; mjout=""; mjx=""
+case " $* " in *" -MJ"*)
+  _mjn=""; for _a in "$@"; do
+    if [ -n "$_mjn" ]; then case $_mjn in o) mjout="$_a" ;; MJ) mjf="$_a" ;; x) mjx="$_a" ;; *) mjr="$mjr $(q "$_a")," ;; esac; _mjn=""; continue; fi
+    case "$_a" in
+      -o) _mjn=o ;; -o?*) mjout="${_a#-o}" ;; -MJ) _mjn=MJ ;; -MJ?*) mjf="${_a#-MJ}" ;; -x) _mjn=x ;; -x?*) mjx="${_a#-x}" ;;
+      -c|-S|-E|-fsyntax-only) mjr="$mjr $(q "$_a"),"; case $_a in -c) mjmode=c ;; -S) [ "$mjmode" = c ] || mjmode=S ;; -E) mjmode=E ;; *) mjmode=syntax ;; esac ;;
+      -D?*|-U?*|-I?*) mjr="$mjr $(q "$(printf '%s' "$_a" | cut -c1-2)"), $(q "$(printf '%s' "$_a" | cut -c3-)")," ;;
+      -D|-U|-I|-MF|-MT|-MQ|-include|-imacros|-isystem|-idirafter|-iquote|-F|-iframework|-isysroot|--sysroot|-Xclang|-iprefix|-iwithprefix|-iwithprefixbefore|-iwithsysroot|-iframeworkwithsysroot|-cxx-isystem|-arch|-target) mjr="$mjr $(q "$_a"),"; _mjn=v ;;
+      --no-kb) ;;
+      -*) mjr="$mjr $(q "$_a")," ;;
+      *) mjin="$mjin $(q "$_a")," ;;
+    esac
+  done ;;
+esac
 while [ $# -gt 0 ]; do
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
   case "$1" in
@@ -98,6 +117,12 @@ while [ $# -gt 0 ]; do
     -MF?*) opts="$opts dep_file($(q "${1#-MF}"))," ;;
     -MT?*) opts="$opts dep_target($(q "${1#-MT}"))," ;;
     -MQ?*) opts="$opts dep_quoted($(q "${1#-MQ}"))," ;;
+    # THE RUNTIME LIBRARY (1.6.185; clang's -rtlib=): libgcc, compiler-rt or platform, the link's and aarch64's multiversioning line, as
+    # clang reads it (dr_rtlib_flags/1). It was `unknown argument'
+    -rtlib=*|--rtlib=*) opts="$opts rtlib($(q "${1#*=}"), $(q "$1"))," ;;
+    --rtlib) need "$@"; shift; opts="$opts rtlib($(q "$1"), $(q "--rtlib $1"))," ;;
+    -MJ) need "$@"; shift ;;   # the compilation database's entry, read before the loop (1.6.185)
+    -MJ?*) ;;
     -MP) opts="$opts dep_phony," ;;
     -MG) opts="$opts dep_gen," ; mgen=1 ;;
     -MV) opts="$opts dep_nmake," ;;   # NMake's form: a name of a space, `#', `$', a brace, `^' or `!' in double quotes
@@ -255,6 +280,12 @@ fi
 tostdout=""
 case "$out" in -) case "$opts" in *compile_only,*|*assembly,*|*emit_llvm,*|*preprocess,*) tostdout=$(mktemp "${TMPDIR:-/tmp}/cicilang-out.XXXXXX") && out="$tostdout" ;; esac ;; esac
 [ -n "$out" ] && opts="$opts out($(q "$out")),"
+if [ -n "$mjf" ]; then   # the entries' parts: the file, the mode, the output given, the language, each input and the other words (1.6.185, dr_mj_write/1)
+  case "${CICILANG_LANG:-c}:$mjx" in (*:c++|cpp:*) _mjl=cpp ;; (*) _mjl=c ;; esac
+  case $0 in (/*) _mjc="$0" ;; (*/*) _mjc="$(pwd)/$0" ;; (*) _mjc=$(command -v "$0") ;; esac
+  if [ "$me" = 'cicilang++' ]; then _mjc="${_mjc%/*}/cicilang++"; _mjd=gxx; else _mjd=gcc; fi   # the command that was run, and clang++'s --driver-mode=g++
+  opts="$opts mj($(q "$mjf"), $(q "$mjmode"), $(q "$mjout"), $_mjl-$_mjd, $(q "$_mjc"), $(q "$(pwd)"), [${mjin%,}], [${mjr%,}]),"
+fi
 [ -n "$opt" ] && opts="$opts opt('$opt'),"
 inputs="[${inputs%,}]"; opts="[${opts%,}]"
 [ -n "$defs" ] && store="--local"   # the store keys a header by its path: under -D it would serve another header's read

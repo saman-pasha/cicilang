@@ -4063,7 +4063,7 @@ check "C: a name that names no type in sizeof, alignof and a cast, alone and beh
 # -mno-fmv (1.6.183; bin/cicilang, dr_cpu_other_flags/1, pp_fmv/0): aarch64's flag of no function multiversioning is the object's and
 # no flag of the link -- on an x86-64 target clang's `argument unused during compilation', a word an occurrence, and a program
 # linked and run; the link was gcc's `unrecognized command-line option '-mno-fmv'' -- and an aarch64 target says nothing
-fmv183_e() { "$1" $X64 -mno-fmv "$ROOT/test/c/hello.c" -o "$D/fmv183_$2" 2>&1 < /dev/null | fmtf | sed 's/^cicilang: //; s/^clang: //'; "$D/fmv183_$2"
+fmv183_e() { rm -f "$D/fmv183_$2"; "$1" $X64 -mno-fmv "$ROOT/test/c/hello.c" -o "$D/fmv183_$2" 2>&1 < /dev/null | fmtf | sed 's/^cicilang: //; s/^clang: //'; if [ -x "$D/fmv183_$2" ]; then "$D/fmv183_$2"; else echo "[no program]"; fi   # an x86-64 program that an arm64 Mac links not (1.6.185)
   "$1" $X64 -mno-fmv -mno-fmv -fsyntax-only "$ROOT/test/c/hello.c" 2>&1 < /dev/null | fmtf | sed 's/^cicilang: //; s/^clang: //'
   echo "[arm] $("$1" --target=aarch64-linux-gnu -mno-fmv -fsyntax-only "$ROOT/test/c/hello.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; }
 check "C: -mno-fmv is the object's flag and no flag of the link, unused on x86-64 as clang's (1.6.183; dr_cpu_other_flags/1, pp_fmv/0)" "$(fmv183_e "$CICILI" a)" "$(fmv183_e clang r)"
@@ -4101,4 +4101,44 @@ sdk184_e() { printf 'int main(void) { return 0; }\n' > "$D/sdk184.c"; for s in M
   echo "[linux] $("$1" --target=x86_64-linux-gnu -isysroot "$R/sdk/MacOSX15.5.sdk" -MM "$D/sdk184.c" 2>&1 < /dev/null | sed "s|$R/||g; s|$D/||g" | tr '\n' '|')"
   ( cd "$D" && rm -f sdk184.d && "$1" --target=arm64-apple-macos14 -isysroot "$R/sdk/MacOSX15.5.sdk" -MMD -MP -fsyntax-only sdk184.c 2>&1 < /dev/null; sed "s|$R/||g" sdk184.d ); }
 check "C: a Darwin target's make's rule names its SDK's settings first where they parse, with -MP's rule, none where clang cannot parse them, none where no file is or the target is another system's (1.6.184; dr_sdk_dep/1)" "$(sdk184_e "$CICILI")" "$(sdk184_e clang)"
+# A LOGICAL OPERATOR'S CONSTANT, A COMPARISON IN PARENTHESES AND C'S _Alignof IN EVERY CONSTANT THAT THE READ FOLDS (1.6.185;
+# ccl_comma_walk/2, ir_logic_const/2, ccl_mark/2, ccl_static_notes/3, ccl_complit_fold/2, dr_fold_now/2): test/c/logicfolds.c's
+# initializers, bounds, enumerators, assertions, bit-fields, cases and a block's statics, test/c/alignofwords.c's `_Alignof' of an
+# expression at each place, test/c/complitfold.c's compound literals whose bound folds and a block's fold before its function's
+# commas, and test/cpp/logicfolds.cpp's C++ twin, a static that the run time makes among them
+lf185_e() { for f in logicfolds alignofwords complitfold; do echo "[$f] $("$1" -fsyntax-only "$R/$f.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; echo "[++] $("$1++" -fsyntax-only "$ROOT/test/cpp/logicfolds.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; }
+check "C and C++: a logical operator's constant, a comparison in parentheses and C's _Alignof of an expression in every constant that the read folds, a compound literal's fold and a block's order, as clang's (1.6.185; ccl_comma_walk/2, ir_logic_const/2, ccl_complit_fold/2, dr_fold_now/2)" "$(lf185_e "$CICILI")" "$(lf185_e clang)"
+# SIZEOF OF A VARIABLE LENGTH ARRAY'S TYPE, AN UNDECLARED OPERAND AND THE READ'S NOTES AROUND AN ERROR (1.6.185; ccl_c_vla_type/1,
+# ccl_undecl_operand/1, dr_folds_upto/2, dr_read_folds/3, dr_fold_early/1): C's `sizeof(int[(1, 2)])' and `sizeof(int[k])' at each
+# folded place, refused as clang refuses them, an undeclared name under sizeof and _Alignof at a bound, a width, a case, an
+# enumerator, an assertion, an initializer and in a function, each line a file
+sz185_e() { i=0; for l in 'int g2 = sizeof(int[(1, 2)]);' 'int a[sizeof(int[(1, 2)])];' 'const int k = 3; int g3 = sizeof(int[k]);' 'int f(void) { static int s = sizeof(int[(1, 2)]); return s; }' 'int g4 = sizeof(int[(1, 2)][3]);' 'int g5 = sizeof(int (*)[(1, 2)]);' '_Static_assert(sizeof(int[(1, 2)]) == 8, "");' 'int f(int v) { switch (v) { case sizeof(int[(1,2)]): return 1; } return 0; }' 'int f(void) { static int a[sizeof(int[(1, 2)])]; return a[0]; }' 'int g6 = _Alignof(int[(1, 2)]);' \
+    'int g[sizeof(foo_t)];' 'enum { E = sizeof(foo_t) };' 'int f(void) { return __alignof__(bar_t); }' 'struct s { int w : sizeof(foo_t); };' 'int f(int v) { switch (v) { case sizeof(foo_t): return 1; } return 0; }' '_Static_assert(_Alignof(foo_t) == 4, "");' 'int f(void) { static int a[_Alignof(foo_t)]; return a[0]; }' 'int a = _Alignof(foo_t);' 'int c = __alignof__(foo_t);' 'enum { E = _Alignof(foo_t) };' 'int g7 = sizeof(int[3][(1, 2)]);'; do i=$((i+1))
+  printf '%s\n' "$l" > "$D/sz185_$i.c"; echo "[$l] $("$1" -fsyntax-only "$D/sz185_$i.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C: sizeof of a variable length array's type in a constant, an undeclared name under sizeof and _Alignof, and the read's words around the error, as clang's (1.6.185; ccl_c_vla_type/1, ccl_undecl_operand/1, dr_folds_upto/2, dr_read_folds/3)" "$(sz185_e "$CICILI")" "$(sz185_e clang)"
+# C++20'S VOLATILE STRUCTURED BINDING (1.6.185; ccl_bind_cv//2, cpp_stmt_/3's bindings): test/cpp/run/bindvolatile.cpp's words at C++17
+# and C++20, `volatile qualifier in structured binding declaration is deprecated'; it was `could not read this item'
+vb185_e() { for s in c++17 c++20; do echo "[$s] $("$1" -std=$s -fsyntax-only "$ROOT/test/cpp/run/bindvolatile.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done
+  printf 'struct S { int a, b; };\nint g(S s) { volatile auto [k, m] = s; return k + m; }\n' > "$D/vb185.cpp"; "$1" -std=c++20 -w -S -emit-llvm "$D/vb185.cpp" -o - 2>/dev/null < /dev/null | grep -q 'load volatile' && echo "[load volatile]"; }
+check "C++: C++20's volatile structured binding and its deprecation, as clang++'s (1.6.185; ccl_bind_cv//2)" "$(vb185_e "$CICILI++")" "$(vb185_e clang++)"
+# THE RUNTIME LIBRARY (1.6.185; bin/cicilang's -rtlib=, dr_rtlib_flags/1, dr_rtlib_link/2, pp_fmv/0): x86-64's -rtlib= unused by a build
+# that links not, a word each, a name that is none an error where it is read, libgcc on a Darwin target, aarch64's compile-time read,
+# the link with compiler-rt's builtins built and run, an __int128 division its helper's, and aarch64's multiversioning line under
+# compiler-rt in a note's line; each was `unknown argument'
+rt185_e() { printf 'int main(void) { return 0; }\n' > "$D/rt185.c"; printf '__int128 d(__int128 a, __int128 b) { return a / b; }\nint main(void) { return (int)d(100, 7) - 14; }\n' > "$D/rt185d.c"; printf '#define __ARM_FEATURE_UNALIGNED 2\nint x;\n' > "$D/rt185n.c"
+  for a in "$X64 -rtlib=compiler-rt -c" "$X64 -rtlib=libgcc -rtlib=compiler-rt -c" "$X64 --rtlib=compiler-rt -fsyntax-only" "$X64 --rtlib compiler-rt -E" "$X64 -rtlib=foo -c" "--target=aarch64-linux-gnu -rtlib=foo -fsyntax-only" "--target=aarch64-linux-gnu -rtlib=compiler-rt -fsyntax-only" "--target=arm64-apple-macos14 -rtlib=libgcc -fsyntax-only" "--target=x86_64-apple-macos14 -rtlib=libgcc -fsyntax-only"; do
+    echo "[$a] $("$1" $a "$D/rt185.c" -o "$D/rt185_$2.o" 2>&1 < /dev/null | sed 's/^cicilang: //; s/^clang: //' | fmtf | tr '\n' '|')"; done
+  for r in "" -rtlib=compiler-rt -rtlib=platform "-rtlib=compiler-rt -mno-fmv"; do echo "[note $r] $("$1" --target=aarch64-linux-gnu $r -fsyntax-only "$D/rt185n.c" 2>&1 < /dev/null | fmtf | grep 'note:')"; done
+  case $(uname -s):$(uname -m) in Linux:x86_64) for r in libgcc platform compiler-rt; do rm -f "$D/rt185_$2"; "$1" -rtlib=$r "$D/rt185d.c" -o "$D/rt185_$2" 2>&1 | fmtf; "$D/rt185_$2"; echo "[link $r] $?"; done
+    rm -f "$D/rt185m_$2"; "$1" -rtlib=compiler-rt "$D/rt185d.c" -o "$D/rt185t_$2" "-Wl,-Map,$D/rt185m_$2" 2>&1 < /dev/null | fmtf; grep -q 'libclang_rt.builtins' "$D/rt185m_$2" && echo "[map] compiler-rt's builtins" ;; esac; }
+check "C: -rtlib= read where clang reads it, its words, the link with compiler-rt's builtins and aarch64's multiversioning line, as clang's (1.6.185; dr_rtlib_flags/1, dr_rtlib_link/2, pp_fmv/0)" "$(rt185_e "$CICILI" a)" "$(rt185_e clang r)"
+# A COMPILATION DATABASE'S ENTRY (1.6.185; bin/cicilang's -MJ, dr_mj_write/1): each mode's entry -- -c, -S, -S -emit-llvm, -E,
+# -fsyntax-only, a link with and with no -o --, -D, -I and their joined forms split, two inputs, an output whose name holds a quote,
+# a Linux target's triple normalized, cicilang++'s --driver-mode=g++ and -x c++'s none, the command's own path and a link's
+# temporary object written alike in both; an x86-64 Linux target's, the host's on Linux and none of a Mac's
+mj185_e() { _mjc=$1; ( cd "$D" && printf 'int main(void) { return 0; }\n' > mja.c && printf 'int f(void) { return 1; }\n' > mjb.c && printf 'int main() { return 0; }\n' > mjc.cpp
+  for a in "$X64 -c mja.c" "$X64 -c mja.c -o q.o -O2 -DX=1 -Iinc -I inc2" "$X64 -S mja.c" "$X64 -S -emit-llvm mja.c" "$X64 -E mja.c -o mja.i" "$X64 -fsyntax-only mja.c -Wall -std=c17" "$X64 mja.c -o prog" "$X64 mja.c" "-c --target=aarch64-linux-gnu mja.c -o ct.o" "$X64 -c mja.c mjb.c" "$X64 -c -x c++ mja.c -o cx.o" "$X64 -c mja.c -o q\"r.o"; do
+    rm -f mj.json; "$_mjc" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[$a] $(sed -e "s|$D|D|g" -e 's|"[^"]*/cicilang\(++\)\{0,1\}", |"CMD", |; s|"[^"]*/clang\(++\)\{0,1\}", |"CMD", |' -e 's|"/tmp/[^"]*\.o"|"TMPO"|g' mj.json | tr '\n' '|')"; done
+  for a in "$X64 -c mjc.cpp -std=c++20" "$X64 -fsyntax-only mjc.cpp"; do rm -f mj.json; "$_mjc++" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[++ $a] $(sed -e "s|$D|D|g" -e 's|"[^"]*/cicilang\(++\)\{0,1\}", |"CMD", |; s|"[^"]*/clang\(++\)\{0,1\}", |"CMD", |' mj.json | tr '\n' '|')"; done ); }
+check "C and C++: -MJ's compilation database entry of each mode, as clang's (1.6.185; dr_mj_write/1)" "$(mj185_e "$CICILI")" "$(mj185_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

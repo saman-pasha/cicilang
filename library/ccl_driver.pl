@@ -20,6 +20,7 @@
 ccl_drive(Inputs, Options) :- once(dr_drive(Inputs, Options)).          % one answer: the query loop would re-run a second
 dr_drive(Inputs, Options) :-
     dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
+    dr_mj_write(Options),   % the compilation database's entries (1.6.185)
     dr_sdk_words,   % the SDK's words of a Darwin target (1.6.173)
     (   nb_getval('$dr_errors', N0), N0 > 0 -> Objects = []     % A FLAG'S ERROR STOPS THE BUILD (1.6.48), as clang's driver stops: an unknown triple, a CPU flag
     ;   dr_out_dir_missing(Options, Out0, Dir0)
@@ -29,11 +30,41 @@ dr_drive(Inputs, Options) :-
     (   N > 0 -> true
     ;   ( dr_no_link(Options) ; Objects == [] ) -> true
     ;   ( memberchk(out(Out), Options) -> true ; Out = 'a.out' ),
-        findall(F, ( member(link(F), Options), \+ dr_link_dropped(F) ), LinkFlags),   % ... a Darwin version's flag none of a link on Linux, which gcc's cc refuses (1.6.174)
+        findall(F, ( member(link(F), Options), \+ dr_link_dropped(F) ), LinkFlags0), dr_rtlib_link(Options, RtFs), append(LinkFlags0, RtFs, LinkFlags),   % ... and the runtime library's (1.6.185)   % ... a Darwin version's flag none of a link on Linux, which gcc's cc refuses (1.6.174)
         dr_say(['link ', Out]),
         dr_catch(cicilang_link(Objects, LinkFlags, Out), E, dr_report(Out, E)) ),
     nb_getval('$dr_errors', N1),
     ( N1 =:= 0 -> write('cicilang: ok') ; write('cicilang: '), write(N1), write(' error(s)') ), nl.
+%% A COMPILATION DATABASE'S ENTRY A FILE (1.6.185; clang's -MJ, its Driver's dumpCompilationDatabase): `{ "directory": D, "file": F,
+%% "output": O, "arguments": [...]},' a line, the file truncated by the run, `-' the standard output; the arguments are the command's
+%% own path, -xc or -xc++, the input, -o and the output, C++'s --driver-mode=g++, the mode's flag -- -c, -S, -E, -fsyntax-only with no
+%% output, each in its place among the command's other words as bin/cicilang gives them, or after them a link's -dumpdir and its
+%% output's stem, a temporary object the output --, and --target= the triple, normalized as clang normalizes it: a Linux triple of three parts `A-unknown-linux-gnu'
+dr_mj_write(Options) :- memberchk(mj(File, Mode, Out, Lang, Cmd, Dir, Ins, Rest), Options), !,
+    dr_mj_triple(T), atom_concat('--target=', T, TA), ( Lang = cpp-_ -> XL = '-xc++' ; XL = '-xc' ),
+    findall(Line, ( member(In, Ins), dr_mj_entry(Mode, Out, Lang, Cmd, Dir, In, XL, Rest, TA, Line) ), Lines), atomic_list_concat(Lines, Text),
+    ( File == '-' -> write(Text) ; catch(( open(File, write, S), write(S, Text), close(S) ), _, dr_error(File, 0, ['cannot open the compilation database\'s file'])) ).
+dr_mj_write(_).
+dr_mj_entry(Mode, Out0, Lang, Cmd, Dir, In, XL, Rest, TA, Line) :-
+    file_base_name(In, B), ( file_name_extension(Stem, _, B) -> true ; Stem = B ),
+    (   Mode == syntax -> O = none, MF = []
+    ;   Mode == c -> ( Out0 \== '' -> O = Out0 ; atom_concat(Stem, '.o', O) ), MF = []
+    ;   Mode == 'S' -> ( Out0 \== '' -> O = Out0 ; memberchk('-emit-llvm', Rest) -> atom_concat(Stem, '.ll', O) ; atom_concat(Stem, '.s', O) ), MF = []
+    ;   Mode == 'E' -> ( Out0 \== '' -> O = Out0 ; O = '-' ), MF = []
+    ;   ( Out0 \== '' -> file_base_name(Out0, OB) ; OB = 'a.out' ), ( file_name_extension(OS, _, OB) -> true ; OS = OB ), atom_concat(OS, '-', DD), MF = ['-dumpdir', DD],
+        ( catch(tmp_file(Stem, TF0), _, fail) -> true ; atom_concat('/tmp/', Stem, TF0) ), atom_concat(TF0, '.o', O) ),
+    ( Lang = _-gxx -> DM = ['--driver-mode=g++'] ; DM = [] ),
+    ( O == none -> OA = [] ; OA = ['-o', O] ),
+    append([[Cmd, XL, In], OA, DM, Rest, MF, [TA]], Args), maplist(dr_json_str, Args, AJs), atomic_list_concat(AJs, ', ', AJ),   % the mode's flag in its place among the words, a link's -dumpdir after them
+    maplist(dr_json_str, [Dir, In], [DJ, FJ]),
+    ( O == none -> OJ = '' ; dr_json_str(O, OJ0), atomic_list_concat([' "output": ', OJ0, ','], OJ) ),
+    atomic_list_concat(['{ "directory": ', DJ, ', "file": ', FJ, ',', OJ, ' "arguments": [', AJ, ']},\n'], Line).
+dr_json_str(A, J) :- atom_codes(A, Cs), foldl(dr_json_code, Cs, [], Rs), reverse(Rs, Es), atom_codes(E, Es), atomic_list_concat(['"', E, '"'], J).
+dr_json_code(0'", R0, [0'", 0'\\|R0]) :- !.
+dr_json_code(0'\\, R0, [0'\\, 0'\\|R0]) :- !.
+dr_json_code(C, R0, [C|R0]).
+dr_mj_triple(T) :- ( nb_current('$ccl_target', target(_, _, T0)), atom(T0) -> true ; catch(ccl_llvm_triple(T0), _, fail) -> true ; T0 = 'x86_64-pc-linux-gnu' ),
+    atomic_list_concat(Ps, '-', T0), ( Ps = [A, linux, G] -> atomic_list_concat([A, unknown, linux, G], '-', T) ; Ps = [A, linux] -> atomic_list_concat([A, unknown, linux], '-', T) ; T = T0 ).
 %% THE OUTPUT FILE'S DIRECTORY IS ASKED BEFORE THE BUILD (0.290): `-c ok.c -o no/such/dir/ok.o' built the whole unit and
 %% then printed the embedded LLVM's own words, `LLVM: emit_failed: No such file or directory', which name no path, and
 %% the run ended there with no count of its errors. The path and its directory are named, and nothing is built
@@ -78,6 +109,7 @@ dr_setup(Options, Flags) :-
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
+    dr_rtlib_flags(Options),   % the runtime library (1.6.185)
     ( memberchk(syntax_only, Options) -> nb_setval('$ccl_codegen', no) ; nb_setval('$ccl_codegen', yes) ),   % -fsyntax-only generates no code: what clang says only as it generates code it says not (1.6.59, ir_codegen_off/0)
     nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none).
 %% A DIRECTORY UNDER THE ROOT (1.6.176; clang's -iwithsysroot and -iframeworkwithsysroot, InitHeaderSearch's AddPath): an
@@ -183,6 +215,25 @@ dr_cpu_other_flags(Options) :- \+ dr_cpu_x86, findall(X, member(cpu(X), Options)
     forall(( member(X, Xs), catch(ccl_cpu_flag_other(x86_64, X, Fate), _, fail) ), dr_cpu_other_say(Fate, X, T)).
 dr_cpu_other_flags(Options) :- dr_cpu_x86, memberchk(cpu('-mno-fmv'), Options), !, forall(member(cpu('-mno-fmv'), Options), dr_cpu_other_say(unused, '-mno-fmv', none)).   % ... AND aarch64's -mno-fmv ON AN x86-64 TARGET (1.6.183): `argument unused during compilation', as clang
 dr_cpu_other_flags(_).
+%% THE RUNTIME LIBRARY (1.6.185; clang's -rtlib= and its ToolChain::GetRuntimeLibType): libgcc, compiler-rt or platform, the last
+%% the build's. aarch64 reads it at compile time, for its multiversioning line (pp_fmv/0): another name is `invalid runtime library
+%% name in argument '-rtlib=foo'', libgcc on a Darwin target `unsupported runtime library 'libgcc' for platform 'darwin''; x86-64
+%% reads it at the link alone, so a build that links not says `argument unused during compilation' of each, and a link the errors.
+%% The link through gcc's cc takes compiler-rt's builtins by the archive of the tree's clang, ahead of gcc's own; a Mac's cc takes
+%% compiler-rt, the platform's (dr_rtlib_link/2). It was `unknown argument'
+dr_rtlib_flags(Options) :- findall(V-Sp, member(rtlib(V, Sp), Options), Rs), Rs \== [], !, last(Rs, VL-SpL), nb_setval('$ccl_rtlib', VL),
+    ( nb_current('$ccl_target', target(_, O, _)) -> ( O == darwin -> Dw = yes ; Dw = no ) ; catch(ccl_host_os(darwin), _, fail) -> Dw = yes ; Dw = no ),
+    (   dr_cpu_x86, dr_no_link(Options) -> forall(member(_-Sp, Rs), dr_cpu_other_say(unused, Sp, none))
+    ;   \+ memberchk(VL, [libgcc, 'compiler-rt', platform]) -> dr_report(cicilang, error(rtlib_invalid(SpL), cicilang))
+    ;   VL == libgcc, Dw == yes -> dr_report(cicilang, error(rtlib_platform(libgcc, darwin), cicilang))
+    ;   true ).
+dr_rtlib_flags(_) :- nb_setval('$ccl_rtlib', none).
+dr_rtlib_link(Options, Fs) :- findall(V, member(rtlib(V, _), Options), Vs), last(Vs, 'compiler-rt'), \+ catch(ccl_host_os(darwin), _, fail), !,   % a Mac's cc takes the platform's, compiler-rt, the one that a Darwin target takes
+    ( dr_rt_builtins(A) -> Fs = [A] ; dr_error(cicilang, 0, ['compiler-rt\'s builtins are not found under the LLVM trees']), Fs = [] ).
+dr_rtlib_link(_, []).
+dr_rt_builtins(A) :- ( nb_current('$ccl_target', target(Ar, _, _)) -> true ; catch(ccl_host_arch(Ar), _, fail) ), ( Ar == arm64 -> An = aarch64 ; An = Ar ),
+    catch(ccl_llvm_roots(Rs), _, fail), member(R, Rs), atom_concat(R, '/lib/clang', CD), exists_directory(CD), catch(directory_files(CD, Ns), _, fail),
+    member(N, Ns), N \== '.', N \== '..', atomic_list_concat([CD, '/', N, '/lib/linux/libclang_rt.builtins-', An, '.a'], A), exists_file(A), !.
 dr_cpu_other_say(unsupported(N), _, T) :- dr_report(cicilang, error(unsupported_option(N, T), cicilang)).
 dr_cpu_other_say(unused, X, _) :- ( nb_current('$dr_no_warnings', yes) -> true ; dr_warn_state('unused-command-line-argument', off) -> true
     ; dr_warn_level(' [-Wunused-command-line-argument]', K, Fl1), write('cicilang: '), write(K), write(': argument unused during compilation: '''), write(X), write(''''), write(Fl1), nl ).
@@ -534,7 +585,7 @@ dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,           
 dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
-    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, dr_report(F, E1), fail))
+    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after), fail))   % the read's notes about its error (1.6.185)
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
@@ -542,7 +593,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_folds_after(F), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -1976,7 +2027,9 @@ dr_diag(F, tos_with(A, B), _) :- !, dr_error(F, 0, ['cannot specify \'', A, '\' 
 dr_diag(F, tos_os(O, A), _) :- !, dr_error(F, 0, ['invalid OS value \'', O, '\' in \'', A, '\'']).
 dr_diag(F, env_conflict(A, B), _) :- !, dr_error(F, 0, ['conflicting deployment targets, both \'', A, '\' and \'', B, '\' are present in environment']).
 dr_diag(F, vmin_missing(A), _) :- !, dr_error(F, 0, ['missing version number in \'', A, '\'']).
-dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).   % a CPU flag, in clang's words (1.6.48)
+dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).
+dr_diag(F, rtlib_invalid(Sp), _) :- !, dr_error(F, 0, ['invalid runtime library name in argument \'', Sp, '\'']).   % (1.6.185, dr_rtlib_flags/1)
+dr_diag(F, rtlib_platform(V, P), _) :- !, dr_error(F, 0, ['unsupported runtime library \'', V, '\' for platform \'', P, '\'']).   % a CPU flag, in clang's words (1.6.48)
 dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)
 dr_diag(F, unsupported_argument(A, O), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\'']).
 dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not built: LLVM=... sh module/build-llvm.sh']).
@@ -2550,8 +2603,35 @@ dr_scans_said(F) :- nb_current('$dr_scans_said', F0), F0 == F.
 %% error with no line, or in another file, has them all before it, as they were. `__attribute__((noretrun)) void g(void);'
 %% after a call of an undeclared function was said before the call's error
 dr_scans_before(F, L) :- nb_current('$dr_err_pending', F0), atom(F0), F0 \== none, !, nb_setval('$dr_err_pending', none),
-    ( F0 == F, integer(L), L > 0 -> Up = L ; Up = 1000000000 ), nb_setval('$dr_warn_upto', Up), ( catch(dr_ir_warnings(F0), _, fail) -> true ; true ), nb_setval('$dr_warn_upto', none).   % a stop among these words is met again by the error's own ask (dr_stop_check/0, dr_error_count/0)
+    ( F0 == F, integer(L), L > 0 -> Up = L ; Up = 1000000000 ), dr_folds_upto(F0, Up), nb_setval('$dr_warn_upto', Up), ( catch(dr_ir_warnings(F0), _, fail) -> true ; true ), nb_setval('$dr_warn_upto', none).   % a stop among these words is met again by the error's own ask (dr_stop_check/0, dr_error_count/0)
 dr_scans_before(_, _).
+%% ... THE READ'S NOTES UP TO THE ERROR'S LINE (1.6.185): the unit's '$gnu_folds' are the lowering's last item, which an error of an
+%% earlier item never reaches; the notes of the error's file at its line and before it are said before it, as clang says them
+%% where it reads them -- `int g = sizeof(int[(1, 2)]);' said its comma's word no more once its initializer was refused
+%% A block's comma, which clang says at its function's end, waits for the call after the error (dr_build's handler), and so do
+%% the notes of a later line
+dr_folds_upto(F0, Up) :- nb_current('$ir_unit_folds', Fs), Fs = [_|_], !, partition(dr_fold_upto(F0, Up), Fs, Sel, Rest), nb_setval('$ir_unit_folds', Rest),
+    ( Sel == [] -> true ; catch(ir_item('$gnu_folds'(Sel)), _, true), nb_setval('$ir_unit_folds', Rest) ).
+dr_folds_upto(_, _).
+%% ... AND ABOUT A REFUSAL OF THE READ (1.6.185): the notes that the read made before it, '$ccl_gnu_folds', each of the error's
+%% file at its line and before it said before the error, and after it the rest and those of the error's line where the error is
+%% one of the operand that the note's expression holds -- `use of undeclared identifier' in `_Alignof(foo_t)' (error(_, early),
+%% ccl_undecl_operand/1), which clang says before the operator's word
+dr_read_folds(F, E, When) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], ( E = error(R, Ctx) -> true ; R = none, Ctx = none ), !,
+    ( dr_err_line(error(R, Ctx), H, L) -> ( atom(H), H \== none -> EF = H ; EF = F ) ; EF = F, L = 0 ),
+    reverse(Gs0, Gs1), catch(ccl_comma_once(Gs1, [], Gs), _, Gs = Gs1),
+    ( When == before -> include(dr_read_fold_before(EF, L, Ctx), Gs, Sel), exclude(dr_read_fold_before(EF, L, Ctx), Gs, Rest), nb_setval('$ccl_gnu_folds', Rest) ; Sel = Gs, nb_setval('$ccl_gnu_folds', []) ),
+    ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
+dr_read_folds(_, _, _).
+dr_err_line(error(R, Ctx), H, L) :- ( Ctx = here(H, L) ; Ctx = where(_, line(L)), H = none ; R = refusal(_, here(H, L)) ; R = refusal2(_, _, here(H, L)) ), integer(L), !.
+dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
+%% ... an undeclared name's error is one of the operand, which clang says before the operator's word of its line
+dr_fold_early(error(not_lowered(W), _)) :- compound(W), functor(W, K, _), memberchk(K, [undeclared_use, undeclared_star]), !, nb_setval('$dr_fold_early', yes).
+dr_fold_early(_) :- nb_setval('$dr_fold_early', no).
+dr_folds_after(F) :- nb_current('$ir_unit_folds', Fs), Fs = [_|_], !, nb_setval('$ir_unit_folds', []), include(dr_fold_file(F), Fs, Sel), ( Sel == [] -> true ; catch(ir_item('$gnu_folds'(Sel)), _, true) ).
+dr_folds_after(_).
+dr_fold_file(F0, X) :- compound(X), arg(1, X, F), F == F0.
+dr_fold_upto(F0, Up, X) :- compound(X), arg(1, X, F), F == F0, arg(2, X, L), integer(L), ( nb_current('$dr_fold_early', yes) -> L < Up ; L =< Up ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
 dr_scan_split(F, GWs0, GWs) :- ( nb_current('$dr_scan_rest', F1-Rest0), F1 == F -> nb_setval('$dr_scan_rest', none), dr_token_warns(Rest0, GWs0, GWs1) ; GWs1 = GWs0 ),
     (   nb_current('$dr_warn_upto', Up), integer(Up) -> include(dr_scan_upto(Up), GWs1, GWs), exclude(dr_scan_upto(Up), GWs1, Rest), ( Rest == [] -> true ; nb_setval('$dr_scan_rest', F-Rest) )
     ;   GWs = GWs1 ).
@@ -4519,15 +4599,19 @@ dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 %% end, and A FILE'S COMMA, fold_lead(file, W), before its own line's words too, the notes in the order of their read (1.6.184,
 %% dr_fold_after/2)
 dr_fold_place(Ws, F, Ws1) :- findall(W, ( member(W, Ws), dr_fold_word(W) ), Fs), ( Fs == [] -> Ws1 = Ws ; findall(W, ( member(W, Ws), \+ dr_fold_word(W) ), Rs), dr_fold_insert(Fs, F, Rs, Ws1) ).
-dr_fold_word(w(X, _, _)) :- ( X = fold_vla(_) ; X = fold_vla_fn(_, _) ; X = fold_lead(_, _) ), !.   % ... and a comma's in a constant that the read folds (1.6.184)
-dr_fold_insert([], _, Ws0, Ws) :- findall(W, ( member(W0, Ws0), ( W0 = w(fold_vla_fn(N, _), P, L) -> W = w(fold_vla(N), P, L) ; W0 = w(fold_lead(_, X), P, L) -> W = w(X, P, L) ; W = W0 ) ), Ws).
+dr_fold_word(w(X, _, _)) :- ( X = fold_vla(_) ; X = fold_vla_fn(_, _) ; X = fold_lead(_, _) ; X = fold_now(_, _) ), !.   % ... and a comma's in a constant that the read folds (1.6.184)
+dr_fold_insert([], _, Ws0, Ws) :- findall(W, ( member(W0, Ws0), ( W0 = w(fold_vla_fn(N, _), P, L) -> W = w(fold_vla(N), P, L) ; W0 = w(fold_lead(_, X), P, L) -> W = w(X, P, L) ; W0 = w(fold_now(X, _), P, L) -> W = w(X, P, L) ; W = W0 ) ), Ws).
 dr_fold_insert([W|Fs], F, Rs, Ws) :- dr_warn_file(W, F, PF),   % a block's before its function's first word (1.6.184, dr_fold_after/2)
     ( append(Pre, [X|Post], Rs), dr_fold_after(X, W), dr_warn_file(X, F, PF) -> append(Pre, [W, X|Post], Rs1) ; append(Rs, [W], Rs1) ),
     dr_fold_insert(Fs, F, Rs1, Ws).
+dr_fold_after(w(fold_lead(block, _), _, LX), W) :- !, dr_fold_now(W, T), integer(LX), LX >= T.   % ... a block's word that clang says at once before its function's commas, which it says at the body's end (1.6.185)
 dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
 dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
+dr_fold_after(w(_, _, LX), w(fold_now(_, _), _, L)) :- !, integer(LX), LX >= L.   % a block's word that clang says at once before its line's words (1.6.185)
 dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
 dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.
+dr_fold_now(w(fold_vla_fn(_, T), _, _), T).
+dr_fold_now(w(fold_now(_, T), _, _), T).
 dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
 dr_warn_words(ppw(M, Fl), M, Fl) :- !.
 dr_warn_words(lexw(M, Fl), M, Fl) :- !.   % a word of the file's text (1.6.124)
@@ -4601,6 +4685,7 @@ dr_warn_words(fold_comma, 'left operand of comma operator has no effect', ' [-Wu
 dr_warn_words(fold_cmp(K), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % a comparison's (1.6.184)   % a comma's in a constant that the read folds (1.6.184)   % 1.6.183, ir_fold_item/1
 dr_warn_words(vol_assign(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['use of result of assignment to object of volatile-qualified type \'', A, '\' is deprecated'], M).   % 1.6.183, ir_vol_assign_warn/1
 dr_warn_words(vol_param(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['volatile-qualified parameter type \'', A, '\' is deprecated'], M).   % 1.6.183, ir_vol_sig_warn/2
+dr_warn_words(vol_binding, 'volatile qualifier in structured binding declaration is deprecated', ' [-Wdeprecated-volatile]') :- !.   % 1.6.185, the desugaring's bindings
 dr_warn_words(vol_ret(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['volatile-qualified return type \'', A, '\' is deprecated'], M).
 dr_warn_words(vol_step(K, A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat([K, ' of object of volatile-qualified type \'', A, '\' is deprecated'], M).   % 1.6.182, ir_vol_step_warn/2
 dr_warn_words(uchar_conv(A, B, K), M, ' [-Wcharacter-conversion]') :- !, ( K == lose -> H = 'may lose precision and change' ; H = 'may change' ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' ', H, ' the meaning of the represented code unit'], M).   % 1.6.182, ir_uchar_conv_word/4

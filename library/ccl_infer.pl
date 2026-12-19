@@ -159,7 +159,7 @@ ccl_const_eval(ccast(_, T, F), V) :- ccl_float_operand(F, X), ccl_resolve_type(T
 ccl_const_eval(cast(T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval(ccast(_, T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval('$narrow_checked'(_, E), V) :- !, ccl_const_eval(E, V).   % `int{x}' as the reader marks it (1.6.79)      % C++'s own casts, a functional one among them: `type(~0)' folds as `(type) ~0' does
-ccl_const_eval(sizeof_type(T), V) :- !, ccl_sizeof_value(T, V).   % A SIZE IS ONE ANSWER (0.117): the resolver leaves alternatives, and a test that backtracked into the fold (a static assertion) met a 0 after the right 16
+ccl_const_eval(sizeof_type(T), V) :- !, \+ ccl_c_vla_type(T), ccl_sizeof_value(T, V).   % C's array type whose bound is no constant expression is no constant's operand (1.6.185, ccl_c_vla_type/1). A SIZE IS ONE ANSWER (0.117): the resolver leaves alternatives, and a test that backtracked into the fold (a static assertion) met a 0 after the right 16
 %% GCC'S `__atomic_always_lock_free(size, ptr)' (0.194), which libc++'s `is_always_lock_free' asks and libc++ 21's atomic_ref with
 %% an aligned pointer: 1 for a size of 1, 2, 4 or 8 bytes -- the default CPU's lock-free widths; 16 needs cmpxchg16b -- where
 %% the pointer is null or its pointee is aligned to the size at least, as clang answers; 0 else. It was no builtin at all
@@ -193,6 +193,12 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% (a name the tables lack) keeps the mathematical shift.
 ccl_const_eval(bin('<<', A, B), V) :- !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op('<<', X, Y, V0), ccl_shl_wrap(A, V0, V).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's
+%% type, at any level that no pointer stands above -- `sizeof(int[(1, 2)])', `sizeof(int[k])' of a const object --, whose size
+%% the run time computes, so that sizeof over it is no constant: a static object's initializer is `initializer element is not a
+%% compile-time constant', an enumerator `expression is not an integer constant expression', a file's bound a variable length
+%% array, as clang's; each was its size, taken. C++'s constant expressions take them (ccl_nonice/1)
+ccl_c_vla_type(arr(B, E)) :- ccl_lang(c), ( B \== none, compound(B), catch(ccl_nonice(B), _, fail) -> true ; ccl_c_vla_type(E) ).
 %% ... a string literal's elements, each a value (1.6.182): a narrow one's bytes, a wide one's code points (the body is UTF-8, the
 %% lowering's ir_utf8_decode/2), a char16_t one's units
 ccl_lit_units(str(S), S).

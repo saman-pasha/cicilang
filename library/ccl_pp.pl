@@ -700,7 +700,8 @@ pp_arm64e :- nb_current('$ccl_target', target(_, darwin, T)), atom(T), sub_atom(
 %% has it not. The compiler has no function multi-versioning and defines no such macro (RULES.md's Not done), but a note's line
 %% counts clang's line of it (pp_predef_line/2): the mac job over 1.6.180 found the note of `__APPLE__' redefined one line short
 %% on Apple silicon alone
-pp_fmv :- pp_arch(arm64), pp_os(darwin), catch(ccl_host_os(darwin), _, fail), \+ nb_current('$ccl_no_fmv', yes).
+pp_fmv :- pp_arch(arm64), \+ nb_current('$ccl_no_fmv', yes),
+    ( nb_current('$ccl_rtlib', R), atom(R), R \== none -> ( R == 'compiler-rt' -> true ; R == platform -> pp_os(darwin) ) ; pp_os(darwin), catch(ccl_host_os(darwin), _, fail) ).   % ... and -rtlib='s (1.6.185): compiler-rt on any system, platform a Darwin target's
 %% -O'S MACROS (1.6.161; clang's InitPreprocessor): at -O1 and above, -Og among them, `__OPTIMIZE__' is 1 and `__NO_INLINE__'
 %% is not defined, and at -Os and -Oz `__OPTIMIZE_SIZE__' is 1 too; -O0 and a read with no driver keep `__NO_INLINE__'. They
 %% were -O0's at every level, so a header's `#ifdef __OPTIMIZE__' road -- glibc's inline functions, its fortify -- was not

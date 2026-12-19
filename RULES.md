@@ -1546,6 +1546,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before the file itself, in `-MM`'s rule too, and `-MP` gives it a rule of no prerequisite, the file itself alone left out
   (`dr_sdk_dep/1`, `dr_deps_text/5`); settings that clang cannot parse, no file, and another system's target name none. The driver
   gate's check over `test/c/sdk/`'s three SDKs, by `-isysroot` and `$SDKROOT`. (1.6.184)
+- A COMPILATION DATABASE'S ENTRY, `-MJ FILE` (1.6.185; clang's Driver::dumpCompilationDatabase; `bin/cicilang`'s pass before its
+  loop, `dr_mj_write/1`): a line of JSON an input, `{ "directory": D, "file": F, "output": O, "arguments": [...]},`, the file
+  truncated by the run and `-MJ-` the standard output, written before the build: the arguments are the command's own path, `-xc`
+  or `-xc++`, the input, `-o` and the output, cicilang++'s `--driver-mode=g++`, the command's other words in their order -- the
+  mode's flag among them, a joined `-D`, `-U` or `-I` two words, `-x` and `--no-kb` none --, a link's `-dumpdir` and its output's
+  stem, and `--target=` the triple, a Linux triple of three parts `A-unknown-linux-gnu`; the output is `-c`'s, `-S`'s (`.ll` under
+  `-emit-llvm`), `-E`'s (`-` where none is given), none for `-fsyntax-only`, and a link's temporary object. It was `unknown
+  argument`. The driver gate's check, each mode against clang's, the commands' paths and the temporary's name aside. (1.6.185)
+- THE RUNTIME LIBRARY, `-rtlib=` AND `--rtlib` (1.6.185; clang's ToolChain::GetRuntimeLibType; `dr_rtlib_flags/1`,
+  `dr_rtlib_link/2`, `pp_fmv/0`): libgcc, compiler-rt or platform, the last the build's. aarch64 reads it at compile time: another
+  name is `invalid runtime library name in argument '-rtlib=foo'`, libgcc on a Darwin target `unsupported runtime library 'libgcc'
+  for platform 'darwin'`, and compiler-rt -- platform on a Darwin target -- puts clang's line of
+  `__HAVE_FUNCTION_MULTI_VERSIONING` in a note's count, unless `-mno-fmv`; x86-64 reads it at the link alone, so a build that
+  links not says `argument unused during compilation` of each, and a link the errors. A link through gcc's cc under compiler-rt
+  takes the builtins' archive of the LLVM tree, `lib/clang/N/lib/linux/libclang_rt.builtins-ARCH.a` (`dr_rt_builtins/1`), ahead of
+  gcc's own libgcc; a Mac's cc takes compiler-rt, the platform's. It was `unknown argument`. The driver gate's check, an
+  `__int128` division linked under each and run, the link map naming the builtins. (1.6.185)
 - A WORD OF THE COMMAND IS A QUOTED ATOM OF THE GOAL, its quotes and its backslashes escaped (1.6.183; `bin/cicilang`'s `q()`): a
   backslash was the goal's escape, so `-DS="a\tb\\c\nd"` gave the program one backslash where clang gives two -- a silent
   miscompile -- and a word that ends in a backslash, `-MQ 'e\'`, a goal that cocolog could not read. The driver gate's check,
@@ -2260,6 +2277,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `'aligned' attribute requires integer constant`, after the comma's own word; a comma of the argument's own level is no argument
   of one (`dr_align_top_comma/2`), and C++ takes the comma, a constant expression there. Each was taken, the alignment 8.
   `test/c/commalign.c`. (1.6.184)
+- THE READ'S NOTES AROUND AN ERROR (1.6.185; `dr_folds_upto/2`, `dr_folds_after/1`, `dr_read_folds/3`, `dr_fold_early/1`): the
+  unit's '$gnu_folds' are the lowering's last item, which an error of the check or of an earlier item never reached, so its notes
+  were lost; they are kept from the lowering's start ('$ir_unit_folds'), and at an error the notes of its file at its line and
+  before are said before it, the rest after it -- a block's comma after it, as clang says it at the body's end. An error of an
+  undeclared name, the lowering's and the read's `early` one, is the operand's, before the operator's word of its line. A refusal
+  of the read says the notes that the read made, '$ccl_gnu_folds', the same way (`dr_err_line/3`). `int g = sizeof(int[(1, 2)]);`
+  said no comma's word before its error. (1.6.185)
+- A BLOCK'S WORD THAT CLANG SAYS AT ONCE GOES BEFORE ITS FUNCTION'S COMMAS (1.6.185; `dr_fold_after/2`, `dr_fold_now/2`): a
+  block's fold (`fold_vla_fn`) and a block's logical operator or `_Alignof` (`fold_now(W, ItemLine)`) go before a block's comma of
+  the same function, which clang's DiagRuntimeBehavior holds to the body's end, whatever the order of their read; the notes kept
+  that order, and `static int a[(1, 2)];` alone in a function said its comma before its fold. (1.6.185)
 - A CONSTANT CONDITION THAT NO CASE MATCHES (1.6.183; clang's ActOnFinishSwitchStmt, warn_missing_case_for_condition): a switch of
   no default whose condition folds, its value converted to the promoted type, which no case and no range holds -- `switch (0) {
   case 1: ...; }`, `switch (n)` over C's `const int n`, `switch ((char)300)`, a switch of no case -- says `no case matching
@@ -3619,7 +3647,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the link, and gcc's was `unrecognized command-line option '-mno-fmv'`. `module/gen-predeforder.pl` asks aarch64's sets again
   under `-rtlib=compiler-rt`, so the order holds the name; and the new sets tie `__ARM_FEATURE_SME2p2` and `__ARM_FEATURE_SME2p3`
   before `__ARM_FEATURE_CRYPTO`, as clang writes them, where the old order, which no set tied, put them after `__ARM_FEATURE_SM4`.
-  The driver gate's check of a predefined macro defined again, on the Mac, and of `-mno-fmv`. (1.6.183)
+  The driver gate's check of a predefined macro defined again, on the Mac, and of `-mno-fmv`. (1.6.183) The command's
+  `-rtlib=` gives the runtime library since 1.6.185, as the next rule says. (1.6.185)
 
 ### The flattened text (`-E`)
 
@@ -4396,6 +4425,35 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_block_folds/2`, `'$ccl_top_line'`). The read folds each such constant, and the lowering saw no comma: none was said. A
   comma's left operand that is a function's name folds too, `enum { E = (g, 1) };`, which was `expression is not an integer
   constant expression` (`ccl_const_eval/2`). (1.6.184)
+- A LOGICAL OPERATOR'S CONSTANT, A COMPARISON IN PARENTHESES AND C'S `_Alignof` IN A CONSTANT THAT THE READ FOLDS ARE NOTED
+  (1.6.185; clang's CheckLogicalOperands, DiagnoseUnusedComparison and its GNU extension word of `_Alignof`): at each place of
+  1.6.184's commas, `&&` and `||` whose right operand is a constant that is no truth value -- C's other than 0 and 1, C++'s any
+  that is no bool -- over integer operands are `l(File, Line, logic_const(Op), Key, At)`, where the read folds the operator
+  (`ccl_comma_walk/2`, the lowering's test `ir_logic_const/2`); C's `_Alignof` and C23's `alignof` of an expression are `l(...,
+  alignof_gnu(Spelling), ...)`, after their operand's notes; At is `file` at file scope, else the item's line, so that the word
+  goes before the function's commas (`dr_fold_now/2`). The tree keeps no parentheses and no spelling, so the read marks them:
+  `ccl_mark/2` keeps the last sixteen terms that it marked on its road, a parenthesized comparison `paren` (`ccl_paren_mark/1`, a
+  parenthesized comparison is no comparison to clang's word: `((1 == 1), 2)` says the comma's word) and an `_Alignof` of an
+  expression its spelling (`ccl_alignof_mark/2`); two equal terms share a mark. A comparison under another operator is an operand
+  of no effect (`ccl_comma_pure/1`): `((1 == 1) + 0, 2)` said nothing. A block's static object's initializer is noted as a file's
+  object's (`ccl_static_notes/3`), its `_Alignof` the lowering's; in C++ a file's or a static's initializer that the evaluator
+  folds alone (`ccl_folded_init/1`), as another is the run time's, which the lowering lowers and says. A compound literal's bound
+  that folds and is no constant expression is a fold's note, a file's `f` and a block's `g` (`ccl_complit_fold/2`): clang folds it
+  with its word, as C17 6.5.2.5/1 takes no variable length array. Each said nothing. `test/c/logicfolds.c`,
+  `test/c/alignofwords.c`, `test/c/complitfold.c`, `test/cpp/logicfolds.cpp`. (1.6.185)
+- AN UNDECLARED NAME AS SIZEOF'S OR ALIGNOF'S OPERAND IS REFUSED WHERE THE READ FOLDS (1.6.185; `ccl_undecl_operand/1`): C's
+  `sizeof(foo_t)` and `_Alignof(foo_t)` of a name that nothing declares (`ccl_use_known/1`), at a bound, a bit-field's width, a
+  case, an enumerator and a static assertion, are `use of undeclared identifier 'foo_t'`, its context `early`, as clang says it in
+  the operand, before the operator's own words; a parameter's bound is not asked. `int g[sizeof(foo_t)];` was taken, an
+  enumerator's was `expression is not an integer constant expression`; in a function `_Alignof(bar_t)` was `not lowered yet:
+  alignof_expr(id(bar_t))` (`ir_expr_/4`). (1.6.185)
+- SIZEOF OF C'S VARIABLE LENGTH ARRAY TYPE IS NO CONSTANT (1.6.185; C17 6.5.3.4/2, 6.6/6; `ccl_c_vla_type/1`): an array type whose
+  bound is no integer constant expression, at any level that no pointer stands above -- `sizeof(int[(1, 2)])`, `sizeof(int[3][(1,
+  2)])`, `sizeof(int[k])` of a const object -- is the run time's, so the evaluator folds no sizeof of it (`ccl_const_eval/2`): a
+  static object's initializer is `initializer element is not a compile-time constant` (`ir_gnot_constant_/1`), an enumerator and a
+  case `expression is not an integer constant expression`, a file's bound `variable length array declaration not allowed at file
+  scope` (`ck_runtime_term/2`). Each was the size, taken; C++ takes them, constant expressions there, and `_Alignof` of such a
+  type is a constant. (1.6.185)
 - AN UNDECLARED NAME IN AN OPERAND'S TYPE OF A CONSTANT THAT THE READ FOLDS IS REFUSED (1.6.183): C's enumerator and
   `_Static_assert` over `sizeof(N)` or `sizeof(N *)` of a name that names no type -- the reader's seeded names, `wchar_t` and
   `uid_t` with no header, among them -- are `use of undeclared identifier 'N'`, and behind a pointer `expected expression` after
@@ -6508,6 +6566,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/cpp/run/constbindkept.cpp`, `constbindmembers.cpp` and `bindarrays.cpp`, clang++'s lines; refused,
   `test/cpp/constbind_*.cpp` and `bind_constobj.cpp`. Thirteen copies of the rules broken on purpose are each caught.
   (1.6.134)
+- A STRUCTURED BINDING'S VOLATILE HEAD (1.6.185; [dcl.struct.bind]/1, C++20's [depr.volatile.type]/3; `ccl_bind_cv//2`,
+  `ccl_binding_ref/3`'s `v(Qs, Ref)`, the desugaring's clause of the binding): `volatile auto [k, m] = s;`, `const volatile auto`
+  and `volatile auto &` are read, the desugaring's always, and the names are volatile, each read a volatile load; at C++20 and
+  later each says `volatile qualifier in structured binding declaration is deprecated [-Wdeprecated-volatile]`. The read stopped:
+  `could not read this item`. A range-based for's volatile head is refused by name, `not lowered yet: a volatile structured
+  binding of a range-based for`. AN ARRAY'S HIDDEN OBJECT IS MADE ELEMENT BY ELEMENT ([dcl.init]/17.5): the desugaring's road -- a
+  template's binding over an array, `auto [x, y] = a;` -- initialized it from the array's place, and the names were 0, or LLVM
+  refused the copy. `test/cpp/run/bindvolatile.cpp`, `test/cpp/volbind_range.cpp`. (1.6.185)
 - C++26's `if (auto [a, b] = e)` (`ccl_bind_cond`): a temporary `bindif…` holds `e`, `bindings(L, yes, Ns, id(Tmp))`
   binds into it, and the test is the temporary's. In an init-statement, the bindings clause of `ccl_for_init` comes
   FIRST, else `auto [c2]` read as an array. (0.93)
@@ -25122,18 +25188,20 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.183 LEAVES (the rules of make's rule, of a bound that folds, of an undeclared name in an operand's type and of C++20's
   volatile uses): `-M`'s and `-MD`'s library headers are the ones that this compiler reads, its own `<stddef.h>` and `<stdarg.h>`
   where clang's are its resource directory's, and in C++ libc++'s by the include path's name, `/usr/lib/llvm-23/include/c++/v1`
-  where clang++ writes `/usr/lib/llvm-23/bin/../include/c++/v1`, and in the order of this compiler's run; `-MJ` is `unknown
-  argument`; `_Alignof` over an undeclared name says no GNU word after its errors; C++20's `volatile` structured binding,
-  `volatile auto [k] = s;`, is not read; a unit stops at its first error where clang says each of several; `-rtlib=` is `unknown
-  argument`, so the runtime library is the machine's clang's default.
+  where clang++ writes `/usr/lib/llvm-23/bin/../include/c++/v1`, and in the order of this compiler's run; a unit stops at its first error where clang says each of several.
 - WHAT 1.6.184 LEAVES (the rules of the pragma messages, of `-E`'s pragma lines and words and of a folded constant's comma):
   `_Pragma("message(...)")` says no word, as its note's line is clang's count of its scratch space's tokens -- two for each
-  `_Pragma`, one for each `#`, `##`, `__LINE__` and kin, in the headers too --; a parenthesized comparison left of a folded
-  constant's comma says the comparison's words where clang says the comma's, as the read keeps no group; a folded constant's `&&`
-  of constant operands says no `-Wconstant-logical-operand`; a word that clang says at once in a function, an error of its
-  declarations, is said after a block's fold; C's compound literal whose bound folds says no `variable length array folded to
-  constant array`; and C's sizeof of an array type whose bound is no constant expression, in a file's initializer, is no
-  `initializer element is not a compile-time constant`.
+  `_Pragma`, one for each `#`, `##`, `__LINE__` and kin, in the headers too --; and a word that clang says at once in a function, an error of its declarations, is said after a block's fold.
+- WHAT 1.6.185 LEAVES (the rules of a folded constant's logical operators, parentheses and `_Alignof`, of sizeof of a variable
+  length array's type, of the notes around an error, of `-MJ`, of `-rtlib=` and of a volatile binding): a read that stops at an
+  enumerator that is no constant says its notes after the error, `enum { E = sizeof(int[(1, 2)]) };` its comma's word, where clang
+  says it first, as the stopped read lowers the items before the stop after its error; `_Alignof(foo_t *)` says no GNU word, as
+  the read takes `foo_t *` as a type's name, and in a function `_Alignof(bar_t)` says the GNU word before the error; a C++ file's
+  object that the run time makes says its words after the later lines', as the lowering lowers its initializer in the unit's
+  constructor; `-MJ`'s triple of a Darwin target is the command's, where clang writes its normalized `macosx` triple and, with no
+  version, `-m64` and `-mmacos-version-min=`; an entry's `--driver-mode=g++` is no word that cicilang takes; a volatile binding's
+  hidden object is no volatile object, its names copies that are volatile, where clang's names alias its members; and a
+  range-based for's volatile binding is refused by name.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
@@ -25146,7 +25214,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   key that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not held to
   one rule. A root's headers are read as the program's own unless a library's place holds them (their warnings are not said since
   1.6.176, `ccl_sys_header/1`), and the root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is
-  held by no check on this box. ### The safe part
+  held by no check on this box.
+
+### The safe part
+
 - A library header's functions are not checked (`cpp_library_function/1`, `'$cpp_libfn'`): 0.45's decision, which the
   owner confirmed at 0.190; in C, a library header's function that the unit uses and lowers with it is not either
   (`ck_library_fn/1`, `'$ir_hlib'/1`; 0.212). What a library object holds is followed since 0.216, and what a local's

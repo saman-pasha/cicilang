@@ -168,16 +168,17 @@ cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_decl_stmt(Ctx, L, Sto, B
 %% position -- a pair's first and second, a struct's members; a tuple's get<I> is not done
 cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     cpp_expr(Ctx, E0, E), ( cpp_arg_type(E, T0) -> true ; cpp_refuse(L, bindings_untyped(Ns0)) ), ccl_unref(T0, T1), cpp_type(T1, T),
-    ( Ref0 = c(Ref1) -> Const = yes ; Ref1 = Ref0, Const = no ),   % a const head (1.6.134): the hidden object's type is const, and so each name
+    ( Ref0 = c(Ref1) -> Const = yes, Qs = [const] ; Ref0 = v(Qs, Ref1) -> ( memberchk(const, Qs) -> Const = yes ; Const = no ) ; Ref1 = Ref0, Const = no, Qs = [] ),   % a const head (1.6.134): the hidden object's type is const, and so each name; a volatile one (1.6.185) volatile, deprecated at C++20
+    ( memberchk(volatile, Qs), ccl_std_at_least(20) -> cpp_warn(vol_binding) ; true ),
     (   Ref1 == lref   % `auto &[a, b] = make();' (1.6.133; [dcl.struct.bind]/3, [dcl.init.ref]/5): the hidden object is `auto &e = make()', which binds no rvalue -- clang++'s words; the names were bound into a copy
     ->  ( nb_getval('$cpp_in_lib', no), \+ cpp_lvalue(E), catch(ir_type_aka(T, TS), _, fail) -> cpp_refuse(L, ref_temp_bind('non-const', TS, TS)) ; true ), Ref = yes
     ;   Ref = Ref1 ),
     cpp_binding_names(L, T, Ns0, Ns),   % a binding pack's elements named (0.198, below)
     length(Ns, K),
     ccl_gensym('$bind', Tmp),
-    ( Const == yes -> ( ccl_const_top(T, Tc) -> true ; Tc = T ) ; Tc = T ),
+    ( Const == yes -> ( ccl_const_top(T, Tc) -> true ; Tc = T ) ; Tc = T ),   % a volatile head's names are volatile (VT, below), each read of one a volatile load as clang++'s of the hidden object's member (1.6.185)
     ( Ref == yes, cpp_lvalue(E) -> TT = ref([], Tc) ; TT = Tc ),
-    ( Ref == yes -> VT = ref([], base([], [auto])) ; Const == yes -> VT = base([const], [auto]) ; VT = base([], [auto]) ),
+    ( Ref == yes -> VT = ref([], base([], [auto])) ; VT = base(Qs, [auto]) ),
     (   cpp_tuple_size(T, K0)                                                    % THE TUPLE PROTOCOL, below
     ->  ( K0 =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         cpp_binding_get(T, G),
@@ -191,7 +192,8 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
         ;   cpp_refuse(L, bindings_of(T)) ),
         ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, member(id(Tmp), M))]), ( nth1(I, Ns, N), nth1(I, Ms, M-MT), N \== '_', cpp_binding_vt(MT, VT, VTn) ), Decls) ),   % A BINDING TO A REFERENCE MEMBER IS A REFERENCE ([dcl.struct.bind]: its type is the tuple element's, `B &'): libc++'s __find_equal answers `pair<__end_node_pointer, __node_base_pointer &>', and `auto [__parent, __child]' then STORES THE NEW NODE THROUGH __child -- copied, the pointer went nowhere and the tree balanced a null root
-    cpp_stmts(Ctx, [declaration(L, none, TT, [var(Tmp, TT, '$cpp_walked'(E))])|Decls], Ss), cpp_mark_bindings(Ns), S = '$splice'(Ss).   % THE INITIALIZER WALKED ONCE (0.132): handed on desugared and walked again, its temporary's declaration was default-constructed before its constructor ran, and `const auto [b, e] = ranges::subrange{sv};' asked subrange for a constructor from the whole statement expression
+    ( TT \= ref(_, _), catch(( ccl_resolve_type(T, arr(NA0, _)), ccl_const_eval(NA0, NA) ), _, fail), integer(NA), NA > 0 -> NA1 is NA - 1, findall(item([], index(E, int(IA))), between(0, NA1, IA), IAs), TI = init(IAs) ; TI = '$cpp_walked'(E) ),   % AN ARRAY COPIED ELEMENT BY ELEMENT (1.6.185; [dcl.struct.bind]/1, [dcl.init]/17.5's array of the copy): the hidden object was initialized from the array's place, LLVM's `invalid cast opcode'
+    cpp_stmts(Ctx, [declaration(L, none, TT, [var(Tmp, TT, TI)])|Decls], Ss), cpp_mark_bindings(Ns), S = '$splice'(Ss).   % THE INITIALIZER WALKED ONCE (0.132): handed on desugared and walked again, its temporary's declaration was default-constructed before its constructor ran, and `const auto [b, e] = ranges::subrange{sv};' asked subrange for a constructor from the whole statement expression
 %% A BINDING'S NAME IS MARKED IN ITS FRAME, `'$bn'(N)', as a static local is (1.6.134): a structured binding by reference is a
 %% reference here, and clang++ names its type with none -- `cannot assign to variable 'y' with const-qualified type 'const int''
 %% (cpp_const_words/3). The reader's own road gives the names in a statement of its own, `'$bind_names'(Ns)'

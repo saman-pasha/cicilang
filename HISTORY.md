@@ -501,6 +501,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.182 | an own header that `<...>` finds through `-I` read as the program's; a wide string's escape one element of its value, a wide character's value a wchar_t's; an escape past its literal's element clang's error; a literal's element at a constant index a constant; `-x LANG`; C++'s Unicode character types mixed and C++20's volatile step in clang's words; a literal in sizeof an array | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 747, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 43 of 43 broken copies caught |
 | 1.6.183 | make's rule of a file, `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` and `-MV`, as clang's; a word of the command with a backslash as written; `-Xclang`; C's bound that folds and is no constant expression, `-Wgnu-folding-constant`; a constant switch condition that no case matches; an undeclared name in an operand's type; C++20's volatile uses; clang's line of function multiversioning's macro on a Mac, and `-mno-fmv` | flow 0 findings, the step's driver checks ok; its chain did not run (the next step's carries it); 87 of 87 broken copies caught |
 | 1.6.184 | `#pragma message` and `#pragma GCC warning` in clang's words; `-E`'s pragma lines and its preprocessor words, a header's with its include chain; `#pragma once` in the file compiled; a comma of no effect and a comparison in every constant that the read folds, in C and C++; a block's fold before its function's words; a comma left of a function's name folds; C's comma as an alignment clang's error; the mac job's five faults over 1.6.183 -- `<assert.h>` under `$CPATH` and `-DNDEBUG`, a Darwin target's SDK settings in make's rule, a fatal error's column, the Linux targets' typedefs --; the driver gate's named checks and the mac job's input `only` | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 760, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 53 of 53 broken copies caught |
+| 1.6.185 | a folded constant's `&&` and `||` of a constant, a comparison in parentheses and C's `_Alignof` noted where the read folds, a block's static initializer and C++'s folded ones among them; a compound literal's fold; a block's immediate words before its commas; sizeof of C's variable length array type no constant; an undeclared name under sizeof and `_Alignof` in clang's words; the read's notes around a unit's first error; `-MJ`; `-rtlib=`; C++20's volatile structured binding, and a template's binding over an array; the `-mno-fmv` check on a Mac | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 765, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 64 of 64 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39044,3 +39045,81 @@ directory, the SDK's settings, their target, their parse, `-MP`'s file left out,
 and the job over 1.6.183 (run 50496522389) was RED with five driver failures, each mended here (above); its reader, compile,
 objects and proof gates and the Mac's gate were GREEN. This step's dispatch names the five checks and the step's own, and runs
 them alone; its verdict is the next entry's.
+
+## 1.6.185 — a folded constant's logical operators, parentheses and `_Alignof`, sizeof of a variable length array's type, the notes around an error, `-MJ`, `-rtlib=`, C++20's volatile binding
+
+**1.6.185: WHAT 1.6.183 AND 1.6.184 LEFT.** The step took the records of the two steps before it, each probed against clang 23
+with the forms beside it: a folded constant's `&&` and a parenthesized comparison, a compound literal's fold, sizeof of an array
+type whose bound is no constant expression, `_Alignof` over an undeclared name, `-MJ`, `-rtlib=` and C++20's `volatile auto [k] =
+s;`. First it read the mac job over 1.6.184's named checks.
+
+**THE MAC JOB OVER 1.6.184'S NAMED CHECKS.** Run 50530084494 ran the driver gate's checks that its input `only` named -- the five
+that failed over 1.6.183 and each check of 1.6.184 -- after its setup, in 96 seconds: each `ok`, the Linux targets' typedefs a
+`skip` there, GREEN. The job took about fifteen minutes where the whole job took two to three hours. Its log showed one more thing:
+the `-mno-fmv` check ran an x86-64 program that the Mac had not linked, a `No such file or directory` on both sides.
+
+**A FOLDED CONSTANT'S LOGICAL OPERATORS, PARENTHESES AND `_Alignof`.** `int b = (1 && 2, 3);` said the comma's word alone, where
+clang says `use of logical '&&' with constant operand` and its notes first; `((1 == 1), 2)` said `equality comparison result
+unused`, where clang says the comma's word, as a comparison in parentheses is none to clang's test; `((1 == 1) + 0, 2)` said
+nothing; `int h = _Alignof(x);` at file scope said no GNU word, nor did a case's, a bound's, an enumerator's, a width's or an
+assertion's `_Alignof`. The read notes them now where it folds the constant, the lowering's own test of a logical operator asked
+(`ir_logic_const/2`), and marks the terms that the tree keeps not -- the last sixteen on its road, a parenthesized comparison and
+an `_Alignof`'s spelling (`ccl_mark/2`). A block's static initializer was no place of the read's notes: `static int st = (1 && 2,
+4);` said nothing; it is noted as a file's object's. In C++ a file's or a static's initializer that the run time makes is the
+lowering's: the first form noted it twice, `int g = (f(), 1 && 2);`, and the probe found it.
+
+**A COMPOUND LITERAL'S FOLD AND A BLOCK'S ORDER.** `(int[(1, 2)]){1, 2}` said no `variable length array folded to constant array`;
+it is a fold's note now. In a function clang says a fold and a logical operator's word at once and a comma at the body's end,
+and the notes kept the order of their read: `static int a[(1, 2)];` alone in a function said its comma before its fold -- 1.6.184's
+fixture had other words in the function, and hid it. A block's word that clang says at once now goes before the function's
+commas (`dr_fold_now/2`).
+
+**SIZEOF OF A VARIABLE LENGTH ARRAY'S TYPE.** `int g2 = sizeof(int[(1, 2)]);` was 8, where clang says `initializer element is not a
+compile-time constant`: the bound is no integer constant expression in C, so the type is a variable length array's and its size
+the run time's. The evaluator folds no such sizeof now (`ccl_c_vla_type/1`), and each place says clang's error: a static's
+initializer, an enumerator, a case, a file's bound, an assertion. `int a[sizeof(int[(1, 2)])];` was `[0 x i32]` for one probe
+before the check took the bound as the run time's (`ck_runtime_term/2`).
+
+**AN UNDECLARED NAME UNDER SIZEOF AND ALIGNOF.** `int g[sizeof(foo_t)];` was taken with no word; `enum { E = sizeof(foo_t) };` was
+`expression is not an integer constant expression`; `_Alignof(bar_t)` in a function was `not lowered yet`. Each is `use of
+undeclared identifier` now, the read's at each folded place and the lowering's in a function.
+
+**THE READ'S NOTES AROUND AN ERROR.** The notes are the lowering's last item, so an error before it lost them: `int g2 =
+sizeof(int[(1, 2)]);` said its error and not the comma's word that clang says before it. The notes are kept from the lowering's
+start, and an error says those of its line and before first, the rest after it; an undeclared name's error goes before the
+operator's word of its line, as clang says it in the operand. A refusal of the read says the read's notes the same way.
+
+**`-MJ`.** It was `unknown argument`. The command writes clang's entry of each input: the arguments in clang's order -- the mode's
+flag keeps its place among the command's words, which the first form put after `-o`, and the check against clang found it --, a
+joined `-D`, `-U` or `-I` two words, cicilang++'s `--driver-mode=g++`, a link's `-dumpdir`, and the triple normalized. One edit put a
+comment in the middle of a clause's line, and the entry's arguments were unbound: the owner's rule of a comment held again.
+
+**`-rtlib=`.** It was `unknown argument`. clang reads it on aarch64 at compile time, for its multiversioning line, and on x86-64 at
+the link: each word is clang's, a name that is none an error where it is read, libgcc on a Darwin target an error, the unused
+flag a word on x86-64; a link through gcc's cc takes compiler-rt's builtins by the LLVM tree's archive, and a link map names it;
+a note of a predefined macro counts the multiversioning line under compiler-rt. A Mac's cc takes compiler-rt by default, the one
+that a Darwin target takes, so the first form's flag to it changed nothing and is gone.
+
+**C++20'S VOLATILE STRUCTURED BINDING.** `volatile auto [k, m] = s;` was `could not read this item`. It is read, the desugaring's,
+its names volatile, and from C++20 it says clang++'s deprecation. The run of it found a fault of the desugaring's road beside it:
+a template's `auto [x, y] = a;` over an array gave 0 and 0, its hidden object initialized from the array's place; it is made
+element by element now. A range-based for's volatile binding is refused by name.
+
+**THE MAC JOB'S `-mno-fmv` CHECK.** The run of an x86-64 program that an arm64 Mac links not said `No such file or directory` in the
+log; the check says `[no program]` there now, on both sides.
+
+**AN OWNER'S RULE: ONE CHAIN OVER A GROUP.** The owner said, while this step's chain ran: "You waste the time by running gates and
+chains after each change, do gates or chains just after over 10 or a group of tasks". `CLAUDE.md` holds it: between the items of a
+group a step runs probes of single files against clang alone, and the flow gate, the broken copies and the chain run once over the
+group, before its commit. This step had run single driver checks by their titles between its items, and the flow gate before the
+broken copies and the chain. `RULES.md`'s heading of the safe part's Not done records, which stood at the end of a record's last
+line, is a heading of its own line again.
+
+**THE BROKEN COPIES.** 64 copies of this step's rules, each a tree with one rule broken, each caught by the check that its rule names
+-- the driver gate's five new checks, the volatile binding's run and the range-for's refusal. The first plan held four guards
+that no program reaches, each taken out: the per-unit setting of the notes kept for an error, which the lowering's start
+already sets; the clear of them at their item, the unit's last; and a Mac's `-rtlib=` passed to its cc, which takes compiler-rt
+already; and a check of a syntax error's line, which the stopped read's own words make moot. The volatile hidden object's
+qualifier was no word of any check, and is gone: the names are the volatile objects.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (593 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (59 s); the driver GREEN, 765 ok and 0 failed (1485 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (232 s); the cross gate GREEN, 399 ok (427 s); the library read GREEN, 24 ok (239 s); the C++ gate GREEN, 2458 ok (1890 s); the ccllib gate GREEN, 806 ok (2145 s).

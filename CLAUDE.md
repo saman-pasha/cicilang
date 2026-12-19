@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.184 the versions are: the module 1.6.184 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 311 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 342 (`ccl_lowering_version/1`,
+At 1.6.185 the versions are: the module 1.6.185 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 312 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 343 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -220,7 +220,8 @@ In `RULES.md`:
   runs a pool of 40 to 50 fixtures that it can reach before the chain: `test/cpp/run/NAME.cpp` built over a warm
   cache and compared with `NAME.expect`, three at a time, ten to thirty minutes. It found 0.117's variable clash in
   `ir_args_/5` an hour before the chain would have. It is a net, not a gate: it claims nothing. (0.117)
-- Every edit to the library is followed by `sh test/flow.sh`, two minutes (three while the desugaring's seventeen files
+- The flow gate, `sh test/flow.sh`, runs over a group's edits before its chain (owner's rule, 1.6.185, below; until then
+  every edit to the library was followed by it), two minutes (three while the desugaring's seventeen files
   were charted apart, 0.223 to 0.229), before anything longer runs: a call to a name that a rename left behind, a helper
   given a name already taken, a clause that a cut above it makes dead, a predicate in two files -- each named at its
   line, where the chain met it an hour later or never. A fixture that fails is asked `sh test/why.sh FILE` before any
@@ -379,6 +380,12 @@ In `RULES.md`:
   of the ccllib task are each committed and pushed with their probes, their nets and the flow gate, each saying that
   its chain did not run and claiming nothing GREEN but those; the chain runs over the finished task, and its commit
   carries the numbers. (0.271)
+- THE GATES, THE CHAINS, THE FLOW GATE AND THE BROKEN COPIES RUN ONCE, OVER A GROUP OF MORE THAN TEN ITEMS (owner's rule,
+  1.6.185: "You waste the time by running gates and chains after each change, do gates or chains just after over 10 or a
+  group of tasks"): between the items of a group a step runs probes of single files against clang alone -- no gate, no
+  driver check by its title, no net --, and the group's edits are proved together by the flow gate, the broken copies and
+  the chain, in that order, before its commit. A fault that the chain finds is mended and only that gate runs again.
+  (1.6.185)
 - Never commit build output or scratch: `library/*.so`, `module/*.c` (but `module/bidrt.c`, a source: `.gitignore`
   excepts it, 0.138), `module/*.o`, `module/sdk.cicili`, `module/ccl_uninames.h`, `module/ccl_xid.h`, `proof/forty2`,
   `proof/*.o`, `KB/`, `*.log` (`.gitignore`). A PROBE WRITES ITS OUTPUT OUTSIDE THE TREE: `git add -A` takes every file
@@ -845,7 +852,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             driver gate (1.6.183); pragmamsg.c, #pragma message and #pragma GCC warning, pragmalines.c, the
                             pragma lines of -E, ewords.c over ewords/, the preprocessor's words of -E, commas.c, commas of no
                             effect in the constants that the read folds, and commalign.c, C's comma as an alignment, each for
-                            the driver gate (1.6.184)
+                            the driver gate (1.6.184); logicfolds.c, a logical operator's constant and a comparison in
+                            parentheses in each constant that the read folds, alignofwords.c, `_Alignof' of an expression at each
+                            such place, and complitfold.c, compound literals whose bound folds, each for the driver gate (1.6.185)
 test/c/deps/                the files of a run for -M and its kin (1.6.183): deps.c over inc/, q/, sub/, e.h and f.h, a header by
                             every road, #pragma once by two spellings, a macro's name and __has_include; embs.c over sys/, ps.h,
                             inc2/, emb.txt, im.h and pi.h, -isystem's header, a header that marks itself the system's,
@@ -1531,7 +1540,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             twins, uchars.cpp, two Unicode character types mixed, and volsteps.cpp, C++20's step of a
                             volatile object, for the driver gate (1.6.182); switchconst.cpp, the C fixture's twin, and volsigs.cpp, C++20's volatile
                             parameter, result and assignment's result, for the driver gate (1.6.183); commas.cpp, the C
-                            fixture's twin, for the driver gate (1.6.184)
+                            fixture's twin, for the driver gate (1.6.184); logicfolds.cpp, the C fixture's twin, for the driver
+                            gate, and volbind_range.cpp, a volatile structured binding of a range-based for, refused by name,
+                            for the C++ gate (1.6.185)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1851,8 +1862,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             makes, destroyed after main, globalarrays.cpp, global arrays of objects made element by
                             element, threadlocals.cpp, a block's thread_local objects in three threads, and
                             autoptrs.cpp, an auto under a pointer at namespace scope (1.6.172); staticmathnames.cpp, static
-                            functions and an unnamed namespace's of the math library's names, each the unit's own
-                            (1.6.173)
+                            functions and an unnamed namespace's of the math library's names, each the unit's own (1.6.173);
+                            bindvolatile.cpp, C++20's volatile structured bindings and a template's binding over an array
+                            (1.6.185)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);
