@@ -59,7 +59,8 @@ dr_setup(Options, Flags) :-
     findall(D, ( member(sysdir(D0), Options), dr_sysroot_dir(D0, D) ), SyDs), nb_setval('$ccl_sys_dirs', SyDs),   % the system directories that the command names (1.6.176, ccl_sys_header/1)
     dr_inc_kinds(Options, IKs), nb_setval('$ccl_inc_kinds', IKs), ccl_include_path_reset,   % each search directory a user's or a system's, for the path's duplicates (1.6.177, ccl_dedup_dirs/3)
     findall(N, member(nostd(N), Options), NSs), nb_setval('$ccl_nostd', NSs),
-    findall(F, ( member(preinclude(F0), Options), ( exists_file(F0) -> absolute_file_name(F0, F) ; F = F0 ) ), PIs), nb_setval('$ccl_preincludes', PIs),   % -include (1.6.177, pp_preincludes/2)   % -nostdinc and its kin (1.6.177, ccl_toolchain_dirs/1)
+    findall(m(F), ( member(preimacros(F0), Options), ( exists_file(F0) -> absolute_file_name(F0, F) ; F = F0 ) ), PMs),   % -imacros's, ahead of every -include's (1.6.178)
+    findall(F, ( member(preinclude(F0), Options), ( exists_file(F0) -> absolute_file_name(F0, F) ; F = F0 ) ), PIs0), append(PMs, PIs0, PIs), nb_setval('$ccl_preincludes', PIs),   % -include (1.6.177, pp_preincludes/2)   % -nostdinc and its kin (1.6.177, ccl_toolchain_dirs/1)
     findall(Y-P, member(sysprefix(Y, P), Options), SPs), nb_setval('$ccl_sysprefix', SPs), nb_setval('$pp_inc_written', []),   % --system-header-prefix and --no- (1.6.177, ccl_sys_header/1)
     ( findall(W, ( member(wopt(W), Options), memberchk(W, ['system-headers', 'no-system-headers']) ), SWs), last(SWs, 'system-headers') -> nb_setval('$dr_sys_warn', yes) ; nb_setval('$dr_sys_warn', no) ),   % -Wsystem-headers, the last of it and -Wno- (1.6.177, dr_sys_word/2)
     % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
@@ -148,7 +149,7 @@ dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warn
 dr_sdk_words :- ( nb_current('$ccl_target', target(_, O, T0)) -> O == darwin, T = T0 ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T) ), _, fail) ), atom(T),   % another system's target on a Mac host says none (1.6.176: a Linux target's was the SDK's settings word)
     catch(pp_sdk_info(_, Nm, I), _, fail), !,
     ( I == bad -> dr_driver_warn('darwin-sdk-settings', ['SDK settings were ignored as \'SDKSettings.json\' could not be parsed']) ; true ),
-    (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), \+ sub_atom(Nm, 0, _, _, Fam), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone
+    (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), ( \+ sub_atom(Nm, 0, _, _, Fam) ; I = json(_, _), dr_vendor(T, Vd), Vd \== apple ), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone; a vendor not Apple's, whose targets the settings name not (1.6.178)
     ->  ( I = json(_, DN) -> SN = DN ; SN = Nm ), dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
     ;   I \= json(_, _), catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_unsettled(T, K, Sim, Nm, SN, TT)
     ->  dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
@@ -158,16 +159,16 @@ dr_sdk_words.
 %% `using sysroot for 'MacOSX13.3' but targeting 'arm64-apple-ios13.1.0-macabi'' by the SDK's name, and `... for 'macOS 13.3'
 %% but targeting 'arm64-apple-macosx13.3.0'' by the platform's name and the SDK's version
 dr_sdk_unsettled(T, _, macabi, Nm, Nm, TT) :- !, sub_atom(Nm, 0, _, _, 'MacOSX'), dr_sdk_target_text(T, ios, macabi, TT).
-dr_sdk_unsettled(T, macos, no, Nm, SN, TT) :- sub_atom(Nm, 0, _, _, 'MacOSX'), pp_triple_version(T, darwin, _), atomic_list_concat([A|_], '-', T), memberchk(A, [arm64, arm64e, aarch64]),
+dr_sdk_unsettled(T, macos, no, Nm, SN, TT) :- sub_atom(Nm, 0, _, _, 'MacOSX'), pp_triple_version(T, darwin, _), atomic_list_concat([A|_], '-', T), ( memberchk(A, [arm64, arm64e, aarch64]) ; dr_vendor(T, Vd), Vd \== apple ),   % ... and an x86-64 `darwin' triple of another vendor (1.6.178)
     atom_concat('MacOSX', VA, Nm), VA \== '', atom_concat('macOS ', VA, SN), dr_sdk_target_text(T, macos, no, TT).
 dr_sdk_family(_, macabi, 'MacOSX') :- !.
 dr_sdk_family(K, _, F) :- memberchk(K-F, [macos-'MacOSX', ios-iPhone, tvos-'AppleTV', watchos-'Watch', xros-'XR', driverkit-'DriverKit']).
-dr_sdk_target_text(T, K, Sim, TT) :- atomic_list_concat([A|_], '-', T),
+dr_sdk_target_text(T, K, Sim, TT) :- atomic_list_concat([A0|_], '-', T), ( A0 == aarch64 -> A = arm64 ; A = A0 ), dr_vendor(T, Vd),   % clang's arm64 for aarch64, and the vendor as written (1.6.178)
     (   K == macos -> pp_macos_version(Mj, Mn, Sb), W = macosx
     ;   atomic_list_concat(Ps, '-', T), ( member(P, Ps), pp_apple_word(P, K, Vs), Vs \== '', atomic_list_concat(VA, '.', Vs), catch(maplist(atom_number, VA, Ns), _, fail) -> true ; pp_apple_default_version(K, Sim, A, Ns) ),
         append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), W = K ),
     ( Sim == yes -> E = '-simulator' ; Sim == macabi -> E = '-macabi' ; E = '' ),
-    atomic_list_concat([A, '-apple-', W, Mj, '.', Mn, '.', Sb, E], TT).
+    atomic_list_concat([A, '-', Vd, '-', W, Mj, '.', Mn, '.', Sb, E], TT).
 dr_driver_warn(G, Parts) :- ( nb_current('$dr_no_warnings', yes) ; dr_warn_state(G, off) ), !.
 dr_driver_warn(G, Parts) :- atomic_list_concat([' [-W', G, ']'], Fl), dr_warn_level(Fl, K, Fl1), write('cicilang: '), write(K), write(': '), forall(member(X, Parts), write(X)), write(Fl1), nl.
 dr_ignored_line(A, O) :- dr_warn_level(' [-Woption-ignored]', K, Fl1), write('cicilang: '), write(K), write(': '''), write(A), write(''' does not support '''), write(O), write('''; flag ignored'), write(Fl1), nl.
@@ -357,7 +358,7 @@ dr_llvm_triple(T, T).
 %% '--target=T' [-Woverriding-option]'; on Linux each is `argument unused during compilation'. A version is one to three numbers,
 %% macOS's ten or more, each part below a hundred, else `invalid version number in 'F''. Every such flag was taken by nothing, and
 %% `--target=arm64-apple-darwin -miphoneos-version-min=15.0' was macOS 10.4
-dr_deploy_target(Options, Tg) :- nb_setval('$dr_deploy_words', []),
+dr_deploy_target(Options, Tg) :- nb_setval('$dr_deploy_words', []), ( memberchk(target(TV), Options) -> dr_vendor(TV, Vd) ; Vd = apple ), nb_setval('$dr_vendor', Vd),   % the triple's vendor, which the triples that the deploy writes keep (1.6.178)
     (   nb_current('$ccl_isysroot', IR), IR \== none, \+ exists_directory(IR), \+ exists_file(IR),
         ( memberchk(target(TT), Options) -> dr_apple_triple(TT, _, _, _, _) ; catch(ccl_host_os(darwin), _, fail) )
     ->  dr_deploy_word(w('missing-sysroot', ['no such sysroot directory: \'', IR, '\'']))   % a Darwin target's -isysroot that is not there, first, as clang's
@@ -447,7 +448,7 @@ dr_deploy_say_(u(F), Options) :- ( memberchk(qunused, Options) -> true ; dr_cpu_
 %% ... AN x86 TRIPLE OF iOS, tvOS, watchOS OR visionOS IS ITS SIMULATOR (clang's canInferSimulatorFromArch): `x86_64-apple-ios17' is
 %% `x86_64-apple-ios17-simulator', TARGET_OS_SIMULATOR 1, as the object's platform; it was the device's
 dr_x86_simulator(T0, T) :- dr_apple_triple(T0, Ar, P, V, ''), sub_atom(Ar, 0, _, _, x86_64), memberchk(P, [ios, tvos, watchos, xros]), !,
-    ( P == xros -> W = xros ; W = P ), atomic_list_concat([Ar, '-apple-', W, V, '-simulator'], T).
+    ( P == xros -> W = xros ; W = P ), dr_vendor(T0, Vd), atomic_list_concat([Ar, '-', Vd, '-', W, V, '-simulator'], T).
 dr_x86_simulator(T, T).
 %% ... a link on a host that is no Mac takes no version flag: its cc is gcc, `unrecognized command-line option'
 dr_link_dropped(F) :- \+ catch(ccl_host_os(darwin), _, fail), dr_vmin_kind(Pre, _, _), atom_concat(Pre, _, F), !.
@@ -485,19 +486,21 @@ dr_os_valid(P, Env, Ns) :- append(Ns, [0, 0, 0], [A, B, C|_]), B < 100, C < 100,
 %% goes on): `-mios-version-min=15.100' over a `darwin' triple is `arm64-apple-ios15.100.0', whose SDK's word clang says, and
 %% `1.2.3.4' is `ios1.2.3'; it was the `darwin' triple, of no such word
 dr_vmin_triple(Ar, P, Ns, Sim, Env, Tg) :- ( P == macos -> W = macosx ; W = P ), ( Sim == yes -> E = '-simulator' ; Env \== '' -> atom_concat('-', Env, E) ; E = '' ),
-    append(Ns, [0, 0, 0], [A, B, C|_]), atomic_list_concat([Ar, '-apple-', W, A, '.', B, '.', C, E], Tg).
+    append(Ns, [0, 0, 0], [A, B, C|_]), ( nb_current('$dr_vendor', Vd), atom(Vd) -> true ; Vd = apple ), atomic_list_concat([Ar, '-', Vd, '-', W, A, '.', B, '.', C, E], Tg).
 %% ... AN SDK THAT THE COMMAND OR $SDKROOT NAMES (1.6.176; clang infers no x86 simulator from an environment variable's version
 %% under one): -isysroot, --sysroot or an $SDKROOT that is there
 dr_darwin_sdk :- ( nb_current('$ccl_isysroot', R), R \== none ; nb_current('$ccl_sysroot', R2), R2 \== none ; catch(ccl_sdkroot(_), _, fail) ), !.
 %% ... an Apple triple's arch, platform (macos, ios, tvos, watchos, xros, driverkit, or darwin), version and environment
-dr_apple_triple(T, Ar, P, V, Env) :- atom(T), atomic_list_concat([Ar, Vd, OS|Rest], '-', T), Vd == apple, ( Rest = [Env] -> true ; Rest == [] -> Env = '' ),
+%% ... the vendor of an Apple system's triple: `unknown' of `x86_64-unknown-macosx12', else Apple's
+dr_vendor(T, Vd) :- ( dr_apple_triple(T, _, _, _, _), atomic_list_concat([_, Vd|_], '-', T) -> true ; Vd = apple ).
+dr_apple_triple(T, Ar, P, V, Env) :- atom(T), atomic_list_concat([Ar, Vd, OS|Rest], '-', T), Vd \== '', ( Rest = [Env] -> true ; Rest == [] -> Env = '' ),   % any vendor, as clang's Darwin toolchain by the OS (1.6.178)
     member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, driverkit-driverkit, darwin-darwin]), atom_concat(W, V, OS), !.
 dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
     ;   A = unknown ),
     (   sub_atom(T, _, _, _, linux) -> O = linux
-    ;   ( sub_atom(T, _, _, _, apple) ; sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ) -> O = darwin
+    ;   ( sub_atom(T, _, _, _, apple) ; sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ; dr_apple_triple(T, _, _, _, _) ) -> O = darwin   % an Apple system of any vendor, `x86_64-unknown-ios15' (1.6.178)
     ;   O = unknown ),
     (   A \== unknown, O \== unknown
     ->  nb_setval('$ccl_target', target(A, O, T)), nb_setval('$pp_arch', A), nb_setval('$pp_os', O),
@@ -604,6 +607,7 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     ;   atom_codes(A, Codes), write(A) ).
 %% the preprocessor's own throw, at the -E file's line (1.6.24): `fatal error: 'nope.h' file not found' and `expected
 %% "FILENAME" or <FILENAME>', as the build's words
+dr_pp_thrown(_, pp_fatal(0, M)) :- nb_current('$ccl_preincludes', [_|_]), !, throw(error(pp_fatal(M), here('<built-in>', 1))).   % -include's and -imacros's file under -E, at clang's place (1.6.178)
 dr_pp_thrown(F, pp_fatal(L, M)) :- !, throw(error(pp_fatal(M), here(F, L))).
 dr_pp_thrown(F, pp_error(L, M)) :- !, throw(error(pp_error(M), here(F, L))).
 dr_pp_thrown(_, E) :- throw(E).
@@ -1750,7 +1754,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, char(C), line(L))), _) :- !, dr_hex4(
     ( catch(ccl_id_cp(more, C), _, fail) -> W = ' not allowed at the start of an identifier' ; W = ' not allowed in an identifier' ),
     dr_error(File, L, ['character <U+', H, '>', W]).
 dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer the type of ', N, ' from ', E]).
-dr_diag(F, pp_fatal(M), here(_, L)) :- !, dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M).                      % -E's #include that finds no file (1.6.24)
+dr_diag(F, pp_fatal(M), here(H, L)) :- !, ( H == '<built-in>' -> F1 = H ; F1 = F ), dr_fatal(F1, L, [M]), dr_fw_missing_note_m(F, L, M).   % ... -include's and -imacros's at <built-in> (1.6.178)                      % -E's #include that finds no file (1.6.24)
 dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
 dr_diag(F, pp_error(M), here(_, L)) :- !, dr_error(F, L, [M]).                      % the file's own #error, its text; an #embed of nothing
 dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
@@ -4249,7 +4253,7 @@ dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% `#line 40 "orig.c"', where it said `ln.c:2' (ccl_presumed/4). The preprocessor keeps each mapping from its line on ('$pp_linesegs',
 %% pp_do_line/3), and a file that holds one is kept in no store (ccl_kb_remember/3), so that each build reads it; a line of
 %% no place, 0, is the file alone. `__FILE__' and `__LINE__' followed #line before; the tree's lines are the file's own
-dr_place(F, 0) :- nb_current('$ccl_preincludes', [_|_]), catch(pp_seg_top(T), _, fail), T \== none, atom(F), catch(absolute_file_name(F, A), _, fail), A == T, !, write('<built-in>:1').   % -include's line (1.6.177)
+dr_place(F, 0) :- nb_current('$ccl_preincludes', [_|_]), catch(pp_pre_top(T), _, fail), atom(F), catch(absolute_file_name(F, A), _, fail), A == T, !, write('<built-in>:1').   % -include's line (1.6.177)
 dr_place(F, L) :- ( integer(L), L > 0 -> ( ccl_presumed(F, L, PF, PL) -> true ; PF = F, PL = L ), write(PF), write(':'), write(PL) ; write(F) ).
 %% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
 %% (library/ccl_wgroups.pl, loaded at a run's first -W flag) or `everything', and `-WNAME' over it on again, the last of the

@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.177 the versions are: the module 1.6.177 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 305 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 335 (`ccl_lowering_version/1`,
+At 1.6.178 the versions are: the module 1.6.178 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 306 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 336 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -814,7 +814,9 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             sysmark_two_b.c, sysmark_missing.c and sysmark_kept.c over sysmarks/, a system header by
                             #pragma GCC and clang system_header, by a linemarker's flag 3 and by --system-header-prefix,
                             preinc.c over preinc/, -include's files, and fileorder.c over fileorder_h.h, a file-scope
-                            object's word beside a #warning, each for the driver gate (1.6.177)
+                            object's word beside a #warning, each for the driver gate (1.6.177); imacros.c, imacros_obj.c,
+                            imacros_two.c and imacros_three.c over imacros/, -imacros's files, and twospell_once.c and
+                            twospell_guard.c over twospell/, a header by two spellings, each for the driver gate (1.6.178)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -832,6 +834,10 @@ test/c/sysmarks/            a system header's other marks (1.6.177): ps.h, #prag
                             and the most of them a #warning and a macro defined twice
 test/c/preinc/              -include's files (1.6.177): inc1.h, a macro and an object, and inc2.h, a macro and an object
                             that inc1.h's macro asks for
+test/c/imacros/             -imacros's files (1.6.178): im.h, a macro and an object, im2.h, a macro over im.h's, and im3.h, a
+                            condition over im.h's macro
+test/c/twospell/            a header by two spellings (1.6.178): q.h of #pragma once and g.h of a guard, each a constant that
+                            its char does not hold
 test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
                             its two multiarch directories, include --, and sdk, a Darwin target's -- usr/local/include
                             and usr/include --, each header rm1.h to rm4.h a value of its own, for the driver gate's

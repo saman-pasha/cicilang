@@ -779,7 +779,7 @@ pp_source(Path, Lines) :-
 %% names, each in the command's order, at its line 0, which the words write `<built-in>:1'; FILE that the working directory holds
 %% by its own path, as clang looks there first. It was `unknown argument'
 pp_preincludes(Path, Pre) :- nb_current('$ccl_preincludes', [_|_]), nb_getval('$ccl_preincludes', Fs), pp_pre_top(T), catch(absolute_file_name(Path, A), _, fail), A == T, !,
-    findall(line(0, d(X)), ( member(F, Fs), atomic_list_concat(['#include "', F, '"'], X) ), Pre).   % a directive's line, d(Text) (pp_line_mark/3)
+    findall(line(0, X), ( member(F, Fs), ( F = m(G) -> X = imacros(G) ; atomic_list_concat(['#include "', F, '"'], X0), X = d(X0) ) ), Pre).   % a directive's line, d(Text) (pp_line_mark/3); -imacros's, imacros(FILE) (1.6.178)
 pp_preincludes(_, []).
 pp_pre_top(T) :- nb_current('$pp_e_top', E), atom(E), E \== none, catch(absolute_file_name(E, T), _, fail), !.   % -E's file (dr_preprocess/2)
 pp_pre_top(T) :- pp_seg_top(T), T \== none.
@@ -938,11 +938,20 @@ pp_last([_|Xs], X) :- pp_last(Xs, X).
 pp_current_file(F) :- nb_getval('$pp_stack', [F|_]), !.
 pp_current_file(none).
 pp_run([], Out, Out).
+pp_run([line(0, imacros(G))|Ls], Out0, Out) :- !, pp_imacros(G), pp_run(Ls, Out0, Out).   % -imacros FILE: its macros, its text dropped (1.6.178)
 pp_run([line(N, A)|Ls], Out0, Out) :-
     (   pp_directive_line(A, Body) -> pp_directive(Body, N, Ls, Ls1, Out0, Out1), pp_run(Ls1, Out1, Out)
     ;   nb_getval('$pp_top', yes), pp_import_line(A, Spec), pp_current_file(From), ccl_resolve_include(Spec, From, Path), ccl_header_macros_known(Path, Kind), nb_getval('$pp_hdrs', Hs), \+ memberchk(hk(Path, _, _), Hs),
         nb_setval('$pp_hdrs', [hk(Path, Path, Kind)|Hs]), nb_getval('$pp_ninc', I0), I1 is I0 + 1, nb_setval('$pp_ninc', I1), fail
     ;   pp_lex_line(N, A, Toks), pp_toks(top, Toks, Ls, Ls1, Out0, Out1), ( nb_getval('$pp_top', yes) -> pp_depth_seg(Out0, Out1) ; true ), pp_run(Ls1, Out1, Out) ).   % the top run's depth, a text line at a time (0.310, pp_top_inner/0)
+%% -imacros FILE (1.6.178; clang's InitPreprocessor AddImplicitIncludeMacros): FILE run ahead of every -include's, its macros
+%% kept and its text dropped, the working directory's first; FILE that is nowhere is -include's fatal error at `<built-in>:1'.
+%% It was `unknown argument'
+pp_imacros(G) :- pp_current_file(From),
+    (   ccl_resolve_include(local(G), From, Path) -> true
+    ;   atomic_list_concat(['''', G, ''' file not found'], M), ( nb_getval('$pp_top', yes) -> throw(error(pp_fatal(M, here(From, 0)), _)) ; throw(pp_fatal(0, M)) ) ),
+    (   nb_getval('$pp_top', yes) -> ( ccl_own_header(Path) -> pp_own_include(local(G), Path, 0) ; pp_lib_include(local(G), Path, 0, no) )
+    ;   pp_include_file(Path, _, []) ).
 %% the stream: tokens, or h(Token, HideSet) from an expansion
 pp_unwrap(h(T, HS), T, HS) :- !.
 pp_unwrap(T, T, []).

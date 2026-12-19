@@ -494,6 +494,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.175 | the framework directories as clang's -- `-F`, `-iframework` and a Darwin target's root's System/Library/Frameworks, SubFrameworks and Library/Frameworks, a framework's Headers, PrivateHeaders and own frameworks, its home, clang's note --, a version's major of 100 or more as clang writes it, an alignment's argument in C++ with clang++'s notes; the chain carries 1.6.173 and 1.6.174 too | the chain: flow 0 findings, toolchain 17, reader 187, compile 745, driver 713, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 21 of 21 broken copies caught |
 | 1.6.176 | the mac job's failures over 1.6.174 mended -- a key of the root, `$CPATH`, the simulators' own versions, the checks' own faults, a Linux target's directories and SDK words, the version after its error --, the include path's other flags and the environment's directories as clang's, a system header that says no warning, `#import`, Apple's systems' C++ macros by their own version, arm64e's macros | the chain: flow 0 findings, toolchain 17, reader 188, compile 745, driver 718, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 58 of 58 broken copies caught |
 | 1.6.177 | on Apple's arm64 a constructor and a destructor that is not the deleting one return `this`, as clang++'s, the tables pair's cause; `-nostdinc`, `-nostdlibinc`, `-nobuiltininc`, `-nostdinc++`, `-cxx-isystem`, the long spellings of the include flags, `-I-` and a directory named twice as clang's; `-include`; `#pragma GCC system_header`, a linemarker's flag 3, `--system-header-prefix` and `-Wsystem-headers`; a file-scope object's word before a later `#warning` | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 722, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 44 of 44 broken copies caught |
+| 1.6.178 | an Apple system of any vendor as a Darwin target and the SDK's word of it as clang's -- a vendor other than Apple's, arm64 for aarch64 --, the check of Apple's other systems without the Mac's own macros, a thunk of an Apple arm64 D1's `this`, `-imacros`, `-include`'s and `-imacros`'s missing file under `-E`, a header lowered once by its file, `#include_next`'s absolute path, no unused-result word of a const function of no value | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 726, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 27 of 27 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38421,3 +38422,67 @@ word of a triple whose vendor is not Apple's, `x86_64-unknown-macosx12`, which a
 says not, and clang's `arm64` where a Darwin triple writes `aarch64`; and the check of Apple's other systems sums the whole
 `-E -dM` with `__clang_patchlevel__` and `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang has as its own, as the check of
 1.6.161 leaves out. Both are the next step's. The job over this step is started with its commit.
+
+## 1.6.178 — an Apple system of any vendor and its SDK word, -imacros, a thunk's this, a header lowered once by its file, #include_next's absolute path
+
+**1.6.178: THE MAC JOB'S TWO FAILURES OVER 1.6.176 ARE MENDED, AND WHAT 1.6.177 LEFT IS TAKEN.** The mac job over 1.6.176 ended
+with 3 of the 14 failures of the job over 1.6.174: the tables pair, which 1.6.177 mends, and two of the driver. This step
+mends those two, then takes 1.6.177's records, each probed against clang 23 first.
+
+**AN APPLE SYSTEM OF ANY VENDOR, AND THE SDK'S WORD OF IT.** The default CPU's check on the Mac met clang's word `using sysroot
+for 'macOS 15.5' but targeting 'x86_64-unknown-macosx12.0.0'`, and `arm64-apple-ios7.0.0` where the triple writes `aarch64`.
+Clang's SDK settings name the targets that the SDK supports, all of Apple's vendor, so a triple of another vendor says the
+word under an SDK of settings, its own platform's SDK too; under an SDK of no settings an x86-64 `darwin` triple of such a vendor
+says it too. The probe beside it found that a triple of another vendor that names iOS, tvOS, watchOS, visionOS or DriverKit
+was `unknown target triple`: clang takes the triple's OS, and so does the compiler now, the vendor kept in the triples that the
+deploy writes. 60 triples under the three test SDKs, five version flags over a `darwin` triple of another vendor and seven
+triples' `-E -dM` hold it to clang's. The check of Apple's other systems summed `-E -dM` with `__clang_patchlevel__` and
+`__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang has as its own: the check leaves them out, as 1.6.161's does.
+
+**A THUNK OF A D1 ON APPLE'S arm64.** Clang's thunk takes its target's result, `define ptr @_ZTv0_n24_N3LowD1Ev`. The walk of
+the symbol reads `Th` and `Tv` and their offsets before the encoding, and the check of 1.6.177 holds the thunks too and builds
+Apple arm64's objects, which LLVM verifies.
+
+**-imacros FILE.** FILE runs ahead of every `-include`'s, its macros kept and its text dropped, in each spelling; a FILE that
+is nowhere is `<built-in>:1`'s fatal error. Under `-E` a missing `-include` file was said at the command's file: both are at
+`<built-in>:1` now.
+
+**A HEADER LOWERED ONCE BY ITS FILE.** 1.6.177 kept `#pragma once`'s file by its path, and a header that two spellings include
+still said each of its lowering's words twice: the walk of the headers' definitions kept each spelling apart. It keeps the
+absolute path now.
+
+**TWO SMALL FAULTS.** `#include_next "/abs/g.h"` was `file not found`; it reads the file as written, with clang's word. And a
+call of a function of no value whose declaration says `const` or `pure` was `ignoring return value`, where clang ignores the
+attribute; it says nothing now (clang's `attribute ignored` at the declaration stays in Not done).
+
+**WHAT IS LEFT.** A header of the program's own that `<...>` finds through `-I` is read as the library's, its `#warning` and its
+macro defined twice unsaid; its reads assume quotes in four places, and the step leaves it. Words before a stop, a library
+header's missing `#include` and the attribute words of a function of no value stay in Not done. A record of Not done said that an
+`#include_next` in the program's own header says no `-Winclude-next-absolute-path`; 1.6.175 made it say the word, and the
+record goes.
+
+**THE CHAIN'S FIRST DRIVER GATE ENDED RED, 725 ok and 1 failed.** The check of `-imacros` ran in the gate's working directory,
+where 1.6.170's check had left an `im2.h` and an `im3.h`, and `-imacros im3.h` read the working directory's file first, as it
+must: the build said its error as clang's, and under `-E` clang said the fatal error of that header's missing #include where
+this compiler said nothing. The check runs in a directory of its own now, and the driver gate ran again over the tree; the
+`-E` word is 1.6.179's. THE CHAIN'S FIRST CROSS GATE ENDED RED too, 369 ok and 27 failed: each was a build killed past the
+gate's cap of 2800 MB of every cocolog on the box, which the next step's flow gate, run beside it, used up; that run is
+stopped, nothing runs beside a gate, and the cross gate ran again over the tree.
+
+The reader is 306 and the lowering 336.
+
+**THE BROKEN COPIES.** 27 copies of the step's rules, each a tree with one rule broken -- in the library and in
+`bin/cicilang` --, run through the checks that its rule names, the driver gate's checks of the step and the reader gate's
+`k188`, and held to the unbroken tree's lines, CAUGHT 27 OF 27. The first run of 28 copies left one not caught: the
+store key's clause that kept an `-imacros` file as it was written. `ccl_abs_file/2` keeps a term that is no file's name as it
+is, so the clause did what the next clause does, and it went. Before it went, the include check got two forms over the
+store, `-imacros` of another file and of none after `-imacros im.h`; they pass with the clause and without it, since the key
+holds the file either way.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (621 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 745 ok and 0 failed (58 s); the driver GREEN, 726 ok and 0 failed (1368 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (233 s); the cross gate GREEN, 396 ok (423 s); the library read GREEN, 24 ok (256 s); the C++ gate GREEN, 2455 ok (1886 s); the ccllib gate GREEN, 806 ok (1988 s).
+
+**THE MAC JOB.** THE MAC JOB OVER 1.6.177 (run 50424250738, 105 minutes) ENDED RED with the 2 failures of the driver that
+this step mends, the same two as over 1.6.176: the reader GREEN, the compile gate GREEN, the driver 713 ok and 2 failed (in
+4963 s on the Mac) -- the default CPU's check, which meets the SDK's word of `x86_64-unknown-macosx12` and clang's `arm64` for
+`aarch64`, and the check of Apple's other systems --, the objects gate and the proof GREEN, and the Mac's gate GREEN, 53 ok:
+the tables pair, which 1.6.177 mended, passes on Apple silicon. The job over this step is started with its commit.

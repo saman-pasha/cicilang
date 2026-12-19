@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(335).   % 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
+ccl_lowering_version(336).   % 336 (1.6.178): a thunk of an Apple arm64 D1 returns `this', and the SDK's word of a triple of another vendor, so a kept build's IR and words are other (ir_ita_thunk/2, dr_vendor/2). 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
 %% ccl_lowering_version(331).   % 331 (1.6.173): a library builtin's __builtin_ form has its function's attribute (ir_builtin_fattr/2) and a builtin's name that the unit owns none (ir_lib_name_own/1); the wide string functions are library builtins; a call of a function that nothing declares, and of abs, labs and llabs, goes on (ir_call/4); the words in code that no path reaches are held to the body's end (ir_warn_held_dead/1); a Darwin target's module names the SDK's version (ir_sdk_flag/1) and its section that Mach-O refuses is said at each declaration
 %% ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
 %% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
@@ -220,9 +220,9 @@ ir_header_defs(Units0, Units) :-
 %% header includes; Top the header the program includes, How the read and Path the file of the header that holds the item
 ir_hdr_incs([], _, _, S, S, C, C).
 ir_hdr_incs([I|Is], Lib0, Top0, S0, S, C0, C) :-
-    (   I = include(_, _, file(P, How, U0)), atom(P), \+ memberchk(path(P), S0), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)
+    (   I = include(_, _, file(P, How, U0)), atom(P), ( catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ), \+ memberchk(path(K), S0), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)   % a header once by its file, not by its spelling (1.6.178)
     ->  ( ( Lib0 == yes ; ir_hdr_lib_path(P) ) -> Lib = yes ; Lib = no ), ( Top0 == none -> Top = P ; Top = Top0 ),
-        ir_hdr_items(Js, Lib, s(Top, How, P), [path(P)|S0], S1, C0, C1)
+        ir_hdr_items(Js, Lib, s(Top, How, P), [path(K)|S0], S1, C0, C1)
     ;   S1 = S0, C1 = C0 ),
     ir_hdr_incs(Is, Lib0, Top0, S1, S, C1, C).
 ir_hdr_lib_path(P) :- cpp_system_path(P), !.
@@ -6473,7 +6473,7 @@ ir_unused_kind(E, W) :- ir_unused_res(E, WE), !, ( WE = cast(ptr([], base([], [v
 %% [-Wunused-value]', `pure' its own, glibc's strlen and abs by their declarations, and clang's builtins that its table marks const
 %% -- __builtin_expect, the absolute values, the bit counts and swaps, the floating classes and roundings, inf and huge_val --
 %% or pure, nan's, as clang 23 says them (ir_builtin_fattr/2). A call has its effects, and each said nothing
-ir_call_fattr(id(N), A) :- atom(N), ( ir_builtin_fattr(N, A0) -> A = A0 ; ccl_declared(N, T), ( ir_fattr_result(N, T, A0) -> A = A0 ; ir_fn_fattr(N, T, A) ) ), !.   % each over every declaration of the name (1.6.125, ir_fattr_of/3)
+ir_call_fattr(id(N), A) :- atom(N), ( ir_builtin_fattr(N, A0) -> A = A0 ; ccl_declared(N, T), \+ T = fn(base(_, [void]), _, _), ( ir_fattr_result(N, T, A0) -> A = A0 ; ir_fn_fattr(N, T, A) ) ), !.   % a function of no value has no result to throw away: clang ignores its attribute (1.6.178)   % each over every declaration of the name (1.6.125, ir_fattr_of/3)
 %% ... AND THE C LIBRARY'S FUNCTIONS THAT CLANG'S LIBRARY BUILTINS MARK (1.6.166; clang's Sema::AddKnownFunctionAttributes over
 %% Builtins.td; library/ccl_libattrs.pl, clang 23's own answers, by module/gen-libattrs.sh): clang gives a library function its
 %% attribute by its NAME, where a declaration of the builtin's type is in scope -- `int abs(int);' with no header and `abs(i);'
@@ -8654,7 +8654,12 @@ ir_ita_alias(_, _, _, _, _, _).
 ir_this_ret(Sym) :- catch(pp_os(darwin), _, fail), ir_arch(aapcs), atom(Sym), ir_ita_cdtor(Sym).
 ir_ret_this(TA, L0, L) :- atom(L0), sub_atom(L0, 0, _, A, '  ret void'), !, sub_atom(L0, 10, A, 0, Rest), atomic_list_concat(['  ret ptr ', TA, Rest], L).
 ir_ret_this(_, L, L).
-ir_ita_cdtor(Sym) :- atom_codes(Sym, [0'_, 0'Z|Cs]), catch(ir_ita_entity(Cs, K), _, fail), memberchk(K, [c1, c2, d1, d2]), !.
+ir_ita_cdtor(Sym) :- atom_codes(Sym, [0'_, 0'Z|Cs0]), ( ir_ita_thunk(Cs0, Cs) -> true ; Cs = Cs0 ), catch(ir_ita_entity(Cs, K), _, fail), memberchk(K, [c1, c2, d1, d2]), !.
+%% ... AND A THUNK OF ONE (1.6.178; clang's thunk takes its target's result, `define ptr @_ZTv0_n24_N3LowD1Ev'): `Th' and a
+%% non-virtual offset, `Tv' and a virtual one, before the encoding; a thunk of a D1 returned `void'
+ir_ita_thunk([0'T, 0'h|Cs], R) :- ir_ita_offset(Cs, R).
+ir_ita_thunk([0'T, 0'v|Cs], R) :- ir_ita_offset(Cs, R1), ir_ita_offset(R1, R).
+ir_ita_offset(Cs, R) :- ( Cs = [0'n|C1] -> true ; C1 = Cs ), C1 = [D|_], D >= 0'0, D =< 0'9, ir_ita_digits(C1, [0'_|R]).
 %% ... the entity's last name: `_ZN' ... `E', and a local one, `_ZZ' <function> <parameters> `E' `N' ... `E'
 ir_ita_entity([0'N|Cs], K) :- !, ir_ita_nn(Cs, start, K, _).
 ir_ita_entity([0'Z|Cs], K) :- ir_ita_fname(Cs, R1), ir_ita_types(R1, [0'E|R2]), R2 = [0'N|R3], ir_ita_nn(R3, start, K, _).

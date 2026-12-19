@@ -1008,12 +1008,13 @@ k187 :- check('a Linux target\'s local and library directories are no Mac\'s, an
 %% part -- after template arguments, an unnamed namespace, an inline namespace, a local class's function, a substitution, a
 %% constructor template's own arguments --, and not a deleting destructor, a thunk, an operator, a conversion or a C3; the symbols
 %% are clang++'s for arm64-apple-macos13
-k188 :- check('a constructor\'s and a destructor\'s Itanium symbol, C1, C2, D1 and D2, is told from every other',
+k188 :- check('a constructor\'s and a destructor\'s Itanium symbol, C1, C2, D1 and D2, a thunk\'s of one too, is told from every other',
     ( forall(member(S, ['_ZN12_GLOBAL__N_12AnC1Ev', '_ZN12_GLOBAL__N_12AnD1Ev', '_ZN1DC1ERKS_', '_ZN1DC1Ei', '_ZN1DD1Ev', '_ZN1PIJidEEC1Ev',
                          '_ZN1XIiEC1Ev', '_ZN1XIiEC1IdEET_', '_ZN1XIiED1Ev', '_ZN1YILi5EEC1Ev', '_ZN1n2v12InC1Ev', '_ZN1n2v12InD1Ev', '_ZN2FnIFviEEC1Ev',
                          '_ZZ3usevEN1LC1Ev', '_ZZ3usevEN1LC2Ev', '_ZZ3usevEN1LD2Ev', '_ZNSt3__16vectorIiNS_9allocatorIiEEEC2Ev',
-                         '_ZNSt3__16vectorIiNS_9allocatorIiEEED1Ev', '_ZN1A1BC2Ev']), ir_ita_cdtor(S)),
-      forall(member(S, ['_ZN1DcvbEv', '_ZN1DplERKS_', '_Z3usev', '_ZN1DD0Ev', '_ZThn8_N1DD1Ev', '_ZTv0_n24_N3LowD1Ev', '_ZNK5Shape4areaEv', '_ZN1AC3Ev', main]),
+                         '_ZNSt3__16vectorIiNS_9allocatorIiEEED1Ev', '_ZN1A1BC2Ev',
+                         '_ZThn8_N1DD1Ev', '_ZTv0_n24_N3LowD1Ev', '_ZThn16_N1DD2Ev', '_ZTvn8_n24_N3LowD1Ev']), ir_ita_cdtor(S)),
+      forall(member(S, ['_ZN1DcvbEv', '_ZN1DplERKS_', '_Z3usev', '_ZN1DD0Ev', '_ZThn8_N1DD0Ev', '_ZTv0_n24_N3LowD0Ev', '_ZTV3Low', '_ZTI3Low', '_ZTh_N1DD1Ev', '_ZNK5Shape4areaEv', '_ZN1AC3Ev', main]),
              \+ ir_ita_cdtor(S)) )).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --

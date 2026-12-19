@@ -1449,6 +1449,7 @@ ccl_resolve_include(Spec, _, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), member(D, Dirs), ccl_dir_file(D, N, P), !, Path = P.
 ccl_resolve_include(Spec, From, Path) :- ( Spec = local(N) ; Spec = system(N) ), atom(From), ccl_subframework_file(From, N, P), !, Path = P.   % a framework's own frameworks, for its headers alone, after the path (1.6.175)
+ccl_resolve_include(next(Spec), _, N) :- ( Spec = local(N) ; Spec = system(N) ), sub_atom(N, 0, 1, _, '/'), !, exists_file(N).   % ... #include_next's absolute path, as it is written (1.6.178; clang warns and reads it): it was `file not found'
 ccl_resolve_include(next(Spec), From, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), ( ccl_dirs_after(Dirs, From, Rest) -> true ; Rest = Dirs ),
