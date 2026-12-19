@@ -42,6 +42,10 @@ on:
         default: 'full'
         type: choice
         options: [smoke, full, cpp, mac]
+      only:
+        description: 'the mac job alone: the driver checks whose title holds one of these |-separated words, and no other gate'
+        default: ''
+        type: string
 # the jobs read the repository and write nothing to it
 permissions:
   contents: read
@@ -187,10 +191,11 @@ jobs:
         with:
           path: ~/quicklisp
           key: ${{ steps.quicklisp.outputs.cache-primary-key }}
-      - name: The C side on this Mac, then the Mac's gate
+      - name: The C side on this Mac, then the Mac's gate (or the driver checks that the input `only' names)
         run: sh test/ci.sh mac gates
         env:
           CI_LOGS: ${{ runner.temp }}/logs
+          CI_ONLY: ${{ inputs.only }}
       - name: Keep the logs
         if: ${{ always() }}
         continue-on-error: true   # the gates' step decides the job: a failed upload (0.250's ENOTFOUND on the Intel Mac) loses the logs only

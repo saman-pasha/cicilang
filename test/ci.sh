@@ -290,10 +290,17 @@ elif [ "$JOB" = mac ]; then
   # the reader, compile, driver and objects gates and the proof, as the smoke job runs them, the flow gate left to it (no
   # chart depends on the machine) -- then the Mac's gate: the C++ fixtures of another machine built here by cicilang++ and
   # by the tree's clang++, and the C++ ABI's pairs against clang++, one build at a time under 2800 MB (Apple silicon's 7 GB)
+  if [ -n "${CI_ONLY:-}" ]; then
+    # THE CHECKS THAT A DISPATCH NAMES (1.6.184; the owner's word, the whole job takes two to three hours): the input `only', the
+    # driver gate's checks whose title holds one of its |-separated words, run with bash, and no other gate
+    ci_step "the driver gate's checks that the dispatch names, on this Mac"
+    ci_run driver env LLVM="$(ci_llvm "$LLVM_MAJOR")" DRIVER_ONLY="$CI_ONLY" bash "$HERE/driver.sh"
+  else
   ci_step "the C side on this Mac, then the Mac's gate"
   for g in reader compile driver objects; do ci_run "$g" env LLVM="$(ci_llvm "$LLVM_MAJOR")" sh "$HERE/$g.sh"; done
   ci_run proof sh "$ROOT/proof/run.sh"
   ci_run mac env LLVM="$(ci_llvm "$LLVM_MAJOR")" MAC_KEEP="$CI_LOGS" sh "$HERE/mac.sh"
+  fi
 elif [ "$JOB" = cpp ]; then
   # THE C++ JOB (0.246): the C++ gates on a Mac, where they had not run since 0.90 -- the library read, then the C++ gate,
   # over LLVM_MAJOR's libc++ (Homebrew's keg), each pool under caps that fit the runner's 14 GB: three lanes, a launch below

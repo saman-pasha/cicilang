@@ -601,7 +601,7 @@ dr_macro_trace(F, Options) :-
 %% the file through the preprocessor standalone -- its includes pulled in, every macro
 %% expanded -- spelled back as text (ccl_pp_spell/2): to -o FILE, else the answer itself
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
-    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []),
+    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), dr_deps_end(_), dr_pp_thrown(F, E) ))
     ->  nb_setval('$pp_spelled_out', no)
@@ -611,6 +611,7 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     (   memberchk(deps(K, print), Options) -> dr_deps_text(F, K, Deps, Options, Codes)   % -M and -MM: make's rule of the file, not its text (1.6.183)
     ;   memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = [])   % -dM: the macros at the file's end (1.6.126)
     ;   ccl_pp_spell(Tokens, Codes) ),
+    ( memberchk(deps(_, print), Options) -> nb_setval('$pp_warnings', []) ; catch(pp_cmdline_warns, _, true), nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), dr_pp_warnings, nb_setval('$dr_e_lead', none) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184)
     (   memberchk(deps(_, print), Options), memberchk(dep_file(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )   % ... to -MF's file
     ;   memberchk(out(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )
     ;   memberchk(deps(_, print), Options), Stop \== none -> true   % ... and no rule where a file was not found, as clang's
@@ -631,7 +632,12 @@ dr_pp_thrown(_, E) :- throw(E).
 %% file of a system directory or of the library. The target is -MT's as written and -MQ's quoted for make, in the command's
 %% order; else -o's (not -M's own -o), else the file's name with `.o', quoted. -MP adds a rule of no prerequisite for each file
 %% but the first, and -MG names a file that no directory holds as the directive writes it. Each flag was `unknown argument'
-dr_deps_begin(F, Options) :- ( memberchk(dep_gen, Options) -> G = yes ; G = no ), nb_setval('$pp_dep_gen', G), pp_dep_name(F, N0), nb_setval('$pp_deps', [N0-usr]).
+dr_deps_begin(F, Options) :- ( memberchk(dep_gen, Options) -> G = yes ; G = no ), nb_setval('$pp_dep_gen', G), pp_dep_name(F, N0),
+    ( dr_sdk_dep(J) -> nb_setval('$pp_deps', [N0-usr, J-usr]) ; nb_setval('$pp_deps', [N0-usr]) ).
+%% ... A DARWIN TARGET'S SDK SETTINGS (1.6.184; clang's Darwin toolchain reads <SDK>/SDKSettings.json and names it a dependency, the
+%% mac job over 1.6.183): where the SDK's settings parse (pp_sdk_info/3), their file is the rule's first name, before the file
+%% itself, in -MM's rule too, and -MP gives it a rule of no prerequisite; a settings file that clang cannot parse is none
+dr_sdk_dep(J) :- ( nb_current('$ccl_target', target(_, O, _)) -> O == darwin ; catch(ccl_host_os(darwin), _, fail) ), catch(pp_sdk_info(R, _, json(_, _)), _, fail), !, atom_concat(R, '/SDKSettings.json', J).
 dr_deps_end(Deps) :- ( nb_current('$pp_deps', D0), D0 \== none -> reverse(D0, Deps) ; Deps = [] ), nb_setval('$pp_deps', none), nb_setval('$pp_dep_gen', no).
 %% ... -MD's and -MMD's pass: the file's run by -E's road, whose words and text are thrown away, after the build
 dr_deps_after(F, Options) :- memberchk(deps(K, file), Options), \+ memberchk(deps(_, print), Options), !,
@@ -661,7 +667,7 @@ dr_deps_targets(F, Options, Ts) :-
 dr_deps_text(F, K, Deps0, Options, Codes) :- ( memberchk(dep_nmake, Options) -> nb_setval('$dr_dep_fmt', nmake) ; nb_setval('$dr_dep_fmt', make) ),   % -MV: NMake's form
     ( K == usr -> findall(N, member(N-usr, Deps0), Ns) ; findall(N, member(N-_, Deps0), Ns) ),
     dr_deps_targets(F, Options, Ts), dr_dep_tline(Ts, 0, C0, TPs), C1 is C0 + 1, dr_dep_fline(Ns, C1, FPs),
-    ( memberchk(dep_phony, Options), Ns = [_|Rest] -> findall(X, ( member(N, Rest), dr_dep_quote(name, N, E), atom_concat(E, ':\n', X) ), PPs) ; PPs = [] ),
+    ( memberchk(dep_phony, Options), pp_dep_name(F, NF), select(NF, Ns, Rest) -> findall(X, ( member(N, Rest), dr_dep_quote(name, N, E), atom_concat(E, ':\n', X) ), PPs) ; PPs = [] ),   % each but the file itself (1.6.184: the first, which an SDK's settings are now)
     append([TPs, [':'], FPs, ['\n'], PPs], Ps), atomic_list_concat(Ps, A), atom_codes(A, Codes).
 dr_dep_tline([], C, C, []).
 dr_dep_tline([T|Ts], C0, C, [Sep, T|Ps]) :- atom_length(T, N),
@@ -2340,7 +2346,7 @@ dr_pp_warnings :-
 %% NO WARNING IN A SYSTEM HEADER (1.6.176; clang's DiagnosticsEngine, SuppressSystemWarnings): a word of a header that a system
 %% directory holds (ccl_sys_header/1) is not said, its errors and `#warning' apart -- the preprocessor's (dr_sys_ppw/1) and the
 %% lowering's (dr_sys_word/2). Each was said, as a header of the program's own
-dr_sys_ppw(W) :- \+ nb_current('$dr_sys_warn', yes), W =.. [warning, F, L, _|R], atom(F), catch(ccl_sys_place(F, L), _, fail), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).
+dr_sys_ppw(W) :- \+ nb_current('$dr_sys_warn', yes), W =.. [warning, F, L, _|R], atom(F), ( catch(ccl_sys_place(F, L), _, fail) -> true ; catch(ir_hdr_lib_path(F), _, fail) ), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).   % ... and a library's place's header, which -E's run reads in the program's (1.6.184: glibc's <stdint.h> said its __INT64_C defined again)
 dr_sys_word(F, W) :- \+ nb_current('$dr_sys_warn', yes), W = w(X, P0, L), atom(P0), integer(L), ( P0 == none -> catch(ccl_sys_seg(F, L), _, fail) ; catch(ccl_sys_place(P0, L), _, fail) ), \+ dr_hard_word(W), X \= ppw(_, ' [-W#warnings]').   % a word of the unit's own file, `none', by a linemarker's flag 3 alone: the main file is no system header by its directory (1.6.177)
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
@@ -2428,16 +2434,23 @@ dr_align_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)
 dr_align_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']), ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ),
     R1 = [tok(id, N, NL), tok(p, '(', _)|R2], memberchk(N, [aligned, '__aligned__']), dr_group(R2, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
 dr_align_word(Ts, W) :- append(_, [tok(K, N, NL), tok(p, '(', _)|R1], Ts), memberchk(K, [id, kw]), memberchk(N, ['_Alignas', alignas]), dr_group(R1, 0, [], Args, _, _), dr_align_check(alignas, Args, NL, W).   % C++'s keyword (1.6.175)
-dr_align_check(K, Args, NL, W) :- Args \== [], \+ ( member(tok(p, ',', _), Args) ),
+dr_align_check(K, Args, NL, W) :- Args \== [], \+ dr_align_top_comma(Args, 0),
     (   Args = [tok(str, _, _)|_] -> M = '\'aligned\' attribute requires integer constant'
     ;   catch(phrase(ccl_cond_expr(E), Args), _, fail),
         dr_align_enums(E, E1),
         (   catch(ccl_lang(cpp), _, fail), dr_align_cpp_var(E1, Nt) -> M = '\'aligned\' attribute requires integer constant'   % C++'s variable that is no constant (1.6.175)
         ;   \+ catch(ccl_lang(cpp), _, fail), dr_align_file_object(E1) -> M = '\'aligned\' attribute requires integer constant'   % C's const object is no integer constant, which the evaluation folds
+        ;   \+ catch(ccl_lang(cpp), _, fail), E1 = comma(_, _) -> M = '\'aligned\' attribute requires integer constant'   % ... nor C's comma, in parentheses (1.6.184)
         ;   catch(ccl_const_eval(E1, V), _, fail) -> ( integer(V) -> dr_align_value(K, V, M) ; M = '\'aligned\' attribute requires integer constant' )
         ;   ( dr_align_object(E1) ; dr_align_float(E1) ) -> M = '\'aligned\' attribute requires integer constant' ) ),
     dr_uattr_emit(M, error, NL, W0),
     ( nonvar(Nt), Nt \== none, W0 = w(tokw(M, error), P, L), nb_current('$dr_align_src', F), atom(F), dr_align_var_notes(Nt, F, L, Ns) -> W = w(mnoted(tokw(M, error), Ns), P, L) ; W = W0 ).
+%% ... a comma of the argument's own level is no argument of one; one in parentheses is C's comma, no integer constant in C
+%% (1.6.184): it was taken with no word
+dr_align_top_comma([tok(p, ',', _)|_], 0) :- !.
+dr_align_top_comma([tok(p, P, _)|Ts], D) :- memberchk(P, ['(', '[', '{']), !, D1 is D + 1, dr_align_top_comma(Ts, D1).
+dr_align_top_comma([tok(p, P, _)|Ts], D) :- memberchk(P, [')', ']', '}']), !, D1 is D - 1, dr_align_top_comma(Ts, D1).
+dr_align_top_comma([_|Ts], D) :- dr_align_top_comma(Ts, D).
 %% ... C++'s variable in the argument (1.6.175): the first name that the file declares with a scalar type, `none' for a floating
 %% one, nc(N, DL) for one that is not const, ni(N, DL) for a const integer whose initializer the evaluation does not reach; and
 %% clang++'s two notes of each, said as a word's own (dr_mnote_one/1)
@@ -4501,12 +4514,20 @@ dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
 dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 %% ... AND A BOUND'S FOLD AT ITS LINE (1.6.183): the read's notes come to the lowering with the unit's last item (ir_fold_warn/3),
-%% and each word goes before the first word of its file of a later line, as clang says it where it reads the declarator
-dr_fold_place(Ws, F, Ws1) :- findall(W, ( member(W, Ws), W = w(fold_vla(_), _, _) ), Fs), ( Fs == [] -> Ws1 = Ws ; findall(W, ( member(W, Ws), W \= w(fold_vla(_), _, _) ), Rs), dr_fold_insert(Fs, F, Rs, Ws1) ).
-dr_fold_insert([], _, Ws, Ws).
-dr_fold_insert([W|Fs], F, Rs, Ws) :- W = w(_, _, L), dr_warn_file(W, F, PF),
-    ( append(Pre, [X|Post], Rs), X = w(_, _, LX), integer(LX), LX > L, dr_warn_file(X, F, PF) -> append(Pre, [W, X|Post], Rs1) ; append(Rs, [W], Rs1) ),
+%% and each word goes before the first word of its file of a later line, as clang says it where it reads the declarator; A
+%% BLOCK'S, fold_vla_fn(Name, ItemLine), before its function's first word, which clang's DiagRuntimeBehavior says at the body's
+%% end, and A FILE'S COMMA, fold_lead(file, W), before its own line's words too, the notes in the order of their read (1.6.184,
+%% dr_fold_after/2)
+dr_fold_place(Ws, F, Ws1) :- findall(W, ( member(W, Ws), dr_fold_word(W) ), Fs), ( Fs == [] -> Ws1 = Ws ; findall(W, ( member(W, Ws), \+ dr_fold_word(W) ), Rs), dr_fold_insert(Fs, F, Rs, Ws1) ).
+dr_fold_word(w(X, _, _)) :- ( X = fold_vla(_) ; X = fold_vla_fn(_, _) ; X = fold_lead(_, _) ), !.   % ... and a comma's in a constant that the read folds (1.6.184)
+dr_fold_insert([], _, Ws0, Ws) :- findall(W, ( member(W0, Ws0), ( W0 = w(fold_vla_fn(N, _), P, L) -> W = w(fold_vla(N), P, L) ; W0 = w(fold_lead(_, X), P, L) -> W = w(X, P, L) ; W = W0 ) ), Ws).
+dr_fold_insert([W|Fs], F, Rs, Ws) :- dr_warn_file(W, F, PF),   % a block's before its function's first word (1.6.184, dr_fold_after/2)
+    ( append(Pre, [X|Post], Rs), dr_fold_after(X, W), dr_warn_file(X, F, PF) -> append(Pre, [W, X|Post], Rs1) ; append(Rs, [W], Rs1) ),
     dr_fold_insert(Fs, F, Rs1, Ws).
+dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
+dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
+dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
+dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.
 dr_top_include_line(P, IL) :- nb_current('$dr_inc_chains', Cs), memberchk(P-[_-IL|_], Cs), integer(IL), !.
 dr_warn_words(ppw(M, Fl), M, Fl) :- !.
 dr_warn_words(lexw(M, Fl), M, Fl) :- !.   % a word of the file's text (1.6.124)
@@ -4575,7 +4596,9 @@ dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-co
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3
 dr_warn_words(switch_const(V), M, '') :- !, ( V = big(T) -> true ; T = V ), atomic_list_concat(['no case matching constant switch condition \'', T, '\''], M).   % 1.6.183, ir_switch_const/3
-dr_warn_words(fold_vla(_), 'variable length array folded to constant array as an extension', ' [-Wgnu-folding-constant]') :- !.   % 1.6.183, ir_fold_item/1
+dr_warn_words(fold_vla(_), 'variable length array folded to constant array as an extension', ' [-Wgnu-folding-constant]') :- !.
+dr_warn_words(fold_comma, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
+dr_warn_words(fold_cmp(K), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % a comparison's (1.6.184)   % a comma's in a constant that the read folds (1.6.184)   % 1.6.183, ir_fold_item/1
 dr_warn_words(vol_assign(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['use of result of assignment to object of volatile-qualified type \'', A, '\' is deprecated'], M).   % 1.6.183, ir_vol_assign_warn/1
 dr_warn_words(vol_param(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['volatile-qualified parameter type \'', A, '\' is deprecated'], M).   % 1.6.183, ir_vol_sig_warn/2
 dr_warn_words(vol_ret(A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_concat(['volatile-qualified return type \'', A, '\' is deprecated'], M).
@@ -4666,7 +4689,11 @@ dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warnin
 dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
-    dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
+    dr_e_lead(F), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
+%% ... -E's words, each of a header led by the #include lines that brought it where the last word was another file's, as clang's
+%% (1.6.184, pp_e_chain_note/1)
+dr_e_lead(F) :- nb_current('$dr_e_lead', last(F0)), !, ( F0 == F -> true ; dr_included_from(F), nb_setval('$dr_e_lead', last(F)) ).
+dr_e_lead(_).
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): a diagnostic's file and line are those that
 %% the last `#line N "F"' or GNU linemarker `# N "F"' above the line gives -- `orig.c:40' for the second line after

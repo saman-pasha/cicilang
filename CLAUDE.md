@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.183 the versions are: the module 1.6.183 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 310 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 341 (`ccl_lowering_version/1`,
+At 1.6.184 the versions are: the module 1.6.184 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 311 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 342 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -371,7 +371,10 @@ In `RULES.md`:
   proof, then the Mac's gate). A step that changes a Mac's rule starts the job by hand on its pushed commit (`gh api -X
   POST repos/saman-pasha/cicilang/actions/workflows/gates.yml/dispatches -f ref=main -f 'inputs[job]=mac'`), and the run's
   verdict is that step's entry's or the next one's. The Intel Mac is not in it: its setup stops where Homebrew's LLVM 23
-  has no Intel bottle. (1.6.158)
+  has no Intel bottle. (1.6.158) THE MAC JOB IS NOT RUN FROM SCRATCH FOR A STEP'S CHECKS (owner's rule, 1.6.184: "don't run the
+  mac job gates from scratch, it took 2 to 3 hr"): a step that mends a Mac's failures or changes a Mac's rule dispatches the job
+  with the input `only`, the driver checks that failed and those that the step adds or changes, `-f 'inputs[only]=WORD|WORD'`;
+  the job then runs the driver gate's named checks alone after its setup (`DRIVER_ONLY`, `RULES.md`'s gates topic). (1.6.184)
 - THE GATES RUN WHEN THE TASK IS FINISHED (owner's rule, 0.271: "just try to finish ccllib task then gates"): the steps
   of the ccllib task are each committed and pushed with their probes, their nets and the flow gate, each saying that
   its chain did not run and claiming nothing GREEN but those; the chain runs over the finished task, and its commit
@@ -398,7 +401,8 @@ CCLLIB.md                   the plan of ccllib, the standard library of cicilang
 .github/workflows/gates.yml the CI jobs: test/ci.sh's smoke on each pull request and on request, on Ubuntu 24.04, an
                             Intel Mac (macOS 26, 0.224) and Apple silicon (macOS 15, 0.246); on request its full job
                             on Linux and its C++ job on the Intel Mac (0.246), and its mac job on Apple silicon, the
-                            Mac's tests (1.6.158); no job on a push or at night (0.271)
+                            Mac's tests (1.6.158), or the driver checks that its input `only' names (1.6.184); no job
+                            on a push or at night (0.271)
 
 bin/cicilang                the command: clang's arguments, one cocolog run of ccl_drive/2 over ~/.cicilang/KB
 bin/cicilang++              cicilang for C++: CICILANG_LANG=cpp, --no-kb (in memory), every input C++, linked by c++
@@ -623,7 +627,7 @@ test/config.sh              sourced by every gate: the neighbours, this library 
 test/toolchain.sh, toolchain.pins
                             the toolchain check, first in the chain: each tool's version beside the pins (0.223)
 test/ci.sh                  the CI jobs' steps, on Linux or a Mac: the neighbours cloned at the pins and built, the
-                            modules, the gates
+                            modules, the gates; the mac job's named driver checks under CI_ONLY (1.6.184)
 test/gates.sh               every gate in one chain
 test/parlib.sh              the memory-gated pool: ccl_pool, ccl_cocolog_rss, ccl_lpt_order, ccl_time_record,
                             ccl_pool_said (0.249); ccl_xcapped and ccl_xkill, one build under a time cap and a
@@ -838,13 +842,18 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             that <...> finds through -I, escrange.c, escapes past their literal's element, and sizeoflits.c,
                             a string literal's sizeof over an element's, each for the driver gate (1.6.182); folds.c, arrays whose bound folds and is no
                             constant expression, and switchconst.c, a constant switch condition that no case matches, for the
-                            driver gate (1.6.183)
+                            driver gate (1.6.183); pragmamsg.c, #pragma message and #pragma GCC warning, pragmalines.c, the
+                            pragma lines of -E, ewords.c over ewords/, the preprocessor's words of -E, commas.c, commas of no
+                            effect in the constants that the read folds, and commalign.c, C's comma as an alignment, each for
+                            the driver gate (1.6.184)
 test/c/deps/                the files of a run for -M and its kin (1.6.183): deps.c over inc/, q/, sub/, e.h and f.h, a header by
                             every road, #pragma once by two spellings, a macro's name and __has_include; embs.c over sys/, ps.h,
                             inc2/, emb.txt, im.h and pi.h, -isystem's header, a header that marks itself the system's,
                             #include_next, #embed, __has_embed, -include and -imacros; gen.c, headers that no directory holds;
                             the driver gate copies it to its work directory, and writes the names of a space, `$', `#', a
                             backslash and a brace there
+test/c/ewords/              the headers of ewords.c (1.6.184): ew1.h, #pragma once, a #warning, a pragma message and a macro
+                            defined twice, en1.h over en2.h, a #warning two headers deep
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -1521,7 +1530,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             fixture's twin, for the driver gate (1.6.181); escrange.cpp and sizeoflits.cpp, the C fixtures'
                             twins, uchars.cpp, two Unicode character types mixed, and volsteps.cpp, C++20's step of a
                             volatile object, for the driver gate (1.6.182); switchconst.cpp, the C fixture's twin, and volsigs.cpp, C++20's volatile
-                            parameter, result and assignment's result, for the driver gate (1.6.183)
+                            parameter, result and assignment's result, for the driver gate (1.6.183); commas.cpp, the C
+                            fixture's twin, for the driver gate (1.6.184)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

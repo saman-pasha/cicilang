@@ -500,6 +500,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.181 | a function's own nonnull indexes, sentinel's arguments, alloc_size and format by its parameters and result, C's `()` an object's words; a parameter's and a result's typedef by its kind; vectorcall, regcall, swiftcall and swiftasynccall over `...`; nocf_check, pcs and regparm in clang's words; noreturn, a calling convention, pcs and regparm on an object with each declarator's type spelled as clang's; a call through a deprecated pointer said once | flow 0 findings, the step's driver checks ok; its chain did not run (1.6.182's carries it); 97 of 97 broken copies caught |
 | 1.6.182 | an own header that `<...>` finds through `-I` read as the program's; a wide string's escape one element of its value, a wide character's value a wchar_t's; an escape past its literal's element clang's error; a literal's element at a constant index a constant; `-x LANG`; C++'s Unicode character types mixed and C++20's volatile step in clang's words; a literal in sizeof an array | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 747, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 43 of 43 broken copies caught |
 | 1.6.183 | make's rule of a file, `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` and `-MV`, as clang's; a word of the command with a backslash as written; `-Xclang`; C's bound that folds and is no constant expression, `-Wgnu-folding-constant`; a constant switch condition that no case matches; an undeclared name in an operand's type; C++20's volatile uses; clang's line of function multiversioning's macro on a Mac, and `-mno-fmv` | flow 0 findings, the step's driver checks ok; its chain did not run (the next step's carries it); 87 of 87 broken copies caught |
+| 1.6.184 | `#pragma message` and `#pragma GCC warning` in clang's words; `-E`'s pragma lines and its preprocessor words, a header's with its include chain; `#pragma once` in the file compiled; a comma of no effect and a comparison in every constant that the read folds, in C and C++; a block's fold before its function's words; a comma left of a function's name folds; C's comma as an alignment clang's error; the mac job's five faults over 1.6.183 -- `<assert.h>` under `$CPATH` and `-DNDEBUG`, a Darwin target's SDK settings in make's rule, a fatal error's column, the Linux targets' typedefs --; the driver gate's named checks and the mac job's input `only` | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 760, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 53 of 53 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38953,3 +38954,93 @@ a predefined macro defined again runs it, with `-mno-fmv`.
 **THE MAC JOB OVER 1.6.181** (run 50477375690) runs its driver gate while this step is committed, and the job over 1.6.182
 (run 50491630822) waits for its machine; their verdicts are the next entry's. This step's line of function multiversioning's
 macro is the mend of the job over 1.6.180.
+
+## 1.6.184 — `#pragma message` and `#pragma GCC warning`, `-E`'s pragma lines and words, `#pragma once` in the file compiled, a folded constant's comma and comparison, a block's fold in its place, C's comma as an alignment
+
+**1.6.184: WHAT 1.6.183 LEFT, AND THE PREPROCESSOR'S WORDS BESIDE IT.** The step began at 1.6.183's records: `-E` said no
+`#warning`, and a comma in a file's bound said no `left operand of comma operator has no effect`. The forms beside each were
+probed against clang 23: the other pragmas' lines of `-E`, the pragmas that say a word, the other words of `-E`'s run, and each
+place where the read folds a constant, in C and in C++.
+
+**`#pragma message` AND `#pragma GCC warning`.** Each said nothing, where clang says `warning: T [-W#pragma-messages]` at the
+pragma's line. The preprocessor reads `"T"` and `("T")`, adjacent strings joined and the escapes their values, and says the
+word in the program's top run and in `-E`'s; `#pragma clang warning` and `#pragma GCC message` say nothing, as clang's; the
+group's `-Wno-` and `-Werror=` act on it.
+
+**`-E`'S PRAGMA LINES.** `-E` wrote no pragma's line, where clang's printer keeps each pragma that the run does not take: `clang
+diagnostic`, `STDC`, `GCC visibility`, `pack`, `push_macro`, `GCC poison`, `omp`, an unknown one. Each is written `#pragma` and
+its words now, a run of white space one space; `once`, `mark`, `region` and `endregion` are dropped, as clang's; a message is
+written `#pragma message("T")` and a GCC warning `#pragma GCC warning "T"`, the text's quote, backslash, control bytes and UTF-8
+bytes in octal, as clang writes them.
+
+**`-E`'S WORDS.** `-E` said no preprocessor word: a `#warning`, a pragma message, a macro defined again, a predefined macro
+defined again, a builtin macro undefined and the command line's words. Each is said now, a header's with its `In file included
+from` lines, the chain kept the first time that the header says a word; `-M` and `-MM` say none, as clang's `-M` implies `-w`. A library's header
+says none, as a system header's says none: the chain's Mac gate found glibc's `<stdint.h>` saying its `__INT64_C` defined again
+in `-E -dM`'s text.
+
+**`#pragma once` IN THE FILE COMPILED.** It said nothing, where clang says `#pragma once in main file
+[-Wpragma-once-outside-header]` at each one; a header's says nothing.
+
+**A FOLDED CONSTANT'S COMMA.** The read folds a constant at many places, and the lowering saw no comma there. The read notes
+each comma whose left operand has no effect where it takes the constant: an array's bound in every declarator and type's name, a
+bit-field's width, a case's value, the argument of `_Alignas`, `alignas` and GCC's `aligned`, an enumerator's value, a static
+assertion's condition and a file's object's initializer, in C and in C++; a comparison there says clang's `equality comparison
+result unused` [-Wunused-comparison] and its kin. A note's key is its place in the read's token list, so that a declarator that
+the read takes twice is noted once. A file's comma is said before its own line's other words, as clang says it while it reads the
+declaration; a block's at the function's end, where clang's DiagRuntimeBehavior delays it.
+
+**A BLOCK'S FOLD.** A block's static array whose bound folds said its `variable length array folded to constant array` after the
+function's words of its own line, where clang says it as it reads the declarator, before each word that the function's end says.
+It is said before its function's first word now, and two folds of one function keep their order.
+
+**A COMMA LEFT OF A FUNCTION'S NAME.** `enum { E = (g, 1) };` over a function `g` was `expression is not an integer constant
+expression`, where clang takes it with the comma's word: the evaluator's comma takes a left operand that is a function's name.
+
+**C'S COMMA AS AN ALIGNMENT.** `_Alignas((1, 8))` and `aligned((1, 8))` in C were taken, the alignment 8, where clang says
+`'aligned' attribute requires integer constant`: a comma is no integer constant expression of C. The argument's check left out
+every argument that held a comma; a comma in parentheses is the argument's own now, and only one of the argument's own level is
+none. C++ takes it.
+
+**THE MAC JOB OVER 1.6.183 (run 50496522389): FIVE DRIVER CHECKS FAILED, AND THE JOB IS RUN BY NAMED CHECKS NOW.** The
+owner's word: "don't run the mac job gates from scratch, it took 2 to 3 hr". The driver gate runs the checks that `DRIVER_ONLY`
+names alone, each other check skipped before its words run by bash's DEBUG trap under `extdebug`, and the mac job's input `only`
+is `DRIVER_ONLY`: the job then runs that gate alone after its setup, three checks in 22 seconds on this box. The five failures:
+- **`-D` and `-U`, `<assert.h>`'s `NDEBUG`.** The program asserted under `-DNDEBUG`. The CI's Mac has Homebrew's `$CPATH`, a
+  user's directory, and 1.6.182's rule of an own header that `<...>` finds took the first directory that held the name wherever
+  any user's directory stood: `<assert.h>` of the SDK's directory became a quoted `#include`, whose inclusion applied no
+  `NDEBUG`. The directory must be a user's now; a check builds the program under `-I` and `$CPATH` on this box, where it asserted.
+- **Make's rule, in C and in C++.** Clang names a Darwin target's SDK settings, `SDKSettings.json`, as the rule's first file
+  where they parse, and `-MP` gives them a rule; the compiler names them so now. A check holds it to clang over the test SDKs.
+- **`-mno-fmv`.** The check's x86-64 Linux target has no header on a Mac, and clang's fatal error kept its column, which `fmtf`
+  strips now.
+- **A library header's typedefs (1.6.181)** under the Linux targets, which have no C library on a Mac: clang said `'stdio.h' file
+  not found`, clang++ too, as it has no C++ library for a Linux target, and cicilang++ read libc++'s `<stdio.h>` and stopped at
+  `<stdint.h>`. The check runs on a Linux host alone now, as the job over 1.6.181 had found too.
+
+**WHAT IS LEFT** (`RULES.md`'s Not done, `WHAT 1.6.184 LEAVES`): `_Pragma`'s message, whose note's line counts clang's scratch
+space's tokens; a parenthesized comparison left of a folded constant's comma; a folded constant's `&&` of constant operands; and
+a word that clang says at once in a function, which comes after a block's fold.
+
+**VERSIONS.** The reader is 311: a kept read holds the pragma lines, the pragma messages' words and the comma notes. The lowering
+is 342: it says the comma notes' words.
+
+**THE BROKEN COPIES.** 53 copies of the step's rules, each a tree with one rule broken and run through the checks that name
+the rule: the driver gate's two checks of the step and 1.6.183's check of a bound that folds. The first run caught 43. Four broke
+rules that the checks did not reach, and each got a case: a message's backslash, which the check wrote by `echo` -- a dash's
+`echo` reads `\134` as a backslash, so clang's line and the broken one were the same text; the check writes its lines by `printf`
+now --; a header's `#pragma once`, in `ewords/ew1.h`; a parenthesized comma on a comma's left, `((1, 2), 3)` (the read nests `(1,
+2, 3)` on the right, which the broken walk reads too); and C++'s `[[gnu::aligned((1, 8))]]`. A compound literal, `(int[(1, 2)]){1, 2}` in
+`commas.cpp`, catches the copy whose walk reads a type's own bounds; and the walk's clause of a cast's operand alone was taken out
+before the run, as a pointer's type, the one type that a cast holds, stops the walk. The last runs
+caught the four, over the same library. Six more copies break the rules of the mac job's faults and of the chain's -- a user's
+directory, the SDK's settings, their target, their parse, `-MP`'s file left out, and a library header's quiet words under `-E`
+-- and each is caught: each of the 53 is caught.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP AND 1.6.183, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (695 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (67 s); the driver GREEN, 760 ok and 0 failed (1709 s); the objects GREEN, 29 ok (7 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (254 s); the cross gate GREEN, 399 ok (505 s); the library read GREEN, 24 ok (236 s); the C++ gate GREEN, 2456 ok (1982 s); the ccllib gate GREEN, 806 ok (2224 s). The Mac's gate of the chain's first run found glibc's `<stdint.h>` saying its `__INT64_C` defined again in `-E -dM`'s text, mended above; the flow, driver and Mac gates ran again over the mend, and the numbers above are theirs. The toolchain, reader, compile, objects and proof gates ran before it: it is a predicate of the driver's words of `-E`, which they do not reach. The chain ran in two parts, as a background run of this box stops at two hours, and the first chain of the step, at 15:04, stopped in its driver gate, its process killed with the session's command.
+
+**THE MAC JOBS.** The job over 1.6.181 (run 50477375690) was RED with two driver failures, 1.6.179's predefined macro, which
+1.6.183 mended, and 1.6.181's library typedefs; the job over 1.6.182 (run 50491630822) was cancelled by the dispatch over 1.6.183;
+and the job over 1.6.183 (run 50496522389) was RED with five driver failures, each mended here (above); its reader, compile,
+objects and proof gates and the Mac's gate were GREEN. This step's dispatch names the five checks and the step's own, and runs
+them alone; its verdict is the next entry's.

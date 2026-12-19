@@ -624,6 +624,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   that names the host. The reader's check of a `_BitInt`'s width reads x86-64's limits for x86-64 and arm64's for arm64,
   whatever the host. (1.6.160)
 
+- THE CHECK OF A LIBRARY HEADER'S TYPEDEFS UNDER THE LINUX TARGETS IS LINUX'S (1.6.184): it reads glibc's headers for
+  `x86_64-linux-gnu` and `aarch64-linux-gnu`, which a Mac has not -- clang there says `'stdio.h' file not found`, clang++ too, as
+  it has no C++ library for a Linux target, and cicilang++ reads libc++'s `<stdio.h>` and stops at `<stdint.h>` -- so it runs on a
+  Linux host alone and says a `skip` line elsewhere; the mac job over 1.6.181 failed it. (1.6.184)
+
+- THE DRIVER GATE'S NAMED CHECKS (1.6.184; the owner's word over the mac job: "don't run the mac job gates from scratch, it took 2
+  to 3 hr"): `DRIVER_ONLY` holds words a `|` apart, and the gate runs the checks whose title holds one of them, each other check
+  skipped before its words run -- bash's DEBUG trap under `extdebug` skips the command for which it returns 1, so the gate runs
+  under bash for it, a Mac's `sh` being bash --; the commands outside the checks run as before. The mac job's input `only` is
+  `DRIVER_ONLY`, and the job then runs the driver gate alone after its setup: three checks took 22 seconds on this box, where the
+  job's gates take two to three hours. `fmtf` strips a fatal error's column too, as clang's `-mno-fmv` check on a Mac said
+  `hello.c:2:10: fatal error` beside the compiler's `hello.c:2:`. (1.6.184)
+
 ### The library read and the warm: test/libcxx.sh
 
 - `test/libcxx.sh` is one cold parallel pass. It wipes `$WARMHOME/.cicilang/cpp` (`LX_HOME`, else `$HOME`). It reads
@@ -1528,6 +1541,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   directory's, and libc++'s by the path that the include path names. Each flag was `unknown argument`. The driver gate's checks,
   `test/c/deps/` copied to the work directory, the names of a space, `$`, `#`, a backslash and a brace written there, and glibc's
   headers in clang's order on a Linux host. (1.6.183)
+- ... AND A DARWIN TARGET'S SDK SETTINGS (1.6.184; clang's Darwin toolchain reads `<SDK>/SDKSettings.json` and names it a
+  dependency; the mac job over 1.6.183): where the SDK's settings parse (`pp_sdk_info/3`), their file is the rule's first name,
+  before the file itself, in `-MM`'s rule too, and `-MP` gives it a rule of no prerequisite, the file itself alone left out
+  (`dr_sdk_dep/1`, `dr_deps_text/5`); settings that clang cannot parse, no file, and another system's target name none. The driver
+  gate's check over `test/c/sdk/`'s three SDKs, by `-isysroot` and `$SDKROOT`. (1.6.184)
 - A WORD OF THE COMMAND IS A QUOTED ATOM OF THE GOAL, its quotes and its backslashes escaped (1.6.183; `bin/cicilang`'s `q()`): a
   backslash was the goal's escape, so `-DS="a\tb\\c\nd"` gave the program one backslash where clang gives two -- a silent
   miscompile -- and a word that ends in a backslash, `-MQ 'e\'`, a goal that cocolog could not read. The driver gate's check,
@@ -2229,8 +2247,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - C'S `variable length array folded to constant array as an extension` [-Wgnu-folding-constant] (1.6.183): each bound that the
   read noted (the C reader's topic, `ccl_fold_notes/2`) says clang's word at the declarator's name's line (`ir_fold_warn/3`, the
   driver's `dr_name_line/4` and `dr_fold_place/3`, which puts it before the first word of its file of a later line, as clang says
-  it where it reads the declarator); one a declarator, so `int a[n][n];` says one. A block's own array of that bound is a variable
-  length array and a parameter's a pointer, which say nothing. `test/c/folds.c`. (1.6.183)
+  it where it reads the declarator, and a block's before its function's first word since 1.6.184); one a declarator, so `int
+  a[n][n];` says one. A block's own array of that bound is a variable length array and a parameter's a pointer, which say nothing.
+  `test/c/folds.c`. (1.6.183)
+- A FOLDED CONSTANT'S COMMA OF NO EFFECT, `left operand of comma operator has no effect` [-Wunused-value], AND ITS COMPARISON,
+  `equality comparison result unused` [-Wunused-comparison] -- `inequality` for `!=`, `relational` for `<` and its kin --
+  (1.6.184; the read's notes, `ir_fold_note/3`, `dr_fold_after/2`): a file's comma is said before its own line's other words, as
+  clang says it while it reads the declaration, a block's after them, at the function's end, where clang's DiagRuntimeBehavior
+  delays it; a block's fold is said before its function's first word, and the notes keep the order of their read. Each was not
+  said. `test/c/commas.c`, `test/cpp/commas.cpp`. (1.6.184)
+- C'S COMMA AS AN ALIGNMENT IS NO INTEGER CONSTANT (1.6.184; C17 6.6/3): `_Alignas((1, 8))` and `aligned((1, 8))` in C are clang's
+  `'aligned' attribute requires integer constant`, after the comma's own word; a comma of the argument's own level is no argument
+  of one (`dr_align_top_comma/2`), and C++ takes the comma, a constant expression there. Each was taken, the alignment 8.
+  `test/c/commalign.c`. (1.6.184)
 - A CONSTANT CONDITION THAT NO CASE MATCHES (1.6.183; clang's ActOnFinishSwitchStmt, warn_missing_case_for_condition): a switch of
   no default whose condition folds, its value converted to the promoted type, which no case and no range holds -- `switch (0) {
   case 1: ...; }`, `switch (n)` over C's `const int n`, `switch ((char)300)`, a switch of no case -- says `no case matching
@@ -2978,6 +3007,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`). The name resolves as an
   `#include`'s; a code past 255 goes in as UTF-8; a resource nowhere is a `pp_error`. Reader `k89`. (0.93)
 
+- `#pragma message` AND `#pragma GCC warning` ARE WORDS OF THE FILE'S RUN (1.6.184; clang's PragmaMessageHandler,
+  `-W#pragma-messages`): `#pragma message "T"`, `#pragma message("T")`, `#pragma GCC warning "T"` and `("T")`, adjacent strings
+  joined and the escapes their values (`pp_pragma_texts/2`, `pp_pragma_strs/3`, `pp_str_body/3`, `pp_msg_text/2`), say `file:line:
+  warning: T [-W#pragma-messages]` at the pragma's line, in the program's top run and in `-E`'s; `#pragma clang warning` and
+  `#pragma GCC message` say nothing, as clang's. `-Wno-#pragma-messages` and `-Werror=#pragma-messages` act on them by clang's
+  group. Each said nothing. `test/c/pragmamsg.c`, the driver gate's check. (1.6.184)
+- `#pragma once` IN THE FILE COMPILED (1.6.184; clang's HandlePragmaOnce): `#pragma once in main file
+  [-Wpragma-once-outside-header]` at each one, in the program's top run and in `-E`'s (`pp_once_main/2`: the stack holds the file
+  alone, and no own header's run stands outside it); a header's says nothing. It said nothing. (1.6.184)
+
 ### Macro expansion and `#if`
 
 - Expansion follows the standard: an argument is expanded first unless `#` or `##` takes it (`pp_subst/4`); a paste is
@@ -3619,6 +3658,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the headers that it passed, each asked of the table as a use is. `-P` is taken and changes nothing: the flattened text
   holds no line marker. Both were `unknown argument`. The driver gate's check of 1.6.126 compares an empty file's list
   and a file's own macros with clang 23's. (1.6.126)
+
+- `-E` KEEPS A PRAGMA'S LINE AS CLANG'S PRINTER WRITES IT (1.6.184; clang's PrintPreprocessedOutput): each pragma that the run
+  does not take -- `clang diagnostic`, `STDC`, `GCC visibility`, `GCC diagnostic`, `pack`, `push_macro` and `pop_macro`, `GCC
+  poison`, `omp`, `clang loop`, an unknown one -- is written `#pragma` and its words, a run of white space one space
+  (`pp_pragma_raw/2`, the token `raw(A)`); `once`, `mark`, `region` and `endregion` are dropped; `#pragma message` is written
+  `#pragma message("T")` and `#pragma GCC warning` `#pragma GCC warning "T"`, the text's `"`, `\`, control bytes and each UTF-8
+  byte past ASCII `\NNN` in octal (`pp_msg_escape/2`, the token `msg(Kind, Text)`). `-E` wrote none. `test/c/pragmalines.c`.
+  (1.6.184)
+- `-E` SAYS THE PREPROCESSOR'S WORDS (1.6.184): a `#warning`, a `#pragma message`, a macro defined again, a predefined macro
+  defined again and a builtin macro undefined, each with the `In file included from` lines of its header -- the chain kept the
+  first time that the header says a word (`pp_e_chain_note/1`, `'$pp_e_chains'`), said where the words' file changes (the driver's
+  `dr_e_lead/1`) --, and the command line's macros' words; `-M` and `-MM` say none, as clang's `-M` implies `-w`. A library's
+  header says none, as a system header's says none (`dr_sys_ppw/1`, `ir_hdr_lib_path/1`): glibc's `<stdint.h>`, which defines
+  `__INT64_C` again, said it, and the Mac's gate's `-E -dM` held it to clang's, in this step's chain. `-E` said none of them.
+  `test/c/ewords.c` over `test/c/ewords/`. (1.6.184)
 
 ### The compiler's own headers
 
@@ -4329,6 +4383,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   alone (`ccl_fold_notes/2`, `ccl_fold_type/1`), and the unit keeps the notes as its item `'$gnu_folds'` before `'$expansions'`,
   so that a kept read says them too: the read folds such a bound to its value (`ccl_fix_bound/3`), and the lowering saw `int(3)`
   alone. A read inside another's keeps the outer's notes (`ccl_unit/3`). (1.6.183)
+- A COMMA IN A CONSTANT THAT THE READ FOLDS IS NOTED (1.6.184; clang's DiagnoseCommaOperator): in C and in C++, each place where
+  the read takes a constant -- an array's bound in every declarator and type's name (`ccl_suffix//2`), a bit-field's width, a
+  case's value, the argument of `_Alignas`, `alignas` and GCC's `aligned`, an enumerator's value, a static assertion's condition
+  and a file's object's initializer -- notes each comma whose left operand has no effect, `c(File, Line, Key, Scope)`, and a
+  comparison there, `k(File, Line, Kind, Key, Scope)` (`ccl_comma_at/3`, `ccl_comma_walk/2`, `ccl_comma_left/2`,
+  `ccl_comma_pure/1`): an operand of no effect is a literal, a name, an operator of no effect over them, a cast to a type that is
+  not void, sizeof; a conditional and a cast to void are none. A type's own bounds are its declarators' notes, not the enclosing
+  expression's. The Key is the file, the place of the expression's first token in the read's list and the comma's number, so that
+  a declarator that the read takes twice is noted once (`ccl_comma_once/3`); the Scope is `file` where no block holds the place,
+  else `block`. A block's static or extern object's fold is `g(File, Line, Name, ItemLine)`, the line of the item that holds it
+  (`ccl_block_folds/2`, `'$ccl_top_line'`). The read folds each such constant, and the lowering saw no comma: none was said. A
+  comma's left operand that is a function's name folds too, `enum { E = (g, 1) };`, which was `expression is not an integer
+  constant expression` (`ccl_const_eval/2`). (1.6.184)
 - AN UNDECLARED NAME IN AN OPERAND'S TYPE OF A CONSTANT THAT THE READ FOLDS IS REFUSED (1.6.183): C's enumerator and
   `_Static_assert` over `sizeof(N)` or `sizeof(N *)` of a name that names no type -- the reader's seeded names, `wchar_t` and
   `uid_t` with no header, among them -- are `use of undeclared identifier 'N'`, and behind a pointer `expected expression` after
@@ -6797,6 +6864,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   found. It was read as the library's: a silent miscompile, `0 7` where clang's build prints `3 7`, and no word. A header that
   `-isystem` or the library's places hold stays the system's, beside `-I` too. `test/c/angleown.c` and `test/c/angleown/sysown.c`
   over `test/c/angleown/`, the driver gate's check. (1.6.182)
+- ... THE FIRST DIRECTORY THAT HOLDS IT A USER'S (1.6.184; the mac job over 1.6.183): `<...>` is the program's own header only
+  where the first directory of the search that holds the name is a user's, by its absolute path, its trailing slashes aside
+  (`ccl_angle_own/2`, `ccl_same_dir/2`); where any user's directory stood the first directory that held the name was taken, so
+  under Homebrew's `$CPATH` on the Mac `<assert.h>` of the SDK's directory became a quoted `#include`, whose inclusion applied no
+  `NDEBUG` (`pp_assert_include/1`): the driver gate's `-DNDEBUG` program asserted. The driver gate's check, `-I` and `$CPATH`.
+  (1.6.184)
 
 ### The C++ summary cache
 
@@ -25050,10 +25123,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   volatile uses): `-M`'s and `-MD`'s library headers are the ones that this compiler reads, its own `<stddef.h>` and `<stdarg.h>`
   where clang's are its resource directory's, and in C++ libc++'s by the include path's name, `/usr/lib/llvm-23/include/c++/v1`
   where clang++ writes `/usr/lib/llvm-23/bin/../include/c++/v1`, and in the order of this compiler's run; `-MJ` is `unknown
-  argument`; a comma in a file's bound says no `left operand of comma operator has no effect`; `_Alignof` over an undeclared name
-  says no GNU word after its errors; C++20's `volatile` structured binding, `volatile auto [k] = s;`, is not read; `-E` says no
-  `#warning`, where clang's `-E` says it; a unit stops at its first error where clang says each of several; `-rtlib=` is `unknown
+  argument`; `_Alignof` over an undeclared name says no GNU word after its errors; C++20's `volatile` structured binding,
+  `volatile auto [k] = s;`, is not read; a unit stops at its first error where clang says each of several; `-rtlib=` is `unknown
   argument`, so the runtime library is the machine's clang's default.
+- WHAT 1.6.184 LEAVES (the rules of the pragma messages, of `-E`'s pragma lines and words and of a folded constant's comma):
+  `_Pragma("message(...)")` says no word, as its note's line is clang's count of its scratch space's tokens -- two for each
+  `_Pragma`, one for each `#`, `##`, `__LINE__` and kin, in the headers too --; a parenthesized comparison left of a folded
+  constant's comma says the comparison's words where clang says the comma's, as the read keeps no group; a folded constant's `&&`
+  of constant operands says no `-Wconstant-logical-operand`; a word that clang says at once in a function, an error of its
+  declarations, is said after a block's fold; C's compound literal whose bound folds says no `variable length array folded to
+  constant array`; and C's sizeof of an array type whose bound is no constant expression, in a file's initializer, is no
+  `initializer element is not a compile-time constant`.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
