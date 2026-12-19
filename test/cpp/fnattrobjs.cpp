@@ -36,4 +36,6 @@ __attribute__((const)) int m4 = 1, m5;
 __attribute__((const)) int (*fpm)(void);
 #define OBJ ob1
 __attribute__((const)) int (*OBJ)(void);
+#define fpo(x) x
+__attribute__((const)) int fpo;
 int main(void) { g(); return f(1) + y; }

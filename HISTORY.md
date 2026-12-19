@@ -496,6 +496,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.177 | on Apple's arm64 a constructor and a destructor that is not the deleting one return `this`, as clang++'s, the tables pair's cause; `-nostdinc`, `-nostdlibinc`, `-nobuiltininc`, `-nostdinc++`, `-cxx-isystem`, the long spellings of the include flags, `-I-` and a directory named twice as clang's; `-include`; `#pragma GCC system_header`, a linemarker's flag 3, `--system-header-prefix` and `-Wsystem-headers`; a file-scope object's word before a later `#warning` | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 722, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 44 of 44 broken copies caught |
 | 1.6.178 | an Apple system of any vendor as a Darwin target and the SDK's word of it as clang's -- a vendor other than Apple's, arm64 for aarch64 --, the check of Apple's other systems without the Mac's own macros, a thunk of an Apple arm64 D1's `this`, `-imacros`, `-include`'s and `-imacros`'s missing file under `-E`, a header lowered once by its file, `#include_next`'s absolute path, no unused-result word of a const function of no value | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 726, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 27 of 27 broken copies caught |
 | 1.6.179 | const and pure on a function of no value as clang's `attribute ignored`, in C and in C++ with its brackets' spelling, and on an object of any type `only applies to functions`; a pointer to a function's and a typedef's function type's attributes told; a predefined macro defined again by the file or by `-D` with its note at clang's `<built-in>` line, by the order of `module/gen-predeforder.pl`; a value's notes of a predefined macro; the note of the last `-D`; each macro of one line; under `-E` the program's own header's #include that finds nothing | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 729, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2454 and 1 mended, ccllib 806; 38 of 38 broken copies caught |
+| 1.6.180 | a pointer to a function's nonnull, sentinel, alloc_size, format and calling conventions by its function's type, its array's and C's `()`'s the object's words, declarators of other types each its own; a constant past 2^59 converted to a narrower type; `-E` after an #include that finds no file, its `In file included from` lines and the text after it; `-include`'s `./FILE`; a function-like macro's name as an object's; C++'s `packed` where it packs nothing and a tag's declaration alone in clang++'s words | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 735, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 53 of 53 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38568,3 +38569,76 @@ SDK's word of a triple that it does not fit, `warning: using sysroot for 'macOS 
 [-Wincompatible-sysroot]`, is this command's own, `cicilang: warning`, where clang's is `clang: warning`, and the check held the
 lines whole. Each word and each count is clang's. 1.6.180 holds the check to the words after the command's name. The job over
 this step is started with its commit.
+
+## 1.6.180 — a pointer to a function's words by its type, a wide constant's conversion, -E after a missing include, -include's name
+
+**1.6.180: WHAT 1.6.179 LEFT OF THE ATTRIBUTE WORDS AND OF THE INCLUDES IS TAKEN.** Each form was probed against clang 23 first, and
+each rule is held to clang's words by the driver gate.
+
+**A POINTER TO A FUNCTION'S WORDS BY ITS TYPE.** Each declarator of a pointer to a function keeps its function's type now: each
+parameter's kind, whether `...` ends them, whether the result is a pointer, and whether the declarator is an array. A calling
+convention and `noreturn`, attributes of a function's type, say a function's words, `'stdcall' calling convention is not supported
+for this target`, once for every declarator. `nonnull` is `'nonnull' attribute applied to function with no pointer arguments`
+where no parameter is a pointer; `sentinel` is `'sentinel' attribute only supported for variadic functions` of an object with no
+`...`, the subject's word of a typedef and a member, and `requires named arguments` of C's `()`; `alloc_size` is `'alloc_size'
+attribute only applies to return values that are pointers`, or its errors of a parameter out of bounds and of one of no integer
+type; `format` is `format argument not a string type`, its errors of a parameter out of bounds and GCC's word of a function with
+no `...`. An array of the pointers and C's `()` say the object's words. Declarators of other types under one list say each one's
+words in their order. Each said nothing, or the object's word. Seven attributes over the shapes of a pointer to a function and
+fourteen declarations of several declarators, and alloc_size's and format's arguments against the parameters, in C and in C++ on two machines, hold the rules to clang's.
+
+**A CONSTANT PAST THE ENGINE'S INTEGERS.** `char g = __LONG_MAX__;` is clang's `implicit conversion from 'long' to 'char' changes
+value from 9223372036854775807 to -1`, with its note at the predefined macro's line. The value past 2^59 is a wide value, whose
+comparison with the target's limits threw and said nothing; its text and its low bits are the word's now, and the note
+finds the macro by that value too.
+
+**-E AFTER AN #include THAT FINDS NO FILE.** Clang's -E says the fatal error and goes on with the text to the file's end, and its
+exit is 1; with -o it writes no file. -E stopped at the error, and a header's error had no `In file included from` lines. Each
+#include of -E notes its line now, and the first error is kept until the text is written; a header that `-imacros` reads
+is led by `In file included from <built-in>:1:`, as `-include`'s is.
+
+**-include's FILE BY ITS NAME.** A file that `-include` or `-imacros` names by a relative path is `./w.h` in clang's words, as its
+lookup from the working directory writes it, `././w.h` of `./w.h`; it was the absolute path.
+
+**THREE FORMS BESIDE THEM.** An object's name that a function-like macro has and no `(` calls, `int fpo;` after `#define fpo(x)
+x`, is told as a name, its attributes' words said. `pure` and `const` on a block's object, which 1.6.179 said, leave
+the Not done list. C++'s `packed` where it packs nothing is `'packed' attribute ignored`, as C's
+is, and a C++ tag's declaration alone is clang++'s `'static' is not permitted on a declaration of a type`; C++ said neither.
+
+**THE MAC JOB OVER 1.6.178 FOUND ONE WORD.** Its driver gate's check of each triple's default CPU held the lines whole, and an
+SDK's word of a triple that it does not fit is this command's own on a Mac, `cicilang: warning: using sysroot for 'macOS 15.5'
+but targeting ...`, where clang's is `clang: warning: ...`; each word after the name and each count is clang's. The check holds
+the words after the command's name now.
+
+**WHAT THE PROBES FOUND.** Each fixture was built by clang 23 and by this compiler, with `-fsyntax-only` on x86-64 and on
+aarch64, and the words were compared line by line. Four attributes of a function's type said no word on a pointer to a
+function where clang says one: `pcs` and `nocf_check`, and `regparm` and `stdcall` on aarch64. None of them is said of a
+function or of an object either; that rule is not of a pointer's type, and the four left the fixtures for the Not done list's
+line of the other words of `-Wignored-attributes`. `__LONG_MAX__`'s note was said twice, once by its value's macro and once by
+the first macro of the line; the macro's value past 2^59 is read by its text now (`dr_macro_eval/2`). The text of -E after
+the error had clang's tokens with other white space: the check compares the text with no white space, and the words and the
+exit whole.
+
+The lowering is 338.
+
+**THE BROKEN COPIES.** 53 copies of the step's rules, each a tree with one rule broken and run through the check that names
+the rule: the driver gate's seven checks of the step and 1.6.179's of const and pure. Each is caught. The first run, over 52,
+caught 47. Of the five that it did not catch, three broke forms that no fixture had, and the fixtures have them now: a
+declarator inside another, whose function's result is the outer pointer, `int (*(*fz1)(void))(int)`, with `alloc_size`,
+`nonnull` and `sentinel`; two #include lines under -E that find no file, of which clang says the first alone; and a C++ class
+whose key a `packed` list follows with no body, `class __attribute__((packed)) A3;`. One broke a guard of a result whose type
+the tokens did not tell, a typedef's name among the specifiers: the walk reads the file's typedefs for it now, a pointer where
+a `*` or a pointer's typedef makes it one, and the guard is gone, `VP (*zt1)(int)` after `typedef void *VP;` the error of its
+argument as clang's, where it said nothing. One broke the resets of -E's globals after its run, which no run reaches, since
+the run sets them at its start: they are gone. The second run, over the final code, caught each of the 53.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over its tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (722 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (13 s); the compile gate GREEN, 745 ok and 0 failed (76 s); the driver GREEN, 735 ok and 0 failed (1858 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (238 s); the cross gate GREEN, 396 ok (495 s); the library read GREEN, 24 ok (435 s); the C++ gate GREEN, 2455 ok (2524 s); the ccllib gate GREEN, 806 ok (2165 s).
+
+**THE CROSS GATE'S FIRST RUN.** The cross gate caps each C++ build by the sum of every cocolog run on the box (`ccl_xcapped`,
+`ccl_cocolog_rss`). Its first run in the chain ran beside the next step's broken copies, against the owner's rule of one
+guarded run at a time, and its 28 C++ builds and pairs were killed past 2800 MB; its 368 C checks passed. It ran again alone,
+over the same tree, and the line above is that run's.
+
+**THE MAC JOB OVER 1.6.179** (run 50458030056) was cancelled 49 minutes in, while its driver gate ran, by no step of this
+session: its reader and compile gates were GREEN, and 361 of the driver gate's checks had passed with none failed. The objects
+gate, the proof and the Mac's gate did not run. The job over this step's commit runs them.

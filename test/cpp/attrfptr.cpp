@@ -98,6 +98,15 @@ typedef __attribute__((unused)) int TF20(const char *, ...);
 typedef __attribute__((unused)) int (*TP20)(int);
 void g20(void) { __attribute__((unused)) int (*lp)(int) = 0; (void)lp; }
 struct S20 { __attribute__((unused)) int (*mp)(int); };
+__attribute__((packed)) int (*o22)(const char *, ...);
+typedef __attribute__((packed)) int TF22(const char *, ...);
+typedef __attribute__((packed)) int (*TP22)(int);
+void g22(void) { __attribute__((packed)) int (*lp)(int) = 0; (void)lp; }
+struct S22 { __attribute__((packed)) int (*mp)(int); };
+__attribute__((packed)) int pk_obj;
+class PK : public S22 { __attribute__((packed)) int (*mq)(int); };
+class __attribute__((packed)) PKC { char c; int i; };
+static struct PKW { int w; };
 __attribute__((nonnull)) int (*on)(const char *);
 typedef __attribute__((nonnull)) int TFN(const char *);
 typedef __attribute__((nonnull)) int (*TPN)(char *);

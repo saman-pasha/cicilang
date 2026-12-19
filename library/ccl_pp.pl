@@ -1769,11 +1769,12 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
         ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out1],
                                         ( Spec = local(_), ccl_own_header(Path) -> pp_pack_before(Path, P0), pp_own_include(Spec, Path, L), pp_pack_after(P0, L, Out1, Out) ; Out1 = Out, pp_lib_include(Spec, Path, L, Cmp) )   % #pragma pack's cap across the program's own header (1.6.104, pp_pack_after/4)
         ;   pp_once_in(Path) -> Out0 = Out
-        ;   nb_setval('$pp_mt_line', L), pp_include_file(Path, Out0, Out) )
+        ;   nb_setval('$pp_mt_line', L), ( nb_current('$pp_e_top', T2), T2 \== none -> pp_e_include(From, L, Path, Out0, Out) ; pp_include_file(Path, Out0, Out) ) )
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
-    ;   pp_e_top_file(From) -> pp_spec_name(Spec0, N), atomic_list_concat(['''', N, ''' file not found'], M), throw(pp_fatal(L, M))   % -E: the run stops, as clang -E's (1.6.24)
-    ;   nb_current('$pp_e_top', T), T \== none, atom(From), ccl_own_header(From) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % -E: in the program's own header too, at its line (1.6.179)
+    ;   pp_e_top_file(From) -> pp_spec_name(Spec0, N), atomic_list_concat(['''', N, ''' file not found'], M), pp_e_stop(pp_fatal(L, M)), Out0 = Out   % -E: clang -E's error (1.6.24), and the text goes on (1.6.180)
+    ;   nb_current('$pp_e_top', T), T \== none, atom(From), ccl_own_header(From) -> pp_missing_words(Spec0, From, K, M), ( nb_current('$pp_e_fatal', none) -> pp_own_stop(From) ; true ),   % -E: in the program's own header too, at its line (1.6.179)
+        ( K == fatal -> pp_e_stop(error(pp_fatal(M, here(From, L)), _)) ; pp_e_stop(error(refusal(M, here(From, L)), _)) ), Out0 = Out
     ;   Out0 = Out ).
 %% AN #include WHOSE OPERAND IS NO NAME, AS WRITTEN OR AS ITS MACROS MAKE IT, IS REFUSED IN THE PROGRAM'S FILE (1.6.22; C17
 %% 6.10.2/4): clang's `expected "FILENAME" or <FILENAME>' at its line, where it was dropped with no word and the program
@@ -1818,6 +1819,13 @@ pp_own_stop(H) :- ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), rever
 %% run in clang -E's words; a header's is passed over still, since a branch that this preprocessor takes and clang's does
 %% not may include a file that no build asks
 pp_e_top_file(F) :- nb_current('$pp_e_top', T), T \== none, F == T.
+%% ... AND -E GOES ON AFTER IT (1.6.180; clang's Preprocessor after a fatal error): the first error is kept, '$pp_e_fatal', the
+%% #include is passed over and the text goes on, so that the answer is the whole text and the error after it, and -o's file is not
+%% written (dr_preprocess/2); each #include of -E notes its line, for the `In file included from' lines of a header's error, the
+%% file's #include first, -include's at `<built-in>:1'. The run stopped at the error, and a header's said no such line
+pp_e_stop(E) :- ( nb_current('$pp_e_fatal', none) -> nb_setval('$pp_e_fatal', E) ; true ).
+pp_e_include(From, L, Path, Out0, Out) :- ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]),
+    ( pp_include_file(Path, Out0, Out) -> nb_setval('$pp_own_chain', Ch0) ; nb_setval('$pp_own_chain', Ch0), fail ).
 %% AN #include INSIDE AN ITEM OF THE TOP RUN IS ITS FILE'S TEXT IN PLACE (0.310; C17 6.10.2/3, the directive replaced by
 %% the entire contents of the file): where the run's output stands inside braces, parentheses or brackets, or after `='
 %% (pp_top_inner/0), the file is run in the run, as a header's run takes an #include, under the macros in force -- an
