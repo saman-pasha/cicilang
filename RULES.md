@@ -1878,6 +1878,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   after its `In file included from`, which it lacked. All were said after the read, before every word of the lowering. A
   build that lowers not (`-ast-dump`, a missing `#include`, an own header's stop) and a read that stops say them first,
   as before (`dr_pp_now/2`). The driver gate's checks of 1.6.120. (1.6.120)
+- A FILE-SCOPE OBJECT'S WORD IS SAID WHERE ITS DECLARATION ENDS (1.6.177; Sema checks a file-scope initializer as the
+  parse ends the declaration, in no body; `'$ir_file_words'` that `ir_warn/1` writes, `dr_file_word/2` in
+  `dr_emit_key/3`; fixture `test/c/fileorder.c` over `fileorder_h.h`, 13 words in the driver gate): the word of a
+  file-scope object's initializer has its own line's place, so a later `#warning` is said after it, an earlier one before
+  it, in the command's file and in a header. Such a word took the place of the next body's end: `static char a1 = 300;`
+  before `#warning mid` was said after the directive.
 - One `awk` pass in `bin/cicilang` splits the answer. `: error: `, `: warning: ` and `: note: ` lines go to stderr. The
   `cicilang: ...` lines (but `cicilang: ok`) and `unit(...)` lines go to stdout. All else is DROPPED; under `-E` the
   text passes. (0.44, 0.93)
@@ -2091,7 +2097,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `unknown argument`, and neither variable was read: a Mac's Homebrew `<libintl.h>`, which the CI's `$CPATH` names, was not
   found where an SDK is the root (the mac job of 1.6.174, the formats' checks in C and C++).
 - A SYSTEM HEADER SAYS NO WARNING (1.6.176; clang's DiagnosticsEngine, SuppressSystemWarnings and SrcMgr::C_System;
-  `ccl_sys_header/1`, `ccl_sys_dirs/1`, `dr_sys_word/1`, `dr_sys_ppw/1`; fixtures `test/c/syswarn.c`, `syswarn_root.c`,
+  `ccl_sys_header/1`, `ccl_sys_dirs/1`, `dr_sys_word/2`, `dr_sys_ppw/1`; fixtures `test/c/syswarn.c`, `syswarn_root.c`,
   `syswarn_undecl.c`, `syswarn_err.c`, `syswarn_missing.c` and `syswarn_stop.c` over `test/c/incdirs/sw/`, each header a
   constant that its `char` does not hold, a `#warning` and a macro defined twice; the driver gate's ten forms): a header
   under a directory of `-isystem`, `-iwithsysroot`, `-idirafter`, `-iwithprefix`, `-iframework`, `-iframeworkwithsysroot`
@@ -2101,6 +2107,41 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `#warning` and its errors are said (a Darwin target's section that Mach-O refuses among them). An `-I` directory's and
   an `-F` directory's headers say each word. Each was said, as a header of the program's own. The header is read as
   before: a library's place, or `<...>`, makes it the library's.
+- THE INCLUDE PATH'S REMAINING FLAGS ARE CLANG'S (1.6.177; clang's driver, InitHeaderSearch and HeaderSearch's
+  RemoveDuplicates; `bin/cicilang`'s `nostd(K)`, `dr_inc_kinds/2`, `ccl_toolchain_dirs/1`, `ccl_user_kinds/2`,
+  `ccl_dedup_dirs/3`; the driver gate's 33 forms over `test/c/incdirs/`, six of them in C++): `-nostdinc` searches no
+  directory of this compiler's or the target's, `-nostdlibinc` this compiler's own alone -- no C++ library's either --,
+  `-nobuiltininc` no directory of this compiler's own, and `-nostdinc++` no C++ library's; `-cxx-isystem D` is a system
+  directory in C++ and nothing in C; `--include-directory`, `--include-directory-after`, `--include-prefix`,
+  `--include-with-prefix`, `--include-with-prefix-before` and `--include-with-prefix-after`, with a space or `=`, are
+  `-I`, `-idirafter`, `-iprefix`, `-iwithprefix`, `-iwithprefixbefore` and `-iwithprefix`; and `-I-` is clang's `'-I-' not
+  supported, please use -iquote instead`. A DIRECTORY NAMED TWICE IS SEARCHED ONCE: the first place stays, but a user's
+  directory -- `-I`'s, `-F`'s, `$CPATH`'s -- that a system directory names again goes from the user's places, the system
+  one staying: `-I d1 -I d2 -isystem d1` and `-I d1 -idirafter d1 -I d2` search d2 first. The store's key names the flags
+  of the first four (`ccl_kb_dirs_key/1`). Each flag was `unknown argument`, `-I-` the directory `-`, and each place of a
+  directory was searched, the first first.
+- -include FILE (1.6.177; clang's InitPreprocessor AddImplicitInclude; `pp_preincludes/2`, `pp_pre_top/1`, `dr_place/2`;
+  fixture `test/c/preinc.c` over `test/c/preinc/inc1.h` and `inc2.h`, six forms built and run, and one under `-E`): each
+  FILE is an `#include "FILE"` ahead of the command's file, in the command's order, so a later one sees an earlier one's
+  macros; the working directory's FILE first, by its own path, as clang looks there first; `-include`, `-includeFILE`,
+  `--include FILE` and `--include=FILE`; a FILE that is nowhere is `<built-in>:1: fatal error: 'FILE' file not found`. It
+  holds under `-E` too, and the store's key names the files (`ccl_kb_dirs_key/1`). It was `unknown argument`.
+- A SYSTEM HEADER'S OTHER MARKS (1.6.177; clang's PragmaSystemHeaderHandler, PPDirectives' linemarker flags,
+  HeaderSearch::SystemHeaderPrefixes and DiagnosticsEngine's SuppressSystemWarnings; `pp_system_header_pragma/1`,
+  `pp_line_flags/2`, `pp_sys_seg/3`, `pp_note_written/2`, `ccl_sys_place/2`, `ccl_sys_seg/2`, `ccl_sys_prefix/1`,
+  `dr_sys_word/2`; fixtures `test/c/sysmark_pragma.c`, `sysmark_main.c`, `sysmark_lines.c`, `sysmark_prefix.c`,
+  `sysmark_prefix2.c`, `sysmark_two_a.c` with `sysmark_two_b.c`, `sysmark_missing.c` and `sysmark_kept.c` over
+  `test/c/sysmarks/`; the driver gate's 19 forms): `#pragma GCC system_header` and `#pragma clang system_header` make the
+  rest of a header a system header's, and in the command's file are `#pragma system_header ignored in main file
+  [-Wpragma-system-header-outside-header]`; a linemarker's flag 3, `# 1 "f.h" 3`, makes the lines after it a system
+  header's up to the file's next marker, the command's file's own lines among them; `--system-header-prefix=P` makes a
+  header whose `#include` writes a name that begins with P a system header's and `--no-system-header-prefix=P` a user's,
+  the command's last prefix of the name deciding, the name of the `#include` that entered the file first; `-Wsystem-headers`
+  says every word of a system header, and the last of it and `-Wno-system-headers` decides. Such a place says its `#warning`
+  and its errors alone, as a system directory's (1.6.176), the preprocessor's words before a stop too. A unit's marks are
+  its own: a header that one unit of the command marks by a pragma under its macro is no system header's in the next
+  (`ccl_sys_seg/2` asks the segment's unit). The pragma was taken with no word, flag 3 was read as nothing, and the two prefix flags and
+  `-Wsystem-headers` were `unknown argument` or taken with no act.
 - A LINUX TARGET'S DIRECTORIES ARE NO MAC'S (1.6.176; `ccl_local_dirs/1`, `ccl_sdk_dirs/1`; the reader gate's `k187`): a
   Darwin target with no root searches /usr/local/include, /opt/homebrew/include and the Command Line Tools' and Xcode's
   SDKs, and a Linux target /usr/local/include and none of the others. On a Mac a Linux target read the SDK's `<string.h>`,
@@ -2685,6 +2726,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `#include` or `#import` enters it again, as `#pragma once` keeps it; a file that an `#include` entered is not entered by
   `#import`. Its word `#import is a language extension` is `-pedantic`'s alone. It was passed over with no word: `#import
   "h.h"` read nothing, and the build failed at the header's first name.
+- A FILE IS ONCE BY ITSELF, NOT BY ITS SPELLING (1.6.177; clang's FileEntry; `pp_once_in/1`, `pp_once_key/2`; fixture
+  `test/c/sysmark_prefix2.c` over `test/c/sysmarks/pfx/p.h`, the driver gate's form m13): `#pragma once` and `#import` keep
+  the file's absolute path, and an `#include` asks it so, so `#include "./pfx/p.h"` after `#include "pfx/p.h"` enters
+  nothing. The second spelling entered the file again, `redefinition of 'p1'`.
 - A NAME THAT NOTHING DEFINES BEFORE A `(` IN A CONDITION IS CLANG'S ERROR (1.6.166; clang's `EvaluateValue`,
   err_pp_function_like_macro_not_defined; reader 294; `pp_cond_fnlike/2` in `pp_cond_nums/2`): `#if FOO(1)` is
   `function-like macro 'FOO' is not defined` at the directive's line, in an operand that `&&` or `||` does not evaluate
@@ -13028,6 +13073,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. Since 1.6.150 every class's
   tables are compared, Both's, Nest's, VD's, VD2's, VE's and Dia's groups among them, and Nest and Dia, whose constructors
   are inline in clang++'s unit, catch a group out of order or written apart: the program crashed. (1.6.149, 1.6.150)
+- ON APPLE'S arm64 A CONSTRUCTOR AND A DESTRUCTOR THAT IS NOT THE DELETING ONE RETURN `this` (1.6.177; clang's
+  AppleARM64CXXABI, HasThisReturn; `ir_this_ret/1`, `ir_ret_this/3`, `ir_ita_cdtor/1` and its walk of the Itanium symbol;
+  fixture `test/cpp/thisret.cpp`, a key function's destructor, a virtual base, a template, an unnamed namespace's class and
+  a local class, held to clang++'s result types on four targets and run; the reader gate's `k188`; the Mac's tables pair):
+  a definition whose symbol's last part is `C1`, `C2`, `D1` or `D2`, a local class's too, has the result `ptr`, and each
+  `ret void` returns its first parameter, as clang++'s `define ptr @_ZN5ShapeD2Ev(ptr returned %0)`; an alias of it has
+  its type. A call of one stays `call void`, which LLVM takes. `D0`, a thunk and every other target, x86-64's Apple systems
+  among them, keep `void`. clang++'s code at -O2 takes what such a call returns: its deleting destructor of a class over a
+  base calls the base destructor and hands x0 to `operator delete`, so the pair of `test/cpp/link/tables_main.cpp` and
+  `tables_helper.cpp` stopped with `pointer being freed was not allocated` on Apple silicon (the mac jobs over 1.6.174 and
+  1.6.175).
 - AN OVERRIDE DEFINED OUT OF ITS CLASS HAS ITS ITANIUM THUNKS (1.6.151; Itanium 5.1.4's `<call-offset>`, 2.5.4;
   `cpp_ita_thunks/3` after `cpp_table_links_/3`, their symbols in `cpp_member_itas/0`): for each secondary table of the
   class whose slot holds the class's own override through an adjustment of `this`, a function `_ZThn16_NK2TX1gEv` -- `this`
@@ -24660,15 +24716,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none (the macros are predefined since 1.6.176).
-- THE TABLES PAIR ON A MAC (the mac job over 1.6.174): `test/cpp/link/tables_main.cpp` by cicilang++ with `tables_helper.cpp`
-  by clang++ at -O2 stops with `pointer being freed was not allocated` at main+0xf00 on Apple silicon, where it runs on
-  x86-64 and aarch64 Linux, and the job over 1.6.175 stopped so too. THE CAUSE (found by a probe after 1.6.176's chain): on
-  Apple's arm64 a constructor and a destructor that is not the deleting one return `this` (clang's AppleARM64CXXABI,
-  HasThisReturn: `define ptr @_ZN5ShapeD2Ev(ptr returned %0)`), and clang++'s code at -O2 uses that value -- `Sq`'s deleting
-  destructor calls `Shape`'s base destructor and branches to `_ZdlPvm` with x0 as it returns. cicilang++'s `Shape::~Shape()`
-  returns nothing, so the delete took what x0 held after its body. Its constructors and destructors, and its calls of them,
-  are to return `this` on Apple's arm64 as clang++'s do; the Mac's gate keeps a failed pair's evidence since 1.6.176
-  (`keep_pair`).
+- WHAT 1.6.177 LEAVES (the rules of the include path's flags, a system header's marks and `this` on Apple's arm64): a C
+  library header's `#include` that the path does not find says nothing, so `-nobuiltininc` reads `<stdio.h>` with no
+  `<stddef.h>` where clang stops with `'stddef.h' file not found`; `-imacros FILE` is `unknown argument`; under
+  `-Wsystem-headers` a system header's conversion word before a missing header's fatal error is not said, as the read's
+  stop says the preprocessor's words alone; a thunk of a `D1` by a virtual base (`_ZTv0_n24_N3LowD1Ev`) returns `ptr` in
+  clang++'s IR and `void` here -- no caller of a thunk takes its value --; the tables pair's run on Apple silicon is
+  the mac job's to prove; and a header of the program's own that two spellings include -- `"./g.h"` and `"g.h"` -- says
+  its lowering's words twice, its text once by its guard or `#pragma once`, where clang says each once. THE MAC JOB OVER 1.6.176 found
+  two more: clang's SDK word of a Darwin triple whose vendor is not Apple's -- `using sysroot for 'macOS 15.5' but targeting
+  'x86_64-unknown-macosx12.0.0'` --, which this compiler says not, and its `arm64` where the triple writes `aarch64`, which
+  this compiler's word keeps; and the check of Apple's other systems sums `-E -dM` with the two macros that a Mac's clang has
+  as its own.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the
   alignments, 1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at
   the instance, where clang++ says the word at the template's line and the note `in instantiation of template class

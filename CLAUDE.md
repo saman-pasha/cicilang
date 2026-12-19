@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.176 the versions are: the module 1.6.176 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 304 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 334 (`ccl_lowering_version/1`,
+At 1.6.177 the versions are: the module 1.6.177 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 305 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 335 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -809,7 +809,12 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             environment's directories, syswarn.c, syswarn_root.c, syswarn_undecl.c, syswarn_err.c,
                             syswarn_missing.c and syswarn_stop.c over incdirs/sw/, a system directory's header that says
                             no warning, and hashimport.c over imp_a.h, imp_b.h and imp_c.h and hashimport_lib.c over
-                            syslib/include/lk_import.h, #import, each for the driver gate (1.6.176)
+                            syslib/include/lk_import.h, #import, each for the driver gate (1.6.176); sysmark_pragma.c,
+                            sysmark_main.c, sysmark_lines.c, sysmark_prefix.c, sysmark_prefix2.c, sysmark_two_a.c with
+                            sysmark_two_b.c, sysmark_missing.c and sysmark_kept.c over sysmarks/, a system header by
+                            #pragma GCC and clang system_header, by a linemarker's flag 3 and by --system-header-prefix,
+                            preinc.c over preinc/, -include's files, and fileorder.c over fileorder_h.h, a file-scope
+                            object's word beside a #warning, each for the driver gate (1.6.177)
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -821,6 +826,12 @@ test/c/incdirs/             the include path's directories (1.6.176): a, b, c, d
                             $CPLUS_INCLUDE_PATH; sw/, a header in each kind of directory -- isys, iaft, iwp, root/usr/include,
                             fwk, fF, cinc, wsr/sw and wsr/fws --, a constant that its char does not hold, a #warning and a
                             macro defined twice, for the check of a system header's warnings
+test/c/sysmarks/            a system header's other marks (1.6.177): ps.h, #pragma GCC system_header, pc.h, #pragma clang
+                            system_header, pt.h, the pragma under a macro, pn.h, the pragma and no preprocessor's word, and
+                            pfx/p.h, a header that --system-header-prefix names, each a constant that its char does not hold,
+                            and the most of them a #warning and a macro defined twice
+test/c/preinc/              -include's files (1.6.177): inc1.h, a macro and an object, and inc2.h, a macro and an object
+                            that inc1.h's macro asks for
 test/c/roots/               two roots of headers (1.6.174): lin, a Linux target's -- usr/local/include, usr/include and
                             its two multiarch directories, include --, and sdk, a Darwin target's -- usr/local/include
                             and usr/include --, each header rm1.h to rm4.h a value of its own, for the driver gate's
@@ -1458,7 +1469,9 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             ../c/syslib/include/lk_depouter.h, the nested header's deprecated function of C linkage, and
                             aftererr_tok.cpp, the words around an error of the file's tokens, for the driver gate
                             (1.6.173); alignargs.cpp, an alignment's argument that clang++ refuses, with its notes of the
-                            constant evaluation, and the forms that it takes, for the driver gate (1.6.175)
+                            constant evaluation, and the forms that it takes, for the driver gate (1.6.175); thisret.cpp,
+                            constructors and destructors whose result is this on Apple's arm64, held to clang++'s result
+                            types on four targets and run, for the driver gate (1.6.177)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

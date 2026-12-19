@@ -84,6 +84,31 @@ while [ $# -gt 0 ]; do
     -o*) out="${1#-o}" ;;
     -O0|-O1|-O2|-O3|-Os|-Oz) opt="$1" ;;
     -O|-Og) opt="-O1" ;;   # -O is -O1, and -Og's code is -O1's with its macros, `__OPTIMIZE__' among them, as clang's (1.6.161: both were `unknown argument')
+    -nostdinc) opts="$opts nostd(all)," ;;   # NO STANDARD DIRECTORY (1.6.177; clang's -nostdinc, -nostdlibinc, -nobuiltininc and -nostdinc++): none of the
+    -nostdlibinc) opts="$opts nostd(lib)," ;;   # target's and this compiler's own, the compiler's own alone, the target's alone, no C++ library's; each was
+    -nobuiltininc) opts="$opts nostd(builtin)," ;;   # `unknown argument'
+    -nostdinc++) opts="$opts nostd(cxx)," ;;
+    -cxx-isystem) need "$@"; shift; [ "${CICILANG_LANG:-c}" = cpp ] && sysinc="$sysinc include($(q "$1")), sysdir($(q "$1"))," ;;   # C++'s system directory (1.6.177), which C takes and leaves
+    -cxx-isystem?*) [ "${CICILANG_LANG:-c}" = cpp ] && sysinc="$sysinc include($(q "${1#-cxx-isystem}")), sysdir($(q "${1#-cxx-isystem}"))," ;;
+    -I-) echo "$me: error: '-I-' not supported, please use -iquote instead" >&2; exit 1 ;;   # as clang refuses it (1.6.177: it was the directory `-')
+    --include-directory) need "$@"; shift; opts="$opts include($(q "$1"))," ;;   # THE LONG SPELLINGS (1.6.177; clang's aliases): -I, -idirafter, -iprefix,
+    --include-directory=*) opts="$opts include($(q "${1#--include-directory=}"))," ;;   # -iwithprefix and -iwithprefixbefore; each was `unknown argument'
+    --include-directory-after) need "$@"; shift; aft="$aft after_include($(q "$1")), sysdir($(q "$1"))," ;;
+    --include-directory-after=*) aft="$aft after_include($(q "${1#--include-directory-after=}")), sysdir($(q "${1#--include-directory-after=}"))," ;;
+    --include-prefix) need "$@"; shift; ipre="$1" ;;
+    --include-prefix=*) ipre="${1#--include-prefix=}" ;;
+    --include-with-prefix-before) need "$@"; shift; wpb="$wpb include($(q "$ipre$1"))," ;;
+    --include-with-prefix-before=*) wpb="$wpb include($(q "$ipre${1#--include-with-prefix-before=}"))," ;;
+    --include-with-prefix|--include-with-prefix-after) need "$@"; shift; wpa="$wpa after_include($(q "$ipre$1")), sysdir($(q "$ipre$1"))," ;;
+    --include-with-prefix=*|--include-with-prefix-after=*) _wp="${1#*=}"; wpa="$wpa after_include($(q "$ipre$_wp")), sysdir($(q "$ipre$_wp"))," ;;
+    -include) need "$@"; shift; opts="$opts preinclude($(q "$1"))," ;;   # A FILE INCLUDED AHEAD OF THE COMMAND'S (1.6.177; clang's -include): it was `unknown argument'
+    -include?*) opts="$opts preinclude($(q "${1#-include}"))," ;;
+    --include) need "$@"; shift; opts="$opts preinclude($(q "$1"))," ;;
+    --include=*) opts="$opts preinclude($(q "${1#--include=}"))," ;;
+    --system-header-prefix) need "$@"; shift; opts="$opts sysprefix(yes, $(q "$1"))," ;;   # A SYSTEM HEADER BY THE NAME WRITTEN (1.6.177; clang's
+    --system-header-prefix=*) opts="$opts sysprefix(yes, $(q "${1#--system-header-prefix=}"))," ;;   # --system-header-prefix and --no-system-header-prefix,
+    --no-system-header-prefix) need "$@"; shift; opts="$opts sysprefix(no, $(q "$1"))," ;;   # the longest prefix of the #include's name deciding)
+    --no-system-header-prefix=*) opts="$opts sysprefix(no, $(q "${1#--no-system-header-prefix=}"))," ;;
     -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
     -idirafter) need "$@"; shift; aft="$aft after_include($(q "$1")), sysdir($(q "$1"))," ;;   # a system directory, as clang's After group (1.6.176)

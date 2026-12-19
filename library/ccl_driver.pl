@@ -57,6 +57,11 @@ dr_setup(Options, Flags) :-
     findall(D, ( member(O, Options), ( O = define(_) ; O = undef(_) ), D = O ), Ds), ccl_pp_cmdline(Ds),                       % -D and -U (0.112): the macros the command line defines and undefines, before every file's own
     retractall(ccl_include_dir(_)), forall(member(include(D0), Options), ( dr_sysroot_dir(D0, D), assertz(ccl_include_dir(D)) )),   % -iwithsysroot's and -iframeworkwithsysroot's under the root (1.6.176, dr_sysroot_dir/2)
     findall(D, ( member(sysdir(D0), Options), dr_sysroot_dir(D0, D) ), SyDs), nb_setval('$ccl_sys_dirs', SyDs),   % the system directories that the command names (1.6.176, ccl_sys_header/1)
+    dr_inc_kinds(Options, IKs), nb_setval('$ccl_inc_kinds', IKs), ccl_include_path_reset,   % each search directory a user's or a system's, for the path's duplicates (1.6.177, ccl_dedup_dirs/3)
+    findall(N, member(nostd(N), Options), NSs), nb_setval('$ccl_nostd', NSs),
+    findall(F, ( member(preinclude(F0), Options), ( exists_file(F0) -> absolute_file_name(F0, F) ; F = F0 ) ), PIs), nb_setval('$ccl_preincludes', PIs),   % -include (1.6.177, pp_preincludes/2)   % -nostdinc and its kin (1.6.177, ccl_toolchain_dirs/1)
+    findall(Y-P, member(sysprefix(Y, P), Options), SPs), nb_setval('$ccl_sysprefix', SPs), nb_setval('$pp_inc_written', []),   % --system-header-prefix and --no- (1.6.177, ccl_sys_header/1)
+    ( findall(W, ( member(wopt(W), Options), memberchk(W, ['system-headers', 'no-system-headers']) ), SWs), last(SWs, 'system-headers') -> nb_setval('$dr_sys_warn', yes) ; nb_setval('$dr_sys_warn', no) ),   % -Wsystem-headers, the last of it and -Wno- (1.6.177, dr_sys_word/2)
     % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
@@ -79,6 +84,12 @@ dr_setup(Options, Flags) :-
 dr_sysroot_dir(wsr(D), A) :- !, ( sub_atom(D, 0, 1, _, '/'), dr_withsysroot(R) -> atom_concat(R, D, A) ; A = D ).
 dr_sysroot_dir(fw(D0), fw(D)) :- !, dr_sysroot_dir(D0, D).
 dr_sysroot_dir(D, D).
+%% ... AND EACH ONE A USER'S OR A SYSTEM'S (1.6.177): `include(D)' that `sysdir(D)' follows is a system directory's -- -isystem's,
+%% -iwithsysroot's, -iframework's, -cxx-isystem's, $C_INCLUDE_PATH's --, any other a user's -- -I's, -F's, $CPATH's
+dr_inc_kinds([], []).
+dr_inc_kinds([include(D0), sysdir(D0)|Os], [sys(D)|Ks]) :- !, dr_sysroot_dir(D0, D), dr_inc_kinds(Os, Ks).
+dr_inc_kinds([include(D0)|Os], [usr(D)|Ks]) :- !, dr_sysroot_dir(D0, D), dr_inc_kinds(Os, Ks).
+dr_inc_kinds([_|Os], Ks) :- dr_inc_kinds(Os, Ks).
 dr_withsysroot(R) :- ccl_root_os(darwin), !, ccl_root(R).
 dr_withsysroot(R) :- ( nb_current('$ccl_isysroot', R), R \== none -> true ; nb_current('$ccl_sysroot', R), R \== none ), atom(R).
 %% THE OBJECT'S CPU AND ITS FEATURES, AS CLANG READS THE FLAGS (1.6.46, the owner's decision: clang's default, the host's on
@@ -525,7 +536,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -2245,9 +2256,9 @@ dr_pp_warnings :-
     (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> true ; reverse(Ws, Ws1), exclude(dr_sys_ppw, Ws1, Ws2), dr_pp_warnings_(Ws2) ) ; true ).
 %% NO WARNING IN A SYSTEM HEADER (1.6.176; clang's DiagnosticsEngine, SuppressSystemWarnings): a word of a header that a system
 %% directory holds (ccl_sys_header/1) is not said, its errors and `#warning' apart -- the preprocessor's (dr_sys_ppw/1) and the
-%% lowering's (dr_sys_word/1). Each was said, as a header of the program's own
-dr_sys_ppw(W) :- W =.. [warning, F, _, _|R], atom(F), catch(ccl_sys_header(F), _, fail), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).
-dr_sys_word(W) :- W = w(X, P, _), atom(P), P \== none, catch(ccl_sys_header(P), _, fail), \+ dr_hard_word(W), X \= ppw(_, ' [-W#warnings]').
+%% lowering's (dr_sys_word/2). Each was said, as a header of the program's own
+dr_sys_ppw(W) :- \+ nb_current('$dr_sys_warn', yes), W =.. [warning, F, L, _|R], atom(F), catch(ccl_sys_place(F, L), _, fail), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).
+dr_sys_word(F, W) :- \+ nb_current('$dr_sys_warn', yes), W = w(X, P0, L), atom(P0), integer(L), ( P0 == none -> catch(ccl_sys_seg(F, L), _, fail) ; catch(ccl_sys_place(P0, L), _, fail) ), \+ dr_hard_word(W), X \= ppw(_, ' [-W#warnings]').   % a word of the unit's own file, `none', by a linemarker's flag 3 alone: the main file is no system header by its directory (1.6.177)
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
@@ -2259,10 +2270,10 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$cpp_warns', CW0), CW0 = [_|_] -> reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
     ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs) ; UWs = UWs1 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
-    dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word, GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
-    ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word, Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
+    dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
+    ( nb_current('$ir_warnings', Ws11) -> true ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
-    dr_pp_pending(F, PWs0), exclude(dr_sys_word, PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
+    dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% AFTER AN ERROR OF THE UNIT, A FUNCTION THAT ENDS AFTER IT IS NOT WALKED (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings
@@ -2567,8 +2578,14 @@ dr_emit_key(F, w(TW, Q, L), K) :- ( TW = lexw(_, _) ; TW = tokw(_, _) ), !, dr_p
 dr_emit_key(F, w(return_type(_, N, L0), _, _), K) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ), dr_body_next_key(F, P, L0, K).
 dr_emit_key(F, W, K) :- W = w(What, Q, L), integer(L), L > 0, ( Q == none -> P = F ; P = Q ),
     (   catch(ir_warn_at_once(W), _, fail) -> ( dr_stmt_end_word(What), catch(dr_line_next_key(F, P, L, K0), _, fail) -> K = K0 ; dr_pos_key(F, P, L, K) )
+    ;   dr_file_word(Q, L) -> dr_pos_key(F, P, L, K)
     ;   catch(dr_body_next_key(F, P, L, K), _, fail) -> true
     ;   dr_pos_key(F, P, L, K) ).
+%% ... A FILE-SCOPE OBJECT'S WORD WHERE ITS DECLARATION ENDS (1.6.177; Sema checks a file-scope initializer as the parse ends the
+%% declaration, and no body holds it): the lowering names it ('$ir_file_words', ir_warn/1), and it is said at its own line, so a
+%% later #warning comes after it; `static char a1 = 300;' before `#warning mid' was said after the directive, at the place of the
+%% next body's end
+dr_file_word(Q, L) :- nb_current('$ir_file_words', FWs), memberchk(Q-L, FWs), !.
 %% ... a word that Sema says as it takes a whole statement, after the parse has read the token past its `;' (ActOnExprStmt's
 %% unused comparison, an if's empty body): the place of the next token after its line
 dr_stmt_end_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ), !, dr_stmt_end_word(W1).
@@ -4232,6 +4249,7 @@ dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% `#line 40 "orig.c"', where it said `ln.c:2' (ccl_presumed/4). The preprocessor keeps each mapping from its line on ('$pp_linesegs',
 %% pp_do_line/3), and a file that holds one is kept in no store (ccl_kb_remember/3), so that each build reads it; a line of
 %% no place, 0, is the file alone. `__FILE__' and `__LINE__' followed #line before; the tree's lines are the file's own
+dr_place(F, 0) :- nb_current('$ccl_preincludes', [_|_]), catch(pp_seg_top(T), _, fail), T \== none, atom(F), catch(absolute_file_name(F, A), _, fail), A == T, !, write('<built-in>:1').   % -include's line (1.6.177)
 dr_place(F, L) :- ( integer(L), L > 0 -> ( ccl_presumed(F, L, PF, PL) -> true ; PF = F, PL = L ), write(PF), write(':'), write(PL) ; write(F) ).
 %% A WARNING TURNED OFF BY `-Wno-NAME' (1.6.119), as clang turns it off: NAME its flag, a group above the flag in clang's tree
 %% (library/ccl_wgroups.pl, loaded at a run's first -W flag) or `everything', and `-WNAME' over it on again, the last of the

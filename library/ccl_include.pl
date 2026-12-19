@@ -221,10 +221,12 @@ ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_rea
 %% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
 %% and under none, where clang finds no file. A build with none keeps the key as it was
 ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -> true ; Q = [] ), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ),
-    append([U, [q|Q], [a|A]], Raw),
+    ( nb_current('$ccl_nostd', NS), NS = [_|_] -> NK = [n|NS] ; NK = [] ),   % -nostdinc and its kin, whose reads find other headers (1.6.177)
+    ( nb_current('$ccl_preincludes', PIs), PIs = [_|_] -> IK = [i|PIs] ; IK = [] ),   % ... and -include's files, which the read holds (1.6.177)
+    append([U, [q|Q], [a|A], NK, IK], Raw),
     (   Raw == [q, a] -> V = V1
     ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs)
-    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
+    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a, n, i, all, lib, builtin, cxx]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
 %% ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a report of another program's author): the command line's -D and -U,
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
@@ -901,11 +903,22 @@ ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
 %% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
 %% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
 %% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's
-%% frameworks). Clang says no warning in it, `#warning' and an error apart (dr_sys_word/1); the header is read as before, the
+%% frameworks). Clang says no warning in it, `#warning' and an error apart (dr_sys_word/2); the header is read as before, the
 %% program's own where its path is no library's
 ccl_sys_header(P) :- atom(P), ccl_sys_dirs(Ds), member(D, Ds), ( D = fw(D0) -> true ; D0 = D ), atom(D0), atom_concat(D0, '/', D1), sub_atom(P, 0, _, _, D1), !.
 ccl_sys_dirs(Ds) :- ( nb_current('$ccl_sys_dirs', S), is_list(S) -> true ; S = [] ),
     ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), ccl_sdk_dirs(Sd), ccl_root_frameworks(Fw), append([S, [RL|Sd], Fw], Ds) ; Ds = S ).
+%% ... AND A SYSTEM HEADER'S PLACE (1.6.177): a header of a system directory, a header that the command's `--system-header-prefix'
+%% names by the name that its #include writes, the command's last prefix of it deciding, `--no-system-header-prefix''s too (clang's
+%% HeaderSearch::SystemHeaderPrefixes; ccl_sys_prefix/1), and the lines after a linemarker's flag 3 or a header's `#pragma GCC
+%% system_header', up to the file's next marker (pp_sys_seg/3)
+ccl_sys_place(P, _) :- ccl_sys_header(P), !.
+ccl_sys_place(P, _) :- ccl_sys_prefix(P), !.
+ccl_sys_place(P, L) :- ccl_sys_seg(P, L).
+ccl_sys_seg(P, L) :- integer(L), nb_current('$pp_syssegs', Ys), Ys \== [], catch(absolute_file_name(P, A), _, fail), ( catch(pp_seg_top(T), _, fail) -> true ; T = none ),   % the unit's own marks: another unit of the command marked the header otherwise (1.6.177)
+    once(( member(F-sseg(From, Sys, Top), Ys), ( T == none ; Top == T ), From =< L, catch(absolute_file_name(F, A0), _, fail), A0 == A )), Sys == yes.
+ccl_sys_prefix(P) :- nb_current('$ccl_sysprefix', SPs), SPs \== [], nb_current('$pp_inc_written', Ws), catch(absolute_file_name(P, A), _, fail),
+    member(A-N, Ws), !, findall(Y, ( member(Y-Pre, SPs), sub_atom(N, 0, _, _, Pre) ), Ys), last(Ys, yes).
 %% the header through the preprocessor in the program file's mode: its includes read first and their macros made ready
 %% (ccl_pp_prescan/1), then its run and the read of its tokens. A run is a generation of the macros (pp_reset/0), so the
 %% header is read in its includer's prescan, before the includer's own run; the includer's configurations at its
@@ -1469,7 +1482,20 @@ ccl_dirs_after([_|Ds], From, Rest) :- ccl_dirs_after(Ds, From, Rest).
 
 ccl_include_path(Dirs) :-
     (   ccl_global('$ccl_incpath', D0, none), D0 \== none -> Dirs = D0
-    ;   ccl_user_dirs(U), ccl_library_dirs(Ls), ccl_ccllib_dirs(Ls, Cs), ccl_toolchain_dirs(T), ( nb_current('$ccl_after_dirs', As) -> true ; As = [] ), append([U, Ls, Cs, T, As], Dirs), nb_setval('$ccl_incpath', Dirs) ).   % -idirafter's last of all, as clang searches them (1.6.103)
+    ;   ccl_user_dirs(U), ccl_library_dirs(Ls), ccl_ccllib_dirs(Ls, Cs), ccl_toolchain_dirs(T), ( nb_current('$ccl_after_dirs', As) -> true ; As = [] ),   % -idirafter's last of all, as clang searches them (1.6.103)
+        ccl_user_kinds(U, Uk), findall(sys-D, ( member(D, Ls) ; member(D, Cs) ; member(D, T) ; member(D, As) ), Sk), append(Uk, Sk, K0),
+        findall(Kd-A-D, ( member(Kd-D, K0), ccl_dir_same(D, A) ), K2), ccl_dedup_dirs(K2, [], K1), findall(D, member(_-_-D, K1), Dirs), nb_setval('$ccl_incpath', Dirs) ).
+%% ... A DIRECTORY NAMED TWICE IS SEARCHED ONCE (1.6.177; clang's HeaderSearch RemoveDuplicates, `ignoring duplicate directory'): the
+%% first place stays, but a user's directory -- -I's, -F's, $CPATH's -- that a system directory repeats later goes, the system one
+%% staying: `-I d1 -I d2 -isystem d1' searches d2 first, and `-I /usr/include' leaves this compiler's own headers ahead of glibc's.
+%% Each place was searched, the user's first
+ccl_user_kinds(U, Uk) :- nb_current('$ccl_inc_kinds', Ks), is_list(Ks), Ks \== [], findall(D, ( member(K, Ks), arg(1, K, D) ), KDs), append(KDs, Rest, U), !,
+    findall(Kd-D, ( member(K, Ks), K =.. [Kd, D] ), Uk0), findall(usr-D, member(D, Rest), Uk1), append(Uk0, Uk1, Uk).
+ccl_user_kinds(U, Uk) :- findall(usr-D, member(D, U), Uk).
+ccl_dedup_dirs([], Acc, Out) :- reverse(Acc, Out).
+ccl_dedup_dirs([Kd-A-D|Ks], Acc, Out) :- ( memberchk(K0-A-D0, Acc) -> ( K0 == usr, Kd == sys -> select(usr-A-D0, Acc, Acc1), ccl_dedup_dirs(Ks, [Kd-A-D|Acc1], Out) ; ccl_dedup_dirs(Ks, Acc, Out) ) ; ccl_dedup_dirs(Ks, [Kd-A-D|Acc], Out) ).
+ccl_dir_same(fw(D), fw(A)) :- !, ccl_dir_same(D, A).
+ccl_dir_same(D, A) :- ( atom(D), catch(absolute_file_name(D, A0), _, fail) -> A = A0 ; A = D ).
 %% the cocolog library directories, so `#include <ccl_format.pl>' finds the
 %% macro files this repository ships beside its grammars; and CCLLIB'S (0.274; CCLLIB.md): each one's ccllib/, so
 %% `#include <vector.pl>' finds library/ccllib/vector.pl -- behind the user's directories and before the toolchain's
@@ -1487,12 +1513,12 @@ ccl_user_dirs(Ds) :-
 %% freestanding headers (library/include beside the grammars: stddef.h,
 %% stdarg.h, stdbool.h, float.h ...), the local prefix, then the SDK
 %% ($SDKROOT, the Command Line Tools' SDK, Xcode's) or /usr/include
-ccl_toolchain_dirs(Ds) :-
-    ( ccl_lang(cpp) -> ccl_cxx_dirs(Cxx) ; Cxx = [] ),
-    ccl_own_include_dirs(Own), ccl_sdk_dirs(Sdk),
-    ccl_local_dirs(Loc),
-    append(Cxx, Own, D1), append(D1, Loc, D2), append(D2, Sdk, D3), ccl_root_frameworks(Fws), append(D3, Fws, D4),
-    ccl_existing_dirs(D4, Ds).
+ccl_toolchain_dirs(Ds) :- ( nb_current('$ccl_nostd', NS), is_list(NS) -> true ; NS = [] ),   % -nostdinc and its kin (1.6.177): none, this compiler's own alone,
+    ( memberchk(all, NS) -> Ds = []                                                           % the target's alone, no C++ library's -- clang's
+    ;   ( ccl_lang(cpp), \+ memberchk(cxx, NS), \+ memberchk(lib, NS) -> ccl_cxx_dirs(Cxx) ; Cxx = [] ),
+        ( memberchk(builtin, NS) -> Own = [] ; ccl_own_include_dirs(Own) ),
+        ( memberchk(lib, NS) -> Sdk = [], Loc = [], Fws = [] ; ccl_sdk_dirs(Sdk), ccl_local_dirs(Loc), ccl_root_frameworks(Fws) ),
+        append([Cxx, Own, Loc, Sdk, Fws], D4), ccl_existing_dirs(D4, Ds) ).
 %% ... THE LOCAL PREFIX: a root's own, not the host's (1.6.174, ccl_root/1); Homebrew's a Darwin target's alone (1.6.176: a Linux
 %% target on a Mac searched /opt/homebrew/include, where clang searches no such directory for it)
 ccl_local_dirs(Loc) :- ( ccl_root(R) -> atom_concat(R, '/usr/local/include', RL), Loc = [RL] ; ccl_root_os(darwin) -> Loc = ['/usr/local/include', '/opt/homebrew/include'] ; Loc = ['/usr/local/include'] ).

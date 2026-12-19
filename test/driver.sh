@@ -3764,4 +3764,85 @@ check "C: a Darwin target under an SDK -- a version that is not valid, then the 
 apple_e() { echo 'int x;' > ap176.c; cp ap176.c ap176.cpp; for t in arm64-apple-ios15 arm64-apple-ios10 arm64-apple-ios9 arm64-apple-tvos15 arm64-apple-tvos10 arm64-apple-tvos9 arm64-apple-watchos9 arm64-apple-watchos3 arm64-apple-watchos2 arm64-apple-xros1 arm64-apple-driverkit20 arm64-apple-ios13.1-macabi x86_64-apple-macos10.12; do echo "[$t] $(env -u SDKROOT "$2" --target=$t -E -dM ap176.cpp 2>/dev/null | grep '__cpp_aligned_new\|__cpp_sized_deallocation' | LC_ALL=C sort | tr '\n' '|')"; done
   for t in x86_64-apple-ios15-simulator x86_64-apple-tvos15-simulator x86_64-apple-watchos9-simulator x86_64-apple-driverkit20 x86_64-apple-ios13.1-macabi arm64-apple-macos13 arm64e-apple-macos13 arm64e-apple-ios16; do echo "[$t] $(env -u SDKROOT "$1" --target=$t -E -dM ap176.c 2>/dev/null | grep -v '^#define __VERSION__ \|^#define __clang_version__ ' | LC_ALL=C sort | cksum)"; done; }
 check "C and C++: Apple's other systems by their own version -- C++'s aligned new and sized delete, an x86 simulator's and Mac Catalyst's SSE4.1, x86-64's BOOL, DriverKit's CPU -- and arm64e's three macros, as clang's (1.6.176; pp_darwin_gone/1, pp_arm64e/0)" "$(apple_e "$CICILI" "${CICILI}++")" "$(apple_e clang clang++)"
+# A CONSTRUCTOR AND A DESTRUCTOR RETURN `this' ON APPLE'S arm64 (1.6.177; clang's AppleARM64CXXABI, HasThisReturn; ir_this_ret/1,
+# ir_ita_cdtor/1): test/cpp/thisret.cpp's C1, C2, D1 and D2 -- a key function's class, a derived class, a class with a virtual base,
+# a template's instance, a local class -- are `ptr' as clang++'s, the deleting destructors `void', on arm64 and arm64e; x86-64's Apple
+# systems and Linux keep `void'. Each returned nothing, and clang++'s code at -O2 took x0 for the object (the mac job's tables pair)
+cdt_e() { grep -o '^define [^(]*\|^@_Z[^ ]* = [^@]*alias [a-z]*' "$1" | sed -n 's/^define.* \([a-z0-9]*\) @\(_Z[^(]*\)$/\2 \1/p; s/^@\(_Z[^ ]*\) = .*alias \([a-z]*\)$/\1 \2/p' | grep '^_Z[NZ].*[CD][0-2]E' | LC_ALL=C sort -u; }
+check "C++: a constructor and a destructor that is not the deleting one return this on Apple's arm64 and arm64e, as clang++'s, and void elsewhere, over four targets, and the program runs as clang++'s (1.6.177; ir_this_ret/1, ir_ita_cdtor/1)" "$(for t in arm64-apple-macos13 arm64e-apple-ios16 x86_64-apple-macos13 aarch64-linux-gnu; do "${CICILI}++" --target=$t -S -emit-llvm "$ROOT/test/cpp/thisret.cpp" -o tr177c.ll > tr177.log 2>&1; clang++ --target=$t -S -emit-llvm "$ROOT/test/cpp/thisret.cpp" -o tr177k.ll 2> /dev/null; cdt_e tr177c.ll > tr177c.s; cdt_e tr177k.ll > tr177k.s; LC_ALL=C join tr177c.s tr177k.s > "tr177.$t.j"; echo "[$t] $(awk '{print $1, $2}' "tr177.$t.j" | tr '\n' '|')"; done; for t in arm64-apple-macos13 arm64e-apple-ios16; do rm -f tr177.o; "${CICILI}++" --target=$t -c "$ROOT/test/cpp/thisret.cpp" -o tr177.o > tr177.log 2>&1; [ -s tr177.o ] && echo "[$t] object"; done; "${CICILI}++" "$ROOT/test/cpp/thisret.cpp" -o tr177.x > tr177.log 2>&1; ./tr177.x; echo "exit $?")" "$(for t in arm64-apple-macos13 arm64e-apple-ios16 x86_64-apple-macos13 aarch64-linux-gnu; do echo "[$t] $(awk '{print $1, $3}' "tr177.$t.j" | tr '\n' '|')"; done; for t in arm64-apple-macos13 arm64e-apple-ios16; do rm -f tr177.r.o; clang++ -w --target=$t -c "$ROOT/test/cpp/thisret.cpp" -o tr177.r.o 2> /dev/null; [ -s tr177.r.o ] && echo "[$t] object"; done; clang++ -w "$ROOT/test/cpp/thisret.cpp" -o tr177.r; ./tr177.r; echo "exit $?")"
+# THE INCLUDE PATH'S OTHER FLAGS (1.6.177; bin/cicilang, dr_inc_kinds/2, ccl_include_path/1's ccl_dedup_dirs/3, ccl_toolchain_dirs/1):
+# -nostdinc, -nostdlibinc, -nobuiltininc and -nostdinc++, -cxx-isystem in C++ alone, --include-directory and its kin, --include-prefix
+# and --include-with-prefix and their kin, -I- refused, and a directory named twice: an -I directory that a system directory names
+# again is dropped from the -I places, any other the first place's; each was `unknown argument' or read as another flag
+ip177_e() { I=$R/incdirs; printf '#include <hd.h>\n' > ip177.cpp; printf '#include <stddef.h>\nsize_t n;\n' > ipsd177.c; printf '#include <stdio.h>\nint main(void);\n' > ipso177.c; printf '#include <vector>\nint main();\n' > ipve177.cpp; while IFS='|' read -r name src args; do [ -z "$name" ] && continue; case $src in (*.cpp) X="${1}++" ;; (*) X="$1" ;; esac; echo "[$name] $(env -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH "$X" $args -E $src 2>&1 | awk '/error/ { print; exit } /^int |^size_t / { print }' | sed 's/^clang[+]*: //; s/^cicilang: //; s/^\([^ :]*\):[0-9]*:[0-9]*:/\1:/; s/^\([^ :]*\):[0-9]*:/\1:/' | tr -d ' ' | tr '\n' '|')"; done <<IPF
+n1|$R/incdirs.c|-I $I/a -I $I/b
+n2|$R/incdirs.c|-nostdinc -I $I/b
+n3|$R/incdirs.c|--include-directory=$I/c
+n4|$R/incdirs.c|--include-directory $I/b
+n5|$R/incdirs.c|--include-directory-after=$I/c
+n6|$R/incdirs.c|--include-directory-after $I/b -I $I/a
+n7|$R/incdirs.c|--include-prefix=$I/ --include-with-prefix=c
+n8|$R/incdirs.c|--include-prefix $I/ --include-with-prefix-before=b
+n9|$R/incdirs.c|--include-prefix=$I/ --include-with-prefix-after=a
+n10|$R/incdirs.c|-I-
+n11|$R/incdirs.c|-cxx-isystem $I/b
+n12|$R/incdirs.c|-I $I/a -I $I/b -isystem $I/a
+n13|$R/incdirs.c|-I $I/a -idirafter $I/a -I $I/b
+n14|$R/incdirs.c|-iquote $I/a -I $I/a -I $I/b
+n15|$R/incdirs.c|-I $I/b -I $I/b -I $I/a
+n16|$R/incdirs.c|-isystem $I/b -isystem $I/a -isystem $I/b
+n17|$R/incdirs.c|-nostdlibinc -I $I/c
+n18|$R/incdirs.c|-nobuiltininc -I $I/c
+n19|ipsd177.c|-nostdinc
+n20|ipsd177.c|-nostdlibinc
+n21|ipsd177.c|-nobuiltininc
+n22|ipso177.c|-nostdinc
+n23|ipso177.c|-nostdlibinc
+n24|$R/incdirs.c|--include-prefix=$I/ --include-with-prefix-before=b -I $I/a
+n25|$R/incdirs.c|--include-prefix=$I/ --include-with-prefix=c -isystem $I/d
+n26|$R/incdirs.c|--include-prefix=$I/ --include-with-prefix-after=c -isystem $I/d
+p1|$R/preinc.c|-I $R/preinc -include inc1.h -include inc2.h
+x1|ip177.cpp|-cxx-isystem $I/cx
+x2|ip177.cpp|-cxx-isystem$I/cx
+x3|ip177.cpp|-cxx-isystem $I/cx -I $I/b
+x4|ipve177.cpp|-nostdinc++
+x5|ipve177.cpp|-nostdlibinc
+x6|ipve177.cpp|-nostdinc
+IPF
+for a in -nostdlibinc -nobuiltininc "" -nostdinc; do echo "[s$a] $("$1" $a -fsyntax-only ipsd177.c 2>&1 | grep -m1 error | sed 's/^\([^ :]*\):[0-9]*:[0-9]*:/\1:/; s/^\([^ :]*\):[0-9]*:/\1:/')"; done
+}
+check "C and C++: -nostdinc, -nostdlibinc, -nobuiltininc and -nostdinc++, -cxx-isystem in C++ alone, --include-directory, --include-directory-after, --include-prefix and --include-with-prefix and its kin, -I- refused, and a directory named twice, an -I one that a system directory names again dropped, each as clang's (1.6.177; dr_inc_kinds/2, ccl_dedup_dirs/3, ccl_toolchain_dirs/1)" "$(ip177_e "$CICILI")" "$(ip177_e clang)"
+# -include FILE (1.6.177; pp_preincludes/2, dr_place/2): test/c/preinc.c over preinc/inc1.h and inc2.h -- the files ahead of the
+# command's file in the command's order, the second seeing the first's macros, the working directory's file first, each spelling of
+# the flag, and a file that is nowhere `<built-in>:1''s fatal error -- built and run; it was `unknown argument'
+pre177_e() { P=$R/preinc; for a in "-include inc1.h -include inc2.h" "-include inc2.h" "--include inc1.h --include=inc2.h" "-include nothere.h" "-includeinc1.h -include inc2.h" "-include inc1.h -include $P/inc2.h"; do rm -f pre177.x; case $a in (*"$P/inc2.h") cp $P/inc1.h ./inc1.h; set -- "$1" ;; (*) set -- "$1" -I $P ;; esac; echo "[$a] $("$@" $a $R/preinc.c -o pre177.x 2>&1 | grep -m1 error | sed 's/^\([^ :]*\):[0-9]*:[0-9]*:/\1:/; s/^\([^ :]*\):[0-9]*:/\1:/')$([ -x pre177.x ] && { ./pre177.x; echo "exit $?"; })"; rm -f inc1.h; done | sed "s|$P/||g"; }
+check "C: -include FILE, each before the command's file in the command's order, the working directory's first, each spelling, and a file that is nowhere at <built-in>:1, built and run as clang's (1.6.177; pp_preincludes/2)" "$(pre177_e "$CICILI")" "$(pre177_e clang)"
+# A SYSTEM HEADER'S OTHER MARKS (1.6.177; pp_system_header_pragma/1, pp_sys_seg/3, ccl_sys_prefix/1, '$dr_sys_warn'): `#pragma GCC
+# system_header' and `#pragma clang system_header' make the rest of a header a system header's and are `ignored in main file' in
+# it, a linemarker's flag 3 marks the lines after it, --system-header-prefix and --no-system-header-prefix by the last that the
+# written name begins with, and -Wsystem-headers says every word, the last of it and -Wno-system-headers deciding; a file-scope
+# object's word is said where its declaration ends, before a later #warning (dr_file_word/2). Each was said, or refused
+mk177_e() { M=$R/sysmarks; while IFS='|' read -r name src args mode; do [ -z "$name" ] && continue; echo "[$name] $(eval '"$1"' $args -fsyntax-only $src 2>&1 | grep 'warning:\|error:' | sed 's/^[^ ]*\/\([^/:]*\):\([0-9]*\):[0-9]*:/\1:\2:/; s/^\([^ /:]*\):\([0-9]*\):[0-9]*:/\1:\2:/; s/^[^ ]*\/\([^/:]*\):\([0-9]*\):/\1:\2:/; s/^clang: //; s/^cicilang: //' | case $mode in (pp) grep -v 'implicit conversion' ;; (set) LC_ALL=C sort -u ;; (*) cat ;; esac | tr '\n' '|')"; done <<MKF
+m1|$R/sysmark_pragma.c|-I $M|
+m2|$R/sysmark_pragma.c|-I $M -Wsystem-headers|
+m3|$R/sysmark_main.c||
+m4|$R/sysmark_lines.c||
+m5|$R/sysmark_prefix.c|-I $M --system-header-prefix=pfx/|
+m6|$R/sysmark_prefix.c|-I $M --system-header-prefix pfx|
+m7|$R/sysmark_prefix.c|-I $M --system-header-prefix=pfx/ --no-system-header-prefix=pfx/p|
+m8|$R/sysmark_prefix.c|-I $M --no-system-header-prefix=pfx/p --system-header-prefix=pfx/|
+m9|$R/sysmark_prefix.c|-I $M --system-header-prefix=qq|
+m10|$R/syswarn_undecl.c|-isystem $R/incdirs/sw/isys -Wsystem-headers|
+m11|$R/syswarn_undecl.c|-isystem $R/incdirs/sw/isys -Wsystem-headers -Wno-system-headers|
+m12|$R/fileorder.c||
+m13|$R/sysmark_prefix2.c|-I $M --system-header-prefix=pfx/|set
+m14|$R/sysmark_pragma.c|-I $M|
+m15|"$R/sysmark_two_a.c" "$R/sysmark_two_b.c"|-I $M|
+m16|$R/sysmark_missing.c|-I $M|pp
+m17|$R/syswarn_stop.c|-isystem $R/incdirs/sw/isys -Wsystem-headers|pp
+m18|$R/sysmark_kept.c|-I $M|
+m19|$R/sysmark_kept.c|-I $M|
+MKF
+}
+check "C: #pragma GCC and clang system_header, a linemarker's flag 3, --system-header-prefix and --no-system-header-prefix, -Wsystem-headers and -Wno-system-headers, and a file-scope object's word before a later #warning, as clang's (1.6.177; pp_sys_seg/3, ccl_sys_prefix/1, dr_sys_word/2, dr_file_word/2)" "$(mk177_e "$CICILI")" "$(mk177_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

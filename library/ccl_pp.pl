@@ -772,8 +772,17 @@ pp_source(Path, Lines) :-
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes, KP = '$pp_srct:' ; Tri = no, KP = '$pp_src:' ),
     atom_concat(KP, Path, K),
     (   nb_current(K, L0), L0 \== none -> Lines = L0
-    ;   ( catch(read_file_to_codes(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines = [] ),
+    ;   ( catch(read_file_to_codes(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines1), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines1 = [] ),
+        pp_preincludes(Path, Pre), append(Pre, Lines1, Lines),   % -include's files ahead of the command's file (1.6.177)
         nb_setval(K, Lines) ).
+%% -include FILE (1.6.177; clang's InitPreprocessor AddImplicitInclude): an `#include "FILE"' ahead of the file that the command
+%% names, each in the command's order, at its line 0, which the words write `<built-in>:1'; FILE that the working directory holds
+%% by its own path, as clang looks there first. It was `unknown argument'
+pp_preincludes(Path, Pre) :- nb_current('$ccl_preincludes', [_|_]), nb_getval('$ccl_preincludes', Fs), pp_pre_top(T), catch(absolute_file_name(Path, A), _, fail), A == T, !,
+    findall(line(0, d(X)), ( member(F, Fs), atomic_list_concat(['#include "', F, '"'], X) ), Pre).   % a directive's line, d(Text) (pp_line_mark/3)
+pp_preincludes(_, []).
+pp_pre_top(T) :- nb_current('$pp_e_top', E), atom(E), E \== none, catch(absolute_file_name(E, T), _, fail), !.   % -E's file (dr_preprocess/2)
+pp_pre_top(T) :- pp_seg_top(T), T \== none.
 %% TRANSLATION PHASE 1's TRIGRAPHS (C17 5.2.1.1), before the lines are spliced, so `??/' at a line's end continues
 %% it: only in the ISO modes before C23, as clang (`-std=c17' reads them, `gnu17' and C23 do not), and only a file
 %% that holds a `??' is walked at all
@@ -1352,7 +1361,8 @@ pp_directive_(pragma, Rest, B, L, Ls, Ls1, Out0, Out) :- pp_ws(Rest, R1), pp_wor
 pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(poison, W2), !,   % GCC'S `#pragma GCC poison' (1.6.84): its names, which a later line of the text may not use (pp_toks/6)
     pp_poison_names(R4, Ns), nb_getval('$pp_poison', P0), append(P0, Ns, P), nb_setval('$pp_poison', P).
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_weak_words(Rest, Wk), !, Out0 = [tok(pragma, Wk, L)|Out].   % GCC'S `#pragma weak NAME' (1.6.84) and `#pragma weak NAME = TARGET' (1.6.88), a token of its own that the reader takes (ccl_weak_pass/3): the name's declarations and definition weak, and an alias of the target's
-pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- !, pp_ws(Rest, R1), pp_word(R1, W, _), ( atom_codes(once, W) -> pp_current_file(F), nb_getval('$pp_once', O), nb_setval('$pp_once', [F|O]) ; true ).
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(NS, W), memberchk(NS, ['GCC', clang]), pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(system_header, W2), !, pp_system_header_pragma(L).   % (1.6.177)
+pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- !, pp_ws(Rest, R1), pp_word(R1, W, _), ( atom_codes(once, W) -> pp_current_file(F), nb_getval('$pp_once', O), pp_once_key(F, K), nb_setval('$pp_once', [K|O]) ; true ).
 %% IN THE USER'S FILE `#error' IS A DIAGNOSTIC (before, it was listed in '$pp_errors' and nobody read the list, so a
 %% program's own #error compiled to `cicilang: ok') and `#warning' is printed after the read, `file:line: warning: ...',
 %% by the driver (dr_pp_warnings); in a header both stay what they were, the file stopping at an #error (libc++'s
@@ -1660,10 +1670,22 @@ pp_do_line(Rest, L) :- pp_lex_body(Rest, Ts), pp_expand_all(Ts, Es), pp_spell_al
 pp_do_line(W, _, L) :- \+ ( W \== [], pp_digits(W) ), !, pp_dir_refuse(L, ['#line directive requires a positive integer argument']).   % (1.6.85)
 pp_do_line(W, R, L) :- W \== [], number_codes(N, W), pp_current_file(F0), nb_getval('$pp_linemap', M0),
     ( memberchk(F0-lm(_, FOld), M0) -> true ; FOld = F0 ),
-    pp_ws(R, R1), ( R1 = [34|R2], append(NCs, [34|_], R2) -> atom_codes(FN, NCs) ; FN = FOld ),
+    pp_ws(R, R1), ( R1 = [34|R2], append(NCs, [34|R3], R2) -> atom_codes(FN, NCs), pp_line_flags(R3, Fl) ; FN = FOld, Fl = [] ),
     D is N - (L + 1), ( select(F0-_, M0, M1) -> true ; M1 = M0 ), nb_setval('$pp_linemap', [F0-lm(D, FN)|M1]),
+    From is L + 1, ( memberchk(3, Fl) -> Sys = yes ; Sys = no ), pp_sys_seg(F0, From, Sys),   % a linemarker's flag 3, a system header's lines (1.6.177, ccl_sys_place/2)
     From is L + 1, ( nb_current('$pp_linesegs', S0) -> true ; S0 = [] ), pp_seg_top(Top), nb_setval('$pp_linesegs', [F0-seg(From, D, FN, Top)|S0]), !.   % each mapping from its line on, the newest first, with its read's top file: the diagnostics' places and the doors' (ccl_presumed/4, 1.6.161, 1.6.162)
 pp_do_line(_, _, _).
+%% A LINEMARKER'S FLAGS (1.6.177; GNU's `# N "F" 1 3', clang's PPDirectives): the numbers after the name; 3, a system header's
+%% lines, whose warnings are not said until the next marker of the file (ccl_sys_place/2). Flag 3 was read as nothing
+pp_line_flags(Cs, [N|Ns]) :- pp_ws(Cs, C1), pp_word(C1, W, R), W \== [], pp_digits(W), !, number_codes(N, W), pp_line_flags(R, Ns).
+pp_line_flags(_, []).
+%% ... AND `#pragma GCC system_header' and `#pragma clang system_header' (1.6.177; clang's PragmaSystemHeaderHandler): the rest of a
+%% header is a system header's; in the file that the command names, clang's `#pragma system_header ignored in main file
+%% [-Wpragma-system-header-outside-header]'. The pragma was taken with no word, and the header's warnings after it said
+pp_system_header_pragma(L) :- pp_current_file(F), atom(F),
+    ( pp_seg_top(T), T \== none, catch(absolute_file_name(F, A), _, fail), A == T -> pp_warn(F, L, ['#pragma system_header ignored in main file'], ' [-Wpragma-system-header-outside-header]')
+    ; From is L + 1, pp_sys_seg(F, From, yes) ).
+pp_sys_seg(F, From, Sys) :- pp_seg_top(Top), ( nb_current('$pp_syssegs', S0) -> true ; S0 = [] ), nb_setval('$pp_syssegs', [F-sseg(From, Sys, Top)|S0]).
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): the file and line that the last `#line N "F"',
 %% `#line N' or GNU linemarker `# N "F"' above line L of file F gives -- `orig.c', 40 for the second line after `#line 40
 %% "orig.c"' --; it fails where no mapping covers the line. EACH MAPPING STAYS WITH ITS READ'S TOP FILE (1.6.162): a read of
@@ -1715,11 +1737,12 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     pp_current_file(From),
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
-    ->  (   sub_atom(Path, _, 3, 0, '.pl') -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]
+    ->  pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
+        (   sub_atom(Path, _, 3, 0, '.pl') -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]
         ;   nb_getval('$pp_top', yes), pp_top_inner -> pp_splice_include(Path, L, Out0, Out)   % inside an item: its file's text in place (0.310)
         ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out1],
                                         ( Spec = local(_), ccl_own_header(Path) -> pp_pack_before(Path, P0), pp_own_include(Spec, Path, L), pp_pack_after(P0, L, Out1, Out) ; Out1 = Out, pp_lib_include(Spec, Path, L, Cmp) )   % #pragma pack's cap across the program's own header (1.6.104, pp_pack_after/4)
-        ;   nb_getval('$pp_once', O), memberchk(Path, O) -> Out0 = Out
+        ;   pp_once_in(Path) -> Out0 = Out
         ;   nb_setval('$pp_mt_line', L), pp_include_file(Path, Out0, Out) )
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
@@ -1730,6 +1753,9 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
 %% failed at the header's first name -- `#include \"x.h\"', which a slip of a shell wrote. A header's own run
 %% passes it over, as before
 pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_current_file(F), pp_e_top_file(F) ) -> throw(pp_error(L, 'expected "FILENAME" or <FILENAME>')) ; true ).
+pp_note_written(Spec, Path) :- ( Spec = next(S0) -> true ; S0 = Spec ), ( S0 = local(N) ; S0 = system(N) ), atom(N), nb_current('$ccl_sysprefix', [_|_]), catch(absolute_file_name(Path, A), _, fail), !,
+    ( nb_current('$pp_inc_written', W0) -> true ; W0 = [] ), ( memberchk(A-_, W0) -> true ; nb_setval('$pp_inc_written', [A-N|W0]) ).
+pp_note_written(_, _).
 %% #import (1.6.176; clang's HeaderSearch::ShouldEnterIncludeFile, an Objective-C directive that clang takes in C and C++ alike,
 %% its word `#import is a language extension' -pedantic's alone): an #include of a file that the run has not entered, which no
 %% later #include or #import enters again, as `#pragma once' keeps it -- a file that an #include entered before is not entered.
@@ -1740,8 +1766,12 @@ pp_hash_import(Rest, Body, L, Out0, Out) :-
     (   Path \== none, pp_entered(Path) -> Out0 = Out
     ;   atom_codes(import, Im), append(Pre, Post0, Body), append(Im, Post, Post0), !, atom_codes(include, In), append(In, Post, B1), append(Pre, B1, Body1),
         pp_do_include(Rest, plain, Body1, L, Out0, Out),
-        ( Path \== none, nb_getval('$pp_once', O), \+ memberchk(Path, O) -> nb_setval('$pp_once', [Path|O]) ; true ) ).
-pp_entered(Path) :- ( nb_getval('$pp_once', O), memberchk(Path, O) -> true ; nb_getval('$pp_files', Fs), memberchk(Path, Fs) ).
+        ( Path \== none, \+ pp_once_in(Path) -> nb_getval('$pp_once', O), pp_once_key(Path, K), nb_setval('$pp_once', [K|O]) ; true ) ).
+pp_entered(Path) :- ( pp_once_in(Path) -> true ; nb_getval('$pp_files', Fs), memberchk(Path, Fs) ).
+%% A FILE ONCE BY ITSELF, NOT BY ITS SPELLING (1.6.177; clang's FileEntry): `#pragma once' and `#import' keep the file's absolute
+%% path, and an #include asks it so; `#include "./pfx/p.h"' and `#include "pfx/p.h"' are one file. The second was read again
+pp_once_in(Path) :- nb_getval('$pp_once', O), pp_once_key(Path, K), memberchk(K, O), !.
+pp_once_key(P, K) :- ( atom(P), catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ).
 %% AN #include OF THE PROGRAM'S OWN HEADER THAT FINDS NO FILE STOPS THE BUILD AT THE HEADER'S LINE (1.6.170; C17 6.10.2, clang's
 %% words): `fatal error: 'nowhere.h' file not found' under the header's name, as the file's own #include has been since 1.6.22.
 %% The header's directives run in the file's run (pp_own_text/1), under the macros in force, so the directive is one that the
@@ -1772,7 +1802,7 @@ pp_e_top_file(F) :- nb_current('$pp_e_top', T), T \== none, F == T.
 %% error'. The finding of a program over a CSS table, whose enum lost its X-macro rows and whose table of CSS_NPROPS rows
 %% was longer than CSS_NPROPS: refused since 0.302, `resource_error(stack)' before it (finding 33)
 pp_splice_include(Path, L, Out0, Out) :-
-    (   nb_getval('$pp_once', O), memberchk(Path, O) -> Out0 = Out
+    (   pp_once_in(Path) -> Out0 = Out
     ;   nb_setval('$pp_mt_line', L), pp_include_file(Path, Out0, Out),
         ( Out0 = [pp_out(K)|_] -> pp_reline_key(K, L) ; true ),
         ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ), ( memberchk(Path, Sp) -> true ; nb_setval('$pp_spliced', [Path|Sp]) ) ).
@@ -1867,7 +1897,7 @@ pp_own_text(Path) :-
     nb_getval('$pp_stack', St), length(St, Depth),
     (   Depth > 120 -> true
     ;   pp_guarded(Path) -> true
-    ;   nb_getval('$pp_once', O), memberchk(Path, O) -> true
+    ;   pp_once_in(Path) -> true
     ;   nb_getval('$pp_files', Fs), ( memberchk(Path, Fs) -> true ; nb_setval('$pp_files', [Path|Fs]) ),
         ( nb_current('$pp_own_text', T0) -> true ; T0 = no ), nb_setval('$pp_stack', [Path|St]), nb_setval('$pp_own_text', yes),
         ( catch(\+ \+ ( pp_source(Path, Lines), pp_run_dirs(Lines), pp_note_guard(Path, Lines) ), E, true) -> true ; true ),

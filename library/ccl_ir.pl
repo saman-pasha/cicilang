@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(334).   % 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
+ccl_lowering_version(335).   % 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
 %% ccl_lowering_version(331).   % 331 (1.6.173): a library builtin's __builtin_ form has its function's attribute (ir_builtin_fattr/2) and a builtin's name that the unit owns none (ir_lib_name_own/1); the wide string functions are library builtins; a call of a function that nothing declares, and of abs, labs and llabs, goes on (ir_call/4); the words in code that no path reaches are held to the body's end (ir_warn_held_dead/1); a Darwin target's module names the SDK's version (ir_sdk_flag/1) and its section that Mach-O refuses is said at each declaration
 %% ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
 %% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
@@ -7030,6 +7030,7 @@ ir_warn(What) :-
     (   nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> L = GL, ( nb_current('$ir_gname', D) -> true ; D = none )
     ;   nb_current('$ir_line', L0), integer(L0) -> L = L0, nb_getval('$ir_fn', D) ; L = 0, D = none ),
     ( atom(D), catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = none ),   % the program's own header's file, where it defines the object or the function
+    ( nb_current('$ir_fn', file), \+ ir_warn_at_once(w(What, P, L)) -> ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-L|FWs]) ; true ),   % a file-scope object's word, said where its declaration ends (1.6.177, dr_file_word/2)
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
 %% ... AND KEPT APART FOR AN ERROR (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings, which says every word that it held
 %% where an error came before the function's end, with no walk of the CFG; the mac job over 1.6.170): a function's word in
@@ -8628,8 +8629,11 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     nb_getval('$ir_allocas', As0), reverse(As0, As), nb_getval('$ir_body', B0), reverse(B0, B),
     ( nb_getval('$ir_personality', yes) -> Pers = ' personality ptr @__gxx_personality_v0', ir_note_extern('__gxx_personality_v0', raw('declare i32 @__gxx_personality_v0(...)')) ; Pers = '' ),
     ( nb_getval('$ir_coro', none) -> Coro = '' ; Coro = ' presplitcoroutine' ),
-    ir_fn_sym(Name, Sym), ir_ita_alias(Name, Sto, Ret, Params, Var, Sym), ir_ext_ret(RE, RL, RLA), atomic_list_concat([Link, RLA, ' @', Sym, '(', Sig, ')', Coro, Sec, Pers, DbgAtt, ' {'], Head), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_xcols', off),
-    append([Head, 'entry:'|As], B, Lines0), append(Lines0, ['}', ''], Lines),
+    ir_fn_sym(Name, Sym),
+    ( RL == void, Sigs == Sigs0, Sigs0 = [S1|_], ir_this_ret(Sym), atomic_list_concat(Ws1, ' ', S1), last(Ws1, TA) -> maplist(ir_ret_this(TA), B, B1), RetA = ptr([], base([], [void])), RLA = ptr   % Apple arm64's C1, C2, D1 and D2 return `this' (1.6.177, ir_this_ret/1)
+    ; B1 = B, RetA = Ret, ir_ext_ret(RE, RL, RLA) ),
+    ir_ita_alias(Name, Sto, RetA, Params, Var, Sym), atomic_list_concat([Link, RLA, ' @', Sym, '(', Sig, ')', Coro, Sec, Pers, DbgAtt, ' {'], Head), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_xcols', off),
+    append([Head, 'entry:'|As], B1, Lines0), append(Lines0, ['}', ''], Lines),
     ir_join(Lines, '\n', Text).
 %% THE BASE OBJECT'S CONSTRUCTOR AND DESTRUCTOR OF A CLASS WITH NO VIRTUAL BASE (1.6.147): `C2' and `D2' are aliases of the
 %% complete object's, `@_ZN1PC2Ei = alias void (ptr, i32), ptr @_ZN1PC1Ei', of its linkage, so that a clang++ unit that
@@ -8640,6 +8644,78 @@ ir_ita_alias(Name, Sto, Ret, Params, Var, Sym) :- ccl_lang(cpp), atom(Name), cat
     atomic_list_concat(['@', A, ' = ', Link, 'alias ', RL, ' (', PL, '), ptr @', Sym], Def),
     nb_getval('$ir_gdefs', Gs), nb_setval('$ir_gdefs', [Def|Gs]), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [A|Ds]).
 ir_ita_alias(_, _, _, _, _, _).
+%% A CONSTRUCTOR AND A DESTRUCTOR THAT IS NOT THE DELETING ONE RETURN `this' ON APPLE'S arm64 (1.6.177; clang's AppleARM64CXXABI,
+%% HasThisReturn: `define ptr @_ZN5ShapeD2Ev(ptr returned %0)'): clang++'s code at -O2 takes what such a call returns for the
+%% object -- a deleting destructor calls the base destructor and hands x0 to `operator delete' --, and the program's returned
+%% nothing, so the delete took what x0 held (the mac job's tables pair, `pointer being freed was not allocated'). The symbol
+%% says it: `C1', `C2', `D1' or `D2' as the last part of the nested name, a local class's too (ir_ita_cdtor/1); the
+%% definition's result is `ptr', each `ret void' its first parameter (ir_ret_this/3), and an alias of it is of that type. A
+%% call of one stays `call void', which LLVM takes. Any other target, and x86-64's Apple systems, keep `void', as clang's do
+ir_this_ret(Sym) :- catch(pp_os(darwin), _, fail), ir_arch(aapcs), atom(Sym), ir_ita_cdtor(Sym).
+ir_ret_this(TA, L0, L) :- atom(L0), sub_atom(L0, 0, _, A, '  ret void'), !, sub_atom(L0, 10, A, 0, Rest), atomic_list_concat(['  ret ptr ', TA, Rest], L).
+ir_ret_this(_, L, L).
+ir_ita_cdtor(Sym) :- atom_codes(Sym, [0'_, 0'Z|Cs]), catch(ir_ita_entity(Cs, K), _, fail), memberchk(K, [c1, c2, d1, d2]), !.
+%% ... the entity's last name: `_ZN' ... `E', and a local one, `_ZZ' <function> <parameters> `E' `N' ... `E'
+ir_ita_entity([0'N|Cs], K) :- !, ir_ita_nn(Cs, start, K, _).
+ir_ita_entity([0'Z|Cs], K) :- ir_ita_fname(Cs, R1), ir_ita_types(R1, [0'E|R2]), R2 = [0'N|R3], ir_ita_nn(R3, start, K, _).
+ir_ita_fname([0'N|Cs], R) :- !, ir_ita_nn(Cs, start, _, R).
+ir_ita_fname(Cs, R) :- ir_ita_uname(Cs, R1), ( R1 = [0'I|R2] -> ir_ita_args(R2, R) ; R = R1 ).
+%% ... a nested name's parts up to its `E': K the last part's kind, R what follows
+ir_ita_nn([C|Cs], start, K, R) :- memberchk(C, [0'r, 0'V, 0'K, 0'R, 0'O]), !, ir_ita_nn(Cs, start, K, R).
+ir_ita_nn([0'E|R], K0, K, R) :- !, K = K0.
+ir_ita_nn([0'C, D|Cs], _, K, R) :- memberchk(D-K1, [0'1-c1, 0'2-c2, 0'3-c3]), !, ir_ita_nn(Cs, K1, K, R).
+ir_ita_nn([0'D, D|Cs], _, K, R) :- memberchk(D-K1, [0'0-d0, 0'1-d1, 0'2-d2]), !, ir_ita_nn(Cs, K1, K, R).
+ir_ita_nn([0'I|Cs], K0, K, R) :- !, K0 \== start, ir_ita_args(Cs, R1), ir_ita_nn(R1, K0, K, R).
+ir_ita_nn([0'B|Cs], K0, K, R) :- !, ir_ita_source(Cs, R1), ir_ita_nn(R1, K0, K, R).
+ir_ita_nn([0'S|Cs], _, K, R) :- !, ir_ita_sub(Cs, R1), ir_ita_nn(R1, sub, K, R).
+ir_ita_nn([0'T|Cs], _, K, R) :- !, ir_ita_seq(Cs, R1), ir_ita_nn(R1, tparam, K, R).
+ir_ita_nn(Cs, _, K, R) :- ir_ita_uname(Cs, R1), ir_ita_nn(R1, name, K, R).
+%% ... an unqualified name: a source name (an `L' of internal linkage before it), an operator's, an unnamed type's
+ir_ita_uname([0'L|Cs], R) :- !, ir_ita_uname(Cs, R).
+ir_ita_uname([C|Cs], R) :- C >= 0'0, C =< 0'9, !, ir_ita_source([C|Cs], R).
+ir_ita_uname([0'U, 0't|Cs], R) :- !, ir_ita_digits(Cs, [0'_|R]).
+ir_ita_uname([0'c, 0'v|Cs], R) :- !, ir_ita_type(Cs, R).
+ir_ita_uname([0'l, 0'i|Cs], R) :- !, ir_ita_source(Cs, R).
+ir_ita_uname([A, B|R], R) :- A >= 0'a, A =< 0'z, B >= 0'a, B =< 0'z.
+ir_ita_source(Cs, R) :- ir_ita_num(Cs, N, R1), N > 0, length(P, N), append(P, R, R1).
+ir_ita_num([C|Cs], N, R) :- C >= 0'0, C =< 0'9, ir_ita_digits([C|Cs], R), append(Ds, R, [C|Cs]), number_codes(N, Ds).
+ir_ita_digits([C|Cs], R) :- C >= 0'0, C =< 0'9, !, ir_ita_digits(Cs, R).
+ir_ita_digits(R, R).
+ir_ita_sub([0'_|R], R) :- !.
+ir_ita_sub([C|R], R) :- memberchk(C, [0't, 0'a, 0'b, 0's, 0'i, 0'o, 0'd]), !.
+ir_ita_sub(Cs, R) :- ir_ita_seq(Cs, R).
+ir_ita_seq([0'_|R], R) :- !.
+ir_ita_seq([C|Cs], R) :- ( C >= 0'0, C =< 0'9 ; C >= 0'A, C =< 0'Z ), !, ir_ita_seq(Cs, R).
+%% ... a template's arguments up to their `E': a type, a literal, a pack
+ir_ita_args([0'E|R], R) :- !.
+ir_ita_args(Cs, R) :- ir_ita_arg(Cs, R1), ir_ita_args(R1, R).
+ir_ita_arg([0'L, C|Cs], R) :- !, C \== 0'_, ir_ita_type([C|Cs], R1), append(_, [0'E|R], R1), !.
+ir_ita_arg([0'J|Cs], R) :- !, ir_ita_args(Cs, R).
+ir_ita_arg(Cs, R) :- ir_ita_type(Cs, R).
+ir_ita_types([0'E|R], [0'E|R]) :- !.
+ir_ita_types(Cs, R) :- ir_ita_type(Cs, R1), ir_ita_types(R1, R).
+%% ... a type: a builtin, a qualified one, a name and its arguments, a function's, an array's, a member pointer's
+ir_ita_type([C|R], R) :- memberchk(C, [0'v, 0'w, 0'b, 0'c, 0'a, 0'h, 0's, 0't, 0'i, 0'j, 0'l, 0'm, 0'x, 0'y, 0'n, 0'o, 0'f, 0'd, 0'e, 0'g, 0'z]), !.
+ir_ita_type([C|Cs], R) :- memberchk(C, [0'r, 0'V, 0'K, 0'P, 0'R, 0'O]), !, ir_ita_type(Cs, R).
+ir_ita_type([0'u|Cs], R) :- !, ir_ita_source(Cs, R).
+ir_ita_type([0'D, C|R], R) :- memberchk(C, [0'd, 0'e, 0'f, 0'h, 0'i, 0's, 0'u, 0'a, 0'c, 0'n]), !.
+ir_ita_type([0'D, 0'p|Cs], R) :- !, ir_ita_type(Cs, R).
+ir_ita_type([0'D, 0'v|Cs], R) :- !, ir_ita_digits(Cs, [0'_|R1]), ir_ita_type(R1, R).
+ir_ita_type([0'D, C|Cs], R) :- memberchk(C, [0'B, 0'U, 0'F]), !, ir_ita_digits(Cs, R1), ( R1 = [0'x|R2] -> true ; R2 = R1 ), R2 = [0'_|R].
+ir_ita_type([0'N|Cs], R) :- !, ir_ita_nn(Cs, start, _, R).
+ir_ita_type([0'F|Cs], R) :- !, ( Cs = [0'Y|C1] -> true ; C1 = Cs ), ir_ita_type(C1, C2), ir_ita_fparams(C2, R).
+ir_ita_type([0'A, 0'_|Cs], R) :- !, ir_ita_type(Cs, R).
+ir_ita_type([0'A|Cs], R) :- !, ir_ita_digits(Cs, [0'_|R1]), ir_ita_type(R1, R).
+ir_ita_type([0'M|Cs], R) :- !, ir_ita_type(Cs, R1), ir_ita_type(R1, R).
+ir_ita_type([0'S, 0't|Cs], R) :- !, ir_ita_uname(Cs, R1), ir_ita_targs(R1, R).
+ir_ita_type([0'S|Cs], R) :- !, ir_ita_sub(Cs, R1), ir_ita_targs(R1, R).
+ir_ita_type([0'T|Cs], R) :- !, ir_ita_seq(Cs, R1), ir_ita_targs(R1, R).
+ir_ita_type(Cs, R) :- ir_ita_uname(Cs, R1), ir_ita_targs(R1, R).
+ir_ita_targs([0'I|Cs], R) :- !, ir_ita_args(Cs, R).
+ir_ita_targs(R, R).
+ir_ita_fparams([0'E|R], R) :- !.
+ir_ita_fparams([C, 0'E|R], R) :- memberchk(C, [0'R, 0'O]), !.
+ir_ita_fparams(Cs, R) :- ir_ita_type(Cs, R1), ir_ita_fparams(R1, R).
 %% ONE DEFINITION IN EVERY UNIT: a template's instance and a header's class's member, `linkonce_odr'; AN EXPLICIT INSTANTIATION'S
 %% (1.6.148; [temp.explicit]/2, `'$cpp_explicit_def''), `weak_odr', which the unit keeps for the others where it calls it not; A
 %% LOCAL CLASS'S AND A CLOSURE'S, whose Itanium symbol is a local name's, `_ZZ' (1.6.148), the unit's own, `internal', as clang++'s

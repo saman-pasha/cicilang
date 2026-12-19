@@ -1004,6 +1004,17 @@ k187 :- check('a Linux target\'s local and library directories are no Mac\'s, an
           nb_setval('$ccl_target', target(arm64, darwin, 'arm64-apple-macosx13.0.0')),
           ( ccl_root(_) -> true ; ccl_local_dirs(L2), memberchk('/opt/homebrew/include', L2), ccl_sdk_dirs(S2), member(D2, S2), sub_atom(D2, _, _, _, 'MacOSX.sdk') ) ),
         ( T0 == '$none' -> nb_delete('$ccl_target') ; nb_setval('$ccl_target', T0) )) ))).
+%% A CONSTRUCTOR'S AND A DESTRUCTOR'S SYMBOL (1.6.177; ir_ita_cdtor/1, Itanium 5.1.4): C1, C2, D1 and D2 as the nested name's last
+%% part -- after template arguments, an unnamed namespace, an inline namespace, a local class's function, a substitution, a
+%% constructor template's own arguments --, and not a deleting destructor, a thunk, an operator, a conversion or a C3; the symbols
+%% are clang++'s for arm64-apple-macos13
+k188 :- check('a constructor\'s and a destructor\'s Itanium symbol, C1, C2, D1 and D2, is told from every other',
+    ( forall(member(S, ['_ZN12_GLOBAL__N_12AnC1Ev', '_ZN12_GLOBAL__N_12AnD1Ev', '_ZN1DC1ERKS_', '_ZN1DC1Ei', '_ZN1DD1Ev', '_ZN1PIJidEEC1Ev',
+                         '_ZN1XIiEC1Ev', '_ZN1XIiEC1IdEET_', '_ZN1XIiED1Ev', '_ZN1YILi5EEC1Ev', '_ZN1n2v12InC1Ev', '_ZN1n2v12InD1Ev', '_ZN2FnIFviEEC1Ev',
+                         '_ZZ3usevEN1LC1Ev', '_ZZ3usevEN1LC2Ev', '_ZZ3usevEN1LD2Ev', '_ZNSt3__16vectorIiNS_9allocatorIiEEEC2Ev',
+                         '_ZNSt3__16vectorIiNS_9allocatorIiEEED1Ev', '_ZN1A1BC2Ev']), ir_ita_cdtor(S)),
+      forall(member(S, ['_ZN1DcvbEv', '_ZN1DplERKS_', '_Z3usev', '_ZN1DD0Ev', '_ZThn8_N1DD1Ev', '_ZTv0_n24_N3LowD1Ev', '_ZNK5Shape4areaEv', '_ZN1AC3Ev', main]),
+             \+ ir_ita_cdtor(S)) )).
 %% A CLASS'S NAMES LEAVE WITH ITS READ (1.6.9): in C++ a class's member names stand in a frame while its body is read,
 %% and a read that a macro's refusal stops inside a member's body leaves them to no later read of the process --
 %% the println of `ownglobal_next.cpp', read after `ownglobal_left.cpp', is the global macro's, a call of printf
@@ -1357,6 +1368,7 @@ t_checks :-
     k185,
     k186,
     k187,
+    k188,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),
