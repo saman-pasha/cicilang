@@ -499,6 +499,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.180 | a pointer to a function's nonnull, sentinel, alloc_size, format and calling conventions by its function's type, its array's and C's `()`'s the object's words, declarators of other types each its own; a constant past 2^59 converted to a narrower type; `-E` after an #include that finds no file, its `In file included from` lines and the text after it; `-include`'s `./FILE`; a function-like macro's name as an object's; C++'s `packed` where it packs nothing and a tag's declaration alone in clang++'s words | the chain: flow 0 findings, toolchain 17, reader 189, compile 745, driver 735, objects 29, proof, mac 53, cross 396, libcxx 24, cpp 2455, ccllib 806; 53 of 53 broken copies caught |
 | 1.6.181 | a function's own nonnull indexes, sentinel's arguments, alloc_size and format by its parameters and result, C's `()` an object's words; a parameter's and a result's typedef by its kind; vectorcall, regcall, swiftcall and swiftasynccall over `...`; nocf_check, pcs and regparm in clang's words; noreturn, a calling convention, pcs and regparm on an object with each declarator's type spelled as clang's; a call through a deprecated pointer said once | flow 0 findings, the step's driver checks ok; its chain did not run (1.6.182's carries it); 97 of 97 broken copies caught |
 | 1.6.182 | an own header that `<...>` finds through `-I` read as the program's; a wide string's escape one element of its value, a wide character's value a wchar_t's; an escape past its literal's element clang's error; a literal's element at a constant index a constant; `-x LANG`; C++'s Unicode character types mixed and C++20's volatile step in clang's words; a literal in sizeof an array | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 747, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 43 of 43 broken copies caught |
+| 1.6.183 | make's rule of a file, `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` and `-MV`, as clang's; a word of the command with a backslash as written; `-Xclang`; C's bound that folds and is no constant expression, `-Wgnu-folding-constant`; a constant switch condition that no case matches; an undeclared name in an operand's type; C++20's volatile uses; clang's line of function multiversioning's macro on a Mac, and `-mno-fmv` | flow 0 findings, the step's driver checks ok; its chain did not run (the next step's carries it); 87 of 87 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -38844,3 +38845,111 @@ after `__ARM_FEATURE_RCPC`, and the box's clang 23.1.6 does not, on any target -
 where the runtime library is not compiler-rt, and the box's clang, Ubuntu's, takes libgcc on every target, where the Mac's takes
 the platform's, compiler-rt on Apple's systems. 1.6.183 mends it. THE MAC JOB OVER
 1.6.181 (run 50477375690) runs while this step is committed; its verdict is the next entry's.
+
+## 1.6.183 — make's rule of a file (`-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG`, `-MV`), a command's backslash, `-Xclang`, a bound that folds, a constant switch condition, an undeclared name in an operand's type, C++20's volatile uses
+
+**1.6.183: WHAT 1.6.182 LEFT, AND THE DRIVER'S FLAGS BESIDE IT.** The step began at 1.6.182's records: `-Xclang`, a file's
+array whose bound folds, C++20's volatile parameter and result, and `sizeof(wchar_t)` with no header. The driver's flags beside
+`-Xclang` that a build system passes, the `-M` family, were `unknown argument`, and the forms beside each record were probed
+against clang 23.
+
+**MAKE'S RULE OF A FILE.** `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` and `-MV` were each `unknown argument`.
+The preprocessor notes each file that a file's run reads, by the name that its lookup made -- the includer's directory or the
+path's joined to the name that the directive writes, the leading `./` dropped --, in the order of the run's directives and once a
+name: a file that `#pragma once` or a guard keeps out is named by each spelling, `sub/../inc/b.h` beside `inc/b.h`, and a file
+that `#embed` reads or that `__has_include` or `__has_embed` finds is among them, as clang 23's are. The driver writes make's
+rule from them: its targets, `-MT`'s as written and `-MQ`'s quoted, else `-o`'s name, else the file's with `.o`; the lines broken
+at 75 columns as clang breaks them; a name's space, `$`, `#` and lone backslash as clang writes them; `-MP`'s rules of no
+prerequisite; `-MG`'s missing files as written; `-MV`'s names in double quotes. `-MD` and `-MMD` write it after the build of each
+file to `-MF`'s file, `-o`'s name with `.d` or the file's stem with `.d`, and none where a header was not found. `-MM` and
+`-MMD` leave out the system's headers; over `<stdio.h>`, `-M` names glibc's headers in clang's order, each compiler's own
+`<stddef.h>` and `<stdarg.h>` apart.
+
+**A DIRECTORY'S TRAILING SLASHES.** A broken copy of the rule that drops the slashes after a leading `./` was caught by no check,
+and the case written for it found a fault: `-Iinc/` and `-iquote q//` found `inc//b.h` and `q///c.h`, in make's rule and in every
+word, where clang's DirectoryLookup names `inc/b.h` and `q/c.h`, and `<a.h>` and `"a.h"` by `-Iinc//` were two names of one file. A
+search directory is joined to a name with no trailing slash of its own now; the name's own slashes stay as written, `x//y.h`, as
+clang's.
+
+**A WORD OF THE COMMAND WITH A BACKSLASH.** A word of the command became a quoted atom of the goal with its quotes escaped and
+its backslashes not: `-DS="a\tb\\\\c\nd"` gave the program one backslash where clang gives two, a silent miscompile, and a word
+that ends in a backslash a goal that cocolog could not read. Each backslash is doubled now.
+
+**`-Xclang`.** `-Xclang -ast-dump` is the command's own `-ast-dump`, `-Xclang -disable-O0-optnone` the build as it is, and another
+flag is refused by name.
+
+**A BOUND THAT FOLDS.** `int a[n];` over `const int n = 3;` at file scope said nothing where clang says `variable length array
+folded to constant array as an extension` [-Wgnu-folding-constant]: the reader folds such a bound to its value, and the lowering
+saw `int(3)` alone. The reader notes each array of a file's object or typedef, a record's member, and a block's static or extern
+object whose bound folds through what C's integer constant expression holds not -- a const object, a floating value that is no
+cast's own literal, a comma, an address -- and the unit keeps the notes as an item of its own, which a kept read keeps too; the
+word is said at the declarator's name's line, in its place among the file's words.
+
+**A CONSTANT SWITCH CONDITION.** `switch (0) { case 1: ...; }` said nothing where clang says `no case matching constant switch
+condition '0'`. A switch of no default whose condition folds and which no case or range holds says it now, in C and C++, and
+such a switch says no enumeration's word, as clang computes the constant only where no default stands.
+
+**AN UNDECLARED NAME IN AN OPERAND'S TYPE.** `sizeof(wchar_t)` with no header was `not lowered yet` (the reader seeds names such
+as `wchar_t` and `uid_t` as types), and `sizeof(foo_t *)` over a name that nothing declares built the pointer's size: an invalid
+program taken. Both are clang's `use of undeclared identifier`, a pointer's with `expected expression` after it, in a function,
+in a file's bound and initializer, and in an enumerator and a `_Static_assert`, which the reader folds.
+
+**C++20'S VOLATILE USES.** C++20's volatile parameter and result and the use of an assignment's result to a volatile object
+said no word; each is clang's -Wdeprecated-volatile now, a prototype's and a definition's, and an assignment that a statement, a
+for's init or step, a comma's left operand or a cast to void throws away says nothing, as clang's. The cases that the broken
+copies asked for found two faults of the first text: a comma's right operand was thrown away with its comma, where clang 23
+says the word for `f(), v = 2;`, and a volatile pointer, `int *volatile`, and an array of volatile elements, `volatile int[3]`,
+said nothing as a parameter or a result, where clang says each.
+
+**A CONSTANT SWITCH CONDITION PAST THE ENGINE'S INTEGERS.** `switch (-1ul)` and `switch (-2ul)`, values past 2^63, were no
+constant to the rule and said nothing, where clang says `'18446744073709551615'`; the rule takes the value of the wide form now,
+and a case's range is compared with it by the wide comparison.
+
+**THE MAC JOB'S FAILURE OVER 1.6.180.** On Apple silicon the note of `__APPLE__` defined again was at `<built-in>:459` where
+the Mac's clang, Homebrew's 23.1.7, says 460. The job's kept text of the C library's headers (`keep/sdkdecls.c.i`, clang's -E -dD)
+holds the buffer, and beside the box's clang 23.1.6 it has one line more, `__HAVE_FUNCTION_MULTI_VERSIONING 1` after
+`__ARM_FEATURE_RCPC`. The cause is not the version: clang's driver gives `-target-feature -fmv` where the runtime library is not
+compiler-rt, and the box's clang, Ubuntu's, takes libgcc on every target (`-print-libgcc-file-name` under an Apple target is
+`libgcc.a`), where the Mac's clang takes the platform's, compiler-rt on Apple's systems; under `-rtlib=compiler-rt` the box's
+clang defines the macro too. The compiler has no function multi-versioning, and since 1.6.161 defines no such macro and the
+gates leave it out of each `-dM` comparison; so the macro stays undefined, and the line of a predefined macro's note counts
+clang's line of it under an arm64 Darwin target on a Mac, and none under `-mno-fmv` -- a flag of the object and no flag of the
+link, where it went to the link and gcc refused it, and on an x86-64 target clang's `argument unused during compilation`. A
+first text defined the macro, and the driver gate's filters of it, 22 checks and the Mac's gate, named the rule of 1.6.161.
+`module/gen-predeforder.pl` asks aarch64's sets again under `-rtlib=compiler-rt`, 11,186 sets where it asked 6,852, so the
+order holds the name after the extensions' macros, as clang's buffer writes it. The new sets tie one more pair: the order of
+1.6.179 put `__ARM_FEATURE_SME2p2` and `__ARM_FEATURE_SME2p3` after `__ARM_FEATURE_SM4`, where no set held both, and clang
+writes them before `__ARM_FEATURE_CRYPTO` (`-march=armv9.6-a+sme2p2+aes`); the new order is clang's, and each other name
+keeps its place.
+
+**THE GATES' RUNNER.** The scratch runner of the driver gate's checks set no work directory, so the probes of 1.6.175 to this step
+wrote their files at the box's root; it has its own now.
+
+Not done, each a record: `-M`'s library headers are this compiler's own; `-MJ`; a comma in a file's bound says no unused-value
+word; `_Alignof` over an undeclared name says no GNU word; C++20's volatile structured binding is not read; `-E` says no
+`#warning`; a unit stops at its first error; `-rtlib=` is `unknown argument`.
+
+The reader is 310 and the lowering 341.
+
+**THE BROKEN COPIES.** 87 copies of the step's rules, each a tree with one rule broken and run through the checks that name
+the rule: the driver gate's eleven checks of the step and 1.6.179's check of a predefined macro defined again. The first run, over
+83, caught 70. Two of the thirteen that it did not catch, the copies of `-mno-fmv`, named their check by a word that begins with a
+dash, which the scratch runner takes as its own flag, and ran no check. Eleven broke rules that the checks did not reach, and each
+got a case: make's rule over `<...>` that finds an own header by `-I` beside a header of its name in the includer's directory,
+over a directory's extra slashes and a leading `.//`, over names of `{`, `^` and `!` alone under `-MV`, of `-M -MF` whose file
+the rule goes to and not the output, of a missing header that writes no rule on the output, and of a file named by its
+directory, whose target is its base name; a `-D` value of a backslash and no quote; a declarator's name on a later line than its
+declaration's head; constant switch conditions whose type converts them; a comma whose right operand assigns a volatile object;
+and parameters and results that point to a volatile object or are volatile pointers. Four of these cases found faults of the
+step's first text, which are mended (above): a directory's trailing slashes, a switch value past 2^63, a comma's right operand
+and a volatile pointer or array. Eight copies more broke the directory's join, the wide switch value, its word, the comparison of
+a case's range over it, and the volatile pointer's and array's qualifiers, and the copies of the comma and the pointer were
+written again over the new rules. The last run, over the final code, caught each of the 87. The test of `-mno-fmv` in the line
+of function multiversioning's macro has no copy here: only an arm64 Darwin target on a Mac reaches it, and the mac job's check of
+a predefined macro defined again runs it, with `-mno-fmv`.
+
+**THE CHAIN** did not run over this step, by the owner's rule of 0.271 and the word to run fewer chains: it runs over the finished task, the next step's tree, which holds this step, and its numbers are that step's. Over this step's final tree: the flow gate GREEN, 0 findings (878 s); the driver gate's checks that the step adds or changes, and 1.6.179's of a predefined macro defined again, each ok (the broken copies' last run asks each over the unbroken tree first); and the reader gate GREEN.
+
+**THE MAC JOB OVER 1.6.181** (run 50477375690) runs its driver gate while this step is committed, and the job over 1.6.182
+(run 50491630822) waits for its machine; their verdicts are the next entry's. This step's line of function multiversioning's
+macro is the mend of the job over 1.6.180.

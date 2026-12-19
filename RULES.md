@@ -1511,6 +1511,30 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   none` is taken; a command of both languages is refused by name; a language that clang knows and this compiler builds not,
   `c-header` and its kin, is refused by name, and one that clang knows not is its `language not recognized: 'foo'`. Each was
   `unknown argument`. The driver gate's check. (1.6.182)
+- MAKE'S RULE OF A FILE: `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` AND `-MV` (1.6.183; clang's
+  DependencyFileGenerator and its driver's RenderDependencyOptions): the rule names its targets, then each file that the file's
+  run reads (`pp_dep_note/1`, the preprocessor's topic), the file itself first, a line past 75 columns broken by ` \` as clang
+  breaks it (`dr_dep_tline/4`, `dr_dep_fline/3`), and a name's lone backslash a `/`, a space after its backslashes doubled, `$$`
+  and `\#`, as clang's PrintFilename writes them (`dr_dep_quote/3`). `-M` and `-MM` write the rule where `-E` writes its text, to
+  `-MF`'s file or `-o`'s (`-E`'s run says no warning, as clang's `-M` implies `-w`); `-MD` and `-MMD` write it after the build of
+  each file (`dr_deps_after/2`, a run by `-E`'s road whose words and text are thrown away) to `-MF FILE`, else to `-o`'s name with
+  `.d`, else to the file's stem with `.d`, and none where an `#include` found no file, as clang's SeenMissingHeader. `-MM` and
+  `-MMD` leave out a file of a system directory or of the library. The target is `-MT`'s as written and `-MQ`'s quoted for make
+  (`$$`, `\#`, a space or a tab after its backslashes doubled), in the command's order; else `-o`'s name (not `-M`'s own `-o`),
+  else the file's name with `.o`, quoted. `-MP` adds a rule of no prerequisite for each file but the first; `-MG` names a file
+  that no directory holds as the directive writes it, and without `-M` or `-MM` is clang's `option '-MG' requires '-M' or '-MM'`;
+  `-MV` writes a name of a space, `#`, `$`, a brace, `^` or `!` in double quotes, NMake's form. A library header's files are the
+  ones that this compiler reads: its own `<stddef.h>` and `<stdarg.h>` (`library/include/`) where clang's are its resource
+  directory's, and libc++'s by the path that the include path names. Each flag was `unknown argument`. The driver gate's checks,
+  `test/c/deps/` copied to the work directory, the names of a space, `$`, `#`, a backslash and a brace written there, and glibc's
+  headers in clang's order on a Linux host. (1.6.183)
+- A WORD OF THE COMMAND IS A QUOTED ATOM OF THE GOAL, its quotes and its backslashes escaped (1.6.183; `bin/cicilang`'s `q()`): a
+  backslash was the goal's escape, so `-DS="a\tb\\c\nd"` gave the program one backslash where clang gives two -- a silent
+  miscompile -- and a word that ends in a backslash, `-MQ 'e\'`, a goal that cocolog could not read. The driver gate's check,
+  built and run. (1.6.183)
+- `-Xclang FLAG` (1.6.183; clang's front end's flag): `-Xclang -ast-dump` is the command's own `-ast-dump`, `-Xclang
+  -disable-O0-optnone` the build as it is (its `-O0` IR has no `optnone`), and another flag is refused by name, `-Xclang -load is
+  not done`. It was `unknown argument`. The driver gate's checks. (1.6.183)
 
 ### `ccl_drive/2`
 
@@ -2199,9 +2223,37 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   to 0` was said (`ir_uchar_conv_word/4`). A shift, a logical operator and a cast say nothing. `test/cpp/uchars.cpp`. (1.6.182)
 - C++20'S STEP OF A VOLATILE OBJECT (1.6.182; [depr.volatile.type]/1, clang's -Wdeprecated-volatile): `g++`, `++g`, `g--` and
   `--g` over an object of a volatile type are `increment of object of volatile-qualified type 'volatile int' is deprecated` and
-  `decrement ...` at C++20 and later (`ir_vol_step_warn/2`); a compound assignment says nothing, as clang 23's. A volatile
-  parameter's and result's type and the use of an assignment's result to a volatile object are not told (Not done).
+  `decrement ...` at C++20 and later (`ir_vol_step_warn/2`); a compound assignment says nothing, as clang 23's; a volatile
+  parameter's and result's type and the use of an assignment's result to a volatile object are told since 1.6.183.
   `test/cpp/volsteps.cpp`. (1.6.182)
+- C'S `variable length array folded to constant array as an extension` [-Wgnu-folding-constant] (1.6.183): each bound that the
+  read noted (the C reader's topic, `ccl_fold_notes/2`) says clang's word at the declarator's name's line (`ir_fold_warn/3`, the
+  driver's `dr_name_line/4` and `dr_fold_place/3`, which puts it before the first word of its file of a later line, as clang says
+  it where it reads the declarator); one a declarator, so `int a[n][n];` says one. A block's own array of that bound is a variable
+  length array and a parameter's a pointer, which say nothing. `test/c/folds.c`. (1.6.183)
+- A CONSTANT CONDITION THAT NO CASE MATCHES (1.6.183; clang's ActOnFinishSwitchStmt, warn_missing_case_for_condition): a switch of
+  no default whose condition folds, its value converted to the promoted type, which no case and no range holds -- `switch (0) {
+  case 1: ...; }`, `switch (n)` over C's `const int n`, `switch ((char)300)`, a switch of no case -- says `no case matching
+  constant switch condition 'V'`, of no flag, in C and C++, and no enumeration's word (`ir_switch_const/3`), a value past the
+  engine's integers too, `switch (-1ul)`'s `'18446744073709551615'` (`ir_switch_num/1`, the cases' ranges by `ccl_w_cmp/3`). It
+  was not said. `test/c/switchconst.c`, `test/cpp/switchconst.cpp`. (1.6.183)
+- AN UNDECLARED NAME IN AN OPERAND'S TYPE (1.6.183; clang's Parser, which reads `sizeof(N)` over a name that nothing declares as a
+  parenthesized expression and `sizeof(N *)` as one whose `*` finds no operand): C's sizeof, alignof and cast of a name that names
+  no type -- the reader's seeded `wchar_t` and `uid_t` with no header among them -- say `use of undeclared identifier 'N'`, and a
+  pointer to one `expected expression` after it, in a function (`ir_undeclared_tname/2`) and in a file's bound and initializer
+  (`ir_ut_item/2`); the first was `not lowered yet: sizeof_type(...)`, and `sizeof(foo_t *)` the target's pointer size, the
+  program taken. `_Alignof`'s GNU word after such a name's errors is not said. The driver gate's check. (1.6.183)
+- C++20'S OTHER USES OF A VOLATILE OBJECT (1.6.183; [expr.ass]/5, [dcl.fct]/5, clang's -Wdeprecated-volatile): the result of an
+  assignment to a volatile object, used -- an initializer's, an argument's, a return's, a condition's, a conditional's arm's --,
+  says `use of result of assignment to object of volatile-qualified type 'volatile int' is deprecated`; an assignment that a
+  statement, a for's init or step, a comma's left operand or a cast to void throws away says nothing (`ir_vol_disc/1` marks each,
+  `'$ir_vol_disc'`, and `ir_vol_assign_warn/1` takes the mark), nor a compound assignment's, as clang 23's; a comma's right
+  operand is used where the comma itself is thrown away, `f(), v = 2;`, as clang 23 says it. A function's parameter of a volatile
+  type and its volatile result say `volatile-qualified parameter type 'volatile int' is deprecated` and `volatile-qualified return
+  type ...`, the parameters first -- a volatile pointer, `int *volatile`, and an array of volatile elements, `volatile int[3]`,
+  among them, a typedef's with its aka, and a pointer to a volatile object none (`ir_vol_quals/2`) --, a prototype's by the
+  desugaring (`cpp_item/2`'s declaration) and a definition's by the lowering (`ir_vol_sig_warn/2`). `test/cpp/volsigs.cpp` at
+  C++17, C++20 and C++23. (1.6.183)
 
 ### Compile and link
 
@@ -2884,8 +2936,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   with the note `<built-in>:379: note: previous definition is here`, and the command line's `-D` of one the same at its line of
   `<command line>`; the same body, an #undef or a `-U` before it, says none. Clang writes its predefined macros as the lines of
   one buffer, two empty lines after `__GCC_CONSTRUCTIVE_SIZE`, in one order on each machine that holds every set that a target,
-  a language and its level, -O, a CPU and the feature flags give: the generator asks clang's `-E -dD` under 6,852 sets and
-  merges them, x86-64's and arm64's apart, and stops where no one order holds them. The line is one more than the count of the
+  a language and its level, -O, a CPU and the feature flags give: the generator asks clang's `-E -dD` under 11,186 sets --
+  aarch64's again under `-rtlib=compiler-rt` since 1.6.183, where function multiversioning's macro is there -- and merges them,
+  x86-64's and arm64's apart, and stops where no one order holds them. The line is one more than the count of the
   build's predefined names -- those that `-dM` lists, the command line's `-D` and `-U` changing none -- and the empty lines
   before the name. Each said nothing. AND THE FILE'S #define OF A NAME THAT THE COMMAND LINE DEFINED names the LAST `-D` of
   it at its line (`'$pp_cmdline_at'`): `-DX -DX=1` named the first `-D`, and `-UX -DX=1` the `-U`.
@@ -3502,6 +3555,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A C++ header unit's macros are the importer's ([module.import]/5): `pp_import_line/2` catches `import "h";`, `import
   <h>;` and `export import ...`; the macros are visible after the line, and the line goes on to the reader.
   `test/cpp/run/headerunit.cpp`. (0.110)
+- THE FILES THAT A FILE'S RUN READS, FOR `-M` AND ITS KIN (1.6.183; clang's DependencyCollector): while the driver's pass asks
+  (`'$pp_deps'`, `dr_deps_begin/2`), each file that the run finds is noted by the name that its lookup made -- the includer's
+  directory or the path's joined to the name that the directive writes, `<...>`'s own header by the path's name (1.6.182's
+  `ccl_angle_local/3` reads it by its absolute path), `-include`'s and `-imacros`'s by the command's -- its leading `./` dropped
+  as llvm's remove_leading_dotslash drops it, in the order of the run's directives and once a name: a file that a guard or
+  `#pragma once` keeps out is named still, and by another spelling it is a name of its own, `sub/../inc/b.h` beside `inc/b.h`, as
+  clang's FileSkipped names it; a file that `#embed` reads and one that `__has_include`, `__has_include_next` or `__has_embed`
+  finds are among them, as clang 23 names them (`pp_dep_note/1`, `pp_dep_name/2`, `pp_dep_path/5`). A file of a system directory
+  or of the library is `sys`, which `-MM` leaves out; under `-MG` a file that no directory holds is noted as the directive writes
+  it and the run goes on (`pp_dep_missing/1`). A search directory is joined to a name with no trailing slash of its own, as
+  clang's DirectoryLookup names it (`ccl_dir_join/3`, the includes' topic): `-Iinc/` and `-iquote q//` found `inc//b.h` and
+  `q///c.h`, in make's rule and in every word, and `<a.h>` and `"a.h"` by `-Iinc//` were two names of one file; the name's own
+  slashes stay as written, `x//y.h`. (1.6.183)
+- CLANG'S LINE OF FUNCTION MULTIVERSIONING'S MACRO (1.6.183; clang's driver gives `-target-feature -fmv` on aarch64 under
+  `-mno-fmv` and where the runtime library is not compiler-rt, and AArch64TargetInfo `__HAVE_FUNCTION_MULTI_VERSIONING 1` where it
+  is on): the runtime library is the build's default, and the Mac's clang takes the platform's, compiler-rt on Apple's systems,
+  where Linux's clang takes libgcc on every target; so clang's buffer has the line on a Mac under an arm64 Darwin target, after
+  `__ARM_FEATURE_RCPC` and the extensions' macros, and not on Linux or under `-mno-fmv`. The compiler has no function
+  multi-versioning and defines no such macro (Not done), but the line of a predefined macro's note counts clang's line of it
+  (`pp_fmv/0`, `'$ccl_no_fmv'`, `pp_predef_line/2`): the mac job over 1.6.180 found the note of `__APPLE__` defined again at
+  `<built-in>:459` where the Mac's clang, Homebrew's 23.1.7, says 460. `-mno-fmv` is the object's flag and no flag of the link,
+  and on an x86-64 target clang's `argument unused during compilation`, a word an occurrence (`dr_cpu_other_flags/1`): it went to
+  the link, and gcc's was `unrecognized command-line option '-mno-fmv'`. `module/gen-predeforder.pl` asks aarch64's sets again
+  under `-rtlib=compiler-rt`, so the order holds the name; and the new sets tie `__ARM_FEATURE_SME2p2` and `__ARM_FEATURE_SME2p3`
+  before `__ARM_FEATURE_CRYPTO`, as clang writes them, where the old order, which no set tied, put them after `__ARM_FEATURE_SM4`.
+  The driver gate's check of a predefined macro defined again, on the Mac, and of `-mno-fmv`. (1.6.183)
 
 ### The flattened text (`-E`)
 
@@ -4242,6 +4321,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `__func__`, `__FUNCTION__`, `__PRETTY_FUNCTION__` name the enclosing function unless the program declares them
   (`ccl_func_name/1`); their text is clang's since 0.166 (the topic Function names and source locations). (0.108,
   0.166)
+- A BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION IS NOTED (1.6.183; C17 6.6/6, 6.7.6.2/2): C's array of a file's object or
+  typedef, of a record's member, or of a block's static or extern object, whose bound folds through what an integer constant
+  expression of C holds not -- a const object's name, a floating value that is no cast's own literal (`(int)(1.5 * 2)`,
+  `(int)-2.5`, `(int)(float)2.0`), a comma, an address; an operand of sizeof, alignof and offsetof, an enumerator and a builtin
+  over constants are constants (`ccl_nonice/1`) -- is noted where the read meets it, f(File, Line, Name), the program's own text
+  alone (`ccl_fold_notes/2`, `ccl_fold_type/1`), and the unit keeps the notes as its item `'$gnu_folds'` before `'$expansions'`,
+  so that a kept read says them too: the read folds such a bound to its value (`ccl_fix_bound/3`), and the lowering saw `int(3)`
+  alone. A read inside another's keeps the outer's notes (`ccl_unit/3`). (1.6.183)
+- AN UNDECLARED NAME IN AN OPERAND'S TYPE OF A CONSTANT THAT THE READ FOLDS IS REFUSED (1.6.183): C's enumerator and
+  `_Static_assert` over `sizeof(N)` or `sizeof(N *)` of a name that names no type -- the reader's seeded names, `wchar_t` and
+  `uid_t` with no header, among them -- are `use of undeclared identifier 'N'`, and behind a pointer `expected expression` after
+  it, a refusal of two words (`ccl_undecl_operand/1`, the driver's `refusal2/3`); the enumerator was the pointer's size, the
+  program taken, and the assertion `not an integral constant expression`. (1.6.183)
 
 ### Initializers and objects
 
@@ -24953,10 +25045,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.182 LEAVES (the rules of the wide literals, the escapes' range, the angle include of an own header and C++'s character
   types): the attribute walk reads the file alone, so an attribute's word in the program's own header, `<...>`'s or `"..."`'s, is
   not said; an escape past its range in a literal that a macro writes, or in a macro's argument that the macro does not paste,
-  says no error; a file's array whose bound folds but is no constant expression, `int a[n];` over `const int n = 3;`, says no
-  `-Wgnu-folding-constant`; C++20's volatile parameter and result and the use of an assignment's result to a volatile object say
-  no `-Wdeprecated-volatile`; `-Xclang` is `unknown argument`; and `sizeof(L"ab") / sizeof(wchar_t)` in a C file that declares no
-  `wchar_t` is `not lowered yet`, where clang says `use of undeclared identifier 'wchar_t'`.
+  says no error. (The rest of 1.6.182's record is done in 1.6.183.)
+- WHAT 1.6.183 LEAVES (the rules of make's rule, of a bound that folds, of an undeclared name in an operand's type and of C++20's
+  volatile uses): `-M`'s and `-MD`'s library headers are the ones that this compiler reads, its own `<stddef.h>` and `<stdarg.h>`
+  where clang's are its resource directory's, and in C++ libc++'s by the include path's name, `/usr/lib/llvm-23/include/c++/v1`
+  where clang++ writes `/usr/lib/llvm-23/bin/../include/c++/v1`, and in the order of this compiler's run; `-MJ` is `unknown
+  argument`; a comma in a file's bound says no `left operand of comma operator has no effect`; `_Alignof` over an undeclared name
+  says no GNU word after its errors; C++20's `volatile` structured binding, `volatile auto [k] = s;`, is not read; `-E` says no
+  `#warning`, where clang's `-E` says it; a unit stops at its first error where clang says each of several; `-rtlib=` is `unknown
+  argument`, so the runtime library is the machine's clang's default.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

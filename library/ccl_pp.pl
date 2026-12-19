@@ -693,6 +693,14 @@ pp_target_table(TT) :- pp_os(O), pp_arch(A), atomic_list_concat([O, '_', A], TT)
 %% AN arm64e TRIPLE'S MACROS (1.6.176; clang's Darwin driver -fptrauth-* and AArch64TargetInfo): `__PTRAUTH__',
 %% `__PTRAUTH_INTRINSICS__' and `__arm64e__', on each of Apple's systems; they were not predefined, the CPU's alone
 pp_arm64e :- nb_current('$ccl_target', target(_, darwin, T)), atom(T), sub_atom(T, 0, _, _, arm64e).
+%% CLANG'S LINE OF FUNCTION MULTIVERSIONING'S MACRO (1.6.183; clang's driver gives `-target-feature -fmv' on aarch64 under -mno-fmv
+%% and where the runtime library is not compiler-rt, and AArch64TargetInfo `__HAVE_FUNCTION_MULTI_VERSIONING 1' where it is on):
+%% the runtime library is the build's default, and the Mac's clang takes the platform's, compiler-rt on Apple's systems, where
+%% Linux's clang takes libgcc on every target -- so an arm64 Darwin target on a Mac has the line in clang's buffer, and on Linux
+%% has it not. The compiler has no function multi-versioning and defines no such macro (RULES.md's Not done), but a note's line
+%% counts clang's line of it (pp_predef_line/2): the mac job over 1.6.180 found the note of `__APPLE__' redefined one line short
+%% on Apple silicon alone
+pp_fmv :- pp_arch(arm64), pp_os(darwin), catch(ccl_host_os(darwin), _, fail), \+ nb_current('$ccl_no_fmv', yes).
 %% -O'S MACROS (1.6.161; clang's InitPreprocessor): at -O1 and above, -Og among them, `__OPTIMIZE__' is 1 and `__NO_INLINE__'
 %% is not defined, and at -Os and -Oz `__OPTIMIZE_SIZE__' is 1 too; -O0 and a read with no driver keep `__NO_INLINE__'. They
 %% were -O0's at every level, so a header's `#ifdef __OPTIMIZE__' road -- glibc's inline functions, its fortify -- was not
@@ -953,7 +961,7 @@ pp_run([line(N, A)|Ls], Out0, Out) :-
 %% kept and its text dropped, the working directory's first; FILE that is nowhere is -include's fatal error at `<built-in>:1'.
 %% It was `unknown argument'
 pp_imacros(G) :- pp_current_file(From),
-    (   ccl_resolve_include(local(G), From, Path) -> true
+    (   ccl_resolve_include(local(G), From, Path) -> pp_dep_note(Path)   % a file of -M and its kin (1.6.183)
     ;   atomic_list_concat(['''', G, ''' file not found'], M), ( nb_getval('$pp_top', yes) -> throw(error(pp_fatal(M, here(From, 0)), _)) ; throw(pp_fatal(0, M)) ) ),
     (   nb_getval('$pp_top', yes) -> ( ccl_own_header(Path) -> pp_own_include(local(G), Path, 0) ; pp_lib_include(local(G), Path, 0, no) )
     ;   pp_include_file(Path, _, []) ).
@@ -1465,7 +1473,8 @@ pp_redef_warn(_, _).
 %% -dM lists, which the command line's -D and -U change not (pp_predef_cands/1). It said nothing
 pp_predef_line(N, I) :- atom(N), pp_arch(A), catch(ensure_loaded(library(ccl_predeforder)), _, fail), catch(ccl_predef_rank(A, N, R), _, fail), !,
     pp_predef_cands(Cs), findall(M, ( member(M, Cs), ccl_predef_rank(A, M, RM), RM < R, catch(pp_predef_macro(M, _, _), _, fail) ), Ms0), sort(Ms0, Ms),
-    findall(RB, ( ccl_predef_blank(A, RB), RB < R ), Bs), length(Ms, K1), length(Bs, K2), I is K1 + K2 + 1.
+    findall(RB, ( ccl_predef_blank(A, RB), RB < R ), Bs), length(Ms, K1), length(Bs, K2),
+    ( pp_fmv, ccl_predef_rank(A, '__HAVE_FUNCTION_MULTI_VERSIONING', RF), RF < R -> K3 = 1 ; K3 = 0 ), I is K1 + K2 + K3 + 1.   % clang's line of a macro that the compiler does not define (1.6.183, pp_fmv/0)
 %% A MACRO'S PLACE IN A HEADER'S OWN RUN (1.6.167): the file and the line of its #define, kept beside the macro under the
 %% run's key of places (`$pp@:N', which the file's run fills for every macro, above) and written into the header's table,
 %% a text a file under `#at:I' (ccl_pp_macros/1, pp_place_groups/3), so that the driver names the line where a call that
@@ -1792,6 +1801,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
     ->  pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
+        ( nb_current('$pp_deps', DD), DD \== none -> pp_dep_path(Spec0, Spec, From, Path, DP), pp_dep_note(DP) ; true ),   % the files of -M and its kin (1.6.183)
         (   sub_atom(Path, _, 3, 0, '.pl') -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]
         ;   nb_getval('$pp_top', yes), pp_top_inner -> pp_splice_include(Path, L, Out0, Out)   % inside an item: its file's text in place (0.310)
         ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out1],
@@ -1800,6 +1810,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
         ;   nb_setval('$pp_mt_line', L), ( nb_current('$pp_e_top', T2), T2 \== none -> pp_e_include(From, L, Path, Out0, Out) ; pp_include_file(Path, Out0, Out) ) )
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
+    ;   pp_dep_missing(Spec0) -> Out0 = Out   % -MG: a file that no directory holds is a file that the build makes (1.6.183)
     ;   pp_e_top_file(From) -> pp_spec_name(Spec0, N), atomic_list_concat(['''', N, ''' file not found'], M), pp_e_stop(pp_fatal(L, M)), Out0 = Out   % -E: clang -E's error (1.6.24), and the text goes on (1.6.180)
     ;   nb_current('$pp_e_top', T), T \== none, atom(From), ccl_own_header(From) -> pp_missing_words(Spec0, From, K, M), ( nb_current('$pp_e_fatal', none) -> pp_own_stop(From) ; true ),   % -E: in the program's own header too, at its line (1.6.179)
         ( K == fatal -> pp_e_stop(error(pp_fatal(M, here(From, L)), _)) ; pp_e_stop(error(refusal(M, here(From, L)), _)) ), Out0 = Out
@@ -1812,6 +1823,31 @@ pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_curren
 pp_note_written(Spec, Path) :- ( Spec = next(S0) -> true ; S0 = Spec ), ( S0 = local(N) ; S0 = system(N) ), atom(N), nb_current('$ccl_sysprefix', [_|_]), catch(absolute_file_name(Path, A), _, fail), !,
     ( nb_current('$pp_inc_written', W0) -> true ; W0 = [] ), ( memberchk(A-_, W0) -> true ; nb_setval('$pp_inc_written', [A-N|W0]) ).
 pp_note_written(_, _).
+%% THE FILES THAT A FILE'S RUN READS, FOR -M AND ITS KIN (1.6.183; clang's DependencyCollector and DependencyFileGenerator): each
+%% file by the name that its lookup made -- the includer's directory or the path's, joined to the name that the directive writes
+%% --, its leading `./' dropped (llvm's remove_leading_dotslash), in the order of the run's directives and once a name: a file that
+%% a guard or `#pragma once' keeps out is named still, and by another spelling it is a name of its own, `sub/../inc/b.h' beside
+%% `inc/b.h', as clang's FileSkipped names it. A file that `#embed' reads and one that `__has_include', `__has_include_next' or
+%% `__has_embed' finds are among them, as clang 23 names them. '$pp_deps' holds Name-Kind, the last first, while the driver's
+%% pass asks (dr_deps/3), and `none' else; a file of a system directory or of the library is `sys', which -MM leaves out
+pp_dep_note(P) :- nb_current('$pp_deps', D0), D0 \== none, atom(P), !,
+    ( nb_current('$ccl_pre_display', PDs), memberchk(P-P1, PDs) -> true ; P1 = P ),   % -include's and -imacros's file by the name that the command gave
+    pp_dep_name(P1, N),
+    (   memberchk(N-_, D0) -> true
+    ;   ( catch(ccl_own_header(P), _, fail), \+ catch(ccl_sys_header(P), _, fail) -> K = usr ; K = sys ), nb_setval('$pp_deps', [N-K|D0]) ).
+pp_dep_note(_).
+pp_dep_name(P, N) :- sub_atom(P, 0, 2, A, './'), A > 0, !, sub_atom(P, 2, A, 0, P1), pp_dep_slashes(P1, P2), pp_dep_name(P2, N).
+pp_dep_name(P, P).
+pp_dep_slashes(P, Q) :- sub_atom(P, 0, 1, A, '/'), !, sub_atom(P, 1, A, 0, P1), pp_dep_slashes(P1, Q).
+pp_dep_slashes(P, P).
+%% ... the name that the lookup of `<...>' made, where the program's own header that it found is read as a quoted one (1.6.182,
+%% ccl_angle_local/3) by its absolute path
+pp_dep_path(system(N), local(_), From, _, DP) :- ccl_resolve_include(system(N), From, DP), !.
+pp_dep_path(_, _, _, P, P).
+%% ... AND -MG (clang's -MG, with -M or -MM alone): a file that no directory holds is named as the directive writes it, a file that
+%% the build makes, and the run goes on with no word
+pp_dep_missing(Spec) :- nb_current('$pp_dep_gen', yes), nb_current('$pp_deps', D0), D0 \== none, pp_spec_name(Spec, N),
+    ( memberchk(N-_, D0) -> true ; nb_setval('$pp_deps', [N-usr|D0]) ).
 %% #import (1.6.176; clang's HeaderSearch::ShouldEnterIncludeFile, an Objective-C directive that clang takes in C and C++ alike,
 %% its word `#import is a language extension' -pedantic's alone): an #include of a file that the run has not entered, which no
 %% later #include or #import enters again, as `#pragma once' keeps it -- a file that an #include entered before is not entered.
@@ -2026,7 +2062,7 @@ pp_do_embed(Rest, _, L, Out0, Out) :-
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) ),
     !,
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> true ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), throw(pp_error(L, M)) ),
+    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), throw(pp_error(L, M)) ),   % a file of -M and its kin (1.6.183)
     pp_lex_body(R2, PTs), pp_embed_params(PTs, Params),
     read_file_to_codes(Path, Codes), pp_bytes(Codes, Bytes0),
     ( memberchk(limit(K), Params) -> pp_take(K, Bytes0, Bytes) ; Bytes = Bytes0 ),
@@ -2060,7 +2096,7 @@ pp_has_embed(Args0, V) :- pp_has_args(Args0, Args),
     ;   pp_angle_name(Args, N) -> Spec = system(N)
     ;   fail ),
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> ( read_file_to_codes(Path, []) -> V = 2 ; V = 1 ) ; V = 0 ).
+    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), ( read_file_to_codes(Path, []) -> V = 2 ; V = 1 ) ; V = 0 ).   % a file of -M and its kin (1.6.183)
 pp_has_embed(_, 0).
 pp_inc_name([34|R], local(N)) :- pp_upto(R, 34, Cs), atom_codes(N, Cs).
 pp_inc_name([0'<|R], system(N)) :- pp_upto(R, 0'>, Cs), atom_codes(N, Cs).
@@ -2271,7 +2307,7 @@ pp_has_include(Args0, How, V) :- pp_has_args(Args0, Args),
     ;   pp_angle_name(Args, N) -> Spec0 = system(N)
     ;   fail ),
     ( How == next -> Spec = next(Spec0) ; Spec = Spec0 ),
-    pp_current_file(From), ( ccl_resolve_include(Spec, From, _) -> V = 1 ; V = 0 ).
+    pp_current_file(From), ( ccl_resolve_include(Spec, From, P) -> V = 1, pp_dep_note(P) ; V = 0 ).   % a file of -M and its kin (1.6.183)
 pp_has_include(_, _, 0).
 %% the operand of __has_include and __has_embed as written, or macro-replaced where it begins with no header name (C23
 %% 6.10.1/4's second form, [cpp.cond]/4; 0.211: `__has_include(INC)' was 0)

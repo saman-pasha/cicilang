@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(309).   % 309 (1.6.182): a wide string's escape past 127 is its value's UTF-8 in the body, not its low byte (ccl_escape_codes//3, the native lexer's ccl_lx_string_k), a value past 2^21 seven bytes, the lead 254 (ccl_utf8_ext/4), and a wide character's value past a signed wchar_t's range is the wchar_t's (ccl_wchr_value/2), so a kept read is other. 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
+ccl_reader_version(310).   % 310 (1.6.183): a unit keeps the bounds of C's arrays that fold and are no constant expression, its item '$gnu_folds' (ccl_fold_notes/2), and C's enumerator and _Static_assert over an undeclared name in an operand's type is refused (ccl_undecl_operand/1), so a kept read is other. 309 (1.6.182): a wide string's escape past 127 is its value's UTF-8 in the body, not its low byte (ccl_escape_codes//3, the native lexer's ccl_lx_string_k), a value past 2^21 seven bytes, the lead 254 (ccl_utf8_ext/4), and a wide character's value past a signed wchar_t's range is the wchar_t's (ccl_wchr_value/2), so a kept read is other. 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
 %% ccl_reader_version(301).   % 301 (1.6.173): a `darwin' triple over $SDKROOT's macOS SDK predefines the SDK's version (pp_macos_version/3, pp_sdk_macos/1), so a cached read of a library header under it differs; the library headers' files of a run are named (pp_header_files/1)
 %% ccl_reader_version(300).   % 300 (1.6.172): a qualified name of the global namespace or of a namespace is noted where nothing declares its name yet (ccl_use_qual/2), refused at the file's end where a later declaration of the very scope names it, and a qualified call notes the declarations that it saw (ccl_use_call/4)
 %% ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
@@ -646,10 +646,12 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 
 ccl_unit(Tokens, unit(Items), Rest) :-
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
+    ( nb_current('$ccl_gnu_folds', GOuter) -> true ; GOuter = [] ), nb_setval('$ccl_gnu_folds', []),   % a read inside another's keeps the outer's notes (1.6.183)
     ( ccl_global('$ccl_lib_unit', yes, no) -> true ; ccl_standard_macros ), ccl_unit_scope,   % a library header's read has no global macros (ccl_lib_unit, 0.99)
     ccl_weak_pass(Tokens, Tokens0, Ws), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), ccl_unhole_items(Q0, Items0, Items1a), ccl_weak_orphans(Items1a, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
-    nb_getval('$ccl_expansions', Es0),
-    ( Es0 == [] -> Items = Items1 ; reverse(Es0, Es), append(Items1, ['$expansions'(Es)], Items) ).
+    nb_getval('$ccl_expansions', Es0), ( nb_current('$ccl_gnu_folds', Gs0) -> true ; Gs0 = [] ), nb_setval('$ccl_gnu_folds', GOuter),
+    ( Gs0 == [] -> Items1g = Items1 ; reverse(Gs0, Gs), append(Items1, ['$gnu_folds'(Gs)], Items1g) ),   % the bounds that fold and are no constant expression (1.6.183, ccl_fold_notes/2)
+    ( Es0 == [] -> Items = Items1g ; reverse(Es0, Es), append(Items1g, ['$expansions'(Es)], Items) ).
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas): the state that the pragmas leave, a cap of 1, 2, 4, 8
 %% or 16 or none, with its stack of `push' and `pop', is put after the key of each struct, union or class that a brace or a
 %% name and a brace follows as the attribute `__ccl_pack__(N)', which the layout's note takes (ccl_layout_scan/1) and the
@@ -1027,6 +1029,46 @@ ccl_fix_member(T0, B0, T, B) :- ccl_lang(c), !, ccl_fix_type(T0, [], T),
 ccl_fix_member(T, B, T, B).
 ccl_id_in(id(X), X) :- !, atom(X).
 ccl_id_in(T, X) :- compound(T), T =.. [_|As], member(A, As), ccl_id_in(A, X).
+%% A BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.183; C17 6.6/6, 6.7.6.2/2, clang's `variable length array folded to
+%% constant array as an extension' [-Wgnu-folding-constant]): C's array of a file's object or typedef, of a record's member,
+%% or of a block's static or extern object, whose bound folds through what an integer constant expression of C holds not -- a
+%% const object's name (`int a[n];' over `const int n = 3;'), a floating value that is no cast's own literal (`(int)(1.5 * 2)',
+%% `(int)-2.5'), a comma, an address -- is clang's array of that size, with its word at the declarator's name, one a
+%% declarator. The read notes each, f(File, Line, Name), the program's own text alone, and the unit keeps them as its item
+%% '$gnu_folds' before '$expansions' (ccl_unit/3), so that a kept read says them too; the lowering says them (ir_fold_warn/3).
+%% A block's own array of that bound is a variable length array and a parameter's a pointer, which say nothing. The array
+%% was taken with no word
+ccl_fold_notes(L, Ds) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !,
+    forall(( member(var(N, T, _), Ds), atom(N), ccl_fold_type(T) ), ( ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), nb_setval('$ccl_gnu_folds', [f(F, L, N)|Fs0]) )).
+ccl_fold_notes(_, _).
+ccl_fold_type(arr(B, E)) :- !, ( B \== none, compound(B), ccl_nonice(B), ccl_fold_folds(B) -> true ; ccl_fold_type(E) ).
+ccl_fold_type(ptr(_, X)) :- ccl_fold_type(X).
+%% ... a bound that folds: one that the evaluator folds, or one of no run time's value (ck_runtime_term/2), a floating cast's that the
+%% lowering folds (ir_fp_value/2)
+ccl_fold_folds(B) :- catch(once(ccl_const_eval(B, V)), _, fail), integer(V), !.
+ccl_fold_folds(B) :- \+ catch(ck_runtime_term(B, []), _, fail).
+%% ... what C17 6.6/6 takes not: an object's name (an enumerator is a constant), a floating value but a cast's own literal, a
+%% comma, an address; an operand of sizeof, alignof and offsetof is no part of it
+ccl_nonice(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _).
+ccl_nonice(call(id(F), As)) :- !, ( atom(F), sub_atom(F, 0, _, _, '__builtin_') -> member(A, As), compound(A), ccl_nonice(A), ! ; true ).   % a builtin that folds is a constant over constants
+ccl_nonice(X) :- compound(X), functor(X, F, _), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, offsetof]), !, fail.
+ccl_nonice(cast(_, E)) :- !, ccl_nonice_operand(E).
+ccl_nonice(ccast(_, _, E)) :- !, ccl_nonice_operand(E).
+ccl_nonice(X) :- ccl_float_shaped(X), !.
+ccl_nonice(comma(_, _)) :- !.
+ccl_nonice(addr(_)) :- !.
+ccl_nonice(X) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_nonice(A), !.
+ccl_nonice_operand(E) :- compound(E), functor(E, K, 1), memberchk(K, [float, ldbl, quad]), !, fail.   % a floating literal, the cast's own
+ccl_nonice_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_is_float(T), _, fail), !.
+ccl_nonice_operand(E) :- ccl_nonice(E).
+%% AN UNDECLARED NAME IN AN OPERAND'S TYPE OF A CONSTANT THAT THE READ FOLDS (1.6.183; the lowering's ir_undeclared_tname/2): C's
+%% enumerator and _Static_assert over `sizeof(N)' or `sizeof(N *)' of a name that names no type -- the reader's seeded `wchar_t'
+%% among them -- are refused in clang's words, `use of undeclared identifier 'N'' and behind a pointer `expected expression' after
+%% it; the enumerator was the pointer's size, the program taken, and the assertion `not an integral constant expression'
+ccl_undecl_operand(E) :- ccl_lang(c), compound(E), ck_sub_term(X, E), compound(X), ( X = sizeof_type(T) ; X = alignof_type(T) ; X = cast(T, _), T = ptr(_, _) ), catch(ir_undeclared_tname(T, W), _, fail), !,
+    ccl_here(F, L), ( W = undeclared_star(N) -> atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), throw(error(refusal2(M, 'expected expression', here(F, L)), _))
+    ; W = undeclared_use(N), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), throw(error(refusal(M, here(F, L)), _)) ).
+ccl_undecl_operand(_).
 %% accumulators as difference lists: declarations, typedefs, tags, enumerators
 ccl_collect_items([], D, D, T, T, G, G, E, E).
 ccl_collect_items([I|Is], D0, D, T0, T, G0, G, E0, E) :-
@@ -2545,7 +2587,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
     ccl_push_scope, { ccl_declare_params(Params) }, ccl_compound(Env, Body), ccl_pop_scope, !.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
-    ccl_attrs, ccl_p(';'), !, { ccl_fix_bounds(Ds0, Ds) },
+    ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183)
     { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
@@ -4533,7 +4575,7 @@ ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !,
 ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
-ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_cond_expr(Bits0), ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fix_member(T1b, Bits0, T9, Bits), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
+ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_cond_expr(Bits0), ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T9, Bits), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_cond_expr(Bits).
 
 %% AN ATTRIBUTE AFTER `enum' AND ITS KEY IS THE ENUM'S (0.201; [dcl.enum]/1: enum-key attribute-specifier-seq(opt)
@@ -4559,7 +4601,7 @@ ccl_enum_members(T, Es, [enum_base(T)|Es]).
 ccl_enumerators(Es) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_enumerators(Es).             % a #define among the enumerators; an #include among them stops a raw read (0.310): `enum { #include "ids.def" N };' made N 0, its enumerators dropped
 ccl_enumerators([E|Es]) --> ccl_enumerator(E), ( ccl_p(','), !, ccl_enumerators(Es) ; { Es = [] } ).
 ccl_enumerators([]) --> [].
-ccl_enumerator(enumerator(N, V)) --> ccl_id(N), { ccl_own_not(N), ( nb_current('$ccl_gattrs', G0) -> true ; G0 = [] ) }, ccl_attrs, { ccl_edep_note(N, G0), b_setval('$ccl_gattrs', G0) }, ( ccl_p('='), !, ccl_cond_expr(V) ; { V = none } ), { ccl_use_pend(N) }.   % IN SCOPE JUST AFTER ITSELF (1.6.14; C17 6.2.1/7, ccl_use_pend/1): `enum e { A, B } v = B;' was `use of undeclared identifier 'B'';  C++17: an ATTRIBUTE on an enumerator, `no_message_available [[deprecated]] = 96'
+ccl_enumerator(enumerator(N, V)) --> ccl_id(N), { ccl_own_not(N), ( nb_current('$ccl_gattrs', G0) -> true ; G0 = [] ) }, ccl_attrs, { ccl_edep_note(N, G0), b_setval('$ccl_gattrs', G0) }, ( ccl_p('='), !, ccl_cond_expr(V), { ccl_undecl_operand(V) } ; { V = none } ), { ccl_use_pend(N) }.   % IN SCOPE JUST AFTER ITSELF (1.6.14; C17 6.2.1/7, ccl_use_pend/1): `enum e { A, B } v = B;' was `use of undeclared identifier 'B'';  C++17: an ATTRIBUTE on an enumerator, `no_message_available [[deprecated]] = 96'
 %% AN ENUMERATOR'S VALUE IS FIXED WHERE IT IS READ, in C (0.195; 6.7.2.2/3): its initializer is folded there, the enumerators
 %% before it of its enum put in as their values (ccl_const_eval_in/3), and kept as the literal. The passes fold the items
 %% again with the unit's tables not yet written, the enumerators of the enum alone: `enum B { Y = X + 1 };' over another
@@ -4740,6 +4782,7 @@ ccl_static_assert(L, E, M) --> ccl_p('('), ccl_assign_expr(E), ( ccl_p(','), !, 
 %% ... AND IN C ONE THAT DOES NOT FOLD IS REFUSED (0.257; C17 6.7.10/2: the expression is an integer constant expression), in
 %% clang's words: `int n = 1; _Static_assert(n == 1, "")' was taken, where clang refuses it.
 ccl_assert_holds(L, E, M) :- ccl_lang(c), once(ccl_const_eval(E, V)), V =:= 0, !, ccl_here(F, _), ccl_assert_text(M, Text), throw(error(static_assert_failed(Text), here(F, L))).   % IN C ONLY: a C++ template may write `static_assert(false, ...)' in a branch no instantiation takes, which C++23 allows and this reader would refuse at the read
+ccl_assert_holds(_, E, _) :- ccl_undecl_operand(E), fail.   % an undeclared name in an operand's type (1.6.183, ccl_undecl_operand/1)
 ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, _), throw(error(static_assert_unfolded, here(F, L))).
 ccl_assert_holds(_, _, _).
 ccl_assert_text(none, '') :- !.
@@ -5099,7 +5142,7 @@ ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(
 ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statement(Env, S), !.   % a typed call by name over an instance begins a statement, no declaration (0.305, ccl_typed_name_stmt_ahead/2)
 ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, Base), { ( nb_current('$ccl_blocksto', OS) -> true ; OS = none ), nb_setval('$ccl_blocksto', Sto) },
     ( ccl_block_declarators(Env0, Base, Ds0), { nb_setval('$ccl_blocksto', OS) } ; { nb_setval('$ccl_blocksto', OS), fail } ), ccl_p(';'), !,   % the storage, for an object's deprecated note in C++ (1.6.181)
-    { ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },
+    { ( memberchk(Sto, [static, extern]) -> ccl_fold_notes(L, Ds0) ; true ), ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183)
     { Sto == typedef -> ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT), I = typedef(L, DsT), ccl_note_item(I)   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
     ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_note_item(I0), ccl_block_tag_split(I0, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.

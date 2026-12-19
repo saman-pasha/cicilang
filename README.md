@@ -137,7 +137,8 @@ rules of the code by topic; `HISTORY.md` is the record of every step.
   --target= -isysroot --sysroot -mmacos-version-min= -mtargetos= -F -iframework
   -iwithsysroot -iframeworkwithsysroot -iprefix -iwithprefix -iwithprefixbefore
   -idirafter -cxx-isystem -nostdinc -nostdlibinc -nobuiltininc -nostdinc++
-  -include -imacros --system-header-prefix -Wsystem-headers -x --version`, their long
+  -include -imacros --system-header-prefix -Wsystem-headers -x -M -MM -MD -MMD
+  -MF -MT -MQ -MP -MG -MV -Xclang --version`, their long
   spellings, and `$CPATH`, `$C_INCLUDE_PATH` and `$CPLUS_INCLUDE_PATH`.
   Diagnostics are `file:line: error: what`.
   The default level is `-O0`, as clang's: a program over ccllib, whose

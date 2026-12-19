@@ -3885,11 +3885,13 @@ check "C and C++: const and pure on a function of no value are clang's 'attribut
 # -D and -U of a predefined name, a -D twice -- are `'__x86_64__' macro redefined' with the note `<built-in>:379: note: previous
 # definition is here', a -D's at its `<command line>' line, and a file's #define after -D names the last -D; and test/c/predefnotes.c's
 # values, each macro's note at its line, a predefined one's `<built-in>' -- the file's #define of one said nothing, a -D of one nothing,
-# its note named the first -D or the -U, and three values of one line each named the first macro
-pd179_e() { for a in "" "--target=aarch64-linux-gnu" "--target=arm64-apple-macos14" "--target=x86_64-apple-macos13" "$X64 -march=haswell" "$X64 -O2" "$X64 -mavx2" "$X64 -D__SSE2__=5 -U__x86_64__" "$X64 -U__SSE2__ -D__SSE2__=4" "$X64 -D__SSE2__ -D__SSE2__=1" "$X64 -D__GNUC__=9 -D__clang__" "--target=aarch64-linux-gnu -march=armv9-a+sve2"; do echo "[$a] $("$1" -fsyntax-only $a "$R/predefredef.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done
+# its note named the first -D or the -U, and three values of one line each named the first macro. ON A MAC (1.6.183; pp_fmv/0) an
+# arm64 Darwin target has function multiversioning's macro, the Mac's clang's, and -mno-fmv takes it away: the note of `__APPLE__'
+# was one line short on Apple silicon alone
+pd179_e() { for a in "" "--target=aarch64-linux-gnu" "--target=arm64-apple-macos14" "--target=x86_64-apple-macos13" "$X64 -march=haswell" "$X64 -O2" "$X64 -mavx2" "$X64 -D__SSE2__=5 -U__x86_64__" "$X64 -U__SSE2__ -D__SSE2__=4" "$X64 -D__SSE2__ -D__SSE2__=1" "$X64 -D__GNUC__=9 -D__clang__" "--target=aarch64-linux-gnu -march=armv9-a+sve2" "--target=arm64-apple-macos14 -mno-fmv"; do echo "[$a] $("$1" -fsyntax-only $a "$R/predefredef.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done
   for a in "" "--target=arm64-apple-macos14" "$X64 -fno-rtti"; do echo "[++ $a] $("$2" -fsyntax-only $a "$ROOT/test/cpp/predefredef.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done
   for a in "$X64" "--target=aarch64-linux-gnu"; do echo "[notes $a] $("$1" -fsyntax-only $a "$R/predefnotes.c" 2>&1 < /dev/null | fmtf | tr '\n' '|') $("$2" -fsyntax-only $a "$ROOT/test/cpp/predefnotes.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
-check "C and C++: a predefined macro defined again in the file or by -D is clang's 'macro redefined' with its note at its line of clang's <built-in> buffer, on three machines' targets and under a CPU, -O2 and a feature flag, and a value's notes name a predefined macro's line and each macro of one line, as clang's (1.6.179; pp_predef_line/2, pp_cmdline_walk/3, dr_obj_define_at/4, dr_value_mnote/4)" "$(pd179_e "$CICILI" "${CICILI}++")" "$(pd179_e clang clang++)"
+check "C and C++: a predefined macro defined again in the file or by -D is clang's 'macro redefined' with its note at its line of clang's <built-in> buffer, on three machines' targets and under a CPU, -O2, a feature flag and -mno-fmv, and a value's notes name a predefined macro's line and each macro of one line, as clang's (1.6.179, 1.6.183; pp_predef_line/2, pp_cmdline_walk/3, dr_obj_define_at/4, dr_value_mnote/4, pp_fmv/0)" "$(pd179_e "$CICILI" "${CICILI}++")" "$(pd179_e clang clang++)"
 # AN #include OF THE PROGRAM'S OWN HEADER THAT FINDS NO FILE, UNDER -E (1.6.179; pp_do_include/6's -E branch): a header of the
 # program's own, by the file's #include, by two levels, by -include and by -imacros, whose #include finds nothing is clang's fatal
 # error at the header's line, and an angle #include of a file beside it the error of the angled include -- -E said nothing and
@@ -3987,4 +3989,73 @@ check "C and C++: -x c++ builds a .c file as C++, -x c under the C++ command as 
 # and C++20
 uv182_e() { echo "[uchars] $("$1" -std=c++20 -fsyntax-only "$ROOT/test/cpp/uchars.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; for s in c++17 c++20; do echo "[volsteps $s] $("$1" -std=$s -fsyntax-only "$ROOT/test/cpp/volsteps.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
 check "C++: two Unicode character types in arithmetic, a bitwise operation, a comparison, a conditional, a compound assignment and an implicit conversion, and C++20's step of a volatile object, as clang++'s (1.6.182; ir_uchar_mix_warn/3, ir_uchar_conv_word/4, ir_vol_step_warn/2)" "$(uv182_e "$CICILI++")" "$(uv182_e clang++)"
+# MAKE'S RULE OF A FILE (1.6.183; the driver's dr_deps_text/5, the preprocessor's pp_dep_note/1, bin/cicilang's -M family):
+# test/c/deps/ copied to the work directory, and in it each compiler's -MM, -M, -MMD and -MD over the headers that each road
+# finds -- the includer's directory, -I, -iquote, <...>, a macro, `..', `./', #pragma once by two spellings, __has_include,
+# #include_next, #embed, __has_embed, -include, -imacros, -isystem --, -MF, -MT, -MQ, -MP, -MV and -MG, the file that -MMD writes
+# by -o's name, by the file's stem and by -MF, under a compile, a link, -E, -S and -fsyntax-only, names of a space, `$', `#', a
+# backslash, a brace, `^' and `!', a header that no directory holds (no rule on the output), `<...>' over -I, a directory's
+# extra slashes and a file named by its directory; each flag was `unknown argument'
+dep183_e() { rm -rf "$D/deps_$2"; cp -R "$R/deps" "$D/deps_$2"; ( cd "$D/deps_$2" || exit 1
+  mkdir -p 'sp ace' 'b\s'; echo '#define G 7' > 'sp ace/g.h'; echo '#define H 8' > 'h$x#y.h'; echo '#define BS 1' > 'b\s/h.h'; echo '#define BR 2' > '{b}.h'
+  printf '#include "sp ace/g.h"\n#include "h$x#y.h"\n#include "b\\s/h.h"\n#include "{b}.h"\nint n(void) { return G + H + BS + BR; }\n' > n.c
+  "$1" -MM deps.c -Iinc -iquote q; echo "rc $?"
+  "$1" -MM -MP -MT 'my tgt$#' -MQ 'my tgt$#' -MQ 'a\ b' deps.c -Iinc -iquote q; echo "rc $?"
+  "$1" -MM -MT aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -MT bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -MT c deps.c -Iinc -iquote q
+  "$1" -std=c23 -MM embs.c -Iinc -Iinc2 -isystem sys -include pi.h -imacros im.h; "$1" -std=c23 -M embs.c -Iinc -Iinc2 -isystem sys -include pi.h -imacros im.h
+  "$1" -MM -MP n.c; "$1" -MM -MV -MP n.c; "$1" -MM n.c deps.c -Iinc -iquote q
+  "$1" -MM -MG gen.c; echo "rc $?"; "$1" -MM gen.c 2>&1 | grep 'error:' | sed 's/^\([^:]*:[0-9]*\):[0-9]*:/\1:/'; echo "rc $?"; echo "[gen out] $("$1" -MM gen.c 2> /dev/null)"; "$1" -MG -c gen.c 2>&1 | sed 's/^[a-z+]*: //'
+  "$1" -MM deps.c -Iinc -iquote q -o out.dep; echo "[out.dep] $(cat out.dep)"; "$1" -MM -MF f.dep deps.c -Iinc -iquote q; echo "[f.dep] $(cat f.dep)"
+  "$1" -MM -MFj.dep -MTjt -MQ'j q' deps.c -Iinc -iquote q; echo "[j.dep] $(cat j.dep)"
+  for a in "-c" "-c -o x.o" "-o prog" "" "-E -o d.i" "-S" "-fsyntax-only"; do rm -f *.d; "$1" -MMD $a deps.c -Iinc -iquote q > /dev/null 2>&1; echo "[$a] $(ls *.d 2>/dev/null) $(cat *.d 2>/dev/null)"; done
+  rm -f *.d; "$1" -MMD -MF g.dep -MP -MT tt -c deps.c -Iinc -iquote q; cat g.dep; rm -f *.d; "$1" -MMD -c gen.c > /dev/null 2>&1; echo "[gen] $(ls *.d 2>/dev/null)"
+  printf '#include <a.h>\nint m = A;\n' > ang.c; "$1" -MM ang.c -Iinc; "$1" -MM deps.c -Iinc/ -iquote q//; "$1" -MM ./deps.c -Iinc -iquote q | head -1
+  mkdir -p angd; echo '#define A 9' > angd/a.h; cp ang.c angd/ang.c; "$1" -MM angd/ang.c -Iinc; "$1" -MM deps.c -I.//inc -iquote .//q
+  echo '#define W1 1' > 'w{.h'; echo '#define W2 2' > 'c^.h'; echo '#define W3 3' > 'x!.h'; printf '#include "w{.h"\n#include "c^.h"\n#include "x!.h"\nint w = W1 + W2 + W3;\n' > n2.c; "$1" -MM -MV n2.c
+  rm -f *.d *.o prog d.i deps.s a.out ); }
+check "C: make's rule of a file -- -MM, -M, -MMD and -MD over the headers that each road finds, -MF, -MT, -MQ, -MP, -MV and -MG, each dependency file's name and target, odd names, a missing header --, as clang's (1.6.183; dr_deps_text/5, pp_dep_note/1)" "$(dep183_e "$CICILI" a)" "$(dep183_e clang r)"
+# ... -M's and -MD's library headers, glibc's in clang's order, each compiler's own headers apart (its <stddef.h> and <stdarg.h>,
+# clang's under lib/clang/N/include), on a Linux host; and C++'s -MM and -MMD over libc++'s headers and the program's own
+depsys183_e() { case $(uname -s) in
+  (Linux) printf '#include <stdio.h>\n#include "e.h"\nint main(void) { printf("%%d\\n", E); return 0; }\n' > "$D/deps_$2/sysf.c"
+    ( cd "$D/deps_$2" && "$1" -M sysf.c | tr -d '\\\n' | tr ' ' '\n' | grep -v '^$' | grep -v '/lib/clang/[0-9]*/include/\|/library/include/'
+      "$1" -MD -c sysf.c -o sysf.o && tr -d '\\\n' < sysf.d | tr ' ' '\n' | grep -v '^$' | grep -v '/lib/clang/[0-9]*/include/\|/library/include/'; rm -f sysf.o sysf.d ) ;;
+  (*) echo "skip: glibc's headers, and this host is $(uname -s)" ;; esac; }
+check "C: -M's and -MD's list over <stdio.h>, glibc's headers in clang's order, each compiler's own headers apart, as clang's on a Linux host (1.6.183; pp_dep_note/1)" "$(depsys183_e "$CICILI" a)" "$(depsys183_e clang r)"
+depcpp183_e() { printf '#include <vector>\n#include <string>\n#include "inc/a.h"\n#include "kk.hpp"\n#if __has_include(<optional>)\n#endif\nint main() { std::vector<int> v{A, KK}; return (int)v.size() - 2; }\n' > "$D/deps_$2/k.cpp"
+  printf '#pragma once\n#include "e.h"\n#define KK 2\n' > "$D/deps_$2/kk.hpp"; ( cd "$D/deps_$2" && "$1" -MM k.cpp && "$1" -MM -MP -MT k k.cpp -Iinc && "$1" -MMD -c k.cpp && cat k.d; rm -f k.d k.o ); }
+check "C++: -MM, -MP, -MT and -MMD over libc++'s headers and the program's own, as clang++'s (1.6.183; pp_dep_note/1)" "$(depcpp183_e "$CICILI++" a)" "$(depcpp183_e clang++ r)"
+# A WORD OF THE COMMAND WITH A BACKSLASH OR A QUOTE (1.6.183; bin/cicilang's q()): a -D value's backslashes reach the program as
+# written, `-DS="a\tb\\\\c\nd'e"' two backslashes, a tab, a newline and a quote, built and run -- it gave one backslash, the
+# goal's escape --; and -Xclang's -disable-O0-optnone is the build as it is
+q183_e() { printf '#include <stdio.h>\nint main(void) { const char *s = S; while (*s) printf("%%d ", *s++); printf("\\n"); return 0; }\n' > "$D/ds183_$2.c"
+  "$1" "$D/ds183_$2.c" -o "$D/ds183_$2" '-DS="a\tb\\\\c\nd'"'"'e"' 2>&1 | fmtf; "$D/ds183_$2"
+  "$1" -Xclang -disable-O0-optnone "$D/ds183_$2.c" -DS='"x"' -o "$D/ds183_$2b" 2>&1 | fmtf; "$D/ds183_$2b"
+  "$1" "$D/ds183_$2.c" '-DS="p\\q\tr"' -o "$D/ds183_$2c" 2>&1 | fmtf; "$D/ds183_$2c"; }
+check "C: a -D value's backslashes and quote as written, and -Xclang -disable-O0-optnone, built and run as clang's (1.6.183; bin/cicilang's q() and -Xclang)" "$(q183_e "$CICILI" a)" "$(q183_e clang r)"
+check "C: -Xclang of a flag that the command does not do is refused by name (1.6.183; bin/cicilang's -Xclang)" "$("$CICILI" -Xclang -load "$R/hello.c" 2>&1 < /dev/null)" "cicilang: error: -Xclang -load is not done"
+# A BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION, A CONSTANT SWITCH CONDITION THAT NO CASE MATCHES (1.6.183; ccl_fold_notes/2,
+# ir_fold_warn/3, dr_fold_place/3, ir_switch_const/3): test/c/folds.c's -Wgnu-folding-constant at each declarator's name, and
+# test/c/switchconst.c and its C++ twin's `no case matching constant switch condition'
+fold183_e() { for f in folds switchconst; do echo "[$f] $("$1" -fsyntax-only "$R/$f.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; echo "[++] $("$1++" -fsyntax-only "$ROOT/test/cpp/switchconst.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; }
+check "C and C++: an array whose bound folds and is no constant expression, and a constant switch condition that no case matches, as clang's (1.6.183; ccl_fold_notes/2, ir_fold_warn/3, ir_switch_const/3)" "$(fold183_e "$CICILI")" "$(fold183_e clang)"
+# AN UNDECLARED NAME IN AN OPERAND'S TYPE (1.6.183; ir_undeclared_tname/2, ccl_undecl_operand/1): C's sizeof, __alignof__ and cast
+# of a name that names no type -- the reader's seeded `wchar_t' and `uid_t' with no header, a name of no kind --, alone and behind
+# a `*', in a function, a file's bound, initializer, enumerator and _Static_assert
+ut183_e() { i=0; for e in 'sizeof(wchar_t)' 'sizeof(uid_t)' 'sizeof(foo_t)' 'sizeof(foo_t *)' 'sizeof(wchar_t *)' '__alignof__(foo_t *)' '*(foo_t *)p' '*(foo_t **)p' '(int)(foo_t)p'; do i=$((i+1))
+  printf 'int f(void *p) { (void)p; return %s; }\n' "$e" > "$D/ut183_$i.c"; echo "[$e] $("$1" -fsyntax-only "$D/ut183_$i.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done
+  for e in 'int a[sizeof(foo_t *)];' 'int b = sizeof(foo_t *);' 'enum { E1 = sizeof(foo_t *) };' 'enum { E2 = sizeof(uid_t) };' '_Static_assert(sizeof(wchar_t) == 4, "");' '_Static_assert(sizeof(foo_t *) == 8, "");'; do i=$((i+1))
+  printf '%s\n' "$e" > "$D/ut183_$i.c"; echo "[$e] $("$1" -fsyntax-only "$D/ut183_$i.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C: a name that names no type in sizeof, alignof and a cast, alone and behind a pointer, in a function and in a file's constants, in clang's words (1.6.183; ir_undeclared_tname/2, ccl_undecl_operand/1)" "$(ut183_e "$CICILI")" "$(ut183_e clang)"
+# C++20'S VOLATILE PARAMETER, RESULT AND ASSIGNMENT'S RESULT (1.6.183; ir_vol_assign_warn/1, ir_vol_sig_warn/2, the desugaring's
+# prototypes): test/cpp/volsigs.cpp's -Wdeprecated-volatile at C++17, C++20 and C++23
+# -mno-fmv (1.6.183; bin/cicilang, dr_cpu_other_flags/1, pp_fmv/0): aarch64's flag of no function multiversioning is the object's and
+# no flag of the link -- on an x86-64 target clang's `argument unused during compilation', a word an occurrence, and a program
+# linked and run; the link was gcc's `unrecognized command-line option '-mno-fmv'' -- and an aarch64 target says nothing
+fmv183_e() { "$1" $X64 -mno-fmv "$ROOT/test/c/hello.c" -o "$D/fmv183_$2" 2>&1 < /dev/null | fmtf | sed 's/^cicilang: //; s/^clang: //'; "$D/fmv183_$2"
+  "$1" $X64 -mno-fmv -mno-fmv -fsyntax-only "$ROOT/test/c/hello.c" 2>&1 < /dev/null | fmtf | sed 's/^cicilang: //; s/^clang: //'
+  echo "[arm] $("$1" --target=aarch64-linux-gnu -mno-fmv -fsyntax-only "$ROOT/test/c/hello.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; }
+check "C: -mno-fmv is the object's flag and no flag of the link, unused on x86-64 as clang's (1.6.183; dr_cpu_other_flags/1, pp_fmv/0)" "$(fmv183_e "$CICILI" a)" "$(fmv183_e clang r)"
+vol183_e() { for s in c++17 c++20 c++23; do echo "[$s] $("$1" -std=$s -fsyntax-only "$ROOT/test/cpp/volsigs.cpp" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }
+check "C++: C++20's volatile parameter, volatile result and a used assignment's result to a volatile object, and the forms that throw it away, as clang++'s (1.6.183; ir_vol_assign_warn/1, ir_vol_sig_warn/2)" "$(vol183_e "$CICILI++")" "$(vol183_e clang++)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

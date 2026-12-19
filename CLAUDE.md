@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.182 the versions are: the module 1.6.182 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 309 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 340 (`ccl_lowering_version/1`,
+At 1.6.183 the versions are: the module 1.6.183 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 310 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 341 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -434,8 +434,8 @@ module/gen-attrs.pl         writes library/ccl_attrs.pl: clang's attribute spell
 module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's architecture and the extensions whose macros
                             over the CPU are not the architecture's, from clang's -### and -E -dM (1.6.165)
 module/gen-predeforder.pl   writes library/ccl_predeforder.pl: the order of clang's predefined macros in its <built-in> buffer,
-                            one order a machine that holds the sets of clang's -E -dD under 6,852 targets, levels and flags
-                            (1.6.179)
+                            one order a machine that holds the sets of clang's -E -dD under 11,186 targets, levels and flags
+                            (1.6.179), aarch64's again under -rtlib=compiler-rt (1.6.183)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -836,7 +836,15 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             parameter's type, fmtkinds.c, format's archetypes, and libtypes.c, a library header's typedefs among
                             the specifiers, each for the driver gate (1.6.181); angleown.c over angleown/, an own header
                             that <...> finds through -I, escrange.c, escapes past their literal's element, and sizeoflits.c,
-                            a string literal's sizeof over an element's, each for the driver gate (1.6.182)
+                            a string literal's sizeof over an element's, each for the driver gate (1.6.182); folds.c, arrays whose bound folds and is no
+                            constant expression, and switchconst.c, a constant switch condition that no case matches, for the
+                            driver gate (1.6.183)
+test/c/deps/                the files of a run for -M and its kin (1.6.183): deps.c over inc/, q/, sub/, e.h and f.h, a header by
+                            every road, #pragma once by two spellings, a macro's name and __has_include; embs.c over sys/, ps.h,
+                            inc2/, emb.txt, im.h and pi.h, -isystem's header, a header that marks itself the system's,
+                            #include_next, #embed, __has_embed, -include and -imacros; gen.c, headers that no directory holds;
+                            the driver gate copies it to its work directory, and writes the names of a space, `$', `#', a
+                            backslash and a brace there
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
                             own Frameworks/Sub.framework --, F2, -iframework's -- Baz.framework, and a second
                             Qux.framework --, and root, a Darwin target's root -- System/Library/Frameworks,
@@ -1512,7 +1520,8 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             C++'s deprecated objects, deptypedefs.cpp, objects of a deprecated typedef, and libtypes.cpp, the C
                             fixture's twin, for the driver gate (1.6.181); escrange.cpp and sizeoflits.cpp, the C fixtures'
                             twins, uchars.cpp, two Unicode character types mixed, and volsteps.cpp, C++20's step of a
-                            volatile object, for the driver gate (1.6.182)
+                            volatile object, for the driver gate (1.6.182); switchconst.cpp, the C fixture's twin, and volsigs.cpp, C++20's volatile
+                            parameter, result and assignment's result, for the driver gate (1.6.183)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp

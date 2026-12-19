@@ -496,7 +496,7 @@ ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_i
 %% quoted search would find first, as the quoted #include of the file that `<...>' found, by its whole path
 ccl_angle_local(system(N), From, local(L)) :- ccl_angle_own(N, F), !,
     (   (   atom(From), From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0)
-        ;   nb_current('$ccl_quote_dirs', Qs), member(Q, Qs), atomic_list_concat([Q, '/', N], P), exists_file(P) )
+        ;   nb_current('$ccl_quote_dirs', Qs), member(Q, Qs), ccl_dir_join(Q, N, P), exists_file(P) )
     ->  absolute_file_name(F, L)
     ;   L = N ).
 ccl_angle_local(Spec, _, Spec).
@@ -1458,7 +1458,7 @@ ccl_resolve_include(path(P), _, P) :- !, exists_file(P).                       %
 ccl_resolve_include(Spec, _, N) :- ( Spec = local(N) ; Spec = system(N) ), sub_atom(N, 0, 1, _, '/'), !, exists_file(N).   % AN ABSOLUTE PATH, as it is written (0.260), as clang and gcc take it (the place is the implementation's, C17 6.10.2/2-3): it was joined to the includer's directory and never found
 ccl_resolve_include(local(N), From, Path) :-
     From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0), !, Path = P0.
-ccl_resolve_include(local(N), _, Path) :- nb_current('$ccl_quote_dirs', Qs), member(D, Qs), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.   % -iquote's directories, for a quoted name alone, after the includer's and before -I's, as clang searches them (1.6.103: each was `unknown argument')
+ccl_resolve_include(local(N), _, Path) :- nb_current('$ccl_quote_dirs', Qs), member(D, Qs), ccl_dir_join(D, N, P), exists_file(P), !, Path = P.   % -iquote's directories, for a quoted name alone, after the includer's and before -I's, as clang searches them (1.6.103: each was `unknown argument')
 ccl_resolve_include(Spec, _, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), member(D, Dirs), ccl_dir_file(D, N, P), !, Path = P.
@@ -1474,10 +1474,16 @@ ccl_resolve_include(next(Spec), From, Path) :-
 %% a name of no `/' is no framework's. THE FIRST DIRECTORY OF THE PATH THAT HOLDS Fw.framework IS ITS HOME (clang's framework cache):
 %% no later one is asked for Fw, so `-F A -F B' finds no header that B's Fw alone holds, and a framework header's #include_next
 %% none. Each was `unknown argument', and `#include <CoreFoundation/CoreFoundation.h>' found no file
-ccl_dir_file(D, N, P) :- atom(D), !, atomic_list_concat([D, '/', N], P), exists_file(P).
+ccl_dir_file(D, N, P) :- atom(D), !, ccl_dir_join(D, N, P), exists_file(P).
 ccl_dir_file(fw(D), N, P) :- sub_atom(N, B, 1, A, '/'), !, sub_atom(N, 0, B, _, Fw), sub_atom(N, _, A, 0, Rest), Fw \== '', Rest \== '',
     ccl_framework_home(Fw, D), member(Sub, ['Headers', 'PrivateHeaders']), atomic_list_concat([D, '/', Fw, '.framework/', Sub, '/', Rest], P), exists_file(P), !.
 ccl_framework_home(Fw, D) :- ccl_include_path(Dirs), member(fw(H), Dirs), atomic_list_concat([H, '/', Fw, '.framework'], X), exists_directory(X), !, D = H.
+%% A SEARCH DIRECTORY JOINED TO A NAME (1.6.183; clang's DirectoryLookup, whose directory's name has no trailing slash): `-Iinc/' and
+%% `-iquote q//' find `inc/b.h' and `q/c.h', as clang names them in its words and in make's rule, the name's own slashes as written,
+%% `x//y.h'; they were `inc//b.h' and `q///c.h', and `<a.h>' and "a.h" by `-Iinc//' two names of one file
+ccl_dir_join(D, N, P) :- ccl_dir_trim(D, D1), atomic_list_concat([D1, '/', N], P).
+ccl_dir_trim(D, T) :- atom_length(D, L), L > 1, sub_atom(D, _, 1, 0, '/'), !, sub_atom(D, 0, _, 1, D0), ccl_dir_trim(D0, T).
+ccl_dir_trim(D, D).
 %% ... A FRAMEWORK'S OWN FRAMEWORKS (clang's HeaderSearch::LookupSubframeworkHeader): a header of X.framework's Headers or
 %% PrivateHeaders that includes `<Sub/H.h>' finds X.framework/Frameworks/Sub.framework's, where the path finds none
 ccl_subframework_file(From, N, P) :- sub_atom(From, B, _, _, '.framework/'), sub_atom(From, 0, B, _, X0), atom_concat(X0, '.framework', X),

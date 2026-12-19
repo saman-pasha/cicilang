@@ -61,7 +61,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; opts=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
@@ -73,7 +73,9 @@ case "${CICILANG_LANG:-c}:$_xl" in
   cpp:*" c") CICILANG_LANG=c exec "$0" "$@" ;;
   c:*" c++") CICILANG_LANG=cpp exec "$0" --no-kb "$@" ;;
 esac
-q() { case $1 in *\'*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
+# A WORD OF THE COMMAND AS A QUOTED ATOM OF THE GOAL: its quotes and its backslashes escaped (1.6.183: a backslash was the goal's
+# escape, so `-DS="a\\\\b"' gave the program one backslash where clang gives two, and `-MQ 'e\'' a goal that cocolog could not read)
+q() { case $1 in *\'*|*\\*) printf "'%s'" "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")" ;; *) printf "'%s'" "$1" ;; esac; }
 while [ $# -gt 0 ]; do
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
   case "$1" in
@@ -86,6 +88,22 @@ while [ $# -gt 0 ]; do
     -E) opts="$opts preprocess," ;;
     -P) ;;   # no line markers in -E's text: it holds none (1.6.126: it was `unknown argument')
     -dM) opts="$opts dump_macros," ;;   # with -E: the macros defined at the file's end, a #define a line, as clang's (1.6.126: it was `unknown argument')
+    # MAKE'S RULE OF EACH FILE (1.6.183; clang's -M family, ccl_driver's dr_deps_text/5): -M and -MM write it where -E writes its
+    # text, -MD and -MMD write a file beside the build; -MM and -MMD leave out the system's headers. Each was `unknown argument'
+    -M) opts="$opts preprocess, deps(all, print)," ; mprint=1 ;;
+    -MM) opts="$opts preprocess, deps(usr, print)," ; mprint=1 ;;
+    -MD) opts="$opts deps(all, file)," ;;
+    -MMD) opts="$opts deps(usr, file)," ;;
+    -MF|-MT|-MQ) need "$@"; case $1 in -MF) _mk=dep_file ;; -MT) _mk=dep_target ;; *) _mk=dep_quoted ;; esac; shift; opts="$opts $_mk($(q "$1"))," ;;
+    -MF?*) opts="$opts dep_file($(q "${1#-MF}"))," ;;
+    -MT?*) opts="$opts dep_target($(q "${1#-MT}"))," ;;
+    -MQ?*) opts="$opts dep_quoted($(q "${1#-MQ}"))," ;;
+    -MP) opts="$opts dep_phony," ;;
+    -MG) opts="$opts dep_gen," ; mgen=1 ;;
+    -MV) opts="$opts dep_nmake," ;;   # NMake's form: a name of a space, `#', `$', a brace, `^' or `!' in double quotes
+    # A FLAG OF CLANG'S FRONT END (1.6.183; clang's -Xclang): -ast-dump is the command's own, -disable-O0-optnone the build's as it is
+    # (its -O0 IR has no optnone); another is refused by name. Each was `unknown argument'
+    -Xclang) need "$@"; shift; case $1 in -ast-dump) opts="$opts ast," ;; -disable-O0-optnone) ;; *) echo "$me: error: -Xclang $1 is not done" >&2; exit 1 ;; esac ;;
     -ast-dump) opts="$opts ast," ;;
     -v) opts="$opts verbose,"; verbose=1 ;;
     --no-kb) store="--local" ;;
@@ -150,6 +168,7 @@ while [ $# -gt 0 ]; do
     -iframework?*) sysfw="$sysfw include(fw($(q "${1#-iframework}"))), sysdir(fw($(q "${1#-iframework}")))," ; opts="$opts link($(q "-F${1#-iframework}"))," ;;
     -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
     -moutline-atomics|-mno-outline-atomics) opts="$opts cpu($(q "$1"))," ;;   # aarch64's outline atomics, a feature of the object and no flag of the link, as clang (1.6.164)
+    -mno-fmv) opts="$opts cpu($(q "$1"))," ;;   # no function multiversioning on aarch64, the object's and no flag of the link, as clang (1.6.183)
     -m*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # a feature flag the object's too, -mavx2 (1.6.164, dr_x86_flag/2), and the link's as before
     -l*|-L*|-shared|-Wl,*|-framework|-static|-rdynamic|-fPIC|-pthread|-m*) case "$1" in -framework) need "$@"; opts="$opts link('-framework'),"; shift ;; esac; opts="$opts link($(q "$1"))," ;;
     -std=c++17|-std=c++1z) lvl="std(17), iso," ;;   # the language level: C++17 the baseline, then the majors; an ISO mode predefines __STRICT_ANSI__ (0.214)
@@ -219,6 +238,7 @@ if [ "${CICILANG_LANG:-c}" = cpp ]; then _lip="${CPLUS_INCLUDE_PATH:-}"; else _l
 langinc=""; [ -n "$_lip" ] && langinc=$(envdirs "$_lip" sys)
 opts="$opts$cpathd$wpb$sysinc$sysfw$sysfwr$langinc$wpa$aft"   # the -I and -F dirs, -iwithprefixbefore's, the system ones, -iframework's, -iframeworkwithsysroot's, then -iwithprefix's and -idirafter's, as clang (1.6.176)
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
+[ -n "$mgen" ] && [ -z "$mprint" ] && { echo "$me: error: option '-MG' requires '-M' or '-MM'" >&2; exit 1; }   # as clang's driver (1.6.183)
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level
 if [ -n "$stdarg" ]; then
