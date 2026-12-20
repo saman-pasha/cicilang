@@ -505,6 +505,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.186 | the mac job's `-MJ` check; an Apple system's `-MJ` entry as clang's driver writes it, `-target` and `--sysroot` joined and a link's temporary object as clang names it; `-arch`; `--driver-mode=`; cicilang++'s word of a `.c` input; a missing header before the read's stop; a structured binding's names as the hidden object's members, decltype's referenced type, a range-based for's volatile head and a reference to a const object's pointer member | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 772, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 58 of 58 broken copies caught |
 | 1.6.187 | the mac job's `-arch` check; `-arch`'s words in clang's order and the SDK's word after an `-arch` that clang does not know; `-MJ` under `$SDKROOT` and `-isysroot`, and a link's `-dumpdir` as written; an Apple triple of no version its platform's first version's to the embedded LLVM, the object's version load command as clang's; each enumerator that is no constant, a division by zero's note and the comma's word before the value's error; an object-like macro's body's escapes and a plain macro's argument's; `_Alignof(N *)`'s GNU word after its errors; an angle #include beside the C file read after the error | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 776, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 44 of 44 broken copies caught |
 | 1.6.188 | the words of a unit's later lines and of the program's own headers: an own header's global, syntax stop and unused statics, the note of the bracket that a stop leaves open, every type name that nothing declares at its line and a global's undeclared name beside them, an excess item's undeclared name, `_Alignof(N)`'s GNU word after its error, an enumerator's comma beside a call; a missing header after the read's stop; a macro's use by the body in force at its line; a literal past 64 bits, clang's error and the native lexer's whole value; `-arch` on a target that the compiler takes not | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 778, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 30 of 30 broken copies caught |
+| 1.6.189 | the report over SWI-Prolog's sources: an own header's conditionals, `#else` and `#elif` after `#else`, `#elifdef` before C23, a typedef's alignment that names the typedef, an undeclared name in `aligned`, a header that includes its includer, a flattened read's stop at its file, a header's stop walked from its item, an enumerator before a stray token | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 779, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 26 of 26 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39385,3 +39386,76 @@ known by another goal --, and the guard is taken out. `mu2.c`, a use under an `#
 second. A thirtieth, of the guard that the chain's driver gate brought (`Fn \== file`), is caught by `al6.c`. All 30 are caught.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (587 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (57 s); the driver GREEN, 778 ok and 0 failed (1547 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (229 s); the cross gate GREEN, 399 ok (412 s); the library read GREEN, 24 ok (216 s); the C++ gate GREEN, 2458 ok (1771 s); the ccllib gate GREEN, 806 ok (1968 s).
+
+## 1.6.189 — the report over SWI-Prolog's sources: an own header's conditionals, a typedef's own alignment, a header that includes its includer, a flattened read's stop at its file
+
+**1.6.189: THE SECOND REPORT OF A PROGRAM'S AUTHOR OVER SWI-PROLOG'S SOURCES, ITS THREE POINTS AND THE FORMS BESIDE THEM.** The
+report: `cicilang -fsyntax-only` over a file that includes the guarded `pl-incl.h` ended in 25 s with `pl-incl.h:113: syntax error`
+where clang reads the file with no error, and the author supposed that the guarded header was read without its includer's macros;
+an unterminated `#if` of an included header was said at the includer's name, `m.c:3`, where clang says `u.h:3:2`; and `pl-thread.c`,
+given the sizes in its `config.h`, did not end in 900 s. Each point was run from its reduction here, with SWI-Prolog's sources read
+as data and nothing of them run, and its cause found; the group's items were probed against clang 23 alone, with no store, and the
+flow gate, the broken copies and the chain ran once over the group, in that order, under the owner's rule of 1.6.185.
+
+**THE MAC JOB OVER 1.6.188.** Run 50603208824, dispatched on 1.6.188's commit with the input `only`, the driver gate's checks of
+`(1.6.188` on Apple silicon: the two checks ok -- the words of a unit's later lines and of the program's own headers over
+`test/c/laterwords`, and `-arch` on a target that the compiler takes not --, the driver gate GREEN in 93 s and the job GREEN.
+
+**THE GUARDED HEADER: TWO CAUSES, NEITHER THE ONE THAT THE REPORT SUPPOSED.** The probe -- `#include "pl-incl.h"` under an empty
+`config.h`, `parms.h` and `vmi-metadata.h` -- read until the memory cap at first, then 257 s, and said `redefinition of 'pl_value'`
+under pl-global.h's name. `pl-util.h`, `pl-thread.h` and `pl-global.h` each include `pl-incl.h`, which includes them; the
+configuration at an own header's `#include` kept no guard of the headers that the `#include` reads, so the guard of `pl-incl.h`,
+open there, was not in it, and each of the three read `pl-incl.h` whole again, 3,400 lines and its headers, about 20 s each, and
+SWI-Prolog.h's `struct pl_value` stood twice in the unit. The guard of a header that is open at the `#include` is in the
+configuration now (`pp_open_guards/1`), and a nested run's `#include` of a header that the reader has open runs its directives alone
+(`pp_own_text/1`), taking the includer's macros and none of its text; `cy1.c` to `cy4.c`. The second cause was the words: a header
+that is not whole without its includer's text is read preprocessed with its headers' text in place, one stream, and a read that
+stopped in it named the header that began the stream, at its last item's line -- `pl-incl.h:113 ... (gave up near line 1612)`, a
+blank line of pl-incl.h. The run notes the file of each stretch of its tokens now, and the stop is said at its own file and line,
+after the `#include` line of its includer (`ccl_flat_stop_note/6`, `dr_flat_stop_file/5`); `fl1.c`. The probe ends in 125 s, and
+its one error is clang's first, `pl-vmi.h:114: expected '= constant-expression' or end of enumerator definition`, which clang says
+too under the empty `vmi-metadata.h`; a stuck enumeration's words were `could not read this item` before (`ew1.c` to `ew10.c`).
+An own header's stop is walked from the item that the read stopped in, where the walk over the whole header met a `for` of an item
+that the read had taken and said `expected ';' in 'for' statement specifier` (`hs1.c`).
+
+**AN OWN HEADER'S CONDITIONALS.** The program's own header, whose directives run in its includer's run, shared the includer's list
+of open conditionals: its `#if` stayed open past its end and was said at the end of the program's file, under the file's name and
+the header's line, and a stray `#endif` of the header closed the includer's `#if` with no word. The header keeps its own list now,
+and its open `#if` is `unterminated conditional directive` at the header's line, after the `#include` lines down to it, as clang;
+`u1.c` to `u8.c`. Beside it, C17 6.10.1/1's one else-group: `#else after #else` and `#elif after #else` were taken with no word,
+after a taken group's `#else`, after a false group's, and in a skipped group's nested conditional (`e1.c` to `e11.c`); and C23's
+`#elifdef` and `#elifndef` before C23 and C++23 are clang's extension warning (`ed1.c` to `ed4.c`, `ed1.cpp`).
+
+**THE READ THAT DID NOT END.** `typedef uint64_t word; typedef uint64_t word __attribute__((aligned(sizeof(word))));`, pl-incl.h's,
+kept the expression, and each layout that asked the new `word`'s alignment asked `sizeof(word)` of the same `word` again: a member
+`word w[sizeof(word)]` read until the memory cap. C17 6.2.1/7 begins a name's scope after its declarator, so the alignment is folded
+at the declaration, by the earlier `word` (`ccl_talign_self/3`); `al1.c` reads in no time where 1.6.188 does not end, and `al2.c`'s
+layout is clang's. Beside it, a name that the read takes for no type in such an alignment and in GCC's `aligned` is clang's `use of
+undeclared identifier` in C, where it took no word (`al3.c` to `al8.c`). `pl-thread.c`'s own `#error "Unknown pointer size"` under an
+empty `config.h` is the author's stub, as the report says. BUT THE FOLD IS NOT THE WHOLE POINT: `pl-thread.c` under a `config.h`
+that gives the sizes, the probe's other stubs as before, ends with `out of memory` after 701 s over this step's tree, under the cap
+of 2.8 GB, where clang 23 reads it in 0.2 s and says 17 errors of the stubs; its cause is not found yet, and it is the next step's.
+
+**WHAT IS LEFT.** The probe takes 125 s where clang takes less than one: a header that is not whole without its includer's text is
+read again, preprocessed with its headers' text, as one stream. A header that ends inside a struct that its includer goes on with is
+read as a unit of its own; a header that includes its includer, read where its includer's read noted no configuration, runs the
+includer's directives whole; a typedef declared again with another alignment keeps its first declaration's; the run stops at its
+first directive's error, where clang says each; and an enumerator's value before a stray token, `A = 1 2`, is `could not read this
+item`. `RULES.md`'s WHAT 1.6.189 LEAVES.
+
+**THE FIXTURES AND THE CHECKS.** `test/c/condfiles/`, 73 files: the probes of the group, each the same as clang 23 with no store
+but `u7.c` and `e7.c`, where clang says a second error and the run stops at its first, and four written for the broken copies --
+`cy4.c` over `cy4a.h` and `cy4b.h`, an own header's guard open at a nested `#include`, and `ew10.c`, C23's `[[` after an
+enumerator's name. The driver gate's check, 50 runs against clang's: 44 files' words, three files' `#include` lines, `ed1.c` at
+C23, `ed1.cpp` and `al2.c` built and run.
+
+**THE BROKEN COPIES.** 26 copies of the step's rules, each a tree with one rule broken, held to the fixtures of
+`test/c/condfiles` against clang 23 and to the step's driver check. Six were not caught at first. Three broke what no file's first
+words show: an own header's directive refused with no `#include` lines (`pp_dir_refuse/2`), `#elifdef`'s word at C23, and a
+flattened stop's `#include` line (`dr_flat_chain/2`); the driver check, which holds every line of each file's words and the
+`#include` lines, catches them. One left the typedef's alignment unfolded, and the probe saw no word where clang says none, as the
+read never ended: `al2.c`, built and run, catches it. And two broke guards that no file decided: the guard of a header open at a
+nested `#include` (`cy4.c`, an own header that includes its includer's includer) and C23's `[[` after an enumerator's name
+(`ew10.c`). All 26 are caught.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (668 s); the toolchain GREEN, 17 ok (3 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (62 s); the driver GREEN, 779 ok and 0 failed (1704 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 399 ok (465 s); the library read GREEN, 24 ok (276 s); the C++ gate GREEN, 2458 ok (1904 s); the ccllib gate GREEN, 806 ok (2080 s).

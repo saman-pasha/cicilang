@@ -715,9 +715,28 @@ dr_fw_missing_note_m(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat
 %% at the user's line, with a note of the stopped read, where clang says `./syn.h:1:35: error: expected expression'. A
 %% library header's stop is the note's as before (dr_unread_notes/2), and C++ reads its headers otherwise
 dr_own_header_stop(unit(Is)) :- \+ ccl_lang(cpp), member(I, Is), dr_own_stop_in(I, P, Ln, N), !,
-    ( catch(( dr_file_tokens(P, Ts), dr_syn_stop(Ts, N, L, Ps) ), _, fail) -> dr_error(P, L, Ps), ignore(dr_match_note(P, Ts, L, Ps)) ; dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']) ).   % ... IN CLANG'S WORDS WHERE THE FILE'S WOULD BE (1.6.188, dr_syn_stop/4 over the header's tokens): `int y = ;' is `expected expression'
-dr_own_stop_in(include(_, _, file(P, preprocessed, partial(_, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P), _, fail), !.
+    ( catch(( dr_file_tokens(P, Ts0), dr_own_stop_tokens(Ts0, Ln, Ts), dr_syn_stop(Ts, N, L, Ps) ), _, fail) -> dr_error(P, L, Ps), ignore(dr_match_note(P, Ts, L, Ps)) ; dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']) ).   % ... IN CLANG'S WORDS WHERE THE FILE'S WOULD BE (1.6.188, dr_syn_stop/4 over the header's tokens): `int y = ;' is `expected expression'
+%% ... ITS WALK FROM THE ITEM THAT THE READ STOPPED IN (1.6.189; the file's own stop walks the stuck item's tokens, '$ccl_stuck'):
+%% the header's tokens from the item's line on, then the whole header where that walk finds no fault. The walk over the whole
+%% header met its items that the read had taken, and read `for (size_t i = 0; ...)' of a function before the stop as two values
+%% side by side, `expected ';' in 'for' statement specifier' at the for's line, where the stop was a struct's at the header's end
+dr_own_stop_tokens(Ts0, Ln, Ts) :- integer(Ln), dr_toks_from(Ts0, Ln, Ts1), Ts1 \== [], Ts = Ts1.
+dr_own_stop_tokens(Ts, _, Ts).
+dr_toks_from([], _, []).
+dr_toks_from([T|Ts], Ln, R) :- ( T = tok(_, _, L), integer(L), L < Ln -> dr_toks_from(Ts, Ln, R) ; R = [T|Ts] ).
+dr_own_stop_in(include(_, _, file(P0, preprocessed, partial(U, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P0), _, fail), !, dr_flat_stop_file(U, P0, Ln, N, P).
 dr_own_stop_in(include(_, _, file(P, _, U)), Q, Ln, N) :- catch(ccl_own_header(P), _, fail), ( U = unit(Js) ; U = partial(unit(Js), _, _) ), member(J, Js), dr_own_stop_in(J, Q, Ln, N).
+%% ... AT THE FILE OF THE STOP IN A READ THAT HELD THE TEXT OF OTHER HEADERS (1.6.189; ccl_flat_stop_note/6, '$flat_stop'/1): the read of a header
+%% whose run put other headers' text in place stops at a line of one of them, and its lines are that file's. SWI-Prolog's
+%% pl-incl.h, read so, stopped in pl-vmi.h's enumeration at its line 113, and the words were `pl-incl.h:113: syntax error: could not
+%% read this item (gave up near line 1612)', a blank line of pl-incl.h
+dr_flat_stop_file(unit(Is), P0, Ln, _, P) :- integer(Ln), memberchk('$flat_stop'(F), Is), atom(F), F \== P0, dr_line_holds(F, Ln), !, P = F, ignore(dr_flat_chain(P0, F)).
+dr_flat_stop_file(_, P, _, _, P).
+%% ... and its `In file included from' lines: the header's, then the line of its #include of the file (where it includes it itself)
+dr_flat_chain(P0, P) :- nb_current('$dr_inc_chains', Cs), memberchk(P0-Ch0, Cs), \+ memberchk(P-_, Cs), catch(pp_source(P0, Lines), _, fail),
+    member(line(IL, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(include, W), pp_ws(R, R1), pp_inc_name(R1, Spec),
+    catch(ccl_resolve_include(Spec, P0, Q), _, fail), Q == P, !, append(Ch0, [P0-IL], Ch), nb_setval('$dr_inc_chains', [P-Ch|Cs]).
+dr_line_holds(F, L) :- catch(dr_file_tokens(F, Ts), _, fail), memberchk(tok(_, _, L), Ts), !.
 %% ... AND A READ THAT STOPS AFTER SUCH AN #include STOPS AT THE #include (1.6.186; ccl_note_top_missing/2): `#include <nosuch.h>' and
 %% `int x = ;' a line later were `expected expression', where clang's preprocessor stops at the directive, `fatal error: 'nosuch.h'
 %% file not found'; an angle include that the file's directory holds is an error, after which clang reads on, and the read's error
@@ -1454,6 +1473,8 @@ dr_syn_walk([V, tok(p, '{', L)|R], P, St, H, _, L, ['expected '')''']) :- dr_syn
 dr_syn_walk([V, tok(id, _, _)|_], s(tok(kw, W, _), _, _), [p(grp), e(_)|_], _, _, _, _) :- V = tok(p, ')', _), dr_lex_spec_word(W), !, fail.   % a cast's `)' before a name in an enumerator's value (1.6.92): no words of the walk's
 dr_syn_walk([tok(p, '}', L), T|_], _, [i(Hi)|St1], _, _, L, Ps) :- dr_syn_begin(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), dr_syn_list_end_words(St1, Hi, Ps), !.   % a list's `}' before a value, `(struct P){1, 2} 3;' (1.6.94)
 dr_syn_walk([tok(p, ')', _), tok(kw, Q, L), T|_], _, [p(_), r(_)|_], H, _, L, ['expected '';'' at end of declaration list']) :- ccl_lang(cpp), H \== [], memberchk(Q, [const, volatile]), dr_syn_fn_value(T), \+ dr_syn_decl_word(T), !.   % a member function's qualifier before a value, `int f() const 1;' (1.6.93)
+dr_syn_walk([tok(id, _, _), T|R], s(tok(p, B, _), _, _), [e(_)|_], _, _, L, ['expected ''= constant-expression'' or end of enumerator definition']) :- memberchk(B, ['{', ',']),
+    T = tok(K, X, L), K \== id, \+ ( K == p, memberchk(X, ['=', ',', '}']) ), \+ ( X == '[', R = [tok(p, '[', _)|_] ), !.   % an enumerator's name before what is no `=', `,' or `}' (1.6.189; clang's ParseEnumBody): `FOO(1)', `A 3', `A;'
 dr_syn_walk([V, T|_], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !.
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec_in(T, P, St, H, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)

@@ -253,10 +253,16 @@ pp_words_in_([C|Cs], W, Ws) :-
 %% inclusion's, which the reader reads as the first (two units' items), and each later header's guard, defined by an
 %% earlier header's table, gave each #include of a chain of guarded headers a configuration of its own -- the chain read
 %% again under each, a file of 40 such headers 35 s where it is 1 s
-pp_inc_user_macros(local(_), Path, Cfg0, Cfg) :- ccl_own_header(Path), pp_own_words([Path], [], [], W0, [], Gs), W0 \== [], !, sort(W0, Words),
-    findall(N-user(Ps, Bs), ( member(N, Words), \+ memberchk(N, Gs), \+ memberchk(N-_, Cfg0), pp_user_macro(N, Ps, Bs) ), Us),
+pp_inc_user_macros(local(_), Path, Cfg0, Cfg) :- ccl_own_header(Path), pp_own_words([Path], [], [], W0, [], Gs), W0 \== [], !, sort(W0, Words), pp_open_guards(Os),
+    findall(N-user(Ps, Bs), ( member(N, Words), ( \+ memberchk(N, Gs) ; memberchk(N, Os) ), \+ memberchk(N-_, Cfg0), pp_user_macro(N, Ps, Bs) ), Us),
     ( Us == [] -> Cfg = Cfg0 ; append(Cfg0, Us, C1), msort(C1, Cfg) ).
 pp_inc_user_macros(_, _, Cfg, Cfg).
+%% ... BUT THE GUARD OF A HEADER THAT IS OPEN AT THE #include IS ONE (1.6.189; C17 6.10.2/3): its includer's, at any depth -- the
+%% run's files ('$pp_stack') and the reader's ('$ccl_reading') --, whose guard stands defined there, so that the header's own
+%% `#include' of its includer is no text in its read. SWI-Prolog's pl-util.h, read under the configuration at pl-incl.h's
+%% #include of it, read pl-incl.h whole again
+pp_open_guards(Os) :- ( nb_current('$pp_stack', St) -> true ; St = [] ), ccl_global('$ccl_reading', Rd, []), append(St, Rd, Ps),
+    findall(G, ( member(P, Ps), atom(P), catch(ccl_own_header(P), _, fail), pp_own_header_info(P, _, _, G), G \== none ), Os).
 %% the words of the program's own headers, and their guards: the first, and each own header that a local #include of one
 %% names, each walked once -- `#define CAP 16' in the file reaches `char buf[CAP]' in a header that a header of its
 %% includes
@@ -409,7 +415,8 @@ pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
     nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_pack_incs', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
-    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []).   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
+    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []),
+    nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
@@ -924,7 +931,8 @@ pp_include_file(Path, Out0, Out) :-
     nb_getval('$pp_stack', St), length(St, Depth),
     (   Depth > 120 -> Out0 = Out
     ;   pp_guarded(Path) -> Out0 = Out
-    ;   nb_setval('$pp_stack', [Path|St]), pp_out_key(K),
+    ;   St \== [], catch(ccl_reading(Path), _, fail) -> pp_own_text(Path), Out0 = Out   % a header that the reader has open: its directives alone (1.6.189, below)
+    ;   nb_setval('$pp_stack', [Path|St]), pp_out_key(K), atom_concat('$pp_of:', K, KF), nb_setval(KF, Path),
         ( pp_mt_on -> nb_getval('$pp_mt_line', IL), pp_mt_note(enter(IL, Path)) ; true ),
         ( nb_current('$pp_conds', C0) -> true ; C0 = [] ), nb_setval('$pp_conds', []),   % the file's open conditionals, its own (1.6.85, pp_cond_open/1)
         \+ \+ ( pp_source(Path, Lines), pp_run(Lines, OutF, []), pp_cond_end, nb_setval(K, OutF), pp_note_guard(Path, Lines) ),   % EACH FILE IN A SCOPE THAT BACKTRACKS (below)
@@ -932,6 +940,13 @@ pp_include_file(Path, Out0, Out) :-
         ( pp_mt_on -> pp_mt_note(leave) ; true ),
         nb_getval('$pp_stack', [_|St1]), nb_setval('$pp_stack', St1),
         Out0 = [pp_out(K)|Out] ).
+%% A HEADER THAT THE READER HAS OPEN IS NO TEXT OF A NESTED RUN (1.6.189; C17 6.10.2/3, and the guard of a header in force where
+%% it includes another): the run of a header that its raw read did not take, which an #include in another header asks, runs an
+%% #include of a header that the reader is reading -- its includer, at any depth (ccl_reading/1) -- for its directives alone, the
+%% macros that it defines, as the file's run runs its own headers (pp_own_text/1). Its text stood in the run again, its guard not
+%% defined there: SWI-Prolog's pl-util.h, pl-thread.h and pl-global.h, each `#include "pl-incl.h"' that pl-incl.h includes, each
+%% read pl-incl.h whole again, 3,400 lines and its headers, 20 s each, and SWI-Prolog.h's `struct pl_value' stood twice in the
+%% unit, `redefinition of 'pl_value'' under pl-global.h's name at SWI-Prolog.h's line
 %% cocolog reclaims the heap on backtracking and by nothing else (its DESIGN-compiling.md: no collector), so a
 %% deterministic run keeps every term it ever built: the flatten of <vector>'s closure peaked at 3.1 GB. Each file is
 %% preprocessed inside \+ \+, which throws its garbage away -- the lines, the lexed tokens, the expansions -- and only
@@ -1308,10 +1323,15 @@ pp_escape_c(C, _, _, _, [C|R], R).
 pp_named_escape(10, 0'n).   pp_named_escape(9, 0't).   pp_named_escape(13, 0'r).   pp_named_escape(7, 0'a).
 pp_named_escape(8, 0'b).   pp_named_escape(12, 0'f).   pp_named_escape(11, 0'v).
 %% the output: bare tokens, a number from a macro body read as the reader has it
-pp_finish(Out, Tokens) :- pp_finish_(Out, Tokens, []).
+pp_finish(Out, Tokens) :- nb_setval('$pp_fin_n', 0), nb_setval('$pp_fin_cur', none), nb_setval('$pp_fsegs', []), pp_finish_(Out, Tokens, []).
 pp_finish_([], T, T).
-pp_finish_([pp_out(K)|Xs], T0, T) :- !, nb_getval(K, Sub), nb_setval(K, none), pp_finish_(Sub, T0, T1), pp_finish_(Xs, T1, T).   % a file's output, spliced (its global freed of it)
-pp_finish_([X|Xs], Out, Tail) :- pp_unwrap(X, T0, _), pp_norm_toks(T0, Ts), append(Ts, Mid, Out), pp_finish_(Xs, Mid, Tail).
+pp_finish_([pp_out(K)|Xs], T0, T) :- !, nb_getval(K, Sub), nb_setval(K, none), pp_fseg_enter(K, P0), pp_finish_(Sub, T0, T1), pp_fseg_at(P0), pp_finish_(Xs, T1, T).   % a file's output, spliced (its global freed of it)
+pp_finish_([X|Xs], Out, Tail) :- pp_unwrap(X, T0, _), pp_norm_toks(T0, Ts), append(Ts, Mid, Out), length(Ts, Len), nb_getval('$pp_fin_n', N0), N1 is N0 + Len, nb_setval('$pp_fin_n', N1), pp_finish_(Xs, Mid, Tail).
+%% THE FILE OF EACH STRETCH OF A RUN'S TOKENS (1.6.189): '$pp_fsegs', Index-Path, the newest first -- the index of the first token
+%% from which the tokens are Path's, a file's own stretch after each header that it includes too -- for the place of a read's
+%% stop in a flattened read (ccl_pp_parse/4, ccl_flat_stop_note/3)
+pp_fseg_enter(K, P0) :- nb_getval('$pp_fin_cur', P0), atom_concat('$pp_of:', K, KF), ( nb_current(KF, P) -> nb_setval(KF, none), pp_fseg_at(P) ; true ).
+pp_fseg_at(P) :- nb_setval('$pp_fin_cur', P), nb_getval('$pp_fin_n', N), nb_getval('$pp_fsegs', S0), nb_setval('$pp_fsegs', [N-P|S0]).
 %% A USER-DEFINED LITERAL is a pp-number with its suffix in it, `5_km' or `1500ms' (0.117): the lexer cuts it in two, the number
 %% and the suffix's identifier, which the reader reads as one literal (ccl_udl). It was `tok(int, 0)' -- the lexer's answer was not
 %% ONE token -- and every user-defined literal read as zero.
@@ -1364,10 +1384,10 @@ pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes)
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
-pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
-pp_directive_(elifdef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elifdef, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).       % C++23 (and C23): #elifdef X, #elifndef X
-pp_directive_(elifndef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elifndef, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).
-pp_directive_(else, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(else, L), pp_skip_to_endif(Ls, Ls1, K), pp_cond_left(K).
+pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
+pp_directive_(elifdef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifdef, L), pp_cond_branch(elifdef, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).       % C++23 (and C23): #elifdef X, #elifndef X
+pp_directive_(elifndef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifndef, L), pp_cond_branch(elifndef, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).
+pp_directive_(else, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(else, L), pp_skip_to_endif(yes, Ls, Ls1, K), pp_cond_left(K).
 pp_directive_(endif, _, _, L, Ls, Ls, Out, Out) :- !, pp_cond_branch(endif, L), pp_cond_left(closed).
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
 %% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
@@ -2070,11 +2090,19 @@ pp_own_text(Path) :-
     ;   pp_once_in(Path) -> true
     ;   nb_getval('$pp_files', Fs), ( memberchk(Path, Fs) -> true ; nb_setval('$pp_files', [Path|Fs]) ),
         ( nb_current('$pp_own_text', T0) -> true ; T0 = no ), nb_setval('$pp_stack', [Path|St]), nb_setval('$pp_own_text', yes),
-        ( catch(\+ \+ ( pp_source(Path, Lines), pp_run_dirs(Lines), pp_note_guard(Path, Lines) ), E, true) -> true ; true ),
-        nb_setval('$pp_own_text', T0), nb_setval('$pp_stack', St),
+        ( nb_current('$pp_conds', C0) -> true ; C0 = [] ), nb_setval('$pp_conds', []),   % the header's open conditionals, its own (1.6.189, pp_own_conds_end/1)
+        ( catch(\+ \+ ( pp_source(Path, Lines), pp_run_dirs(Lines), pp_own_conds_end(Path), pp_note_guard(Path, Lines) ), E, true) -> true ; true ),
+        nb_setval('$pp_conds', C0), nb_setval('$pp_own_text', T0), nb_setval('$pp_stack', St),
         ( var(E) -> true ; throw(E) ) ).
 pp_run_dirs([]).
 pp_run_dirs([line(N, A)|Ls]) :- pp_live_note(N), ( pp_directive_line(A, Body) -> pp_directive(Body, N, Ls, Ls1, _, []), pp_run_dirs(Ls1) ; pp_run_dirs(Ls) ).
+%% A CONDITIONAL THAT THE PROGRAM'S OWN HEADER LEAVES OPEN IS THE HEADER'S ERROR (1.6.189; C17 6.10.1/1, an if-section is whole in
+%% one file, and clang's lexer at a file's end): `unterminated conditional directive' at the header's #if, after the #include
+%% lines down to it, and an #endif of the header that no #if of the header opened is `#endif without #if' there. The header's
+%% directives ran in its includer's list of open conditionals: the #if stayed open past the header and was said at the end of
+%% the program's file, under the file's name and the header's line (`m.c:3', where clang has `u.h:3'), and a header's stray
+%% #endif closed its includer's #if with no word
+pp_own_conds_end(Path) :- ( nb_current('$pp_conds', [L|_]) -> pp_own_stop(Path), pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 %% THE LIVE LINES OF THE PROGRAM'S OWN HEADERS IN THE FILE'S RUN (1.6.7; C17 6.10.1/6, a group whose condition is false
 %% is skipped, and 6.10.2/3): at each #include of a header of the program's own that the run runs (pp_own_include/3),
 %% the lines that the run keeps -- none where its guard or its `#pragma once' stops it, the guard's body where the guard
@@ -2175,34 +2203,46 @@ pp_upto([End|_], End, []) :- !.
 pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
-    pp_skip_group(Ls, 0, Found, Rest), pp_skip_note(Ls, Rest),
+    pp_skip_group(Ls, [], Found, Rest), pp_skip_note(Ls, Rest),
     (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
-    ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open
+    ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open_else   % a group that its #else opens: a later #else or #elif of it is clang's error (1.6.189)
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
+%% the lines of a skipped group, to the #elif, #else or #endif of its own level: D holds the nested conditionals that the
+%% skip opens, innermost first, each `yes' once its #else stands, where an #else or an #elif after it is `#else after #else'
+%% (1.6.189, pp_after_else/2), as clang's skip of an excluded block says it
 pp_skip_group([], _, eof, []).
 pp_skip_group([line(N, A)|Ls], D, Found, Rest) :-
     (   pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(Dn, W), pp_cond_word(Dn, Kind)
-    ->  (   Kind == open -> D1 is D + 1, pp_skip_group(Ls, D1, Found, Rest)
-        ;   Kind == endif, D =:= 0 -> pp_skip_end_extra(R, N), Found = endif, Rest = Ls   % the #endif that ends the skipped group: its extra tokens asked, as clang asks them (1.6.123)
-        ;   Kind == endif -> D1 is D - 1, pp_skip_group(Ls, D1, Found, Rest)
-        ;   D =:= 0, Kind == elif -> pp_lex_body(R, Ts), Found = elif(Ts, N), Rest = Ls   % its line, which an asked condition's fault names (1.6.89)
-        ;   D =:= 0, Kind == elifdef -> pp_defined_body('defined(', R, Ts), Found = elif(Ts, N), Rest = Ls      % C++23: as #elif defined(X)
-        ;   D =:= 0, Kind == elifndef -> pp_defined_body('!defined(', R, Ts), Found = elif(Ts, N), Rest = Ls
-        ;   D =:= 0 -> nb_setval('$pp_else_at', R-N), Found = else, Rest = Ls   % ... and the #else's, asked where its group is taken (pp_skip_false/3)
-        ;   pp_skip_group(Ls, D, Found, Rest) )
+    ->  pp_elifdef_word(Dn, N),
+        (   Kind == open -> pp_skip_group(Ls, [no|D], Found, Rest)
+        ;   Kind == endif, D == [] -> pp_skip_end_extra(R, N), Found = endif, Rest = Ls   % the #endif that ends the skipped group: its extra tokens asked, as clang asks them (1.6.123)
+        ;   Kind == endif -> D = [_|D1], pp_skip_group(Ls, D1, Found, Rest)
+        ;   D = [yes|_] -> pp_after_else(Dn, N), pp_skip_group(Ls, D, Found, Rest)
+        ;   Kind == else, D = [no|D1] -> pp_skip_group(Ls, [yes|D1], Found, Rest)
+        ;   D \== [] -> pp_skip_group(Ls, D, Found, Rest)
+        ;   Kind == elif -> pp_lex_body(R, Ts), nb_setval('$pp_elif_word', Dn), Found = elif(Ts, N), Rest = Ls   % its line, which an asked condition's fault names (1.6.89)
+        ;   Kind == elifdef -> pp_defined_body('defined(', R, Ts), nb_setval('$pp_elif_word', Dn), Found = elif(Ts, N), Rest = Ls      % C++23: as #elif defined(X)
+        ;   Kind == elifndef -> pp_defined_body('!defined(', R, Ts), nb_setval('$pp_elif_word', Dn), Found = elif(Ts, N), Rest = Ls
+        ;   nb_setval('$pp_else_at', R-N), Found = else, Rest = Ls )   % ... and the #else's, asked where its group is taken (pp_skip_false/3)
     ;   pp_skip_group(Ls, D, Found, Rest) ).
 pp_cond_word(if, open). pp_cond_word(ifdef, open). pp_cond_word(ifndef, open).
 pp_cond_word(elif, elif). pp_cond_word(else, else). pp_cond_word(endif, endif).
 pp_cond_word(elifdef, elifdef). pp_cond_word(elifndef, elifndef).
 pp_defined_body(Head, R, Ts) :- atom_codes(Head, H), pp_ws(R, R1), pp_word(R1, W, _), append(H, W, C0), append(C0, [0')], Cs), pp_lex_body(Cs, Ts).
-pp_skip_to_endif(Ls, Ls1, K) :- pp_skip_group(Ls, 0, Found, Rest), pp_skip_note(Ls, Rest), ( Found = elif(_, _) -> pp_skip_to_endif(Rest, Ls1, K) ; Found == else -> pp_skip_to_endif(Rest, Ls1, K) ; Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
+%% the branches that a taken group leaves, to their #endif: Seen is `yes' once the conditional's #else stands -- the taken
+%% group's own, or one that the skip passes -- and an #else or an #elif after it is clang's error (1.6.189, pp_after_else/2)
+pp_skip_to_endif(Seen, Ls, Ls1, K) :-
+    pp_skip_group(Ls, [], Found, Rest), pp_skip_note(Ls, Rest),
+    (   Found = elif(_, N) -> ( Seen == yes, nb_current('$pp_elif_word', Dn) -> pp_after_else(Dn, N) ; true ), pp_skip_to_endif(Seen, Rest, Ls1, K)
+    ;   Found == else -> ( Seen == yes, nb_current('$pp_else_at', _-EN) -> pp_after_else(else, EN) ; true ), pp_skip_to_endif(yes, Rest, Ls1, K)
+    ;   Ls1 = Rest, ( Found == eof -> K = eof ; K = closed ) ).
 %% A CONDITIONAL'S DIRECTIVES IN CLANG'S WORDS (1.6.85; C17 6.10.1/1, 6.10/1, 6.10.3/1, 6.10.4/3): each file keeps its open
 %% conditionals ('$pp_conds', the lines of their #if, innermost first) -- an #else, #elif or #endif with none open is
 %% `#else without #if', `#elif without #if', `#endif without #if', a conditional that the file's end leaves open
 %% `unterminated conditional directive' at its #if, an #if of no expression `expected value in expression', a #define, an
 %% #undef, an #ifdef or an #ifndef of no name `macro name missing', and of a name that is no identifier `macro name must
 %% be an identifier'. Each was taken with no word: the stray directive ignored, the open group run to the file's end
-pp_skip_false_at(L, Ls, Ls1) :- pp_skip_false(Ls, Ls1, K), ( K == open -> pp_cond_open(L) ; K == eof -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
+pp_skip_false_at(L, Ls, Ls1) :- pp_skip_false(Ls, Ls1, K), ( K == open -> pp_cond_open(L) ; K == open_else -> pp_cond_open(L), pp_else_taken(L) ; K == eof -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_cond_open(L) :- pp_cond_open(L, -).
 pp_cond_open(L, G) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$pp_conds', [L|C]), ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ), nb_setval('$pp_cguards', [G|Gs]).
 %% ... AN ASKED CONDITION'S FAULTS (1.6.89; C17 6.10.1/1, 6.4.4.1): a number that is no constant in an #if's condition or in an
@@ -2215,13 +2255,30 @@ pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_nu
 %% err_pp_function_like_macro_not_defined): `#if FOO(1)' is `function-like macro 'FOO' is not defined', in an operand that `&&'
 %% or `||' does not evaluate too; it was 0 with no word, and the `#else' was taken. `__has_cpp_attribute(x)' in C is such a name
 pp_cond_fnlike(Ts, L) :- ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts), N \== defined, \+ pp_defined(N) -> pp_dir_refuse(L, ['function-like macro ''', N, ''' is not defined']) ; true ).
-pp_cond_branch(D, L) :- ( nb_current('$pp_conds', [_|_]) -> true ; atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
-pp_cond_left(closed) :- ( nb_current('$pp_conds', [_|C]) -> nb_setval('$pp_conds', C), ( nb_current('$pp_cguards', [_|Gs]) -> nb_setval('$pp_cguards', Gs) ; true ) ; true ).
+%% AN #else OR AN #elif AFTER ITS CONDITIONAL'S #else IS CLANG'S ERROR (1.6.189; C17 6.10.1/1, the grammar of an if-section,
+%% one else-group, after the elif-groups; clang's err_pp_else_after_else and err_pp_elif_after_else): `#else after #else',
+%% `#elif after #else', `#elifdef after #else' at the directive's line -- after a taken group's #else that the skip passes
+%% (pp_skip_to_endif/4), after one that a false group took (pp_else_taken/1), and in a nested conditional of a skipped group
+%% (pp_skip_group/4). Each was taken with no word: the second #else's group skipped or run as the first's
+pp_cond_branch(D, L) :-
+    (   nb_current('$pp_conds', [C|_]) -> ( D \== endif, pp_current_file(F), nb_current('$pp_else_taken', Es), memberchk(F-C, Es) -> pp_after_else(D, L) ; true )
+    ;   atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
+pp_after_else(D, L) :- atom_concat('#', D, W), pp_dir_refuse(L, [W, ' after #else']).
+%% ... AND `#elifdef' AND `#elifndef' BEFORE C23 AND C++23 ARE CLANG'S WARNING (1.6.189; clang's Lexer, ext_c23_pp_directive and
+%% ext_cxx23_pp_directive): `use of a '#elifdef' directive is a C23 extension [-Wc23-extensions]' at the directive, in a group that
+%% is taken or skipped, at any depth; it took no word
+pp_elifdef_word(Dn, L) :- memberchk(Dn, [elifdef, elifndef]), ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), pp_current_file(F), F \== none,
+    ( ccl_lang(cpp) -> \+ ccl_std_at_least(23), Lv = 'C++23', Fl = ' [-Wc++23-extensions]' ; \+ ccl_c_at_least(23), Lv = 'C23', Fl = ' [-Wc23-extensions]' ), !,
+    pp_warn(F, L, ['use of a \'#', Dn, '\' directive is a ', Lv, ' extension'], Fl).
+pp_elifdef_word(_, _).
+pp_else_taken(L) :- pp_current_file(F), ( nb_current('$pp_else_taken', Es) -> true ; Es = [] ), nb_setval('$pp_else_taken', [F-L|Es]).
+pp_cond_left(closed) :- ( nb_current('$pp_conds', [L|C]) -> nb_setval('$pp_conds', C), pp_else_untaken(L), ( nb_current('$pp_cguards', [_|Gs]) -> nb_setval('$pp_cguards', Gs) ; true ) ; true ).
 pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
+pp_else_untaken(L) :- ( nb_current('$pp_else_taken', Es), pp_current_file(F), selectchk(F-L, Es, Es1) -> nb_setval('$pp_else_taken', Es1) ; true ).
 pp_cond_end :- pp_current_file(F), atom_concat('$pp_cmt:', F, KC), nb_current(KC, L), integer(L), !, pp_dir_refuse(L, ['unterminated /* comment']).   % a comment that the file's end leaves open, at its line
 pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, ['macro name missing']) ; R1 = [C|_], \+ pp_ident_start(C), C \== 0'$ -> pp_dir_refuse(L, ['macro name must be an identifier']) ; true ).
-pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ; true ).
+pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
 %% ---- #if: defined, the built-ins, expansion, then the reader's constant expression ----
 pp_eval(Ts) :- once(catch(pp_eval_(Ts), _, fail)).

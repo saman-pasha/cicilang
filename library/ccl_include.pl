@@ -1309,8 +1309,15 @@ ccl_pp_outer_run(Path, G) :- ( nb_current('$pp_own_outer', X0) -> true ; X0 = no
 %% the same grammar; Files are every file it pulled, the includer first
 ccl_pp_parse(Path, unit(Is), Info, Files) :-
     catch(ccl_pp_outer_run(Path, ccl_pp_file(Path, Tokens, Files)), pp_error(PL, PM), throw(error(pp_error(PM), here(Path, PL)))),   % a header's #embed of nothing
-    ccl_flat_read(ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) ))),
-    ( ccl_own_header(Path) -> findall(F, ( member(F, Files), F \== Path, ccl_own_header(F) ), Own) ; Own = [] ), ccl_with_spliced(Own, U0, unit(Is)).
+    ( nb_current('$pp_fsegs', Segs) -> true ; Segs = [] ),
+    ccl_flat_read(ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) ))), ccl_flat_stop_note(Path, Tokens, Rest, Segs, U0, U1),
+    ( ccl_own_header(Path) -> findall(F, ( member(F, Files), F \== Path, ccl_own_header(F) ), Own) ; Own = [] ), ccl_with_spliced(Own, U1, unit(Is)).
+%% ... AND THE FILE WHERE IT STOPPED (1.6.189; pp_fseg_at/1): the item '$flat_stop'(File) of a read that did not read whole, the file
+%% whose stretch of the run's tokens holds the first token of the item that the read did not take, for the stop's words
+%% (dr_flat_stop_file/5); the store keeps it with the unit, and no pass meets it, since such a read stops the build
+ccl_flat_stop_note(Path, Tokens, Rest, Segs, unit(Is), unit(Is1)) :- Rest = [_|_], Segs \== [], length(Tokens, NT), length(Rest, NR), I is NT - NR, member(N-F, Segs), N =< I, !,
+    ( atom(F), F \== Path -> append(Is, ['$flat_stop'(F)], Is1) ; Is1 = Is ).
+ccl_flat_stop_note(_, _, _, _, U, U).
 %% A FLATTENED READ (1.6.8): the text of each header that its run included stands under the read's own file -- glibc's
 %% `register_t' of mode word, from <sys/types.h>, in a read of the program's header `tvhdr2.h' -- so a rule of the
 %% program's own text that the read's file cannot tell from a library's asks '$ccl_flat' (ccl_mode_here/0)

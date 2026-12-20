@@ -4243,4 +4243,15 @@ check "C and C++: the words of a unit's later lines and of the program's own hea
 ar188_e() { ( cd "$D" && printf 'int main(void) { return 0; }\n' > ar188.c && for t in x86_64-pc-windows-msvc x86_64-w64-mingw32 wasm32 riscv64-linux-gnu; do for a in "-arch arm64" "-arch foo" "-arch arm64 -arch x86_64"; do
     echo "[$t $a] $("$1" --target=$t $a -fsyntax-only ar188.c 2>&1 < /dev/null | sed 's/^cicilang: //; s/^clang: //' | grep -v ' error(s)$' | tr '\n' '|')"; done; done ); }
 check "C: -arch on a target that the compiler takes not, clang's word alone (1.6.188; dr_set_target/1)" "$(ar188_e "$CICILI")" "$(ar188_e clang)"
+# A REPORT OVER SWI-PROLOG'S SOURCES (1.6.189, test/c/condfiles): an own header's open conditional at its own file and line, an #else
+# or an #elif after an #else, #elifdef before C23, a typedef's alignment that names the typedef, an undeclared name in `aligned', a
+# header's stop walked from its item, a flattened read's stop at its file, a header that includes its includer, an enumerator before
+# a stray token
+cf189_e() { for f in u1.c u2.c u3.c u4.c u5.c u6.c u8.c e1.c e2.c e3.c e4.c e5.c e6.c e8.c e9.c e10.c e11.c ed1.c ed2.c ed3.c ed4.c al1.c al3.c al4.c al5.c al6.c al7.c al8.c hs1.c fl1.c cy1.c cy2.c cy3.c cy4.c ew1.c ew2.c ew3.c ew4.c ew5.c ew6.c ew7.c ew8.c ew9.c ew10.c; do
+    echo "[$f] $( (cd "$R/condfiles" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
+  for f in u1.c u5.c fl1.c; do echo "[$f chain] $( (cd "$R/condfiles" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | grep '^In file included from' | sed 's|from .*/|from |' | tr '\n' '|')"; done
+  echo "[ed1.c -std=c23] $( (cd "$R/condfiles" && "$1" -fsyntax-only -std=c23 ed1.c 2>&1 < /dev/null) | fmtf | tr '\n' '|')"
+  echo "[ed1.cpp] $( (cd "$R/condfiles" && "$1++" -fsyntax-only ed1.cpp 2>&1 < /dev/null) | fmtf | tr '\n' '|')"
+  echo "[al2.c] $("$1" "$R/condfiles/al2.c" -o "$D/cf189_al2" 2>&1 < /dev/null && "$D/cf189_al2")"; }
+check "C and C++: an own header's conditionals, an #else or an #elif after an #else, #elifdef's word, a typedef's own alignment, a header's stop and its file, a header that includes its includer, an enumerator before a stray token, as clang's (1.6.189, test/c/condfiles)" "$(cf189_e "$CICILI")" "$(cf189_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

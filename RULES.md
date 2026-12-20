@@ -2415,6 +2415,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   desugaring (`cpp_item/2`'s declaration) and a definition's by the lowering (`ir_vol_sig_warn/2`). `test/cpp/volsigs.cpp` at
   C++17, C++20 and C++23. (1.6.183)
 
+- AN OWN HEADER'S STOP IS WALKED FROM THE ITEM THAT THE READ STOPPED IN (1.6.189; the file's own stop walks the stuck item's
+  tokens): the header's tokens from the item's line on, then the whole header where that walk finds no fault
+  (`dr_own_stop_tokens/3`). The walk over the whole header met its items that the read had taken, and read `for (size_t i = 0;
+  ...)` of a function before the stop as two values side by side, `expected ';' in 'for' statement specifier` at the for's line.
+  `test/c/condfiles/hs1.c`. (1.6.189)
+- A FLATTENED READ'S STOP IS SAID AT ITS FILE (1.6.189): the run of a header that put other headers' text in place notes the file of
+  each stretch of its tokens (`pp_fseg_at/1`, `'$pp_fsegs'`), and a read that stops keeps the file of its stuck item as the item
+  `'$flat_stop'(File)` (`ccl_flat_stop_note/6`), which the store keeps; the stop's words are that file's, at its line, after its
+  includer's `#include` line where the header includes it itself (`dr_flat_stop_file/5`, `dr_flat_chain/2`). SWI-Prolog's
+  `pl-incl.h`, read so, stopped in pl-vmi.h's enumeration, and the words were `pl-incl.h:113: syntax error: could not read this item
+  (gave up near line 1612)`, a blank line of pl-incl.h -- the report's first point. `test/c/condfiles/fl1.c`. (1.6.189)
+- AN ENUMERATOR'S NAME BEFORE A STRAY TOKEN (1.6.189; clang's ParseEnumBody): an enumeration's name after `{` or `,` before what is
+  no `=`, `,`, `}`, another name or C23's `[[` -- `FOO(1)`, `A 3`, `A;`, `A[2]`, `A *` -- is `expected '= constant-expression' or end
+  of enumerator definition` at the token's line (`dr_syn_walk/7`). It was `syntax error: could not read this item`.
+  `test/c/condfiles/ew1.c` to `ew10.c`. (1.6.189)
 ### Compile and link
 
 - `cicilang_compile/3` goes through the embedded LLVM only, `library(ccl_llvm)` (owner's rule: no clang, no LLVM
@@ -3160,6 +3175,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Wpragma-once-outside-header]` at each one, in the program's top run and in `-E`'s (`pp_once_main/2`: the stack holds the file
   alone, and no own header's run stands outside it); a header's says nothing. It said nothing. (1.6.184)
 
+- AN OWN HEADER'S CONDITIONALS ARE ITS OWN (1.6.189; C17 6.10.1/1, an if-section is whole in one file; clang's lexer at a file's
+  end): the program's own header, whose directives run in its includer's run (`pp_own_text/1`), keeps its own list of open
+  conditionals, and one that its end leaves open is `unterminated conditional directive` at the header's `#if`, after the
+  `#include` lines down to it (`pp_own_conds_end/1`, `pp_own_stop/1`); an `#endif` of the header that no `#if` of the header opened
+  is `#endif without #if` there. The header's `#if` stayed open past its end and was said at the end of the program's file, under
+  the file's name and the header's line (`m.c:3` where clang says `u.h:3`, the report of a program's author over SWI-Prolog), and
+  a stray `#endif` closed the includer's `#if` with no word. Each directive's refusal in an own header (`pp_dir_refuse/2`) says the
+  `#include` lines down to it. `test/c/condfiles/u1.c` to `u8.c`. (1.6.189)
+- AN `#else` OR AN `#elif` AFTER ITS CONDITIONAL'S `#else` (1.6.189; C17 6.10.1/1, one else-group after the elif-groups; clang's
+  err_pp_else_after_else and err_pp_elif_after_else): `#else after #else`, `#elif after #else`, `#elifdef after #else` at the
+  directive -- after a taken group's `#else` that the skip passes (`pp_skip_to_endif/4`'s Seen), after one that a false group took
+  (`pp_else_taken/1`, the file and line of the conditional's `#if`, `'$pp_else_taken'`, taken away at its `#endif`,
+  `pp_else_untaken/1`), and in a nested conditional of a skipped group (`pp_skip_group/4`'s list of the nested levels, each `yes`
+  once its `#else` stands). Each was taken with no word, the second `#else`'s group skipped or run as the first's. The run stops at
+  the first, where clang says each. `test/c/condfiles/e1.c` to `e11.c`. (1.6.189)
+- `#elifdef` AND `#elifndef` BEFORE C23 AND C++23 (1.6.189; clang's ext_c23_pp_directive and ext_cxx23_pp_directive): `use of a
+  '#elifdef' directive is a C23 extension [-Wc23-extensions]`, in C++ `C++23` and `[-Wc++23-extensions]`, at the directive, in a
+  group that is taken or skipped, at any depth (`pp_elifdef_word/2`). It said nothing. `test/c/condfiles/ed1.c` to `ed4.c`,
+  `ed1.cpp`. (1.6.189)
 ### Macro expansion and `#if`
 
 - Expansion follows the standard: an argument is expanded first unless `#` or `##` takes it (`pp_subst/4`); a paste is
@@ -3765,6 +3799,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   The driver gate's check of a predefined macro defined again, on the Mac, and of `-mno-fmv`. (1.6.183) The command's
   `-rtlib=` gives the runtime library since 1.6.185, as the next rule says. (1.6.185)
 
+- THE GUARD OF A HEADER THAT IS OPEN AT AN OWN HEADER'S `#include` IS IN ITS CONFIGURATION (1.6.189; C17 6.10.2/3): the configuration
+  at the `#include` of the program's own header (`pp_inc_user_macros/4`) keeps no guard of the headers that the `#include` reads,
+  but the guard of a header that is open there -- the run's files, `'$pp_stack'`, and the reader's, `'$ccl_reading'`
+  (`pp_open_guards/1`) -- is one, so that the header's own `#include` of its includer is no text in its read. AND A NESTED RUN'S
+  `#include` OF A HEADER THAT THE READER HAS OPEN RUNS ITS DIRECTIVES ALONE (`pp_include_file/3`, `pp_own_text/1`): the run of a
+  header that its raw read did not take, which an `#include` in another header asks, takes the includer's macros and no text of
+  it. SWI-Prolog's `pl-util.h`, `pl-thread.h` and `pl-global.h`, each of which includes `pl-incl.h`, which includes them, read
+  `pl-incl.h` whole again, 3,400 lines and its headers, about 20 s each, and SWI-Prolog.h's `struct pl_value` stood twice in the
+  unit, `redefinition of 'pl_value'` under pl-global.h's name at SWI-Prolog.h's line. A read of the SWI-Prolog probe's headers took
+  257 s and takes 125 s. `test/c/condfiles/cy1.c` to `cy4.c`. (1.6.189)
 ### The flattened text (`-E`)
 
 - `cicilang++ -E f.cpp -o flat.cpp` (`dr_preprocess`) runs `ccl_pp_file/3` and spells the tokens back by
@@ -5130,6 +5174,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   later `later(int)`, where clang++ calls the `later(double)` that each saw -- silent wrong answers --, and a refusal in
   a do's condition named the body's last statement's line, where clang++ names the condition's.
   `test/cpp/run/laterover3.cpp`, `test/cpp/doline_*.cpp`. (1.6.74)
+- A TYPEDEF'S ALIGNMENT THAT NAMES THE TYPEDEF IS ITS EARLIER DECLARATION'S (1.6.189; C17 6.2.1/7, a name's scope begins after
+  its declarator, and 6.7.8/3; clang reads the attribute's argument before the name is declared again): `typedef uint64_t word;
+  typedef uint64_t word __attribute__((aligned(sizeof(word))));`, SWI-Prolog's pl-incl.h, is folded at the declaration, where the
+  table holds the first `word` alone, to `taligned(int(8))` (`ccl_talign_self/3`). The expression was kept, and each layout that
+  asked the new `word`'s alignment asked `sizeof(word)` of the same `word` again, with no end: a struct with a member `word
+  w[sizeof(word)]` read until the memory cap, the report's third point. A name that the read takes for no type, `sizeof(w2)` of a
+  typedef that nothing declared before, is clang's `use of undeclared identifier 'w2'` in C. `test/c/condfiles/al1.c` to `al3.c`,
+  `al6.c`. (1.6.189)
+- AN UNDECLARED NAME IN GCC'S `aligned` (1.6.189; clang's Sema of the attribute's argument): `int x __attribute__((aligned(zz)));`
+  and `[[gnu::aligned(zz)]]` are `use of undeclared identifier 'zz'` at the attribute's line in C, where the name is never a
+  member's or a parameter's (`ccl_undecl_attr/1`); an enumerator, an object and `sizeof` of one are taken. They took no word, the
+  alignment the natural one. `test/c/condfiles/al4.c`, `al5.c`, `al7.c`, `al8.c`. (1.6.189)
 ### C's language levels
 
 - C's level is its own global, `'$ccl_c_std'` (`ccl_c_std/1`, default 17), since 17 and 23 are both languages'. The
@@ -25373,6 +25429,21 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   with no `}` before the includer's next definition, is said at the header's end, where clang says `function definition is not
   allowed here` and `expected '}'` at the includer's lines, as the walk reads the header's tokens alone; and a macro that a
   header `#undef`s and defines again is walked by its last body, as the walk reads the file's own lines.
+- WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): the program's own header is read alone, under the configuration at
+  its `#include`, and a header that is not whole without its includer's text -- SWI-Prolog's `pl-data.h`, `os/pl-buffer.h`,
+  `pl-global.h` (`#error "Word must be 8 bytes"`, `use of undeclared identifier 'word'`, `field has incomplete type`) -- is read
+  again, preprocessed with its headers' text, as one stream: the probe's `#include "pl-incl.h"` takes 125 s where clang takes less
+  than one, and a read that stops in such a stream names its file by the stretch of its tokens; a header that ends inside a struct
+  which its includer goes on with is read as a unit of its own, `expected '}'` at its end where clang reads on into the includer; a
+  header that includes its includer, read where its includer's read noted no configuration, runs the includer's directives whole,
+  so a macro that the includer defines after its `#include` of the header is defined in the header's read; a typedef declared again
+  with another alignment keeps its first declaration's, `typedef unsigned int word __attribute__((aligned(8)))` after `typedef
+  unsigned int word;` aligned at four where clang has eight; the run stops at its first directive's error, where clang says each
+  (`#else after #else` twice, an own header's open `#if` and the includer's stray `#endif`); and an enumerator's value before a
+  stray token, `A = 1 2`, is `syntax error: could not read this item` where clang says `expected '}' or ','`. AND THE
+  REPORT'S THIRD POINT IS NOT WHOLE: `pl-thread.c` under a `config.h` that gives the sizes, the probe's other stubs empty, ends
+  with `out of memory` after 701 s under the cap of 2.8 GB, where clang reads it in 0.2 s; the fold of a typedef's own alignment
+  was one cause, and the other is not found yet.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
