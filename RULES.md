@@ -1546,13 +1546,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before the file itself, in `-MM`'s rule too, and `-MP` gives it a rule of no prerequisite, the file itself alone left out
   (`dr_sdk_dep/1`, `dr_deps_text/5`); settings that clang cannot parse, no file, and another system's target name none. The driver
   gate's check over `test/c/sdk/`'s three SDKs, by `-isysroot` and `$SDKROOT`. (1.6.184)
-- A COMPILATION DATABASE'S ENTRY, `-MJ FILE` (1.6.185, 1.6.186; clang's Driver::dumpCompilationDatabase; `bin/cicilang`'s pass
+- A COMPILATION DATABASE'S ENTRY, `-MJ FILE` (1.6.185, 1.6.186, 1.6.187; clang's Driver::dumpCompilationDatabase; `bin/cicilang`'s pass
   before its loop, `dr_mj_write/1`, `dr_mj_apple/8`, `dr_mj_env_word/3`, `dr_mj_tmp/2`): a line of JSON an input, `{ "directory":
   D, "file": F, "output": O, "arguments": [...]},`, the file truncated by the run and `-MJ-` the standard output, written before
   the build: the arguments are the command's own path, `-xc` or `-xc++`, the input, `-o` and the output, cicilang++'s
   `--driver-mode=g++`, the command's other words in their order -- the mode's flag among them, a joined `-D`, `-U` or `-I` two
   words, `-target T` and `--sysroot D` joined, `--target=T` and `--sysroot=D`, as clang writes them, `-x` and `--no-kb` none --, a
-  link's `-dumpdir` and its output's stem, and `--target=` the triple, a Linux triple of three parts `A-unknown-linux-gnu`. AN
+  link's `-dumpdir` and its output as the command writes it, its directory and its extension kept, `a-` with none (1.6.187:
+  `-o b.out` was `b-`, clang's `b.out-`), and `--target=` the triple, a Linux triple of three parts `A-unknown-linux-gnu`. AN
   APPLE SYSTEM'S TRIPLE IS CLANG'S DRIVER'S (1.6.186; its Darwin::AddDeploymentTarget): the triple after the version flags and the
   environment's version, aarch64 `arm64`, macos `macosx`, the version three numbers -- a darwin triple's macOS by its number,
   10.(N-4) below 20, N-9 from 20 on, 10.4 with none, with the word `-mmacos-version-min=` of it; an environment variable's version
@@ -1565,7 +1566,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   linker's version, is written by nothing of the command and is no word of this one. It was `unknown argument`. The driver gate's
   checks, each mode against clang's with the commands' paths and the temporaries' names as one word, a Mac's alike, and an Apple
   system's eighteen commands and five of the environment's versions on a Linux host. The mac job over 1.6.185 failed the first
-  check on its words alone: Homebrew's `clang-23`, `$TMPDIR`'s objects and `-mlinker-version=1230.1`. (1.6.186)
+  check on its words alone: Homebrew's `clang-23`, `$TMPDIR`'s objects and `-mlinker-version=1230.1`. UNDER AN SDK (1.6.187;
+  clang's AddDeploymentTarget and inferDeploymentTargetFromSDK): `$SDKROOT`, an absolute path that is there and not `/`, is
+  `-isysroot` and its path after `-m64` where the command gives no `-isysroot`, and a `darwin` triple's version is the macOS SDK's
+  -- its settings' `Version`, else its name's digits (`pp_sdk_macos/1`) --
+  before the darwin number, `-mmacos-version-min=15.5` and `arm64-apple-macosx15.5.0` under MacOSX15.5.sdk, as the build's own
+  triple has been since 1.6.173; an environment variable's version comes before the SDK's, and `--sysroot` gives none. They were
+  the command's words alone and the darwin number. The driver gate's check of twenty-five commands under five `$SDKROOT`s, six
+  under `-isysroot` and `--sysroot` and four links. (1.6.187)
+- AN APPLE TRIPLE OF NO VERSION IS ITS PLATFORM'S FIRST VERSION'S TO THE EMBEDDED LLVM (1.6.187; clang's
+  ComputeEffectiveClangTriple, the triple that the deployment target gives cc1; `dr_llvm_triple/2`): `arm64-apple-macos` and
+  `arm64-apple-darwin` are macOS 10.4's -- the host's on a Mac, `pp_macos_version/3`, as the macros' --, `arm64-apple-ios` iOS
+  7.0's, an x86 simulator's 5.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0 and tvOS 0.0 (`dr_mj_first/4`), the vendor and the
+  environment kept. The embedded LLVM writes no version's load command for a triple of no version, so the object of
+  `--target=arm64-apple-macos` had none, where clang's has `LC_BUILD_VERSION` with `minos 11.0`, and `x86_64-apple-ios` none where
+  clang's has `LC_VERSION_MIN_IPHONEOS 5.0`. The driver gate's check of sixteen triples' objects against clang's, under no SDK on a
+  host that is no Mac and under a test SDK on every host, as a Mac's clang reads its own default root where `$SDKROOT` names none;
+  a Mac host's own version, which `pp_macos_version/3` gives a `macos` triple of no version there, is the mac job's to tell. (1.6.187)
 - AN APPLE SYSTEM'S ARCHITECTURE, `-arch A` (1.6.186; clang's Darwin toolchain, getArchTypeForMachOArchName; `bin/cicilang`'s
   `arch(A)`, `dr_arch_opts/2`): x86_64, x86_64h, arm64 or arm64e in place of the arch of the command's Apple triple or of a Mac
   host's, an x86 iOS its simulator, and the macros of the triple so made; on any other target clang's `unsupported option '-arch'
@@ -1573,7 +1590,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   words; clang's 32-bit names, i386 and the armv ones, are refused by name, `not lowered yet: -arch i386, a 32-bit architecture`,
   and two `-arch`, a universal binary of two builds and lipo, `not lowered yet: two -arch flags, a universal binary`. It was
   `unknown argument: '-arch'`. The driver gate's checks of eight commands' words and macros against clang's and of the two
-  refusals. (1.6.186)
+  refusals. (1.6.186) IN CLANG'S ORDER (1.6.187; the mac job over 1.6.186 and the probes beside it): on a target that is no Apple
+  system's each `-arch` is its own `unsupported option`, whatever its name, a 32-bit name's and two flags' among them -- one
+  name that clang does not know was `invalid arch name`, and two flags a universal binary refused by name --; on an Apple
+  system's each name that clang does not know is its own `invalid arch name`, in the command's order, before any refusal by
+  name, and one name twice is one build. After such an error the triple's architecture is the first name that clang knows, else
+  `unknown`, and the SDK's words name it: `using sysroot for 'macOS 15.5' but targeting 'unknown-apple-macosx13.0.0'
+  [-Wincompatible-sysroot]` after `invalid arch name '-arch foo'` under a macOS SDK, as a Mac's clang says it over its own
+  default root (`arch_triple/1`, `dr_sdk_words/1`, `dr_arch_known/1`). The 1.6.186 check runs under a test SDK, and a check of
+  thirteen commands under each test SDK, and under none on a host that is no Mac, holds the words and macros to clang's. (1.6.187)
 - THE DRIVER'S MODE, `--driver-mode=M` (1.6.186; clang's Driver::ParseDriverMode, the last word's; `bin/cicilang`'s pass before
   everything): `g++` runs cicilang++, `gcc` cicilang -- cicilang++'s `--no-kb` kept --, `cpp` the preprocessor as `-E`; a name
   that clang does not know is `unsupported argument 'foo' to option '--driver-mode='`, and clang's other modes, `cl`, `flang` and
@@ -1930,7 +1955,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `enumerator_not_constant(N)`, is clang++'s `expression is not an integral constant expression` at the line of its
   value's first token, as clang++ names it (`dr_enum_value_line/4`), a macro's `)` between the name and its `=` too,
   `NM(B) = seed()` (`dr_enum_eq/2`, 1.6.99). Each was `syntax error: could not read this item` or `not lowered yet`.
-  (1.6.94, 1.6.99)
+  AND EACH LATER ENUMERATOR THAT IS NO CONSTANT (1.6.187; clang's Sema goes on after the error, the enumerator's value taken as
+  0; `dr_syn_enum_more/4`): the rest of the stopped enumeration and each later enumeration of the file's scope among the tokens
+  where the read stopped, each value folded with the enumerators before it, `expression is not an integer constant expression`
+  at each that does not fold -- `enum { A = f(), B = g() };` said one error of clang's two --; a `/` or a `%` whose right operand
+  folds to 0 has clang's note `division by zero` under its error (`dr_syn_div_note/3`), and the notes that the walk's read of a
+  value made, its comma's `left operand of comma operator has no effect`, are said before the value's error, as clang says them
+  (`dr_syn_folds_before/2`), where they came after it; an enumerator that the walk folds is known to the later ones, `R = Q * 2`
+  after `Q = 5`. `test/c/enumfaults.c`, the driver gate's check. (1.6.94, 1.6.99, 1.6.187)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -2076,7 +2108,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `machosec4.c`, each one form alone); they were the lowering's words, with no note
   and under `-w` too, in 1.6.173.
 - THE SDK'S WORDS OF A DARWIN TARGET (1.6.173; clang's Darwin toolchain over `$SDKROOT`, which it makes the default of
-  `-isysroot`; `dr_sdk_words/0`, `dr_sdk_unsettled/6`, `dr_sdk_family/3`, `dr_sdk_target_text/4`, `dr_driver_warn/2`;
+  `-isysroot`; `dr_sdk_words/1`, `dr_sdk_unsettled/6`, `dr_sdk_family/3`, `dr_sdk_target_text/4`, `dr_driver_warn/2`;
   the preprocessor's `pp_sdk_info/3`; the test SDKs `test/c/sdk/MacOSX15.5.sdk`, of full settings, `MacOSX14.2.sdk`, of
   settings that clang cannot parse, and `MacOSX13.3.sdk`, of none; the driver gate's check of 17 triples under each): an
   `SDKSettings.json` with no `Version`, `MaximumDeploymentTarget` or `CanonicalName` is `SDK settings were ignored as
@@ -2088,7 +2120,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and visionOS says none. The SDK is `-isysroot`'s first since 1.6.174, its settings and its name as `$SDKROOT`'s
   (below).
 - ... AND OF A TRIPLE OF ANY VENDOR (1.6.178; clang's Darwin toolchain by the triple's OS and its `-Wincompatible-sysroot` by the
-  settings' supported targets, the mac job over 1.6.176; `dr_vendor/2`, `dr_apple_triple/5`, `dr_set_target/1`, `dr_sdk_words/0`,
+  settings' supported targets, the mac job over 1.6.176; `dr_vendor/2`, `dr_apple_triple/5`, `dr_set_target/1`, `dr_sdk_words/1`,
   `dr_sdk_unsettled/6`, `dr_sdk_target_text/4`; the driver gate's 60 triples under the three test SDKs, five version flags over
   a `darwin` triple of another vendor and seven triples' `-E -dM`): a triple whose OS part is an Apple system's -- macos,
   macosx, darwin, ios, tvos, watchos, xros, visionos, driverkit -- is a Darwin target whatever its vendor, `x86_64-unknown-ios15`
@@ -2265,7 +2297,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   Darwin target with no root searches /usr/local/include, /opt/homebrew/include and the Command Line Tools' and Xcode's
   SDKs, and a Linux target /usr/local/include and none of the others. On a Mac a Linux target read the SDK's `<string.h>`,
   where clang finds none (the mac job of 1.6.174, the check of the words around an error). The SDK's words of a Linux
-  target are none on a Mac too (`dr_sdk_words/0`; the driver gate's forms of `$SDKROOT` over a Linux target, one SDK of
+  target are none on a Mac too (`dr_sdk_words/1`; the driver gate's forms of `$SDKROOT` over a Linux target, one SDK of
   settings that clang cannot parse): the host's triple was taken, and its word was said.
 - A VERSION THAT IS NOT VALID GOES ON BY ITS FIRST THREE NUMBERS (1.6.176; clang's Darwin::AddDeploymentTarget, which goes on
   after the error; `dr_deploy/5`, `dr_vmin_triple/6`, `dr_deploy_tos/5`, `dr_darwin_sdk/0`; the driver gate's 18 forms under
@@ -2335,7 +2367,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no type -- the reader's seeded `wchar_t` and `uid_t` with no header among them -- say `use of undeclared identifier 'N'`, and a
   pointer to one `expected expression` after it, in a function (`ir_undeclared_tname/2`) and in a file's bound and initializer
   (`ir_ut_item/2`); the first was `not lowered yet: sizeof_type(...)`, and `sizeof(foo_t *)` the target's pointer size, the
-  program taken. `_Alignof`'s GNU word after such a name's errors is not said. The driver gate's check. (1.6.183)
+  program taken. AND `_Alignof(N *)` SAYS ITS GNU WORD AFTER THE TWO ERRORS (1.6.187; clang reads `N * )` as an expression,
+  refuses it, and says that the operator applies to an expression): `'_Alignof' applied to an expression is a GNU extension
+  [-Wgnu-alignof-expression]`, C23's `alignof` by its own name, GNU's `__alignof__` none -- the lowering's error's spelling read
+  in the line's text (`dr_alignof_star/3`), and a constant that the read folds by the read's mark of the operator
+  (`ccl_alignof_mark/2`, `ccl_undecl_alignof/4`, a note that the refusal of the context `early` says after it); it said none.
+  `test/c/alignofstar.c` to `alignofstar4.c`, the driver gate's checks. (1.6.183, 1.6.187)
 - C++20'S OTHER USES OF A VOLATILE OBJECT (1.6.183; [expr.ass]/5, [dcl.fct]/5, clang's -Wdeprecated-volatile): the result of an
   assignment to a volatile object, used -- an initializer's, an argument's, a return's, a condition's, a conditional's arm's --,
   says `use of result of assignment to object of volatile-qualified type 'volatile int' is deprecated`; an assignment that a
@@ -2716,7 +2753,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `pp_lit_esc/4`, the file's own literals that the preprocessor's run reads). A literal among a function-like macro's arguments is
   the macro's (`pp_lit_depth/4`): `WIDE("\x1234")` of `#define WIDE(s) L ## s` is a wide string after the paste, as clang's
   literal parser reads it. The build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the
-  driver gate's check. (1.6.182)
+  driver gate's check. AND A MACRO'S (1.6.187; clang checks a literal where the expansion puts it): an object-like macro's body's
+  literal is checked where the macro is used, `hex escape sequence out of range` at the use's line under the note `expanded from
+  macro 'ESC'` (`dr_lit_one_words/2`, the walk of 1.6.167 over the tokens with the bodies in place, which asked the body's other
+  words alone), and a function-like macro that pastes nothing and stringizes nothing writes its argument's literal as it is,
+  `CH('\777')` of `#define CH(c) c` the error at the argument under the macro's note (`pp_lit_plain_macro/1`); a macro that
+  pastes or stringizes keeps its arguments' literals, as before. Each said nothing. `test/c/escmacros.c`, the driver gate's check.
+  (1.6.182, 1.6.187)
 
 ### `\N{NAME}`
 
@@ -7254,8 +7297,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   that the driver reads the chains of; an own header's #error has them too. AN ANGLE #include OF A FILE THAT ONLY THE
   INCLUDING FILE'S DIRECTORY HOLDS is clang's `error: 'beside.h' file not found with <angled> include; use "quotes"
   instead`, in the file (`dr_missing_include/2`) and in its own header; it was a fatal error in the file and no word in
-  the header. clang reads the file after the error; the build stops at the error here (Not done). Found by a probe
-  beside the Mac's headers.
+  the header. Found by a probe beside the Mac's headers. AND C'S FILE READS IT AFTER THE ERROR (1.6.187; clang's
+  Preprocessor::LookupFile, which finds it, says the error and reads it; `pp_angle_beside/4`, `dr_angle_beside/1`): the file's own
+  `#include <N>` of a file that only its directory holds is read as `"N"`, the error said before the read's own words, and the
+  header's errors follow it -- the build stopped at the error, and a fault of the header said nothing. The store keeps no read of
+  such a file, as none of a file whose run said a #warning: a read that it serves runs no preprocessor, and a second build said no
+  error and built (`ccl_read_whole/2`'s keep). A program's own header's is
+  the header's stop still, `-E`'s the run's, and C++'s the build's stop at the error (Not done). `test/c/angbeside/`, the driver
+  gate's check. (1.6.170, 1.6.187)
 - ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
   program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
   clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled
@@ -25231,8 +25280,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   flag of another set may name a line that clang's buffer has not.
 - WHAT 1.6.182 LEAVES (the rules of the wide literals, the escapes' range, the angle include of an own header and C++'s character
   types): the attribute walk reads the file alone, so an attribute's word in the program's own header, `<...>`'s or `"..."`'s, is
-  not said; an escape past its range in a literal that a macro writes, or in a macro's argument that the macro does not paste,
-  says no error. (The rest of 1.6.182's record is done in 1.6.183.)
+  not said; an escape past its range in a macro's body that a later `#define` of the name replaces says no error, since the walk
+  reads the body at the last definition's place (the rest of the escapes of a macro are done in 1.6.187). (The rest of 1.6.182's record is done in 1.6.183.)
 - WHAT 1.6.183 LEAVES (the rules of make's rule, of a bound that folds, of an undeclared name in an operand's type and of C++20's
   volatile uses): `-M`'s and `-MD`'s library headers are the ones that this compiler reads, its own `<stddef.h>` and `<stdarg.h>`
   where clang's are its resource directory's, and in C++ libc++'s by the include path's name, `/usr/lib/llvm-23/include/c++/v1`
@@ -25241,21 +25290,33 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `_Pragma("message(...)")` says no word, as its note's line is clang's count of its scratch space's tokens -- two for each
   `_Pragma`, one for each `#`, `##`, `__LINE__` and kin, in the headers too --; and a word that clang says at once in a function, an error of its declarations, is said after a block's fold.
 - WHAT 1.6.185 LEAVES (the rules of a folded constant's logical operators, parentheses and `_Alignof`, of sizeof of a variable
-  length array's type and of the notes around an error): a read that stops at an enumerator that is no constant says its notes
-  after the error, `enum { E = sizeof(int[(1, 2)]) };` its comma's word, where clang says it first, as the stopped read lowers the
-  items before the stop after its error; `_Alignof(foo_t *)` says no GNU word, as the read takes `foo_t *` as a type's name, and
-  in a function `_Alignof(bar_t)` says the GNU word before the error; and a C++ file's object that the run time makes says its
+  length array's type and of the notes around an error): in a function `_Alignof(bar_t)` of a name that nothing declares says the
+  GNU word before the error, where clang says it after, as the lowering says the word at once, before the declaration's own; and a C++ file's object that the run time makes says its
   words after the later lines', as the lowering lowers its initializer in the unit's constructor. (The rest of 1.6.185's record is
-  done in 1.6.186.)
+  done in 1.6.186 and 1.6.187: an enumerator's notes before its error and `_Alignof(foo_t *)`'s GNU word.)
 - WHAT 1.6.186 LEAVES (the rules of `-MJ`, `-arch`, `--driver-mode=`, a missing header before the read's stop and the structured
-  bindings): `-MJ`'s entry under an SDK -- `$SDKROOT` or `-isysroot` -- is not clang's, which writes `-isysroot` and the SDK's
-  version, and a Mac host's with no target writes the embedded LLVM's triple; clang's `-mlinker-version=` is no word of it. Two
+  bindings): a Mac host's `-MJ` entry with no target writes the embedded LLVM's triple, and on a Mac whose system is older than
+  the SDK a `darwin` triple's entry writes the SDK's version, where clang's driver writes the system's, as the build's triple has it; clang's `-mlinker-version=` is no word of it (the entry under an SDK is done in 1.6.187). Two
   `-arch` flags and a 32-bit architecture are refused by name, and clang's `cl`, `flang` and `dxc` driver modes. A read that stops
   BEFORE the missing `#include` says its own error, where clang's parser, which asks for the next token at the stop, met the
   `#include` first: `int a` and `#include <nosuch.h>` a line later is `could not read this item` at line 1, clang's the fatal
   error. (1.6.182's record of an escape that a macro writes and of an own header's attribute word holds: an object-like macro's
   body is checked at no use of it.) decltype of a tuple protocol's name whose `tuple_element` the desugaring does not make is the
   name's reference, as before.
+- WHAT 1.6.187 LEAVES (the rules of `-MJ` under an SDK, an Apple triple of no version, each enumerator that is no constant, a
+  macro's escapes, `_Alignof(N *)` and an angle #include beside the file): an enumerator's value that names a function, `A = (1, 2)
+  + f()`, says no comma's word, as the read notes a comma where it folds the value alone; an object-like macro that a later
+  `#define` replaces says its body's escapes by the last body, the walk's place of the name; a unit's later lines after a
+  lowering's error at file scope say nothing, `int c = sizeof(foo_t *);` after `_Alignof(foo_t *)`'s line, where clang says each
+  of them. Found beside the step's probes: an own header's global whose initializer the lowering refuses is said at the
+  includer's #include line, `ab4.c:1` for `ab.h`'s `int x = q;`, where clang says the header's line; an own header's syntax stop
+  is `syntax error: could not read this item` where the file's own is clang's `expected expression`; `-nobuiltininc` (1.6.177's
+  record) needs a library header's read to stop at a missing compiler header with clang's fatal error, and `_Pragma("message")`
+  (1.6.184's record) a count of the expansions in the library headers' reads, which their kept reads do not hold; C++'s deprecated
+  typedef, member and tag (1.6.181's record) are C's rules alone, `\+ ccl_lang(cpp)`, whose marks the desugaring does not keep. Found
+  beside the `-arch` mend: on a target that the compiler takes not, `x86_64-pc-windows-msvc`, its own `unknown target triple` comes
+  before `invalid arch name`, where clang says `unsupported option '-arch'` alone; and a syntax stop after a fold says none of the
+  read's notes, before its error or after it, as a unit stops at its first error (1.6.183's record).
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
@@ -25566,8 +25627,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
-- FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang reads the
-  file and says the errors after it; the build stops at the error. (The `va_list` argument on aarch64 Linux and the note
+- FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the
+  file and says the errors after it; a C++ build stops at the error (a C build reads it since 1.6.187). (The `va_list` argument on aarch64 Linux and the note
   of a value thrown away in a library header's macro's argument are done, 1.6.171.)
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that a
   namespace's own operator hides is taken for operands whose namespaces do not hold it -- in `namespace b { int
@@ -25630,11 +25691,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`W(CC(noretrun) void f(void);)`) says its levels in the other order where the word has a fix, and the rule of an
   argument's notes is the attribute words' alone. The stop at the twentieth error counts a file's errors; a note's and a
   remark's lines after the stop are not asked, the build having ended.
-- C++: A BLOCK'S `extern` OBJECT THAT THE UNIT DECLARES AT NO FILE SCOPE (1.6.169's nets; the lowering's
-  `ir_local_extern/2`, which is C's alone): `void k(void) { extern long w; (void)w; }` is `use of undeclared identifier
-  'w'`, where clang++ builds it and C does since 1.6.14; with the object declared at file scope too it builds. The
-  name is the plain symbol in a function of the global namespace and the namespace's Itanium name in a namespace's
-  function, which the lowering does not know: the desugaring is to declare it, as it does a block's function.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): THE SEQUENCE CHECK IS C'S: C++ says none,
   where clang++ says its words by C++17's rules; a `_Generic`'s chosen expression is walked and its controlling
   expression's side effects (`-Wunevaluated-expression`) are not said, the reader having chosen; a floating constant as

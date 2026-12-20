@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.186 the versions are: the module 1.6.186 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 313 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 344 (`ccl_lowering_version/1`,
+At 1.6.187 the versions are: the module 1.6.187 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 314 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 344 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -854,7 +854,13 @@ test/c/                     the reader's fixtures: hello.c, rich.c, lexer.c, mac
                             effect in the constants that the read folds, and commalign.c, C's comma as an alignment, each for
                             the driver gate (1.6.184); logicfolds.c, a logical operator's constant and a comparison in
                             parentheses in each constant that the read folds, alignofwords.c, `_Alignof' of an expression at each
-                            such place, and complitfold.c, compound literals whose bound folds, each for the driver gate (1.6.185)
+                            such place, and complitfold.c, compound literals whose bound folds, each for the driver gate (1.6.185);
+                            enumfaults.c, each enumerator that is no constant, a division by zero's note and a comma's word before
+                            its error, escmacros.c, the escapes of a macro's body and of a plain macro's argument, and
+                            alignofstar.c to alignofstar4.c, `_Alignof(N *)' of an undeclared name at file scope, in an
+                            enumerator, by `__alignof__' and in a function, each for the driver gate (1.6.187)
+test/c/angbeside/           an angle #include that only the file's directory holds (1.6.187): ab.c over ab.h, a function's error,
+                            and ab2.c over abok.h, read after the error, for the driver gate
 test/c/deps/                the files of a run for -M and its kin (1.6.183): deps.c over inc/, q/, sub/, e.h and f.h, a header by
                             every road, #pragma once by two spellings, a macro's name and __has_include; embs.c over sys/, ps.h,
                             inc2/, emb.txt, im.h and pi.h, -isystem's header, a header that marks itself the system's,

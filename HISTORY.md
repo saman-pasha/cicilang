@@ -503,6 +503,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.184 | `#pragma message` and `#pragma GCC warning` in clang's words; `-E`'s pragma lines and its preprocessor words, a header's with its include chain; `#pragma once` in the file compiled; a comma of no effect and a comparison in every constant that the read folds, in C and C++; a block's fold before its function's words; a comma left of a function's name folds; C's comma as an alignment clang's error; the mac job's five faults over 1.6.183 -- `<assert.h>` under `$CPATH` and `-DNDEBUG`, a Darwin target's SDK settings in make's rule, a fatal error's column, the Linux targets' typedefs --; the driver gate's named checks and the mac job's input `only` | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 760, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 53 of 53 broken copies caught |
 | 1.6.185 | a folded constant's `&&` and `||` of a constant, a comparison in parentheses and C's `_Alignof` noted where the read folds, a block's static initializer and C++'s folded ones among them; a compound literal's fold; a block's immediate words before its commas; sizeof of C's variable length array type no constant; an undeclared name under sizeof and `_Alignof` in clang's words; the read's notes around a unit's first error; `-MJ`; `-rtlib=`; C++20's volatile structured binding, and a template's binding over an array; the `-mno-fmv` check on a Mac | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 765, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 64 of 64 broken copies caught |
 | 1.6.186 | the mac job's `-MJ` check; an Apple system's `-MJ` entry as clang's driver writes it, `-target` and `--sysroot` joined and a link's temporary object as clang names it; `-arch`; `--driver-mode=`; cicilang++'s word of a `.c` input; a missing header before the read's stop; a structured binding's names as the hidden object's members, decltype's referenced type, a range-based for's volatile head and a reference to a const object's pointer member | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 772, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 58 of 58 broken copies caught |
+| 1.6.187 | the mac job's `-arch` check; `-arch`'s words in clang's order and the SDK's word after an `-arch` that clang does not know; `-MJ` under `$SDKROOT` and `-isysroot`, and a link's `-dumpdir` as written; an Apple triple of no version its platform's first version's to the embedded LLVM, the object's version load command as clang's; each enumerator that is no constant, a division by zero's note and the comma's word before the value's error; an object-like macro's body's escapes and a plain macro's argument's; `_Alignof(N *)`'s GNU word after its errors; an angle #include beside the C file read after the error | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 776, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 44 of 44 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39202,3 +39203,87 @@ mend is the rule's broken copy, which that check caught --; the binding fixtures
 ran one by one again, and the driver gate and the C++ gate ran again over the mended tree.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, each gate in a fresh home: the flow gate GREEN, 0 findings (576 s); the toolchain GREEN, 17 ok (2 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (55 s); the driver GREEN, 772 ok and 0 failed (1445 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (225 s); the cross gate GREEN, 399 ok (412 s); the library read GREEN, 24 ok (209 s); the C++ gate GREEN, 2458 ok (1780 s); the ccllib gate GREEN, 806 ok (1860 s). The driver gate's and the C++ gate's numbers are their runs over the mended tree; the other gates ran before the three mends -- the two gates' scripts and the binding's one clause, which no fixture of theirs reaches -- and the flow gate over 1.6.187's tree, which holds that clause, is that step's.
+
+## 1.6.187 — the mac job's `-arch` check and `-arch` in clang's order, `-MJ` under an SDK and a link's `-dumpdir`, an Apple triple of no version, each enumerator that is no constant, a macro's escapes, `_Alignof(N *)`'s GNU word, an angle #include beside the file
+
+**1.6.187: A GROUP OF ELEVEN ITEMS OF THE NOT DONE RECORDS OF 1.6.182 TO 1.6.186, AND THE MAC JOB'S FAILURE OVER 1.6.186.** The second group under the owner's rule of
+1.6.185. Between its items the step ran probes of single files against clang 23 alone; the flow gate, the broken copies and the
+chain ran once over the group, in that order. The group was made while the chain over 1.6.186 ran, in a tree of its own.
+
+**THE MAC JOB OVER 1.6.186'S NAMED CHECKS.** Run 50575041424 ran the driver gate's checks that its input `only` named -- each check
+of 1.6.186, the check of 1.6.5 that builds two `.c` units with cicilang++, and 1.6.185's volatile binding -- after its setup: nine
+`ok` and one failure. The `-MJ` check of each mode, which failed in the run over 1.6.185, is `ok` on Apple silicon now. The failure
+is the `-arch` check: its two commands of a name that clang does not know, `-arch foo` and `-arch aarch64` on a macOS target, met
+the word that a Mac's clang says after the error over its own default root, `using sysroot for 'macOS 15.5' but targeting
+'unknown-apple-macosx13.0.0' [-Wincompatible-sysroot]`, which the compiler, given no `$SDKROOT`, did not say. RED; the paragraph
+`-arch IN CLANG'S ORDER` mends it.
+
+**`-MJ` UNDER AN SDK, AND A LINK'S `-dumpdir`.** Probed against clang 23 under the test SDKs: where the command gives no
+`-isysroot`, clang's driver makes `$SDKROOT` its `-isysroot` -- an absolute path that is there and not `/` -- and writes it after
+`-m64`, and a `darwin` triple takes the macOS SDK's version before its darwin number (`-mmacos-version-min=15.5`,
+`arm64-apple-macosx15.5.0` under MacOSX15.5.sdk), as the build's own triple has done since 1.6.173. The entry wrote neither. A
+link's `-dumpdir` is the output as the command writes it with `-`, `b.out-` and `mjsub/x.exe-`, `a-` with no `-o`: it was the
+output's stem, `b-`. Forty-one commands are the same as clang's.
+
+**AN APPLE TRIPLE OF NO VERSION.** Found beside the `-MJ` probes: the object of `--target=arm64-apple-macos`,
+`arm64-apple-darwin`, `arm64-apple-ios` and their kin had no version's load command at all. The embedded LLVM writes none for a
+triple of no version; clang gives cc1 the triple of its deployment target, the platform's first version, and its object has
+`LC_BUILD_VERSION` with `minos 11.0` on arm64 and `LC_VERSION_MIN_IPHONEOS 7.0` for iOS. The embedded LLVM now takes that triple.
+Sixteen triples' objects are clang's.
+
+**EACH ENUMERATOR THAT IS NO CONSTANT.** clang's Sema goes on after the error of an enumerator, the value taken as 0, and says
+each later one that does not fold; the driver's walk of the stopped item said the first alone. It goes on now through the rest of
+the enumeration and each later enumeration at file scope among the stopped tokens. `7 % 0` and `3 / (1 - 1)` have clang's note
+`division by zero`. The comma's word that the walk's read of a value makes came after the value's error, as the driver said the
+read's notes after the report: it comes before it now, as clang says it.
+
+**A MACRO'S ESCAPES.** 1.6.182's range of an escape read the file's own literals alone. An object-like macro's body's literal is
+read where the macro is used now -- 1.6.167's walk of the tokens with the bodies in place asked the body's other words with the
+range turned off --, `hex escape sequence out of range` at the use's line under `expanded from macro 'ESC'`, and a function-like
+macro that pastes nothing and stringizes nothing writes its argument's literal as it is, `CH('\777')` the error at the argument.
+A macro that pastes or stringizes keeps its arguments' literals, as before.
+
+**`_Alignof(N *)`.** clang reads `N * )` of an undeclared N as an expression: two errors, then the GNU word of an alignment of an
+expression. The lowering's two errors are followed by the word now, its spelling read in the line's text (`_Alignof`, C23's
+`alignof`, `__alignof__` none), and in a constant that the read folds by a note of the read after the refusal.
+
+**AN ANGLE #include BESIDE THE FILE.** clang finds a file that only the including file's directory holds, says the angle
+include's error and reads it. The C build stopped at the error; it reads the file now and says the header's errors after it.
+C++ reads its file otherwise and stops at the error still.
+
+**WHAT THE PROBES SHOWED AND THE GROUP LEAVES.** Five records were probed and left: `-nobuiltininc` needs a library header's read
+to stop with clang's fatal error at a missing compiler header; `_Pragma("message")`'s note line counts the expansions in the
+library headers' reads, 51 lines of scratch space for `<stdio.h>` alone; C++'s deprecated typedef, member and tag are C's rules
+alone; an own header's global whose initializer the lowering refuses is said at the includer's line; and an own header's syntax
+stop is not clang's `expected expression`. The record of a C++ block's `extern` object, done at 1.6.171, was taken out.
+
+**`-arch` IN CLANG'S ORDER.** The mac job over 1.6.186 met the word that a Mac's clang says after an `-arch` that it does not
+know: its toolchain takes the triple's architecture as `unknown`, and an SDK whose settings list the architectures that it holds
+-- the macOS SDK's x86_64, x86_64h, arm64 and arm64e -- holds none of that name. Clang on this box says the same under
+`$SDKROOT` of a test SDK, and the probes beside it found the order of clang's words wider than 1.6.186's rule: on a target that
+is no Apple system's each `-arch` is its own `unsupported option`, whatever its name -- one name that clang does not know was
+`invalid arch name`, a 32-bit name a refusal by name and two flags a universal binary's --; on an Apple system's each name that
+clang does not know is its own error, in the command's order, before any refusal by name, and one name twice is one build; after
+such an error the triple's architecture is the first name that clang knows, `i386-apple-macosx13.0.0` for `-arch foo -arch
+i386`, else `unknown`, and an SDK of no settings takes `unknown` as an arm64 `darwin` triple's. Sixty commands under no SDK and
+under each test SDK are clang's. The 1.6.186 check runs under a test SDK now, a check of thirteen commands under each SDK holds
+the words and macros to clang's, and the check of the version's load command runs under a test SDK too, as a Mac's clang reads
+its own root where `$SDKROOT` names none and the compiler reads none.
+
+**THE FLOW GATE'S TWO FINDINGS.** The flow gate over the group named two predicates whose clauses stood in two places: the
+step had written a new helper between their clauses -- `pp_lit_plain_macro/1` between the first clause of `pp_lit_depth/4` and the
+others, and the enumerators' helpers between the two clauses of `dr_syn_enum_later/3`. Each helper stands after its predicate's
+last clause now, the clauses in their order, and the flow gate ran again over the mended tree before the broken copies, and once more after the `-arch` mend.
+
+**THE BROKEN COPIES.** 44 copies of this step's rules, each a tree with one rule broken, each caught by the check that its rule
+names -- the `-MJ` check under an SDK, the check of the version's load command, the enumerators' check and the `-arch` check of
+thirteen commands. In the first run, of 36 copies, three were not caught. One broke a guard that no read reaches, and the guard
+is taken out: `dr_err_line/3`'s clause of a stopped read's farthest line -- the enumerators' notes take a road of their own, and
+a syntax stop after a fold says none of the read's notes, before the error or after it, as a unit stops at its first error
+(1.6.183's record). One broke a guard that only a Mac host reaches: `pp_macos_version/3` gives a `macos` triple of no version
+10.4 wherever this box reaches it, and a Mac host's own version on a Mac; no copy runs there, the mac job's run of the check over
+the tree is the one that tells it, and its copy is out of the count. The third kept an enumerator that the walk folds from the
+later ones, and got a case, `enum { P = f(), Q = 5, R = Q * 2, S = f(), T = R + Q };`, where the copy said four errors of
+clang's two. It ran again with the ten copies of the `-arch` mend, after the flow gate's last run.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (552 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (52 s); the driver GREEN, 776 ok and 0 failed (1457 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (227 s); the cross gate GREEN, 399 ok (427 s); the library read GREEN, 24 ok (224 s); the C++ gate GREEN, 2458 ok (1853 s); the ccllib gate GREEN, 806 ok (1940 s).

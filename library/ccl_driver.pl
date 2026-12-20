@@ -22,24 +22,31 @@ ccl_drive(Inputs, Options0) :- dr_arch_opts(Options0, Options), once(dr_drive(In
 %% system's triple, the command's or a Mac host's -- x86_64, x86_64h, arm64 or arm64e in place of the triple's own, an x86 iOS its
 %% simulator --; on any other target clang's `unsupported option '-arch' for target 'T'', a name that clang does not know `invalid
 %% arch name '-arch N'', clang's 32-bit names refused by name, and two of them, a universal binary of two builds and lipo, refused by
-%% name. It was `unknown argument: '-arch''
-dr_arch_opts(Os0, Os) :- findall(A, member(arch(A), Os0), As), last(As, A), !,
-    (   As = [_, _|_] -> append(Os0, [arch_err(arch_universal)], Os)
-    ;   memberchk(A, [x86_64, x86_64h, arm64, arm64e])
-    ->  (   memberchk(target(T0), Os0) -> Given = yes
-        ;   catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T0) ), _, fail) -> Given = host
-        ;   Given = no ),
-        (   Given \== no, dr_apple_triple(T0, _, _, _, _)
-        ->  atomic_list_concat([_|R], '-', T0), atomic_list_concat([A|R], '-', T1),
-            ( Given == yes -> findall(O, ( member(O0, Os0), ( O0 = target(_) -> O = target(T1) ; O = O0 ) ), Os) ; append(Os0, [target(T1)], Os) )
-        ;   ( Given == no -> dr_cpu_triple(T) ; T = T0 ), append(Os0, [arch_err(unsupported_option('-arch', T))], Os) )
-    ;   memberchk(A, [i386, arm64_32, armv4t, armv5, armv6, armv6m, armv7, armv7em, armv7k, armv7m, armv7s]) -> append(Os0, [arch_err(arch_not_lowered(A))], Os)
-    ;   append(Os0, [arch_err(invalid_arch(A))], Os) ).
+%% name. It was `unknown argument: '-arch''. AS CLANG ORDERS THEM (1.6.187; the mac job over 1.6.186, and its probes): on a target
+%% that is not an Apple system's each -arch flag is `unsupported option', whatever its name, a 32-bit name's and two flags' among
+%% them; on an Apple system's each name that clang does not know is its own `invalid arch name', in the command's order, before any
+%% refusal by name, and the triple's architecture is the first name that clang knows, else `unknown', which the SDK's words name
+%% (`arch_triple/1', dr_sdk_words/1); one name twice is one build
+dr_arch_opts(Os0, Os) :- findall(A, member(arch(A), Os0), As), As \== [], !,
+    (   memberchk(target(T0), Os0) -> Given = yes
+    ;   catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T0) ), _, fail) -> Given = host
+    ;   Given = no ),
+    (   Given \== no, dr_apple_triple(T0, _, _, _, _)
+    ->  list_to_set(As, Us), findall(arch_err(invalid_arch(N)), ( member(N, As), \+ dr_arch_known(N) ), Es),
+        (   Es \== [] -> ( member(N1, As), dr_arch_known(N1) -> true ; N1 = unknown ), append(Os0, [arch_triple(N1)|Es], Os)
+        ;   Us = [_, _|_] -> append(Os0, [arch_err(arch_universal)], Os)
+        ;   Us = [A], dr_arch_32(A) -> append(Os0, [arch_err(arch_not_lowered(A))], Os)
+        ;   Us = [A], atomic_list_concat([_|R], '-', T0), atomic_list_concat([A|R], '-', T1),
+            ( Given == yes -> findall(O, ( member(O0, Os0), ( O0 = target(_) -> O = target(T1) ; O = O0 ) ), Os) ; append(Os0, [target(T1)], Os) ) )
+    ;   ( Given == no -> dr_cpu_triple(T) ; T = T0 ), findall(arch_err(unsupported_option('-arch', T)), member(_, As), Es), append(Os0, Es, Os) ).
 dr_arch_opts(Os, Os).
+dr_arch_known(A) :- memberchk(A, [x86_64, x86_64h, arm64, arm64e]), !.
+dr_arch_known(A) :- dr_arch_32(A).
+dr_arch_32(A) :- memberchk(A, [i386, arm64_32, armv4t, armv5, armv6, armv6m, armv7, armv7em, armv7k, armv7m, armv7s]).
 dr_drive(Inputs, Options) :-
     dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
     dr_mj_write(Options),   % the compilation database's entries (1.6.185)
-    dr_sdk_words,   % the SDK's words of a Darwin target (1.6.173)
+    dr_sdk_words(Options),   % the SDK's words of a Darwin target (1.6.173)
     (   nb_getval('$dr_errors', N0), N0 > 0 -> Objects = []     % A FLAG'S ERROR STOPS THE BUILD (1.6.48), as clang's driver stops: an unknown triple, a CPU flag
     ;   dr_out_dir_missing(Options, Out0, Dir0)
     ->  dr_error(Out0, 0, ['unable to open the output file: no such directory ''', Dir0, '''']), Objects = []
@@ -69,7 +76,7 @@ dr_mj_entry(Mode, Out0, Lang, Cmd, Dir, In, XL, Rest, TA, Line) :-
     ;   Mode == c -> ( Out0 \== '' -> O = Out0 ; atom_concat(Stem, '.o', O) ), MF = []
     ;   Mode == 'S' -> ( Out0 \== '' -> O = Out0 ; memberchk('-emit-llvm', Rest) -> atom_concat(Stem, '.ll', O) ; atom_concat(Stem, '.s', O) ), MF = []
     ;   Mode == 'E' -> ( Out0 \== '' -> O = Out0 ; O = '-' ), MF = []
-    ;   ( Out0 \== '' -> file_base_name(Out0, OB) ; OB = 'a.out' ), ( file_name_extension(OS, _, OB) -> true ; OS = OB ), atom_concat(OS, '-', DD), MF = ['-dumpdir', DD],
+    ;   ( Out0 \== '' -> atom_concat(Out0, '-', DD) ; DD = 'a-' ), MF = ['-dumpdir', DD],   % the output as the command writes it, its directory and its extension kept, `a-' with none (1.6.187: `-o b.out' was `b-')
         dr_mj_tmp(Stem, O) ),
     ( Lang = _-gxx -> DM = ['--driver-mode=g++'] ; DM = [] ),
     ( O == none -> OA = [] ; OA = ['-o', O] ),
@@ -90,15 +97,21 @@ dr_mj_triple(Options, Pre, T) :- ( nb_current('$ccl_target', target(_, _, T0)), 
 %% -mmacos-version-min= of it; an environment variable's the word of its platform with its text, visionOS's none; with no version the
 %% platform's first, macOS 10.4, iOS 7.0 (an x86 simulator's 5.0), tvOS 0.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0 -- and an x86-64
 %% triple's -m64 before the version's word. It was the command's own triple
+%% ... AND UNDER AN SDK (1.6.187; clang's AddDeploymentTarget and inferDeploymentTargetFromSDK): $SDKROOT, an absolute path that is
+%% there and not `/', is `-isysroot' and its path after -m64 where the command gives no -isysroot, and a `darwin' triple's version is
+%% the macOS SDK's -- its settings' `Version', else its name's digits --, before the darwin number
 dr_mj_apple(Options, Ar0, Vd, P, V, Env, Pre, T) :- ( Ar0 == aarch64 -> Ar = arm64 ; Ar = Ar0 ), ( sub_atom(Ar, 0, _, _, x86_64) -> M64 = ['-m64'] ; M64 = [] ),
+    ( \+ memberchk(isysroot(_), Options), catch(ccl_sdkroot(SR0), _, fail) -> SR = ['-isysroot', SR0] ; SR = [] ),
     (   P == darwin
-    ->  ( V == '' -> Ns = [10, 4] ; atomic_list_concat([D0|_], '.', V), atom_number(D0, D), ( D >= 20 -> M is D - 9, Ns = [M] ; N is D - 4, Ns = [10, N] ) ),
+    ->  (   catch(pp_sdk_macos(VS), _, fail) -> Ns = VS
+        ;   V == '' -> Ns = [10, 4]
+        ;   atomic_list_concat([D0|_], '.', V), atom_number(D0, D), ( D >= 20 -> M is D - 9, Ns = [M] ; N is D - 4, Ns = [10, N] ) ),
         atomic_list_concat(Ns, '.', W), atom_concat('-mmacos-version-min=', W, F), Vw = [F], P1 = macos
     ;   ( dr_mj_env_word(Options, P, Vw) -> true ; Vw = [] ), P1 = P,
         (   V \== '' -> dr_vmin_parts(V, Ns)
         ;   dr_mj_first(P, Ar, Env, Ns) ) ),
     append(Ns, [0, 0, 0], [X1, X2, X3|_]), ( P1 == macos -> Pw = macosx ; Pw = P1 ), ( Env == '' -> E = '' ; atom_concat('-', Env, E) ),
-    atomic_list_concat([Ar, '-', Vd, '-', Pw, X1, '.', X2, '.', X3, E], T), append(M64, Vw, Pre).
+    atomic_list_concat([Ar, '-', Vd, '-', Pw, X1, '.', X2, '.', X3, E], T), append([M64, SR, Vw], Pre).
 dr_mj_first(macos, _, _, [10, 4]).
 dr_mj_first(ios, Ar, Env, Ns) :- ( Env == simulator, sub_atom(Ar, 0, _, _, x86_64) -> Ns = [5, 0] ; Ns = [7, 0] ).
 dr_mj_first(tvos, _, _, [0, 0]).
@@ -232,21 +245,26 @@ dr_ignored_say :- ( nb_current('$dr_ignored', [_|_]), \+ nb_current('$dr_no_warn
 %% sysroot for 'macOS 15.5' but targeting 'arm64-apple-ios15.0.0' [-Wincompatible-sysroot]' -- the SDK's display name, else the
 %% name of its directory, and the target's triple with its version, the system's default where the triple gives none. The SDK
 %% of a platform is named for it: MacOSX for macOS and Mac Catalyst, iPhone for iOS, AppleTV, Watch, XR and DriverKit; visionOS is
-%% told by the settings alone, an SDK of none saying nothing of it
-dr_sdk_words :- ( nb_current('$ccl_target', target(_, O, T0)) -> O == darwin, T = T0 ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T) ), _, fail) ), atom(T),   % another system's target on a Mac host says none (1.6.176: a Linux target's was the SDK's settings word)
+%% told by the settings alone, an SDK of none saying nothing of it. AFTER AN -arch THAT CLANG DOES NOT KNOW the triple's
+%% architecture is the first that it knows, else `unknown' (1.6.187, dr_arch_opts/2; the mac job over 1.6.186): an SDK whose
+%% settings list its architectures holds neither that name nor a 32-bit one, `using sysroot for 'macOS 15.5' but targeting
+%% 'unknown-apple-macosx13.0.0'', and an SDK of no settings that clang reads takes `unknown' as an arm64 `darwin' triple's
+%% (dr_sdk_unsettled/6)
+dr_sdk_words(Options) :- ( nb_current('$ccl_target', target(_, O, T0)) -> O == darwin, T1 = T0 ; catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T1) ), _, fail) ), atom(T1),   % another system's target on a Mac host says none (1.6.176: a Linux target's was the SDK's settings word)
+    ( memberchk(arch_triple(AT), Options) -> atomic_list_concat([_|R], '-', T1), atomic_list_concat([AT|R], '-', T) ; T = T1 ),
     catch(pp_sdk_info(_, Nm, I), _, fail), !,
     ( I == bad -> dr_driver_warn('darwin-sdk-settings', ['SDK settings were ignored as \'SDKSettings.json\' could not be parsed']) ; true ),
-    (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), ( \+ sub_atom(Nm, 0, _, _, Fam) ; I = json(_, _), dr_vendor(T, Vd), Vd \== apple ), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone; a vendor not Apple's, whose targets the settings name not (1.6.178)
+    (   catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_family(K, Sim, Fam), ( \+ sub_atom(Nm, 0, _, _, Fam) ; I = json(_, _), dr_vendor(T, Vd), Vd \== apple ; I = json(_, _), atomic_list_concat([TA|_], '-', T), \+ memberchk(TA, [x86_64, x86_64h, arm64, arm64e, aarch64]) ), ( K == xros -> I = json(_, _) ; true ), catch(dr_sdk_target_text(T, K, Sim, TT), _, fail)   % visionOS's by the settings alone; a vendor not Apple's, whose targets the settings name not (1.6.178)
     ->  ( I = json(_, DN) -> SN = DN ; SN = Nm ), dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
     ;   I \= json(_, _), catch(pp_apple_kind(K, Sim), _, fail), dr_sdk_unsettled(T, K, Sim, Nm, SN, TT)
     ->  dr_driver_warn('incompatible-sysroot', ['using sysroot for \'', SN, '\' but targeting \'', TT, '\''])
     ;   true ).
-dr_sdk_words.
+dr_sdk_words(_).
 %% ... and a macOS SDK of no settings that clang reads, for Mac Catalyst and for an arm64 `darwin' triple, as clang 23 says it:
 %% `using sysroot for 'MacOSX13.3' but targeting 'arm64-apple-ios13.1.0-macabi'' by the SDK's name, and `... for 'macOS 13.3'
 %% but targeting 'arm64-apple-macosx13.3.0'' by the platform's name and the SDK's version
 dr_sdk_unsettled(T, _, macabi, Nm, Nm, TT) :- !, sub_atom(Nm, 0, _, _, 'MacOSX'), dr_sdk_target_text(T, ios, macabi, TT).
-dr_sdk_unsettled(T, macos, no, Nm, SN, TT) :- sub_atom(Nm, 0, _, _, 'MacOSX'), pp_triple_version(T, darwin, _), atomic_list_concat([A|_], '-', T), ( memberchk(A, [arm64, arm64e, aarch64]) ; dr_vendor(T, Vd), Vd \== apple ),   % ... and an x86-64 `darwin' triple of another vendor (1.6.178)
+dr_sdk_unsettled(T, macos, no, Nm, SN, TT) :- sub_atom(Nm, 0, _, _, 'MacOSX'), pp_triple_version(T, darwin, _), atomic_list_concat([A|_], '-', T), ( memberchk(A, [arm64, arm64e, aarch64, unknown]) ; dr_vendor(T, Vd), Vd \== apple ),   % ... and an x86-64 `darwin' triple of another vendor (1.6.178), and one of no architecture that clang knows (1.6.187)
     atom_concat('MacOSX', VA, Nm), VA \== '', atom_concat('macOS ', VA, SN), dr_sdk_target_text(T, macos, no, TT).
 dr_sdk_family(_, macabi, 'MacOSX') :- !.
 dr_sdk_family(K, _, F) :- memberchk(K-F, [macos-'MacOSX', ios-iPhone, tvos-'AppleTV', watchos-'Watch', xros-'XR', driverkit-'DriverKit']).
@@ -454,6 +472,16 @@ dr_no_link(O) :- ( memberchk(compile_only, O) ; memberchk(assembly, O) ; memberc
 %% clang's object of `x86_64-apple-darwin15' under $SDKROOT is macOS 15.5's on this box, the Mac's on a Mac
 dr_llvm_triple(T, T2) :- catch(pp_triple_version(T, darwin, _), _, fail), catch(pp_sdk_macos(_), _, fail), atomic_list_concat([A|_], '-', T),
     catch(pp_macos_version(Mj, Mn, Sb), _, fail), !, atomic_list_concat([A, '-apple-macosx', Mj, '.', Mn, '.', Sb], T2).
+%% ... AND AN APPLE TRIPLE OF NO VERSION IS ITS PLATFORM'S FIRST VERSION'S (1.6.187; clang's ComputeEffectiveClangTriple, the
+%% triple that the deployment target gives cc1): `arm64-apple-macos' and `arm64-apple-darwin' are macOS 10.4's -- the host's on a
+%% Mac, pp_macos_version/3 --, `arm64-apple-ios' iOS 7.0's, an x86 simulator's 5.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0 and
+%% tvOS 0.0 (dr_mj_first/4); the embedded LLVM writes no version's load command of a triple of no version, so the object of
+%% `--target=arm64-apple-macos' had none, where clang's has `minos 11.0'
+dr_llvm_triple(T, T2) :- dr_apple_triple(T, Ar, P, '', Env), dr_vendor(T, Vd),
+    (   memberchk(P, [darwin, macos]) -> catch(pp_macos_version(Mj, Mn, Sb), _, fail), Ns = [Mj, Mn, Sb], W = macosx
+    ;   dr_mj_first(P, Ar, Env, Ns), W = P ), !,
+    append(Ns, [0, 0, 0], [X1, X2, X3|_]), ( Env == '' -> E = '' ; atom_concat('-', Env, E) ),
+    atomic_list_concat([Ar, '-', Vd, '-', W, X1, '.', X2, '.', X3, E], T2).
 dr_llvm_triple(T, T).
 %% A DARWIN TARGET'S VERSION BY ITS FLAGS (1.6.174; clang's Darwin::AddDeploymentTarget, getDeploymentTargetFromOSVersionArg and
 %% getDeploymentTargetFromTargetArg): -mmacos-version-min= (-mmacosx-version-min=), -mios-version-min= (-miphoneos-version-min=),
@@ -641,8 +669,8 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
     nb_setval('$ccl_top_missing', none),
-    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, ( dr_read_missing(F) -> true ; dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after) ), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
-    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
+    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_angle_beside(F), dr_pp_warnings, ( dr_read_missing(F) -> true ; dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after) ), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
+    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options) -> ccl_presumed_tree(F, AST, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162)
@@ -693,6 +721,9 @@ dr_own_stop_in(include(_, _, file(P, _, U)), Q, Ln, N) :- catch(ccl_own_header(P
 %% follows it
 dr_read_missing(F) :- nb_current('$ccl_top_missing', m(L, Spec)), dr_missing_include(F, unit([include(L, Spec, missing)])), \+ dr_missing_beside(F, Spec).
 dr_missing_beside(F, system(N)) :- catch(pp_beside(F, N), _, fail).
+%% ... AND AN ANGLE #include THAT ONLY THE FILE'S DIRECTORY HOLDS, WHICH THE READ TOOK AS A QUOTED ONE (1.6.187, pp_angle_beside/4)
+dr_angle_beside(F) :- ( nb_current('$pp_angle_beside', B0), is_list(B0) -> reverse(B0, Bs) ; Bs = [] ), nb_setval('$pp_angle_beside', []),
+    forall(member(b(_, L, N), Bs), dr_error(F, L, ['''', N, ''' file not found with <angled> include; use "quotes" instead'])).
 dr_missing_in(include(L, Spec, missing), L, missing(N)) :- ( Spec = next(S) -> true ; S = Spec ), ( S = system(N) ; S = local(N) ), !.
 dr_unread_in(include(L, _, file(P, unreadable, _)), L, unread(P)) :- !.
 dr_unread_in(include(L, _, file(P, _, partial(unit(Js), line(Ln), _))), L, X) :- !, ( X = stopped(P, Ln) ; member(J, Js), dr_unread_in(J, _, X) ).
@@ -1678,13 +1709,57 @@ dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], _, So, L) :- !, dr_syn_enu
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
     ;   dr_syn_layout_only(V, So) -> Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, 1, [E-0|So], L)   % an offsetof's value, which the walk has no layout to fold (1.6.99)
     ;   X = call(id(B), _), dr_syn_bit_fault(X, W), member(tok(id, B, L), V) -> nb_setval('$dr_enum_fault', W)   % a bit builtin's operand that its parameter does not take (1.6.103)
-    ;   dr_syn_nonconst_line(V, So, L) ).
+    ;   dr_syn_nonconst_line(V, So, L), nb_setval('$dr_enum_more', more(Rest, [E-0|So])), nb_setval('$dr_enum_zv', V-So) ).
 dr_syn_enumerators([tok(id, E, _), tok(p, ',', _)|R], Nx0, So, L) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enumerators(R, Nx, [E-Nx0|So], L).
 dr_syn_enum_value([tok(p, P, _)|R], 0, Cur, V, [tok(p, P, _)|R]) :- memberchk(P, [',', '}']), !, reverse(Cur, V).
 dr_syn_enum_value([T|Ts], D0, Cur, V, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_enum_value(Ts, D, [T|Cur], V, R).
 dr_syn_nonconst_line(V, So, L) :- append(Pre, [tok(id, W, L0)|_], V), \+ memberchk(W-_, So), \+ dr_file_enumerator(W), \+ sub_atom(W, 0, _, _, '__builtin'), !,
     ( dr_syn_choose_around(Pre, Lc) -> L = Lc ; L = L0 ).   % a name inside a __builtin_choose_expr, said at the builtin's line, as clang says it (1.6.100)
 dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
+%% ... AND EACH LATER ENUMERATOR THAT IS NO CONSTANT, AND A DIVISION BY ZERO'S NOTE (1.6.187; clang's Sema goes on after the error, the
+%% enumerator's value taken as 0, and its constant evaluator's note): the rest of the stopped enumeration and each later enumeration of
+%% the file's scope in the tokens where the read stopped, each value folded with the enumerators before it, `expression is not an
+%% integer constant expression' at each that does not fold -- the first alone was said, and `enum { A = f(), B = g() };' had one error
+%% of clang's two --, and under each the note `division by zero' at a `/' or `%' whose right operand folds to 0
+dr_syn_enum_zero(F) :- ( nb_current('$dr_enum_zv', V-So), is_list(V) -> dr_syn_div_note(F, V, So) ; true ), nb_setval('$dr_enum_zv', none).
+dr_syn_div_note(F, V, So) :- append(_, [tok(p, Op, L), Nx|R], V), memberchk(Op, ['/', '%']), dr_syn_zero_operand(Nx, R, So), !, dr_note_line(F, L, ['division by zero']).
+dr_syn_div_note(_, _, _).
+dr_syn_zero_operand(tok(int, Z, _), _, _) :- Z == 0, !.
+dr_syn_zero_operand(tok(p, '(', _), R, So) :- dr_syn_enum_group(R, 1, [], G), G \== [], catch(phrase(ccl_cond_expr(X), G), _, fail), catch(once(ccl_const_eval_in(X, So, 0)), _, fail).
+dr_syn_enum_group([tok(p, ')', _)|_], 1, Cur, G) :- !, reverse(Cur, G).
+dr_syn_enum_group([T|Ts], D0, Cur, G) :- dr_syn_depth(T, D0, D), D >= 1, dr_syn_enum_group(Ts, D, [T|Cur], G).
+dr_syn_enum_more([tok(p, ',', _)|R], Nx, So, F) :- !, dr_syn_enum_next(R, Nx, So, F).
+dr_syn_enum_more([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).
+dr_syn_enum_more(_, _, _, _).
+dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], _, So, F) :- !, dr_syn_enum_value(R, 0, [], V, Rest),
+    (   V \== [], catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_const_eval_in(X, So, Val0)), _, fail) -> Val = Val0
+    ;   dr_syn_layout_only(V, So) -> Val = 0
+    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_error(F, L, ['expression is not an integer constant expression']), dr_syn_div_note(F, V, So), Val = 0
+    ;   Val = 0 ),
+    ccl_w_add(Val, 1, Nx), dr_syn_enum_more(Rest, Nx, [E-Val|So], F).
+dr_syn_enum_next([tok(id, E, _)|R], Nx0, So, F) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enum_more(R, Nx, [E-Nx0|So], F).
+dr_syn_enum_next([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).
+dr_syn_enum_next(_, _, _, _).
+dr_syn_enum_later(Ts, So, F) :- dr_syn_enum_find(Ts, 0, B), !, dr_syn_enum_next(B, 0, So, F).
+dr_syn_enum_later(_, _, _).
+%% ... the notes that the walk's read of a value made, its comma's among them, before the value's error, as clang says them
+dr_syn_folds_before(F, L) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], !, reverse(Gs0, Gs1), catch(ccl_comma_once(Gs1, [], Gs), _, Gs = Gs1),
+    partition(dr_syn_fold_at(F, L), Gs, Sel, Rest), reverse(Rest, Rest1), nb_setval('$ccl_gnu_folds', Rest1),
+    ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
+dr_syn_folds_before(_, _).
+%% ... AND `_Alignof(N *)' OF A NAME THAT NOTHING DECLARES SAYS ITS GNU WORD AFTER THE TWO ERRORS (1.6.187; clang reads `N * )' as an
+%% expression, refuses it, and says that the operator applies to an expression): `'_Alignof' applied to an expression is a GNU
+%% extension [-Wgnu-alignof-expression]', C23's `alignof' by its own name, GNU's `__alignof__' none -- the spelling read in the
+%% line's text, its blanks dropped; it said none
+dr_alignof_star(F, L, N) :- dr_file_lines(F, Ss), nth1(L, Ss, S0), string_codes(S0, Cs0), exclude([C]>>memberchk(C, [0' , 9]), Cs0, Cs), atom_codes(A, Cs),
+    (   atomic_list_concat(['_Alignof(', N, '*'], P), sub_atom(A, _, _, _, P) -> Sp = '_Alignof'
+    ;   ccl_c_at_least(23), atomic_list_concat(['alignof(', N, '*'], P), sub_atom(A, B, _, _, P), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), \+ char_type(Ch, csym) ) -> Sp = alignof ), !,
+    dr_say_folds(F, [l(F, L, alignof_gnu(Sp), none, file)]).
+dr_alignof_star(_, _, _).
+dr_say_folds(F, Sel) :- nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none).
+dr_syn_fold_at(F, L, X) :- compound(X), arg(1, X, F1), ( F1 == none ; F1 == F ), arg(2, X, LX), integer(LX), LX =< L.   % the walk's own read names no file
+dr_syn_enum_find([tok(kw, enum, _)|R], 0, B) :- dr_syn_enum_body(R, B), !.
+dr_syn_enum_find([T|Ts], D0, B) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_enum_find(Ts, D, B).
 %% A BIT BUILTIN'S OPERAND IN AN ENUMERATOR'S VALUE (1.6.103): the lowering's rules of the operand asked -- a `g' form's of an unsigned
 %% integer type, `1st argument must be a scalar unsigned integer type (was 'int')', and a fixed form's of its parameter's,
 %% `incompatible pointer to integer conversion passing 'int *' to parameter of type 'unsigned int'' -- where the value was `expression
@@ -1938,8 +2013,9 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
-    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_error(File, L, ['expression is not an integer constant expression']) ).   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
+    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), dr_error(File, L, ['expression is not an integer constant expression']), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
+    ( nb_current('$dr_enum_more', more(R1, So1)) -> nb_setval('$dr_enum_more', none), catch(dr_syn_enum_more(R1, 1, So1, File), _, true) ; true ).
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- catch(dr_lex_stop_words(File, L, Ws), _, fail), !, dr_error(File, L, Ws).   % A LEXICAL STOP IN CLANG'S WORDS (1.6.91, dr_lex_stop_words/3)
@@ -2048,7 +2124,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
-dr_diag(F, not_lowered(undeclared_star(N)), where(_, line(L))) :- !, dr_error(F, L, ['use of undeclared identifier ''', N, '''']), dr_error(F, L, ['expected expression']).   % `sizeof(N *)' (1.6.183, ir_undeclared_tname/2)
+dr_diag(F, not_lowered(undeclared_star(N)), where(_, line(L))) :- !, dr_error(F, L, ['use of undeclared identifier ''', N, '''']), dr_error(F, L, ['expected expression']), catch(dr_alignof_star(F, L, N), _, true).   % `sizeof(N *)' (1.6.183, ir_undeclared_tname/2)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps).
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
@@ -3624,7 +3700,8 @@ dr_lit_kind(K) :- atom(K), ( sub_atom(K, _, _, _, str) ; sub_atom(K, _, _, _, ch
 dr_line_written(L) :- integer(L), !.
 dr_line_written(a(O, _, _)) :- dr_line_written(O).
 %% the words of a literal as it is spelled, by the preprocessor's walk of its characters
-dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0, 1), _, fail) -> true ; true ), nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
+dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0, 0), _, fail) -> true ; true ),   % ... its escapes' range too (1.6.187): a body's literal is lexed where the macro is used, `hex escape sequence out of range' under the macro's note
+    nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
 %% the string and character literals of a macro's body line, in their order: each one's token, lexed alone, and its spelling
 dr_lit_line(M, BL, Lits) :- nb_getval('$dr_lit_memo', Mm), ( memberchk(k(M, BL)-Lits0, Mm) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), nb_setval('$dr_lit_memo', [k(M, BL)-Lits1|Mm]), Lits = Lits1 ).
 dr_lit_line_(M, BL, Lits) :- integer(BL), BL > 0, pp_macro_place(M, DF, _), dr_file_lines(DF, Ss), nth1(BL, Ss, S0), string_codes(S0, Cs0), dr_strip_cont(Cs0, Cs, _), dr_lit_spells(Cs, 0' , Sps),

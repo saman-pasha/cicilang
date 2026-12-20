@@ -70,7 +70,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% does not lex whole is the lexical error it always was.
 ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -579,7 +579,7 @@ pp_sdk_version(V) :- pp_sdk_info(R, _, json(V0, _)), !, ( catch(pp_apple_kind(_,
 pp_sdk_version(V) :- ( nb_current('$ccl_target', target(_, _, T)) -> true ; catch((ccl_llvm_ready, ccl_llvm_triple(T)), _, fail) ), atom(T), pp_triple_version(T, darwin, _), pp_sdk_macos(V).
 %% ... THE SDK, ITS NAME AND ITS SETTINGS: json(Version, Name) where SDKSettings.json has the keys that clang's DarwinSDKInfo
 %% asks -- `Version', `MaximumDeploymentTarget' and `CanonicalName' -- the name its `DisplayName', else its canonical name;
-%% bad where the file is there with one of them missing, which clang ignores with a word (dr_sdk_words/0); none where no file is
+%% bad where the file is there with one of them missing, which clang ignores with a word (dr_sdk_words/1); none where no file is
 pp_sdk_info(R, Nm, I) :- ( nb_current('$ccl_isysroot', R), R \== none -> true ; catch(os_env('SDKROOT', R), _, fail) ), atom(R), sub_atom(R, 0, 1, _, '/'), R \== '/', catch(exists_directory(R), _, fail),
     atomic_list_concat(Cs, '/', R), reverse(Cs, Rs), member(C, Rs), atom_concat(Nm, '.sdk', C), !,
     atom_concat(R, '/SDKSettings.json', J),
@@ -1621,12 +1621,15 @@ pp_lit_toks([X|Xs], F, D) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), 
 %% ... a literal in a function-like macro's arguments is the macro's to paste, to stringize or to write (1.6.182): its escapes'
 %% range is not told -- `WIDE("\x1234")' of `#define WIDE(s) L ## s' is a wide string, as clang's literal parser reads it after
 %% the paste
-pp_lit_depth(tok(id, N, _), [Y|_], 0, open) :- pp_unwrap(Y, tok(p, '(', _), _), catch(pp_macro(N, Ps, _), _, fail), Ps \== obj, !.
+pp_lit_depth(tok(id, N, _), [Y|_], 0, open) :- pp_unwrap(Y, tok(p, '(', _), _), catch(pp_macro(N, Ps, _), _, fail), Ps \== obj, \+ pp_lit_plain_macro(N), !.
 pp_lit_depth(tok(p, '(', _), _, open, 1) :- !.
 pp_lit_depth(tok(p, '(', _), _, D, D1) :- integer(D), D > 0, !, D1 is D + 1.
 pp_lit_depth(tok(p, ')', _), _, D, D1) :- integer(D), D > 1, !, D1 is D - 1.
 pp_lit_depth(tok(p, ')', _), _, 1, 0) :- !.
 pp_lit_depth(_, _, D, D).
+%% ... AND ONE THAT PASTES NOTHING AND STRINGIZES NOTHING writes its argument's literal as it is (1.6.187): `CH('\777')' of `#define CH(c) c' is
+%% clang's `octal escape sequence out of range' at the argument, under the macro's note (dr_lit_raw/5); it said none
+pp_lit_plain_macro(N) :- pp_key(N, K), nb_current(K, mac(_, _, codes(Cs), _)), \+ memberchk(0'#, Cs).
 pp_lit_one(A, S, L, D) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, Body), \+ memberchk(0'R, Pre), ( D == 0 -> pp_lit_range(Pre, Q, Body, S, L) ; true ), pp_lit_body(Body, Q, S, L, 0, N),
     (   Q =:= 39, Pre == [], N >= 2, N =\= 4
     ->  pp_lit_note(L, S, 'multi-character character constant', ' [-Wmultichar]'), ( N > 4 -> pp_lit_note(L, S, 'character constant too long for its type', '') ; true )
@@ -1828,11 +1831,12 @@ pp_param_names_([P|Ps], Names) :-
 %% is a macro file, the reader's own: the directive is passed on as a token
 pp_do_include(Rest, How, Body, L, Out0, Out) :-
     pp_ws(Rest, R1),
-    (   pp_inc_name(R1, Spec0) -> Cmp = no
-    ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec0), Cmp = yes ),
+    (   pp_inc_name(R1, Spec0) -> Cmp0 = no
+    ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec0), Cmp0 = yes ),
     !,
     pp_current_file(From),
-    ( How == next -> Spec = next(Spec0) ; ccl_angle_local(Spec0, From, Spec) ),   % the program's own header that `<...>' finds in a user's directory, read as a quoted one (1.6.182)
+    ( How == next -> Spec1 = next(Spec0) ; ccl_angle_local(Spec0, From, Spec1) ),   % the program's own header that `<...>' finds in a user's directory, read as a quoted one (1.6.182)
+    ( pp_angle_beside(Spec1, From, L, N0) -> Spec = local(N0), Cmp = yes ; Spec = Spec1, Cmp = Cmp0 ),   % ... and one that only the file's own directory holds, after its error (1.6.187)
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
     ->  pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
@@ -1910,6 +1914,14 @@ pp_missing_words(Spec0, From, K, M) :- pp_spec_name(Spec0, N),
     (   Spec0 = system(_), pp_beside(From, N) -> K = error, atomic_list_concat(['''', N, ''' file not found with <angled> include; use "quotes" instead'], M)
     ;   K = fatal, atomic_list_concat(['''', N, ''' file not found'], M) ).
 pp_beside(From, N) :- atom(From), atom(N), file_directory_name(From, D), atomic_list_concat([D, '/', N], P), exists_file(P).
+%% ... AND THE FILE'S OWN `#include <N>' OF A FILE THAT ONLY ITS DIRECTORY HOLDS IS READ AS `"N"' AFTER THE ERROR (1.6.187; clang's
+%% Preprocessor::LookupFile, which finds it, says the error and reads it): the error is the driver's, '$pp_angle_beside', said before
+%% the read's own (dr_angle_beside/1), and the header's errors follow it -- the build stopped at the error, and `int x = ;' in the
+%% header said nothing. A program's own header's is the header's stop still (pp_missing_words/4), -E's the run's, and C++'s
+%% the build's stop at the error, as before (C++ reads its file otherwise)
+pp_angle_beside(system(N), From, L, N) :- \+ ccl_lang(cpp), nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), \+ ( nb_current('$pp_e_top', T), T \== none ),
+    \+ nb_current('$pp_own_text', yes), \+ ccl_resolve_include(system(N), From, _), pp_beside(From, N), !,
+    ( nb_current('$pp_angle_beside', B0), is_list(B0) -> true ; B0 = [] ), nb_setval('$pp_angle_beside', [b(From, L, N)|B0]).
 %% ... the #include lines from the file down to the header that stops the run, the file's first, for clang's `In file included
 %% from' lines before the header's error (dr_own_chain/1): the run stops before the reader has the unit that the driver reads
 %% the chains of
