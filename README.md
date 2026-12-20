@@ -138,7 +138,8 @@ rules of the code by topic; `HISTORY.md` is the record of every step.
   -iwithsysroot -iframeworkwithsysroot -iprefix -iwithprefix -iwithprefixbefore
   -idirafter -cxx-isystem -nostdinc -nostdlibinc -nobuiltininc -nostdinc++
   -include -imacros --system-header-prefix -Wsystem-headers -x -M -MM -MD -MMD
-  -MF -MT -MQ -MP -MG -MV -MJ -rtlib= -Xclang --version`, their long
+  -MF -MT -MQ -MP -MG -MV -MJ -rtlib= -Xclang -arch --driver-mode=
+  --version`, their long
   spellings, and `$CPATH`, `$C_INCLUDE_PATH` and `$CPLUS_INCLUDE_PATH`.
   Diagnostics are `file:line: error: what`.
   The default level is `-O0`, as clang's: a program over ccllib, whose

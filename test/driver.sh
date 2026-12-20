@@ -1521,9 +1521,11 @@ done
 check "two units over <memory.pl> share the program's pool: a handle one made, cloned in the other (1.6.5)" "$("$CICILI" "$R/link/sp_a.c" "$R/link/sp_b.c" -o spab 2>&1 && ./spab)" "a 5 1
 b 17
 count 2 1"   # the review's r15: through 1.6.4 each unit had its own pool, the linker kept one unit's `unique', and the other's call aborted
-check "... in the other order, and in C++ (1.6.5)" "$("$CICILI" "$R/link/sp_b.c" "$R/link/sp_a.c" -o spba 2>&1 && ./spba; "$ROOT/bin/cicilang++" "$R/link/sp_a.c" "$R/link/sp_b.c" -o sppp 2>&1 && ./sppp)" "a 5 1
+check "... in the other order, and in C++, each .c input with clang++'s word (1.6.5, 1.6.186)" "$("$CICILI" "$R/link/sp_b.c" "$R/link/sp_a.c" -o spba 2>&1 && ./spba; "$ROOT/bin/cicilang++" "$R/link/sp_a.c" "$R/link/sp_b.c" -o sppp 2>&1 && ./sppp)" "a 5 1
 b 17
 count 2 1
+cicilang: warning: treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]
+cicilang: warning: treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]
 a 5 1
 b 17
 count 2 1"
@@ -4136,9 +4138,55 @@ check "C: -rtlib= read where clang reads it, its words, the link with compiler-r
 # -fsyntax-only, a link with and with no -o --, -D, -I and their joined forms split, two inputs, an output whose name holds a quote,
 # a Linux target's triple normalized, cicilang++'s --driver-mode=g++ and -x c++'s none, the command's own path and a link's
 # temporary object written alike in both; an x86-64 Linux target's, the host's on Linux and none of a Mac's
+# ... ITS WORDS ALIKE ON A MAC (1.6.186; the mac job over 1.6.185): the command's path -- Homebrew's clang is `clang-23' --, a link's
+# temporary object under $TMPDIR, and clang's -mlinker-version= of a Darwin host, its build's linker's version, written by nothing of the
+# command, are each one word in both
+mjn() { sed -e "s|$D|D|g" -e 's|"[^"]*/cicilang[+]*", |"CMD", |' -e 's|"[^"]*/clang[^"/]*", |"CMD", |' -e 's|"/[^"]*\.o"|"TMPO"|g' -e 's|"-mlinker-version=[^"]*", ||' "$1" | tr '\n' '|'; }
 mj185_e() { _mjc=$1; ( cd "$D" && printf 'int main(void) { return 0; }\n' > mja.c && printf 'int f(void) { return 1; }\n' > mjb.c && printf 'int main() { return 0; }\n' > mjc.cpp
   for a in "$X64 -c mja.c" "$X64 -c mja.c -o q.o -O2 -DX=1 -Iinc -I inc2" "$X64 -S mja.c" "$X64 -S -emit-llvm mja.c" "$X64 -E mja.c -o mja.i" "$X64 -fsyntax-only mja.c -Wall -std=c17" "$X64 mja.c -o prog" "$X64 mja.c" "-c --target=aarch64-linux-gnu mja.c -o ct.o" "$X64 -c mja.c mjb.c" "$X64 -c -x c++ mja.c -o cx.o" "$X64 -c mja.c -o q\"r.o"; do
-    rm -f mj.json; "$_mjc" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[$a] $(sed -e "s|$D|D|g" -e 's|"[^"]*/cicilang\(++\)\{0,1\}", |"CMD", |; s|"[^"]*/clang\(++\)\{0,1\}", |"CMD", |' -e 's|"/tmp/[^"]*\.o"|"TMPO"|g' mj.json | tr '\n' '|')"; done
-  for a in "$X64 -c mjc.cpp -std=c++20" "$X64 -fsyntax-only mjc.cpp"; do rm -f mj.json; "$_mjc++" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[++ $a] $(sed -e "s|$D|D|g" -e 's|"[^"]*/cicilang\(++\)\{0,1\}", |"CMD", |; s|"[^"]*/clang\(++\)\{0,1\}", |"CMD", |' mj.json | tr '\n' '|')"; done ); }
-check "C and C++: -MJ's compilation database entry of each mode, as clang's (1.6.185; dr_mj_write/1)" "$(mj185_e "$CICILI")" "$(mj185_e clang)"
+    rm -f mj.json; "$_mjc" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[$a] $(mjn mj.json)"; done
+  for a in "$X64 -c mjc.cpp -std=c++20" "$X64 -fsyntax-only mjc.cpp"; do rm -f mj.json; "$_mjc++" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[++ $a] $(mjn mj.json)"; done ); }
+check "C and C++: -MJ's compilation database entry of each mode, as clang's, a Mac's words alike (1.6.186; dr_mj_write/1, dr_mj_tmp/2)" "$(mj185_e "$CICILI")" "$(mj185_e clang)"
+# AN APPLE SYSTEM'S -MJ ENTRY (1.6.186; dr_mj_apple/8, dr_mj_env_word/3, dr_mj_tmp/2): the triple as clang's driver writes it -- a darwin
+# triple's macOS version and its -mmacos-version-min=, the platform's first version with none, aarch64 arm64, x86-64's -m64, an x86
+# simulator, a flag's and the environment's version, visionOS's none --, -target and --sysroot joined, -arch's architecture, and a
+# link's temporary object named as clang names it under $TMPDIR; a Linux host's alone, as a Mac's clang reads its SDK
+mj186_e() { _mjc=$1; case $(uname -s) in Darwin) echo "[a Darwin host]"; return ;; esac
+  ( cd "$D" && printf 'int main(void) { return 0; }\n' > mja.c && mkdir -p mjtmp && for a in "--target=x86_64-apple-darwin -c mja.c" "-target arm64-apple-darwin23.1.0 -c mja.c" "--target=aarch64-apple-macos -fsyntax-only mja.c" "--target=x86_64-apple-darwin19 -E mja.c" \
+    "--target=x86_64-apple-ios -c mja.c" "--target=arm64-apple-ios -c mja.c" "--target=arm64-apple-tvos -c mja.c" "--target=x86_64-apple-watchos -c mja.c" "--target=arm64-apple-xros -c mja.c" "--target=arm64-apple-driverkit -c mja.c" \
+    "--target=arm64e-apple-macos13 -S mja.c" "--target=x86_64-apple-darwin -mmacos-version-min=12 -c mja.c" "--target=arm64-apple-macos12 -mtargetos=macos13 -c mja.c" "--target=x86_64-apple-darwin -mios-simulator-version-min=15 -c mja.c" \
+    "-arch arm64 --target=x86_64-apple-macos13 -c mja.c" "-arch x86_64 -target arm64-apple-ios15 -c mja.c" "$X64 -c mja.c --sysroot /x -isysroot /y" "--target=x86_64-apple-darwin mja.c -o prog"; do
+      rm -f mj.json; env -u SDKROOT "$_mjc" $a -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[$a] $(mjn mj.json)"; done
+    for e in MACOSX_DEPLOYMENT_TARGET=13.1:--target=arm64-apple-darwin22 IPHONEOS_DEPLOYMENT_TARGET=15.1:--target=arm64-apple-darwin22 XROS_DEPLOYMENT_TARGET=1.2:--target=arm64-apple-darwin22 MACOSX_DEPLOYMENT_TARGET=13.1:--target=arm64-apple-macos12 "MACOSX_DEPLOYMENT_TARGET=13.1:--target=x86_64-apple-darwin -mmacos-version-min=12"; do
+      rm -f mj.json; env -u SDKROOT "${e%%:*}" "$_mjc" ${e#*:} -c mja.c -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[$e] $(mjn mj.json)"; done
+    rm -f mj.json; env -u SDKROOT TMPDIR="$D/mjtmp/" "$_mjc" $X64 mja.c -o prog -MJ mj.json > /dev/null 2>&1 < /dev/null; echo "[TMPDIR] $(sed -e "s|$D|D|g" -e 's|-[0-9a-f]\{6\}\.o"|-HEX.o"|g' -e 's|"[^"]*/cicilang[+]*", |"CMD", |' -e 's|"[^"]*/clang[^"/]*", |"CMD", |' mj.json | tr '\n' '|')" ); }
+check "C: an Apple system's -MJ entry, -target, --sysroot and -arch, and a link's temporary object, as clang's (1.6.186; dr_mj_apple/8, dr_mj_env_word/3, dr_mj_tmp/2)" "$(mj186_e "$CICILI")" "$(mj186_e clang)"
+# -arch (1.6.186; dr_arch_opts/2): an Apple triple's architecture, its words and its macros, as clang's; a 32-bit name and two of them
+# refused by name, which no clang word is
+ar186_e() { ( cd "$D" && printf 'int main(void) { return 0; }\n' > ar186.c && for a in "-arch arm64 --target=x86_64-apple-macos13" "-arch x86_64 --target=arm64-apple-ios15" "-arch arm64e --target=arm64-apple-macos13" "-arch x86_64h --target=x86_64-apple-macos13" "-arch foo --target=x86_64-apple-macos13" "-arch x86_64 --target=x86_64-linux-gnu" "-arch aarch64 --target=arm64-apple-macos13" "-arch arm64 --target=x86_64-apple-darwin"; do
+    echo "[$a] $(env -u SDKROOT "$1" $a -fsyntax-only ar186.c 2>&1 < /dev/null | sed 's/^cicilang: //; s/^clang: //' | grep -v '^ok$' | grep -v ' error(s)$' | tr '\n' '|') $(env -u SDKROOT "$1" $a -E -dM ar186.c 2>/dev/null < /dev/null | grep -E '__x86_64__ |__aarch64__ |__arm64e__ |__x86_64h__|VERSION_MIN_REQUIRED|_SIMULATOR ' | sort | tr '\n' '|')"; done ); }
+check "C: -arch's architecture of an Apple system's triple, its words and macros, as clang's (1.6.186; dr_arch_opts/2)" "$(ar186_e "$CICILI")" "$(ar186_e clang)"
+ar186r_e() { ( cd "$D" && for a in "-arch i386 --target=x86_64-apple-macos13" "-arch x86_64 -arch arm64 --target=x86_64-apple-macos13"; do echo "[$a] $("$CICILI" $a -fsyntax-only ar186.c 2>&1 < /dev/null | tr '\n' '|')"; done ); }
+check "C: -arch of a 32-bit architecture and two -arch flags refused by name (1.6.186; dr_arch_opts/2)" "$(ar186r_e)" "[-arch i386 --target=x86_64-apple-macos13] cicilang: error: not lowered yet: -arch i386, a 32-bit architecture|cicilang: 1 error(s)|
+[-arch x86_64 -arch arm64 --target=x86_64-apple-macos13] cicilang: error: not lowered yet: two -arch flags, a universal binary|cicilang: 1 error(s)|"
+# --driver-mode= (1.6.186; bin/cicilang): g++ cicilang++, gcc cicilang, cpp the preprocessor, the last word's, a name that clang does
+# not know in its words; clang's other modes refused by name; and cicilang++'s word of a .c input, as clang++'s
+dm186_e() { ( cd "$D" && printf '#include <cstdio>\nint main() { std::printf("dm\\n"); return 0; }\n' > dm186.cpp && cp dm186.cpp dm186x.c && printf '#include <stdio.h>\nint main(void) { printf("c%%d\\n", (int)sizeof(char)); return 0; }\n' > dm186c.c
+  for a in "--driver-mode=g++ dm186.cpp" "--driver-mode=g++ dm186x.c" "--driver-mode=gcc dm186c.c" "--driver-mode=gcc --driver-mode=g++ dm186x.c" "++ --driver-mode=gcc dm186c.c"; do rm -f "dm186_$2"; case $a in ("++ "*) c="$1++"; a2=${a#++ } ;; (*) c=$1; a2=$a ;; esac; echo "[$a] $("$c" $a2 -o "dm186_$2" 2>&1 < /dev/null | sed 's/^cicilang[+]*: //; s/^clang[+]*: //' | grep -v '^ok$' | tr '\n' '|') $("./dm186_$2")"; done
+  echo "[foo] $("$1" --driver-mode=foo -fsyntax-only dm186c.c 2>&1 < /dev/null | sed 's/^cicilang: //; s/^clang: //' | tr '\n' '|')" ); }
+check "C and C++: --driver-mode= as clang takes it, and a .c input of C++'s mode in clang++'s words (1.6.186; bin/cicilang)" "$(dm186_e "$CICILI" a)" "$(dm186_e clang w)"
+dm186r_e() { ( cd "$D" && for m in cl flang; do echo "[$m] $("$CICILI" --driver-mode=$m -fsyntax-only dm186c.c 2>&1 < /dev/null | tr '\n' '|')"; done
+  "$CICILI" --driver-mode=cpp dm186c.c > dm186_cpp.i 2>&1 < /dev/null; "$CICILI" -E dm186c.c > dm186_e.i 2>&1 < /dev/null; cmp -s dm186_cpp.i dm186_e.i && echo "[cpp] -E's text" ); }
+check "C: clang's other driver modes refused by name, and cpp's text -E's (1.6.186; bin/cicilang)" "$(dm186r_e)" "[cl] cicilang: error: not lowered yet: --driver-mode=cl|
+[flang] cicilang: error: not lowered yet: --driver-mode=flang|
+[cpp] -E's text"
+cx186_e() { ( cd "$D" && printf 'int main(void) { return 0; }\n' > cx186.c && cp cx186.c cx186b.c && for a in "-fsyntax-only cx186.c" "-fsyntax-only cx186.c cx186b.c" "-Wno-deprecated -fsyntax-only cx186.c" "-w -fsyntax-only cx186.c" "-Werror -fsyntax-only cx186.c" "-x c++ -fsyntax-only cx186.c" "-xc++ -fsyntax-only cx186.c" "-x c -fsyntax-only cx186.c"; do
+    echo "[$a] $("$1" $a 2>&1 < /dev/null | sed 's/^cicilang[+]*: //; s/^clang[+]*: //' | grep -v '^ok$' | grep -v ' error(s)$' | grep -v ' generated\.$' | tr '\n' '|')"; done ); }
+check "C++: a .c input of cicilang++ in clang++'s words, -W flags and -x among them (1.6.186; bin/cicilang, dr_driver_warn/2)" "$(cx186_e "$CICILI++")" "$(cx186_e clang++)"
+# A MISSING HEADER BEFORE THE READ'S STOP (1.6.186; ccl_note_top_missing/2, dr_read_missing/1): clang's preprocessor stops at the
+# #include, before the parser meets a later fault; an angle include that the file's directory holds is an error, and the read's follows
+ms186_e() { for f in ms1.c ms2.c ms3.c ms4.c ms5.c ms6.c ms7.c; do echo "[$f] $( (cd "$R/missstop" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
+  echo "[ms2cpp.cpp] $( (cd "$R/missstop" && "$1++" -fsyntax-only ms2cpp.cpp 2>&1 < /dev/null) | fmtf | tr '\n' '|')"
+  echo "[ms1.c ms8.c] $( (cd "$R/missstop" && "$1" -fsyntax-only ms1.c ms8.c 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; }
+check "C and C++: a header that no directory holds, before a later fault of the file, as clang's (1.6.186; ccl_note_top_missing/2, dr_read_missing/1)" "$(ms186_e "$CICILI")" "$(ms186_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

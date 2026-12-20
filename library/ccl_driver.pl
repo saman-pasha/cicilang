@@ -17,7 +17,25 @@
 
 :- use_module(library(process)).
 
-ccl_drive(Inputs, Options) :- once(dr_drive(Inputs, Options)).          % one answer: the query loop would re-run a second
+ccl_drive(Inputs, Options0) :- dr_arch_opts(Options0, Options), once(dr_drive(Inputs, Options)).          % one answer: the query loop would re-run a second
+%% -arch AS CLANG'S DRIVER TAKES IT (1.6.186; its Darwin toolchain's getArchTypeForMachOArchName): the architecture of an Apple
+%% system's triple, the command's or a Mac host's -- x86_64, x86_64h, arm64 or arm64e in place of the triple's own, an x86 iOS its
+%% simulator --; on any other target clang's `unsupported option '-arch' for target 'T'', a name that clang does not know `invalid
+%% arch name '-arch N'', clang's 32-bit names refused by name, and two of them, a universal binary of two builds and lipo, refused by
+%% name. It was `unknown argument: '-arch''
+dr_arch_opts(Os0, Os) :- findall(A, member(arch(A), Os0), As), last(As, A), !,
+    (   As = [_, _|_] -> append(Os0, [arch_err(arch_universal)], Os)
+    ;   memberchk(A, [x86_64, x86_64h, arm64, arm64e])
+    ->  (   memberchk(target(T0), Os0) -> Given = yes
+        ;   catch(ccl_host_os(darwin), _, fail), catch(( ccl_llvm_ready, ccl_llvm_triple(T0) ), _, fail) -> Given = host
+        ;   Given = no ),
+        (   Given \== no, dr_apple_triple(T0, _, _, _, _)
+        ->  atomic_list_concat([_|R], '-', T0), atomic_list_concat([A|R], '-', T1),
+            ( Given == yes -> findall(O, ( member(O0, Os0), ( O0 = target(_) -> O = target(T1) ; O = O0 ) ), Os) ; append(Os0, [target(T1)], Os) )
+        ;   ( Given == no -> dr_cpu_triple(T) ; T = T0 ), append(Os0, [arch_err(unsupported_option('-arch', T))], Os) )
+    ;   memberchk(A, [i386, arm64_32, armv4t, armv5, armv6, armv6m, armv7, armv7em, armv7k, armv7m, armv7s]) -> append(Os0, [arch_err(arch_not_lowered(A))], Os)
+    ;   append(Os0, [arch_err(invalid_arch(A))], Os) ).
+dr_arch_opts(Os, Os).
 dr_drive(Inputs, Options) :-
     dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
     dr_mj_write(Options),   % the compilation database's entries (1.6.185)
@@ -41,7 +59,7 @@ dr_drive(Inputs, Options) :-
 %% output, each in its place among the command's other words as bin/cicilang gives them, or after them a link's -dumpdir and its
 %% output's stem, a temporary object the output --, and --target= the triple, normalized as clang normalizes it: a Linux triple of three parts `A-unknown-linux-gnu'
 dr_mj_write(Options) :- memberchk(mj(File, Mode, Out, Lang, Cmd, Dir, Ins, Rest), Options), !,
-    dr_mj_triple(T), atom_concat('--target=', T, TA), ( Lang = cpp-_ -> XL = '-xc++' ; XL = '-xc' ),
+    dr_mj_triple(Options, Pre, T), atom_concat('--target=', T, TA0), append(Pre, [TA0], TA), ( Lang = cpp-_ -> XL = '-xc++' ; XL = '-xc' ),
     findall(Line, ( member(In, Ins), dr_mj_entry(Mode, Out, Lang, Cmd, Dir, In, XL, Rest, TA, Line) ), Lines), atomic_list_concat(Lines, Text),
     ( File == '-' -> write(Text) ; catch(( open(File, write, S), write(S, Text), close(S) ), _, dr_error(File, 0, ['cannot open the compilation database\'s file'])) ).
 dr_mj_write(_).
@@ -52,10 +70,10 @@ dr_mj_entry(Mode, Out0, Lang, Cmd, Dir, In, XL, Rest, TA, Line) :-
     ;   Mode == 'S' -> ( Out0 \== '' -> O = Out0 ; memberchk('-emit-llvm', Rest) -> atom_concat(Stem, '.ll', O) ; atom_concat(Stem, '.s', O) ), MF = []
     ;   Mode == 'E' -> ( Out0 \== '' -> O = Out0 ; O = '-' ), MF = []
     ;   ( Out0 \== '' -> file_base_name(Out0, OB) ; OB = 'a.out' ), ( file_name_extension(OS, _, OB) -> true ; OS = OB ), atom_concat(OS, '-', DD), MF = ['-dumpdir', DD],
-        ( catch(tmp_file(Stem, TF0), _, fail) -> true ; atom_concat('/tmp/', Stem, TF0) ), atom_concat(TF0, '.o', O) ),
+        dr_mj_tmp(Stem, O) ),
     ( Lang = _-gxx -> DM = ['--driver-mode=g++'] ; DM = [] ),
     ( O == none -> OA = [] ; OA = ['-o', O] ),
-    append([[Cmd, XL, In], OA, DM, Rest, MF, [TA]], Args), maplist(dr_json_str, Args, AJs), atomic_list_concat(AJs, ', ', AJ),   % the mode's flag in its place among the words, a link's -dumpdir after them
+    append([[Cmd, XL, In], OA, DM, Rest, MF, TA], Args), maplist(dr_json_str, Args, AJs), atomic_list_concat(AJs, ', ', AJ),   % the mode's flag in its place among the words, a link's -dumpdir after them
     maplist(dr_json_str, [Dir, In], [DJ, FJ]),
     ( O == none -> OJ = '' ; dr_json_str(O, OJ0), atomic_list_concat([' "output": ', OJ0, ','], OJ) ),
     atomic_list_concat(['{ "directory": ', DJ, ', "file": ', FJ, ',', OJ, ' "arguments": [', AJ, ']},\n'], Line).
@@ -63,8 +81,43 @@ dr_json_str(A, J) :- atom_codes(A, Cs), foldl(dr_json_code, Cs, [], Rs), reverse
 dr_json_code(0'", R0, [0'", 0'\\|R0]) :- !.
 dr_json_code(0'\\, R0, [0'\\, 0'\\|R0]) :- !.
 dr_json_code(C, R0, [C|R0]).
-dr_mj_triple(T) :- ( nb_current('$ccl_target', target(_, _, T0)), atom(T0) -> true ; catch(ccl_llvm_triple(T0), _, fail) -> true ; T0 = 'x86_64-pc-linux-gnu' ),
-    atomic_list_concat(Ps, '-', T0), ( Ps = [A, linux, G] -> atomic_list_concat([A, unknown, linux, G], '-', T) ; Ps = [A, linux] -> atomic_list_concat([A, unknown, linux], '-', T) ; T = T0 ).
+dr_mj_triple(Options, Pre, T) :- ( nb_current('$ccl_target', target(_, _, T0)), atom(T0) -> true ; catch(ccl_llvm_triple(T0), _, fail) -> true ; T0 = 'x86_64-pc-linux-gnu' ),
+    (   dr_apple_triple(T0, Ar, P, V, Env) -> dr_vendor(T0, Vd), dr_mj_apple(Options, Ar, Vd, P, V, Env, Pre, T)
+    ;   Pre = [], atomic_list_concat(Ps, '-', T0), ( Ps = [A, linux, G] -> atomic_list_concat([A, unknown, linux, G], '-', T) ; Ps = [A, linux] -> atomic_list_concat([A, unknown, linux], '-', T) ; T = T0 ) ).
+%% ... AN APPLE SYSTEM'S TRIPLE AS CLANG'S DRIVER WRITES IT (1.6.186; its Darwin::AddDeploymentTarget and ComputeEffectiveClangTriple),
+%% the triple after the version flags and the environment's version: aarch64 is arm64, macos macosx, the version three numbers -- a
+%% darwin triple's its macOS by the darwin number, 10.(N-4) below 20 and N-9 from 20 on, 10.4 with none, and the word
+%% -mmacos-version-min= of it; an environment variable's the word of its platform with its text, visionOS's none; with no version the
+%% platform's first, macOS 10.4, iOS 7.0 (an x86 simulator's 5.0), tvOS 0.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0 -- and an x86-64
+%% triple's -m64 before the version's word. It was the command's own triple
+dr_mj_apple(Options, Ar0, Vd, P, V, Env, Pre, T) :- ( Ar0 == aarch64 -> Ar = arm64 ; Ar = Ar0 ), ( sub_atom(Ar, 0, _, _, x86_64) -> M64 = ['-m64'] ; M64 = [] ),
+    (   P == darwin
+    ->  ( V == '' -> Ns = [10, 4] ; atomic_list_concat([D0|_], '.', V), atom_number(D0, D), ( D >= 20 -> M is D - 9, Ns = [M] ; N is D - 4, Ns = [10, N] ) ),
+        atomic_list_concat(Ns, '.', W), atom_concat('-mmacos-version-min=', W, F), Vw = [F], P1 = macos
+    ;   ( dr_mj_env_word(Options, P, Vw) -> true ; Vw = [] ), P1 = P,
+        (   V \== '' -> dr_vmin_parts(V, Ns)
+        ;   dr_mj_first(P, Ar, Env, Ns) ) ),
+    append(Ns, [0, 0, 0], [X1, X2, X3|_]), ( P1 == macos -> Pw = macosx ; Pw = P1 ), ( Env == '' -> E = '' ; atom_concat('-', Env, E) ),
+    atomic_list_concat([Ar, '-', Vd, '-', Pw, X1, '.', X2, '.', X3, E], T), append(M64, Vw, Pre).
+dr_mj_first(macos, _, _, [10, 4]).
+dr_mj_first(ios, Ar, Env, Ns) :- ( Env == simulator, sub_atom(Ar, 0, _, _, x86_64) -> Ns = [5, 0] ; Ns = [7, 0] ).
+dr_mj_first(tvos, _, _, [0, 0]).
+dr_mj_first(watchos, _, _, [2, 0]).
+dr_mj_first(xros, _, _, [1, 0]).
+dr_mj_first(driverkit, _, _, [19, 0]).
+%% ... the environment's version over a darwin triple that no flag gave a version, by the variable of its platform
+dr_mj_env_word(Options, P, [F]) :- memberchk(target(TV), Options), dr_apple_triple(TV, _, darwin, _, _),
+    \+ ( member(cpu(C), Options), ( dr_vmin_kind(Pfx, _, _), atom_concat(Pfx, _, C) ; atom_concat('-mtargetos=', _, C) ) ),
+    dr_vmin_env(P, N), catch(os_env(N, EV), _, fail), atom(EV), EV \== '', memberchk(P-Pfx, [macos-'-mmacos-version-min=', ios-'-mios-version-min=', tvos-'-mtvos-version-min=', watchos-'-mwatchos-version-min=']), !,
+    atom_concat(Pfx, EV, F).
+%% ... A LINK'S TEMPORARY OBJECT AS CLANG NAMES IT (1.6.186; llvm::sys::fs::createTemporaryFile): `$TMPDIR/STEM-XXXXXX.o', six hex digits
+%% of chance, the directory /tmp where $TMPDIR is not set and its last `/' not doubled; it was cocolog's `/tmp/coco_STEM_PID_N.o', and
+%% on a Mac `$TMPDIR//coco_...'
+dr_mj_tmp(Stem, O) :- ( catch(os_env('TMPDIR', D0), _, fail), atom(D0), D0 \== '' -> true ; D0 = '/tmp' ), dr_mj_noslash(D0, D),
+    random(R), K is truncate(R * 16777216), findall(C, ( member(Sh, [20, 16, 12, 8, 4, 0]), X is (K >> Sh) /\ 15, sub_atom('0123456789abcdef', X, 1, _, C) ), Cs),
+    atomic_list_concat(Cs, H), atomic_list_concat([D, '/', Stem, '-', H, '.o'], O).
+dr_mj_noslash(D0, D) :- atom_length(D0, L), L > 1, sub_atom(D0, _, 1, 0, '/'), !, sub_atom(D0, 0, _, 1, D1), dr_mj_noslash(D1, D).
+dr_mj_noslash(D, D).
 %% THE OUTPUT FILE'S DIRECTORY IS ASKED BEFORE THE BUILD (0.290): `-c ok.c -o no/such/dir/ok.o' built the whole unit and
 %% then printed the embedded LLVM's own words, `LLVM: emit_failed: No such file or directory', which name no path, and
 %% the run ended there with no count of its errors. The path and its directory are named, and nothing is built
@@ -107,6 +160,7 @@ dr_setup(Options, Flags) :-
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
+    forall(member(c_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c\' input as \'c++\' when in C++ mode, this behavior is deprecated'])),   % A .c INPUT OF cicilang++ (1.6.186): clang++'s driver word, an input each; -x c++ before it says none
     dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     dr_rtlib_flags(Options),   % the runtime library (1.6.185)
@@ -413,6 +467,7 @@ dr_llvm_triple(T, T).
 %% macOS's ten or more, each part below a hundred, else `invalid version number in 'F''. Every such flag was taken by nothing, and
 %% `--target=arm64-apple-darwin -miphoneos-version-min=15.0' was macOS 10.4
 dr_deploy_target(Options, Tg) :- nb_setval('$dr_deploy_words', []), ( memberchk(target(TV), Options) -> dr_vendor(TV, Vd) ; Vd = apple ), nb_setval('$dr_vendor', Vd),   % the triple's vendor, which the triples that the deploy writes keep (1.6.178)
+    forall(member(arch_err(E), Options), dr_deploy_word(e(E))),   % -arch's words first, as clang's (1.6.186, dr_arch_opts/2)
     (   nb_current('$ccl_isysroot', IR), IR \== none, \+ exists_directory(IR), \+ exists_file(IR),
         ( memberchk(target(TT), Options) -> dr_apple_triple(TT, _, _, _, _) ; catch(ccl_host_os(darwin), _, fail) )
     ->  dr_deploy_word(w('missing-sysroot', ['no such sysroot directory: \'', IR, '\'']))   % a Darwin target's -isysroot that is not there, first, as clang's
@@ -585,7 +640,8 @@ dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,           
 dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
-    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after), fail))   % the read's notes about its error (1.6.185)
+    nb_setval('$ccl_top_missing', none),
+    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_pp_warnings, ( dr_read_missing(F) -> true ; dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after) ), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
@@ -631,6 +687,12 @@ dr_fw_missing_note_m(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat
 dr_own_header_stop(unit(Is)) :- \+ ccl_lang(cpp), member(I, Is), dr_own_stop_in(I, P, Ln, N), !, dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']).
 dr_own_stop_in(include(_, _, file(P, preprocessed, partial(_, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P), _, fail), !.
 dr_own_stop_in(include(_, _, file(P, _, U)), Q, Ln, N) :- catch(ccl_own_header(P), _, fail), ( U = unit(Js) ; U = partial(unit(Js), _, _) ), member(J, Js), dr_own_stop_in(J, Q, Ln, N).
+%% ... AND A READ THAT STOPS AFTER SUCH AN #include STOPS AT THE #include (1.6.186; ccl_note_top_missing/2): `#include <nosuch.h>' and
+%% `int x = ;' a line later were `expected expression', where clang's preprocessor stops at the directive, `fatal error: 'nosuch.h'
+%% file not found'; an angle include that the file's directory holds is an error, after which clang reads on, and the read's error
+%% follows it
+dr_read_missing(F) :- nb_current('$ccl_top_missing', m(L, Spec)), dr_missing_include(F, unit([include(L, Spec, missing)])), \+ dr_missing_beside(F, Spec).
+dr_missing_beside(F, system(N)) :- catch(pp_beside(F, N), _, fail).
 dr_missing_in(include(L, Spec, missing), L, missing(N)) :- ( Spec = next(S) -> true ; S = Spec ), ( S = system(N) ; S = local(N) ), !.
 dr_unread_in(include(L, _, file(P, unreadable, _)), L, unread(P)) :- !.
 dr_unread_in(include(L, _, file(P, _, partial(unit(Js), line(Ln), _))), L, X) :- !, ( X = stopped(P, Ln) ; member(J, Js), dr_unread_in(J, _, X) ).
@@ -2028,6 +2090,9 @@ dr_diag(F, tos_os(O, A), _) :- !, dr_error(F, 0, ['invalid OS value \'', O, '\' 
 dr_diag(F, env_conflict(A, B), _) :- !, dr_error(F, 0, ['conflicting deployment targets, both \'', A, '\' and \'', B, '\' are present in environment']).
 dr_diag(F, vmin_missing(A), _) :- !, dr_error(F, 0, ['missing version number in \'', A, '\'']).
 dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).
+dr_diag(F, invalid_arch(A), _) :- !, dr_error(F, 0, ['invalid arch name \'-arch ', A, '\'']).   % -arch (1.6.186, dr_arch_opts/2)
+dr_diag(F, arch_not_lowered(A), _) :- !, dr_error(F, 0, ['not lowered yet: -arch ', A, ', a 32-bit architecture']).
+dr_diag(F, arch_universal, _) :- !, dr_error(F, 0, ['not lowered yet: two -arch flags, a universal binary']).
 dr_diag(F, rtlib_invalid(Sp), _) :- !, dr_error(F, 0, ['invalid runtime library name in argument \'', Sp, '\'']).   % (1.6.185, dr_rtlib_flags/1)
 dr_diag(F, rtlib_platform(V, P), _) :- !, dr_error(F, 0, ['unsupported runtime library \'', V, '\' for platform \'', P, '\'']).   % a CPU flag, in clang's words (1.6.48)
 dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)

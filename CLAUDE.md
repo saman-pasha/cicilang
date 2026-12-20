@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.185 the versions are: the module 1.6.185 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 312 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 343 (`ccl_lowering_version/1`,
+At 1.6.186 the versions are: the module 1.6.186 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 313 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 344 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -861,6 +861,10 @@ test/c/deps/                the files of a run for -M and its kin (1.6.183): dep
                             #include_next, #embed, __has_embed, -include and -imacros; gen.c, headers that no directory holds;
                             the driver gate copies it to its work directory, and writes the names of a space, `$', `#', a
                             backslash and a brace there
+test/c/missstop/            a header that no directory holds before a later fault of the file (1.6.186): ms1.c to ms7.c, an angle
+                            and a quoted include, a C++ line in a C file, an own header's missing include (ms4h.h), an angle
+                            include that the file's directory holds (ms5b.h), two missing headers and a second input after a
+                            missing header (ms8.c), and ms2cpp.cpp, C++'s, for the driver gate
 test/c/ewords/              the headers of ewords.c (1.6.184): ew1.h, #pragma once, a #warning, a pragma message and a macro
                             defined twice, en1.h over en2.h, a #warning two headers deep
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
@@ -1541,8 +1545,7 @@ test/cpp/                   the C++ reader's fixtures and the refusals; hidem.cp
                             volatile object, for the driver gate (1.6.182); switchconst.cpp, the C fixture's twin, and volsigs.cpp, C++20's volatile
                             parameter, result and assignment's result, for the driver gate (1.6.183); commas.cpp, the C
                             fixture's twin, for the driver gate (1.6.184); logicfolds.cpp, the C fixture's twin, for the driver
-                            gate, and volbind_range.cpp, a volatile structured binding of a range-based for, refused by name,
-                            for the C++ gate (1.6.185)
+                            gate (1.6.185); missstop.cpp is test/c/missstop's ms2cpp.cpp (1.6.186)
 test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gate: abi_helper.cpp, memptr_helper.cpp and
                             byval_helper.cpp built by clang++, abi_main.cpp, memptr_main.cpp and byval_main.cpp by
                             cicilang++, abi.h, memptr.h, byval.h; the C++ gate's two units, units_a.cpp and units_b.cpp
@@ -1864,7 +1867,9 @@ test/cpp/run/               C++ programs built and run: NAME.cpp, .expect, .flag
                             autoptrs.cpp, an auto under a pointer at namespace scope (1.6.172); staticmathnames.cpp, static
                             functions and an unnamed namespace's of the math library's names, each the unit's own (1.6.173);
                             bindvolatile.cpp, C++20's volatile structured bindings and a template's binding over an array
-                            (1.6.185)
+                            (1.6.185); bindmembers.cpp, a structured binding's names as the hidden object's members, their
+                            distance, decltype's referenced type of each, a bit-field's copy, a range-based for's volatile
+                            head and a reference to a const object's pointer member (1.6.186)
 test/ccllib/                the three runs' programs: NAME.c, a ccllib program; NAME.cpp, its twin over std::;
                             NAME.expect, what the twin prints; NAME.count, the count of the run that the costs time;
                             NAME.needs, a condition of the twin's tree (1.6.21);

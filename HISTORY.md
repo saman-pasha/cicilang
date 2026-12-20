@@ -502,6 +502,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.183 | make's rule of a file, `-M`, `-MM`, `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ`, `-MP`, `-MG` and `-MV`, as clang's; a word of the command with a backslash as written; `-Xclang`; C's bound that folds and is no constant expression, `-Wgnu-folding-constant`; a constant switch condition that no case matches; an undeclared name in an operand's type; C++20's volatile uses; clang's line of function multiversioning's macro on a Mac, and `-mno-fmv` | flow 0 findings, the step's driver checks ok; its chain did not run (the next step's carries it); 87 of 87 broken copies caught |
 | 1.6.184 | `#pragma message` and `#pragma GCC warning` in clang's words; `-E`'s pragma lines and its preprocessor words, a header's with its include chain; `#pragma once` in the file compiled; a comma of no effect and a comparison in every constant that the read folds, in C and C++; a block's fold before its function's words; a comma left of a function's name folds; C's comma as an alignment clang's error; the mac job's five faults over 1.6.183 -- `<assert.h>` under `$CPATH` and `-DNDEBUG`, a Darwin target's SDK settings in make's rule, a fatal error's column, the Linux targets' typedefs --; the driver gate's named checks and the mac job's input `only` | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 760, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2456, ccllib 806; 53 of 53 broken copies caught |
 | 1.6.185 | a folded constant's `&&` and `||` of a constant, a comparison in parentheses and C's `_Alignof` noted where the read folds, a block's static initializer and C++'s folded ones among them; a compound literal's fold; a block's immediate words before its commas; sizeof of C's variable length array type no constant; an undeclared name under sizeof and `_Alignof` in clang's words; the read's notes around a unit's first error; `-MJ`; `-rtlib=`; C++20's volatile structured binding, and a template's binding over an array; the `-mno-fmv` check on a Mac | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 765, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 64 of 64 broken copies caught |
+| 1.6.186 | the mac job's `-MJ` check; an Apple system's `-MJ` entry as clang's driver writes it, `-target` and `--sysroot` joined and a link's temporary object as clang names it; `-arch`; `--driver-mode=`; cicilang++'s word of a `.c` input; a missing header before the read's stop; a structured binding's names as the hidden object's members, decltype's referenced type, a range-based for's volatile head and a reference to a const object's pointer member | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 772, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 58 of 58 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39123,3 +39124,81 @@ already; and a check of a syntax error's line, which the stopped read's own word
 qualifier was no word of any check, and is gone: the names are the volatile objects.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (593 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (59 s); the driver GREEN, 765 ok and 0 failed (1485 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (232 s); the cross gate GREEN, 399 ok (427 s); the library read GREEN, 24 ok (239 s); the C++ gate GREEN, 2458 ok (1890 s); the ccllib gate GREEN, 806 ok (2145 s).
+
+## 1.6.186 — the mac job's `-MJ` check, an Apple system's `-MJ` entry, `-arch`, `--driver-mode=`, a `.c` input of cicilang++, a missing header before the read's stop, a structured binding's names as the hidden object's members
+
+**1.6.186: THE MAC JOB'S `-MJ` CHECK AND A GROUP OF ELEVEN ITEMS.** The first group under the owner's rule of 1.6.185: between its
+items the step ran probes of single files against clang 23 alone, and the flow gate, the broken copies and the chain ran once
+over the group, in that order.
+
+**THE MAC JOB OVER 1.6.185'S NAMED CHECKS.** Run 50550625729 ran the driver gate's checks that its input `only` named -- each check of
+1.6.185 and the `-mno-fmv` check -- after its setup: six `ok`, the `-mno-fmv` check's run among them, and one failure, the `-MJ` check,
+on three words of the hosts, which the next paragraph names. RED.
+
+**`-MJ`'S ENTRY ON A MAC AND OF AN APPLE SYSTEM.** The mac job over 1.6.185 failed the `-MJ` check on three words, each a
+difference of the hosts and not of the entries: Homebrew's clang is `clang-23`, which the check's pattern of the command's path
+did not take; a link's temporary object is under `$TMPDIR`, which the check's `/tmp` did not take; and clang writes
+`-mlinker-version=1230.1` on a Darwin host, the version of the linker of its own build (its CMake's HOST_LINK_VERSION), which no
+word of the command gives. The check takes each as one word now. Probed against clang 23 over thirty triples, an Apple system's
+triple in an entry is clang's driver's, not the command's: aarch64 is `arm64`, macos `macosx`, the version three numbers, a darwin
+triple's macOS by its number -- 10.(N-4) below 20, N-9 from 20 on, 10.4 with none -- with the word `-mmacos-version-min=`, a
+version that the environment gives over a darwin triple the word of its platform, visionOS's none, a missing version the
+platform's first (iOS 7.0, an x86 simulator's 5.0, tvOS 0.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0), and x86-64's `-m64`.
+`-target T` and `--sysroot D` are written joined, as clang writes them, and a link's temporary object is named as clang names one,
+`$TMPDIR/STEM-XXXXXX.o`: it was `/tmp/coco_STEM_PID_N.o`, and on a Mac `$TMPDIR//coco_...`. Twenty-four commands are the same as
+clang's on this box.
+
+**`-arch`.** It was `unknown argument: '-arch'`. It names an Apple triple's architecture, the command's or a Mac host's, in clang's
+words of a target that is no Apple system and of a name that clang does not know -- aarch64 among them --; clang's 32-bit names
+and two `-arch` flags, a universal binary that clang builds twice and joins with lipo, are refused by name. Nine forms are clang's
+words and macros.
+
+**`--driver-mode=`.** It was `unknown argument`, and 1.6.185's `-MJ` entries of cicilang++ name `--driver-mode=g++`, so that such an
+entry did not run again. `g++` runs cicilang++, `gcc` cicilang, `cpp` the preprocessor as `-E`, the last word's; a name that clang
+does not know is clang's error, and clang's `cl`, `flang` and `dxc` are refused by name. **A `.c` INPUT OF cicilang++** said nothing,
+where clang++ says `treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]`, an input each, under
+the `-W` flags, and none after `-x c++`.
+
+**A MISSING HEADER BEFORE THE READ'S STOP.** `#include <nosuch.h>` and `int x = ;` a line later was `expected expression`, and a C++
+line in a C file `could not read this item`, where clang's preprocessor stops at the directive: `fatal error: 'nosuch.h' file not
+found`. The read keeps the program's file's first such `#include` that its parse meets, and a read whose error follows it stops
+there; an angle include that the file's own directory holds is clang's error, after which clang reads on, and the read's error
+follows. Seven of eight forms are clang's; the eighth, a read that stops before the directive, is the Not done record's.
+
+**A STRUCTURED BINDING'S NAMES.** `auto [a, b] = s;` named a copy of each member, so that `&b - &a` was not the members' distance;
+decltype of a name was the reference that the name is, `int &` of `auto &[a, b] = s;` and of `auto [u, v] = pair;`, where clang++'s
+is `int`; a range-based for's volatile head was refused by name; and a volatile head's names were copies that are volatile. A
+binding by value is the desugaring's now, its hidden object qualified as the head, each name a reference to its member or element,
+a bit-field's a copy; decltype of a name is its referenced type, the member's declared type with the qualifiers, or the tuple
+protocol's `tuple_element<i, E>::type`. Beside them, `auto &q = cp.p;` over a const object's pointer member was `binds_const(q)`:
+the reference's const pointer was not seen as const. `test/cpp/run/bindmembers.cpp` holds each form to clang++'s lines, and the
+binding fixtures, the binding refusals and seven of libc++'s were run one by one before the chain.
+
+**WHAT IS LEFT** is `RULES.md`'s record `WHAT 1.6.186 LEAVES`: an entry under an SDK, a Mac host's entry with no target, a read that
+stops before the missing directive, and a tuple's name whose `tuple_element` is not made. The probes found that an escape past its
+range in an object-like macro's body is checked at no use of the macro; 1.6.182's record holds it. The `-MJ` record of 1.6.185, the
+driver mode, the volatile hidden object and the range-for's refusal are gone from the record of 1.6.185.
+
+**THE BROKEN COPIES.** 58 copies of this step's rules, each a tree with one rule broken, each caught by the check that its rule
+names -- the driver gate's eight new and changed checks, the bindings' run and three binding refusals. Before they ran, three
+guards that no check reached got a case: an environment's version beside a macOS triple and beside a version flag, and two missing
+headers. In their run one copy was not caught, the reset of the kept header at each input's read, and a command of two inputs, the
+first with a missing header, now catches it. Two guards that no output tells were taken out: the referenced type's clause of a
+reference, which the clause after it gives the same, and `--driver-mode=gcc`'s drop of cicilang++'s `--no-kb`, which no word shows.
+
+**THE CHAIN'S THREE FAULTS, AND A FAULT OF THE STEP'S OWN.** The C++ gate failed 71 checks of one cause: its part that builds each C
+run fixture of `test/c/run` as C++ by cicilang++ held the output to the C build's, and since this step each build says clang++'s
+word of a `.c` input first. That part builds with `-x c++` now, under which clang++ says no word, as the check of the word holds;
+the C++ gate ran again over the mended tree after the chain. The driver gate failed the check of 1.6.5 that builds two `.c` units with
+cicilang++: since this step each says clang++'s `treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated`, which
+clang++ says twice there too, and the check's text has the two lines now. The step edited that check in the gate's own tree while
+the gate ran, and put the old text back a minute later; sh had read on at its old byte offset, and the gate failed one more check
+on its cut expected text and stopped at a syntax error after 543 checks. The driver gate ran again in full over the mended tree
+after the chain. The owner's rule stands as written: no gate script is edited while it runs. That run found the third fault,
+which the cut run had not reached: the check of 1.6.185's volatile binding held its IR to clang++'s `load volatile`, and each name,
+now a reference to its member, read the member with a plain load, as the reference named the member's type with no qualifier.
+Each name's reference has the head's qualifiers now (`cpp_binding_vt/4`), and the reads are volatile loads -- the text before the
+mend is the rule's broken copy, which that check caught --; the binding fixtures
+ran one by one again, and the driver gate and the C++ gate ran again over the mended tree.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, each gate in a fresh home: the flow gate GREEN, 0 findings (576 s); the toolchain GREEN, 17 ok (2 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (55 s); the driver GREEN, 772 ok and 0 failed (1445 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (225 s); the cross gate GREEN, 399 ok (412 s); the library read GREEN, 24 ok (209 s); the C++ gate GREEN, 2458 ok (1780 s); the ccllib gate GREEN, 806 ok (1860 s). The driver gate's and the C++ gate's numbers are their runs over the mended tree; the other gates ran before the three mends -- the two gates' scripts and the binding's one clause, which no fixture of theirs reaches -- and the flow gate over 1.6.187's tree, which holds that clause, is that step's.

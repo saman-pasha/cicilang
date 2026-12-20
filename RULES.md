@@ -1546,14 +1546,43 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before the file itself, in `-MM`'s rule too, and `-MP` gives it a rule of no prerequisite, the file itself alone left out
   (`dr_sdk_dep/1`, `dr_deps_text/5`); settings that clang cannot parse, no file, and another system's target name none. The driver
   gate's check over `test/c/sdk/`'s three SDKs, by `-isysroot` and `$SDKROOT`. (1.6.184)
-- A COMPILATION DATABASE'S ENTRY, `-MJ FILE` (1.6.185; clang's Driver::dumpCompilationDatabase; `bin/cicilang`'s pass before its
-  loop, `dr_mj_write/1`): a line of JSON an input, `{ "directory": D, "file": F, "output": O, "arguments": [...]},`, the file
-  truncated by the run and `-MJ-` the standard output, written before the build: the arguments are the command's own path, `-xc`
-  or `-xc++`, the input, `-o` and the output, cicilang++'s `--driver-mode=g++`, the command's other words in their order -- the
-  mode's flag among them, a joined `-D`, `-U` or `-I` two words, `-x` and `--no-kb` none --, a link's `-dumpdir` and its output's
-  stem, and `--target=` the triple, a Linux triple of three parts `A-unknown-linux-gnu`; the output is `-c`'s, `-S`'s (`.ll` under
-  `-emit-llvm`), `-E`'s (`-` where none is given), none for `-fsyntax-only`, and a link's temporary object. It was `unknown
-  argument`. The driver gate's check, each mode against clang's, the commands' paths and the temporary's name aside. (1.6.185)
+- A COMPILATION DATABASE'S ENTRY, `-MJ FILE` (1.6.185, 1.6.186; clang's Driver::dumpCompilationDatabase; `bin/cicilang`'s pass
+  before its loop, `dr_mj_write/1`, `dr_mj_apple/8`, `dr_mj_env_word/3`, `dr_mj_tmp/2`): a line of JSON an input, `{ "directory":
+  D, "file": F, "output": O, "arguments": [...]},`, the file truncated by the run and `-MJ-` the standard output, written before
+  the build: the arguments are the command's own path, `-xc` or `-xc++`, the input, `-o` and the output, cicilang++'s
+  `--driver-mode=g++`, the command's other words in their order -- the mode's flag among them, a joined `-D`, `-U` or `-I` two
+  words, `-target T` and `--sysroot D` joined, `--target=T` and `--sysroot=D`, as clang writes them, `-x` and `--no-kb` none --, a
+  link's `-dumpdir` and its output's stem, and `--target=` the triple, a Linux triple of three parts `A-unknown-linux-gnu`. AN
+  APPLE SYSTEM'S TRIPLE IS CLANG'S DRIVER'S (1.6.186; its Darwin::AddDeploymentTarget): the triple after the version flags and the
+  environment's version, aarch64 `arm64`, macos `macosx`, the version three numbers -- a darwin triple's macOS by its number,
+  10.(N-4) below 20, N-9 from 20 on, 10.4 with none, with the word `-mmacos-version-min=` of it; an environment variable's version
+  over a darwin triple with no flag the word of its platform and its text, visionOS's none; with no version the platform's first,
+  macOS 10.4, iOS 7.0, an x86 simulator's 5.0, tvOS 0.0, watchOS 2.0, visionOS 1.0, DriverKit 19.0 -- and an x86-64 triple's
+  `-m64` before the version's word; it was the command's own triple. The output is `-c`'s, `-S`'s (`.ll` under `-emit-llvm`),
+  `-E`'s (`-` where none is given), none for `-fsyntax-only`, and a link's temporary object, named as clang names one,
+  `$TMPDIR/STEM-XXXXXX.o` of six hex digits, `/tmp` with no `$TMPDIR` and its last `/` not doubled -- it was
+  `/tmp/coco_STEM_PID_N.o`, and on a Mac `$TMPDIR//coco_...`. clang's `-mlinker-version=` on a Darwin host, its own build's
+  linker's version, is written by nothing of the command and is no word of this one. It was `unknown argument`. The driver gate's
+  checks, each mode against clang's with the commands' paths and the temporaries' names as one word, a Mac's alike, and an Apple
+  system's eighteen commands and five of the environment's versions on a Linux host. The mac job over 1.6.185 failed the first
+  check on its words alone: Homebrew's `clang-23`, `$TMPDIR`'s objects and `-mlinker-version=1230.1`. (1.6.186)
+- AN APPLE SYSTEM'S ARCHITECTURE, `-arch A` (1.6.186; clang's Darwin toolchain, getArchTypeForMachOArchName; `bin/cicilang`'s
+  `arch(A)`, `dr_arch_opts/2`): x86_64, x86_64h, arm64 or arm64e in place of the arch of the command's Apple triple or of a Mac
+  host's, an x86 iOS its simulator, and the macros of the triple so made; on any other target clang's `unsupported option '-arch'
+  for target 'T'`, a name that clang does not know `invalid arch name '-arch N'`, aarch64 among them, each before the deploy's
+  words; clang's 32-bit names, i386 and the armv ones, are refused by name, `not lowered yet: -arch i386, a 32-bit architecture`,
+  and two `-arch`, a universal binary of two builds and lipo, `not lowered yet: two -arch flags, a universal binary`. It was
+  `unknown argument: '-arch'`. The driver gate's checks of eight commands' words and macros against clang's and of the two
+  refusals. (1.6.186)
+- THE DRIVER'S MODE, `--driver-mode=M` (1.6.186; clang's Driver::ParseDriverMode, the last word's; `bin/cicilang`'s pass before
+  everything): `g++` runs cicilang++, `gcc` cicilang -- cicilang++'s `--no-kb` kept --, `cpp` the preprocessor as `-E`; a name
+  that clang does not know is `unsupported argument 'foo' to option '--driver-mode='`, and clang's other modes, `cl`, `flang` and
+  `dxc`, are refused by name. A `-MJ` entry of cicilang++ names `--driver-mode=g++`, and the entry runs again as it is. It was
+  `unknown argument`. The driver gate's checks against clang's builds and words. (1.6.186)
+- A `.c` INPUT OF cicilang++ IS CLANG++'S WORD (1.6.186; clang's Driver::BuildInputs; `bin/cicilang`'s `c_as_cpp(F)`,
+  `dr_driver_warn/2`): `warning: treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]`, an
+  input each, under `-W` and `-w` as clang++ says it; `-x c++` or `-xc++` before the input says none, and `-x c` makes the build
+  C's. It said nothing. The driver gate's check of eight commands. (1.6.186)
 - THE RUNTIME LIBRARY, `-rtlib=` AND `--rtlib` (1.6.185; clang's ToolChain::GetRuntimeLibType; `dr_rtlib_flags/1`,
   `dr_rtlib_link/2`, `pp_fmv/0`): libgcc, compiler-rt or platform, the last the build's. aarch64 reads it at compile time: another
   name is `invalid runtime library name in argument '-rtlib=foo'`, libgcc on a Darwin target `unsupported runtime library 'libgcc'
@@ -1642,6 +1671,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   0.302; `dr_value_text/2` for a void value and the operands beside it, 1.6.14), each asked by one clause of `dr_diag/3`
   at the refusal's line; a term whose words differ by the language asks `ccl_lang/1` in its row (`void_vararg`). (0.302,
   1.6.14)
+- A READ THAT STOPS AFTER AN `#include` OF THE PROGRAM'S FILE THAT FINDS NO FILE STOPS AT THE `#include` (1.6.186; clang's
+  preprocessor stops at the directive before its parser meets a later fault; `ccl_note_top_missing/2`, `dr_read_missing/1`): the
+  read keeps the file's first such `#include` that its parse meets, `'$ccl_top_missing'`, and a read whose error follows it says
+  clang's `fatal error: 'nosuch.h' file not found` at its line and no more -- `#include <nosuch.h>` and `int x = ;` were `expected
+  expression`, and a C++ line in a C file `could not read this item`; an angle include that the file's own directory holds is
+  clang's error, after which clang reads on, and the read's error follows it. A header's own missing `#include` is the header's as
+  before. The driver gate's check of `test/c/missstop`. (1.6.186)
 - **AN `#include` OF THE PROGRAM'S FILE THAT FINDS NO FILE STOPS THE BUILD AT ITS LINE** (1.6.22; C17 6.10.2/2;
   `dr_missing_include/2`, `dr_fatal/3`): clang's words, `m.c:1: fatal error: 'nope.h' file not found`, at the first
   such `#include`, before the check and the lowering; it was passed over, and a build that used nothing of the header
@@ -6559,21 +6595,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   The names that the reader types are const at their top, a pointer's `int *const`; where the desugaring binds, the
   hidden object's type is const, and so each name. A binding by reference is a reference here, and clang++ names its
   type with none: `auto &[x, y] = cp; y = 2;` is `... 'const int'`, where the words were `'const int &'`. A RECORD WITH
-  A REFERENCE MEMBER OR AN ARRAY MEMBER IS BOUND BY THE DESUGARING (`ccl_has_ref_member/1`, `cpp_binding_vt/3`): a name
+  A REFERENCE MEMBER OR AN ARRAY MEMBER IS BOUND BY THE DESUGARING (`ccl_has_ref_member/1`, `cpp_binding_vt/4`): a name
   bound to a reference member is the reference's referent whatever the head, and one bound to an array member is the
   array -- the reader's declaration by inference copied the first and decayed the second, so `auto [q, v] = rr; q = 42;`
   over `struct R { int &r; int v; }` wrote a copy, and `sizeof` of an array's name was a pointer's.
   `test/cpp/run/constbindkept.cpp`, `constbindmembers.cpp` and `bindarrays.cpp`, clang++'s lines; refused,
   `test/cpp/constbind_*.cpp` and `bind_constobj.cpp`. Thirteen copies of the rules broken on purpose are each caught.
   (1.6.134)
-- A STRUCTURED BINDING'S VOLATILE HEAD (1.6.185; [dcl.struct.bind]/1, C++20's [depr.volatile.type]/3; `ccl_bind_cv//2`,
+- A STRUCTURED BINDING'S VOLATILE HEAD (1.6.185, 1.6.186; [dcl.struct.bind]/1, C++20's [depr.volatile.type]/3; `ccl_bind_cv//2`,
   `ccl_binding_ref/3`'s `v(Qs, Ref)`, the desugaring's clause of the binding): `volatile auto [k, m] = s;`, `const volatile auto`
-  and `volatile auto &` are read, the desugaring's always, and the names are volatile, each read a volatile load; at C++20 and
-  later each says `volatile qualifier in structured binding declaration is deprecated [-Wdeprecated-volatile]`. The read stopped:
-  `could not read this item`. A range-based for's volatile head is refused by name, `not lowered yet: a volatile structured
-  binding of a range-based for`. AN ARRAY'S HIDDEN OBJECT IS MADE ELEMENT BY ELEMENT ([dcl.init]/17.5): the desugaring's road -- a
-  template's binding over an array, `auto [x, y] = a;` -- initialized it from the array's place, and the names were 0, or LLVM
-  refused the copy. `test/cpp/run/bindvolatile.cpp`, `test/cpp/volbind_range.cpp`. (1.6.185)
+  and `volatile auto &` are read, the desugaring's always, the hidden object volatile and each name a reference to its member,
+  each read a volatile load; at C++20 and later each says `volatile qualifier in structured binding declaration is deprecated
+  [-Wdeprecated-volatile]`. The read stopped: `could not read this item`. A range-based for's volatile head is read as the
+  declaration's (1.6.186); it was refused by name. AN ARRAY'S HIDDEN OBJECT IS MADE ELEMENT BY ELEMENT ([dcl.init]/17.5): the
+  desugaring's road -- a template's binding over an array, `auto [x, y] = a;` -- initialized it from the array's place, and the
+  names were 0, or LLVM refused the copy. `test/cpp/run/bindvolatile.cpp` and `bindmembers.cpp`. (1.6.186)
+- A STRUCTURED BINDING'S NAMES ARE THE HIDDEN OBJECT'S MEMBERS (1.6.186; [dcl.struct.bind]/1, /4 and /5, [dcl.type.decltype]/1.1;
+  the reader's `ccl_bindings_decl/5`, the desugaring's clause of the binding, `cpp_cv_top/3`, `cpp_binding_vt/4`,
+  `cpp_binding_rt/4`, `cpp_mark_bindings/2`, the reader's statement `'$bind_names'(Ns, RTs)`, `cpp_decltype_declared/2`): a
+  binding by value is the desugaring's, its hidden object qualified as the head -- an array's qualifiers on its elements -- and
+  each name a reference to its member or element, with the head's qualifiers, so that `auto [a, b] = s; &b - &a` is the members'
+  distance and a volatile head's each read is a volatile load; the reader's road named a copy each. A bit-field's name is a copy with the head's qualifiers, as no reference names one. decltype of a name is its
+  referenced type: the member's declared type, with the hidden object's qualifiers and the head's where it is no reference, an
+  element's, and the tuple protocol's `tuple_element<i, E>::type` -- the mark `'$bn'(N)` holds it, `rt(T)` --; decltype named the
+  reference that a name is, `int &` of `auto &[a, b] = s;` and of `auto [u, v] = pair;`, where clang++'s is `int`. A REFERENCE TO
+  A CONST POINTER (`cpp_binds_const_lvalue/2`): `auto &q = cp.p;` over a const object's `int *` member is `int *const &`, and `*q
+  = 5` builds as clang++'s -- it was `binds_const(q)`, the const of the pointer not seen. `test/cpp/run/bindmembers.cpp`,
+  clang++'s lines. (1.6.186)
 - C++26's `if (auto [a, b] = e)` (`ccl_bind_cond`): a temporary `bindif…` holds `e`, `bindings(L, yes, Ns, id(Tmp))`
   binds into it, and the test is the temporary's. In an init-statement, the bindings clause of `ccl_for_init` comes
   FIRST, else `auto [c2]` read as an array. (0.93)
@@ -25193,15 +25241,21 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `_Pragma("message(...)")` says no word, as its note's line is clang's count of its scratch space's tokens -- two for each
   `_Pragma`, one for each `#`, `##`, `__LINE__` and kin, in the headers too --; and a word that clang says at once in a function, an error of its declarations, is said after a block's fold.
 - WHAT 1.6.185 LEAVES (the rules of a folded constant's logical operators, parentheses and `_Alignof`, of sizeof of a variable
-  length array's type, of the notes around an error, of `-MJ`, of `-rtlib=` and of a volatile binding): a read that stops at an
-  enumerator that is no constant says its notes after the error, `enum { E = sizeof(int[(1, 2)]) };` its comma's word, where clang
-  says it first, as the stopped read lowers the items before the stop after its error; `_Alignof(foo_t *)` says no GNU word, as
-  the read takes `foo_t *` as a type's name, and in a function `_Alignof(bar_t)` says the GNU word before the error; a C++ file's
-  object that the run time makes says its words after the later lines', as the lowering lowers its initializer in the unit's
-  constructor; `-MJ`'s triple of a Darwin target is the command's, where clang writes its normalized `macosx` triple and, with no
-  version, `-m64` and `-mmacos-version-min=`; an entry's `--driver-mode=g++` is no word that cicilang takes; a volatile binding's
-  hidden object is no volatile object, its names copies that are volatile, where clang's names alias its members; and a
-  range-based for's volatile binding is refused by name.
+  length array's type and of the notes around an error): a read that stops at an enumerator that is no constant says its notes
+  after the error, `enum { E = sizeof(int[(1, 2)]) };` its comma's word, where clang says it first, as the stopped read lowers the
+  items before the stop after its error; `_Alignof(foo_t *)` says no GNU word, as the read takes `foo_t *` as a type's name, and
+  in a function `_Alignof(bar_t)` says the GNU word before the error; and a C++ file's object that the run time makes says its
+  words after the later lines', as the lowering lowers its initializer in the unit's constructor. (The rest of 1.6.185's record is
+  done in 1.6.186.)
+- WHAT 1.6.186 LEAVES (the rules of `-MJ`, `-arch`, `--driver-mode=`, a missing header before the read's stop and the structured
+  bindings): `-MJ`'s entry under an SDK -- `$SDKROOT` or `-isysroot` -- is not clang's, which writes `-isysroot` and the SDK's
+  version, and a Mac host's with no target writes the embedded LLVM's triple; clang's `-mlinker-version=` is no word of it. Two
+  `-arch` flags and a 32-bit architecture are refused by name, and clang's `cl`, `flang` and `dxc` driver modes. A read that stops
+  BEFORE the missing `#include` says its own error, where clang's parser, which asks for the next token at the stop, met the
+  `#include` first: `int a` and `#include <nosuch.h>` a line later is `could not read this item` at line 1, clang's the fatal
+  error. (1.6.182's record of an escape that a macro writes and of an own header's attribute word holds: an object-like macro's
+  body is checked at no use of it.) decltype of a tuple protocol's name whose `tuple_element` the desugaring does not make is the
+  name's reference, as before.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

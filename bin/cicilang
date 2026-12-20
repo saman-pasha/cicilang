@@ -26,6 +26,28 @@ if [ -x "$COCOLOG/cocolog" ]; then C="$COCOLOG/cocolog"; elif command -v cocolog
 export COCOLOG_LIBRARY="$ROOT/library${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}"
 KB=${CICILANG_KB:-$HOME/.cicilang/KB}
 me=${CICILANG_ME:-cicilang}                # cicilang++ runs this script with CICILANG_LANG=cpp, its own name, its own store
+# --driver-mode= AS CLANG TAKES IT (1.6.186; its Driver's ParseDriverMode, the last word wins): g++ runs cicilang++, gcc cicilang -- a
+# cicilang++ run's --no-kb kept, which no word tells --, cpp the preprocessor, as -E; clang's other modes are refused by name and a
+# name that clang does not know in its words. A -MJ entry of cicilang++ (1.6.185) names the mode, and the entry runs again as it is
+_dm=""
+for _a in "$@"; do case $_a in (--driver-mode=*) _dm=${_a#--driver-mode=} ;; esac; done
+if [ -n "$_dm" ]; then
+  case $_dm in
+    (g++|gcc|cpp) ;;
+    (cl|flang|dxc) echo "$me: error: not lowered yet: --driver-mode=$_dm" >&2; exit 1 ;;
+    (*) echo "$me: error: unsupported argument '$_dm' to option '--driver-mode='" >&2; exit 1 ;;
+  esac
+  for _a in "$@"; do
+    shift
+    case $_a in
+      (--driver-mode=*) ;;
+      (*) set -- "$@" "$_a" ;;
+    esac
+  done
+  [ "$_dm" = cpp ] && set -- "$@" -E
+  if [ "$_dm" = 'g++' ] && [ "$me" != 'cicilang++' ]; then CICILANG_LANG=cpp CICILANG_ME='cicilang++' exec "$HERE/cicilang" --no-kb "$@"; fi
+  if [ "$_dm" = gcc ] && [ "$me" = 'cicilang++' ]; then unset CICILANG_LANG; CICILANG_ME=cicilang exec "$HERE/cicilang" "$@"; fi
+fi
 store="--embed $KB"
 # The store is stamped with the reader's grammar version (KB.version beside
 # it): a new version makes every row dead, and cocolog's store never reclaims
@@ -61,7 +83,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
@@ -83,12 +105,13 @@ q() { case $1 in *\'*|*\\*) printf "'%s'" "$(printf '%s' "$1" | sed -e 's/\\/\\\
 mjf=""; mjr=""; mjin=""; mjmode=link; mjout=""; mjx=""
 case " $* " in *" -MJ"*)
   _mjn=""; for _a in "$@"; do
-    if [ -n "$_mjn" ]; then case $_mjn in o) mjout="$_a" ;; MJ) mjf="$_a" ;; x) mjx="$_a" ;; *) mjr="$mjr $(q "$_a")," ;; esac; _mjn=""; continue; fi
+    if [ -n "$_mjn" ]; then case $_mjn in o) mjout="$_a" ;; MJ) mjf="$_a" ;; x) mjx="$_a" ;; t) mjr="$mjr $(q "--target=$_a")," ;; s) mjr="$mjr $(q "--sysroot=$_a")," ;; *) mjr="$mjr $(q "$_a")," ;; esac; _mjn=""; continue; fi
     case "$_a" in
       -o) _mjn=o ;; -o?*) mjout="${_a#-o}" ;; -MJ) _mjn=MJ ;; -MJ?*) mjf="${_a#-MJ}" ;; -x) _mjn=x ;; -x?*) mjx="${_a#-x}" ;;
       -c|-S|-E|-fsyntax-only) mjr="$mjr $(q "$_a"),"; case $_a in -c) mjmode=c ;; -S) [ "$mjmode" = c ] || mjmode=S ;; -E) mjmode=E ;; *) mjmode=syntax ;; esac ;;
       -D?*|-U?*|-I?*) mjr="$mjr $(q "$(printf '%s' "$_a" | cut -c1-2)"), $(q "$(printf '%s' "$_a" | cut -c3-)")," ;;
-      -D|-U|-I|-MF|-MT|-MQ|-include|-imacros|-isystem|-idirafter|-iquote|-F|-iframework|-isysroot|--sysroot|-Xclang|-iprefix|-iwithprefix|-iwithprefixbefore|-iwithsysroot|-iframeworkwithsysroot|-cxx-isystem|-arch|-target) mjr="$mjr $(q "$_a"),"; _mjn=v ;;
+      -D|-U|-I|-MF|-MT|-MQ|-include|-imacros|-isystem|-idirafter|-iquote|-F|-iframework|-isysroot|-Xclang|-iprefix|-iwithprefix|-iwithprefixbefore|-iwithsysroot|-iframeworkwithsysroot|-cxx-isystem|-arch) mjr="$mjr $(q "$_a"),"; _mjn=v ;;
+      -target) _mjn=t ;; --sysroot) _mjn=s ;;   # clang writes these two joined, --target=T and --sysroot=D (1.6.186)
       --no-kb) ;;
       -*) mjr="$mjr $(q "$_a")," ;;
       *) mjin="$mjin $(q "$_a")," ;;
@@ -227,6 +250,7 @@ while [ $# -gt 0 ]; do
     -g|-g[23]|-ggdb|-ggdb[23]|-gdwarf*|-gfull|-glldb|-gsce) gdbg="debug," ;;   # -g: the line tables (0.128), the variables, their types and the blocks (0.130)
     --target=*) opts="$opts target($(q "${1#--target=}")),"; tgt=1 ;;   # another machine (0.131): clang's spelling, both of them
     -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep,"; tgt=1 ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
+    -arch) need "$@"; shift; opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
     -fdebug-macro) dmac="debug_macro," ;;   # the macros in the debug information (0.134): with -g only, as clang
     -fno-debug-macro) dmac="" ;;
     -frtti) rtti="" ;;   # libc++ with RTTI, as clang++ has it (0.191); the last -frtti or -fno-rtti wins
@@ -236,15 +260,15 @@ while [ $# -gt 0 ]; do
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
-    -x) need "$@"; shift; case $1 in c|c++|none) ;; c-header|c++-header|cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
-    -x?*) case ${1#-x} in c|c++|none) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
+    -x) need "$@"; shift; curx=$1; case $1 in c|c++|none) ;; c-header|c++-header|cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
+    -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
     -f*|-pedantic|-g*) ;;   # accepted for clang's sake
     -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
-    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1 ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;
+    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
   shift
 done
