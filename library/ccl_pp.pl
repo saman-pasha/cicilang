@@ -254,7 +254,8 @@ pp_words_in_([C|Cs], W, Ws) :-
 %% earlier header's table, gave each #include of a chain of guarded headers a configuration of its own -- the chain read
 %% again under each, a file of 40 such headers 35 s where it is 1 s
 pp_inc_user_macros(local(_), Path, Cfg0, Cfg) :- ccl_own_header(Path), pp_own_words([Path], [], [], W0, [], Gs), W0 \== [], !, sort(W0, Words), pp_open_guards(Os),
-    findall(N-user(Ps, Bs), ( member(N, Words), ( \+ memberchk(N, Gs) ; memberchk(N, Os) ), \+ memberchk(N-_, Cfg0), pp_user_macro(N, Ps, Bs) ), Us),
+    findall(N-user(Ps, Bs), ( member(N, Words), ( \+ memberchk(N, Gs) ; memberchk(N, Os) ), \+ memberchk(N-_, Cfg0), pp_user_macro(N, Ps, Bs) ), Us0),
+    pp_user_closure(Us0, Us0, Cfg0, Us),
     ( Us == [] -> Cfg = Cfg0 ; append(Cfg0, Us, C1), msort(C1, Cfg) ).
 pp_inc_user_macros(_, _, Cfg, Cfg).
 %% ... BUT THE GUARD OF A HEADER THAT IS OPEN AT THE #include IS ONE (1.6.189; C17 6.10.2/3): its includer's, at any depth -- the
@@ -263,6 +264,22 @@ pp_inc_user_macros(_, _, Cfg, Cfg).
 %% #include of it, read pl-incl.h whole again
 pp_open_guards(Os) :- ( nb_current('$pp_stack', St) -> true ; St = [] ), ccl_global('$ccl_reading', Rd, []), append(St, Rd, Ps),
     findall(G, ( member(P, Ps), atom(P), catch(ccl_own_header(P), _, fail), pp_own_header_info(P, _, _, G), G \== none ), Os).
+%% ... AND THE INCLUDER'S MACROS THAT THEIR BODIES NAME, AT ANY DEPTH (1.6.190; C17 6.10.3.4/1, a replacement list is rescanned
+%% with the macros in force where the header's line uses it): `#define B_IN 3' and `#define B_OUT (B_IN + 1)' in the file and
+%% `static int wv = B_OUT;' in its own header were `use of undeclared identifier 'B_IN'', the header's line naming B_OUT alone;
+%% SWI-Prolog's pl-vmi.h, whose enumeration names pl-macros.h's M_TEMPLATE and T_COMMA, and not A_ECHO, _M_TEMPLATE0 and the
+%% others that M_TEMPLATE's body names, was `expected '= constant-expression' or end of enumerator definition'
+pp_user_closure([], Us, _, Us).
+pp_user_closure([M0-user(_, Bs)|Ts], Acc, Cfg0, Us) :-
+    ( is_list(Bs) -> pp_words_in(Bs, Ws0) ; Ws0 = [] ), pp_paste_family(M0, Bs, Ws1), append(Ws0, Ws1, Ws2), sort(Ws2, Ws),
+    findall(M-user(Ps, B1), ( member(Wc, Ws), atom_codes(M, Wc), \+ memberchk(M-_, Acc), \+ memberchk(M-_, Cfg0),
+                             pp_user_macro(M, Ps, B1) ), New),
+    append(Acc, New, Acc1), append(Ts, New, Ts1), pp_user_closure(Ts1, Acc1, Cfg0, Us).
+%% ... a body that pastes (`##') makes names that no body spells -- pl-macros.h's `_M_TEMPLATE ## n', and `A_PASTE(_M_IF, b)' over
+%% `a0 ## a1' --: every macro that the pasting macro's file defines joins, as the names that it may make
+pp_paste_family(M, Bs, Ws) :- is_list(Bs), append(_, [0'#, 0'#|_], Bs), catch(pp_macro_place(M, F, _), _, fail), atom(F), catch(pp_source(F, Lines), _, fail), !,
+    ccl_hdr_directives(Lines, Ds), findall(Wc, ( member(define(D), Ds), atom_codes(D, Wc) ), Ws).
+pp_paste_family(_, _, []).
 %% the words of the program's own headers, and their guards: the first, and each own header that a local #include of one
 %% names, each walked once -- `#define CAP 16' in the file reaches `char buf[CAP]' in a header that a header of its
 %% includes

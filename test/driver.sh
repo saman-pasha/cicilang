@@ -4254,4 +4254,8 @@ cf189_e() { for f in u1.c u2.c u3.c u4.c u5.c u6.c u8.c e1.c e2.c e3.c e4.c e5.c
   echo "[ed1.cpp] $( (cd "$R/condfiles" && "$1++" -fsyntax-only ed1.cpp 2>&1 < /dev/null) | fmtf | tr '\n' '|')"
   echo "[al2.c] $("$1" "$R/condfiles/al2.c" -o "$D/cf189_al2" 2>&1 < /dev/null && "$D/cf189_al2")"; }
 check "C and C++: an own header's conditionals, an #else or an #elif after an #else, #elifdef's word, a typedef's own alignment, a header's stop and its file, a header that includes its includer, an enumerator before a stray token, as clang's (1.6.189, test/c/condfiles)" "$(cf189_e "$CICILI")" "$(cf189_e clang)"
+cf190_e() { for f in nm1.c nm2.c nm3.c nm4.c cl1.c cl2.c cl3.c cl4.c cl5.c ip1.c ip2.c ip3.c tq1.c tq2.c tq3.c tq4.c tq5.c tq6.c tq7.c tq8.c tq9.c tq10.c tq11.c tq12.c tq13.c tw1.c tw2.c nt1.c nt2.c hk1.c; do
+    echo "[$f] $( (cd "$R/ownread" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
+  for f in nm1 nm2 nm4 cl1 cl3 cl4 cl5 ip1 ip2 tq6 tq7 tq8 tq9 tw2 nt1 nt2 hk1; do echo "[$f run] $( (cd "$R/ownread" && "$1" $f.c -o "$D/cf190_$f" 2>&1 < /dev/null) && "$D/cf190_$f"; echo "exit $?")"; done; }
+check "C: an own header's macros of the headers that it includes, the includer's macros that their bodies name, a header read in its includer's scope where its read alone stops, is refused, is not read or names the includer's typedef, at any depth, over the store too, as clang's (1.6.190, test/c/ownread)" "$(cf190_e "$CICILI")" "$(cf190_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

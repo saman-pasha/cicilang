@@ -1,0 +1,1 @@
+typedef word (*wfn)(word);

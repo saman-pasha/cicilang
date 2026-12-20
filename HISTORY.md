@@ -506,6 +506,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.187 | the mac job's `-arch` check; `-arch`'s words in clang's order and the SDK's word after an `-arch` that clang does not know; `-MJ` under `$SDKROOT` and `-isysroot`, and a link's `-dumpdir` as written; an Apple triple of no version its platform's first version's to the embedded LLVM, the object's version load command as clang's; each enumerator that is no constant, a division by zero's note and the comma's word before the value's error; an object-like macro's body's escapes and a plain macro's argument's; `_Alignof(N *)`'s GNU word after its errors; an angle #include beside the C file read after the error | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 776, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 44 of 44 broken copies caught |
 | 1.6.188 | the words of a unit's later lines and of the program's own headers: an own header's global, syntax stop and unused statics, the note of the bracket that a stop leaves open, every type name that nothing declares at its line and a global's undeclared name beside them, an excess item's undeclared name, `_Alignof(N)`'s GNU word after its error, an enumerator's comma beside a call; a missing header after the read's stop; a macro's use by the body in force at its line; a literal past 64 bits, clang's error and the native lexer's whole value; `-arch` on a target that the compiler takes not | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 778, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 30 of 30 broken copies caught |
 | 1.6.189 | the report over SWI-Prolog's sources: an own header's conditionals, `#else` and `#elif` after `#else`, `#elifdef` before C23, a typedef's alignment that names the typedef, an undeclared name in `aligned`, a header that includes its includer, a flattened read's stop at its file, a header's stop walked from its item, an enumerator before a stray token | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 779, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 26 of 26 broken copies caught |
+| 1.6.190 | the report over SWI-Prolog's sources, its third point: an own header's macros of the headers that it includes, the includer's macros that a macro's body names and a pasting macro's file's, an own header read in its includer's scope where its read alone stops, is refused, is not made or names the includer's typedef, at any depth, a read that took one so kept in no cache, a read thrown away taking its notes with it; seven guards that no copy caught taken out | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 780, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 19 of 19 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39459,3 +39460,113 @@ nested `#include` (`cy4.c`, an own header that includes its includer's includer)
 (`ew10.c`). All 26 are caught.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (668 s); the toolchain GREEN, 17 ok (3 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (62 s); the driver GREEN, 779 ok and 0 failed (1704 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (252 s); the cross gate GREEN, 399 ok (465 s); the library read GREEN, 24 ok (276 s); the C++ gate GREEN, 2458 ok (1904 s); the ccllib gate GREEN, 806 ok (2080 s).
+
+## 1.6.190 — the report over SWI-Prolog's sources, its third point: an own header's macros of the headers that it includes, the includer's macros that a macro's body names, an own header read in its includer's scope
+
+**1.6.190: THE THIRD POINT OF THE REPORT OVER SWI-PROLOG'S SOURCES, AND THE FORMS BESIDE IT.** 1.6.189's mend of a typedef's own
+alignment was one cause of the third point: `pl-thread.c` under a `config.h` that gives the sizes ended with `out of memory` after 701
+s over 1.6.189's tree. This step looked for the other. SWI-Prolog's sources were read as data and nothing of them was run; the
+stubs of its generated headers are the step's own. The group's items were probed against clang 23 alone, with no store, and the
+flow gate, the broken copies and the chain ran once over the group, in that order, under the owner's rule of 1.6.185.
+
+**THE MAC JOB OVER 1.6.189.** Run 50641493989, dispatched on 1.6.189's commit with the input `only`, the driver gate's check of
+`(1.6.189` on Apple silicon: the check ok -- an own header's conditionals, an `#else` or an `#elif` after an `#else`, `#elifdef`'s
+word, a typedef's own alignment, a header's stop and its file, a header that includes its includer, an enumerator before a stray
+token, over `test/c/condfiles` --, the driver gate GREEN in 66 s and the job GREEN.
+
+**THE PROBE.** By halves over `pl-thread.c`'s 22 `#include` lines: `pl-incl.h` alone ended in 120 s, and `pl-incl.h` with
+`pl-thread.h` did not end in 220 s; `-E` of the file took 3 s and the read of its 11,172 lines 2 s, so the cost is the reads of the
+program's own headers, not the preprocessor. The stubs were then made whole, so that clang 23 reads the file with no error in 0.2 s
+as in the author's build: the sizes and `O_PLMT` in `config.h`, a VM table of eight instructions in `vmi-metadata.h`, and the 83
+atom and functor names that the file uses. Over them `pl-incl.h` said `pl-global.h:155: typedef redefinition with different types
+('struct __fsid_t' vs 'struct __fsid_t')`, where clang says nothing, and each of its reductions was a fault of common C, most of
+them old.
+
+**A MACRO OF AN OWN HEADER THAT THE HEADER INCLUDES.** `#include "nm1m.h"`, `#define WORD long`, then `WORD ga(void);` was read raw
+and said `unknown type name 'WORD'`: the test of 0.298 that sends a header to its preprocessed read looked at the defines of the
+header's own lines, not at those of the headers that it includes. It looks at them now, at any depth (`ccl_nested_defines/2`).
+`nm1.c` to `nm4.c`, `tw1.c`. Over 1.6.185 and 1.6.188 the same.
+
+**THE INCLUDER'S MACROS THAT A MACRO'S BODY NAMES.** The configuration at an own header's `#include` took the includer's macros
+that the header's lines name, not those that their bodies name: `#define B_IN 3`, `#define B_OUT (B_IN + 1)` and a header's `static
+int wv = B_OUT;` was `use of undeclared identifier 'B_IN'`. It takes them now, at any depth (`pp_user_closure/4`), and where a body
+pastes, every macro of its file that is in force, as the names that it may make (`pp_paste_family/3`): SWI-Prolog's `pl-vmi.h`
+names `pl-macros.h`'s `M_TEMPLATE`, whose names are made by `_M_TEMPLATE ## n` and `A_PASTE(_M_IF, b)`, and its enumeration was
+`expected '= constant-expression'`. `cl1.c` to `cl5.c`.
+
+**AN OWN HEADER READ IN ITS INCLUDER'S SCOPE.** SWI-Prolog's own headers name `pl-incl.h`'s types and include no header of them,
+and each one was read alone: 21 of them stopped, 42 reads, and the read of such a header with its headers' text in place held
+`<sys/types.h>`'s `typedef struct { int __val[2]; } __fsid_t;` as the program's text, the `__fsid_t` error. Its reductions under an
+includer's `typedef long word;`: `_Generic(1, word: 1, default: 0)`, `typedef word (*wfn)(word);` and a member `word (*f)(word);`
+stopped the read alone, `could not read this item`; `sizeof(word)` in an initializer, a `_Static_assert`, an enumerator and a bound
+was refused, `use of undeclared identifier 'word'`; `enum { E8 = _Alignof(word *) };` made the header `could not be read`; and
+`sizeof(word[2])` was read whole as the index of an object `word`, `not lowered yet`, and an unused static's `_Alignof(word)` 1.6.188's
+`undeclared identifier`. Such a header is read again at its `#include`, in the includer's scope, as a read that met an instance is
+since 0.293 -- where its read alone stopped, was refused, could not be made, or names a typedef in force there -- preprocessed, so
+that the lowering takes its definitions as they are, and the read is kept where it is made, whole or stopped, as its stop is
+clang's (`ccl_include_own/2`, `ccl_include_in_place/3`). `tq1.c` to `tq13.c`, `ip1.c` to `ip3.c`, `tw2.c`.
+
+**THE GUARDS TAKEN OUT.** Three guards of cost that no file's words can catch, as each changes which header is read twice and no
+word: a typedef that is a seed's or that the header declares itself, and a nested header's include guard among its defines. And
+three that the step's other rules made of no use: the unused statics' walk's guard against a unit's typedef, which the read in
+place covers; the prescan's catch of an own header's refusal, which the `#include`'s read takes as it is; and the closure's filter
+of the include guards of the headers that the `#include` reads. Each was a broken copy that no check caught, and the owner's rule
+takes them out.
+
+**WHAT IS LEFT.** The probe's `pl-thread.c` does not end yet under the cap of 2.8 GB: it was killed at the time cap of 900 s over this step's tree, with no word and no `out of memory`, under
+the stubs of the probe's own over which clang 23 reads it with no error in 0.2 s; over the tree before the mends of the chain's
+first and second runs it ended with `out of memory` after 542 s, and over 1.6.189's tree under the sizes alone after 701 s. Its `pl-incl.h`
+alone takes 215 s and stops at `os/pl-cstack.h:59`, `c_stack_info *CStackSize(void);` under the header's own `#define
+LDFUNC_DECLARATIONS`, where clang reads on. Each own header is read alone and again in place, no read in place kept; the road is
+the program's own headers read as one stream in the includer's place, as clang reads them. And an own header's error in a value
+that an includer's macro writes says no `expanded from macro` note at the includer's line, and an own header's notes of what its read
+folds -- a comma of no effect, an array that folds, a logical operator's constant -- are said by no road, where clang says them at the
+header's lines. `RULES.md`'s WHAT 1.6.190 LEAVES.
+
+**THE FIXTURES AND THE CHECKS.** `test/c/ownread/`, 76 files, each the same as clang 23 with no store and over the store: the probes'
+reductions, five written for the broken copies -- `cl5.c`, three macros deep, `tq10.c`, a read alone that stops before the header's
+real error, and `tq11.c` to `tq13.c`, a read alone that the reader refuses --, and three for the chain's second run, `nt1.c`, `nt2.c`
+and `hk1.c`. The driver gate's check, 47 runs against clang's over the store: 30 files' words and 17 programs built and run.
+
+**THE CHAIN'S FIRST RUN.** It was RED at its second and third gates: the reader's three checks and the compile gate's five
+fixtures over a type macro's instance in the program's own header (`tvector.c`, `hdrvec.c`, `anonholders.c`, `declarators.c`,
+`ownerholders.c`), `unknown type name 'vector_int'`. Such a header is read in its includer's scope since 0.293, and with the guards of
+cost taken out the read in place read it a second time, which found the instance made and made no struct of it. A header that a
+read in its includer's scope read already is not read again now (`ccl_inst_context/1` in `ccl_include_in_place/3`), and a broken
+copy of that test is caught by `tvector.c`. The chain was stopped at its driver gate, the flow gate and the copy ran over the mend,
+and the chain ran again from its start.
+
+**THE CHAIN'S SECOND RUN.** Its driver gate was RED, one check of 780: the step's own, whose builds of `tq7.c`, `tq8.c` and `tq9.c`
+said what a read alone says -- `not lowered yet: sizeof(index(id(word),int(2)))`, `the header ./tq8.h could not be read`, `use of
+undeclared identifier 'word'`. The step's probes ran with no store, and the gate runs over one: the `-fsyntax-only` run before each
+build kept the file's unit, and the store links each `#include` of a unit that it serves with the read alone (`ccl_kb_link/2`). A read
+that took an own header in its includer's place is the unit's now, kept in no cache, the program's file's or a header's
+(`ccl_placed_since/1`, as a read that met an instance is since 0.261), and the step's check was run over the store as the gate runs it.
+Three faults beside it were found over the store. First, a header two deep that names the includer's typedef was read alone in its
+includer's read alone, which names no typedef of it, and said `not lowered yet` (`nt1.c`); the test now walks the headers that it
+includes (`ccl_own_closure/2`). Second, a header whose own typedef its header names was kept with that header read in place, and was
+served with it read alone, `use of undeclared identifier 'E8'` (`hk1.c`). Third, a read that throws and that the reader throws away
+left its notes to its includer, which said them as its own: `'_Alignof' applied to an expression is a GNU extension` of a header two
+deep, where clang says nothing (`nt2.c`; `ccl_read_try/1`, and the store's read of a header that could not be made). And one gap of
+1.6.183 came to light: an own header's notes of what its read folds are said by no road (WHAT IS LEFT). The run was stopped in its
+C++ gate, its toolchain, reader, compile, objects, proof, Mac's, cross and library gates GREEN over the tree before the mend; over the
+mend the flow gate, the copies, and the reader, compile, driver, C++ and ccllib gates ran (THE CHAIN, below). Their first run was
+RED at the reader's `k181`, `error pp_error(4,stop here)`: the mend's count of the reads in place, named `PM` in
+`ccl_read_file_/3`, was also the name of the `#error`'s message in the clause's catch, so the catch no longer matched and the `#error`
+escaped its words and `#line`'s place. The count is `PlC` now, the two copies of its tests ran again and were caught, and the gates
+ran again from the flow gate.
+
+**THE BROKEN COPIES.** 19 copies of the step's rules, each a tree with one rule broken, held to the files of `test/c/ownread`
+against clang 23 and to the step's driver check. The first run of 17 caught 9. Three of the others found a file to write: a closure
+three macros deep (`cl5.c`); a read alone that stops before the header's real error (`tq10.c`), which showed that a read in place
+must be taken where it stops too, and the rule changed; and a read alone that the reader refuses (`tq11.c` to `tq13.c`). The rest
+were guards that no file can decide, four of them and two more that the second run, of 15, found; the owner's rule took the six out
+(THE GUARDS TAKEN OUT, above), and the two copies whose text the last change moved ran again. The chain's first run brought one
+more rule and its copy (THE CHAIN'S FIRST RUN, below), and its second run three rules more and six copies of them, each held to the
+step's driver check over the store (`P21` to `P26`): five were caught -- the main file's and a header's read that took a header in
+place kept, the typedef's test over the header's own words alone, a thrown-away read's notes and a read's that could not be made --,
+and the sixth, the notes of a refused read alone, kept, is the seventh guard taken out: no file's words decide it, since an own
+header's notes are said by no road and those that stay are said as the includer's, clang's words of the header's line. All 19
+copies of the rules that stand are caught.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, each gate in a fresh home. Over this step's tree, the same library as the commit: the flow gate GREEN, 0 findings (596 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (60 s); the driver GREEN, 780 ok and 0 failed (1648 s); the C++ gate GREEN, 2458 ok (1887 s); the ccllib gate GREEN, 806 ok (2042 s). Over the tree of the chain's second run, before the mend of the store's keep, the nested headers' typedefs and the notes of a read thrown away, which changes only a read of C's own headers that takes one in its includer's place and the notes of a read thrown away; these gates did not run again over the mend: the toolchain GREEN, 17 ok (1 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (238 s); the cross gate GREEN, 399 ok (443 s); the library read GREEN, 24 ok (289 s).

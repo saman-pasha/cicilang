@@ -3688,6 +3688,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no bytes and a `memset` over `buf` broke the stack, `#ifdef WIDE` in the header took its `#else` under the file's
   `#define WIDE 1`, and `static int area(int s) { return SQ(s); }` under the file's `#define SQ(x)` was
   `undeclared('SQ')`. `test/c/run/ownmacros.c`, in C and as C++. (0.298)
+- ... AND THE INCLUDER'S MACROS THAT THEIR BODIES NAME, AT ANY DEPTH (1.6.190; C17 6.10.3.4/1, a replacement list is rescanned
+  with the macros in force where the header's line uses it; `pp_user_closure/4` in `pp_inc_user_macros/4`): each macro that the
+  configuration takes adds the macros in force whose names its body holds, and theirs; and a body
+  that pastes (`##`) adds every macro that its file defines and that is in force (`pp_paste_family/3`, the file by
+  `pp_macro_place/3`), as the names that it may make, which no body spells. `#define B_IN 3` and `#define B_OUT (B_IN + 1)` in
+  the file and `static int wv = B_OUT;` in its own header were `use of undeclared identifier 'B_IN'`; a function-like macro whose
+  body calls another, `MK(n)` over `A_ECHO(n)`, an enumeration's `expected '= constant-expression'`; and a choice by paste,
+  `PASTE(PICK, n)` over `a ## b`, an undeclared `PICK2` -- SWI-Prolog's `pl-vmi.h`, whose enumeration names `pl-macros.h`'s
+  `M_TEMPLATE` and `T_COMMA`, over `_M_TEMPLATE ## n` and `A_PASTE(_M_IF, b)`. `test/c/ownread/cl1.c` to `cl5.c`. (1.6.190)
 - `<assert.h>` DEFINES `assert` BY `NDEBUG` AS IT STANDS AT EACH INCLUSION (C17 7.2/1, [cassert.syn]; 0.214;
   `pp_assert_include/1`): in the user's file an `#include <assert.h>` or `<cassert>` defines `assert` as `((void)0)`
   where `NDEBUG` is defined, glibc's `assert_perror` with it, and else as the header's table has it, which is read with
@@ -7074,6 +7083,52 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing. Why: `#define M 24` and `typedef struct two { int n; size_t a[M]; } two;` were read with the bound `M`, which
   no constant folds, and `sizeof(two)` was 8 where gcc's is 200 (the Ambitious session's finding 24).
   `test/c/run/ownmacros.c` over `ownm_box.h`, in C and as C++. (0.298)
+- ... OR A MACRO OF AN OWN HEADER THAT IT INCLUDES, AT ANY DEPTH, NAMED BY ITS ITEMS (1.6.190; C17 6.10.2/3;
+  `ccl_nested_defines/2` in `ccl_raw_not_its_text/2`): the defines of each own header that a local `#include` of the header names,
+  and of theirs (`pp_own_header_info/4`). `#include "nm1m.h"`, `#define WORD long`, and `WORD ga(void);`
+  were read raw, `WORD` a type name that nothing declares, and said `unknown type name 'WORD'` where clang reads the header with
+  no word. `test/c/ownread/nm1.c` to `nm4.c`, `tw1.c`. (1.6.190)
+- AN OWN HEADER IS READ AGAIN IN ITS INCLUDER'S SCOPE WHERE ITS READ ALONE IS NOT ITS TEXT IN PLACE (1.6.190; C17 6.10.2/3, the
+  directive is replaced by the header's text; in C; `ccl_include_own/2`, `ccl_include_in_place/3`, `'$ccl_in_place'`): at the
+  `#include` of the includer's parse, a header whose read alone stopped, was refused, could not be read, or names a typedef in
+  force there (`ccl_names_includer_typedef/1`; a seed's or its own too, which costs a read and changes no word; a word of an own
+  header that it includes at any depth too, `ccl_own_closure/2`: `nt1.c`'s `nt1a.h` includes `nt1b.h`, whose `sizeof(word[2])`
+  names `nt1.c`'s typedef, and read in place `nt1a.h` reads `nt1b.h` in place in its turn), and that no read
+  in its includer's scope made already (a header over a type macro's instance, 0.293: a second such read made no struct of the
+  instance that the first made, `unknown type name 'vector_int'` of `test/c/run/tvector.c`), is read in the includer's scope -- its typedefs, tags, objects and functions in force, as a read that met an instance is (0.293,
+  `ccl_inst_context/1`) --, preprocessed as the program's file is, so that the lowering takes its definitions as they are
+  (`ccl_read_unit/3`; a raw read's are the header's read preprocessed alone, `ir_hdr_resolve/2`); no cache keeps it, and it is
+  taken where it is made, whole or stopped -- its stop is clang's: `_Generic(1, word: 1, default: 0)` stopped the read alone at
+  its line, where clang says the header's later `return 1 + ;` --, else the read alone stands, its words or its refusal. SWI-Prolog's
+  `pl-global.h`, `pl-debug.h`, `pl-error.h` and 18 more of the headers that `pl-incl.h` includes name its types and include no
+  header of them: each read alone stopped, its read with its headers' text in place held `<sys/types.h>`'s `typedef struct { int
+  __val[2]; } __fsid_t;` as the program's text, and the probe said `typedef redefinition with different types ('struct __fsid_t'
+  vs 'struct __fsid_t')` at pl-global.h's name. Under the includer's `typedef long word;`, `_Generic(1, word: 1, default: 0)`,
+  `typedef word (*wfn)(word);` and a member `word (*f)(word);` stopped the read alone; `sizeof(word)` in an object's initializer,
+  a `_Static_assert`, an enumerator and a bound was refused; `enum { E8 = _Alignof(word *) };` was `the header could not be read`;
+  `sizeof(word[2])` was read whole as an object's index, `not lowered yet: sizeof(index(id(word),int(2)))`; and an unused
+  static's `_Alignof(word)`, the alignment of an object `word` to 1.6.188's walk. `test/c/ownread/tq1.c` to `tq13.c`, `ip1.c` to
+  `ip3.c`, `tw2.c`, `nt1.c`. (1.6.190)
+- ... AND A READ THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE IS THE UNIT'S, KEPT IN NO CACHE (1.6.190; `ccl_placed_since/1`,
+  `'$ccl_placed'`, as a read that met an instance is since 0.261): the program's file's read (`ccl_read_file_/3`) and a header's
+  (`ccl_include_read/2`) that took one, at any depth, are kept neither in the store nor in the process's cache. The store links
+  each `#include` of a read that it serves with the read alone (`ccl_kb_link/2`), under none of the includer's macros or
+  typedefs: the driver gate's check builds each file after its `-fsyntax-only` run, which kept the file's unit, and `tq7.c`,
+  `tq8.c` and `tq9.c` said what the read alone says, `not lowered yet: sizeof(index(id(word),int(2)))`, `the header ./tq8.h
+  could not be read` and `use of undeclared identifier 'word'`, where the run before them and clang say nothing; and `hk1.c`'s
+  `hk1a.h`, whose own `typedef long word;` its `hk1b.h` names, was kept with `hk1b.h` read in place and served with it read
+  alone, `use of undeclared identifier 'E8'`. The driver gate's check runs over the store. `test/c/ownread/hk1.c`. (1.6.190)
+- A READ THAT IS THROWN AWAY TAKES ITS NOTES WITH IT (1.6.190; `ccl_read_try/1`, `ccl_include_read/2`): a read's notes of what
+  it folds (`'$ccl_gnu_folds'`, `ccl_gnu_note/1`; 1.6.183) are its unit's item where it ends (`ccl_unit/3`) and the error's where
+  it throws, which the driver says after a refusal (1.6.187, `dr_read_folds/3`); a header's read that throws and that the reader
+  then throws away -- a raw read before the preprocessed one, a read preprocessed alone before the read in place, a read that
+  could not be made -- left them to its includer, which said them as its own. `nt2.c`, `#define W2 2` and `typedef long word;`
+  before `#include "nt2a.h"`, whose `nt2b.h` holds `enum { E8 = _Alignof(word *) };`: `nt2a.h` read alone, `nt2b.h`'s text in it
+  where no `word` is, said `./nt2a.h:1: warning: '_Alignof' applied to an expression is a GNU extension`, and over the store,
+  `nt2b.h` read alone by the store's link, `./nt2b.h:1:`, where clang says nothing. A refused read whose header is then read in
+  place keeps its notes still: an own header's notes are said by no road (WHAT 1.6.190 LEAVES), and those that stay are said as
+  the includer's, clang's words of the header's line, so no check tells it apart, and the broken copy of its guard was not
+  caught. `test/c/ownread/nt2.c`. (1.6.190)
 - A HEADER READ AS THE PROGRAM'S FILE IS GIVES ITS OWN `#include`s THE CONFIGURATION AT EACH (0.298; `ccl_inc_cfg_at/2`
   over `'$ccl_cfgs_of'`, which `ccl_pp_own_parse/3` sets for its parse): its own run notes them by its lines, as the
   program's file's run does (0.239), and the read of a header that it includes takes the one at its line. No store keeps
@@ -25432,7 +25487,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): the program's own header is read alone, under the configuration at
   its `#include`, and a header that is not whole without its includer's text -- SWI-Prolog's `pl-data.h`, `os/pl-buffer.h`,
   `pl-global.h` (`#error "Word must be 8 bytes"`, `use of undeclared identifier 'word'`, `field has incomplete type`) -- is read
-  again, preprocessed with its headers' text, as one stream: the probe's `#include "pl-incl.h"` takes 125 s where clang takes less
+  again in its includer's scope since 1.6.190, and where that read is not whole, preprocessed with its headers' text, as one stream: the probe's `#include "pl-incl.h"` takes 125 s where clang takes less
   than one, and a read that stops in such a stream names its file by the stretch of its tokens; a header that ends inside a struct
   which its includer goes on with is read as a unit of its own, `expected '}'` at its end where clang reads on into the includer; a
   header that includes its includer, read where its includer's read noted no configuration, runs the includer's directives whole,
@@ -25440,10 +25495,23 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   with another alignment keeps its first declaration's, `typedef unsigned int word __attribute__((aligned(8)))` after `typedef
   unsigned int word;` aligned at four where clang has eight; the run stops at its first directive's error, where clang says each
   (`#else after #else` twice, an own header's open `#if` and the includer's stray `#endif`); and an enumerator's value before a
-  stray token, `A = 1 2`, is `syntax error: could not read this item` where clang says `expected '}' or ','`. AND THE
-  REPORT'S THIRD POINT IS NOT WHOLE: `pl-thread.c` under a `config.h` that gives the sizes, the probe's other stubs empty, ends
-  with `out of memory` after 701 s under the cap of 2.8 GB, where clang reads it in 0.2 s; the fold of a typedef's own alignment
-  was one cause, and the other is not found yet.
+  stray token, `A = 1 2`, is `syntax error: could not read this item` where clang says `expected '}' or ','`. The report's third
+  point is WHAT 1.6.190 LEAVES.
+- WHAT 1.6.190 LEAVES (the report over SWI-Prolog's sources, its third point): `pl-thread.c` under stubs of the probe's own --
+  a `config.h` that gives the sizes and `O_PLMT`, a small VM table and the 83 atom and functor names that the file uses, over
+  which clang 23 reads it with no error in 0.2 s -- does not end in 900 s under the cap of 2.8 GB (before the reads in place at
+  any depth, `out of memory` after 542 s): each of its
+  own headers is read alone, and again in its includer's scope where that read is not its text in place (1.6.190), no read in
+  place kept, and SWI-Prolog's 22 headers name `pl-incl.h`'s types and macros. The probe's `#include "pl-incl.h"` takes 215 s and
+  stops at `os/pl-cstack.h:59`, `c_stack_info *CStackSize(void);`, whose `CStackSize` is `LDFUNC(CStackSize, _)` over
+  `M_IFEMPTY(LDFUNC_DECLARATIONS)` while the header's own `#define LDFUNC_DECLARATIONS` stands, `syntax error: could not read this
+  item` where clang reads on. The road is the program's own headers read as one stream in the includer's place, as clang reads
+  them. And an own header's error in a value that an includer's macro writes, `static int wv = B_OUT;` under `#define B_OUT (B_IN
+  + 1)` with no `B_IN` yet, says no `expanded from macro 'B_OUT'` note at the includer's line, as clang does. And an own header's
+  notes of what its read folds (1.6.183 to 1.6.185: a comma of no effect, an array that folds, a logical operator's constant) are
+  its unit's item, which no word of the driver says: `int g1[(0, 2)];` and `enum { E1 = 1 || 2 };` in an own header say nothing,
+  where clang says `left operand of comma operator has no effect`, `variable length array folded to constant array as an
+  extension` and `use of logical '||' with constant operand` at the header's lines, as it does for the program's file.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

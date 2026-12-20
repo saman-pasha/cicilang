@@ -193,7 +193,7 @@ ccl_read_file_(File, AST, Rest) :-
 %% NOR IS A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261): what it holds is the unit's -- an instance stands where the
 %% unit first used it, and a later use names it alone (ccl_tmacro_instance/5) -- so it is read again in each unit
 ccl_read_file_(File, AST, Rest) :-
-    ( nb_current('$pp_ftm', FT0) -> true ; FT0 = [] ), ccl_inst_mark(IM),
+    ( nb_current('$pp_ftm', FT0) -> true ; FT0 = [] ), ccl_inst_mark(IM), ccl_placed_mark(PlC),
     catch(catch(catch(ccl_live_top(File, Tokens), lexical(L), throw(error(syntax_error(cicilang_ast(File, lexical, line(L))), cicilang_ast(File)))), lexical_char(LC, C), throw(error(syntax_error(cicilang_ast(File, char(C), line(LC))), cicilang_ast(File)))),   % the user's file through the preprocessor
           pp_error(PL, PM), throw(error(pp_error(PM), here(File, PL)))),                                                                     % its own #error, an #embed of nothing
     ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text the run put in place, taken before the parse, whose reads of own headers run top runs of their own (0.310)
@@ -202,7 +202,7 @@ ccl_read_file_(File, AST, Rest) :-
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_friend_fns(AST0, FNs), b_setval('$ccl_friend_fns', f(FNs)), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
-    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1)
+    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
 %% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a
 %% second definition: in C '$ccl_live' (ccl_redefinitions/3), in C++ '$cpp_live', which the desugaring's walks of the kinds
 %% and of the definitions read after the parse (1.6.42, cpp_live_units/2); a run that throws or fails records nothing, and
@@ -438,7 +438,7 @@ ccl_ensure_globals :-
       nb_setval('$ccl_lm_units', []), nb_setval('$ccl_lm_raws', []),   % the prints and the kept trees of the files that #line maps (ccl_lm_note/2, ccl_door_tree/3, 1.6.166)
       nb_setval('$ccl_lang', c), nb_setval('$ccl_lang_forced', none), ccl_fn_templates_put([]), nb_setval('$ccl_class', []), nb_setval('$ccl_inc_kind', local), nb_setval('$ccl_hash', line), nb_setval('$ccl_lib_unit', no),
       nb_setval('$ccl_targ', 0), nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tt_pending', []), nb_setval('$ccl_tt_frames', []), nb_setval('$ccl_vparams', []), nb_setval('$ccl_vhead', []),
-      nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_inst_count', 0), nb_setval('$ccl_hoist', []),
+      nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_inst_count', 0), nb_setval('$ccl_placed', 0), nb_setval('$ccl_hoist', []),
       ( nb_current('$ccl_std', _) -> true ; nb_setval('$ccl_std', 17) ),
       ccl_seed_template_names(Seed), ccl_templates_put(Seed),
       ( catch(ccl_lex_native('', 1, line, c, _, _), _, fail) -> nb_setval('$ccl_lexer', native) ; nb_setval('$ccl_lexer', dcg) ),
@@ -468,8 +468,60 @@ ccl_rest_any --> [].
 ccl_include(Spec, R) :-
     ccl_global('$ccl_file', From, none),
     (   ccl_resolve_include(Spec, From, Path)
-    ->  ( sub_atom(Path, _, 3, 0, '.pl') -> ccl_load_macros(Path, Preds), R = macros(Path, Preds) ; ccl_inc_kind(Spec, Kind), nb_setval('$ccl_inc_kind', Kind), ( ccl_own_header(Path) -> ccl_include_read(Path, R) ; pp_sans_user(ccl_include_read(Path, R)) ) )
+    ->  ( sub_atom(Path, _, 3, 0, '.pl') -> ccl_load_macros(Path, Preds), R = macros(Path, Preds) ; ccl_inc_kind(Spec, Kind), nb_setval('$ccl_inc_kind', Kind), ( ccl_own_header(Path) -> ccl_include_own(Path, R) ; pp_sans_user(ccl_include_read(Path, R)) ) )
     ;   R = missing ).
+%% AN OWN HEADER THAT ITS READ ALONE DID NOT READ WHOLE IS READ AGAIN IN ITS INCLUDER'S SCOPE (1.6.190; C17 6.10.2/3, the
+%% directive is replaced by the header's text): in C, the read at the #include of the includer's parse, its typedefs, tags,
+%% objects and functions in force (ccl_inst_context/1, '$ccl_inscope'), as a read that met an instance is (0.293); no cache keeps
+%% it, and it is taken where it is made. SWI-Prolog's pl-global.h, pl-debug.h, pl-error.h and 18 more of the headers that
+%% pl-incl.h includes name its types -- `word', `Word', `LocalFrame' -- and include no header of them: each read alone stopped, and
+%% the read of its tokens with its headers' text in place held <sys/types.h>'s `typedef struct { int __val[2]; } __fsid_t;' as
+%% the program's text, `typedef redefinition with different types ('struct __fsid_t' vs 'struct __fsid_t')' at pl-global.h's
+%% name. AND ONE WHOSE READ ALONE THE READER REFUSED: `sizeof(word[2])' of a header under its includer's `typedef long word;' was
+%% `use of undeclared identifier 'word'' at the header's line, where clang reads the header with no word; and one that it could not
+%% read, `enum { E8 = _Alignof(word *) };', `the header could not be read: nothing that it declares is known'. A read in place that
+%% stops is taken too, its stop clang's -- `_Generic(1, word: 1, default: 0)' stopped the read alone at its line, where clang says
+%% the header's later `return 1 + ;' --, and one that the reader refuses or could not make leaves the read alone, its words or its
+%% refusal
+ccl_include_own(Path, R) :- catch(ccl_include_read(Path, R0), E, true),
+    (   var(E) -> ccl_include_in_place(Path, R0, R)
+    ;   E = error(refusal(_, _), _), ccl_include_in_place(Path, failed, R1), R1 \== failed -> R = R1
+    ;   throw(E) ).
+ccl_include_in_place(Path, R0, R) :- \+ ccl_lang(cpp), ( R0 = file(Path, _, partial(_, _, _)) ; R0 = file(Path, unreadable, _) ; R0 == failed ; R0 = file(Path, _, unit(_)), ccl_names_includer_typedef(Path) ),
+    \+ ccl_reading(Path), \+ nb_current('$ccl_in_place', Path), \+ ccl_inst_context(Path),   % ... and no read in its scope already (0.293): a second made no struct of the instance that the first made, `unknown type name 'vector_int''
+    ( nb_current('$ccl_in_place', P0) -> true ; P0 = none ), nb_setval('$ccl_in_place', Path),
+    ( ccl_read_try(ccl_include_read(Path, R1)) -> true ; R1 = none ), nb_setval('$ccl_in_place', P0),
+    ( R1 = file(Path, _, unit(_)) ; R1 = file(Path, _, partial(_, _, _)) ), !, R = R1, ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C).
+ccl_include_in_place(_, R, R).
+%% A READ THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE IS THE UNIT'S, as one that met an instance is (ccl_inst_since/1): no
+%% cache keeps it, the program's file's (ccl_read_file_/3) or a header's (ccl_include_read/2). The store links each include of a
+%% read that it serves with the read alone (ccl_kb_link/2), under none of the includer's macros or typedefs: a build after the
+%% -fsyntax-only run of the same file was served the unit that the run kept, and said what the read alone says, `not lowered yet:
+%% sizeof(index(id(word),int(2)))', `the header ./tq8.h could not be read' -- the driver gate's first run of 1.6.190
+ccl_placed_mark(C) :- ccl_global('$ccl_placed', C, 0).
+ccl_placed_since(C0) :- ccl_global('$ccl_placed', C, 0), C > C0.
+%% A READ THAT IS THROWN AWAY TAKES ITS NOTES WITH IT (1.6.190): a read's notes of what it folds ('$ccl_gnu_folds', ccl_gnu_note/1)
+%% are its unit's item where it ends (ccl_unit/3), and the error's where it throws, which the driver says after a refusal (1.6.187,
+%% dr_read_folds/3); a read that throws and that the reader then throws away left them to its includer, which said them as its
+%% own: `typedef long word;' and `#define W2 2' before `#include "n6a.h"', n6a.h's `#include "n6b.h"', and n6b.h's `enum { E8 =
+%% _Alignof(word *) };' -- n6a.h read alone, n6b.h's text in it where no `word' is, said `./n6a.h:1: warning: '_Alignof' applied
+%% to an expression is a GNU extension' where clang reads the program with no word
+ccl_read_try(G) :- ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ), ( catch(G, _, fail) -> true ; nb_setval('$ccl_gnu_folds', G0), fail ).
+%% ... AND ONE THAT NAMES A TYPEDEF OF ITS INCLUDER'S, which its read alone did not know: read whole, `sizeof(word[2])' was the
+%% index of an object `word', and the walk of the unit's unused statics (1.6.188) said `use of undeclared identifier 'word''. A word
+%% of the header's lines (pp_own_header_info/4) that is a typedef in force at the #include ('$ccl_envs'): a seed's or one that the
+%% header declares itself is read in place too, which costs a read and changes no word. A WORD OF AN OWN HEADER THAT IT INCLUDES,
+%% AT ANY DEPTH, TOO (ccl_own_closure/2): `typedef long word;', `#include "n1a.h"', and n1a.h's `#include "n1b.h"' over n1b.h's
+%% `sizeof(word[2])' -- n1a.h was read alone, and n1b.h in n1a.h's read alone, where no `word' is; read in place, n1a.h reads
+%% n1b.h in place in its turn
+ccl_names_includer_typedef(Path) :- ccl_own_closure(Path, Hs), member(H, Hs), pp_own_header_info(H, Ws, _, _), member(W, Ws), ccl_set_has('$ccl_envs', W), !.
+%% the own headers that a header's local #include lines name, at any depth, the header first (pp_own_header_info/4)
+ccl_own_closure(Path, Hs) :- ccl_own_closure_([Path], [], Hs0), reverse(Hs0, Hs).
+ccl_own_closure_([], Hs, Hs).
+ccl_own_closure_([Q|Qs], Seen, Hs) :-
+    (   memberchk(Q, Seen) -> ccl_own_closure_(Qs, Seen, Hs)
+    ;   pp_own_header_info(Q, _, Qs1, _) -> append(Qs, Qs1, Qs2), ccl_own_closure_(Qs2, [Q|Seen], Hs)
+    ;   ccl_own_closure_(Qs, Seen, Hs) ).
 %% THE CONFIGURATION AT AN #include OF THE USER'S FILE (0.239; pp_inc_config/2), which its top run noted by line: the
 %% reader reads the header under it; a header's own includes are read under the header's
 ccl_inc_cfg_at(L, Cfg) :- ccl_global('$ccl_reading', Rd, []), ( Rd == [] -> true ; Rd = [P|_], nb_current('$ccl_cfgs_of', P) ), nb_current('$pp_inc_cfgs', Cs), memberchk(L-Cfg, Cs), !.
@@ -706,7 +758,7 @@ ccl_include_read(Path, cyclic(Path)) :- ccl_reading(Path), !.
 ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_unit_cached(Path, How, Unit), !.
 ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
 ccl_include_read(Path, file(Path, How, Unit)) :-
-    ccl_reading_push(Path), ccl_inst_mark(IM), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ), ccl_weak_saved(Wk),
+    ccl_reading_push(Path), ccl_inst_mark(IM), ccl_placed_mark(PlC), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ), ccl_weak_saved(Wk),
     ( nb_current('$ccl_cfg_inner', CI0) -> true ; CI0 = no ), nb_setval('$ccl_cfg_inner', no),
     (   catch(ccl_read_unit(Path, How0, Unit0), E, true)
     ->  ( var(E) -> How = How0, Unit = Unit0 ; How = unreadable, Unit = none, ( E = error(refusal(_, _), _), ccl_own_header(Path) -> RE = E ; true ) )
@@ -714,12 +766,13 @@ ccl_include_read(Path, file(Path, How, Unit)) :-
     ( nb_getval('$ccl_cfg_inner', yes) -> Inner = yes ; Inner = no ), nb_setval('$ccl_cfg_inner', CI0),
     ( Sc == yes -> ccl_inscope_pop(Path) ; true ),
     ccl_reading_pop(Path), ccl_weak_put(Wk),
-    ( nonvar(RE) -> throw(RE) ; true ),   % A REFUSAL IN THE PROGRAM'S OWN HEADER IS THE BUILD'S, at the header's line (0.298): it was the header `could not be read', and the build failed at a name that the header declares, `undeclared(t)'
-    (   ( ccl_inst_since(IM) ; Sc == yes ; ccl_pack_header(Path) ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), is the unit's: kept in neither cache
+    ( nonvar(RE) -> throw(RE) ; How == unreadable -> nb_setval('$ccl_gnu_folds', G0) ; true ),   % a read that could not be made takes its notes with it (1.6.190, ccl_read_try/1); A REFUSAL IN THE PROGRAM'S OWN HEADER IS THE BUILD'S, at the header's line (0.298): it was the header `could not be read', and the build failed at a name that the header declares, `undeclared(t)'
+    (   ( ccl_inst_since(IM) ; ccl_placed_since(PlC) ; Sc == yes ; ccl_pack_header(Path) ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), OR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1), is the unit's: kept in neither cache
     ;   ccl_unit_cache(Path, How, Unit),
         ( How == unreadable -> true ; How == summary -> true ; ccl_lang(cpp), How == preprocessed -> true ; Inner == yes -> true ; ccl_kb_remember(Path, included(How), Unit) ) ).   % ... or one that read a header of its own under its own run's configuration (0.298, ccl_inc_cfg_at/2): in the process only
 %% the unit has an instance where it includes the program's own header (ccl_own_header/1), and the read is not a
 %% library header's: the header is read in its includer's scope (ccl_unit/3), in each read that the include makes of it
+ccl_inst_context(Path) :- nb_current('$ccl_in_place', Path), !.   % ... or one that its read alone did not read whole (1.6.190, ccl_include_in_place/3)
 ccl_inst_context(Path) :- \+ nb_current('$ccl_lib_unit', yes), ccl_own_header(Path), ( nb_current('$ccl_instances', [_|_]) -> true ; ccl_user_macro_files ).
 %% ... OR A MACRO FILE OF ITS OWN, past the global macros of every file (0.298): `vector<int> items;' in a header that
 %% includes no <vector.pl>, under a unit that includes it before the header and has made no instance yet -- the header
@@ -801,15 +854,15 @@ ccl_read_unit(Path, How, Unit) :-
 %% so it is read where the unit includes it, under the unit's instances
 ccl_read_unit(Path, How, Unit) :-
     ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM),
-    ( catch(ccl_parse_file(Path, U0, Info0), _, fail) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
+    ( ccl_read_try(ccl_parse_file(Path, U0, Info0)) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
     ccl_global('$ccl_instances', I1, []),
     (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0)
-    ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),
-            catch(ccl_pp_own_parse(Path, U2, Info2), _, fail), Info2 == whole
+    ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; nb_current('$ccl_in_place', Path) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),   % ... or one read in its includer's scope (1.6.190, ccl_include_in_place/3), whose definitions the lowering takes as they are where a raw read's are the header's read preprocessed alone (ir_hdr_resolve/2)
+            ccl_read_try(ccl_pp_own_parse(Path, U2, Info2)), Info2 == whole
         ->  How = preprocessed, Unit = U2
         ;   nb_setval('$ccl_instances', I1), How = raw, Unit = U0 )
     ;   Info0 == whole                                                    % whole, with a header inside that was not read whole (0.290; below), or a library header's with an item in a conditional's arm or one that names a macro (1.6.166, ccl_raw_lib_arms/2, ccl_raw_lib_names/2)
-    ->  (   nb_setval('$ccl_instances', I0), catch(ccl_pp_parse(Path, U1, Info1, Files), _, fail), Info1 == whole, \+ ccl_pp_errored
+    ->  (   nb_setval('$ccl_instances', I0), ccl_read_try(ccl_pp_parse(Path, U1, Info1, Files)), Info1 == whole, \+ ccl_pp_errored
         ->  How = preprocessed, Unit = U1, ccl_pp_macros(Ms), ccl_kb_remember_macros(Path, Files, Ms)
         ;   nb_setval('$ccl_instances', I1), How = raw, Unit = U0 )
     ;   nb_setval('$ccl_instances', I0), ccl_pp_parse(Path, U1, Info1, Files) -> How = preprocessed, ccl_partial(U1, Info1, Unit), ccl_pp_macros(Ms), ccl_kb_remember_macros(Path, Files, Ms)
@@ -824,7 +877,14 @@ ccl_read_unit(Path, How, Unit) :-
 ccl_raw_not_its_text(Path, unit(Is)) :- catch(pp_source(Path, Lines), _, fail), ccl_hdr_directives(Lines, Ds),
     (   ccl_hdr_conditional(Ds) -> true
     ;   member(define(N), Ds), \+ ccl_hdr_guard(Ds, N), ccl_items_name(Is, N) -> true
+    ;   ccl_nested_defines(Path, Ns), member(N, Ns), ccl_items_name(Is, N) -> true   % ... or a macro of an own header that it includes (1.6.190, below)
     ;   nb_current('$pp_ftm', F), member(N-user(_, _), F), ccl_items_name(Is, N) ), !.   % ... or a macro of the configuration at its #include: its includer's (0.298, pp_inc_user_macros/4)
+%% ... OR A MACRO THAT AN OWN HEADER WHICH IT INCLUDES DEFINES, AT ANY DEPTH (1.6.190; C17 6.10.2/3, the included text's
+%% #define rewrites the includer's later lines): `#include "fm.h"', where fm.h is `#define WORD long', and `WORD ga(void);'
+%% was read raw, `WORD' a type name that nothing declares, and said `unknown type name 'WORD'' where clang reads the header
+%% with no word. The defines of each own header that a local #include of the header names, and of theirs (ccl_own_closure/2)
+ccl_nested_defines(Path, Ns) :- ccl_own_closure(Path, [_|Hs]),
+    findall(N, ( member(Q, Hs), catch(pp_source(Q, Lines), _, fail), ccl_hdr_directives(Lines, Ds), member(define(N), Ds) ), Ns).
 %% a header that the raw read is not, known before it runs: a conditional past its guard, or an includer's macro of the
 %% configuration (`N-user(Ps, Cs)', pp_inc_user_macros/4) that the header's own words name
 ccl_pre_not_its_text(Path) :- catch(pp_source(Path, Lines), _, fail),
