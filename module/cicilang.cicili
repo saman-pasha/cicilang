@@ -279,7 +279,7 @@
   ;; ccl_version(-Atom): THE VERSION. Every commit raises it (owner's rule),
   ;; one number per change; `cicili --version' prints it with LLVM's.
   (func ccl_p_version ((coco_engine * e) (size_t g)) (out int)
-        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.187")))
+        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.188")))
 
   ;; ccl_cocolog_version(-Atom): the engine's own version text, from the
   ;; running binary (coco_version_text is cocolog's, resolved at load like
@@ -737,16 +737,71 @@
           (while (>= k 0) (ccl_lx_putc x (cast int (nth k tmp))) (set k (- k 1)))
           (set (nth 0 args) (coco_m_new_atom (-> x e) (-> x buf)))
           (return (coco_make (-> x m) "big" 1 args))))
-  (static) (func ccl_lx_emit_int ((ccl_lx * x) (u64 v) (size_t j) (i64 line) (int hex))
+  ;; A LITERAL PAST 64 BITS (1.6.188): its value as the DCG's (ccl_hex_int/2, ccl_bin_int/2, ccl_octal_int/2, ccl_int_value/2),
+  ;; `0x' and its lowercase hex digits for a hex, binary or octal one, a decimal one's digits, where the u64 lost its high bits --
+  ;; `0x1ffffffffffffffff' arrived as `0xffffffffffffffff' and `0x10000000000000001' as 1, and the driver says clang's error of it
+  ;; (pp_big_past64/1); 0 where 64 bits hold the value. The digits from FROM to TO, the separators and the zeros before them aside
+  (static) (func ccl_lx_bigtext ((ccl_lx * x) (size_t from) (size_t to) (int base)) (out size_t)
+        (let ((char dg [520]) (char bt [1600]) (int n . 0) (int nb . 0) (int i . 0) (int g . 0) (int h . 0) (int c . 0) (size_t q . 0) (size_t args [1]))
+          (set q from)
+          (while (< q to)
+            (set c (ccl_lx_at x q))
+            (if (and (!= c 39) (and (< n 512) (or (> n 0) (!= c 48))))
+                (block (set (nth n dg) (cast char c)) (set n (+ n 1))))
+            (set q (+ q 1)))
+          (set (nth n dg) 0)
+          (if (== base 10)
+              (block
+                (if (or (< n 20) (and (== n 20) (<= (strcmp dg "18446744073709551615") 0))) (return 0))
+                (set (-> x bn) 0)
+                (set i 0)
+                (while (< i n) (ccl_lx_putc x (cast int (nth i dg))) (set i (+ i 1))))
+              (if (== base 16)
+                  (block
+                    (if (<= n 16) (return 0))
+                    (set (-> x bn) 0)
+                    (ccl_lx_putc x 48) (ccl_lx_putc x 120)
+                    (set i 0)
+                    (while (< i n)
+                      (set c (cast int (nth i dg)))
+                      (ccl_lx_putc x (? (and (>= c 65) (<= c 70)) (+ c 32) c))
+                      (set i (+ i 1))))
+                  (block
+                    (set i 0)
+                    (while (< i n)                                                    ; the bits, the first the most significant: one a binary digit, three an octal one
+                      (set c (- (cast int (nth i dg)) 48))
+                      (if (== base 2)
+                          (block (set (nth nb bt) (cast char c)) (set nb (+ nb 1)))
+                          (block (set (nth nb bt) (cast char (/ c 4))) (set (nth (+ nb 1) bt) (cast char (% (/ c 2) 2))) (set (nth (+ nb 2) bt) (cast char (% c 2))) (set nb (+ nb 3))))
+                      (set i (+ i 1)))
+                    (set g 0)
+                    (while (and (< g nb) (== (nth g bt) 0)) (set g (+ g 1)))
+                    (if (<= (- nb g) 64) (return 0))
+                    (set (-> x bn) 0)
+                    (ccl_lx_putc x 48) (ccl_lx_putc x 120)
+                    (set h (% (- nb g) 4))                                             ; the first hex digit holds the bits over a multiple of four
+                    (if (== h 0) (set h 4))
+                    (while (< g nb)
+                      (set c 0)
+                      (set i 0)
+                      (while (< i h) (set c (+ (* c 2) (cast int (nth (+ g i) bt)))) (set i (+ i 1)))
+                      (ccl_lx_putc x (? (< c 10) (+ 48 c) (+ 87 c)))
+                      (set g (+ g h))
+                      (set h 4)))))
+          (set (nth 0 args) (coco_m_new_atom (-> x e) (-> x buf)))
+          (return (coco_make (-> x m) "big" 1 args))))
+  (static) (func ccl_lx_emit_int ((ccl_lx * x) (u64 v) (size_t j) (i64 line) (int hex) (size_t big))
         (let ((size_t k . 0))
           (set k (? (== (-> x sfx) 7) (-> x k_ullong) (? (== (-> x sfx) 6) (-> x k_llong) (? (== (-> x sfx) 5) (-> x k_ubitint) (? (== (-> x sfx) 4) (-> x k_bitint) (? (== (-> x sfx) 3) (-> x k_ulong) (? (== (-> x sfx) 2) (-> x k_long) (? (== (-> x sfx) 1) (-> x k_uint) (-> x k_int)))))))))
           (if (-> x imag)                                                          ; `3i': an integer imaginary literal, its suffix naming the kind (0.104): i, ui, li, uli; a _BitInt suffix the int kinds
               (set k (? (== (-> x sfx) 7) (-> x k_imagulli) (? (== (-> x sfx) 6) (-> x k_imaglli) (? (== (-> x sfx) 3) (-> x k_imaguli) (? (== (-> x sfx) 2) (-> x k_imagli) (? (or (== (-> x sfx) 1) (== (-> x sfx) 5)) (-> x k_imagui) (-> x k_imagi))))))))
-          (if (and hex (and (== (-> x sfx) 0) (and (> v (cast u64 2147483647)) (<= v (cast u64 4294967295)))))   ; a hex, octal or binary literal with no suffix past INT_MAX that an unsigned int holds IS one (0.201; C 6.4.4.1/5), as the DCG's ccl_int_end//4
+          (if (and (== big 0) (and hex (and (== (-> x sfx) 0) (and (> v (cast u64 2147483647)) (<= v (cast u64 4294967295))))))   ; a hex, octal or binary literal with no suffix past INT_MAX that an unsigned int holds IS one (0.201; C 6.4.4.1/5), as the DCG's ccl_int_end//4
               (set k (? (-> x imag) (-> x k_imagui) (-> x k_uint))))
-          (if (>= v (cast u64 1152921504606846976))
-              (ccl_lx_tok x k (ccl_lx_big x v hex) line)
-              (ccl_lx_tok x k (coco_m_new_int (-> x e) (cast i64 v)) line))
+          (if big
+              (ccl_lx_tok x k big line)                                                ; past 64 bits, its whole value (1.6.188, ccl_lx_bigtext)
+              (if (>= v (cast u64 1152921504606846976))
+                  (ccl_lx_tok x k (ccl_lx_big x v hex) line)
+                  (ccl_lx_tok x k (coco_m_new_int (-> x e) (cast i64 v)) line)))
           (set (-> x i) j)))
   ;; A USER-DEFINED FLOATING LITERAL (C++ only, 0.160): a literal with no suffix of its own followed by an identifier is ONE
   ;; token, `tok(floatudl, fs(Text, Suffix), L)', its text as a long double's is kept, so the literal operator takes the long
@@ -766,7 +821,7 @@
           (set (-> x i) j)))
   (static) (func ccl_lx_number ((ccl_lx * x) (i64 line)) (out int)
         (let ((size_t i0 . 0) (size_t j . 0) (size_t dend . 0) (size_t fstart . 0) (size_t fend . 0) (size_t k . 0) (size_t q . 0)
-              (int c . 0) (int allocts . 1) (u64 v . 0))
+              (int c . 0) (int allocts . 1) (u64 v . 0) (size_t bg . 0))
           (set i0 (-> x i))
           (set j i0)
           (set c (ccl_lx_at x (+ j 1)))
@@ -801,7 +856,8 @@
                             (return 1)))
                       (return 0)))
                 (if (== k 0) (return 0))
-                (ccl_lx_emit_int x v (ccl_lx_int_suffix x j) line 1)
+                (set bg (ccl_lx_bigtext x (+ i0 2) j 16))
+                (ccl_lx_emit_int x v (ccl_lx_int_suffix x j) line 1 bg)
                 (return 1)))
           (if (and (== (ccl_lx_at x j) 48) (or (== c 98) (== c 66)))
               (block
@@ -814,7 +870,8 @@
                         ((and (== (ccl_lx_at x j) 39) (ccl_lx_bin (ccl_lx_at x (+ j 1)))) (set j (+ j 1)))
                         (#t break)))
                 (if (== k 0) (return 0))
-                (ccl_lx_emit_int x v (ccl_lx_int_suffix x j) line 1)
+                (set bg (ccl_lx_bigtext x (+ i0 2) j 2))
+                (ccl_lx_emit_int x v (ccl_lx_int_suffix x j) line 1 bg)
                 (return 1)))
           (while (or (ccl_lx_digit (ccl_lx_at x j))
                      (and (== (ccl_lx_at x j) 39) (ccl_lx_digit (ccl_lx_at x (+ j 1)))))
@@ -853,12 +910,14 @@
                       (set v 0)
                       (set q i0)
                       (while (< q dend) (if (!= (ccl_lx_at x q) 39) (set v (+ (* v 8) (cast u64 (- (ccl_lx_at x q) 48))))) (set q (+ q 1)))
-                      (ccl_lx_emit_int x v (ccl_lx_int_suffix x dend) line 1)
+                      (set bg (ccl_lx_bigtext x i0 dend 8))
+                      (ccl_lx_emit_int x v (ccl_lx_int_suffix x dend) line 1 bg)
                       (return 1)))))
           (set v 0)
           (set q i0)
           (while (< q dend) (if (!= (ccl_lx_at x q) 39) (set v (+ (* v 10) (cast u64 (- (ccl_lx_at x q) 48))))) (set q (+ q 1)))
-          (ccl_lx_emit_int x v (ccl_lx_int_suffix x dend) line 0)
+          (set bg (ccl_lx_bigtext x i0 dend 10))
+          (ccl_lx_emit_int x v (ccl_lx_int_suffix x dend) line 0 bg)
           (return 1)))
   ;; a pp-number, in the preprocessor's mode: digits, letters, dots, a sign after an exponent letter; as spelled
   (static) (func ccl_lx_pp_number ((ccl_lx * x) (i64 line))

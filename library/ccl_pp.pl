@@ -1687,10 +1687,29 @@ pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs),
     findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, C, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, C, M, Fl)).
 pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
 pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,
-    findall(e(L, C, 'integer literal is too large to be represented in a signed integer type, interpreting as unsigned', ' [-Wimplicitly-unsigned-literal]'),
-            ( member(tok(K, big(A), L), Tokens), memberchk(K, [int, long, llong]), pp_big_unsigned(A), integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, A), C is B + Len ), Es).
+    findall(e(L, C, M, Fl),
+            ( member(tok(K, big(A), L), Tokens), integer(L),
+              (   memberchk(K, [int, long, llong]), pp_big_unsigned(A) -> M = 'integer literal is too large to be represented in a signed integer type, interpreting as unsigned', Fl = ' [-Wimplicitly-unsigned-literal]'
+              ;   memberchk(K, [int, uint, long, ulong, llong, ullong]), pp_big_past64(A) -> M = 'integer literal is too large to be represented in any integer type', Fl = error ),
+              nth1(L, Phys, Line), pp_big_col(Line, A, C) ), Es).   % ... and one past 64 bits, clang's error (1.6.188, pp_big_past64/1)
 pp_big_warns(_, _, []).
-pp_big_unsigned(A) :- atom(A), atom_length(A, N), ( N =:= 19 -> A @>= '9223372036854775808' ; N =:= 20, A @=< '18446744073709551615' ).   % a decimal one by its length: the reader's atom of a hexadecimal one past 2^60 has eighteen characters at most, of an octal one twenty-two at least
+pp_big_unsigned(A) :- atom(A), \+ sub_atom(A, 0, 2, _, '0x'), atom_length(A, N), ( N =:= 19 -> A @>= '9223372036854775808' ; N =:= 20, A @=< '18446744073709551615' ).   % a decimal one, not a hexadecimal one of twenty characters, which a literal past 64 bits can be (1.6.188)
+%% A LITERAL PAST 64 BITS (1.6.188; clang's NumericLiteralParser, `integer literal is too large to be represented in any integer
+%% type', an error, its value then the low 64 bits as an unsigned long long): `0x1ffffffffffffffff' and `99999999999999999999'
+%% were an __int128 with no word -- the reader's atom of a hexadecimal, octal or binary one is `0x' and its digits, no zero
+%% before them; a decimal one its digits
+pp_big_past64(A) :- atom(A), atom_length(A, N), ( sub_atom(A, 0, 2, _, '0x') -> N > 18 ; \+ sub_atom(A, 0, 1, _, '-'), ( N > 20 ; N =:= 20, A @> '18446744073709551615' ) ), !.
+%% ... the column after the literal as the line writes it: a decimal one by its digits; a hexadecimal, binary or octal one, whose
+%% atom is no spelling of the line, by the line's number that the lexer reads as the same value; a line that writes none, a
+%% macro's use, none
+pp_big_col(Line, A, C) :- \+ sub_atom(A, 0, 2, _, '0x'), sub_atom(Line, B, Len, _, A), !, C is B + Len.
+pp_big_col(Line, A, C) :- sub_atom(A, 0, 2, _, '0x'), atom_codes(Line, Cs), pp_big_scan(Cs, 0, 0' , A, C), !.
+pp_big_scan([D|R], I, P, A, C) :- D >= 0'0, D =< 0'9, \+ pp_ident_start(P), \+ ( P >= 0'0, P =< 0'9 ), P =\= 0'., !, pp_big_run([D|R], Run, Rest), length(Run, N), I1 is I + N,
+    (   atom_codes(S, Run), catch(ccl_lex_atom(S, 0, [tok(_, big(A1), _)], []), _, fail), A1 == A -> C = I1
+    ;   last(Run, P1), pp_big_scan(Rest, I1, P1, A, C) ).
+pp_big_scan([X|R], I, _, A, C) :- I1 is I + 1, pp_big_scan(R, I1, X, A, C).
+pp_big_run([X|R], [X|Run], Rest) :- ( pp_ident_start(X) ; X >= 0'0, X =< 0'9 ; X =:= 39 ), !, pp_big_run(R, Run, Rest).
+pp_big_run(R, [], R).   % a decimal one by its length: the reader's atom of a hexadecimal one past 2^60 has eighteen characters at most, of an octal one twenty-two at least
 %% ... a line is walked where it can hold one: a `/' and a `*', a `?', a backslash at its end, or a state that the line before
 %% left -- a block comment (in), a line comment or a literal that a backslash continues (lc, str(Quote))
 pp_rawl([], _, _, _, _, []).

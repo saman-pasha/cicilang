@@ -504,6 +504,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.185 | a folded constant's `&&` and `||` of a constant, a comparison in parentheses and C's `_Alignof` noted where the read folds, a block's static initializer and C++'s folded ones among them; a compound literal's fold; a block's immediate words before its commas; sizeof of C's variable length array type no constant; an undeclared name under sizeof and `_Alignof` in clang's words; the read's notes around a unit's first error; `-MJ`; `-rtlib=`; C++20's volatile structured binding, and a template's binding over an array; the `-mno-fmv` check on a Mac | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 765, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 64 of 64 broken copies caught |
 | 1.6.186 | the mac job's `-MJ` check; an Apple system's `-MJ` entry as clang's driver writes it, `-target` and `--sysroot` joined and a link's temporary object as clang names it; `-arch`; `--driver-mode=`; cicilang++'s word of a `.c` input; a missing header before the read's stop; a structured binding's names as the hidden object's members, decltype's referenced type, a range-based for's volatile head and a reference to a const object's pointer member | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 772, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 58 of 58 broken copies caught |
 | 1.6.187 | the mac job's `-arch` check; `-arch`'s words in clang's order and the SDK's word after an `-arch` that clang does not know; `-MJ` under `$SDKROOT` and `-isysroot`, and a link's `-dumpdir` as written; an Apple triple of no version its platform's first version's to the embedded LLVM, the object's version load command as clang's; each enumerator that is no constant, a division by zero's note and the comma's word before the value's error; an object-like macro's body's escapes and a plain macro's argument's; `_Alignof(N *)`'s GNU word after its errors; an angle #include beside the C file read after the error | the chain: flow 0 findings, toolchain 17, reader 189, compile 748, driver 776, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 44 of 44 broken copies caught |
+| 1.6.188 | the words of a unit's later lines and of the program's own headers: an own header's global, syntax stop and unused statics, the note of the bracket that a stop leaves open, every type name that nothing declares at its line and a global's undeclared name beside them, an excess item's undeclared name, `_Alignof(N)`'s GNU word after its error, an enumerator's comma beside a call; a missing header after the read's stop; a macro's use by the body in force at its line; a literal past 64 bits, clang's error and the native lexer's whole value; `-arch` on a target that the compiler takes not | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 778, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 30 of 30 broken copies caught |
 
 ## M5 — the C++ mode
 
@@ -39287,3 +39288,100 @@ later ones, and got a case, `enum { P = f(), Q = 5, R = Q * 2, S = f(), T = R + 
 clang's two. It ran again with the ten copies of the `-arch` mend, after the flow gate's last run.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (552 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 189 ok (10 s); the compile gate GREEN, 748 ok and 0 failed (52 s); the driver GREEN, 776 ok and 0 failed (1457 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (227 s); the cross gate GREEN, 399 ok (427 s); the library read GREEN, 24 ok (224 s); the C++ gate GREEN, 2458 ok (1853 s); the ccllib gate GREEN, 806 ok (1940 s).
+
+## 1.6.188 — the words of a unit's later lines and of the program's own headers, a missing header after the read's stop, a macro's body in force, a literal past 64 bits, `-arch` on a target that the compiler takes not
+
+**1.6.188: A GROUP OF FOURTEEN ITEMS OF THE NOT DONE RECORDS OF 1.6.185 TO 1.6.187, AND THE FORMS BESIDE THEM.** The third group
+under the owner's rule of 1.6.185. Between its items the step ran probes of single files against clang 23 alone, with no store
+(`--no-kb`, as a warm store serves a kept build); the flow gate, the broken copies and the chain ran once over the group, in that
+order. The group was made while the chain over 1.6.187 ran, in a tree of its own.
+
+**THE MAC JOB OVER 1.6.187.** Run 50589162003, dispatched on 1.6.187's commit with the input `only` (the owner's rule of
+1.6.184), the driver gate's checks of `(1.6.187` and `dr_arch_opts/2)` on Apple silicon under macOS 15.8.3 and the SDK 15.5:
+the six checks ok -- 1.6.186's two of `-arch` and 1.6.187's four, `-arch`'s words in clang's order among them, the check that
+was RED over 1.6.186 --, the driver gate GREEN in 80 s and the job GREEN. 1.6.188's two checks, `-arch` on a target that the
+compiler takes not among them, are dispatched to the job on its commit; the verdict is the next step's.
+
+**THE PROGRAM'S OWN HEADERS.** Three of 1.6.187's records. A global of an own header whose initializer the lowering refuses,
+`int x = q;` of `ha.h`, was said at the includer's `#include` line; the lowering names the header and its line now. An own header's
+syntax stop was `syntax error: could not read this item`; the file's syntax stop's walk reads the header's own tokens now, and its
+words are clang's -- `expected expression`, `expected ')'` -- with clang's note of the bracket that the stop leaves open, `to match
+this '('`, which the file's own stops did not say either: `int f(int a,` over `int b;`, `if (1 {` and a body that the file's end
+leaves open, `expected '}'` and `to match this '{'`. And an own header's static function or object that the unit does not use said
+nothing of a name that nothing declares, as the lowering lowers what the unit uses alone; clang's Sema reads every definition. The
+unused definitions are walked for such a name now -- no `__` name, no enumerator, no function's own name, no callee --, and the
+first is the header's error at its line. A header of macros, enumerators and externs that its statics use says nothing, as clang's.
+
+**THE LATER LINES' TYPE NAMES.** clang's Sema goes on after `unknown type name` and says every one; the walk stopped at the first.
+It notes each now and raises them together in the file's order, one term's names a scan -- a declaration's specifiers and each
+declarator's type hold the specifiers' name again, so `foo_t x, y;` is one error and a struct's two members of it two. A member and
+a parameter of a later line are said at their own line, the first token of the name from the declaration's line that no word said
+yet, which the reader does not keep. An operand's undeclared type name of 1.6.183 is noted with them, where it was thrown and the
+rest dropped; and a global's undeclared name, `int a = sizeof(foo_t);`, is said with them where the walk found another, else by
+the lowering as before, so that the lowering's earlier words, `int a = 1.5;`'s, keep their place. `int a = _Alignof(foo_t *);` and
+`int c = sizeof(foo_t *);` are clang's four errors; the first line's two were said.
+
+**AN EXCESS ITEM THAT NAMES NOTHING DECLARED.** `int arr[2] = {1, 2, q};` at file scope was the excess warning and a build; clang
+reads each item before it checks the count, and says `use of undeclared identifier 'q'` alone. The lowering asks the excess items
+for such a name first now.
+
+**`_Alignof(N)` IN A FUNCTION, AND AN ENUMERATOR'S COMMA BESIDE A CALL.** Two of 1.6.185's and 1.6.187's records. The lowering said
+the GNU word of `_Alignof(bar_t)` at once, before the error of `bar_t`; the word comes after the error now, its spelling the line's
+own, C23's `alignof` by its name. And `A = (1, 2) + f()` said no comma's word, as the read notes a comma where it folds the value
+alone; the walk of the stopped enumeration says it before the value's error now, once a line.
+
+**A MISSING HEADER AFTER THE READ'S STOP.** 1.6.186's record. clang's parser goes on after its error, or asks for the token after
+the stop, and its preprocessor stops at the `#include` that finds no file. The driver finds the file's first such `#include` after
+the read's farthest line, with no conditional directive before it, from the file's text: `int a = ;` and `#include <nosuch.h>` a
+line later is the error, then the fatal error; `int a` and the directive, no token between them, the fatal error alone.
+
+**A MACRO'S BODY IN FORCE.** Found beside 1.6.187's record of a macro that a later `#define` replaces: the walk of the tokens with the
+bodies in place took the run's last body at every use, so a use of `#define S "ok"` before `#undef S` and `#define S "\x100"` said
+the second body's error, A FALSE ERROR OF A RIGHT PROGRAM, and an earlier body's words at none. The file's own `#define` and
+`#undef` lines name the body in force at each use's line now, a skipped group's aside, a function-like one's parameters with it,
+and a macro that the file `#undef`s before its end is walked too.
+
+**A LITERAL PAST 64 BITS.** Found beside the macros' probes: `0x1ffffffffffffffff` and `99999999999999999999` were an `__int128`
+with no word, where clang says `integer literal is too large to be represented in any integer type`, an error, and takes the low 64
+bits as an `unsigned long long`. The preprocessor's words of the file's text say the error now, a macro's literal by the walk, and
+the conversion's words name clang's type and value. AND THE NATIVE LEXER LOST THE HIGH BITS: its u64 took a hexadecimal, binary
+or octal literal past 64 bits modulo 2^64, `0x10000000000000001` was 1, where the DCG, the specification, kept them; it reads the
+atom from the digits now, as the DCG's -- reader check k189 holds the two to one token over nine literals. Its column is the line's
+number that the lexer reads as the same value, and `pp_big_unsigned/1` asks a decimal atom alone, as a hexadecimal one of twenty
+characters is no decimal past 2^63.
+
+**`-arch` ON A TARGET THAT THE COMPILER TAKES NOT.** 1.6.187's record. clang's driver stops at `unsupported option '-arch'` before the
+triple; the compiler's own `unknown target triple` came first. It is not said where an `-arch` is refused so.
+
+**THE CHAIN'S DRIVER GATE.** Its first run was RED in three checks, each a fault of the step's own. Two checks of 0.290 and
+1.6.36 held an own header's stop to `syntax error: could not read this item`, the words that the step replaces with clang's; they
+hold clang's `expected expression` now, which their titles named. And `int a = _Alignof(foo_t);` at file scope said the GNU word
+twice: the read's note of 1.6.185 says it there, and the step's call after the error said it again; the call is a function's alone
+now, and `al6.c` and a broken copy of the guard hold it. A FAULT OF THE STEP'S OWN ORDER: the watch of the chain stopped at the
+driver gate's RED while the chain went on, and the mends were made, and the two copies run, while the Mac's gate, the cross gate and
+the library read ran over the tree -- an edit of the library under a running gate, which the owner's rules forbid. The driver gate
+ran again over the mended tree, and the three gates that the edits met ran again after it, with the C++ and ccllib gates; the
+chain's numbers below are those runs'; the flow gate's is its run before the mend, one clause's head and goal. The watch of a
+chain waits for its end now.
+
+**WHAT IS LEFT.** A read that a refusal of the reader stops says none of the later lines' words (`int a[sizeof(foo_t)];`, 1.6.185's
+`ccl_undecl_operand/1`); a global's initializer that is no constant and one after it say the first alone (1.6.183's record); an
+own header's function whose body the file's end leaves open is said at the header's end, where clang says the includer's lines; and
+a macro that a header `#undef`s and defines again is walked by its last body. `RULES.md`'s WHAT 1.6.188 LEAVES.
+
+**THE FIXTURES AND THE CHECKS.** `test/c/laterwords/`, 95 files: the probes of the group, each the same as clang 23 with no store,
+and seven written for the broken copies -- `mi6.c`, a missing header in a conditional, `mu1.c` and `mu2.c`, a use after an `#undef`,
+the second under a later definition, `me16.c`, a skipped group's `#define` after the body in force, `lw4.c`, a global's undeclared
+name after a word of the lowering, `hn1.c` and `hn2.c`, a header's unused statics over its own enumerators -- and `al6.c`, from
+the chain's driver gate, below. The driver
+gate's two checks, 81 runs against clang's and twelve `-arch` commands; the reader's k189.
+
+**THE BROKEN COPIES.** 30 copies of the step's rules, each a tree with one rule broken, held to the fixtures of
+`test/c/laterwords` against clang 23, to the `-arch` check and to reader check k189 -- the native lexer's copy built into its
+own tree. Two were not caught at first: `ir_name_nowhere/1` without its enumerators and without its folded constants, and a use
+under an `#undef` taken by the last body. `hn1.c` and `hn2.c`, a header's unused statics over its own enumerators, catch the
+first; no form was found that the folded constants' guard decides -- a header's macro, a const object and an enumerator are each
+known by another goal --, and the guard is taken out. `mu2.c`, a use under an `#undef` with a later definition, catches the
+second. A thirtieth, of the guard that the chain's driver gate brought (`Fn \== file`), is caught by `al6.c`. All 30 are caught.
+
+**THE CHAIN.** THE CHAIN OVER THIS STEP, over this step's tree, the same library as the commit, each gate in a fresh home: the flow gate GREEN, 0 findings (587 s); the toolchain GREEN, 17 ok (1 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (57 s); the driver GREEN, 778 ok and 0 failed (1547 s); the objects GREEN, 29 ok (6 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (229 s); the cross gate GREEN, 399 ok (412 s); the library read GREEN, 24 ok (216 s); the C++ gate GREEN, 2458 ok (1771 s); the ccllib gate GREEN, 806 ok (1968 s).

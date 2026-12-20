@@ -46,7 +46,7 @@
 %% store (library(ccl_driver)); BUMP it whenever the check or the lowering
 %% changes what they emit, as ccl_reader_version/1 is bumped for the grammar
 %% ccl_lowering_version(321).   % 321 (1.6.162): a C++ call of the C library's math functions is LLVM's intrinsic, as clang++'s, a call and never an invoke, and a unit's external definition of one is the builtin still (ir_math_call/3). 320 (1.6.161): a delete below macOS 10.12 calls the unsized global deallocation function (cpp_global_sized/2), and a diagnostic's place is #line's (dr_place/2)
-ccl_lowering_version(344).   % 344 (1.6.186): a structured binding's names are references to the hidden object's members, the hidden object qualified as the head (cpp_cv_top/3, cpp_binding_vt/4), so the IR of a binding is other. 343 (1.6.185): sizeof of C's variable length array type is no constant (ccl_c_vla_type/1), an undeclared name under alignof is clang's error, and the read's l notes are said (ir_item/1's '$gnu_folds'), so a kept build's words are other. 342 (1.6.184): a pragma message says clang's word (pp_pragma_texts/2), so a kept build's words are other. 341 (1.6.183): a bound of C's that folds and is no constant expression says clang's word (ir_fold_warn/3), a constant switch condition that no case matches its own (ir_switch_const/3), an undeclared name in an operand's type its error (ir_undeclared_tname/2), C++20's volatile uses theirs (ir_vol_assign_warn/1, ir_vol_sig_warn/2), and a note's line counts clang's line of function multiversioning's macro on a Mac (pp_fmv/0), so a kept build's words are other. 340 (1.6.182): a wide string's escapes are their values, a value past 2^21 decoded from seven bytes, a string literal's element at a constant index is a constant, and an escape past its literal's range is clang's error, so a kept build's IR and words are other (ir_utf8_decode/2, ccl_const_eval/2's index, pp_lit_range/5). 339 (1.6.181): a call through a deprecated pointer says its word once, a function's own type its attributes' words, a declaration of several functions each one's, a parameter's and C++'s object's type its word, format's archetypes theirs and a library header's typedef its words, and C's wide literals are the target's wchar_t, so a kept build's words and IR are other (ir_deprecated_call/1, dr_uattr_fn_words/7, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_fmt_kind/2, dr_uattr_libtd/2, ir_wchar_words/1). 338 (1.6.180): a constant past the engine's integers converted to a narrower type says clang's word, so a kept build's words are other (ir_const_conv/4). 337 (1.6.179): `const' and `pure' on a function of no value and on an object of any type say clang's words, the latter the driver's walk in C too, a predefined macro's notes name its `<built-in>' line, so a kept build's words are other (ir_attr_cp_void_warn/3, dr_uattr_on_word/5, pp_predef_line/2). 336 (1.6.178): a thunk of an Apple arm64 D1 returns `this', and the SDK's word of a triple of another vendor, so a kept build's IR and words are other (ir_ita_thunk/2, dr_vendor/2). 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
+ccl_lowering_version(345).   % 345 (1.6.188): every type name that nothing declares and a global's undeclared name beside them are said, each at its line and file (ir_unknown_types/1, ir_ut_note/1), an own header's global at the header's line (ir_item_hfile/2), its unused statics' undeclared names (ir_hdr_unused/3), an excess item's undeclared name (ir_excess_undeclared/1) and a literal past 64 bits converted as clang's unsigned long long (ir_lit_past64/1), so a kept build's words are other. 344 (1.6.186): a structured binding's names are references to the hidden object's members, the hidden object qualified as the head (cpp_cv_top/3, cpp_binding_vt/4), so the IR of a binding is other. 343 (1.6.185): sizeof of C's variable length array type is no constant (ccl_c_vla_type/1), an undeclared name under alignof is clang's error, and the read's l notes are said (ir_item/1's '$gnu_folds'), so a kept build's words are other. 342 (1.6.184): a pragma message says clang's word (pp_pragma_texts/2), so a kept build's words are other. 341 (1.6.183): a bound of C's that folds and is no constant expression says clang's word (ir_fold_warn/3), a constant switch condition that no case matches its own (ir_switch_const/3), an undeclared name in an operand's type its error (ir_undeclared_tname/2), C++20's volatile uses theirs (ir_vol_assign_warn/1, ir_vol_sig_warn/2), and a note's line counts clang's line of function multiversioning's macro on a Mac (pp_fmv/0), so a kept build's words are other. 340 (1.6.182): a wide string's escapes are their values, a value past 2^21 decoded from seven bytes, a string literal's element at a constant index is a constant, and an escape past its literal's range is clang's error, so a kept build's IR and words are other (ir_utf8_decode/2, ccl_const_eval/2's index, pp_lit_range/5). 339 (1.6.181): a call through a deprecated pointer says its word once, a function's own type its attributes' words, a declaration of several functions each one's, a parameter's and C++'s object's type its word, format's archetypes theirs and a library header's typedef its words, and C's wide literals are the target's wchar_t, so a kept build's words and IR are other (ir_deprecated_call/1, dr_uattr_fn_words/7, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_fmt_kind/2, dr_uattr_libtd/2, ir_wchar_words/1). 338 (1.6.180): a constant past the engine's integers converted to a narrower type says clang's word, so a kept build's words are other (ir_const_conv/4). 337 (1.6.179): `const' and `pure' on a function of no value and on an object of any type say clang's words, the latter the driver's walk in C too, a predefined macro's notes name its `<built-in>' line, so a kept build's words are other (ir_attr_cp_void_warn/3, dr_uattr_on_word/5, pp_predef_line/2). 336 (1.6.178): a thunk of an Apple arm64 D1 returns `this', and the SDK's word of a triple of another vendor, so a kept build's IR and words are other (ir_ita_thunk/2, dr_vendor/2). 335 (1.6.177): Apple arm64's constructors and destructors return this, a system header by a prefix, a pragma or a linemarker says no warning, and a file-scope object's word is said before a later directive's, so a kept build's IR and words are other (ir_this_ret/1, ccl_sys_place/2, dr_file_word/2). 334 (1.6.176): a system header's warnings are not said, and a Darwin target's triple after a version's error and an environment's x86 target under an SDK are clang's, so a kept build's words and IR are other (dr_sys_word/1, dr_vmin_triple/6, dr_darwin_sdk/0). 333 (1.6.175): a unit that finds a framework's header, and a Darwin target's version macros of a major of 100 or more, are other IR than a kept build's (ccl_dir_file/3, pp_apple_major/2). 332 (1.6.174): a Darwin target's version by -mmacos-version-min= and its kin and by the environment's variables, an x86 device's simulator and -isysroot's SDK change the module's triple and its `SDK Version' (dr_deploy_target/2, pp_sdk_info/3)
 %% ccl_lowering_version(331).   % 331 (1.6.173): a library builtin's __builtin_ form has its function's attribute (ir_builtin_fattr/2) and a builtin's name that the unit owns none (ir_lib_name_own/1); the wide string functions are library builtins; a call of a function that nothing declares, and of abs, labs and llabs, goes on (ir_call/4); the words in code that no path reaches are held to the body's end (ir_warn_held_dead/1); a Darwin target's module names the SDK's version (ir_sdk_flag/1) and its section that Mach-O refuses is said at each declaration
 %% ccl_lowering_version(330).   % 330 (1.6.172): a const object of static storage is a `constant' (ir_constant_object/3), a class's table too; a table whose key function another unit defines is declared alone; a pure slot holds `__cxa_pure_virtual'; a program's function whose name begins with two underscores takes its Itanium name; an explicit instantiation by its declarator alone makes a member template's instance
 %% ccl_lowering_version(329).   % 329 (1.6.171): LLVM's va_arg after a block of its own where the list's address is a value; a va_list handed to a function is copied on AArch64 Linux; a block's extern in C++ is its namespace's member; the program's C++ symbols -- a parameter's adjusted type, an inline namespace, a member template's instance, a template-id over a value parameter, two namespaces' functions of one name by the function's own name, a path that a deeper path ends with keyed by its whole; sizeof's type in C++ an unsigned long -- a kept IR holds the old calls and symbols
@@ -211,9 +211,25 @@ ir_header_defs(Units0, Units) :-
         findall(I, ( member(unit(Is), Units0), member(I, Is), I \= include(_, _, _) ), Prog),
         ir_hdr_defines(Prog, Own), ir_hdr_lib_redef(Cands, Prog), ir_hdr_decls(Prog, Ds), ir_refs(Prog, [], R1), sort(R1, R0),
         findall(C, ( member(C, Cands), C = c(_, N, _, _, _, _), \+ memberchk(N, Own), ir_hdr_mode(C, always) ), As),
-        ir_hdr_take(As, Ds, [], T0, R0, R2), ir_hdr_grow(Cands, Own, Ds, T0, R2, T),
+        ir_hdr_take(As, Ds, [], T0, R0, R2), ir_hdr_grow(Cands, Own, Ds, T0, R2, T), ir_hdr_unused(Cands, Own, T),
         keysort(T, Sorted), findall(I, member(_-I, Sorted), Sel),
         ( Sel == [] -> Units = Units0 ; Units = [unit(Sel)|Units0] ) ).
+%% AN UNUSED `static' DEFINITION OF THE PROGRAM'S OWN HEADER THAT NAMES WHAT NOTHING DECLARES IS CLANG'S ERROR (1.6.188; its
+%% Sema reads every body and initializer that the file includes, used or not): `static int g(void) { return q; }' and `static
+%% int s = q;' in a header that no code calls are `use of undeclared identifier 'q'' at the header's line; neither was read, and
+%% the program built. Such a definition is not taken -- a body that the compiler lowers not yet stays no refusal of a program
+%% that never calls it --, its names are asked: a value's name that no parameter, no local, no enumerator of the body, no
+%% declaration of the file and no constant names, a callee's aside; in C, and of a body that the preprocessed read gave
+ir_hdr_unused(Cands, Own, T) :- \+ ccl_lang(cpp), member(C, Cands), C = c(X, N, K, _, no, s(_, _, P)), \+ memberchk(X-_, T), \+ memberchk(N, Own), ir_hdr_mode(C, used),
+    ir_hdr_unused_item(C, I), ir_hdr_unknown_name(K, I, Q, L), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(undeclared_use(Q)), where(file, line(L)))).
+ir_hdr_unused(_, _, _).
+ir_hdr_unused_item(c(_, N, K, I0, _, s(Top, How, P)), I) :- ( How == raw -> catch(ir_hdr_resolve_pp(N, K, I0, Top, P, I), _, fail) ; I = I0 ).
+ir_hdr_unknown_name(fn, function(_, static, _, _, Ps, _, B), Q, L) :- compound(B),
+    findall(V, ( member(param(_, V), Ps) ; ck_sub_term(var(V, _, _), B) ; ck_sub_term(enumerator(V, _), B) ), Ks),
+    ck_sub_term(X, B), compound(X), X = id(Q), atom(Q), \+ memberchk(Q, Ks), \+ ( ck_sub_term(call(F, _), B), F == id(Q) ), ir_name_nowhere(Q),
+    findall(L0, ( ck_sub_term(S, B), compound(S), arg(1, S, L0), integer(L0), L0 > 0, ck_sub_term(Y, S), Y == X ), Ls), max_list(Ls, L), !.
+ir_hdr_unknown_name(obj, declaration(GL, static, _, [var(_, _, E)|_]), Q, GL) :- integer(GL), compound(E), ck_sub_term(X, E), compound(X), X = id(Q), atom(Q), ir_name_nowhere(Q), !.
+ir_name_nowhere(Q) :- \+ sub_atom(Q, 0, _, _, '__'), \+ catch(ccl_declared(Q, _), _, fail), \+ catch(ccl_enum_value(Q, _), _, fail), \+ catch(ccl_func_name(Q), _, fail).
 %% the definitions of the headers that the items include, in their order, and of the headers those include: c(Name, fn
 %% | obj, Item, Lib, s(Top, How, Path)), a function once, its first definition, an object at each declaration that may define it
 %% (ir_globals/2 makes one of them), a header once (path(P) among the names seen); Lib yes in a library's header -- one
@@ -273,11 +289,10 @@ ir_hdr_take([C|Cs], Ds, T0, T, R0, R) :- C = c(X, N, K, _, Lib, s(_, _, P)),
 %% reads no header for it -- is in no preprocessed read of the header that the program includes, so its functions kept
 %% their raw text: errno and INT_MIN were `undeclared'. An inner header that refuses to be read alone gives no
 %% definition there, and the raw one stands, as before
-ir_hdr_resolve(c(_, N, K, I, _, s(Top, raw, P)), I1) :- !,
-    (   ir_hdr_pp_items(Top, Is), ir_hdr_find(K, N, I, Is, I2) -> I1 = I2
-    ;   P \== Top, ir_hdr_pp_items(P, Is), ir_hdr_find(K, N, I, Is, I2) -> I1 = I2
-    ;   I1 = I ).
+ir_hdr_resolve(c(_, N, K, I, _, s(Top, raw, P)), I1) :- !, ( ir_hdr_resolve_pp(N, K, I, Top, P, I2) -> I1 = I2 ; I1 = I ).
 ir_hdr_resolve(c(_, _, _, I, _, _), I).
+%% the definition as the header's preprocessed read gives it, the read of the header that the program includes, else its own
+ir_hdr_resolve_pp(N, K, I, Top, P, I2) :- ( ir_hdr_pp_items(Top, Is), ir_hdr_find(K, N, I, Is, I2) -> true ; P \== Top, ir_hdr_pp_items(P, Is), ir_hdr_find(K, N, I, Is, I2) ).
 ir_hdr_pp_items(P, Is) :- ccl_path_cfg(P, Cfg), !, pp_with_cfg(Cfg, ir_hdr_pp_items_(P, Is)).   % under the configuration at its #include (0.239)
 ir_hdr_pp_items(P, Is) :- ir_hdr_pp_items_(P, Is).
 ir_hdr_pp_items_(P, Is) :- ccl_read_level(Std), atomic_list_concat(['$ir_hpp:', P, '@', Std], Key),   % the read's level and mode (0.214): an ISO mode's header declares other names
@@ -330,8 +345,13 @@ ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_m
 ir_cpp_trace(T) :- ( nb_current('$cpp_trace', yes) -> ir_mem(M), write(T-M), nl, flush_output ; true ).
 ir_mem(kb(G, S)) :- ( catch(( statistics(globalused, G0), statistics(store_used, S0) ), _, fail) -> G is G0 // 1024, S is S0 // 1024 ; G = 0, S = 0 ).   % cocolog 1.2.13's honest instrument (the process's RSS reads low on Darwin after a remap)
 %% an error out of an item carries the ITEM with it, so a raw type_error says which one raised it
-ir_item_error(I, error(not_lowered(X), Y)) :- !, ( nb_current('$cpp_trace', yes) -> write(item_failed(X, I)), nl, flush_output ; true ), throw(error(not_lowered(X), Y)).   % under the C++ trace, the whole item: which local, which cast carried the type it could not take
+ir_item_error(I, error(not_lowered(X), Y)) :- !, ( nb_current('$cpp_trace', yes) -> write(item_failed(X, I)), nl, flush_output ; true ), ir_item_hfile(I, Y), throw(error(not_lowered(X), Y)).   % under the C++ trace, the whole item: which local, which cast carried the type it could not take
 ir_item_error(I, E) :- ir_item_name(I, W), ir_fail(item(W, raised(E))).
+%% AN ERROR OF A GLOBAL OF THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.188; clang's `ha.h:3: error: use of undeclared
+%% identifier 'q'' for `int x = q;' there): the header that defines the object ('$ir_hfile'/2), where the error names the file's
+%% scope and no header yet ('$ir_fail_file', ccl_where_hfile/2); it was the includer's name at the header's line
+ir_item_hfile(declaration(_, _, _, [var(N, _, _)|_]), where(file, _)) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), \+ ( nb_current('$ir_fail_file', P0), atom(P0), P0 \== none ), !, nb_setval('$ir_fail_file', P).
+ir_item_hfile(_, _).
 %% which item the lowering could not take, when it merely FAILS: its shape and its name, not the whole term
 ir_item_name(function(_, _, _, N, _, _, B), function(N, BS)) :- !, ( B == none -> BS = none ; compound(B) -> functor(B, BF, BA), BS = BF/BA ; BS = B ).
 ir_item_name(declaration(_, _, _, [var(N, _, _)|_]), declaration(N)) :- !.
@@ -1034,8 +1054,16 @@ ir_fail(What) :- ir_where(W), throw(error(not_lowered(What), W)).
 %% nothing reads; a local or a global was `not lowered yet: typedef(foo)', most at no line. Not asked where a header's
 %% read stopped or was not made: the name may be one that the part not read declares. A block's typedef names are its
 %% function's here, and a typedef of the program's anywhere in the file is known
-ir_unknown_types(Units) :- \+ ir_ut_stopped(Units), forall(ir_ut_own_item(Units, none, P, I), ir_ut_item(P, I)), !.
+ir_unknown_types(Units) :- \+ ir_ut_stopped(Units), nb_setval('$ir_ut_found', []), catch(forall(ir_ut_own_item(Units, none, P, I), ir_ut_item(P, I)), E, true),
+    nb_getval('$ir_ut_found', Us0), nb_setval('$ir_ut_found', []), reverse(Us0, Us1), ( memberchk(u(_, _, _, _), Us1) -> findall(u(P, F, L, W), ( member(U, Us1), U =.. [_, P, F, L, W] ), Us) ; Us = [] ),
+    ( Us \== [] -> ir_ut_raise(Us) ; nonvar(E) -> throw(E) ; true ), !.   % ... a global's undeclared name among them, v/4, where another is said (1.6.188, ir_ut_note/1)
 ir_unknown_types(_).
+%% EACH NAME THAT NAMES NO TYPE IS SAID (1.6.188; clang's Sema goes on after `unknown type name'): the walk notes each
+%% (`'$ir_ut_found'', ir_ut_known/5) and raises them together once it is done, in the file's order -- `struct s { foo_t *p;
+%% foo_t q[3]; };' is two errors, as clang's; the first alone was said. One name is raised as before; several are
+%% `unknown_types(Us)', each `u(Header, Fn, Line, What)' said at its own file (dr_diag/3)
+ir_ut_raise([u(P, Fn, L, W)]) :- !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(W), where(Fn, line(L)))).
+ir_ut_raise(Us) :- Us = [u(_, _, L, _)|_], nb_setval('$ir_fail_file', none), throw(error(not_lowered(unknown_types(Us)), where(file, line(L)))).
 ir_ut_stopped(Units) :- member(unit(Is), Units), ir_ut_stopped_in(Is), !.
 ir_ut_stopped_in(Is) :- member(include(_, _, F), Is), ( F = file(_, unreadable, _) -> true ; F = file(_, _, partial(_, _, _)) -> true ; F = file(_, _, unit(Js)), ir_ut_stopped_in(Js) ), !.
 ir_ut_own_item(Units, P0, P, I) :- member(unit(Is), Units), ir_ut_own_in(Is, P0, P, I).
@@ -1045,7 +1073,7 @@ ir_ut_own_in(Is, P0, P, I) :- member(I0, Is),
     ;   P = P0, I = I0 ).
 ir_ut_item(P, I) :- \+ ccl_lang(cpp), compound(I), I \= function(_, _, _, _, _, _, _), I =.. [_, L|_], integer(L),   % ... AND A FILE'S OPERAND OF SIZEOF, ALIGNOF OR A CAST
     ck_sub_term(X, I), compound(X), ( X = sizeof_type(T) ; X = alignof_type(T) ; X = cast(T, _), T = ptr(_, _) ), ir_undeclared_tname(T, W), !,   % (1.6.183, ir_undeclared_tname/2): a bound's, an
-    ( P == none -> true ; nb_setval('$ir_fail_file', P) ), throw(error(not_lowered(W), where(file, line(L)))).   % initializer's and an enumerator's, which a constant took
+    ir_ut_note(u(P, file, L, W)).   % initializer's and an enumerator's, which a constant took; noted with the rest, where it was thrown and the rest dropped (1.6.188)
 ir_ut_item(P, function(L, _, Ret, N, Ps, _, B)) :- !,
     findall(T, ( ck_sub_term(typedef(_, Vs), B), is_list(Vs), member(var(T, _, _), Vs) ), Local),
     ir_ut_types(P, N, L, Local, Ret), forall(member(Pm, Ps), ir_ut_types(P, N, L, Local, Pm)),
@@ -1053,23 +1081,39 @@ ir_ut_item(P, function(L, _, Ret, N, Ps, _, B)) :- !,
     forall(( ck_sub_term(for(L5, decl(_, Vs5), _, _, _), B), is_list(Vs5), member(var(_, T5, _), Vs5) ), ir_ut_types(P, N, L5, Local, T5, use)),
     forall(ck_sub_term(declare(L3, Base3), B), ir_ut_types(P, N, L3, Local, Base3)),
     forall(( ck_sub_term(typedef(L4, Vs4), B), is_list(Vs4), member(var(_, T4, _), Vs4) ), ir_ut_types(P, N, L4, Local, T4)).
-ir_ut_item(P, declaration(L, _, Base, Vs)) :- !, ir_ut_types(P, file, L, [], Base), forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)).
+ir_ut_item(P, declaration(L, _, Base, Vs)) :- !, ir_ut_types(P, file, L, [], Base), forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)),
+    ( \+ ccl_lang(cpp), member(var(_, _, Init), Vs), compound(Init), ir_ginit_undeclared(Init, N), \+ ir_builtin_word(N) -> ir_ut_note(v(P, file, L, undeclared_use(N))) ; true ).   % a global's undeclared name, said with the names of the unit where one is (1.6.188)
 ir_ut_item(P, declare(L, Base)) :- !, ir_ut_types(P, file, L, [], Base).   % a tag's declaration alone: `struct bag { foo items; };'
 ir_ut_item(P, typedef(L, Vs)) :- is_list(Vs), !, forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)).
 ir_ut_item(_, _).
+%% ... AND A GLOBAL'S UNDECLARED NAME WITH THEM (1.6.188; clang's Sema goes on after each error): `int a = sizeof(foo_t);' before
+%% `int c = sizeof(bar_t *);' said the second's two errors alone, the first the lowering's after the pass's. A global's name that
+%% nothing declares is a v/4 note, said with the pass's own, u/4, in the file's order, and the lowering's where the pass has none,
+%% whose earlier words come before it
+ir_ut_note(U) :- nb_getval('$ir_ut_found', Us0), nb_setval('$ir_ut_found', [U|Us0]).
+ir_builtin_word(N) :- ( ccl_trap_builtin(N, _, _, _) ; N == '__builtin_unreachable' ; ccl_lib_builtin(N, _, _) ; sub_atom(N, 0, _, _, '__builtin_') ), !.
 ir_ut_types(P, Fn, L, Local, T) :- ir_ut_types(P, Fn, L, Local, T, type).
+%% ... ONE TERM'S NAMES ARE A SCAN (1.6.188): a declaration's specifiers and each declarator's type hold its specifiers' name
+%% again, so a name is said as often as one scan of the item's line holds it, the most of them (ir_ut_merge/2) -- `foo_t a,
+%% b;' one error, a struct's two members of it two
+ir_ut_types(P, Fn, L, Local, T, K) :- nb_setval('$ir_ut_scan', []), ir_ut_types_(P, Fn, L, Local, T, K), nb_getval('$ir_ut_scan', Ss), nb_setval('$ir_ut_scan', none), ir_ut_merge(Ss).
 %% ... A BLOCK'S DECLARATION IS AN EXPRESSION TO CLANG, its name `use of undeclared identifier 'foo'' (1.6.37): a local's,
 %% a for's own -- which was `not lowered yet: typedef(foo)' -- and a tag's member keep `unknown type name'
-ir_ut_types(P, Fn, L, Local, T, use) :- !,
+ir_ut_types_(P, Fn, L, Local, T, use) :- !,
     forall(( ir_ut_outer(T, N), \+ memberchk(N, Local) ), ir_ut_known(P, Fn, L, N, use)),
     forall(( ck_sub_term(member(MT, _, _), T), ck_sub_term(base(_, [typedef(N)]), MT), atom(N), \+ memberchk(N, Local) ), ir_ut_known(P, Fn, L, N, type)).
-ir_ut_types(P, Fn, L, Local, T, K) :- forall(( ck_sub_term(base(_, [typedef(N)]), T), atom(N), \+ memberchk(N, Local) ), ir_ut_known(P, Fn, L, N, K)).
+ir_ut_types_(P, Fn, L, Local, T, K) :- forall(( ck_sub_term(base(_, [typedef(N)]), T), atom(N), \+ memberchk(N, Local) ), ir_ut_known(P, Fn, L, N, K)).
 %% a type name of a declaration that no member of a tag holds
 ir_ut_outer(base(_, [typedef(N)]), N) :- atom(N), !.
 ir_ut_outer(member(_, _, _), _) :- !, fail.
 ir_ut_outer(T, N) :- compound(T), T =.. [_|As], member(A, As), ir_ut_outer(A, N).
 ir_ut_known(_, _, _, N, _) :- catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]), !.
-ir_ut_known(P, Fn, L, N, K) :- ( P == none -> true ; nb_setval('$ir_fail_file', P) ), ( K == use -> W = undeclared_use(N) ; W = unknown_type(N) ), throw(error(not_lowered(W), where(Fn, line(L)))).
+ir_ut_known(P, Fn, L, N, K) :- ( K == use -> W = undeclared_use(N) ; W = unknown_type(N) ),
+    ( nb_current('$ir_ut_scan', Ss), is_list(Ss) -> nb_setval('$ir_ut_scan', [u(P, Fn, L, W)|Ss]) ; ( P == none -> true ; nb_setval('$ir_fail_file', P) ), throw(error(not_lowered(W), where(Fn, line(L)))) ).
+%% a scan's names joined to the walk's: each name of a line as often as the scan that holds it most
+ir_ut_merge(Ss) :- reverse(Ss, Os), nb_getval('$ir_ut_found', Fs0), foldl(ir_ut_merge_one(Os), Os, Fs0-[], Fs-_), nb_setval('$ir_ut_found', Fs).
+ir_ut_merge_one(_, U, Fs0-Seen0, Fs-Seen) :- U = u(P, _, L, W), include(==(u(P, L, W)), Seen0, In), length(In, K0), K is K0 + 1, Seen = [u(P, L, W)|Seen0],
+    findall(x, ( member(u(P1, _, L1, W1), Fs0), P1 == P, L1 == L, W1 == W ), Xs), length(Xs, Have), ( Have >= K -> Fs = Fs0 ; Fs = [U|Fs0] ).
 %% AN UNDECLARED NAME IN AN OPERAND'S TYPE (1.6.183; clang's Parser, which reads `sizeof(N)' over a name that nothing declares
 %% as a parenthesized expression and `sizeof(N *)' as one whose `*' finds no operand): C's sizeof, _Alignof and cast of a
 %% name that names no type -- the reader's seeded names among them, `wchar_t' and `uid_t' with no header -- say `use of undeclared
@@ -2302,9 +2346,11 @@ ir_ptr_warn(_, _, _, _).
 %% It built with no word
 ir_const_conv_warn(E, ET, T) :- ir_const_conv_word(E, ET, T, W), !, ir_warn(W).
 ir_const_conv_warn(_, _, _).
+ir_const_conv_word(E, _, T, W) :- ir_lit_past64(E), !, ULL = base([], [unsigned, long, long]), ir_const_conv_word(cast(ULL, E), ULL, T, W).   % a literal past 64 bits is clang's unsigned long long of its low bits after its error (1.6.188, pp_big_past64/1)
 ir_const_conv_word(E, ET, T, W) :- ir_uchar_conv_word(E, ET, T, W), W \== none, !.
 ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
 ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
+ir_lit_past64(E) :- nonvar(E), E =.. [K, big(A)], memberchk(K, [int, uint, long, ulong]), catch(pp_big_past64(A), _, fail), !.
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
 %% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),
 %% g(\n 300, 4);' said it at the statement's line
@@ -6928,7 +6974,13 @@ ir_init_excess(What) :- ir_init_refuse(What).
 %% item's line. They were said at the declaration's: the items of a braced list carry no line. A local's list hands its items to the
 %% slot by `'$ir_excess_rest'', set where each slot is made (ir_init_items/4)
 ir_excess_rest_of(K, W) :- ( nb_current('$ir_excess_rest', r(Rest)) -> ir_excess_of(K, Rest, W) ; W = excess_elements(K) ).
-ir_excess_of(K, Rest, W) :- ( is_list(Rest), Rest = [item(_, V)|_], length(Rest, R), ir_excess_desc(V, D) -> W = excess_at(K, D, R) ; W = excess_elements(K) ).
+ir_excess_of(K, Rest, W) :- ir_excess_undeclared(Rest), ( is_list(Rest), Rest = [item(_, V)|_], length(Rest, R), ir_excess_desc(V, D) -> W = excess_at(K, D, R) ; W = excess_elements(K) ).
+%% AN EXCESS ITEM THAT NAMES WHAT NOTHING DECLARES IS CLANG'S ERROR (1.6.188; its Sema reads each item before it drops the
+%% excess, and says no excess word over an item in error): `int arr[2] = {1, 2, q};' is `use of undeclared identifier 'q'' at the
+%% declaration's line, a global's, a local's, a struct's and a scalar's; the warning alone was said, and the program built
+ir_excess_undeclared(Rest) :- is_list(Rest), member(item(_, V), Rest), ir_ginit_undeclared(V, N), !,
+    ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_undeclared(N).
+ir_excess_undeclared(_).
 ir_excess_desc(init([item(_, V)|_]), d(list, X)) :- !, ir_excess_lit(V, X).
 ir_excess_desc(init(_), d(list, none)) :- !.
 ir_excess_desc(V, d(scalar, X)) :- ir_excess_lit(V, X).
@@ -7409,7 +7461,7 @@ ir_cfg_or(_, _, yes).
 %% `'_Alignof' applied to an expression is a GNU extension [-Wgnu-alignof-expression]' before it, C23's `alignof' its own name,
 %% GNU's `__alignof__' none: the driver reads the word's spelling at that token (dr_alignof_word/6)
 ir_uneval_stmt(S) :- ir_uneval_skeleton(S, L, Form, Sk), findall(X, ( ir_sub_stmt(X, Sk), compound(X), ir_sizeof_like(X) ), Xs), Xs \== [], length(Xs, Total),
-    ir_dep_at(L, forall(nth1(J, Xs, X), ( ( X = alignof_expr(_) -> ir_warn(alignof_gnu(J, Total, Form)) ; true ), ( ir_uneval_side(X) -> ir_warn(uneval_side(J, Total, Form)) ; true ) ))).
+    ir_dep_at(L, forall(nth1(J, Xs, X), ( ( X = alignof_expr(E), \+ ir_ginit_undeclared(E, _) -> ir_warn(alignof_gnu(J, Total, Form)) ; true ), ( ir_uneval_side(X) -> ir_warn(uneval_side(J, Total, Form)) ; true ) ))).   % ... none over an operand that names what nothing declares, whose error comes first (1.6.188, dr_alignof_after/4)
 ir_uneval_skeleton(declaration(L, _, _, Vs), L, plain, Vs) :- !.
 ir_uneval_skeleton(S, L, Form, Sk) :- ir_us_skeleton(S, L, Form, Sk).
 ir_sizeof_like(sizeof(_)).

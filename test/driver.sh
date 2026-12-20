@@ -2861,7 +2861,7 @@ check "a macro file's NAME.pl.h is found under a relative -I when the program is
 check "an output file whose directory is not there is refused by its path, before the build, and the errors are counted (0.290)" "$("$CICILI" -c "$R/run/forty2.c" -o no/such/dir/forty2.o 2>&1; echo "exit $?")" "no/such/dir/forty2.o: error: unable to open the output file: no such directory 'no/such/dir'
 cicilang: 1 error(s)
 exit 1"
-check "a header of the program's own whose read stopped stops the build at its line, in the file's own words (0.290, 1.6.36) -- it was named in a note under the build's error, at its #include, as a library header's still is; clang says ./stop.h:2:9: error: expected expression" "$(printf 'int y_of_h;\nint x = ;\nint z_of_h;\n' > stop.h; printf '#include %s\nint main(void) { return z_of_h; }\n' '"stop.h"' > usestop.c; "$CICILI" -fsyntax-only usestop.c 2>&1 | grep -v '^In file included from' | head -2)" "./stop.h:2: error: syntax error: could not read this item (gave up near line 2)
+check "a header of the program's own whose read stopped stops the build at its line, in clang's words (0.290, 1.6.36, 1.6.188) -- it was named in a note under the build's error, at its #include, as a library header's still is; clang says ./stop.h:2:9: error: expected expression" "$(printf 'int y_of_h;\nint x = ;\nint z_of_h;\n' > stop.h; printf '#include %s\nint main(void) { return z_of_h; }\n' '"stop.h"' > usestop.c; "$CICILI" -fsyntax-only usestop.c 2>&1 | grep -v '^In file included from' | head -2)" "./stop.h:2: error: expected expression
 cicilang: 1 error(s)"
 # AN #include OF THE PROGRAM THAT FINDS NO FILE STOPS THE BUILD AT ITS LINE, AND ONE THAT NAMES NO FILE IS REFUSED (1.6.22;
 # dr_missing_include/2, pp_do_include/6), in clang's words; the first was passed over, named in a note under a later error
@@ -2997,8 +2997,8 @@ check "C: an error in a function of the program's own header names the header an
 ./inc/cst.h:3: error"
 printf 'static int bad2(void) { return 1 +; }\n' > hdrnames/syn.h; printf '#include "syn.h"\nstatic int f2(void) { return 2; }\n' > hdrnames/outer.h
 printf '#include "syn.h"\nint main(void) { return bad2(); }\n' > hdrnames/c.c; printf '#include "outer.h"\nint main(void) { return f2(); }\n' > hdrnames/d.c
-check "C: a header of the program's own that no read takes stops the build at its line (1.6.36), included by the file and by another such header -- each was an undeclared call at the user's line, where clang says ./syn.h:1:35: error: expected expression" "$(cd hdrnames && for f in c d; do "$CICILI" -c $f.c -o $f.o 2>&1 | grep -v '^In file included from' | head -1; done)" "./syn.h:1: error: syntax error: could not read this item (gave up near line 1)
-./syn.h:1: error: syntax error: could not read this item (gave up near line 1)"
+check "C: a header of the program's own that no read takes stops the build at its line, in clang's words (1.6.36, 1.6.188), included by the file and by another such header -- each was an undeclared call at the user's line, where clang says ./syn.h:1:35: error: expected expression" "$(cd hdrnames && for f in c d; do "$CICILI" -c $f.c -o $f.o 2>&1 | grep -v '^In file included from' | head -1; done)" "./syn.h:1: error: expected expression
+./syn.h:1: error: expected expression"
 printf 'int x;\nstruct bag { foo items; int n; };\n' > hdrnames/unk.h; printf '#include "unk.h"\nint main(void) { struct bag b = { 0 }; (void) b; return x; }\n' > hdrnames/e.c
 check "C: a type name that nothing declares in a header of the program's own is refused at the header's line, under its name (1.6.36), as clang refuses it" "$(cd hdrnames && "$CICILI" -c e.c -o e.o 2>&1 | grep -v '^In file included from' | head -1)" "./unk.h:2: error: unknown type name 'foo'"
 check "C: an error in a header is led by the includes that brought it, the outermost first, as clang leads its own (1.6.37): a stopped header that a header of the file includes, clang's two lines, and the check's error in ./leak.h -- each error stood alone" "$(cd hdrnames && "$CICILI" -c d.c -o d.o 2>&1 | head -2; "$CICILI" -c a.c -o a.o 2>&1 | head -1)" "In file included from d.c:1:
@@ -4225,4 +4225,22 @@ st187_e() { for f in enumfaults.c escmacros.c alignofstar.c alignofstar2.c align
   for f in ab.c ab2.c ab3.c ab2.c; do echo "[$f] $( (cd "$R/angbeside" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done   # ab2.c twice: a read that the store keeps runs no preprocessor
   echo "[ab2.cpp] $( (cd "$R/angbeside" && "$1++" -fsyntax-only ab2.cpp 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; }
 check "C: each enumerator that is no constant, a division by zero's note, the escapes of a macro, _Alignof of an undeclared pointer and an angle #include beside the file, as clang's (1.6.187)" "$(st187_e "$CICILI")" "$(st187_e clang)"
+# THE WORDS OF THE LATER LINES AND OF THE PROGRAM'S OWN HEADERS (1.6.188, test/c/laterwords): an own header's global whose initializer
+# the lowering refuses, at the header's line (ir_item_hfile/2); every type name that nothing declares, each at its own line, a member's
+# and a parameter's of a later line among them (ir_unknown_types/1, dr_ut_line/4); an excess item that names nothing declared
+# (ir_excess_undeclared/1); an own header's syntax stop in the file's words, with the note of the bracket that it does not close
+# (dr_own_header_stop/3, dr_match_note/4); an unused static function or object of an own header that names nothing declared
+# (ir_hdr_unused/3); `_Alignof(T)''s GNU word after the error of T (dr_alignof_after/4); an enumerator's comma of a value that names
+# a function (dr_syn_value_comma/2); a missing header after the read's stop (dr_stop_then_missing/1); a macro's use by the body in
+# force at its line (dr_macro_body_l/4); and a literal past 64 bits, clang's error, then its low bits (pp_big_past64/1, ccl_lx_bigtext)
+lw188_e() { for f in ha.c ha2.c hb.c hb2.c hb3.c hb5.c hb6.c hc.c hc2.c hc3.c hc4.c hc5.c hd.c hd2.c hs1.c hx1.c hx2.c hx3.c ux1.c ux2.c ux3.c ux4.c ux5.c ux6.c ux7.c ux8.c ex1.c ex2.c ex3.c ex4.c ex5.c ex6.c al1.c al2.c al3.c al4.c en1.c en2.c en3.c en4.c br1.c pa2.c pa3.c pa4.c mc1.c mc2.c mc3.c mc4.c mi1.c mi2.c mi3.c mi4.c mi5.c me1.c me2.c me3.c me4.c me5.c me6.c me7.c me8.c me10.c me12.c me13.c me14.c me15.c me16.c mu1.c mu2.c mi6.c lw1.c lw2.c lw4.c hn1.c hn2.c al6.c; do
+    echo "[$f] $( (cd "$R/laterwords" && "$1" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
+  for f in al2.c al5.c en1.c me14.c; do echo "[$f -std=c23] $( (cd "$R/laterwords" && "$1" -fsyntax-only -std=c23 $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
+  echo "[me14.cpp] $( (cd "$R/laterwords" && "$1++" -fsyntax-only me14.cpp 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; }
+check "C and C++: the words of a unit's later lines and of the program's own headers, a missing header after the read's stop, a macro's body in force and a literal past 64 bits, as clang's (1.6.188, test/c/laterwords)" "$(lw188_e "$CICILI")" "$(lw188_e clang)"
+# -arch ON A TARGET THAT THE COMPILER TAKES NOT (1.6.188; dr_set_target/1): clang's driver stops at `unsupported option '-arch'', one
+# for each flag, before the triple, and the compiler's own `unknown target triple' is not said
+ar188_e() { ( cd "$D" && printf 'int main(void) { return 0; }\n' > ar188.c && for t in x86_64-pc-windows-msvc x86_64-w64-mingw32 wasm32 riscv64-linux-gnu; do for a in "-arch arm64" "-arch foo" "-arch arm64 -arch x86_64"; do
+    echo "[$t $a] $("$1" --target=$t $a -fsyntax-only ar188.c 2>&1 < /dev/null | sed 's/^cicilang: //; s/^clang: //' | grep -v ' error(s)$' | tr '\n' '|')"; done; done ); }
+check "C: -arch on a target that the compiler takes not, clang's word alone (1.6.188; dr_set_target/1)" "$(ar188_e "$CICILI")" "$(ar188_e clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

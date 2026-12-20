@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.187 the versions are: the module 1.6.187 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 314 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 344 (`ccl_lowering_version/1`,
+At 1.6.188 the versions are: the module 1.6.188 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 315 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 345 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -871,6 +871,18 @@ test/c/missstop/            a header that no directory holds before a later faul
                             and a quoted include, a C++ line in a C file, an own header's missing include (ms4h.h), an angle
                             include that the file's directory holds (ms5b.h), two missing headers and a second input after a
                             missing header (ms8.c), and ms2cpp.cpp, C++'s, for the driver gate
+test/c/laterwords/          the words of a unit's later lines and of the program's own headers (1.6.188): ha.c to hx3.c over their
+                            headers, an own header's global, syntax stop and unused statics, hn1.c and hn2.c over theirs, statics
+                            over the header's enumerators; ux1.c to ux8.c, each type name that
+                            nothing declares at its line, lw1.c, lw2.c and lw4.c, a global's undeclared name beside them and alone
+                            after a word of the lowering; ex1.c to ex6.c,
+                            an excess item's undeclared name; al1.c to al6.c, _Alignof's GNU word after its error, al6.c's at file
+                            scope the read's note alone; en1.c to en4.c,
+                            an enumerator's comma beside a call; br1.c and pa2.c to pa4.c, the note of a bracket that a stop
+                            leaves open; mi1.c to mi6.c, a missing header after the read's stop, mi6.c's in a conditional; mc1.c
+                            to mc4.c, me1.c to me13.c, me16.c, mu1.c and mu2.c, a macro's use by the body in force, a skipped
+                            group's and an #undef's among them; me14.c, me15.c and me14.cpp, literals past 64 bits; for
+                            the driver gate
 test/c/ewords/              the headers of ewords.c (1.6.184): ew1.h, #pragma once, a #warning, a pragma message and a macro
                             defined twice, en1.h over en2.h, a #warning two headers deep
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its

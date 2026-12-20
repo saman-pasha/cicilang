@@ -1065,6 +1065,16 @@ k94 :- check('an identifier\'s characters past ASCII by the language and its lev
       lex_both([105,110,116,32,97,160,98,59], c, 23, T7), T7 = [tok(kw, int, 1), tok(id, a, 1), tok(id, b, 1), tok(p, ';', 1)],
       lex_both([105,110,116,32,97,12288,98,59], cpp, 17, T7) )).
 %% the codes lexed by both lexers in the preprocessor's mode, in the language at the C level: the same tokens, all of the text
+k189 :- check('a literal past 64 bits keeps its whole value, the native lexer\'s token the DCG\'s, a hexadecimal, binary or octal one `0x\' and its digits, a decimal one its digits, a suffix\'s kind and the separators among them (1.6.188, ccl_lx_bigtext)',
+    ( ccl_ensure_globals, nb_getval('$ccl_hash', M0), nb_getval('$ccl_lang', L0), ( nb_current('$ccl_c_std', S0) -> true ; S0 = 17 ),
+      nb_setval('$ccl_hash', line), nb_setval('$ccl_lang', c), nb_setval('$ccl_c_std', 23),
+      findall(S, ( member(S-K-A, ["0x1ffffffffffffffff"-int-'0x1ffffffffffffffff', "0x10000000000000001"-int-'0x10000000000000001',
+                                  "0b11111111111111111111111111111111111111111111111111111111111111111"-int-'0x1ffffffffffffffff',
+                                  "0777777777777777777777777"-int-'0xffffffffffffffffff', "99999999999999999999"-int-'99999999999999999999',
+                                  "0x1FFFFFFFFFFFFFFFFull"-ullong-'0x1ffffffffffffffff', "0x1'0000'0000'0000'0000"-int-'0x10000000000000000',
+                                  "1'8446'7440'7370'9551'616"-int-'18446744073709551616', "0xffffffffffffffff"-int-'0xffffffffffffffff'] ),
+                   \+ ( string_codes(S, Cs), phrase(ccl_lex(1, T1), Cs, []), atom_codes(At, Cs), ccl_lex_lang(Lg), ccl_lex_native(At, 1, line, Lg, T2, []), T1 == T2, T1 = [tok(K, big(A), 1)] ) ), Bad),
+      nb_setval('$ccl_hash', M0), nb_setval('$ccl_lang', L0), nb_setval('$ccl_c_std', S0), Bad == [] )).
 lex_both(Cs, Lang, Std, T) :-
     ccl_ensure_globals, nb_getval('$ccl_hash', M0), nb_getval('$ccl_lang', L0), ( nb_current('$ccl_c_std', S0) -> true ; S0 = 17 ),
     nb_setval('$ccl_hash', punct), nb_setval('$ccl_lang', Lang), nb_setval('$ccl_c_std', Std),
@@ -1370,6 +1380,7 @@ t_checks :-
     k186,
     k187,
     k188,
+    k189,
     section('the preprocessor, in cocolog: a header raw cannot take'),
     k83,
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),
