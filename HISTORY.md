@@ -507,6 +507,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.188 | the words of a unit's later lines and of the program's own headers: an own header's global, syntax stop and unused statics, the note of the bracket that a stop leaves open, every type name that nothing declares at its line and a global's undeclared name beside them, an excess item's undeclared name, `_Alignof(N)`'s GNU word after its error, an enumerator's comma beside a call; a missing header after the read's stop; a macro's use by the body in force at its line; a literal past 64 bits, clang's error and the native lexer's whole value; `-arch` on a target that the compiler takes not | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 778, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 30 of 30 broken copies caught |
 | 1.6.189 | the report over SWI-Prolog's sources: an own header's conditionals, `#else` and `#elif` after `#else`, `#elifdef` before C23, a typedef's alignment that names the typedef, an undeclared name in `aligned`, a header that includes its includer, a flattened read's stop at its file, a header's stop walked from its item, an enumerator before a stray token | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 779, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 26 of 26 broken copies caught |
 | 1.6.190 | the report over SWI-Prolog's sources, its third point: an own header's macros of the headers that it includes, the includer's macros that a macro's body names and a pasting macro's file's, an own header read in its includer's scope where its read alone stops, is refused, is not made or names the includer's typedef, at any depth, a read that took one so kept in no cache, a read thrown away taking its notes with it; seven guards that no copy caught taken out | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 780, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 19 of 19 broken copies caught |
+| 1.6.191 | a group of Not done, ten items: an enumerator's value before a literal; `format`, `alias`/`section` and `vector_size` arguments that the table has no form for; the parse's words inside a sizeof's operand, `&&`'s constant and `abs` of another kind; C++'s anonymous struct outside a class; a floating value for a C pointer; a logical operator's floating left operand in the sequence check; a macro of a number as an attribute's scope; and the bracket's note where two values stand side by side; the typedef realignment of the first try taken out | probes against clang 23, the group's 66 files over fresh homes with the old library and the new (42 mended, 24 right before and after, none broken), the driver checks of 1.6.191 and of the rules beside it, the flow gate; THE CHAIN DID NOT RUN YET |
 
 ## M5 — the C++ mode
 
@@ -39570,3 +39571,61 @@ header's notes are said by no road and those that stay are said as the includer'
 copies of the rules that stand are caught.
 
 **THE CHAIN.** THE CHAIN OVER THIS STEP, each gate in a fresh home. Over this step's tree, the same library as the commit: the flow gate GREEN, 0 findings (596 s); the reader GREEN, 190 ok (11 s); the compile gate GREEN, 748 ok and 0 failed (60 s); the driver GREEN, 780 ok and 0 failed (1648 s); the C++ gate GREEN, 2458 ok (1887 s); the ccllib gate GREEN, 806 ok (2042 s). Over the tree of the chain's second run, before the mend of the store's keep, the nested headers' typedefs and the notes of a read thrown away, which changes only a read of C's own headers that takes one in its includer's place and the notes of a read thrown away; these gates did not run again over the mend: the toolchain GREEN, 17 ok (1 s); the objects GREEN, 29 ok (5 s); the proof GREEN (0 s); the Mac's gate on this box, with MAC_ON_ANY=1 GREEN, 53 ok (238 s); the cross gate GREEN, 399 ok (443 s); the library read GREEN, 24 ok (289 s).
+
+## 1.6.191 — a group of Not done, ten items, and the bracket's note beside them
+
+**1.6.191: A GROUP OF RULES.md'S NOT DONE (the owner's rule of 1.6.185: more than ten items, one chain).** Each item is proved by a
+file of a few lines against clang 23 (`/usr/lib/llvm-23/bin/clang`), the forms beside it with it, `test/c/group191/` and the
+driver gate's check `gr191_e`.
+
+1. AN ENUMERATOR'S VALUE BEFORE A LITERAL (1.6.189's record): `enum e { A = 1 2 };` was `syntax error: could not read this item`;
+   it is clang's `expected '}' or ','` at the literal's line, in C and C++ (`dr_syn_side/7`).
+2. `format` WITH A NAME AMONG OTHER THAN THREE ARGUMENTS of a function, `format(printf, 1)`: `'format' attribute requires exactly 3
+   arguments` (`dr_uattr_hand_form/4`, `dr_uattr_hand_words/5`).
+3. `alias` AND `section` OF NO STRING, `alias(x)`: `expected string literal as argument of 'alias' attribute`. The record said
+   clang's word was `use of undeclared identifier`; clang 23 says this one.
+4. `vector_size` OF A STRING OR A FLOATING NUMBER: `vector_size attribute requires an integer constant`.
+5. and 6. THE PARSE'S WORDS INSIDE A SIZEOF'S OPERAND: `sizeof(k = (3 && 3))`'s `use of logical '&&' with constant operand` and
+   `sizeof(abs(-1.5))`'s `-Wabsolute-value`, with their notes, before the side effects' word (`ir_uneval_inner/1`).
+7. C++'S STRUCT OF NO NAME AND NO DECLARATOR OUTSIDE A CLASS: `anonymous structs and classes must be class members`
+   (`ccl_anon_union/5`).
+8. A FLOATING VALUE FOR A C POINTER, `char *p = 0.5;`: at file scope LLVM refused the IR (`floating point constant invalid for
+   type`), in a block the safe part said `plain pointer not consumed`; it is clang's `initializing 'char *' with an expression of
+   incompatible type 'double'` (`ck_float_ptr/3`).
+9. A LOGICAL OPERATOR'S FLOATING LEFT OPERAND in the sequence check: `1.0 || (i = i++)` said `multiple unsequenced modifications`,
+   which clang says not (`ir_us_truth/2`, over the lowering's `ir_fp_value/2`: `ccl_const_eval/2` folds no floating literal).
+10. A MACRO OF A NUMBER AS AN ATTRIBUTE'S SCOPE AT FILE SCOPE, `[[__GNUC__::cold]] void f(void);`: clang's `expected ']'` and
+   `expected identifier or '('` (C++'s `expected unqualified-id`) (`dr_uattr_num_scope/1`; the body read from the
+   preprocessor's table, as a predefined macro has no place in the file).
+And beside them, THE BRACKET'S NOTE WHERE TWO VALUES STAND SIDE BY SIDE: `return g(1 2, 3);` said `expected ')'` with no `to match
+this '('`, the walk of the brackets going on to the call's own `)` later on the line; it is walked up to the stop (`dr_match_note/4`).
+
+THE TYPEDEF OF THE FIRST TRY IS TAKEN OUT. The owner found that it broke a form that was right: clang 23 types a name declared
+again with another alignment by the place of the use (`word a;` between the two declarations at four, `word b;` after at eight:
+`4 8 8 16 8` over the owner's program, 1.6.190 `4 8 4 8 4`, the first try `8 16 8 16 8`). The read's tables hold one type a name,
+and a type by the place would need each use to name its declaration, in the store too; it stays in Not done, its words corrected.
+
+FOUND AND LEFT, EACH WRONG BEFORE TOO (probed old and new): `format(printf, 1)` on a pointer to a function says no word;
+`int g = sizeof(abs(2.5f));` in a global's initializer says none; `class { int a; };` says neither of clang++'s two errors and
+`struct {};` not its warning after the error; `float *r = 1.5 + a;` over a local is not asked; `2.0 > 1.0 || (i = i++)` still
+says the word; a macro scope in a block or a record says nothing; the second `#else after #else` (a preprocessor's error ends the
+run); C++'s `g(1 x, 2)` (the tokens hold no column); `abs(&y)`'s warning after its error and its `; remove &`.
+
+A FAULT FOUND OUTSIDE THE SESSION, MENDED BEFORE THE COMMIT: the floating value's rule (`ck_float_ptr/3`) asked `ccl_type_of/2` of
+a block's initializer while the function's own names were not declared, so a parameter or a local that hides a global of a
+floating type took the global's type and a valid program was refused (`float x = 1.5f; int f(int *x) { int *p = x; ... }`, a
+local `int *d` under a global `double d`, a parameter `real *g` under a global `real g`). In a block the rule asks an initializer
+with no name in it alone (`ck_no_names/1`); one over a name is the lowering's, in its scope. The other rules of the group were
+read for the same fault: the sequence check's floating fold (`ir_us_truth/2`) read a const name through `ir_fp_value/2`'s global
+table, so a local `c` under a global `const double c` would have been folded; it folds an operand with no name alone now. The
+sizeof words (`ir_uneval_walk/1`) ask their types in the lowering, inside the function's scope, and the attribute and macro rules
+ask no name of the program. `fp8.c` to `fp10.c` and `us7.c` are built and run against clang in the group's check.
+
+**PROOF.** The group's 66 files were run over fresh homes with the library as it was (`git stash` of `library/`) and as it is,
+each against clang 23: 42 were wrong and are right, 24 were right and stay right, none that was right is wrong. A store that
+serves a kept build says no words of a run (a probe of `c1.c` before and after the edit); every probe of the closing ran over a
+fresh home. The driver checks of 1.6.191 and of the rules beside it (1.6.123, 1.6.168, 1.6.169, 1.6.188, 1.6.189) ran with
+`DRIVER_ONLY`: 32 ok and 2 RED, two counts of fixtures that recorded forms with no word (`attrclang2.c`, 4 lines now, and
+`attrscopes2.c`, 3), whose new lines are clang 23's own; the counts moved with the rule, and the two checks and the group's are
+GREEN, the group's again after the mend above. The flow gate's verdict is in the commit's message. The reader's version is 318 (C++'s anonymous struct is a
+refusal of the read) and the lowering's 346. THE CHAIN DID NOT RUN YET: the owner runs it outside the session and reports.

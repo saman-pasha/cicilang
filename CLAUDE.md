@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.190 the versions are: the module 1.6.190 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 317 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 345 (`ccl_lowering_version/1`,
+At 1.6.191 the versions are: the module 1.6.191 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 318 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 346 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -897,6 +897,10 @@ test/c/ownread/             the program's own headers read as clang reads them i
                             such headers over <sys/types.h>; nt1.c and nt2.c, a header two deep that names the includer's typedef,
                             the second with the GNU word of its read alone; hk1.c, a header whose own read takes its header in
                             place, over the store; for the driver gate
+test/c/group191/            a group of Not done (1.6.191), each file against clang 23: en, an enumerator before a literal; at,
+                            attributes' arguments that the table has no form for; sz, a sizeof's operand's words; an, C++'s
+                            anonymous struct; fp, a floating value for a pointer; nt, a bracket's note; us, a logical operator's
+                            floating left operand; ms, a macro of a number as an attribute's scope; for the driver gate
 test/c/ewords/              the headers of ewords.c (1.6.184): ew1.h, #pragma once, a #warning, a pragma message and a macro
                             defined twice, en1.h over en2.h, a #warning two headers deep
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its

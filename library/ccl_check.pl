@@ -191,6 +191,15 @@ ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, vla_storage(Sto)) :- ccl_
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
     member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), B == none.   % one with an initializer has its items' bound here already (1.6.131)
+%% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
+%% `initializing 'char *' with an expression of incompatible type 'double'' at its line; the file's made an IR that LLVM refused,
+%% `floating point constant invalid for type', and the block's was the safe part's `plain pointer not consumed'
+ck_decl_fault(declaration(Ln, _, _, Vs), Ln, float_ptr(A, B)) :- ccl_lang(c), ck_float_ptr(Vs, A, B).
+ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, float_ptr(A, B)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, _, _, Vs), integer(Ln),
+    findall(var(N, T, I), ( member(var(N, T, I), Vs), ck_no_names(I) ), Vs1), ck_float_ptr(Vs1, A, B).   % a block's initializer of no name alone: this walk runs outside the function's scope, where a name is the global's (1.6.191)
+ck_no_names(E) :- \+ ( ck_sub_term(X, E), compound(X), X = id(_) ).
+ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_list(I), catch(ccl_resolve_type(T, ptr(_, _)), _, fail),
+    catch(ccl_type_of(I, IT), _, fail), IT \== unknown, catch(ccl_is_float(IT), _, fail), !, ir_type_aka(IT, A), ir_type_aka(T, B).
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
 ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
 ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
@@ -205,6 +214,7 @@ ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> t
 ck_decl_fail(unsized_local(N)) :- ck_fail(unsized_local, N, N).
 ck_decl_fail(vla_file(K)) :- ck_fail(vla_file(K), K, K).
 ck_decl_fail(vla_storage(Sto)) :- ck_fail(vla_storage(Sto), Sto, Sto).
+ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L), throw(error(not_lowered(site_conversion(initializing, A, B, none)), where(F, line(L)))).
 %% AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE (1.6.90; C17 6.7.6.2/2): a file's object or typedef, `variable length array
 %% declaration not allowed at file scope' (K = vla), a pointer to one or another type that one modifies, `variably modified type
 %% declaration not allowed at file scope' (K = vm); a block's static or extern one, by its storage. A bound is no constant where
