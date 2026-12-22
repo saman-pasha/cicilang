@@ -1321,10 +1321,11 @@ dr_cxx_ir_file(F, AST, P) :-
 %% cold read, was never met again. A library header stands for the files its summary records (`dep(P, T)', the files its
 %% preprocessor pulled, with their times), a summary's own file for nothing, any other file for itself with its time
 dr_cxx_key_deps([], []).
+dr_cxx_key_deps([D|Ds], [D|Ks]) :- compound(D), !, dr_cxx_key_deps(Ds, Ks).   % what the run looked for, and found (1.6.193, ccl_find_now/3)
 dr_cxx_key_deps([D|Ds], Ks) :- sub_atom(D, _, _, 0, '.sum'), !, dr_cxx_key_deps(Ds, Ks).
 dr_cxx_key_deps([D|Ds], Ks) :- ccl_sum_file(D, F), exists_file(F), catch(ccl_sum_terms(F, Terms), _, fail),
     findall(P-T, member(dep(P, T), Terms), Ps), Ps \== [], !, dr_cxx_key_deps(Ds, K1), append(Ps, K1, Ks).
-dr_cxx_key_deps([D|Ds], [I-T|Ks]) :- ccl_file_id(D, I), ( catch(time_file(D, T0), _, fail) -> T = T0 ; T = none ), dr_cxx_key_deps(Ds, Ks).
+dr_cxx_key_deps([D|Ds], [I-T|Ks]) :- ccl_file_id(D, I), ( ccl_file_stamp(D, T0) -> T = T0 ; T = none ), dr_cxx_key_deps(Ds, Ks).
 dr_text_dated(Cs) :- atom_codes(A, Cs), ( sub_atom(A, _, _, _, '__DATE__') ; sub_atom(A, _, _, _, '__TIME__') ; sub_atom(A, _, _, _, '__TIMESTAMP__') ), !.
 dr_cxx_ir_read(P, IR) :- exists_file(P), read_file_to_codes(P, Cs), Cs \== [], atom_codes(IR, Cs).
 dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD, '/ir\''], Mk), once(catch(proc_run(Mk, 10000, _, _), _, true)),

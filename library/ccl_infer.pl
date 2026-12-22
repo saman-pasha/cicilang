@@ -624,9 +624,9 @@ ccl_signed_of_size(8, base([], [long, long])).
 ccl_signed_of_size(16, base([], ['__int128'])).
 ccl_vector_bool_elem(E) :- ccl_resolve_type(E, base(_, S)), ( S == [bool] ; S == ['_Bool'] ), !.
 ccl_ext_swizzle(T, N, E, Is) :- nonvar(T), catch(ccl_vector_parts(T, ext, C, E), _, fail), \+ ccl_vector_bool_elem(E), atom(N), atom_codes(N, Cs), ccl_swizzle_ixs(Cs, C, Is), Is \== [], !.
-ccl_swizzle_ixs(Cs, C, Is) :- memberchk(Cs-K, ["lo"-lo, "hi"-hi, "even"-even, "odd"-odd]), !, C mod 2 =:= 0, H is C // 2, H1 is H - 1, C1 is C - 1,
-    (   K == lo -> numlist(0, H1, Is) ; K == hi -> numlist(H, C1, Is)
-    ;   findall(I, ( between(0, C1, I), ( K == even -> I mod 2 =:= 0 ; I mod 2 =:= 1 ) ), Is) ).
+ccl_swizzle_ixs(Cs, C, Is) :- memberchk(Cs-K, ["lo"-lo, "hi"-hi, "even"-even, "odd"-odd]), !, H is (C + 1) // 2, H1 is H - 1,
+    \+ ( C =:= 1, memberchk(K, [hi, odd]) ),
+    findall(I, ( between(0, H1, J), ( K == lo -> I = J ; K == hi -> I is H + J ; K == even -> I is 2 * J ; I is 2 * J + 1 ) ), Is).   % AN ODD COUNT IS TAKEN AS THE NEXT EVEN ONE (1.6.193; clang's ExtVectorType accessors): `.lo' of three elements is two, and `.hi' and `.odd' name one past the vector's end, which no read defines and a store leaves out
 ccl_swizzle_ixs([S|Ds], C, Is) :- memberchk(S, [0's, 0'S]), !, Ds \== [], findall(I, ( member(D, Ds), ccl_swizzle_hex(D, I) ), Is), length(Is, L), length(Ds, L), forall(member(I, Is), I < C).
 ccl_swizzle_ixs(Cs, C, Is) :- ( forall(member(X, Cs), memberchk(X, "xyzw")) -> L = "xyzw" ; forall(member(X, Cs), memberchk(X, "rgba")) -> L = "rgba" ),
     findall(I, ( member(X, Cs), nth0(I, L, X) ), Is), forall(member(I, Is), I < C).
@@ -881,10 +881,17 @@ ccl_enum_unsigned(Ms) :- is_list(Ms), member(enumerator(_, _), Ms), \+ ccl_enum_
 %% ... AND ONE THAT AN INT OR AN UNSIGNED INT HOLDS NOT IS THE LONG THAT HOLDS IT (1.6.109; clang's ActOnEnumBody): with a negative
 %% value an int where each value fits one, else a long, else a long long; with none an unsigned int, else an unsigned long. `enum F
 %% { F0 = -1, F1 = 0x100000000 }' was four bytes, its F1 stored as 0, where clang's is a long of eight
-ccl_enum_best(Ms, U) :- is_list(Ms), member(enumerator(_, _), Ms), !, findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs),
-    (   ccl_enum_negative(Ms) -> ( forall(member(X, Xs), ( integer(X), X >= -2147483648, X =< 2147483647 )) -> U = base([], [int]) ; forall(member(X, Xs), ccl_enum_fits(X, '-9223372036854775808', '9223372036854775807')) -> U = base([], [long]) ; U = base([], [long, long]) )
+ccl_enum_best(Ms, U) :- is_list(Ms), member(enumerator(_, _), Ms), !, ccl_enum_vals(Ms, Xs),
+    (   member(X0, Xs), number(X0), X0 < 0 -> ( forall(member(X, Xs), ( integer(X), X >= -2147483648, X =< 2147483647 )) -> U = base([], [int]) ; forall(member(X, Xs), ccl_enum_fits(X, '-9223372036854775808', '9223372036854775807')) -> U = base([], [long]) ; U = base([], [long, long]) )
     ;   forall(member(X, Xs), ( integer(X), X =< 4294967295 )) -> U = base([], [unsigned, int])
     ;   U = base([], [unsigned, long]) ).
+%% the values: in C the list's own, which the read keeps as literals -- the table holds one value a name, and two blocks' enumerations
+%% may each have an A (1.6.193) --, else the table's
+ccl_enum_vals(Ms, Xs) :- ccl_lang(c), ccl_enum_vals_own(Ms, 0, Xs0), !, Xs = Xs0.
+ccl_enum_vals(Ms, Xs) :- findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs).
+ccl_enum_vals_own([], _, []).
+ccl_enum_vals_own([enumerator(_, E)|Es], Next, [V|Vs]) :- !, ( E == none -> V = Next ; E = int(V), integer(V) ), ccl_w_add(V, 1, Next1), ccl_enum_vals_own(Es, Next1, Vs).
+ccl_enum_vals_own([_|Es], Next, Vs) :- ccl_enum_vals_own(Es, Next, Vs).
 ccl_enum_wide(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), ccl_wide_enum_value(X), !.
 ccl_enum_fits(X, _, _) :- integer(X), !.
 ccl_enum_fits(big(A), Lo, Hi) :- ccl_big_fits(A, Lo, Hi).
@@ -1195,6 +1202,7 @@ ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1),
 ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T) ; T = unknown ).
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
+ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N, T0) ; cpp_hidden_through(P, N, T0) ; cpp_hidden_function(P, N), ccl_gdeclared(N, T0) ), !, T = T0.   % `n::t' beside a local t (1.6.193)
 ccl_type_of(scoped(_, N), T) :- !, ccl_type_of(id(N), T).
 ccl_type_of(ccast(_, T0, _), T) :- !, ccl_unref(T0, T).   % a C++ cast to a REFERENCE type names the object, as every other lvalue does: `const_cast<value_type &>(*p)' has the value's type here (deduction took the reference as the argument's type and addressof's `_Tp &' became a reference to a reference)
 ccl_type_of(new(T, _), ptr([], T)) :- !.

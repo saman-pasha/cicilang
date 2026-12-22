@@ -33,6 +33,9 @@ cpp_const_fold(call(id(F), Args), V) :- atom(F), \+ cpp_eval_nce(F), ( '$cpp_out
 cpp_const_fold(member(E, F), V) :- compound(E), E \= id(_), cpp_eval_reduce(member(E, F), [], R), R \== member(E, F), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % `make(5).y': a member of a call's aggregate answer (0.98)
 cpp_const_fold(index(E, I), V) :- compound(E), E \= id(_), cpp_eval_reduce(index(E, I), [], R), R \== index(E, I), cpp_eval_value(R, V), cpp_eval_scalar(V), !.
 cpp_const_fold(bin(Op, A, B), V) :- cpp_float_cmp(Op, A, B), cpp_eval_reduce(bin(Op, A, B), [], int(V)), integer(V), !.   % A COMPARISON OF FLOATING VALUES (0.258, cpp_eval_fbin/4): `static_assert(area(2.0) > 12.5)', `static_assert(0.1 + 0.2 != 0.3)'
+cpp_const_fold(X, V) :- ( X = cast(T, E0) ; X = ccast(_, T, E0) ), cpp_eval_int_type(T), cpp_float_operand_in(E0), cpp_eval_reduce(X, [], int(V)), integer(V), !.   % A FLOATING VALUE CONVERTED TO AN INTEGER TYPE (1.6.193; [conv.fpint]/1): `static_assert((int)sum(5) == 7)' over a `double sum(int)', and a constexpr object's `(int)(k * 4)'
+cpp_const_fold(bin(Op, A, B), V) :- memberchk(Op, ['&&', '||']), cpp_float_truth(bin(Op, A, B)), cpp_eval_reduce(bin(Op, A, B), [], int(V)), integer(V), !.   % (1.6.193, cpp_float_truth/1)
+cpp_const_fold(cond(C, A, B), V) :- cpp_float_typed(C), cpp_eval_reduce(not(C), [], int(N)), integer(N), !, ( N =:= 0 -> cpp_const_value(A, V) ; cpp_const_value(B, V) ).   % a conditional's floating condition (1.6.193)
 cpp_const_fold(not(E), V) :- cpp_float_typed(E), cpp_eval_reduce(not(E), [], int(V)), integer(V), !.   % the evaluator's literal itself: a comparison it leaves as it was came back here through cpp_const_value/2, for ever
 cpp_const_fold(stmt_expr(B), V) :- cpp_eval_reduce(stmt_expr(B), [], R), R \== stmt_expr(B), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % a statement expression's value, an immediately invoked lambda's (0.257, cpp_init_call/1)
 %% AN INDEX INTO A CONSTANT ARRAY ([expr.const]): a static member array with an in-class initializer of constants,
@@ -245,6 +248,7 @@ cpp_eval_reduce(nullptr, _, int(0)) :- !.   % THE NULL POINTER IS 0 (0.257), as 
 cpp_eval_reduce(E, _, E) :- \+ compound(E), !.
 cpp_eval_reduce(int(N), _, int(N)) :- !.
 cpp_eval_reduce('$val'(V), _, '$val'(V)) :- !.
+cpp_eval_reduce(id(G), _, R) :- atom(G), atom_concat('$glob.', N, G), !, cpp_eval_reduce(id(N), [], R).   % `::tab' beside a parameter tab: the object that the reference of the unit's own names, no parameter in sight (1.6.193, cpp_glob_alias/3)
 cpp_eval_reduce(id(N), Env, '$val'(F)) :- atom(N), nb_current('$cpp_flt_seen', yes), \+ memberchk(N-_, Env), cpp_eval_flt_const(N, F), !.   % a constexpr floating object's value (0.258, cpp_note_const/5)
 cpp_eval_reduce(id(N), Env, R) :- !, ( cpp_eval_addr(id(N), Env, A), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R) ; cpp_eval_function(N) -> R = '$val'(fn(N)) ; R = id(N) ).   % a name: its cell's value, an array DECAYED to a pointer to its first element
 cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- ( W = str(Cs) ; W = u8str(Cs) ), !, append(Cs, [0], L), cpp_ec_new(arr(L), Id), atom_concat('$cpp_ecs:', Id, SK), nb_setval(SK, yes).   % the cell is a literal's: a pointer into it may be a global's constant
@@ -294,8 +298,8 @@ cpp_eval_reduce(addr(P), Env, R) :- \+ cpp_eval_side_effects(P), !, cpp_eval_red
 cpp_eval_reduce(move(E), Env, R) :- !, cpp_eval_reduce(E, Env, R).
 cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_reduce(E, Env, R).
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_reduce(E, Env, R).
-cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_float_kind(T, K), K \== wide, !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum(E1, _, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).   % A CAST TO `float' OR `double' MAKES A FLOATING VALUE (0.258, cpp_eval_fbin/4) -- `u.f = 1.5f' stores one in a union's member, which `u.i = 4' replaces, 0.257's held value
-cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_float_kind(T, K), K \== wide, !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum(E1, _, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).
+cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_float_kind(T, K), !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum_for(K, E1, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).   % A CAST TO `float' OR `double' MAKES A FLOATING VALUE (0.258, cpp_eval_fbin/4) -- `u.f = 1.5f' stores one in a union's member, which `u.i = 4' replaces, 0.257's held value
+cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_float_kind(T, K), !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum_for(K, E1, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ccl_w_cast(T, X, V), R = int(V) ; R = cast(T, E1) ).   % ... and a floating value to an integer type, truncated toward zero ([conv.fpint]/1; 0.258)
 cpp_eval_reduce(ccast(C, T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ccl_w_cast(T, X, V), R = int(V) ; R = ccast(C, T, E1) ).
 cpp_eval_reduce(cast(base(_, [void]), E), Env, int(0)) :- !, ( E = id(_) -> true ; cpp_eval_reduce(E, Env, R), cpp_eval_value(R, _) ).   % A CAST TO VOID DISCARDS ITS OPERAND ([expr.static.cast]/6, [expr.context]/2): a NAME is not read -- `(void)__first' over a pointer, `(void)__comp' over an object, as clang takes them; anything else is evaluated and must give a value, a null pointer's `(void)*p' refused as clang refuses it. libc++ 18's __check_strict_weak_ordering_sorted is `(void)__first; (void)__last; (void)__comp;', the last call of every constexpr std::sort and std::sort_heap, and the pointer's value, no integer, failed the whole fold (0.257)
@@ -357,8 +361,8 @@ cpp_eval_reduce(call(id('__builtin_is_within_lifetime'), [P]), Env, int(R)) :- c
 cpp_eval_reduce(call(id(F), [X|Rest]), Env, int(R)) :- cpp_bitcount(F, Dir, W0), cpp_eval_bitcount(Dir, W0, X, Rest, Env, R), !.   % THE BIT COUNTS (0.126): libc++ 21 writes `__countl_zero' as `__builtin_clzg(__t, numeric_limits<_Tp>::digits)' and its radix sort's `static constexpr auto __radix_size = std::__bit_log2<uint64_t>(...)' folds through the evaluator -- the desugaring folded a count of a CONSTANT argument alone (cpp_builtin_call), and the argument here is the callee's parameter (stdalgorithm6.cpp)
 cpp_eval_reduce(call(id(F), [X]), Env, int(R)) :- ccl_bswap_builtin(F, W, _), W =< 32, cpp_eval_reduce(X, Env, XR), cpp_eval_value(XR, V), integer(V), !, U is V /\ ((1 << W) - 1), cpp_bswap_bits(U, W, R).   % A BYTE SWAP of 16 or 32 bits (0.206): a constant expression, as std::byteswap is
 cpp_eval_reduce(bin(Op, A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1), cpp_eval_bin_rest(Op, A1, B1, R).
-cpp_eval_reduce(neg(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> Y is -X, R = '$val'(flt(K, Y)) ; R = neg(E1) ).   % a floating value's negation (0.258)
-cpp_eval_reduce(not(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ( X =:= 0.0 -> R = int(1) ; R = int(0) ) ; R = not(E1) ).
+cpp_eval_reduce(neg(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ir_fp_neg(X, Y), R = '$val'(flt(K, Y)) ; R = neg(E1) ).   % a floating value's negation (0.258)
+cpp_eval_reduce(not(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ( cpp_eval_fzero(X) -> R = int(1) ; R = int(0) ) ; R = not(E1) ).
 cpp_eval_reduce(E, Env, R) :- \+ ( cpp_eval_tried(E), cpp_eval_side_effects(E) ), E =.. [F|Xs], cpp_eval_reduce_list(Xs, Env, Ys), R =.. [F|Ys].   % never again a term whose own clauses above reduced its effect once (0.164)
 %% the replaceable global allocation functions, one object's or an array's, and their deallocation functions ([new.delete])
 cpp_eval_new_fn('_Znwm', single).
@@ -482,6 +486,7 @@ cpp_eval_scalar(V) :- ( integer(V) ; V = big(_) ), !.
 cpp_eval_init_term(V, int(V)) :- cpp_eval_scalar(V), !.
 cpp_eval_init_term(flt(double, X), float(X)) :- !.   % a floating member's value as its literal (0.258)
 cpp_eval_init_term(flt(float, X), cast(base([], [float]), float(X))) :- !.
+cpp_eval_init_term(flt(wide, X), T) :- !, cpp_eval_wide_term(X, T).   % (1.6.193)
 cpp_eval_init_term(arr(L), init(Items)) :- !, cpp_eval_init_items(L, Items).
 cpp_eval_init_term(obj(Ps), init(Items)) :- !, findall(X, member(_-X, Ps), Xs), cpp_eval_init_items(Xs, Items).
 cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_str(Id), cpp_ec_get(Id, arr(L)), append(Cs, [0], L), !,   % A POINTER INTO A STRING LITERAL is the literal, at its offset (0.112): `constexpr string_view g{"hello"}'
@@ -641,7 +646,7 @@ cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], catch(cpp_class_of_type
 %% the object's own address, which the desugaring writes no cast for (cpp_eval_member_path/4 finds its members). The evaluator
 %% kept every pointer as it came, so `B *pb = &d' over `struct D : A, B' named the whole D: `pb->b' found no `b', and a
 %% dynamic_cast's base answered `$base' where `&d' is the object -- `pa == &d' was false
-cpp_eval_conv_ptr(T, _, _, V0, V) :- cpp_eval_float_kind(T, K), !, K \== wide, cpp_eval_fnum(V0, _, X0), cpp_eval_round(K, X0, X), V = flt(K, X).   % TO A FLOATING TYPE, the value of that type; a long double is none here (0.258)
+cpp_eval_conv_ptr(T, _, _, V0, V) :- cpp_eval_float_kind(T, K), !, cpp_eval_fnum_for(K, V0, X0), cpp_eval_round(K, X0, X), V = flt(K, X).   % TO A FLOATING TYPE, the value of that type (0.258), a long double's too (1.6.193)
 cpp_eval_conv_ptr(T, _, _, flt(_, X), V) :- cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... and a floating value to an integer type, truncated (0.258)
 cpp_eval_conv_ptr(T, _, _, X, V) :- integer(X), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... AND AN INTEGER TO AN INTEGER TYPE, of its width (1.6.22): `return x;' of a `signed char' over 200 is -56
 cpp_eval_conv_ptr(T, E, Env, V0, V) :- V0 = ptr(_, _), cpp_eval_target_class(T, B), cpp_eval_static_class(E, Env, D), D \== B, !, cpp_eval_conv_class(D, B, V0, V).
@@ -690,34 +695,59 @@ cpp_eval_fnum(R, int, X) :- cpp_eval_value(R, V), ( integer(V) -> X is float(V) 
 %% a floating constant the reader spells -- `float(X)', a double; `cast(float, float(X))', a float; a sign or an operation over them --
 %% its value through the folding the lowering gives a constant (ccl_float_operand/2), rounded to its kind
 cpp_eval_fconst(float(X0), double, X) :- !, float(X0), X = X0.
-cpp_eval_fconst(R, K, X) :- ccl_float_shaped(R), catch(ccl_type_of(R, T), _, fail), cpp_eval_float_kind(T, K), K \== wide, catch(ccl_float_operand(R, X0), _, fail), float(X0), cpp_eval_round(K, X0, X).
+cpp_eval_fconst(R, wide, X) :- ccl_float_shaped(R), catch(ccl_type_of(R, T), _, fail), cpp_eval_float_kind(T, wide), !, catch(ir_fp_value(R, X0), _, fail), cpp_eval_round(wide, X0, X).
+cpp_eval_fconst(R, K, X) :- ccl_float_shaped(R), catch(ccl_type_of(R, T), _, fail), cpp_eval_float_kind(T, K), catch(ccl_float_operand(R, X0), _, fail), float(X0), cpp_eval_round(K, X0, X).
+%% A `long double' VALUE (1.6.193; [expr.const], x87's 64 bits of precision, the quad's 113 on aarch64 Linux) is flt(wide, X), X the exact
+%% form that the lowering's own fold has, bv(Sign, M, E), or a float where the type is a double (Apple's arm64) or the value an infinity:
+%% its operations are exact, then rounded once (ir_ld_op/4), an integer and a double convert to it without a double between them
+%% (cpp_eval_fnum_for/3), and it converts to a double or a float by one rounding. `constexpr long double k = 1.5L; static_assert(k * 2 ==
+%% 3);' was refused, `static assertion expression is not an integral constant expression'
+cpp_eval_round(wide, X0, X) :- !, ir_type(base([], [long, double]), LL), catch(( ir_fp_exact(X0, X1), ir_fp_round_to(LL, X1, X) ), _, fail), cpp_eval_number(X).
+cpp_eval_round(K, X0, X) :- X0 = bv(_, _, _), !, ( K == int -> LL = double ; LL = K ), catch(( ir_fp_exact(X0, X1), ir_fp_round_to(LL, X1, X) ), _, fail), cpp_eval_number(X).
 cpp_eval_round(float, X0, X) :- !, catch(ir_fp_to(float, X0, X), _, fail), cpp_eval_number(X).
 cpp_eval_round(half, X0, X) :- !, catch(ir_fp_to(half, X0, X), _, fail), cpp_eval_number(X).
 cpp_eval_round(double, X0, X) :- !, ( float(X0) -> X = X0 ; X is float(X0) ), cpp_eval_number(X).
 cpp_eval_round(int, X0, X) :- cpp_eval_round(double, X0, X).
+cpp_eval_number(bv(_, _, _)) :- !.
 cpp_eval_number(X) :- float(X), X =:= X.   % an infinity is a value, as clang++ takes `1e308 * 10'; a NaN is none
+cpp_eval_fkind(KA, KB, wide) :- ( KA == wide ; KB == wide ), !.
 cpp_eval_fkind(KA, KB, K) :- ( ( KA == double ; KB == double ) -> K = double ; K = float ).
 %% A `_Float16' VALUE (1.6.157; clang's x86-64 default, -ffloat16-excess-precision=standard): flt(half, X), X the double it is, rounded to
 %% its 11 bits where a _Float16 is made -- a cast, an initialization, a parameter; its arithmetic is a float's, as clang folds it, its
 %% operands promoted and its result rounded to a _Float16 where it is stored. `constexpr _Float16 h = 2; static_assert(h + h == 4);' was
 %% refused, `static assertion expression is not an integral constant expression'
 cpp_eval_fbin(Op, A, B, V) :- cpp_eval_fnum(A, KA, XA0), cpp_eval_fnum(B, KB, XB0), ( KA \== int ; KB \== int ), !, cpp_eval_fkind(KA, KB, K),
-    cpp_eval_round(K, XA0, XA), cpp_eval_round(K, XB0, XB),
-    (   memberchk(Op, ['+', '-', '*', '/']) -> \+ ( Op == '/', XB =:= 0.0 ), catch(ir_fp_op(Op, XA, XB, X0), _, fail), cpp_eval_round(K, X0, X), V = flt(K, X)   % a division by zero is no constant
+    cpp_eval_fwide(K, A, XA0, XA1), cpp_eval_fwide(K, B, XB0, XB1), cpp_eval_round(K, XA1, XA), cpp_eval_round(K, XB1, XB),
+    (   K == wide -> ( memberchk(Op, ['+', '-', '*', '/']) -> \+ ( Op == '/', cpp_eval_fzero(XB) ), catch(ir_ld_op(Op, XA, XB, X), _, fail), cpp_eval_number(X), V = flt(wide, X) ; cpp_eval_wide_cmp(XA, XB, O), cpp_eval_fcmp(Op, O, 0, V) )
+    ;   memberchk(Op, ['+', '-', '*', '/']) -> \+ ( Op == '/', XB =:= 0.0 ), catch(ir_fp_op(Op, XA, XB, X0), _, fail), cpp_eval_round(K, X0, X), V = flt(K, X)   % a division by zero is no constant
     ;   cpp_eval_fcmp(Op, XA, XB, V) ).
+%% an operand's number for a value of kind K: an integer itself where K is wide, the double it is else
+cpp_eval_fnum_for(K, V0, X) :- cpp_eval_fnum(V0, _, X0), cpp_eval_fwide(K, V0, X0, X).
+cpp_eval_fwide(wide, V0, _, X) :- \+ cpp_eval_float_term(V0), V0 \= flt(_, _), cpp_eval_wint(V0, X), !.
+cpp_eval_fwide(_, _, X, X).
+cpp_eval_wint('$val'(V), X) :- !, cpp_eval_wint(V, X).
+cpp_eval_wint(V, V) :- ( integer(V) ; V = big(_) ), !.
+cpp_eval_wint(R, X) :- cpp_eval_value(R, X), ( integer(X) ; X = big(_) ).
+cpp_eval_fzero(X) :- ( X = bv(_, M, _) -> M == 0 ; X =:= 0.0 ).
+%% the order of two long doubles, -1, 0 or 1: the sign of their difference, which no rounding makes zero where they differ
+cpp_eval_wide_cmp(A, B, 0) :- A == B, !.
+cpp_eval_wide_cmp(A, B, O) :- ir_ld_op('-', A, B, D), ( D = bv(S, M, _) -> ( M == 0 -> O = 0 ; S =:= 1 -> O = -1 ; O = 1 ) ; float(D), ( D > 0 -> O = 1 ; D < 0 -> O = -1 ; O = 0 ) ).
+cpp_eval_wide_term(X, cast(base([], [long, double]), ldbl(A))) :- X = bv(S, M, E), S =:= 0, !, ir_w_hex(M, 32, H), atomic_list_concat(['0x', H, 'p', E], A).
+cpp_eval_wide_term(bv(1, M, E), neg(T)) :- cpp_eval_wide_term(bv(0, M, E), T).
+cpp_eval_wide_term(X, cast(base([], [long, double]), float(X))) :- float(X).
 cpp_eval_fcmp('==', A, B, V) :- !, ( A =:= B -> V = 1 ; V = 0 ).
 cpp_eval_fcmp('!=', A, B, V) :- !, ( A =\= B -> V = 1 ; V = 0 ).
 cpp_eval_fcmp('<', A, B, V) :- !, ( A < B -> V = 1 ; V = 0 ).
 cpp_eval_fcmp('>', A, B, V) :- !, ( A > B -> V = 1 ; V = 0 ).
 cpp_eval_fcmp('<=', A, B, V) :- !, ( A =< B -> V = 1 ; V = 0 ).
 cpp_eval_fcmp('>=', A, B, V) :- ( A >= B -> V = 1 ; V = 0 ).
-cpp_eval_false(V) :- ( V == 0 -> true ; V = flt(_, X), X =:= 0.0 ).
+cpp_eval_false(V) :- ( V == 0 -> true ; V = flt(_, X), cpp_eval_fzero(X) ).
 %% A CONSTEXPR FLOATING OBJECT'S VALUE (0.258): a local's is its frame's entry `'$cvf'(N)-flt(K, X)', which the innermost frame that
 %% holds the name decides, a file-scope one's the global `'$cpp_gflt:N'' (cpp_note_const/5, cpp_fold_const_inits_/5); a `const'
 %% one that is not constexpr is no value ([expr.const]/4), as clang++ refuses a read of it
 cpp_eval_flt_const(N, F) :- ccl_locals(Fs), ccl_frame_with(Fs, N, Fr), !, memberchk('$cvf'(N)-F, Fr).
 cpp_eval_flt_const(N, F) :- atom_concat('$cpp_gflt:', N, K), nb_current(K, F).
-cpp_eval_note_flt(T, I, V) :- catch(cpp_eval_float_kind(T, K), _, fail), K \== wide, catch(cpp_eval_expr(I, [], V0), _, fail), catch(cpp_eval_conv_ptr(T, I, [], V0, V), _, fail), V = flt(_, _), !, nb_setval('$cpp_flt_seen', yes).
+cpp_eval_note_flt(T, I, V) :- catch(cpp_eval_float_kind(T, _), _, fail), catch(cpp_eval_expr(I, [], V0), _, fail), catch(cpp_eval_conv_ptr(T, I, [], V0, V), _, fail), V = flt(_, _), !, nb_setval('$cpp_flt_seen', yes).
 cpp_eval_store(P, V, Env, Env) :- cpp_eval_addr(P, Env, A), cpp_eval_store_ptr(A, V).
 cpp_eval_put(0, [_|L], V, [V|L]) :- !.
 cpp_eval_put(K, [X|L0], V, [X|L]) :- K > 0, K1 is K - 1, cpp_eval_put(K1, L0, V, L).
@@ -741,14 +771,20 @@ cpp_eval_foreach([], _, _, Env, Env, next).
 cpp_eval_foreach([X|Xs], N, S, Env0, Env, R) :- cpp_eval_step, cpp_ec_new(X, Id), cpp_eval_block(S, [N-'$cell'(Id)|Env0], [_|Env2], R1),
     ( R1 = ret(_) -> Env = Env2, R = R1 ; R1 == break -> Env = Env2, R = next ; cpp_eval_foreach(Xs, N, S, Env2, Env, R) ).
 cpp_const_reduce(E, int(V)) :- compound(E), ( E = call(_, _) ; E = index(_, _) ; E = member(_, _) ; E = bin(Op, A, B), cpp_float_cmp(Op, A, B) ), cpp_const_fold(E, V), !.
+cpp_const_reduce(E, int(V)) :- compound(E), ( E = cast(_, _) ; E = ccast(_, _, _) ; E = not(_) ; cpp_float_truth(E) ), cpp_const_fold(E, V), !.
 cpp_const_reduce(E, E1) :- compound(E), !, E =.. [F|Xs], cpp_const_reduce_list(Xs, Ys), E1 =.. [F|Ys].
 cpp_const_reduce(E, E).
 cpp_const_reduce_list([], []).
 cpp_const_reduce_list([X|Xs], [Y|Ys]) :- cpp_const_reduce(X, Y), cpp_const_reduce_list(Xs, Ys).
 cpp_float_cmp(Op, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( cpp_float_typed(A) -> true ; cpp_float_typed(B) ).
+%% ... AND A FLOATING VALUE AS A TRUTH VALUE (1.6.193; [conv.bool], [expr.cond]/1, [expr.log.and]/1): the condition of `?:' and an operand of `&&' and `||'
+cpp_float_truth(cond(C, _, _)) :- cpp_float_typed(C), !.
+cpp_float_truth(bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), ( cpp_float_typed(A) -> true ; cpp_float_typed(B) ), !.
+cpp_has_float_truth(E) :- compound(E), ( cpp_float_truth(E) -> true ; E =.. [_|As], member(A, As), cpp_has_float_truth(A) ), !.
 cpp_has_float_cmp(bin(Op, A, B)) :- cpp_float_cmp(Op, A, B), !.   % a condition that compares floating values: the evaluator decides it (cpp_const_bool/2)
 cpp_has_float_cmp(not(E)) :- cpp_float_typed(E), !.
 cpp_has_float_cmp(E) :- compound(E), E =.. [_|As], member(A, As), compound(A), cpp_has_float_cmp(A), !.
+cpp_float_operand_in(E) :- ( cpp_float_typed(E) -> true ; E = bin(Op, A, B), memberchk(Op, ['+', '-', '*', '/']) -> ( cpp_float_operand_in(A) -> true ; cpp_float_operand_in(B) ) ; ( E = neg(A) ; E = pos(A) ; E = paren(A) ), cpp_float_operand_in(A) ).
 cpp_float_typed(E) :- ( ccl_float_shaped(E) -> true ; ( E = call(_, _) ; E = id(_) ; E = member(_, _) ; E = index(_, _) ; E = arrow(_, _) ) -> catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_is_float(T) ).
 cpp_fold_depth(D) :- ( nb_current('$cpp_fold_depth', D) -> true ; D = 0 ).
 cpp_param_binds([], _, []) :- !.

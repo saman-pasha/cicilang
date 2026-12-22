@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+int g[2][2] = {{1, 2}, {3, 4}}; double c[2][2][2] = {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}}; const int k[2][2] = {{5, 6}, {7, 8}}; struct V { int m[2][2]; } v = {{{1, 1}, {2, 2}}};
+template <class T> int t() { T s = 0; for (const auto &r : g) for (const auto &e : r) s += e; for (auto &r : g) for (T e : r) s += e; return s; }
+int main() { int s = 0; for (auto &r : g) for (auto &e : r) s += e; printf("%d ", s); for (const auto &r : g) for (auto &e : r) s += e; printf("%d ", s); for (int (&r)[2] : g) for (int &e : r) { e++; s += e; } printf("%d ", s);
+  for (auto &&r : g) for (auto e : r) s += e; printf("%d ", s); { auto &r = g[1]; for (auto &e : r) s += e; const auto &q = g[0]; for (auto &e : q) s += e; } printf("%d\n", s); double d = 0; for (auto &x : c) for (auto &y : x) for (auto &z : y) d += z; for (const auto &x : c) for (const auto &y : x) for (const auto &z : y) d += z; printf("%g ", d);
+  for (auto &r : k) for (auto &e : r) s += e; for (const int (&r)[2] : k) for (int e : r) s += e; for (auto &r : v.m) { for (auto &e : r) e *= 2; s += r[0]; } printf("%d %d ", s, t<int>()); int l[2][2] = {{1, 2}, {3, 4}}; for (auto &r : l) { auto f = [&] { int z = 0; for (auto &e : r) z += e; return z; }; s += f(); } printf("%d\n", s); }

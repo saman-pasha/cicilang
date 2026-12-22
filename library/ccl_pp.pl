@@ -68,7 +68,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
     ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
@@ -1114,7 +1114,7 @@ pp_hs_meet(_, [], []) :- !.
 pp_hs_meet([], _, []).
 pp_hs_meet([N|Ns], RHS, Out) :- ( memberchk(N, RHS) -> Out = [N|Out1] ; Out = Out1 ), pp_hs_meet(Ns, RHS, Out1).
 pp_builtin_obj('__LINE__', L, [tok(int, P, L)]) :- pp_presumed(L, P, _).
-pp_builtin_obj('__FILE__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), ccl_atom_bytes(F, Cs).   % a string's value in bytes (0.211)
+pp_builtin_obj('__FILE__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F0), pp_file_shown(F0, F), ccl_atom_bytes(F, Cs).   % a string's value in bytes (0.211)
 %% clang's `__FILE_NAME__' (1.6.21): the presumed file's last part after its last `/', as __builtin_FILE_NAME() answers;
 %% libc++ 23's `_LIBCPP_ASSERT' writes it where libc++ 22's wrote `__FILE__', and a hardened `<vector>' lost its class
 pp_builtin_obj('__FILE_NAME__', L, [tok(str, Cs, L)]) :- pp_presumed(L, _, F), atomic_list_concat(Ps, '/', F), last(Ps, B), ccl_atom_bytes(B, Cs).
@@ -1131,6 +1131,13 @@ pp_own_outer(none, 0).
 pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']), pp_builtin_name(N).   % the questions clang answers in a text line too; `__has_include' is #if's alone
 %% `#line N "file"' (C 6.10.4) and GNU's `# N "file"': the PRESUMED line and file from the next line on, per file --
 %% what __LINE__ and __FILE__ answer (0.108); a diagnostic still names the physical place
+%% ... A FILE THAT -include OR -imacros NAMES BY A RELATIVE PATH IS `./' AND THAT PATH (1.6.193; clang's), and a header that it finds beside
+%% it by that directory: `-include sub/w.h' gives `./sub/w.h', where its absolute path, by which it is read, was the answer
+pp_file_shown(F0, F) :- nb_current('$ccl_pre_display', PDs), PDs = [_|_], atom(F0), pp_file_shown_(PDs, F0, F), !.
+pp_file_shown(F, F).
+pp_file_shown_(PDs, F0, F) :- memberchk(F0-F, PDs), !.
+pp_file_shown_(PDs, F0, F) :- member(A-D, PDs), pp_dir_part(A, AD), atom_concat(AD, R, F0), \+ ( ccl_user_dirs(Us), member(U, Us), atom(U), atom_concat(U, '/', AD) ), !, pp_dir_part(D, DD), atom_concat(DD, R, F).
+pp_dir_part(A, D) :- atomic_list_concat(Ps, '/', A), append(Ds, [_], Ps), append(Ds, [''], Ds1), atomic_list_concat(Ds1, '/', D).
 pp_presumed(L, P, F) :- pp_current_file(F0), nb_getval('$pp_linemap', M), ( memberchk(F0-lm(D, F1), M) -> P is L + D, F = F1 ; P = L, F = F0 ).
 %% AN EXPANSION'S TOKENS (0.209): at the invocation's line L, hidden from the name (HS), the first with the name's mark of
 %% white space M0, each other with its own -- its line in a body (pp_lex_mbody/3) -- or the one an empty argument left before
@@ -1722,6 +1729,40 @@ pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs),
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
     pp_rawl(Phys, 1, out, Tri, Sk, E3), append([E1, E2, E3], Es), Es \== [],
     findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, C, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, C, M, Fl)).
+%% `2 ^ 8' AND `10 ^ 3' THAT LOOK LIKE A POWER (1.6.193; clang's diagnoseXorMisusedAsPow, -Wxor-used-as-pow, a default warning): `result of
+%% '2 ^ 8' is 10; did you mean '1 << 8' (256)?' and its note. The left operand is a decimal 2 or 10 as the file writes it, the right one a
+%% decimal literal, with a sign or none; one of the two may be a macro's name whose body is the number, both not, and none stands in a
+%% macro's argument, whose place is the macro's. The operands are read off the line's tokens: what stands before and after them
+%% must not bind tighter than `^'; a pair at the line's first or last token, whose neighbour another line holds, says nothing
+pp_xor_warns(Path) :- pp_source(Path, Lines), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
+    forall(( member(line(N, A), Lines), atom(A), N > 0, once(sub_atom(A, _, 1, _, '^')), \+ ( member(s(B, E), Sk), N >= B, N < E ) ), pp_xor_line(Path, N, A)).
+pp_xor_line(Path, N, A) :- atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 = [0'#|_] -> true ; catch(ccl_lex_native(A, N, punct, c, Ts, []), _, fail) -> pp_xor_toks(Ts, none, [], Path, N, Cs) ; true ).
+pp_xor_toks([], _, _, _, _, _).
+pp_xor_toks([T|Ts], P, St, F, N, Cs) :-
+    ( T = tok(p, '(', _) -> ( P = tok(id, M, _), catch(pp_macro(M, Ps, _), _, fail), is_list(Ps) -> St1 = [mac|St] ; St1 = [par|St] ) ; T = tok(p, ')', _), St = [_|St2] -> St1 = St2 ; St1 = St ),
+    ( Ts = [tok(p, '^', _)|R], P \== none, pp_xor_before(P), \+ memberchk(mac, St), once(pp_xor_word(T, R, W, Nt, Cs)) -> pp_warn_note(F, N, W, ' [-Wxor-used-as-pow]', note(F, N, Nt)) ; true ),
+    pp_xor_toks(Ts, T, St1, F, N, Cs).
+pp_xor_before(tok(p, X, _)) :- memberchk(X, ['(', ',', '=', '[', '{', '?', ':', ';', '|', '||', '&&', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']).
+pp_xor_before(tok(K, W, _)) :- memberchk(K, [kw, id]), memberchk(W, [return, case]).
+pp_xor_after([tok(p, X, _)|_]) :- memberchk(X, [')', ',', ']', '}', '?', ':', ';', '|', '||', '&&', '^']).
+pp_xor_word(TL, R, W, Note, Cs) :- pp_xor_num(TL, LS, LV, LM), ( LV =:= 2 ; LV =:= 10 ),
+    ( R = [tok(p, S, _), TR|R1], memberchk(S, ['-', '+']), TR = tok(num, _, _) -> Sg = S ; R = [TR|R1], Sg = '' ), pp_xor_num(TR, RS, RV0, RM), \+ ( LM == yes, RM == yes ), pp_xor_after(R1), RV0 =< 2147483647,
+    ( Sg == '-' -> RV is -RV0 ; RV = RV0 ), atom_concat(Sg, RS, RT), pp_xor_text(Cs, LS, Sg, RS, Ex), XV is LV xor RV,
+    (   LV =:= 2 -> RV >= 0, RV =< 64, atom_concat('0x2 ^ ', RT, Nx),
+        (   RV < 31 -> PV is 1 << RV, W = ['result of \'', Ex, '\' is ', XV, '; did you mean \'1 << ', RT, '\' (', PV, ')?']
+        ;   RV < 64 -> W = ['result of \'', Ex, '\' is ', XV, '; did you mean \'1LL << ', RT, '\'?']
+        ;   W = ['result of \'', Ex, '\' is ', XV, '; did you mean exponentiation?'] )
+    ;   atom_concat('0xA ^ ', RT, Nx), W = ['result of \'', Ex, '\' is ', XV, '; did you mean \'1e', RV, '\'?'] ),
+    ( ( nb_current('$ccl_lang', cpp) ; catch(pp_defined(xor), _, fail) ) -> Tl = '\' or use \'xor\' instead of \'^\' to silence this warning' ; Tl = '\' to silence this warning' ), atomic_list_concat(['replace expression with \'', Nx, Tl], Note).
+%% a decimal literal with no suffix, or an object-like macro of one
+pp_xor_num(tok(num, Ds, _), S, V, no) :- pp_xor_dec(Ds, V), atom_codes(S, Ds).
+pp_xor_num(tok(id, M, _), M, V, yes) :- catch(pp_macro(M, obj, [tok(K, B, _)]), _, fail), ( K == num -> pp_xor_dec(B, V) ; K == int, integer(B), V = B ).
+pp_xor_dec(Ds, V) :- Ds = [D|T], length(Ds, Len), Len < 11, \+ ( D =:= 0'0, T \== [] ), \+ ( member(C, Ds), \+ ( C >= 0'0, C =< 0'9 ) ), number_codes(V, Ds).
+%% the expression as the line writes it
+pp_xor_text(Cs, LS, Sg, RS, Ex) :- atom_codes(LS, L), atom_codes(Sg, G), atom_codes(RS, R), pp_xor_find(Cs, 0' , L, G, R, E), !, atom_codes(Ex, E).
+pp_xor_find([C|Cs], P, L, G, R, E) :- ( \+ pp_ident_start(P), \+ ( P >= 0'0, P =< 0'9 ), append(L, T1, [C|Cs]), pp_xor_sp(T1, S1, [0'^|T2]), pp_xor_sp(T2, S2, T3), append(G, T4, T3), pp_xor_sp(T4, S3, T5), append(R, _, T5) -> append([L, S1, [0'^], S2, G, S3, R], E) ; pp_xor_find(Cs, C, L, G, R, E) ).
+pp_xor_sp([C|T], [C|S], R) :- memberchk(C, [32, 9]), !, pp_xor_sp(T, S, R).
+pp_xor_sp(T, [], T).
 pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
 pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,
     findall(e(L, C, M, Fl),
@@ -2012,7 +2053,12 @@ pp_splice_include(Path, L, Out0, Out) :-
     (   pp_once_in(Path) -> Out0 = Out
     ;   nb_setval('$pp_mt_line', L), pp_include_file(Path, Out0, Out),
         ( Out0 = [pp_out(K)|_] -> pp_reline_key(K, L) ; true ),
-        ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ), ( memberchk(Path, Sp) -> true ; nb_setval('$pp_spliced', [Path|Sp]) ) ).
+        pp_spliced_note(Path) ).
+%% ... AND A FILE THAT AN #embed READS (1.6.193; C23 6.10.4): its bytes are the read's, and a change of it alone was served the old
+%% ones. And WHAT THE RUN LOOKED FOR, find(Spec, From, Path or none), by `__has_include', `__has_embed' and #embed in the program's own
+%% files (ccl_find_now/3): the store and the kept IR hold where the look finds the same
+pp_spliced_note(X) :- ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ), ( memberchk(X, Sp) -> true ; nb_setval('$pp_spliced', [X|Sp]) ).
+pp_find_note(Spec, From, R) :- ( atom(From), catch(ccl_own_header(From), _, fail) -> pp_spliced_note(find(Spec, From, R)) ; true ).
 pp_reline_key(K, L) :- nb_getval(K, Ts0), pp_reline_list(Ts0, L, Ts), nb_setval(K, Ts).
 pp_reline_list([], _, []).
 pp_reline_list([X|Xs], L, [Y|Ys]) :- pp_reline_el(X, L, Y), pp_reline_list(Xs, L, Ys).
@@ -2178,7 +2224,7 @@ pp_do_embed(Rest, _, L, Out0, Out) :-
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) ),
     !,
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), throw(pp_error(L, M)) ),   % a file of -M and its kin (1.6.183)
+    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), throw(pp_error(L, M)) ),   % a file of -M and its kin (1.6.183)
     pp_lex_body(R2, PTs), pp_embed_params(PTs, Params),
     read_file_to_codes(Path, Codes), pp_bytes(Codes, Bytes0),
     ( memberchk(limit(K), Params) -> pp_take(K, Bytes0, Bytes) ; Bytes = Bytes0 ),
@@ -2212,7 +2258,7 @@ pp_has_embed(Args0, V) :- pp_has_args(Args0, Args),
     ;   pp_angle_name(Args, N) -> Spec = system(N)
     ;   fail ),
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), ( read_file_to_codes(Path, []) -> V = 2 ; V = 1 ) ; V = 0 ).   % a file of -M and its kin (1.6.183)
+    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path), ( read_file_to_codes(Path, []) -> V = 2 ; V = 1 ) ; pp_find_note(Spec, From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
 pp_has_embed(_, 0).
 pp_inc_name([34|R], local(N)) :- pp_upto(R, 34, Cs), atom_codes(N, Cs).
 pp_inc_name([0'<|R], system(N)) :- pp_upto(R, 0'>, Cs), atom_codes(N, Cs).
@@ -2452,7 +2498,7 @@ pp_has_include(Args0, How, V) :- pp_has_args(Args0, Args),
     ;   pp_angle_name(Args, N) -> Spec0 = system(N)
     ;   fail ),
     ( How == next -> Spec = next(Spec0) ; Spec = Spec0 ),
-    pp_current_file(From), ( ccl_resolve_include(Spec, From, P) -> V = 1, pp_dep_note(P) ; V = 0 ).   % a file of -M and its kin (1.6.183)
+    pp_current_file(From), ( ccl_resolve_include(Spec, From, P) -> V = 1, pp_dep_note(P), pp_find_note(Spec, From, P) ; pp_find_note(Spec, From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
 pp_has_include(_, _, 0).
 %% the operand of __has_include and __has_embed as written, or macro-replaced where it begins with no header name (C23
 %% 6.10.1/4's second form, [cpp.cond]/4; 0.211: `__has_include(INC)' was 0)

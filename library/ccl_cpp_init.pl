@@ -25,8 +25,11 @@ cpp_plain_members([M|Ms], [M|Ms1]) :- cpp_plain_members(Ms, Ms1).
 %% g{"hello"}' found no class and stayed a raw member call; resolved here, the method road takes it
 cpp_redeclare_globals([], []).
 cpp_redeclare_globals([var(N, T0, _)|Vs], [var(_, T, _)|Ws]) :-
-    ( atom(N), T \== T0, \+ T = fn(_, _, _), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ),
+    ( atom(N), ( T \== T0 -> true ; catch(ccl_gdeclared(N, DT), _, fail), DT \== T, cpp_anon_class_in(DT) ), \+ T = fn(_, _, _), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ),
     cpp_redeclare_globals(Vs, Ws).
+%% ... an object of an unnamed class, whose type the read's table holds with no name (1.6.193, cpp_sco_items/2)
+cpp_anon_class_in(base(_, [C])) :- !, compound(C), ( C = class(_, anon, _, _) -> true ; C = union(_, Ms), is_list(Ms), cpp_union_class_decl(Ms) ).   % ... and a union's with a member function, named or not
+cpp_anon_class_in(T) :- compound(T), ( T = arr(_, X) ; T = ptr(_, X) ), !, cpp_anon_class_in(X).
 %% A FILE-SCOPE `const' OBJECT INITIALIZED BY A CONSTEXPR CALL TAKES ITS VALUE ([expr.const]; 0.95): `constexpr int N =
 %% twice(21);' reached the lowering as a call in a global's initializer (0.88's cpp_global_const folds such a name
 %% where a CONSTANT is asked for, and the lowering never asks). Only where the fold answers: any other initializer
@@ -279,6 +282,7 @@ cpp_item_at(_, G) :- call(G).
 cpp_runtime_init(I) :- compound(I), cpp_rt_node(I), !.
 cpp_rt_node(call(_, _)) :- !.
 cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail).
+cpp_rt_node(scoped(P, N)) :- atom(N), cpp_ns_only(P), !, ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), cpp_rt_node(id(K)).   % `int cy = n::x;' and `= ::x' of an object that is no constant, as the bare name's (1.6.193)
 cpp_rt_node(addr(X)) :- !, X \= id(_).
 cpp_rt_node(sizeof_type(_)) :- !, fail.
 cpp_rt_node(sizeof(_)) :- !, fail.

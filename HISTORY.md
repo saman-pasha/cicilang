@@ -509,6 +509,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.190 | the report over SWI-Prolog's sources, its third point: an own header's macros of the headers that it includes, the includer's macros that a macro's body names and a pasting macro's file's, an own header read in its includer's scope where its read alone stops, is refused, is not made or names the includer's typedef, at any depth, a read that took one so kept in no cache, a read thrown away taking its notes with it; seven guards that no copy caught taken out | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 780, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 19 of 19 broken copies caught |
 | 1.6.191 | a group of Not done, ten items: an enumerator's value before a literal; `format`, `alias`/`section` and `vector_size` arguments that the table has no form for; the parse's words inside a sizeof's operand, `&&`'s constant and `abs` of another kind; C++'s anonymous struct outside a class; a floating value for a C pointer; a logical operator's floating left operand in the sequence check; a macro of a number as an attribute's scope; and the bracket's note where two values stand side by side; the typedef realignment of the first try taken out | probes against clang 23, the group's 66 files over fresh homes with the old library and the new (42 mended, 24 right before and after, none broken), the driver checks of 1.6.191 and of the rules beside it, the flow gate; THE CHAIN DID NOT RUN YET |
 | 1.6.192 | the store names a file by itself, whatever the working directory is: two files of one relative name and one time in two directories were one unit, and `make -C a; make -C b` built a's program in b with no word -- the units, their IRs, the C++ IR and summaries, own headers, macro files and relative search directories | six driver checks against clang, 5 of them RED over 1.6.191's library and all GREEN over this; 10 of 10 broken copies caught; the flow gate 0 findings, the reader gate, 105 driver checks beside the change; THE CHAIN DID NOT RUN YET. 1.6.191's chain, run after its commit: GREEN |
+| 1.6.193 | a group of Not done, the wrong programs first: a qualified name beside a local of the name, a block's enumeration that hides another (C and C++), a block's `thread_local` object of class type, a store that served an old build after an `#embed`'s, a link's or a found header's change; then the refused ones: a long double in constants, arrays of arrays of objects, unnamed classes with member functions, anonymous structs in unions, range-for over an overloaded call's array and over a row, a type name's enumeration, swizzles; and `-Wxor-used-as-pow` | fourteen driver checks against clang 23, all GREEN; 60 of 60 broken copies caught; 319 driver checks beside the change; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 
 ## M5 — the C++ mode
 
@@ -39675,3 +39676,46 @@ a file of one name in 200 directories is 200 units, 24.6 MB where it was 2.3, an
 ok; the reader 190 (14 s); the compile gate 748 (76 s); the objects 29 (8 s); the proof; the Mac's gate on this box with MAC_ON_ANY=1,
 53 (300 s); the driver 781 (2476 s); the cross gate 399 (587 s); the library read 24 (449 s); the C++ gate 2458 (2675 s); the ccllib gate
 806 (3038 s), over libc++ 23.
+
+## 1.6.193 — a group of Not done: the programs that were built wrong first, then the ones refused, then a word
+
+**1.6.193: FOURTEEN ITEMS**, each cut to a reduction, built by the library as 1.6.192 left it and as it is, and compared with clang
+23 with the forms beside it (a parameter or a local that hides, a macro in its place, a block, a loop, a namespace, the other order). Fifty
+files in `test/c/group193`; the rules are in RULES.md's topics.
+
+BUILT WRONG, WITH NO WORD:
+
+1. A QUALIFIED NAME BESIDE A LOCAL OF THE NAME: `n::t`, `::t` and an alias's `z::t` read the local. An object, a constant, an
+   enumerator, a reference, a thread's object, a function's address; in `decltype`, `auto`, a constexpr function, a template, a lambda, `using n::t;`.
+2. C++'S BLOCK ENUMERATION THAT HIDES another's tag or enumerator: sizes 2, 4 and 8 were `2 2 2`.
+3. C'S: `enum E { A = 1LL << 40 };` in a block under the file's `enum E` had four bytes; and `enum { A = 7, D = A + 1 };` inside another
+   block's `A` gave D that one's value.
+4. A BLOCK'S `thread_local` OBJECT OF CLASS TYPE was made in the first thread alone.
+5. THE STORE served the old build after a change of an `#embed` file alone, a symbolic link turned to another directory, and a header that
+   `__has_include` or an earlier search directory now finds.
+6. A NAMESPACE'S ANONYMOUS UNION'S BIT-FIELD was found by its bare name in every scope.
+7. AN EXT VECTOR'S SWIZZLE in a compound assignment asked its place's side effect twice, and an odd count's halves were refused.
+
+REFUSED: 8. a `long double` in a constant expression; 9. a global array of arrays of objects; 10. an unnamed class or a union with a member
+function at namespace scope, and a class in an unnamed one; 11. an anonymous struct's members in a union; 12. a range-for over the array of an
+overloaded call, and over a row of an outer one; 13. C's enumeration defined in a type name. THE WORDS: 14. `-Wxor-used-as-pow`, and `__FILE__` of a
+file that `-include` names.
+
+**FOUND BY THE OWNER'S PROGRAMS OUTSIDE THE SESSION**, eight forms in two messages, each mended here: the typedef'd union with a member
+function, the anonymous struct's bit-fields, the row, the type name's enumeration; then the alias, C's block enumeration, the function's address
+and the class in an unnamed struct.
+
+**FAULTS OF THE CHANGE ITSELF, FOUND BEFORE THE COMMIT**: `Sb::a` of a scoped enumeration beside a local `a` was taken for a
+namespace's name, which a driver check of 1.6.106 caught, so the path is asked to name namespaces alone (`cpp_ns_only/1`); and two namespaces'
+unnamed classes whose objects had one name were one class, `n::ob.f()` the file's (`cpp_sco_fresh/3`).
+
+**TAKEN OUT OF THE GROUP**, since only a part of the forms could be made right, each still in Not done: braces for a class with a private
+member (a return's, an argument's and a `new`'s stay), `const` on a function of no value, a lambda that names a static local as a
+pointer to a function, a namespace's `thread_local` object with a run-time initializer.
+
+**PROOF.** The fourteen checks of 1.6.193 in `test/driver.sh` GREEN, a program's run held to 20 seconds (a broken copy built one that never
+ends). SIXTY BROKEN COPIES, one rule broken in each, are each caught by the check of its rule; four guards that no copy's check caught were taken out. 319 driver checks beside the change GREEN; a pool of the run fixtures, C's and C++'s, 705 ok over this library; ten miss, the same
+ten as over 1.6.192's, since the pool gives them no standard input or environment, and one that missed passes alone. The flow gate GREEN, 0 findings (683 s), after a first
+run of two, clauses of one predicate that a helper stood between, which were moved; the group's checks and the range-for's ran again after the move. The
+reader's version is 320 and the lowering's 347, so the store and every C++ summary start afresh. THE COST: a warm build takes what it took, 0.32 s
+in C and 3.0 s over `<vector>` and `<string>`. THE CHAIN DID NOT RUN YET: the owner runs it.

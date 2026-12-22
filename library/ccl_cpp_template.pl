@@ -340,6 +340,8 @@ cpp_member_alias_of(C, N, C1, TPs, T0) :- cpp_base_scope(C, B), cpp_member_alias
 %% decltype OF A CALL IS THE FUNCTION'S DECLARED RESULT, its reference kept ([dcl.type.decltype]): `std::declval<T>()'
 %% is `T &&', and the inference DECAYS every reference (a reference is a pointer bound once), so declval gave the
 %% closure BY VALUE and its operator() found no object to be called on
+cpp_decltype_of(id(G), T) :- atom(G), atom_concat('$glob.', _, G), !, ccl_type_of(id(G), T0), ccl_unref(T0, T).   % `decltype(n::t)' beside a local t: the object's declared type, not the unit's reference's (1.6.193, cpp_glob_alias/3)
+cpp_decltype_of(call(id(G), []), T) :- atom(G), atom_concat('$globf.', N, G), !, ccl_gdeclared(N, T0), ( T0 = base(Q0, S) -> exclude(==(thread_local), Q0, Q), T = base(Q, S) ; T = T0 ).
 cpp_decltype_of(S, ref([], AT)) :- cpp_string_literal(S, AT), !.   % `decltype("ab")' is `const char (&)[3]' ([dcl.type.decltype]/1.5: a literal is an lvalue; 0.167)
 cpp_decltype_of(call(id(F), _), T) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !, T = R.
 cpp_decltype_of(stmt_expr(block(Is)), R) :- append(_, [expr(_, call(Fc, _))], Is), cpp_called_fn(Fc, Is, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !.   % ... AND A CALL THROUGH A POINTER TO MEMBER FUNCTION is the member's declared result (0.93), which cpp_memptr_call makes a STATEMENT EXPRESSION since 0.100 (the `{ ptr, adj }' pair, a virtual member through the table): its last call is through a cast to the function's type or through a local of it, and a clause on the bare call matched nothing, so `std::invoke(pm, s) += 2' over `int &(S::*)()' wrote into a copy (0.112; memptrdecl.cpp)

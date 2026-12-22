@@ -51,6 +51,18 @@ cpp_expr(Ctx, call(tmpl(operator(literal(Sfx)), Ts), As), E) :- atom(Sfx), cpp_f
 %% bit-field's place, so each use of the name is written `<object>.name' here -- a block's by the mark in its frame, which an
 %% inner declaration of the name hides, a namespace's by its fact, which a local of the name hides
 cpp_expr(Ctx, id(N), E) :- nb_current('$cpp_anon_bits', yes), atom(N), cpp_anon_bit(N, Obj), !, cpp_expr(Ctx, member(id(Obj), N), E).
+%% A QUALIFIED NAME OF AN OBJECT THAT A LOCAL OF THE NAME HIDES IS THE NAMESPACE'S (1.6.193; [basic.lookup.qual], [basic.scope.hiding]/4): `n::t'
+%% and `::t' beside a local `t' were the local, with no word, since the tables hold one name. The object is reached through a
+%% reference of the unit's own, `static T &$glob.t = t;', whose initializer stands where no local does (cpp_hidden_global/3); an
+%% integer constant is its value
+cpp_expr(_, addr(scoped(P, N)), addr(id(G))) :- atom(N), cpp_hidden_global(P, N, T), !, cpp_glob_alias(N, T, G).
+cpp_expr(Ctx, call(scoped(P, N), As), E) :- atom(N), cpp_hidden_global(P, N, T), !, cpp_glob_alias(N, T, G), ( catch(cpp_class_of_type(T, _), _, fail) -> cpp_expr(Ctx, call(member(id(G), operator('()')), As), E) ; cpp_expr(Ctx, call(id(G), As), E) ).   % `n::fp(3)' of a pointer to a function or an object with an operator()
+cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_enumerator(P, N, V), !, ( cpp_ns_enum_tag(P, N, _, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; nb_getval('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; E = int(V) ).   % an enumerator hidden so, its value
+cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_through(P, N, T), !, cpp_glob_accessor(N, T, G), E = call(id(G), []).   % a reference and a thread's object, by a function that gives it
+cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_global(P, N, T), !, ( catch(ccl_named_constant(N, V), _, fail), integer(V) -> E = cast(T, int(V)) ; cpp_glob_alias(N, T, G), E = id(G) ).
+cpp_expr(Ctx, X, E) :- nb_current('$cpp_anon_bits', yes), ( X = id(N), atom(N), \+ cpp_local(N) -> true ; X = scoped(_, N), atom(N) ), !,   % ... a namespace's, after the lookup of the name (1.6.193)
+    nb_setval('$cpp_anon_bits', looked), ( catch(cpp_expr(Ctx, X, E0), Err, ( nb_setval('$cpp_anon_bits', yes), throw(Err) )) -> nb_setval('$cpp_anon_bits', yes) ; nb_setval('$cpp_anon_bits', yes), fail ),
+    ( ( E0 = id(K) ; E0 = scoped(P, K0), atom(K0), ( cpp_ns_key(P, K0, K) -> true ; K = K0 ) ), atom(K), catch('$cpp_anon_bit'(K, Obj, F), _, fail) -> cpp_expr(Ctx, member(id(Obj), F), E) ; E = E0 ).
 cpp_expr(Ctx, this, _) :- cpp_static_body_now(Ctx), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
@@ -70,7 +82,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   cpp_closure_this(Ctx, EC), cpp_static_use(EC, N, Name) -> E = id(Name)
     ;   cpp_closure_uncaptured(Ctx, EC, K), cpp_data_member(EC, N, _) -> cpp_unthis_words(K, use(N), W), cpp_refuse_prog(W)   % ... a member of the enclosing class in a lambda that captured no `this' (1.6.29), below
     ;   nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, _), cpp_data_member(EC, N, Hops) -> cpp_null_object(EC, P), cpp_access(P, N, Hops, E)   % ... unevaluated, typed (1.6.31)
-    ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
+    ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == wide -> cpp_eval_wide_term(FX, E) ; FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
     ;   ccl_body_constant(N, V0), V0 \= agg(_, _) -> E = int(V0)                              % A CONSTANT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN, read with no capture (0.258; [expr.prim.lambda.capture]/7): its value -- `undeclared(n)' in the body's function
     ;   cpp_static_fn_value(Ctx, N, E0) -> E = E0                                           % A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE (0.126), below
     ;   cpp_using_key(N, K), cpp_using_value(K, E0) -> E = E0                                  % A HEADER'S KEYED OBJECT OR FUNCTION NAMED BARE through a using of its namespace (0.161; cpp_using_value)
@@ -128,7 +140,7 @@ cpp_expr(_, scoped(Path, N), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0
 cpp_expr(_, scoped(Path, N), id(K)) :- atom(N), cpp_ns_key(Path, N, K), K \== N, ccl_enum_value(K, _), !.   % `n2::x', an enumerator two namespaces declare: its key (cpp_qualify_enum, 0.127)
 cpp_expr(Ctx, scoped(Path, N), E) :- atom(N), cpp_enumerator(Ctx, Path, N, V), !, ( ( cpp_enum_path_tag(Ctx, Path, Tag) -> true ; cpp_ns_enum_tag(Path, N, _, Tag) -> true ; cpp_hdr_enum_tag(Path, N, Tag) ) -> E = cast(base([], [typedef(Tag)]), int(V)) ; E = int(V) ).   % ... OF ITS ENUM'S TYPE (0.127): a bare `int(V)', `k(Fruit::Pear)' chose `k(long)' over `k(Fruit)', and a template deduced an int   % A QUALIFIED ENUMERATOR IS ITS VALUE WHATEVER A LOCAL IS NAMED (0.94): `Kind::ptr' asks the enumerators' table directly, since flattened to `id(ptr)' it would meet the local that now shadows the bare name
 cpp_expr(_, scoped(Path, N), id(GName)) :- atom(N), ( cpp_ns_key(Path, N, K) -> true ; K = N ), cpp_global_var(K, GName), !.   % ... a deeper namespace's colliding object by its key (0.100)   % `std::cout': a library header's extern GLOBAL, by the symbol the shipped binary exports (a scoped name is flattened in the lowering, so it must be taken here)
-cpp_expr(_, scoped([global], N), global_fn(N)) :- atom(N), cpp_local_object(N), catch(ccl_gdeclared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
+cpp_expr(_, scoped(P, N), global_fn(N)) :- atom(N), cpp_hidden_function(P, N), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
 cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), \+ cpp_scope_class(Path, _), cpp_lazy_fn_value(N, Name), !.   % `std::hex' named as a value: the header's function, emitted (the bare name's road below)
 cpp_expr(_, scoped(Path, tmpl(N0, Args0)), E) :- atom(N0), \+ cpp_scope_class(Path, _), ( cpp_ns_key(Path, N0, K), cpp_variable_template(K) -> N = K ; cpp_variable_template(N0), N = N0 ), !,   % A NAMESPACE-QUALIFIED VARIABLE TEMPLATE IS ITS VALUE (0.104): `std::is_same_v<A, B>' in an expression had its value put back INSIDE the scoped path, `scoped([std], bool(false))', which the lowering met as a name
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).   % ... BY ITS NAMESPACE KEY FIRST (0.132): `views::empty<int>' is `views.empty', libc++'s variable template, and the bare `empty' is the function template std::empty, whose instance over `int' named `__c.empty()'
@@ -438,9 +450,28 @@ cpp_mutable_write(member(O, M)) :- atom(M), catch(ccl_type_of(O, T), _, fail), T
 cpp_mutable_write(arrow(P, M)) :- !, cpp_mutable_write(member(deref(P), M)).
 cpp_mutable_write(member(O, _)) :- !, cpp_mutable_write(O).
 cpp_mutable_write(index(O, _)) :- cpp_mutable_write(O).
-%% an anonymous union's bit-field by its name (1.6.134): a block's mark in the innermost frame that knows the name, else the namespace's fact
+%% the object T N of the program's that the path names, by its bare name, where a local has the name: no class's member, function, enumerator,
+%% keyed name, bit-field of an anonymous union or thread's object
+cpp_hidden_global(P, N, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _),
+    catch(ccl_gdeclared(N, T0), _, fail), ( T0 = base(Q, [class(_, C, _, _)]), atom(C), C \== anon -> T = base(Q, [typedef(C)]) ; T = T0 ), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ cpp_glob_through(T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+%% ... and a function's name, `n::f' and `::f' beside a local f
+cpp_hidden_function(P, N) :- cpp_local_object(N), ( P == [global] -> true ; nb_current('$cpp_in_lib', no), cpp_ns_only(P), \+ cpp_ns_key(P, N, _) ), catch(ccl_gdeclared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+%% a path of namespaces of the program's, or the global one: `Sb::a' names an enumeration's `a'
+cpp_ns_only(P) :- is_list(P), P \== [], ( catch('$cpp_ns_names'(Ns), _, fail) -> true ; Ns = [] ), \+ ( member(S, P), S \== global, \+ memberchk(S, Ns), \+ ( catch('$cpp_ns_alias'(Al), _, fail), memberchk(S, Al) ), \+ ( catch('$cpp_own_ns_full'(_, FP), _, fail), memberchk(S, FP) ) ), !.   % an inline one by its name too
+cpp_glob_through(T) :- ( cpp_thread_local_q(T) ; T = ref(_, _) ; T = rref(_, _) ), !.
+cpp_hidden_through(P, N, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _),
+    catch(ccl_gdeclared(N, T0), _, fail), cpp_glob_through(T0), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), ccl_unref(T0, T1), ( T1 = base(Q0, S) -> exclude(==(thread_local), Q0, Q), T = base(Q, S) ; T = T1 ).
+cpp_hidden_enumerator(P, N, V) :- nb_current('$cpp_in_lib', no), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _), ccl_enum_value(N, V), integer(V), \+ catch(ccl_gdeclared(N, _), _, fail), !.
+cpp_glob_accessor(N, T, G) :- atom_concat('$globf.', N, G),
+    (   '$cpp_math_decl'(G) -> true
+    ;   assertz('$cpp_math_decl'(G)), RT = ref([], T), ccl_gdeclare([G-fn(RT, [], false)]), ccl_tables_changed,
+        cpp_isolated(cpp_add_instance_items([function(0, static, RT, G, [], false, block([return(0, id(N))]))])) ).
+cpp_glob_alias(N, T, G) :- atom_concat('$glob.', N, G),
+    (   '$cpp_math_decl'(G) -> true
+    ;   assertz('$cpp_math_decl'(G)), RT = ref([], T), ccl_gdeclare([G-RT]), ccl_tables_changed,
+        cpp_isolated(cpp_add_instance_items([declaration(0, static, T, [var(G, RT, id(N))])])) ).
+%% an anonymous union's bit-field by its name (1.6.134): a block's mark in the innermost frame that knows the name
 cpp_anon_bit(N, Obj) :- ccl_locals(Fs), cpp_anon_bit_in(Fs, N, R), !, R = bit(Obj).
-cpp_anon_bit(N, Obj) :- catch('$cpp_anon_bit'(N, Obj), _, fail), !.
 cpp_anon_bit_in([F|_], N, bit(Obj)) :- memberchk('$ab'(N)-Obj, F), !.
 cpp_anon_bit_in([F|_], N, shadowed) :- memberchk(N-_, F), !.
 cpp_anon_bit_in([_|Fs], N, R) :- cpp_anon_bit_in(Fs, N, R).
@@ -535,7 +566,7 @@ cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(c
 %% a member's `E e{9};' and `: e{3}'), the braces marked by cpp_enum_list_call/1 where the desugaring knows them
 cpp_enum_kept(B, RA, _) :- \+ cpp_enum_raw_literal, cpp_enum_folded(B, RA), !.
 cpp_enum_kept(_, RA, RB) :- nb_current('$cpp_enum_list', yes), ccl_std_at_least(17), cpp_enum_fixed(RA), ( ccl_is_integer(RB) ; RB = base(_, [X]), compound(X), X = enum(_, _) ), !.
-cpp_enum_folded(int(V), RA) :- !, integer(V), RA = base(_, [X]), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), atom(Tag), ( sub_atom(Tag, _, 1, _, '.') -> true ; nb_current('$cpp_class_ctx', C), atom(C), C \== none ),
+cpp_enum_folded(int(V), RA) :- !, integer(V), RA = base(_, [X]), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), atom(Tag), ( once(sub_atom(Tag, _, 1, _, '.')), \+ '$cpp_localst'(_, Tag) -> true ; nb_current('$cpp_class_ctx', C), atom(C), C \== none ),
     catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms), cpp_enum_walk(Ms, 0, [], Pairs) ), _, fail), memberchk(_-int(V), Pairs), !.
 cpp_enum_folded(cond(_, X, Y), RA) :- !, cpp_enum_folded(X, RA), cpp_enum_folded(Y, RA).
 cpp_enum_folded(comma(_, Y), RA) :- cpp_enum_folded(Y, RA).

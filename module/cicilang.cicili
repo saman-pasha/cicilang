@@ -59,6 +59,7 @@
 ;;;;   ccl_lex_native(+Text, +Line0, +Mode, +Lang, -Tokens, -Rest)   the lexer
 ;;;;   ccl_host_arch(-Arch)                           arm64 or x86_64, at build time
 ;;;;   ccl_host_os(-OS)                               darwin or linux, at build time
+;;;;   ccl_file_fold(+Path, -Fold)                    a file's bytes folded into 52 bits, for the store's keys
 ;;;;
 ;;;; BUILD: sh module/build.sh, with CICILI and COCOLOG naming the two
 ;;;; checkouts; then COCOLOG_LIBRARY=<this repo>/library and
@@ -69,7 +70,8 @@
     ("ccl_cocolog_version" 1 ccl_p_cocolog_version)
     ("ccl_lex_native" 6 ccl_p_lex_native)
     ("ccl_host_arch" 1 ccl_p_host_arch)
-    ("ccl_host_os" 1 ccl_p_host_os)))
+    ("ccl_host_os" 1 ccl_p_host_os)
+    ("ccl_file_fold" 2 ccl_p_file_fold)))
 
 (DEFPARAMETER *ccl-prolog*
   (FORMAT NIL "~{~A ~}"
@@ -279,7 +281,7 @@
   ;; ccl_version(-Atom): THE VERSION. Every commit raises it (owner's rule),
   ;; one number per change; `cicili --version' prints it with LLVM's.
   (func ccl_p_version ((coco_engine * e) (size_t g)) (out int)
-        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.192")))
+        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.193")))
 
   ;; ccl_cocolog_version(-Atom): the engine's own version text, from the
   ;; running binary (coco_version_text is cocolog's, resolved at load like
@@ -1307,6 +1309,19 @@
         (@else)
         (return (coco_m_unify_atom e (coco_m_arg e g 0) "linux"))
         (@endif))
+
+  ;; ccl_file_fold(+Path, -Fold): the file's bytes folded (FNV-1a, its top bits folded in) into an integer of 52 bits, which
+  ;; cocolog's arithmetic and its store hold exactly; it fails where the file does not read. The store's keys hold it beside the
+  ;; file's time (1.6.193, ccl_file_stamp/2 of library/ccl_include.pl): a path that is turned to another file of the same time is
+  ;; another file. In C, since a build asks each header that it reaches
+  (code "static int64_t ccl_fold_file(const char *p) { FILE *f = fopen(p, \"rb\"); unsigned char b[65536]; size_t n, i; uint64_t h = 1469598103934665603ULL; if (f == NULL) return -1; while ((n = fread(b, 1, sizeof b, f)) > 0) for (i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ULL; } if (ferror(f)) { fclose(f); return -1; } fclose(f); return (int64_t) ((h ^ (h >> 52)) & 0xFFFFFFFFFFFFFULL); }")
+  (decl) (func ccl_fold_file ((const char * p)) (out i64))
+  (func ccl_p_file_fold ((coco_engine * e) (size_t g)) (out int)
+        (let ((i64 h . 0))
+          (if (not (coco_m_is_atom e (coco_m_arg e g 0))) (return 0))
+          (set h (ccl_fold_file (coco_m_atom e (coco_m_arg e g 0))))
+          (if (< h 0) (return 0))
+          (return (coco_m_unify_int e (coco_m_arg e g 1) h))))
 
   (static) (coco-emit-module-dispatch ccl_dispatch *ccl-predicates*)
   (coco-deflibrary "cicilang" ccl_dispatch *ccl-prolog*))

@@ -18,6 +18,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_ns_own'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
+    findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
     findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
     sort(Pairs0, Pairs), cpp_ns_quals_(Pairs, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4)
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
@@ -169,6 +170,7 @@ cpp_ns_split([S|Ss], Ns, [G|Pre], Rest) :- atom(S), ( memberchk(S, Ns) -> G = S 
 cpp_ns_split(Rest, _, [], Rest).
 cpp_ns_wrap([], _, I, I).
 cpp_ns_wrap([G|Gs], L, I, namespace(L, G, [I1])) :- cpp_ns_wrap(Gs, L, I, I1).
+cpp_alias_name_in(T, A) :- compound(T), ( T = using(_, namespace_alias(A0, _)) -> A = A0 ; T =.. [_|Xs], member(X, Xs), cpp_alias_name_in(X, A) ).
 cpp_own_flat(_, [], []).
 cpp_own_flat(P, [include(_, _, file(_, raw, unit(Js)))|Is], Flat) :- !, cpp_own_flat(P, Js, F1), cpp_own_flat(P, Is, F2), append(F1, F2, Flat).
 cpp_own_flat(P, [namespace(_, N, Js)|Is], Flat) :- !, cpp_ns_path(P, N, P1), cpp_own_flat(P1, Js, F1), cpp_own_flat(P, Is, F2), append(F1, F2, Flat).
@@ -445,6 +447,7 @@ cpp_declared_list([A|As], Ds0, Ds) :- cpp_declared_names(A, Ds0, Ds1), cpp_decla
 cpp_qualify_item(N, K, template(L, TPs, I0), template(L, TPs, I)) :- !, cpp_qualify_item(N, K, I0, I).
 cpp_qualify_item(N, K, declare(L, base(Q, [class(Kd, C0, Bs, Ms)])), declare(L, base(Q, [class(Kd, C, Bs, Ms)]))) :- !, cpp_qualify_name(N, K, C0, C).
 cpp_qualify_item(N, K, declare(L, base(Q, [struct(N, Ms)])), declare(L, base(Q, [struct(K, Ms)]))) :- !.
+cpp_qualify_item(N, K, declare(L, base(Q, [union(N, Ms)])), declare(L, base(Q, [union(K, Ms)]))) :- !.
 cpp_qualify_item(N, K, ctor_def(L, N, Ps, Is, V, B), ctor_def(L, K, Ps, Is, V, B)) :- !.
 cpp_qualify_item(N, K, dtor_def(L, N, V, B), dtor_def(L, K, V, B)) :- !.
 cpp_qualify_item(N, K, function(L, S, R, N, Ps, V, B), function(L, S, R, K, Ps, V, B)) :- B \== none, !.
@@ -548,6 +551,7 @@ cpp_ns_plain([N|Ps], [N|Qs]) :- cpp_ns_plain(Ps, Qs).
 cpp_index_name(template(_, _, I), N) :- !, ( cpp_mdef_item(I, N, _, _) -> true ; cpp_spec_name(I, N, _) -> true ; cpp_template_name(I, N) ).
 cpp_index_name(declare(_, base(_, [class(_, N0, _, Ms)])), N) :- Ms \== none, cpp_class_item_name(N0, N).   % a forward declaration declares nothing to register: the DEFINITION carries the name (the struct clause below always said so)
 cpp_index_name(declare(_, base(_, [struct(N, Ms)])), N) :- atom(N), Ms \== none.
+cpp_index_name(declare(_, base(_, [union(N, Ms)])), N) :- atom(N), N \== anon, \+ nb_current('$cpp_in_lib', yes), cpp_union_class_members(Ms).   % a union with a member function, whose symbols two namespaces' unions of one name shared (1.6.193)
 cpp_index_name(function(_, _, _, N, _, _, B), N) :- atom(N), B \== none.
 cpp_index_name(function(_, _, _, operator(Op), Ps, _, B), N) :- ( Op = literal(_) ; B \== none, Op \= conv(_) ), cpp_free_operator(Op, Ps, N).   % A FREE OPERATOR FUNCTION a header DEFINES (0.117), by its free operator name -- <system_error>'s and <thread>'s `operator==' of a class, which no template names -- and a LITERAL OPERATOR it defines or declares: <chrono>'s `operator""ms', <string>'s `operator""s'
 cpp_index_name(function(_, _, _, N, _, _, none), N) :- atom(N).                          % a DECLARATION: nothing to register, but its name, its parameters and its namespace are what a call must mangle
