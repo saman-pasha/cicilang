@@ -508,6 +508,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.189 | the report over SWI-Prolog's sources: an own header's conditionals, `#else` and `#elif` after `#else`, `#elifdef` before C23, a typedef's alignment that names the typedef, an undeclared name in `aligned`, a header that includes its includer, a flattened read's stop at its file, a header's stop walked from its item, an enumerator before a stray token | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 779, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 26 of 26 broken copies caught |
 | 1.6.190 | the report over SWI-Prolog's sources, its third point: an own header's macros of the headers that it includes, the includer's macros that a macro's body names and a pasting macro's file's, an own header read in its includer's scope where its read alone stops, is refused, is not made or names the includer's typedef, at any depth, a read that took one so kept in no cache, a read thrown away taking its notes with it; seven guards that no copy caught taken out | the chain: flow 0 findings, toolchain 17, reader 190, compile 748, driver 780, objects 29, proof, mac 53, cross 399, libcxx 24, cpp 2458, ccllib 806; 19 of 19 broken copies caught |
 | 1.6.191 | a group of Not done, ten items: an enumerator's value before a literal; `format`, `alias`/`section` and `vector_size` arguments that the table has no form for; the parse's words inside a sizeof's operand, `&&`'s constant and `abs` of another kind; C++'s anonymous struct outside a class; a floating value for a C pointer; a logical operator's floating left operand in the sequence check; a macro of a number as an attribute's scope; and the bracket's note where two values stand side by side; the typedef realignment of the first try taken out | probes against clang 23, the group's 66 files over fresh homes with the old library and the new (42 mended, 24 right before and after, none broken), the driver checks of 1.6.191 and of the rules beside it, the flow gate; THE CHAIN DID NOT RUN YET |
+| 1.6.192 | the store names a file by itself, whatever the working directory is: two files of one relative name and one time in two directories were one unit, and `make -C a; make -C b` built a's program in b with no word -- the units, their IRs, the C++ IR and summaries, own headers, macro files and relative search directories | six driver checks against clang, 5 of them RED over 1.6.191's library and all GREEN over this; 10 of 10 broken copies caught; the flow gate 0 findings, the reader gate, 105 driver checks beside the change; THE CHAIN DID NOT RUN YET. 1.6.191's chain, run after its commit: GREEN |
 
 ## M5 — the C++ mode
 
@@ -39629,3 +39630,48 @@ fresh home. The driver checks of 1.6.191 and of the rules beside it (1.6.123, 1.
 `attrscopes2.c`, 3), whose new lines are clang 23's own; the counts moved with the rule, and the two checks and the group's are
 GREEN, the group's again after the mend above. The flow gate's verdict is in the commit's message. The reader's version is 318 (C++'s anonymous struct is a
 refusal of the read) and the lowering's 346. THE CHAIN DID NOT RUN YET: the owner runs it outside the session and reports.
+
+## 1.6.192 — the store names a file by itself, whatever the working directory is
+
+**1.6.192: THE OWNER'S REPORT, A FAULT OF THE STORE** that builds the wrong program with no word, in 1.6.190 and 1.6.191 too. The
+store named a unit by the path as it was given and the file's time, and the files of an archive have one time: over one HOME, `cd a;
+cicilang main.c -o x`, then `cd b; cicilang main.c -o x` built a's program in b; `#include "h.h"` of one text in two directories gave
+b a's `V`, in C and in C++. From the directory above, `a/m.c` and `b/m.c`, each was right.
+
+**THE PLACES THAT KEYED OR COMPARED BY A PATH AS GIVEN**, each with what stands there now (RULES.md, the C store's topic):
+
+1. THE UNITS' ROWS and a header's macros' rows, and a unit's kept IR: named by `ccl_kb_name/2`, the absolute path and the given one.
+2. EACH KEY OF A FILE (`ccl_kb_key/2`), and by it each dep of a unit -- own headers, macro files, the files that one loads, the files put
+   in place -- and each file of an IR's signature: the absolute path is in it.
+3. THE C++ IR'S KEY: the file, each dep, and the search directories, which it did not hold at all: `-I inc` over a file whose
+   `__has_include(<o.h>)` alone tells the directories apart was served the other's.
+4. A SUMMARY'S DEPS, `at(Abs, Path)`, held where the path still names that file; and the summary's name, which takes the search
+   directories for a header of a directory that the build names.
+5. THE SEARCH DIRECTORIES IN A READ'S KEY were absolute alone; they stand as given too. `-I inc` and `-I ../a/inc` from one directory
+   were one read, `__FILE__` of a header by the first's spelling.
+   `-include`'s and `-imacros`'s files were absolute already.
+
+BOTH PATHS ARE IN A NAME, since the absolute one alone would serve `m.c`'s read to `../a/m.c`: `__FILE__` and the headers' paths are the
+spelling's. What the user sees was not touched.
+
+**FOUND BESIDE IT**: two objects, `cicilang -c f.c` in a and in b, linked as one function twice (`multiple definition`); `#embed
+"e.bin"` of one text in two directories gave a's bytes; a working directory reached by a symbolic link that was turned: each right now.
+LEFT, each in Not done: a path turned to another file of the same time, an `#embed` file's change, a named directory's file that shadows a toolchain
+header's own include where a build without it wrote the summary first, `__FILE__` in an `-include` file.
+
+**PROOF.** Six checks in `test/driver.sh`, each over a home of its own, every file at one time (`touch -t`), built in a, in b and in
+a again, against clang 23 (the macro files' against written values): the units, their headers and IRs, and that the third build is served; one
+file by `m.c`, `./m.c`, `../a/m.c` and its absolute path from seven places; -I, -isystem, -idirafter, -iquote, CPATH, -include and
+-imacros by a relative name; the summaries; the macro files, one on a relative `$COCOLOG_LIBRARY` too; and the paths in the words, -MM's rule and
+the debug information. Over 1.6.191's library five were RED and the sixth, what the user sees, was right; over this one the six are
+GREEN. TEN BROKEN COPIES, one rule broken in each, are each caught by the check of its rule; the summary's name by `ccl_kb_name/2`, which
+no copy could break since the directories tell it, was taken out. The flow gate GREEN, 0 findings (785 s); the reader gate GREEN (21 s); the driver
+checks beside the change (the store, the IR caches, the search directories, `-include`, the macro files, 1.6.161, 1.6.190) with `DRIVER_ONLY`,
+105 ok, none failed (606 s). The reader's version is 319, so the store and every C++ summary start afresh; the lowering's stays 346. THE COST:
+a file of one name in 200 directories is 200 units, 24.6 MB where it was 2.3, and a build over that store takes 0.39 s where it took
+0.36. THE CHAIN DID NOT RUN YET: the owner runs it.
+
+**THE CHAIN OF 1.6.191**, whose entry says that it did not run: it ran after the commit, over 1da406d, each gate GREEN: the toolchain 14
+ok; the reader 190 (14 s); the compile gate 748 (76 s); the objects 29 (8 s); the proof; the Mac's gate on this box with MAC_ON_ANY=1,
+53 (300 s); the driver 781 (2476 s); the cross gate 399 (587 s); the library read 24 (449 s); the C++ gate 2458 (2675 s); the ccllib gate
+806 (3038 s), over libc++ 23.

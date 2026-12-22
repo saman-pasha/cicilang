@@ -7198,7 +7198,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   header read under `-fno-rtti` or `-fno-exceptions` (0.193) is read under other macros from the same files, `@no-rtti`
   and `@no-exceptions` in its key; the default configuration adds nothing to the key. And it takes the PROGRAM'S
   FEATURE-TEST MACROS (0.214, `ccl_ftm_tag/1`): a header read under the file's `_LIBCPP_ENABLE_EXPERIMENTAL` or an empty
-  `_GNU_SOURCE` is another read. (M5, 0.42, 0.112, 0.161, 0.191, 0.193, 0.214)
+  `_GNU_SOURCE` is another read. For a header of a directory that the build names it takes the search directories too (1.6.192,
+  `ccl_sum_dirs_key/2`, the C store's topic). (M5, 0.42, 0.112, 0.161, 0.191, 0.193, 0.214, 1.6.192)
 - A C++ READ TAKES NO MODE (0.214): a summary's key carries no ISO mark, and one summary serves `-std=c++20` and
   `-std=gnu++20` alike, the library read's warm (`-std=c++NN`, an ISO mode) serving the fixtures of no `-std`. Measured:
   clang++ preprocesses every public header of libc++ 18 and 21 (130 and 131) to the same text under `-std=c++17` and
@@ -7330,6 +7331,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   phase; it reads the C library and the OS's headers. Later calls, in any project, are served. Only C runs over it
   (`bin/cicilang`, the reader, compile and driver gates); `cicilang++`, the C++ gate, the libc++ read and the census run
   `--local`. (M4, 0.105)
+- A FILE IS NAMED BY ITSELF, WHATEVER THE WORKING DIRECTORY IS (1.6.192, reader 319, the owner's report; `ccl_file_id/2`,
+  `ccl_kb_name/2`): an absolute path is its own name, and a relative one is `at(Abs, Path)`, the absolute path and the path
+  as given. The absolute path tells `a/main.c` from `b/main.c` built as `main.c` in each directory; the given one tells
+  two spellings of one file, `m.c` and `../a/m.c`, whose reads hold their spelling (`__FILE__`, the paths of the headers
+  beside them). WHERE IT STANDS: the store's rows, `'$ccl_ast'`, `'$ccl_items:'`, `'$ccl_hmeta'`, `'$ccl_hmacros:'`,
+  `'$ccl_irmeta'` and `'$ccl_ir:'`, are named `<Abs>@@<Path>` for a relative path; each key of a file holds its absolute
+  path (`ccl_kb_key/2`: `at(Abs, V)`), so each dep of a unit does and each file of an IR's signature -- a header, a macro
+  file, one that it loads --; a summary's deps are `dep(at(Abs, Path), Time)` and hold where the path still names that file
+  (`ccl_deps_hold/1`); and the C++ IR's key holds the file's and each dep's (`dr_cxx_ir_file/3`, `dr_cxx_key_deps/2`). THE
+  SEARCH DIRECTORIES stand in a key absolute AND as given (`ccl_kb_dirs_key/2`: `inc(V, Abs, Raw)`): `-I inc` and `-I
+  ../a/inc` gave one read, and `__FILE__` of a header the other's. They are in the C++ IR's key too, since `__has_include`
+  answers by them and names no dep, and in the name of the summary of a header of a directory that the build names
+  (`ccl_sum_dirs_key/2`), whose own `#include` lines are found by them; the toolchain's headers keep one summary for every
+  `-I`. WHAT THE USER SEES takes the path as given: the words, the notes, `-E`'s marks, `-M`'s rules, `__FILE__` and the
+  debug information. Why: the names were the path as given and the time, and an archive's files have one time, so `make -C a;
+  make -C b` built a's program in b with no word. The driver gate's six checks of 1.6.192, each over one home and one time,
+  against clang: the units and their IRs, a file's names, the search directories, the summaries, the macro files, and what
+  the user sees. (1.6.192)
 - A file read whole is `'$ccl_ast'(Path, key(MTime, V), meta(What, Count, Deps))` plus one clause per item in its own
   predicate, `'$ccl_items:<Path>'(Key, Index, Item)` (`ccl_kb_items/2`). Why one per file: a writing process grows the
   store by the written predicate's row count. An include is stored as `ref(Path, How)` and relinked through
@@ -7339,8 +7358,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-std=gnu23`, and its `@f` tag of the program's feature-test macros; 0.214: `-std=c23` and `-std=gnu23` read one key,
   and `-std=c17` the key of `-std=c17 -trigraphs`), `cpp(V, Std)` in C++. The IR cache's signature folds these keys
   (`dr_ir_sig/3`), so an ISO build's IR is its own. `time_file/2` is asked at every key. WHERE THE BUILD GIVES A SEARCH
-  DIRECTORY -- `-I`, `$CICILANG_INCLUDE`, `-iquote`, `-idirafter` -- `V` is `inc(V, Dirs)`, each made absolute (1.6.103,
-  `ccl_kb_dirs_key/2`): a read resolves its `#include` lines by them, and one kept under `-I a` was served under `-I b`,
+  DIRECTORY -- `-I`, `$CICILANG_INCLUDE`, `-iquote`, `-idirafter` -- `V` is `inc(V, Abs, Raw)`, each made absolute (1.6.103,
+  `ccl_kb_dirs_key/2`) and each as given (1.6.192): a read resolves its `#include` lines by them, and one kept under `-I a` was served under `-I b`,
   a's header in place of b's; a build with none keeps its key. ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a
   report of another program's author; `ccl_kb_macros_key/2`): the command line's `-D` and `-U` (`ccl_cmdline_key/1`), the
   target where it is not the host (`ccl_target_key/1`), and `-fno-rtti`, `-fno-exceptions` and `-O`'s macros
@@ -7403,8 +7422,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 ### The IR cache
 
-- `dr_ir/3` keeps a built file's IR as `'$ccl_ir:<Path>'(Index, Chunk)` (3500 characters, under the clause budget when
-  quoted), indexed by `'$ccl_irmeta'(Path, Signature, Count)`. (M4)
+- `dr_ir/3` keeps a built file's IR, under the file's name of `ccl_kb_name/2` (1.6.192, the C store's topic), as `'$ccl_ir:<Name>'(Index, Chunk)` (3500 characters, under the clause budget when
+  quoted), indexed by `'$ccl_irmeta'(Name, Signature, Count)`. (M4, 1.6.192)
 - The signature folds the file's key, every header, macro file and summary its AST reaches (`dr_unit_deps/2`) -- each
   file that a macro file loads by a directive among them (0.282; `ccl_macro_loads/2`, the Includes topic), and each file
   that an `#include` inside an item put in place (0.310; `'$spliced_files'/1`, the same topic) --,
@@ -25781,6 +25800,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   file's undefined name took INT8_MAX back after `<inttypes.h>` had included `<stdint.h>` and the file had undefined it,
   where clang has it undefined. Each stood so on 0.297. A library header included again, guarded, is pushed again as the
   newest table, so a name that a header between the two defined again takes the first one's value back.
+- WHAT 1.6.192 LEAVES OF THE STORE'S NAMES (the C store's topic), each so before it too but the last: A FILE CHANGED UNDER
+  ONE PATH AND ONE TIME -- a symbolic link turned to another directory (`cur/m.c`, `ln -sfn b cur`), an archive unpacked over
+  another -- is the kept one, since a name is the path's text and not the file's text or inode. A FILE THAT `#embed` READS is no dep
+  of the C unit: a change of it alone is served the old bytes. A HEADER OF A NAMED DIRECTORY THAT SHADOWS ONE WHICH A
+  TOOLCHAIN'S C++ HEADER INCLUDES (`-isystem inc`, inc/features.h under <ciso646>) is not seen where a build with no such file
+  wrote that header's summary first; a summary written with it is not served without it. `__FILE__` in a file that `-include` names by a
+  relative path is its absolute path, where clang's is `./w.h`. THE STORE GROWS BY THE DIRECTORY: the units of one relative
+  name take a row set each, 0.11 MB for a file of `<stdio.h>` and a header, and a directory that is gone keeps its rows until a
+  version moves (200 directories: 24.6 MB and 0.39 s a build, 2.3 MB and 0.36 s under one name). (1.6.192)
 - A BUILD OVER THE STORE THAT DID NOT END (the Ambitious session's finding 11, on 0.284 over cocolog 3.62.0; NOT SEEN
   HERE): a build ran at 100% of a CPU for ten minutes with the store's lock held, after builds between which a macro
   file was changed, and each later build over that store did the same until the store was removed (`rm -rf

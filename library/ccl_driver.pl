@@ -1234,9 +1234,9 @@ dr_lib_fn(strncasecmp, '''int (const char *, const char *, __size_t)'' (aka ''in
 dr_lib_fn(strndup, '''char *(const char *, __size_t)'' (aka ''char *(const char *, unsigned long)'')', 'string.h') :- dr_gnu_mode.
 dr_gnu_mode :- \+ nb_current('$ccl_iso', yes).   % a GNU mode: no -std=c17, c23, c++20 ... (0.214's '$ccl_iso')
 %% ---- the IR beside the units in the store (M4) ----------------------------------------
-%% A unit's IR is kept under a predicate of its own, '$ccl_ir:<Path>'(Index,
+%% A unit's IR is kept under a predicate of its own, '$ccl_ir:<Name>'(Index,
 %% Chunk) -- chunks of 3500 characters, well under the store's clause budget
-%% once quoted -- with '$ccl_irmeta'(Path, Signature, Count) as the index. The
+%% once quoted -- with '$ccl_irmeta'(Name, Signature, Count) as the index. The
 %% signature folds into one number everything the IR came from: the unit's key
 %% (its time and the reader's version), the key of every unit and macro file
 %% its AST reaches, the lowering's version and the host. A file whose signature
@@ -1255,9 +1255,9 @@ dr_ir(F, AST, IR) :- ccl_lang(cpp), dr_cxx_ir_on, dr_cxx_ir_file(F, AST, P), !,
     (   catch(dr_cxx_ir_read(P, IR0), _, fail) -> dr_say(['served ', F, ' from the IR cache']), IR = IR0
     ;   dr_say(['check and lower ', F]), ccl_ir_units([AST], IR), ( dr_ir_warned -> true ; catch(dr_cxx_ir_write(P, IR), _, true) ) ).   % ... and a C++ file's not (1.6.120): a second build said none
 dr_ir(F, AST, IR) :-
-    dr_ir_ready, dr_ir_sig(F, AST, Sig),
-    (   dr_ir_cached(F, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
-    ;   dr_say(['check and lower ', F]), ccl_ir_units([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(F, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
+    dr_ir_ready, dr_ir_sig(F, AST, Sig), ccl_kb_name(F, N),   % the store's name of the file, one in every working directory (1.6.192)
+    (   dr_ir_cached(N, Sig, IR0) -> dr_say(['served ', F, ' from the store']), IR = IR0
+    ;   dr_say(['check and lower ', F]), ccl_ir_units([AST], IR), ( dr_ir_warned -> true ; dr_ir_remember(N, Sig, IR) ) ).   % an IR whose lowering said a warning is not kept (1.6.104): a build that the store serves lowers nothing
 dr_ir_warned :- nb_current('$ir_warnings', [_|_]), !.   % a body's end's word is among them by then (ir_warn_order/2)
 dr_ir_warned :- nb_current('$cpp_warns', [_|_]).   % ... and the desugaring's own (1.6.122, cpp_warn/1)
 dr_ir_ready :- ccl_kb_ready, dynamic('$ccl_irmeta'/3).                % cheap; an unset global would throw
@@ -1312,7 +1312,8 @@ dr_cxx_ir_file(F, AST, P) :-
     ( nb_current('$ccl_debug', Dbg0) -> true ; Dbg0 = none ), ( nb_current('$ccl_debug_kind', DK) -> true ; DK = none ),
     ( nb_current('$ccl_debug_macros', events(_)) -> DM = macros ; DM = none ),
     dr_unit_deps(AST, Ds0), sort(Ds0, Ds), dr_cxx_key_deps(Ds, Keys0), sort(Keys0, Keys),
-    ir_llvm_major(LM), term_to_atom(cxxir(LV, RV, Arch, Std, CK, TK, GK, FK, Dbg0-DK, DM, LM, F, T1-T2, Keys), A), atom_codes(A, Ks),
+    ccl_file_id(F, Id), ccl_kb_dirs_key(dirs, SDs),   % the file itself, and the search directories, by which `__has_include' answers (1.6.192)
+    ir_llvm_major(LM), term_to_atom(cxxir(LV, RV, Arch, Std, CK, TK, GK, FK, Dbg0-DK, DM, LM, Id, SDs, T1-T2, Keys), A), atom_codes(A, Ks),
     ccl_fold(Ks, 7, 131, S1), ccl_fold(Ks, 13, 137, S2),
     ccl_sum_dir(SD), atomic_list_concat(Parts, '/', F), last(Parts, Base), atomic_list_concat([SD, '/ir/', Base, '-', S1, '-', S2, '.ll'], P).
 %% A KEY THAT A COLD READ AND A WARM ONE GIVE ALIKE (0.221): a library header read cold is its preprocessed unit, whose items
@@ -1323,7 +1324,7 @@ dr_cxx_key_deps([], []).
 dr_cxx_key_deps([D|Ds], Ks) :- sub_atom(D, _, _, 0, '.sum'), !, dr_cxx_key_deps(Ds, Ks).
 dr_cxx_key_deps([D|Ds], Ks) :- ccl_sum_file(D, F), exists_file(F), catch(ccl_sum_terms(F, Terms), _, fail),
     findall(P-T, member(dep(P, T), Terms), Ps), Ps \== [], !, dr_cxx_key_deps(Ds, K1), append(Ps, K1, Ks).
-dr_cxx_key_deps([D|Ds], [D-T|Ks]) :- ( catch(time_file(D, T0), _, fail) -> T = T0 ; T = none ), dr_cxx_key_deps(Ds, Ks).
+dr_cxx_key_deps([D|Ds], [I-T|Ks]) :- ccl_file_id(D, I), ( catch(time_file(D, T0), _, fail) -> T = T0 ; T = none ), dr_cxx_key_deps(Ds, Ks).
 dr_text_dated(Cs) :- atom_codes(A, Cs), ( sub_atom(A, _, _, _, '__DATE__') ; sub_atom(A, _, _, _, '__TIME__') ; sub_atom(A, _, _, _, '__TIMESTAMP__') ), !.
 dr_cxx_ir_read(P, IR) :- exists_file(P), read_file_to_codes(P, Cs), Cs \== [], atom_codes(IR, Cs).
 dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD, '/ir\''], Mk), once(catch(proc_run(Mk, 10000, _, _), _, true)),

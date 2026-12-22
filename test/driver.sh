@@ -4268,4 +4268,57 @@ gr191_e() { for f in an1.cpp an2.cpp an3.cpp an4.cpp an5.cpp an6.cpp an7.cpp an8
     echo "[$f] $( (cd "$R/group191" && "$c" -fsyntax-only $f 2>&1 < /dev/null) | fmtf | tr '\n' '|')"; done
   for f in fp8 fp9 fp10 us7; do echo "[$f run] $( (cd "$R/group191" && "$1" $f.c -o "$D/gr191_$f" 2>&1 < /dev/null) | fmtf | tr '\n' '|')$("$D/gr191_$f"; echo "exit $?")"; done; }
 check "C and C++: a group of Not done, ten items and the forms beside them -- an enumerator before a literal, three attributes' arguments, a sizeof's operand's words, C++'s anonymous struct, a floating value for a pointer, a bracket's note, a floating left operand of && and ||, a macro as an attribute's scope -- as clang's (1.6.191, test/c/group191)" "$(gr191_e "$CICILI")" "$(gr191_e clang)"
+# THE STORE NAMES A FILE, NOT ITS SPELLING FROM THE WORKING DIRECTORY (1.6.192; ccl_file_id/2, ccl_kb_name/2): two files of one relative
+# name and one time in two directories, as an archive's are, were one unit, and the second directory's build was the first's program. Each
+# check makes its tree, gives every file one time, and builds in a, in b and in a again over one home of its own, C's store, the C++
+# summaries and the C++ IR in it; the reference is clang over the same tree, and the last word of each says that the third build was
+# served, so that no check passes by a cache that is off
+kb192_t() { T=$D/kb192_$1; H=$D/kb192_$1_home_$(basename "$2" | tr -d +); rm -rf "$T" "$H"; mkdir -p "$T/p" "$H"; for d in a b; do mkdir -p "$T/$d/inc" "$T/$d/x/y"; done; }
+kb192_same() { find "$T" -type f -exec touch -t 202601020304.05 {} +; }
+kb192_in() { _kd=$1; shift; ( cd "$T/$_kd" && env HOME="$H" CICILANG_KB="$H/KB" CICILANG_NO_IR_CACHE= "$@" 2>&1 < /dev/null ); }
+kb192_run() { _kr=$1; shift; rm -f "$T/x.out"; kb192_in "$_kr" "$@" -o "$T/x.out"; "$T/x.out"; echo "[$_kr $?]"; }   # DIR COMMAND...: built in DIR, run, its words and its exit
+kb192_served() { case $2 in (*clang*) echo 1 ;; (*) kb192_in "$1" "$2" -v "$3" -o "$T/x.out" | grep -ac "served $3 from the" ;; esac; }
+kb192_units() { kb192_t units "$1"; for d in a b; do printf 'int puts(const char *);\nint main(void) { return puts("program %s") < 0; }\n' $d > "$T/$d/main.c"; done
+  printf '#define V 1\n' > "$T/a/h.h"; printf '#define V 2\n' > "$T/b/h.h"; for d in a b; do printf '#include "h.h"\nint main(void) { return V; }\n' | tee "$T/$d/m.c" > "$T/$d/n.cpp"
+    printf '#if __has_include("only.h")\nint main(void) { return 7; }\n#else\nint main(void) { return 8; }\n#endif\n' | tee "$T/$d/o.c" > "$T/$d/o.cpp"; done; : > "$T/a/only.h"; kb192_same
+  for f in main.c m.c o.c; do for d in a b a; do kb192_run $d "$1" $f; done; kb192_served b "$1" $f; done
+  for f in n.cpp o.cpp; do for d in a b a; do kb192_run $d "$1++" $f; done; kb192_served b "$1++" $f; done
+  for d in a b; do kb192_run . "$1" $d/m.c; kb192_run . "$1" $d/main.c; kb192_run . "$1++" $d/n.cpp; done; }
+check "C and C++: two files of one relative name and one time in two directories are two units of the store, their own headers' too, and so are their kept IRs, each kept beside the other; and from the directory above (1.6.192; ccl_kb_name/2, dr_cxx_ir_file/3)" "$(kb192_units "$CICILI")" "$(kb192_units clang)"
+# ... one file by its other names: the program is the file's, and __FILE__, in the file and in its header, the name that the command gave
+kb192_names() { kb192_t names "$1"; for d in a b; do printf 'static const char *hf(void) { return __FILE__; }\n#define W "%s"\n' $d > "$T/$d/h.h"
+    printf '#include "h.h"\n#ifdef __cplusplus\nextern "C"\n#endif\nint puts(const char *);\nint main(void) { puts(W); puts(__FILE__); puts(hf()); return 0; }\n' | tee "$T/$d/m.c" > "$T/$d/n.cpp"; done; kb192_same
+  for f in m.c n.cpp; do case $f in (*.c) c=$1 ;; (*) c=$1++ ;; esac
+    for n in "a $f" "a ./$f" "b $f" "a ../a/$f" "b ../a/$f" "a ../b/$f" "b ../b/$f" "a $T/a/$f" "b $T/a/$f" "a $T/b/$f" ". a/$f" "p ../a/$f" "a/x ../$f" "b/x ../$f" "a/x/y ../../$f" "b/x/y ../../$f"; do set -- "$1" $n; kb192_run "$2" "$c" "$3"; done; done | sed "s|$T|T|g"; }
+check "C and C++: one file by m.c, ./m.c, ../a/m.c and its absolute path, from each directory, is built right, __FILE__ the name that the command gave (1.6.192; ccl_file_id/2)" "$(kb192_names "$CICILI")" "$(kb192_names clang)"
+# ... a relative search directory, over a file by its absolute path, and a file that -include names; a directory by two spellings, whose
+# header's __FILE__ is each one's; a header that one directory's inc holds and the other finds further on; __has_include alone
+kb192_dirs() { kb192_t dirs "$1"; printf '#define V 1\nstatic const char *hf(void) { return __FILE__; }\n' > "$T/a/inc/v.h"; printf '#define V 2\nstatic const char *hf(void) { return __FILE__; }\n' > "$T/b/inc/v.h"
+  printf '#define V 3\n' > "$T/p/o.h"; printf '#define V 4\n' > "$T/a/inc/o.h"; printf '#define V 5\n' > "$T/a/pre.h"; printf '#define V 6\n' > "$T/b/pre.h"
+  printf '#include <v.h>\n#ifdef __cplusplus\nextern "C"\n#endif\nint puts(const char *);\nint main(void) { puts(hf()); return V; }\n' | tee "$T/p/i.c" > "$T/p/i.cpp"; sed 's/<v.h>/"v.h"/' "$T/p/i.c" | tee "$T/p/q.c" > "$T/p/q.cpp"
+  printf '#include <o.h>\nint main(void) { return V; }\n' | tee "$T/p/j.c" > "$T/p/j.cpp"; printf 'int main(void) { return V; }\n' | tee "$T/p/k.c" > "$T/p/k.cpp"
+  printf '#if __has_include(<o.h>)\nint main(void) { return 7; }\n#else\nint main(void) { return 8; }\n#endif\n' | tee "$T/p/l.c" > "$T/p/l.cpp"; kb192_same
+  for e in c cpp; do case $e in (c) c=$1 ;; (*) c=$1++ ;; esac
+    for d in a b a; do for i in "-I inc" "-I ./inc" "-I../$d/inc" "-isystem inc" "-idirafter inc"; do kb192_run $d "$c" $i "$T/p/i.$e"; done; kb192_run $d "$c" -iquote inc "$T/p/q.$e"; kb192_run $d env CPATH=inc "$c" "$T/p/i.$e"
+      kb192_run $d "$c" -include pre.h "$T/p/k.$e"; kb192_run $d "$c" -imacros pre.h "$T/p/k.$e"; kb192_run $d "$c" -I inc "$T/p/l.$e"; done
+    for d in b a b; do kb192_run $d "$c" -I inc -I "$T/p" "$T/p/j.$e"; done; done | sed "s|$T|T|g"; }
+check "C and C++: a relative -I, -isystem, -idirafter, -iquote, CPATH's, -include and -imacros name each directory's own files, over a file by its absolute path (1.6.192; ccl_kb_dirs_key/2)" "$(kb192_dirs "$CICILI")" "$(kb192_dirs clang)"
+# ... the summary of a C++ library header by a relative path, and of one by its absolute path that includes one by a relative path
+kb192_sums() { kb192_t sums "$1"; mkdir "$T/p/lib"; printf 'struct S { int v() { return 1; } };\n' > "$T/a/inc/s.hpp"; printf 'struct S { int v() { return 2; } };\n' > "$T/b/inc/s.hpp"; printf '#include <s.hpp>\ninline int t() { S s; return s.v() + 10; }\n' > "$T/p/lib/t.hpp"
+  printf '#define O 3\n' > "$T/p/lib/o.hpp"; printf '#define O 4\n' > "$T/a/inc/o.hpp"; printf '#include <o.hpp>\ninline int u() { return O; }\n' > "$T/p/lib/u.hpp"
+  for d in a b; do printf '#define KV %s\n#include_next <features.h>\n' "$([ $d = a ] && echo 5 || echo 6)" > "$T/$d/inc/features.h"; done; printf '#include <ciso646>\n#ifndef KV\n#define KV 9\n#endif\nint main() { return KV; }\n' > "$T/p/v.cpp"
+  printf '#include <s.hpp>\nint main() { S s; return s.v(); }\n' > "$T/p/s.cpp"; printf '#include <t.hpp>\nint main() { return t(); }\n' > "$T/p/t.cpp"; printf '#include <u.hpp>\nint main() { return u(); }\n' > "$T/p/u.cpp"; kb192_same
+  for d in a b a; do for f in s t v; do kb192_run $d "$1++" -isystem inc -isystem "$T/p/lib" "$T/p/$f.cpp"; done; done; for d in b a b; do kb192_run $d "$1++" -isystem inc -isystem "$T/p/lib" "$T/p/u.cpp"; done; }
+check "C++: a library header's summary is its file's, by a relative path, by an absolute one whose own #include finds a relative one, and a toolchain's that does (1.6.192; ccl_sum_file/2, ccl_deps_hold/1)" "$(kb192_sums "$CICILI")" "$(kb192_sums clang)"
+# ... a macro file, one that it loads by a directive, and one on a relative $COCOLOG_LIBRARY: the language's own, so the reference is written
+kb192_macs() { kb192_t macs "$1"; n=1; for d in a b; do printf ':- ensure_loaded(two).\nval(X) :- val_two(X).\n' > "$T/$d/mac.pl"; printf 'val_two(int(%s)).\n' $n > "$T/$d/two.pl"; printf 'lval(int(%s)).\n' $((n + 4)) > "$T/$d/inc/lmac.pl"; n=2
+    printf '#include "mac.pl"\nint main(void) { return val(); }\n' | tee "$T/$d/m.c" > "$T/$d/m.cpp"; done
+  printf '#include <lmac.pl>\nint main(void) { return lval(); }\n' | tee "$T/p/l.c" > "$T/p/l.cpp"; kb192_same
+  for d in a b a; do kb192_run $d "$1" m.c; kb192_run $d "$1++" m.cpp; kb192_run $d env COCOLOG_LIBRARY=inc "$1" "$T/p/l.c"; kb192_run $d env COCOLOG_LIBRARY=inc "$1++" "$T/p/l.cpp"; done | tr '\n' ' '; }
+check "C and C++: a macro file of one relative name and one time in two directories, the file that it loads and one on a relative \$COCOLOG_LIBRARY are each directory's own (1.6.192; ccl_kb_key/2)" "$(kb192_macs "$CICILI")" "[a 1] [a 1] [a 5] [a 5] [b 2] [b 2] [b 6] [b 6] [a 1] [a 1] [a 5] [a 5] "
+# ... and what the user sees is as it was: the words' paths, a header's too, -E's text, -M's rule and the debug information's names
+kb192_seen() { kb192_t seen "$1"; for d in a b; do printf 'static int hg(int x) { char c = 300; return c + x; }\n' > "$T/$d/h.h"; printf '#include "h.h"\nint main(void) { return hg(0) + %s; }\n' "$([ $d = a ] && echo 1 || echo nope)" > "$T/$d/w.c"; printf 'int main(void) { return 0; }\n' > "$T/$d/g.c"; done; kb192_same
+  for d in a b a; do for f in w.c ./w.c "../$d/w.c" "$T/$d/w.c"; do kb192_in $d "$1" -fsyntax-only "$f" | grep -E '(warning|error|note): ' | sed -E 's/^([^:]*:[0-9]+)(:[0-9]+)?: /\1: /'; kb192_in $d "$1" -MM "$f"; done
+    for f in g.c "$T/$d/g.c"; do kb192_in $d "$1" -g -S -emit-llvm "$f" -o - | grep -aoE 'DIFile\(filename: "[^"]*", directory: "[^"]*"' | sed -E 's/filename: "[^"]*\//filename: "/' | sort -u; done; done | sed "s|/private$T|T|g; s|$T|T|g"; }
+check "C: the paths of the words, of -MM's rule and of the debug information are as clang writes them in each directory over one store (1.6.192)" "$(kb192_seen "$CICILI")" "$(kb192_seen clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

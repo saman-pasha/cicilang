@@ -162,6 +162,17 @@ ccl_pl_file_named(F0, F) :- ( exists_file(F0) -> F = F0 ; atom_concat(F0, '.pl',
 %%    What is top | included(How) | included_partial(How, Line, Near); Deps is
 %%    [DepPath-DepKey ...], each checked against the header's current key on
 %%    load; a count that does not match (an item too big to store) is a miss.
+%% A FILE IS NAMED IN THE STORE BY ITSELF, WHATEVER THE WORKING DIRECTORY IS (1.6.192; a report of the owner): a relative path is one
+%% name of a file in each directory, and files of an archive have one time, so `make -C a; make -C b' built a's main.c in b, with no
+%% word -- the unit, its header `./h.h' and its IR were keyed by the path as given and the time. ccl_file_id(+Path, -Id): an
+%% absolute path is its own Id, and a relative one is at(Abs, Path). BOTH ARE IN IT: the absolute path tells two files apart, and the
+%% given one two spellings of a file, whose reads hold their spelling -- `__FILE__', the paths of the headers beside it. The store's
+%% rows are named by it (ccl_kb_name/2, an atom; a name so made is absolute, and names itself), each key of a file holds it
+%% (ccl_kb_key/2), and so do a summary's deps (ccl_dep_times/2) and the C++ IR's key (the driver's
+%% dr_cxx_ir_file/3). The words, the notes, -E's and -M's texts and the debug information take the path as given, as before
+ccl_file_id(P, P) :- sub_atom(P, 0, 1, _, '/'), !.
+ccl_file_id(P, at(A, P)) :- ccl_abs_file(P, A).
+ccl_kb_name(P, N) :- ccl_file_id(P, I), ( I = at(A, _) -> atomic_list_concat([A, '@@', P], N) ; N = P ).
 ccl_kb_ready :- ccl_ensure_globals, ( nb_getval('$ccl_kb_ready', yes) -> true ; dynamic('$ccl_ast'/3), dynamic('$ccl_hmeta'/3), nb_setval('$ccl_kb_ready', yes) ).
 %% The items of a file are a predicate of their own, '$ccl_items:<Path>'(Key,
 %% Index, Item): the store grows, once per process that writes a predicate, by
@@ -169,10 +180,10 @@ ccl_kb_ready :- ccl_ensure_globals, ( nb_getval('$ccl_kb_ready', yes) -> true ; 
 %% assertz into a 39k-row '$ccl_item'/4 cost 19.5 MB, and forty writing gate
 %% processes made the 870 MB store. A source file's rows are written at every
 %% change; in their own small predicate that costs one page.
-ccl_kb_items(Path, F) :- atom_concat('$ccl_items:', Path, F), dynamic(F/3).
+ccl_kb_items(Path, F) :- ccl_kb_name(Path, N), atom_concat('$ccl_items:', N, F), dynamic(F/3).
 ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, It].
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
-ccl_kb_forget_file(Path) :- ccl_kb_ready, retractall('$ccl_ast'(Path, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(Path, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
+ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl_ast'(N, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(N, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
 ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
@@ -216,17 +227,18 @@ ccl_live_top(File, Tokens) :-
         ;   pp_live_end(_), fail )
     ;   ccl_pp_top(File, Tokens, _) ).
 
-ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(V2, V).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
+ccl_kb_key(Path, key(T, V)) :- once(catch(time_file(Path, T), _, fail)), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(V2, V3), ( ccl_file_id(Path, at(A, _)) -> V = at(A, V3) ; V = V3 ).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
 %% ... AND THE BUILD'S SEARCH DIRECTORIES (1.6.103): -I's, $CICILANG_INCLUDE's, -iquote's and -idirafter's, each absolute, where any is
 %% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
-%% and under none, where clang finds no file. A build with none keeps the key as it was
+%% and under none, where clang finds no file. A build with none keeps the key as it was. ... AND EACH AS IT IS GIVEN (1.6.192): a header
+%% found by `-I inc' is `inc/v.h' in what the read holds, its `__FILE__' too, and one by `-I ../a/inc' `../a/inc/v.h'
 ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -> true ; Q = [] ), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ),
     ( nb_current('$ccl_nostd', NS), NS = [_|_] -> NK = [n|NS] ; NK = [] ),   % -nostdinc and its kin, whose reads find other headers (1.6.177)
     ( nb_current('$ccl_preincludes', PIs), PIs = [_|_] -> IK = [i|PIs] ; IK = [] ),   % ... and -include's files, which the read holds (1.6.177)
     append([U, [q|Q], [a|A], NK, IK], Raw),
     (   Raw == [q, a] -> V = V1
-    ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs)
-    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a, n, i, all, lib, builtin, cxx]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
+    ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs, Raw)
+    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a, n, i, all, lib, builtin, cxx]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs, Raw) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
 %% ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a report of another program's author): the command line's -D and -U,
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
@@ -247,11 +259,11 @@ ccl_kb_remember(Path, What0, Unit) :-
     (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
     ;   ccl_kb_key(Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
-        K = key(_, V), retractall('$ccl_ast'(Path, key(_, V), _)), ccl_kb_forget_level(Path, V),
+        K = key(_, V), ccl_kb_name(Path, Nm), retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V),
         ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes) ; nb_setval('$ccl_kb_top', no) ),
         (   catch(ccl_kb_store_items(Items, F, K, 0, N, [], Deps0), error(resource_error(clause_length), _), fail)
         ->  ( What0 == top -> ccl_kb_macro_deps(Items, Deps0, Deps) ; Deps = Deps0 ),
-            assertz('$ccl_ast'(Path, K, meta(What, N, Deps)))
+            assertz('$ccl_ast'(Nm, K, meta(What, N, Deps)))
         ;   % an item over the store's clause budget (cocolog 1.2: an error, no
             % longer a silent loss): this file is read again next time, not cached
             ccl_kb_forget_level(Path, V)
@@ -343,7 +355,7 @@ ccl_line_form(N, Ar) :- memberchk(N/Ar, [include/3, directive/2, static_assert/3
 %% `bool' where the macro bool is _Bool, a value that a macro writes has clang's note `expanded from macro', stdbool's `true'
 %% for a one-bit field says nothing -- and a read that the store serves runs no preprocessor, so that the second build of a file
 %% said `'_Bool'' and no note. The file is read at every build, its headers served from the store
-ccl_kb_unkeep(Path) :- ( ccl_kb_ready, ccl_kb_key(Path, key(_, V)), catch('$ccl_ast'(Path, key(_, V), _), _, fail) -> retractall('$ccl_ast'(Path, key(_, V), _)), ccl_kb_forget_level(Path, V) ; true ).
+ccl_kb_unkeep(Path) :- ( ccl_kb_ready, ccl_kb_key(Path, key(_, V)), ccl_kb_name(Path, N), catch('$ccl_ast'(N, key(_, V), _), _, fail) -> retractall('$ccl_ast'(N, key(_, V), _)), ccl_kb_forget_level(Path, V) ; true ).
 ccl_kb_what(top, unit(Is), top, Is) :- !.
 ccl_kb_what(included(How), unit(Is), included(How), Is) :- !.
 ccl_kb_what(included(How), partial(unit(Is), line(L), near(F)), included_partial(How, L, F), Is).
@@ -386,8 +398,8 @@ ccl_unit_macro_files(_, []).
 %% cached: the meta with the same key, every dep at its remembered key, every
 %% item present -> the unit, its includes re-linked through ccl_include_read/2
 ccl_kb_cached(Path, What, Unit) :-
-    ccl_kb_ready, ccl_kb_key(Path, K),
-    '$ccl_ast'(Path, K, meta(What0, N, Deps)), !,
+    ccl_kb_ready, ccl_kb_key(Path, K), ccl_kb_name(Path, Nm),
+    '$ccl_ast'(Nm, K, meta(What0, N, Deps)), !,
     ccl_kb_deps_fresh(Deps),
     ccl_kb_items_goal(Path, K, I, It, T), findall(I-It, T, Pairs),
     length(Pairs, N),
@@ -1071,10 +1083,17 @@ ccl_unit_templates_note(_).
 %% the summary where it would have walked the unit. cocolog's store is not
 %% involved: it cannot hold units this size (RULES.md's findings).
 ccl_sum_dir(D) :- ( catch(os_env('HOME', H), _, fail) -> true ; H = '/tmp' ), atom_concat(H, '/.cicilang/cpp', D).
+%% ... AND, FOR A HEADER OF A DIRECTORY THAT THE BUILD NAMES, PER SET OF THOSE DIRECTORIES, absolute and as given (1.6.192,
+%% ccl_sum_dirs_key/2 over ccl_kb_dirs_key/2): `-isystem inc' in two directories names two <s.hpp>, and a header's own #include lines
+%% are found by the directories -- <u.hpp> of one was served with another build's <o.hpp>. The toolchain's headers keep one summary
+%% for every -I, whose deps tell a relative directory's file (ccl_deps_hold/1)
 ccl_sum_file(Path, F) :-
-    ccl_sum_dir(D), ccl_std(Std), ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK), ccl_ftm_tag(FK), atomic_list_concat([Path, '@', Std, CK, TK, GK, FK], Keyed), atom_codes(Keyed, Cs), ccl_fold(Cs, 7, 131, S1), ccl_fold(Cs, 13, 137, S2),   % one summary per level, and per set of command-line macros (0.112): a header read under `-DNDEBUG' is another header
+    ccl_sum_dir(D), ccl_sum_dirs_key(Path, DK), ccl_std(Std), ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK), ccl_ftm_tag(FK), atomic_list_concat([Path, '@', Std, CK, TK, GK, FK, DK], Keyed), atom_codes(Keyed, Cs), ccl_fold(Cs, 7, 131, S1), ccl_fold(Cs, 13, 137, S2),   % one summary per level, and per set of command-line macros (0.112): a header read under `-DNDEBUG' is another header
     ( sub_atom(Path, B, _, 0, Base), sub_atom(Path, B1, 1, _, '/'), B1 < B, \+ sub_atom(Base, _, _, _, '/') -> true ; Base = Path ),
     atomic_list_concat([D, '/', Base, '-', S1, '-', S2, '.sum'], F).
+ccl_sum_dirs_key(Path, K) :- ccl_user_dirs(U), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ), ( member(D, U) ; member(D, A) ),
+    ( D = fw(D0) -> true ; D0 = D ), ccl_dir_trim(D0, D1), atom_concat(D1, '/', D2), sub_atom(Path, 0, _, _, D2), !, ccl_kb_dirs_key(dirs, V), term_to_atom(V, K0), atom_concat('@', K0, K).
+ccl_sum_dirs_key(_, '').
 ccl_cmdline_key(K) :- ( nb_current('$pp_cmdline', L), L \== [] -> msort(L, L1), term_to_atom(L1, A), atom_concat('@', A, K) ; K = '' ).
 %% ... AND PER MACHINE (0.161): a header read for another machine (`--target=') is read under its macros -- `__aarch64__',
 %% `__CHAR_UNSIGNED__', the quad's `__LDBL_*' -- and this compiler's own `<limits.h>' and `<float.h>' have one path for every
@@ -1090,7 +1109,7 @@ ccl_sum_valid(F) :-
     ccl_sum_terms(F, [sum(_, key(V, cpp(S)))|Terms]), ccl_reader_version(V), ccl_std(S), \+ memberchk(big(_), Terms),   % a long term whose clause file is gone: read the header again
     findall(P-T, member(dep(P, T), Terms), Deps), Deps \== [], ccl_deps_hold(Deps).
 ccl_deps_hold([]).
-ccl_deps_hold([P-T|Ds]) :- once(catch(time_file(P, T1), _, fail)), T1 =:= T, ccl_deps_hold(Ds).
+ccl_deps_hold([I-T|Ds]) :- ( I = at(_, P) -> ccl_file_id(P, I1), I1 == I ; P = I ), once(catch(time_file(P, T1), _, fail)), T1 =:= T, ccl_deps_hold(Ds).
 ccl_sum_dir_ready :- ccl_sum_dir(D), atomic_list_concat(['mkdir -p \'', D, '\''], Mk), once(catch(proc_run(Mk, 10000, _, _), _, true)).
 ccl_sum_write(F, Path, Files, unit(Is)) :-
     ccl_sum_dir_ready,
@@ -1260,9 +1279,9 @@ ccl_items_templates([template(_, _, I)|Is], Ns) :- !, ccl_items_templates(Is, Ns
 ccl_items_templates([namespace(_, _, Js)|Is], Ns) :- !, ccl_items_templates(Js, N1), ccl_items_templates(Is, N2), append(N1, N2, Ns).
 ccl_items_templates([extern_c(_, Js)|Is], Ns) :- !, ccl_items_templates(Js, N1), ccl_items_templates(Is, N2), append(N1, N2, Ns).
 ccl_items_templates([_|Is], Ns) :- ccl_items_templates(Is, Ns).
-%% the files the preprocessor pulled, each with its time
+%% the files the preprocessor pulled, each with its time; a relative path as at(Abs, Path) (1.6.192, ccl_file_id/2)
 ccl_dep_times([], []).
-ccl_dep_times([F|Fs], Ds) :- ccl_dep_times(Fs, Ds1), ( once(catch(time_file(F, T), _, fail)) -> Ds = [F-T|Ds1] ; Ds = Ds1 ).
+ccl_dep_times([F|Fs], Ds) :- ccl_dep_times(Fs, Ds1), ( once(catch(time_file(F, T), _, fail)) -> ccl_file_id(F, I), Ds = [I-T|Ds1] ; Ds = Ds1 ).
 %% reading a summary: its terms, one per line; the four tables' lists. Parsed
 %% ONCE per process (`'$ccl_sum:<F>'`): every consumer of an include --
 %% the validity check, the Env, the symbol table, the bulk rebuild, the
@@ -1498,7 +1517,7 @@ ccl_hml_list(KL, N, Ps, A) :- nb_getval(KL, Ms), memberchk(macro(N, Ps, text(A))
 %% the store's rows for a header's macros: one predicate per header, as the
 %% items, a row per macro under its NAME (the lookup is by name) and a dep row
 %% per file of the closure under '$dep' (no identifier)
-ccl_kb_hm_name(Path, F) :- atom_concat('$ccl_hmacros:', Path, F).
+ccl_kb_hm_name(Path, F) :- ccl_kb_name(Path, N), atom_concat('$ccl_hmacros:', N, F).
 ccl_kb_hm(Path, F) :- ccl_kb_hm_name(Path, F), dynamic(F/3).
 ccl_kb_macro(Path, K, N, Ps, A) :- ccl_kb_hm_name(Path, F), T =.. [F, N, K, macro(N, Ps, text(A))], once(T).
 %% the deps -- every file of the header's closure, 38 for <stdio.h> -- are rows
@@ -1507,11 +1526,11 @@ ccl_kb_remember_macros(Path, Files, Ms) :-
     ccl_kb_ready,
     (   ccl_kb_key(Path, K)
     ->  findall(P-PK, ( member(P, Files), ccl_kb_key(P, PK) ), Deps),
-        K = key(_, KV), retractall('$ccl_hmeta'(Path, key(_, KV), _)), ccl_kb_hm(Path, F), T0 =.. [F, _, key(_, KV), _], retractall(T0),   % THIS LEVEL's rows only (0.99): the C17 rows and the C23 rows of one header live side by side
-        (   catch(( ccl_kb_store_macros(Ms, F, K, 0, N), ccl_kb_store_deps(Deps, F, K, 0, ND), assertz('$ccl_hmeta'(Path, K, meta(N, ND))) ),
+        K = key(_, KV), ccl_kb_name(Path, Nm), retractall('$ccl_hmeta'(Nm, key(_, KV), _)), ccl_kb_hm(Path, F), T0 =.. [F, _, key(_, KV), _], retractall(T0),   % THIS LEVEL's rows only (0.99): the C17 rows and the C23 rows of one header live side by side
+        (   catch(( ccl_kb_store_macros(Ms, F, K, 0, N), ccl_kb_store_deps(Deps, F, K, 0, ND), assertz('$ccl_hmeta'(Nm, K, meta(N, ND))) ),
                   error(resource_error(clause_length), _), fail)
         ->  true
-        ;   T1 =.. [F, _, _, _], retractall(T1), retractall('$ccl_hmeta'(Path, _, _)) )
+        ;   T1 =.. [F, _, _, _], retractall(T1), retractall('$ccl_hmeta'(Nm, _, _)) )
     ;   true ).
 ccl_kb_store_macros([], _, _, N, N).
 ccl_kb_store_macros([macro(N, Ps, B)|Ms], F, K, C0, C) :- T =.. [F, N, K, macro(N, Ps, B)], assertz(T), C1 is C0 + 1, ccl_kb_store_macros(Ms, F, K, C1, C).
@@ -1521,7 +1540,7 @@ ccl_kb_store_deps([D|Ds], F, K, N0, N) :- T =.. [F, '$dep', K, D], assertz(T), N
 %% its remembered time; the macro rows are not counted (a partial write was
 %% retracted where it failed)
 ccl_kb_macros_cached(Path, K) :-
-    ccl_kb_ready, ccl_kb_key(Path, K), '$ccl_hmeta'(Path, K, meta(_, ND)), !,
+    ccl_kb_ready, ccl_kb_key(Path, K), ccl_kb_name(Path, Nm), '$ccl_hmeta'(Nm, K, meta(_, ND)), !,
     ccl_kb_hm(Path, F), TD =.. [F, '$dep', K, D], findall(D, TD, Deps), length(Deps, ND), ccl_kb_deps_fresh(Deps).
 
 %% ---- the path ----------------------------------------------------------------
