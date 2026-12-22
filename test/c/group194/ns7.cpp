@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); struct { struct { int a; int f() { return a; } } in; } nest = {{44}}; auto c2 = nest; decltype(nest) d = {{3}}; int main() { printf("%d %d\n", c2.in.f(), d.in.f()); }

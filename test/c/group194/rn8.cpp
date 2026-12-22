@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); namespace n { const int a[2] = {1, 2}; int m[2][2] = {{1, 2}, {3, 4}}; } int main() { auto &w = n::a; auto &r = n::m[1]; int &e = n::m[0][1]; e = 9; printf("%d %d %d\n", w[1], r[0], n::m[0][1]); for (auto &x : n::a) printf("%d ", x); }

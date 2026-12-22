@@ -497,7 +497,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   1.6.12)
 ### The C gates
 
-- The reader gate. `test/reader.pl` runs 94 numbered checks, `k1` to `k94`, in one process over the user's store. It
+- The reader gate, GREEN on a store that an earlier run of it filled too (1.6.194: two checks of what a run of the preprocessor leaves
+  forget their file first; until then the second run over one store was RED, in 1.6.192 too). `test/reader.pl` runs 94 numbered checks, `k1` to `k94`, in one process over the user's store. It
   then reads five of Cicili's C files whole (`test/c/main.c`, `shared.c`, `macro.c`, `example/cimath.c`,
   `example/numpy_example.c`); a missing one is a SKIP. `test/reader.sh` adds a second process, which must find
   `<stdio.h>`'s row under the key a read makes now with every header it depends on unchanged -- what the read is served
@@ -6845,7 +6846,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - C++'S BLOCK ENUMERATION THAT HIDES A NAME IS ONE OF ITS OWN (1.6.193; [basic.scope.block]; `cpp_enum_hides/4`,
   `cpp_hid_list/3`): one whose tag or enumerator another enumeration, an enumerator, a type or an object of the unit has is
   renamed for its block, `E.local_N_tag` and `A.local_N_tag`, its uses with it up to a declaration that hides it in turn, a `try`
-  block's too. An inner `enum E : long long` had the outer one's type. `test/c/group193/en1.cpp` to `en9.cpp`. (1.6.193)
+  block's too. An inner `enum E : long long` had the outer one's type. `test/c/group193/en1.cpp` to `en9.cpp`. A SCOPED ONE'S
+  ENUMERATORS keep their names and hide none (1.6.194; `cpp_enum_local_scoped/7`): 1.6.193 renamed them too, and `int t = 9; enum
+  class E { t = 5 }; return t;` was 5, with no word, where 1.6.192 gave 9. (1.6.193, 1.6.194)
+- A SCOPED ENUMERATION'S ENUMERATORS ARE NO NAMES OF THE SCOPE AROUND IT (1.6.194, reader 321; [dcl.enum]/11; `ccl_collect_spec/5`,
+  `ccl_scoped_kept/3`): the table of enumerators answers a bare name by its first entry, and `n::t` of `namespace n { enum { t = 11
+  }; }` after `enum class E { t = 5 };` was E's 5, with no word, and a `const int t` of the namespace no constant. Its entries stand
+  after every other one, and one of a name that another enumeration has is not kept; its marks, `'$s'(Tag)`, are. `E::t` is read
+  from the enumeration's own list, a value past 2^60 too (`cpp_enum_walk/4`): it was another `t` of the unit there. The names are
+  not declared either, so a block's `t` before the enumeration keeps its type. `test/c/group194/se1.cpp` to `se31.cpp`. (1.6.194)
+- A REFERENCE BINDS THE OBJECT THAT A PATH NAMES (1.6.194; [dcl.init.ref]/5, [expr.prim.id.qual]; `cpp_ref_place/3`, `cpp_ns_object/3`):
+  `int &w = n::v;`, `= ::v`, `auto &w = n::v`, an array, a class's object, an element `n::m[1]`, a member `n::s.k`, `*n::p` and
+  `*(n::a + 1)`, in a block, at file scope and in a range-for, and `n::v` for a parameter or a member that is a reference. The place is
+  named by the object's own name, or by the unit's reference to it (`cpp_glob_alias/3`) where a class's member has the name; a
+  function keeps its own road. It was `cannot bind to a temporary of type 'int'`. `test/c/group194/rn1.cpp` to `rn24.cpp`. (1.6.194)
 - GNU'S ATTRIBUTE WORD AFTER A BIT-FIELD'S WIDTH IS NO LITERAL'S SUFFIX (1.6.169; `ccl_udl//2`): in C++ an identifier
   after a number is the literal's suffix, and `unsigned m : 5 __attribute__((unused));` was read as the literal
   `5__attribute__` called with `(unused)` -- the record's width was that call, a function that used the record was `not
@@ -9667,7 +9681,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   int a; int get() { return a; } } ob;`, a union of the form, named or not, a typedef's class ([dcl.typedef]/9, the typedef's name its
   own) and a class in an unnamed one are classes; an unnamed one is named after its first object, and two namespaces' of one
   object's name are two (`cpp_sco_fresh/3`). They were `not lowered yet: no_member(get, ...)`. A block's union with one too.
-  `test/c/group193/un1.cpp` to `un6.cpp`. (1.6.193)
+  `test/c/group193/un1.cpp` to `un6.cpp`. A CLASS WITH A MEMBER FUNCTION IN AN UNNAMED STRUCT THAT HAS NONE (1.6.194; `cpp_sco_types/1`):
+  the object's type in the table is its class's by the name that the class takes, where the read noted the unnamed struct;
+  `nest.in.f()` was `no_member(f, ...)` unless the unit's tables were made again for another reason, a name of two namespaces, as
+  they were in `un5.cpp` and `un6.cpp`. Its pointers, arrays and other objects, one in one in one, and an unnamed union with a
+  member function in it. `test/c/group194/ns1.cpp`, the form alone in its file, to `ns7.cpp`. (1.6.193, 1.6.194)
 - AN `extern` DEFINITION WHOSE INITIALIZER THE RUN TIME MAKES IS MADE BEFORE MAIN (1.6.172; [basic.def]/2,
   [basic.start.dynamic]/1; `cpp_global_decl/5`'s clause of `extern`): `extern const int dyn = f();`, `extern const Pt p
   = {f(), 2};`, `extern int e = f();` and `extern const S es(3);` over a constructor that is no constexpr were `not
@@ -25973,14 +25991,23 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. BESIDE A LOCAL OF THE NAME: `auto p = n::f;` of a
   function is `cannot initialize a variable of type 'int' with an rvalue of type 'int (int)'` (`int (*p)(int) = n::f;` is taken), and
   a member of `auto o = n::s;`, a plain struct's object, is asked of the local's type, `member reference base type 'char' is not a
-  structure or union`. WITH NO LOCAL: `int &r = n::x;` at file scope and `auto &r = n::arr;` of an array are `non-const lvalue
-  reference ... cannot bind to a temporary`, and `double &g = h('x');` at file scope, a call that the run time makes, is refused.
+  structure or union`. `double &g = h('x');` at file scope, a call that the run time makes, is refused.
   `decltype(auto) d = (o);` loses its parentheses and is a copy, with no word, where clang++ binds a reference. CLASSES: `typedef
   struct { struct { int a; int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is
   `not lowered yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a ==
   2`. WORDS: clang++'s `static assertion failed due to requirement 'k == 4'` with its note is `static assertion failed`, and its
   `anonymous non-C-compatible type given name for linkage purposes by typedef declaration` is not said; two of a line's words
   may come in the other order. (1.6.193)
+- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. SCOPED ENUMERATIONS: `using enum E;` in a block whose outer scope
+  has an enumerator of E's name leaves the outer one, `enum { t = 11 }; ... enum class E { t = 5 }; { using enum E; t }` is 11 for
+  clang++'s 5, with no word; a bare `t` that only a scoped enumeration holds builds, where clang++ says `use of undeclared
+  identifier 't'`; a switch over `enum class E : unsigned long long { a = 1ULL << 63 }` says `no case matching constant switch
+  condition` with the case there. CLASSES: `union { struct { int a; int f() { return a; } } in; long l; } u;`, a class with a member
+  function in an unnamed union that has none, is `not lowered yet: no_member(f, ...)`. REFERENCES, by a bare name as by a path: `int
+  &g = p->k;` and `for (int &x : p->a)` of a global pointer, and `const int &a = A;` of an enumerator, are `plain pointer not
+  consumed`; `const unsigned &q = bf;` of an anonymous union's bit-field is `address of bit-field requested`; `A x = {v, c};` at file
+  scope, a struct of references, is refused by its assignment operator; `S &r() { return n::s; }` of a `const S` builds, where clang++
+  says that it drops the qualifier. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build

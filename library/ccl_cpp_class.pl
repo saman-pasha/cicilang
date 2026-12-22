@@ -527,8 +527,8 @@ cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), catch(ccl_const_eval(E2, V1), _, fail), integer(V1) -> V0 = V1 ), !,
-    K1 is V0 + 1, cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), catch(ccl_const_eval(E2, V1), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit
+    ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the

@@ -199,6 +199,7 @@ cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs0)|Is], Js) :- cpp_sco_body(
 cpp_sco_items([declare(L, base(Q, [C0]))|Is], [declare(L, base(Q, [C]))|Js]) :- cpp_sco_body(C0, C), C \== C0, !, cpp_sco_items(Is, Js).
 cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(K, N, _, _), atom(N), N \== anon,
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1),
+    ( sub_atom(N, 0, _, _, '__anon_') -> cpp_sco_types(Vs1) ; true ),
     cpp_sco_items(Is, Js).
 cpp_sco_items([typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Is], [declare(L, base([], [C]))|Js]) :- compound(C0), ( C0 = class(K, N0, Bs, Ms) -> true ; C0 = union(N0, Ms), cpp_union_class_decl(Ms) ), Q == [], atom(N0), atom(N), is_list(Ms), !, ( N0 == anon -> N1 = N ; N1 = N0 ), ( C0 = union(_, _) -> C = union(N1, Ms) ; C = class(K, N1, Bs, Ms) ),   % `typedef struct { int k; int dbl(); } Td;' is the class Td ([dcl.typedef]/4: its name for linkage; 1.6.193)
     cpp_subst_term(C0, typedef(N1), Vs, Vs1), ( N1 == N -> Vs2 = Vs1 ; Vs2 = [var(N, base([], [typedef(N1)]), I)|Vs1] ), ( Vs2 == [] -> Js = Js1 ; Js = [typedef(L, Vs2)|Js1] ),   % ... and `typedef struct Nm { ... int g(); } Nm2, *P;' the class Nm and its names
@@ -207,7 +208,7 @@ cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), 
     ( N0 == anon -> atom_concat('__anon_', V, N9), ( nb_current('$cpp_anon_objs', AO) -> true ; AO = [] ), cpp_sco_fresh(N9, AO, N), nb_setval('$cpp_anon_objs', [C0-N|AO]) ; N = N0 ), CE = union(N, none), cpp_subst_term(C0, CE, Vs, Vs1), findall(declaration(L, Sto, base(Q, [CE]), [V1]), member(V1, Vs1), Ds), append(Ds, Is, Is1),
     Js = [declare(L, base([], [union(N, Ms)]))|Js1], cpp_sco_items(Is1, Js1).
 cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), C0 = class(_, anon, _, _), is_list(Vs), Vs = [var(V, _, _)|_], ( nb_current('$cpp_anon_objs', AO) -> true ; AO = [] ), ( member(C1-N1, AO), C1 == C0 -> C = seen(N1) ; cpp_sco_named(C0, V, K9, N9, class(_, _, Bs9, Ms9)), cpp_sco_fresh(N9, AO, N2), C = class(K9, N2, Bs9, Ms9), nb_setval('$cpp_anon_objs', [C0-N2|AO]) ), !,   % ... AND AN UNNAMED CLASS WITH A MEMBER FUNCTION, `struct { int a; int get(); } ob;' (1.6.193): named after its first object, as a member's is; `ob.get()' was `no_member(get, ...)'
-    (   C = seen(N3) -> arg(1, C0, K3), cpp_sco_tag(K3, N3, CE3), cpp_subst_term(C0, CE3, Vs, Vs3), Js = [declaration(L, Sto, base(Q, [CE3]), Vs3)|Js3], cpp_sco_items(Is, Js3)   % `auto c = ob;' over such an object: its type, by the name that it has
+    (   C = seen(N3) -> arg(1, C0, K3), cpp_sco_tag(K3, N3, CE3), cpp_subst_term(C0, CE3, Vs, Vs3), cpp_sco_types(Vs3), Js = [declaration(L, Sto, base(Q, [CE3]), Vs3)|Js3], cpp_sco_items(Is, Js3)   % `auto c = ob;' over such an object: its type, by the name that it has
     ;   cpp_sco_anon(L, Sto, Q, C0, C, Vs, Is, Js) ).
 cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = enum_class(N, Es), atom(N), N \== anon, is_list(Es),   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class F : char { X } f1 = F::X;' was an int, four bytes, where its type is a char's -- the enumeration, then its objects by its name, the name that a namespace's key renames
     is_list(Vs), Vs \== [], !, cpp_subst_term(C, typedef(N), B, B1), cpp_subst_term(C, typedef(N), Vs, Vs1), cpp_sco_items(Is, Js).
@@ -219,8 +220,11 @@ cpp_sco_items([function(L, Sto, R, N, Ps, V, B0)|Is], [function(L, Sto, R, N, Ps
 cpp_sco_items([I|Is], [I|Js]) :- cpp_sco_items(Is, Js).
 %% ... an unnamed class's name is its first object's; two namespaces' objects of one name have classes of two (1.6.193)
 cpp_sco_fresh(N, AO, N1) :- ( member(_-N0, AO), N0 == N -> length(AO, K), atomic_list_concat([N, '_', K], N1) ; N1 = N ).
+%% ... its objects' types by that name in the table, where the read noted the unnamed struct (1.6.194): `nest.in.f()' of a class in
+%% `struct { struct { int a; int f(); } in; } nest;' was `no_member(f, ...)'
+cpp_sco_types(Vs) :- findall(N-T, ( member(var(N, T, _), Vs), atom(N) ), NTs), ccl_gdeclare(NTs), ccl_tables_changed.
 cpp_sco_anon(L, Sto, Q, C0, C, Vs, Is, Js) :-
-    cpp_subst_term(C0, C, Vs, [V1|Vs1]), arg(1, C, CK), arg(2, C, CN), cpp_sco_tag(CK, CN, CE), cpp_subst_term(C, CE, Vs1, Vs2), findall(declaration(L, Sto, base(Q, [CE]), [V2]), member(V2, Vs2), Ds), append(Ds, Is, Is1),   % each other object a declaration of its own, whose initializer sees the first's type
+    cpp_subst_term(C0, C, Vs, [V1|Vs1]), arg(1, C, CK), arg(2, C, CN), cpp_sco_tag(CK, CN, CE), cpp_subst_term(C, CE, Vs1, Vs2), cpp_sco_types(Vs2), findall(declaration(L, Sto, base(Q, [CE]), [V2]), member(V2, Vs2), Ds), append(Ds, Is, Is1),   % each other object a declaration of its own, whose initializer sees the first's type
     cpp_sco_items([declaration(L, Sto, base(Q, [C]), [V1])|Is1], Js).
 %% ... a local class of a function's body, at any depth of its blocks (1.6.108)
 cpp_sco_local(X, X) :- \+ compound(X), !.
@@ -236,6 +240,7 @@ cpp_sco_local_l([A|As], [B|Bs]) :- cpp_sco_local(A, B), cpp_sco_local_l(As, Bs).
 cpp_sco_members([], []).
 cpp_sco_members([member(T, V, I)|Ms], [nested(base(Q, [C])), M1|Ns]) :- cpp_sco_decl_class(T, Q, C0), compound(C0), cpp_sco_named(C0, V, K, N, C00),
     cpp_sco_body(C00, C), !, cpp_sco_tag(K, N, E), cpp_subst_term(C0, E, [member(T, V, I)|Ms], [M1|Ms1]), cpp_sco_members(Ms1, Ns).
+cpp_sco_members([M0|Ms], Ns) :- M0 = member(T, _, _), cpp_sco_decl_class(T, _, C0), compound(C0), C0 = struct(anon, _), cpp_sco_body(C0, C1), C1 \== C0, !, cpp_subst_term(C0, C1, M0, M1), cpp_sco_members([M1|Ms], Ns).   % ... an unnamed struct that holds such a class is one too (1.6.194)
 cpp_sco_members([nested(base(Q, [C0]))|Ms], [nested(base(Q, [C]))|Ns]) :- cpp_sco_body(C0, C), !, cpp_sco_members(Ms, Ns).
 cpp_sco_members([M|Ms], [M1|Ns]) :- compound(M), M \= member(_, _, _), M \= nested(_), !, cpp_sco_local(M, M1), cpp_sco_members(Ms, Ns).   % a member function's body, a constructor's, a destructor's and a member template's (1.6.131): a local class of it, `cpp_sco_local/2'
 cpp_sco_members([M|Ms], [M|Ns]) :- cpp_sco_members(Ms, Ns).
@@ -253,6 +258,7 @@ cpp_sco_decl_class(ptr(_, X), Q, C) :- cpp_sco_decl_class(X, Q, C).
 %% ... a named class that a member's type defines, in either form, and its key; an unnamed one of C++'s form named after the member
 cpp_sco_named(class(K, N, Bs, Ms), _, K, N, class(K, N, Bs, Ms)) :- atom(N), N \== anon, is_list(Ms), !.
 cpp_sco_named(class(K, anon, Bs, Ms), V, K, N, class(K, N, Bs, Ms)) :- atom(V), V \== anon, is_list(Ms), !, atom_concat('__anon_', V, N).   % an unnamed class of C++'s form, named after its member
+cpp_sco_named(union(anon, Ms), V, union, N, union(N, Ms)) :- atom(V), V \== anon, is_list(Ms), cpp_union_class_decl(Ms), !, atom_concat('__anon_', V, N).   % ... and an unnamed union with a member function (1.6.194)
 cpp_sco_named(X, _, K, N, X) :- X =.. [K, N, Ms], memberchk(K, [struct, union]), atom(N), N \== anon, is_list(Ms).
 %% ... ITS OBJECTS' TYPE ELABORATED, as the program wrote it (1.6.71): `struct Fo { ... } fo;' is `struct Fo fo;' after the class,
 %% which clang++ names `'struct Fo'', where the bare name was `'Fo''
@@ -1614,6 +1620,7 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
     cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es].
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(none, I, E), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
 %% answer; the desugaring's line was the last statement's that it walked. The program's alone: a library's refusal names the
@@ -1624,6 +1631,8 @@ cpp_item(I, [I]).
 %% noted, and each use that the lookup gives this name is the member of the object (cpp_anon_bit_use/2). It was a note of the bare
 %% name alone, taken before the lookup: `return q;' in a class with a member q of its own read the union's, and two
 %% namespaces' unions with a q were the last one's, each with no word
+cpp_global_decl(L, Sto, B, Vs0, Out) :- member(V9, Vs0), cpp_ref_place_var(V9, _), !,   % `int &g = n::v;' (1.6.194)
+    findall(V, ( member(V0, Vs0), ( cpp_ref_place_var(V0, V1) -> V = V1 ; V = V0 ) ), Vs), cpp_global_decl(L, Sto, B, Vs, Out).
 cpp_global_decl(_, _, _, [var(N, ref(Q, _), member(id(Obj), F))], []) :- is_list(Q), memberchk('$anon_bit', Q), !,
     nb_setval('$cpp_anon_bits', yes), assertz('$cpp_anon_bit'(N, Obj, F)).
 cpp_global_decl(L, extern, B, Vs, Out) :- Vs \== [],   % AN `extern' DEFINITION WHOSE INITIALIZER THE RUN TIME MAKES (1.6.172; [basic.def]/2, [basic.start.dynamic]/1): `extern const int dyn = f();', `extern const Pt p = {f(), 2};', `extern int e = f();' and `extern const S es(3);' over a constructor that is no constexpr define objects of external linkage ('$cpp_extern_var') and are made before main, as the declarations with no `extern' are; they were `not lowered yet: global_init(call(id(f),[]))' and `dynamic_initialization_of_global(es,'S')', the dynamic roads being the plain definitions' alone

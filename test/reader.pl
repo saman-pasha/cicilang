@@ -109,14 +109,14 @@ k14 :- check('after hello.c, its headers are in the store, one clause per item',
     ( unit('hello.c', _), ccl_kb_ready, '$ccl_ast'(P, _, meta(included(_), N, _)), sub_atom(P, _, _, 0, '/stdio.h'), N > 0 )).
 
 k15 :- check('and hello.c itself, read whole, keyed by its time and the reader\'s version',
-    ( c('hello.c', P), '$ccl_ast'(P, key(T, V), meta(top, 3, [_, _])), number(T), ccl_reader_version(RV), ( V == RV ; ccl_kb_key(P, key(_, V)), V \== RV ) )).   % ... the root's too where one is set, a Mac's $SDKROOT (1.6.176)
+    ( c('hello.c', P), '$ccl_ast'(P, key(st(T, F), V), meta(top, 3, Ds)), findall(H, member(H-key(_, _), Ds), [_, _]), time_file(P, T), ccl_file_fold(P, F), ccl_reader_version(RV), ( V == RV ; ccl_kb_key(P, key(_, V)), V \== RV ) )).   % ... the root's too where one is set, a Mac's $SDKROOT (1.6.176)
 
 k16 :- check('a cached read is the same AST as a fresh one',
     ( c('rich.c', P), cicilang_ast(P, A), ccl_kb_forget_file(P), cicilang_ast(P, B), A == B )).
 
 k17 :- check('a touched file is read again, not served stale',
     ( tmp(D), c('uses.c', U), c('local.h', H), atomic_list_concat([D, '/uses.c'], U2), copy(U, U2), copy(H, D),
-            cicilang_ast(U2, _), '$ccl_ast'(U2, key(T0, _), _), touch(U2), cicilang_ast(U2, _), '$ccl_ast'(U2, key(T1, _), _), T1 > T0 )).
+            cicilang_ast(U2, _), '$ccl_ast'(U2, key(st(T0, F0), _), _), touch(U2), \+ ( ccl_kb_key(U2, K), '$ccl_ast'(U2, K, _) ), cicilang_ast(U2, _), '$ccl_ast'(U2, key(st(T1, F1), _), _), number(T0), T1 > T0, F1 == F0 )).   % the stamp is the time and the text's fold (1.6.193): the text is the same, the time alone makes the miss
 
 k18 :- check('a changed macro file makes its includer\'s cached read a miss',
     ( tmp(D), c('macros.pl', M), c('uses_macros.c', UM), atomic_list_concat([D, '/uses_macros.c'], UM2), copy(M, D), copy(UM, UM2),
@@ -906,7 +906,7 @@ k171 :- check('GCC\'s cleanup attribute is refused at its object\'s line with cl
 %% x86-64, 128 on arm64, where bitint_arm.c is read for the machine and refused, and read whole for x86-64; each file read for
 %% the machine of its limit, whatever the host, arm64's first: the process serves a whole read again, a refused one not (1.6.160)
 k173 :- check('a _BitInt\'s width is refused past its limits, in clang\'s words at its line: a signed one of one bit, an unsigned one of none in a cast, one past 8388608 bits by an enumerator, and one past 128 bits for arm64 alone',
-    ( pp_arch(A0), nb_setval('$pp_arch', arm64),   % arm64's refusal first: a read that is refused keeps nothing, and the process keeps a whole one
+    ( c('bitint_arm.c', P0), ccl_kb_forget_file(P0), pp_arch(A0), nb_setval('$pp_arch', arm64),   % arm64's refusal first: a read that is refused keeps nothing, and the process keeps a whole one
       ( redef_refused('bitint_arm.c', 'bitint_arm.c', 3, 23, 'unsigned _BitInt of bit sizes greater than 128 not supported') -> R = yes ; R = no ),
       nb_setval('$pp_arch', x86_64),   % x86-64's limits by name: an arm64 host's stop at 128 bits first (the mac job, 1.6.158)
       ( forall(member(r(F, L, M), [
@@ -985,7 +985,8 @@ k185 :- check('a library header whose raw read is its text stays raw -- its guar
 %% macro of lk_defs.h, the first, the 200th, the 201st and the last of lk_many.h's 450, no row a macro; the file's own macro
 %% and its own header's by the run's place; a name that nothing defines has none
 k186 :- check('a library header\'s table keeps each macro\'s place, 200 names a text, and the run keeps the file\'s own and its own header\'s',
-    once(( c('places.c', P), cicilang_ast(P, _),
+    once(( c('places.c', P), ccl_kb_forget_file(P), cicilang_ast(P, _),   % read now: a store that an earlier run of the gate filled serves the file with no run of the preprocessor (1.6.194)
+     
       pp_macro_place('LK_TINY', F1, 15), sub_atom(F1, _, _, 0, '/lk_defs.h'), pp_macro_place('LK_NOT', F1, 18), pp_macro_place('LK_LIMIT', F1, 6),
       pp_macro_place('LK_M000', F2, 4), sub_atom(F2, _, _, 0, '/lk_many.h'), pp_macro_place('LK_M199', F2, 203), pp_macro_place('LK_M200', F2, 204), pp_macro_place('LK_M449', F2, 453),
       pp_macro_place('OWN_PLACE', P, 6), pp_macro_place('HVAL', F3, 8), sub_atom(F3, _, _, 0, '/macrowords.h'),

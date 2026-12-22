@@ -334,7 +334,7 @@ cpp_pf_lit_specs(u32chr, [char32_t]).
 %% number. An enumeration's value is the enumerator of that value, qualified as the source names it (`Color::Green', `P1',
 %% `ns::K::b'), else its number cast to the enum, `(Color)7' (0.203; it was the number).
 cpp_pf_value(K, I, _, S) :- compound(K), cpp_enum_type(K), catch(ccl_resolve_type(K, base(_, [E])), _, fail), compound(E), arg(1, E, Tag), atom(Tag), Tag \== anon, cpp_pf_class(Tag, EN), !,
-    ( ccl_tag(Tag, Es), is_list(Es), member(enumerator(N, _), Es), atom(N), cpp_enum_value(Tag, N, V), V =:= I -> cpp_pf_enumerator(Tag, EN, N, S) ; atomic_list_concat(['(', EN, ')', I], S) ).
+    ( ccl_tag(Tag, Es), is_list(Es), member(enumerator(N, _), Es), atom(N), cpp_enum_value(Tag, N, V), integer(V), V =:= I -> cpp_pf_enumerator(Tag, EN, N, S) ; atomic_list_concat(['(', EN, ')', I], S) ).
 cpp_pf_value(K, I, IT, S) :- ( compound(K), catch(ccl_resolve_type(K, R), _, fail), R = base(_, Sp), \+ ( member(X, Sp), compound(X) ) -> cpp_canon_specs(Sp, Cs) ; Cs = none ),
     cpp_pf_value_(Cs, I, IT, S), !.
 cpp_pf_value_([bool], I, _, S) :- !, ( I =:= 0 -> S = false ; S = true ).

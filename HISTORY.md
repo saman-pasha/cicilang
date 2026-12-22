@@ -510,6 +510,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.191 | a group of Not done, ten items: an enumerator's value before a literal; `format`, `alias`/`section` and `vector_size` arguments that the table has no form for; the parse's words inside a sizeof's operand, `&&`'s constant and `abs` of another kind; C++'s anonymous struct outside a class; a floating value for a C pointer; a logical operator's floating left operand in the sequence check; a macro of a number as an attribute's scope; and the bracket's note where two values stand side by side; the typedef realignment of the first try taken out | probes against clang 23, the group's 66 files over fresh homes with the old library and the new (42 mended, 24 right before and after, none broken), the driver checks of 1.6.191 and of the rules beside it, the flow gate; THE CHAIN DID NOT RUN YET |
 | 1.6.192 | the store names a file by itself, whatever the working directory is: two files of one relative name and one time in two directories were one unit, and `make -C a; make -C b` built a's program in b with no word -- the units, their IRs, the C++ IR and summaries, own headers, macro files and relative search directories | six driver checks against clang, 5 of them RED over 1.6.191's library and all GREEN over this; 10 of 10 broken copies caught; the flow gate 0 findings, the reader gate, 105 driver checks beside the change; THE CHAIN DID NOT RUN YET. 1.6.191's chain, run after its commit: GREEN |
 | 1.6.193 | a group of Not done, the wrong programs first: a qualified name beside a local of the name, a block's enumeration that hides another (C and C++), a block's `thread_local` object of class type, a store that served an old build after an `#embed`'s, a link's or a found header's change; then the refused ones: a long double in constants, arrays of arrays of objects, unnamed classes with member functions, anonymous structs in unions, range-for over an overloaded call's array and over a row, a type name's enumeration, swizzles; and `-Wxor-used-as-pow` | fourteen driver checks against clang 23, all GREEN; 60 of 60 broken copies caught; 319 driver checks beside the change; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
+| 1.6.194 | over 1.6.193, four things that its owner's probes named and a fault of 1.6.193's own: the reader gate's stamp; a scoped enumeration's enumerators, no names of the scope around it; a class with a member function in an unnamed struct that has none; a reference bound to an object that a path names | three driver checks against clang 23, GREEN; 22 of 22 broken copies caught; 361 driver checks beside the change; the reader, compile and objects gates GREEN; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 
 ## M5 — the C++ mode
 
@@ -39719,3 +39720,36 @@ ten as over 1.6.192's, since the pool gives them no standard input or environmen
 run of two, clauses of one predicate that a helper stood between, which were moved; the group's checks and the range-for's ran again after the move. The
 reader's version is 320 and the lowering's 347, so the store and every C++ summary start afresh. THE COST: a warm build takes what it took, 0.32 s
 in C and 3.0 s over `<vector>` and `<string>`. THE CHAIN DID NOT RUN YET: the owner runs it.
+
+## 1.6.194 — what the probes of 1.6.193 found: two reader checks, a scoped enumeration's names, the reported nested class, references by a path
+
+**1.6.194: FOUR THINGS THAT THE OWNER'S PROBES OF 1.6.193 NAMED**, 55 of 59 programs right, and one that this step's own probes found.
+
+1. THE READER GATE WAS RED OVER 1.6.193, which was committed without it: "a touched file is read again" and "hello.c itself, read whole"
+   compared a record's stamp as a number, and it is `st(Time, Fold)` since then. They read both parts now: the second record's time is
+   later, its fold the same, and the key that the touched file has is in no record before the read. Over a copy whose stamp has no time both are
+   RED. FOUND BESIDE IT: the gate was RED on its second run over one store, in 1.6.192 too, in two checks of what a run of the preprocessor
+   leaves, since the store served the file; they forget it first.
+2. A SCOPED ENUMERATION'S ENUMERATORS WERE NAMES OF THE SCOPE AROUND IT: `n::t` was `E::t`'s value, with no word, in 1.6.192 too.
+3. THE FORM THAT 1.6.193'S ENTRY SAYS IS DONE WAS NOT: `struct { struct { int a; int f() { return a; } } in; } nest = {{44}};` alone in
+   a file was refused still. What 1.6.193 left: the outer struct with no member function of its own. Its line that typed the object was
+   written, a broken copy of it was not caught, and it was taken out as a guard that no program needs. The fixtures of the check, `un5.cpp` and `un6.cpp`,
+   have a name of two namespaces, and the unit's tables are made again for that, the object's type with them. `ns1.cpp` is the form as it was
+   reported, alone. A GUARD THAT NO CHECK CATCHES IS PROBED WITH A PROGRAM OF ITS OWN BEFORE IT GOES: this step's copies that were
+   not caught at first each got one, and three were needed.
+4. A REFERENCE TO AN OBJECT NAMED BY A PATH was refused, a class's object, an array, an element and a member too, in a block and at file scope.
+
+**A FAULT OF 1.6.193, FOUND HERE**: its rule of a block's enumeration that hides a name renamed a scoped one's enumerators too, so
+`int t = 9; enum class E { t = 5 }; return t;` in a function returned 5, with no word, where 1.6.192 returned 9. 1.6.193 is not to be used
+for a program with a scoped enumeration in a function's body. `se15.cpp`, `se17.cpp` and `se20.cpp` to `se25.cpp`.
+
+**FAULTS OF THIS STEP, FOUND BEFORE THE COMMIT**: `E::a` of a value past 2^60 beside another `a` was the other's (`se28.cpp` to `se31.cpp`); and
+a reference to a function named by a path lost its own road, which `test/cpp/run/reffunctions.cpp` caught in the pool (`rn24.cpp`).
+
+**PROOF.** Each form on 1.6.193's library and on this one against clang 23, sixty-one files in `test/c/group194`, and the three checks of them GREEN.
+TWENTY-TWO BROKEN COPIES, one rule broken in each, are each caught. 361 driver checks beside the change GREEN; a pool of 359 C++ fixtures
+357 ok, `stdcinld.cpp` and `stdtie.cpp` missing the standard input and the environment that the gate gives them, as before. The gates that take
+under two minutes, whole: the reader 190 GREEN (14 s), run
+twice over one store, the compile gate 748 GREEN (112 s), the objects 29 GREEN (10 s). The flow gate GREEN, 0 findings (1482 s, another program
+running on the box). The reader's version is 321 and the lowering's 348. THE CHAIN DID NOT RUN YET: the
+owner runs it, 1.6.193's now.

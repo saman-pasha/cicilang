@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); enum E { a = 1 }; int main() { enum class E : unsigned long long { a = 1ULL << 63, b = a | 5 }; enum class F { p = 3 }; { enum class E : unsigned long long { a = ~0ULL, b = a - 1, c = b - a + 3 }; printf("%llu %llu\n", (unsigned long long)E::b, (unsigned long long)E::c); } printf("%llu\n", (unsigned long long)E::b); }

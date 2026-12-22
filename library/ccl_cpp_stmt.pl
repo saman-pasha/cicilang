@@ -268,6 +268,7 @@ cpp_stmt_(Ctx, for(L, decl(B, Vs), C, Step, S), Out) :- !,                      
 cpp_stmt_(Ctx, for(L, Init, C, Step, S), for(L, Init1, C1, Step1, S1)) :- !,
     cpp_in_frame(( ( Init = decl(B, Vs) -> cpp_vars(Ctx, Vs, Vs1), ccl_declare_vars(Vs1), Init1 = decl(B, Vs1) ; cpp_opt_expr(Ctx, Init, Init1) ),
                    cpp_opt_cond_once(Ctx, L, C, C1), cpp_opt_expr_once(Ctx, L, Step, Step1), cpp_stmt(Ctx, S, S1) )).
+cpp_stmt_(Ctx, for_each(L, V, R0, S), Out) :- cpp_ref_place(Ctx, R0, R), !, cpp_stmt_(Ctx, for_each(L, V, R, S), Out).   % `for (auto &x : n::a)', the range a reference to the array (1.6.194)
 %% A RANGE-FOR OVER AN OBJECT WITH begin() AND end() IS C++'s: `auto __b = r.begin(), __e = r.end(); for (; __b != __e;
 %% ++__b) { decl = *__b; body }' -- the iterator's `!=', `++' and `*' the class's own (a map's are hidden friends). It
 %% comes BEFORE the size()/[] rewrite of 0.38, which is this compiler's shortcut for a container indexed by position:
@@ -747,6 +748,7 @@ cpp_range_type(ref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
 cpp_range_type(rref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
 cpp_range_type(T, _, T).
 cpp_lvalue(id(_)).
+cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
 cpp_lvalue(member(_, _)).
 cpp_lvalue(ccast(_, ref(_, _), _)).                                       % a cast to an lvalue reference is an lvalue (`const_cast<T &>(x)'); to `T &&' an xvalue, which forwards as a temporary does
@@ -818,7 +820,7 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 %% name or an enumerator's is known already, the enumeration takes a name of its own, `E.local_7', as a plain local struct does (0.201), and so
 %% does each enumerator of an unscoped one, in the statements after it up to a declaration that hides the name again (cpp_hid_list/3)
 cpp_stmts(Ctx, [declare(L, base(Q, [E0]))|Ss], Ts) :- cpp_enum_hides(E0, F, N, Es0), !,
-    cpp_enum_local_name(L, N, Es0, Name, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ), cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1), cpp_stmts(Ctx, [declare(L, base(Q, [E1]))|Ss1], Ts).
+    cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ), cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1), cpp_stmts(Ctx, [declare(L, base(Q, [E1]))|Ss1], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [E0]), Vs)|Ss], Ts) :- Vs \== [], cpp_enum_hides(E0, _, N, Es0), !,   % ... with its objects, `enum E { B } e = B;'
     (   N == anon -> cpp_enum_local_name(L, N, Es0, _, Es, Map0), cpp_hid_keyed(Map0, Map), E1 = enum(anon, Es), cpp_enum_local_note(E1),
         cpp_subst_term(E0, E1, Vs, Vs1), cpp_hid_vars(Vs1, Map, Vs2), cpp_hid_list([declaration(L, Sto, base(Q, [E1]), Vs2)|Ss], Map, Ss1), cpp_stmts(Ctx, Ss1, Ts)
@@ -1043,6 +1045,13 @@ cpp_enum_local_name(L, N, Es0, Name, Es, Map) :- cpp_local_key(L, LK),
         assertz('$cpp_localst'(LK-enum-N-Es0, Name)), cpp_fsig_now(Encl), ( N == anon -> true ; cpp_local_note(named(N), Name, Encl) ) ),
     ( N == anon -> M0 = [] ; M0 = [tag(N)-Name] ),
     cpp_enum_local_es(Es0, Name, M0, 0, [], Es, Map).
+%% ... A SCOPED ONE'S ENUMERATORS ARE NO NAMES OF THE BLOCK (1.6.194; [dcl.enum]/11): they keep their names and none is in the map, `int t = 9;
+%% enum class E { t = 5 }; return t;' was 5, the block's t taken for E's
+cpp_enum_local_scoped(enum, _, _, Es, Map, Es, Map) :- !.
+cpp_enum_local_scoped(_, N, Name, Es1, Map1, Es, [tag(N)-Name]) :- findall(A1-id(A), ( member(A-A1, Map1), atom(A) ), Back), cpp_enum_back(Es1, Back, Es).
+cpp_enum_back([], _, []).
+cpp_enum_back([enumerator(A1, V)|Es1], Back, [enumerator(A, V1)|Es]) :- memberchk(A1-id(A), Back), !, cpp_replace_ids(V, Back, V1), cpp_enum_back(Es1, Back, Es).
+cpp_enum_back([E|Es1], Back, [E|Es]) :- cpp_enum_back(Es1, Back, Es).
 %% ... and the names as a namespace's own function has them, keyed already (cpp_ns_resolve/2): `E' after the block's enumeration is `n.E' there
 cpp_hid_keyed(M0, M) :- findall(X-V, ( member(X0-V, M0), ( X0 = tag(N) -> true ; N = X0 ), atom_concat('.', N, DN), catch('$cpp_ns_own'(K), _, fail), atom(K), sub_atom(K, _, _, 0, DN), ( X0 = tag(_) -> X = tag(K) ; X = K ) ), M1), append(M0, M1, M).
 cpp_enum_local_es([], _, M, _, _, [], M).
@@ -1196,6 +1205,7 @@ cpp_implicitly_movable(id(N)) :- atom(N), ccl_locals(Fs), member(F, Fs), memberc
 cpp_ret_constructs(C) :- cpp_dtor(C, _), !.
 cpp_ret_constructs(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], I, _), Ms), I \= memberwise(_, _), ( cpp_special_param(P, C, ref) ; cpp_special_param(P, C, rref) ), !.
 cpp_decl_pieces(_, _, _, _, [], []).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(Ctx, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% A VOID VARIABLE OF A `decltype' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang++'s words do: `'decltype(f())' (aka 'void')',
 %% where the lowering met the type resolved and said `'void''
 cpp_decl_pieces(_, L, Sto, _, [var(_, T0, _)|_], _) :- Sto \== extern, nonvar(T0), T0 = base(_, [decltype(E)]), \+ nb_current('$cpp_in_lib', yes),
@@ -1545,6 +1555,18 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
 cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), catch(cpp_unevaluated(cpp_expr(none, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.
 cpp_ref_init_form(I, I).
+%% THE NAMESPACE'S OR THE FILE'S OBJECT OR REFERENCE that a path names, by its key, where no local has the name (1.6.194): `int &w = n::v;'
+%% was `cannot bind to a temporary of type 'int'', a qualified name taken for no lvalue
+cpp_ns_object(P, N, K) :- atom(N), cpp_ns_only(P), ( catch(cpp_ns_key(P, N, K0), _, fail) -> K = K0 ; K = N ), \+ cpp_local(K), catch(ccl_gdeclared(K, T), _, fail), \+ ccl_enum_value(K, _), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.   % a function's name has its own road (cpp_rvalue_lref_pair/2)
+%% ... the place that a reference binds, the object that a path names at its base: `n::v', `n::m[1]', `n::s.k', `*n::p', `*(n::a + 1)'
+cpp_ref_place(_, I, _) :- var(I), !, fail.
+cpp_ref_place(Ctx, scoped(P, N), E) :- cpp_ref_object(Ctx, P, N, E).
+cpp_ref_place(Ctx, index(X, I), index(E, I)) :- cpp_ref_place(Ctx, X, E).
+cpp_ref_place(Ctx, member(X, F), member(E, F)) :- cpp_ref_place(Ctx, X, E).
+cpp_ref_place(Ctx, deref(X), deref(E)) :- cpp_ref_place(Ctx, X, E).
+cpp_ref_place(Ctx, deref(bin(Op, X, I)), deref(bin(Op, E, I))) :- cpp_ref_place(Ctx, X, E).
+%% ... as a reference's initializer: its name, or where a class's member has the name the unit's own reference to it (cpp_glob_alias/3)
+cpp_ref_object(Ctx, P, N, id(G)) :- cpp_ns_object(P, N, K), ( Ctx \== none, catch(cpp_data_member(Ctx, K, _), _, fail) -> ccl_gdeclared(K, T), \+ cpp_glob_through(T), cpp_glob_alias(K, T, G) ; G = K ).
 cpp_ref_init_check(T, I) :-
     (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
     ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
