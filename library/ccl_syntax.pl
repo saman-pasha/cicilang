@@ -4112,7 +4112,12 @@ ccl_noreturn_spec(Sto0) :- ( memberchk('_Noreturn', Sto0) -> ccl_noreturn_note(0
 %% was dropped and the call built
 ccl_unavailable_word(unavailable).
 ccl_unavailable_word('__unavailable__').
-ccl_unavailable_note(L, M) :- ( nb_current('$ccl_inits', i(Is)) -> true ; Is = [] ), append(Is, [unavailable(L, M)], Is1), b_setval('$ccl_inits', i(Is1)).
+%% ... IN C, AND ON A C++ OBJECT, IT IS deprecated's NOTE WITH ANOTHER WORD (1.6.196; clang's DiagnoseUseOfDecl): deprecated(L, una(M)),
+%% whose uses are told where a deprecated one's are -- an object's, a typedef's, a member's, an enumerator's, a tag's, a parameter's
+%% --, clang's error `'v' is unavailable: M' and its note, and the build goes on; each but a function's call built with no word, and
+%% that call ended the build
+ccl_unavailable_note(L, M) :- ccl_gattr_note(deprecated(L, una(M))), ( ccl_lang(c) -> true ; ccl_unavailable_mark(L, M) ).
+ccl_unavailable_mark(L, M) :- ( nb_current('$ccl_inits', i(Is)) -> true ; Is = [] ), append(Is, [unavailable(L, M)], Is1), b_setval('$ccl_inits', i(Is1)).
 %% A FUNCTION MARKED WITH GCC'S `error("msg")' (1.6.29): a note error_attr(M) beside unavailable's, the result's qualifier
 %% `error_attr(M)' (ccl_add_inits/3); a call of it is clang's `call to 'f' declared with 'error' attribute: msg'
 %% (ir_error_attr_call/1), where the attribute was dropped and the call built. Its name as a value is no call
@@ -4953,6 +4958,7 @@ ccl_gattr_take_own(T0, T) :- ( nb_current('$ccl_gattrs', Own0) -> true ; Own0 = 
 %% IN C++ GNU'S deprecated IS A FUNCTION'S ALONE (1.6.170): the note is kept on a function's declarator, for the lowering's
 %% word of a call (ir_deprecated_use/3), and dropped from every other declarator -- an object's, a typedef's, a member's --
 %% and at a tag, whose words C++ does not say yet; C keeps each (1.6.124, 1.6.125)
+ccl_gattrs_kept(T0, Gs0, Gs) :- ccl_lang(cpp), T0 = fn(_, _, _), memberchk(deprecated(_, una(_)), Gs0), !, findall(G, ( member(G, Gs0), G \= deprecated(_, una(_)) ), Gs).   % a function's unavailable is its result's mark in C++ (1.6.25)
 ccl_gattrs_kept(T0, Gs0, Gs) :- ccl_lang(cpp), \+ T0 = fn(_, _, _), memberchk(deprecated(_, _), Gs0), \+ ccl_dep_object, !, ccl_dep_notes_less(Gs0, Gs).
 ccl_gattrs_kept(_, Gs, Gs).
 %% ... AND AN OBJECT'S (1.6.181; clang's DiagnoseUseOfDecl): the note is kept on the declarator of a namespace's declaration and
@@ -5059,6 +5065,10 @@ ccl_sym_label(S0) :- ( catch(pp_os(darwin), _, fail) -> atom_concat('_', S0, S) 
 %% ... a member's, a parameter's and a type name's, whose declarators take no other note: the one noted since G0
 ccl_cc_take(G0, T0, T) :- ( nb_current('$ccl_gattrs', G) -> true ; G = [] ), ( nb_current('$ccl_gattrs_spec', Sp), G0 == [] -> true ; Sp = [] ),
     ( ( member(cc(K), G), \+ memberchk(cc(K), G0) ; member(cc(K), Sp) ) -> ccl_add_gattr(cc(K), T0, T) ; T = T0 ).
+%% ... and a parameter its deprecated or unavailable (1.6.196): each use of it in the body said none
+ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G), member(deprecated(L, M), G), \+ ccl_dep_spec(L, M), !, ccl_add_gattr(deprecated(L, M), T0, T).
+ccl_param_dep(T, T).
+ccl_dep_spec(L, M) :- nb_current('$ccl_gattrs_spec', Sp), memberchk(deprecated(L, M), Sp).
 %% ... a function declared again with none takes the convention of its earlier declaration, as clang gives it (Sema's
 %% MergeFunctionDecl): `int pm(int) __attribute__((preserve_most)); int pm(int a) { return a; }'
 ccl_cc_inherit(N, T0, T) :- T0 = fn(R, _, _), atom(N), ccl_prog_text, \+ ccl_gattr_of(R, cc(_)), catch(ccl_gdeclared(N, P), _, fail), nonvar(P), P = fn(PR, _, _), ccl_gattr_of(PR, cc(K)), !, ccl_add_gattr(cc(K), T0, T).
@@ -5416,7 +5426,7 @@ ccl_param_list(Env, [P|Ps], Var) --> ccl_param(Env, P), ( ccl_p(','), !, ccl_par
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
 ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
 ccl_param_rest(Env, Base, param(pack(T), N)) --> ccl_cpp, ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `Ts &&... args': a pack
-ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_line(PL), ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_cc_take([], T00, T0c), ccl_vec_take(T0c, T0), ccl_as_object(T0, PL, param, N), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
+ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_line(PL), ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_cc_take([], T00, T0c), ccl_param_dep(T0c, T0d), ccl_vec_take(T0d, T0), ccl_as_object(T0, PL, param, N), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
 %% A PARAMETER'S ATTRIBUTES LEAVE NO NOTE FOR ITS FUNCTION (1.6.169): the notes of GCC's weak, alias, section, warn_unused_result,
 %% pure, const, deprecated and format ('$ccl_gattrs') and of gnu_inline stood after the parameter's read and the function's
 %% declarator took them -- `int k(float a, double *p __attribute__((warn_unused_result)))' was a function whose result a call
