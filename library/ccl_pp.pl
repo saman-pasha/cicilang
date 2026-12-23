@@ -70,10 +70,11 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% does not lex whole is the lexical error it always was.
 ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), ( nb_current('$pp_cut', C0), ( C0 == on(Path) ; C0 = cut(_) ) -> pp_cut_end ; true ), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, pp_dst_end(Path), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_angle_beside', []) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_angle_beside', []) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
+    ( Top == yes -> ccl_log_back('$pp_skips', Sk), nb_setval('$pp_skipped', Sk) ; true ),   % the groups that the run skipped, each noted by itself (1.6.196, pp_skip_note/2)
     ( var(E) -> true ; E == failed -> fail ; throw(E) ),
     pp_finish(Out, Tokens), ( Top == yes -> pp_streams_finish ; true ),
     nb_getval('$pp_files', Fs), reverse(Fs, Files).
@@ -345,14 +346,16 @@ pp_ftm_note(Rest) :-
 %% undefined. One that the table's file defines under `#ifndef N' stays (pp_yield_kept/2), and so does one of a guarded file that
 %% a header before it went through, which runs no text at its own #include (pp_table_void/4): `#undef INT8_MAX' after
 %% <inttypes.h> and before <stdint.h> leaves INT8_MAX undefined
-pp_yield_note(N) :- ( nb_current('$pp_yield', Ys) -> true ; Ys = [] ),
-    ( memberchk(N, Ys) -> true ; nb_setval('$pp_yield', [N|Ys]) ).
-pp_yield_to(P, Kind) :- ( nb_current('$pp_yield', Ys) -> true ; Ys = [] ), Ys \== [], !,
+%% (1.6.196: a log, each name's place in it by the table '$pp_yields', a name that left it a hole -- the list was copied and walked at
+%% each name, 3,000 `#define's 4 million entries)
+pp_yield_note(N) :- ( pp_yields(N, _) -> true ; ccl_log_add('$pp_yield', N), nb_getval('$pp_yield', I), ccl_nm_put('$pp_yields', N, I) ).
+pp_yields(N, I) :- ccl_nm_get('$pp_yields', N, I), I > 0.
+pp_yield_drop(N) :- ( pp_yields(N, I) -> ccl_log_put('$pp_yield', I, []), ccl_nm_put('$pp_yields', N, 0) ; true ).
+pp_yield_to(P, Kind) :- nb_current('$pp_yield', C), C > 0, ccl_log_back('$pp_yield', Ys0), findall(Y, ( member(Y, Ys0), Y \== [] ), Ys), Ys \== [], !,
     ( catch(pp_header_macro_in(Kind, P, '#guarded', _, GA), _, fail) -> atomic_list_concat(Gs, ' ', GA) ; Gs = [] ),
     nb_getval('$pp_hdrs', Hs0), ( Hs0 = [_|Older] -> true ; Older = [] ),
     findall(N, ( member(N, Ys), pp_header_macro_in(Kind, P, N, _, _), \+ pp_yield_kept(N, Gs), \+ pp_table_void(P, Kind, N, Older) ), Ns),
-    (   Ns == [] -> true
-    ;   forall(member(N, Ns), ( pp_key(N, K), nb_setval(K, none) )), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Ys1), nb_setval('$pp_yield', Ys1) ).
+    forall(member(N, Ns), ( pp_key(N, K), nb_setval(K, none), pp_yield_drop(N) )).
 pp_yield_to(_, _).
 %% ... BUT NOT ONE THAT THE TABLE'S HEADER DEFINES UNDER `#ifndef N' ALONE WHILE THE OWN DEFINITION STANDS (1.6.163; C17
 %% 6.10.1/6, the group of an #ifndef of a defined name is skipped): Apple's <sys/param.h> has `#ifndef MIN' around its
@@ -366,9 +369,9 @@ pp_sguard_note(Rest) :-
     (   pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], atom_codes(N, W)
     ->  ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ),
         (   memberchk(N, Gs) -> nb_getval('$pp_sguard', Ys), ( memberchk(N, Ys) -> true ; nb_setval('$pp_sguard', [N|Ys]) )
-        ;   nb_getval('$pp_sguard_no', Ns), nb_setval('$pp_sguard_no', [N|Ns]) )
+        ;   ccl_log_add('$pp_sguard_no', N) )
     ;   true ).
-pp_sguard_names(Gs) :- nb_current('$pp_sguard', Ys), Ys \== [], !, nb_getval('$pp_sguard_no', Ns0), sort(Ns0, Ns), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Gs0), sort(Gs0, Gs).
+pp_sguard_names(Gs) :- nb_current('$pp_sguard', Ys), Ys \== [], !, ccl_log_list('$pp_sguard_no', Ns0), sort(Ns0, Ns), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Gs0), sort(Gs0, Gs).
 pp_sguard_names([]).
 pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)], N) :- ( K == id ; K == kw ), !.
 pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(K, N, _)], N) :- ( K == id ; K == kw ).
@@ -424,22 +427,21 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_miss', none), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_hpacks', []), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_dst', dst([])), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
+    ccl_log_open('$pp_names'), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_miss', none), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_hpacks', []), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_dst', dst([])), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
-    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_prog_n', 0), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []),
+    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_prog_n', 0), nb_setval('$pp_hdr_names', []), ccl_log_open('$pp_yield'), ccl_nm_open('$pp_yields'), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), ccl_log_open('$pp_sguard_no'),
     nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
 pp_define(N, Ps, Cs) :- pp_set_macro(N, Ps, Cs), pp_note_run_name(N).   % a name twice is harmless: sorted where read
-%% THE RUN'S MACRO NAMES, A KEY EACH (0.294): the K-th name that the run defines is the value of `$pp_n:K', and
-%% `$pp_nnames' their count, so a #define costs the same whatever the run defined before it. They were one list, the
+%% THE RUN'S MACRO NAMES, A KEY EACH (0.294; ccl_log_add/2 since 1.6.196): a #define costs the same whatever the run defined before it. They were one list, the
 %% value of one global, and `nb_setval/2' copies its whole value: each #define copied every name before it, and a run's
 %% cost grew as the square of its macros -- 2.2 s for 12,684 names, 0.17 s for 3,338. A unit that includes
 %% <openssl/ssl.h>, whose headers define 12,684, took 59 s on a cold store, 56 % of it in `nb_setval/2', and takes 26 s
 %% (the Ambitious session's finding 18); one of 27 glibc headers, 3,338 macros, takes 4 s
-pp_note_run_name(N) :- nb_getval('$pp_nnames', I0), I is I0 + 1, nb_setval('$pp_nnames', I), atom_concat('$pp_n:', I, K), nb_setval(K, N).
-pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), atom_concat('$pp_n:', J, K), nb_getval(K, N) ), Ns).
+pp_note_run_name(N) :- ccl_log_add('$pp_names', N).
+pp_run_names(Ns) :- ccl_log_list('$pp_names', Ns).
 %% THE MACROS DEFINED AT THE RUN'S END, AS `-dM' SAYS THEM (1.6.126; clang's -dM with -E): a `#define' a line, sorted by the
 %% name, the body as its line wrote it with one space where it had white space -- the names that the run defined, the
 %% predefined ones, and those of the tables of the headers that it passed, each asked of the table as a use is
@@ -1849,7 +1851,7 @@ pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_wa
 %% pp_skip_note/2). Each was said by no word
 pp_warn_lex(F, L, C, M, Flag) :- ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, lex(C))|Ws]).   % with its column in the line (1.6.167), by which the driver finds the literal that a macro's argument is (dr_lit_macro_warns/5)
 pp_skip_note(Ls, Rest) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),
-    ( nb_current('$pp_skipped', S0) -> true ; S0 = [] ), nb_setval('$pp_skipped', [s(A, B)|S0]).
+    ccl_log_add('$pp_skips', s(A, B)).
 pp_skip_note(Ls, Rest) :- pp_streaming, nb_getval('$pp_sent', E), E > 0, Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),   % an own header's, by its #include (1.6.196, pp_header_warns/0)
     nb_getval('$pp_hskipped', S0), nb_setval('$pp_hskipped', [hs(E, A, B)|S0]).
 pp_skip_note(_, _).
