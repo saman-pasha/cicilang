@@ -246,7 +246,12 @@ cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
 %% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N), catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) ), cpp_note_fns([F])).
+cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
+%% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
+cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
+    (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
+    ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
+cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),
