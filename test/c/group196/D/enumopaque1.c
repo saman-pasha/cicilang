@@ -7,5 +7,6 @@ int main(void) {
   enum local : long; enum local l = 6000000000; enum fixed *p = &fx;
   printf("%d %d %d %d %d %d\n", (int)sizeof(fx), (int)sizeof(enum fixed), (int)sizeof(enum small), (int)sizeof(struct S), (int)sizeof(enum full), (int)sizeof(l));
   printf("%ld %d %d %ld %d %d %ld %ld\n", (long)fx, s.a, s.b, (long)s.c, fu, early(FA), (long)l, (long)*p);
+  switch (fu) { case FB: break; }
   return 0;
 }

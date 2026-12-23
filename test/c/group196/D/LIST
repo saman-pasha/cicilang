@@ -440,3 +440,9 @@ declnet|w|declnet2.c|
 declnet|w|declnet3.c|
 declnet|w|declnet4.cpp|
 enumopaque|r|enumopaque1.c|
+redecl|w|redecl1.cpp|
+redecl|w|redecl2.cpp|
+redecl|w|redecl3.cpp|
+redecl|r|redecl4.cpp|
+redecl|w|redecl5.cpp|
+condundecl|w|condundecl2.c|

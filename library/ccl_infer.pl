@@ -119,7 +119,9 @@ ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_tab_find('$ccl_ty
 ccl_builtin_typedef('__builtin_ms_va_list', ptr([], base([], [char]))).       % an ms_abi function's list (1.6.196)
 ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % the compiler's own 128-bit typedefs, which clang predefines (0.117)
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).
-ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tab_find('$ccl_tags', Tag, Ms)).
+ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tag_find(Tag, Ms)).
+%% C23's opaque enumeration, `enum E : long;', gives way to its definition wherever that stands (1.6.196)
+ccl_tag_find(Tag, Ms) :- ccl_tab_find('$ccl_tags', Tag, Ms0), ( Ms0 = [enum_base(_)], ccl_tab_member('$ccl_tags', Tag, Ms1), Ms1 = [_, _|_] -> Ms = Ms1 ; Ms = Ms0 ).
 
 %% ---- constants ---------------------------------------------------------------------
 ccl_enum_value(N, V) :- ccl_en_find(N, V).
