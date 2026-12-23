@@ -56,7 +56,7 @@ def one(tree, f, o):
     if o['r']:
         t = tempfile.mkdtemp(prefix='pr', dir=S + '/tmp'); out = []
         for i, c in enumerate((cl, me)):
-            x = '%s/%d' % (t, i); rp = ['-Wl,-rpath,/usr/lib/llvm-23/lib', '-L/usr/lib/llvm-23/lib'] if i == 0 and cpp else []
+            x = '%s/%d' % (t, i); rp = ['-Wl,-rpath,/usr/lib/llvm-23/lib', '-L/usr/lib/llvm-23/lib', '-lc++abi'] if i == 0 and cpp else []
             s, w = run(c + o['f'] + [b, '-o', x] + rp, d, e, o['t'], i == 1)
             if s != 0: out.append(['build: %s' % s] + (words(w) or w.strip().split('\n')[-4:])); continue
             s2, w2 = run([x], d, e, 20); out.append(words(w) + ['exit %s' % s2] + w2.split('\n'))

@@ -23,7 +23,7 @@ COPIES = [
  ('D20', R, "ir_int_fp_operands(Op, A, TA, B, TB) :- (", "ir_int_fp_operands(Op, A, TA, B, TB) :- fail, (", ['conv2.c', 'conv3.c', 'conv4.c', 'conv5.c'], "an integer constant beside a floating operand"),
  ('D21', R, "ir_lit_bool_warn(E) :- ( catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail)", "ir_lit_bool_warn(E) :- ( catch(( fail, ir_lit_conv(E, base([], ['_Bool']), W) ), _, fail)", ['conv5.c', 'conv6.c', 'conv7.c', 'conv4.c'], "a floating literal as a truth value"),
  ('D22', R, "ir_cmp_bool_fixed(Op, Side, Cst, KC, ET), fail )", "fail )", ['conv6.c', 'conv7.c', 'conv8.c', 'conv6.cpp', 'conv7.cpp', 'conv8.cpp'], "a truth value beside 1"),
- ('D23', R, "ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(( member(c(CL, V, V), RCs), \\+ ir_case_as_wide(Is, CL, V, T0) ),", "ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(( member(c(CL, V, V), RCs) ),", ['conv1.c', 'conv3.c', 'conv4.c', 'conv5.c', 'conv8.c'], "a case as wide as its switch's condition"),
+ ('D23', R, "W =\\= V, \\+ ir_case_as_wide(Is, CL, V, T0) -> ir_warn_at(CL, switch_overflow(V, W))", "W =\\= V -> ir_warn_at(CL, switch_overflow(V, W))", ['conv1.c', 'conv3.c', 'conv4.c', 'conv5.c', 'conv8.c'], "a case as wide as its switch's condition"),
  ('D24', R, "ir_expr_(sizeof_type(ET), N, T, i64) :- catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !,", "ir_expr_(sizeof_type(ET), N, T, i64) :- fail, catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !,", ['vlatype1.c', 'vlatype2.c'], "sizeof of a variable length array's type"),
  ('D25', R, "ir_ptr_add(Op, P, PT, I, IT, IL, V) :- ir_elem(PT, E), ir_step_bytes(E, Bytes), !,", "ir_ptr_add(Op, P, PT, I, IT, IL, V) :- fail, ir_elem(PT, E), ir_step_bytes(E, Bytes), !,", ['vlaptr1.c', 'vlaptr2.c'], "p + 1 over a row"),
  ('D26', R, "ir_stmt_(typedef(_, Vs)) :- ccl_lang(c), \\+ \\+ (", "ir_stmt_(typedef(_, Vs)) :- fail, \\+ \\+ (", ['vlatype1.c', 'vlatype2.c', 'vlatype3.c'], "a typedef's bounds are evaluated where it stands"),
@@ -156,9 +156,8 @@ _N = [
  ('library/ccl_recover.pl', "memberchk(K, [sizeof_type, alignof_type, offsetof]), !, ir_rc_over", "fail, !, ir_rc_over", _t('incuse'), "a type's size asked where the build goes on"),
  (S, "memberchk(K1, [struct, union]), \\+ S = [tok(p, '{', _)|_] -> K = K1", "fail -> K = K1", _t('tagkind', 'seqerr'), "a use refused by its tag goes on as the first's kind"),
  (R, "ir_rc_on, catch(ir_ginit_undeclared(Args, _), _, fail) -> true", "fail -> true", _t('noproto'), "a call of a refused argument says no prototype's word"),
- (R, "memberchk(F, [say, eq_sign, noproto_args,", "memberchk(F, [say, eq_sign,", _t('noproto'), "the prototype's word is said at once"),
+ (R, "memberchk(F, [say, empty_case_range, eq_sign, noproto_args,", "memberchk(F, [say, empty_case_range, eq_sign,", _t('noproto'), "the prototype's word is said at once"),
  ('library/ccl_recover.pl', "memberchk(K, [any, kind, static]) ),", "memberchk(K, [any, kind]) ),", _t('stnon'), "the note of a static declaration after a definition"),
- (R, "\\+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).", "!, ir_undeclared(N).", _t('overlarm'), "an overloaded name in a conditional's arm"),
  (S, "ccl_undecl_file_bounds(T) :- ccl_rc_on, !,", "ccl_undecl_file_bounds(T) :- fail, !,", _t('bound', 'seqerr'), "a file's array over an undeclared bound is no declaration"),
  (S, "ccl_tn_negative(T) :- ccl_lang(c),", "ccl_tn_negative(T) :- fail,", _t('negtype'), "a type name's array of a negative size"),
  (S, "( V0 = big(_) -> ccl_w_wrap(V0, 64, false, V) ; V = V0 )", "V = V0", _t('bigarray'), "a bound past 64 bits in 64"),
@@ -324,7 +323,7 @@ _N = [
  (S, "ccl_cr_block([I|Is], Es0, F) :- ( nonvar(I),", "ccl_cr_block([I|Is], Es0, F) :- ( fail, nonvar(I),", ['redecl3.cpp'], "a block's names declared twice"),
  (S, "ccl_cr_bodies([S|Ss], F) :- ( compound(S),", "ccl_cr_bodies([S|Ss], F) :- ( fail, compound(S),", ['redecl3.cpp'], "a member function's block"),
  (S, "ccl_cr_same_type(T0, T) :- ( T0 == T -> true ;", "ccl_cr_same_type(T0, T) :- ( T0 == T -> true ; fail ;", ['redecl4.cpp'], "a typedef given again with its type"),
- ('library/ccl_cpp.pl', "( Kd == enumerator -> W = redefinition(N1) ;", "( fail -> W = redefinition(N1) ;", ['redecl1.cpp'], "an enumerator of an object's name"),
+ ('library/ccl_cpp.pl', "( Kd == enumerator -> W = redefinition(N) ;", "( fail -> W = redefinition(N) ;", ['redecl1.cpp'], "an enumerator of an object's name"),
  (V, "memberchk(N, Ns) -> true ; cpp_item_kind(I, N, enumerator, _) )", "memberchk(N, Ns) )", ['redecl5.cpp'], "the note of an enumerator before a name"),
  (S, "ccl_unsized_vars(Ds, Sto, L) :- ( ", "ccl_unsized_vars(Ds, Sto, L) :- ( fail, ", ['redecl5.cpp'], "C++'s array object of no bound"),
  (S, "ccl_enum_forward(N, S) :- ( atom(N),", "ccl_enum_forward(N, S) :- ( fail, atom(N),", ['redecl5.cpp'], "C++'s enumeration that nothing declares"),
@@ -333,5 +332,21 @@ _N = [
  (S, "compound(T), T = arr(none, E), \\+ ccl_mf_static(E), !,", "ccl_lang(c), compound(T), T = arr(none, E), \\+ ccl_mf_static(E), !,", ['redecl5.cpp'], "C++'s flexible array member"),
 
  (R, "ir_arm_implicit(X, X1, I) :- ( compound(X),", "ir_arm_implicit(X, X1, I) :- ( fail, compound(X),", ['condundecl2.c'], "a conditional's arm that calls what nothing declares"),
+
+ ('library/ccl_cpp_library.pl', "ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,", "ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), fail, !,", ['ovlrank1.cpp'], "an array's pointer is an exact match"),
+ ('library/ccl_cpp_overload.pl', "cpp_member_exact_ranked(C, _, Cands, Args, Q0-P0, Q1-P1) :- ", "cpp_member_exact_ranked(C, _, Cands, Args, Q0-P0, Q1-P1) :- fail, ", ['ovlrank1.cpp'], "a member that takes the arguments exactly"),
+ ('library/ccl_cpp_overload.pl', "cpp_member_template_wins(C, M, Cands, Args) :- ", "cpp_member_template_wins(C, M, Cands, Args) :- fail, ", ['ovlrank1.cpp'], "a member template beside a member that converts"),
+ ('library/ccl_cpp_overload.pl', "\\+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),", "", ['ovlrank1.cpp'], "an exact member stands before a template"),
+ ('library/ccl_cpp_deduce.pl', "( Hs \\== [], nb_getval('$cpp_in_lib', no), \\+ cpp_lib_class(C) -> findall(K-F,", "( fail -> findall(K-F,", ['ovlrank1.cpp'], "the most specialized member template"),
+ ('library/ccl_cpp_class.pl', "( All = [_, _|_] -> cpp_note_fns(All) ; true )", "true", ['ovlrank1.cpp'], "two hidden friends of one name"),
+
+ (S, "ccl_generic_defaults(As, S0) :- ( findall(x,", "ccl_generic_defaults(As, S0) :- ( fail, findall(x,", ['exprnet1.c'], "two defaults of a _Generic"),
+ (R, "ir_undeclared(N) :- ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !,", "ir_undeclared(N) :- fail, ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !,", ['exprnet1.c'], "a type's name where a value stands"),
+ (V, "ir_rc_stmt(expr(L, X)) :- ccl_lang(c), ir_type_lead(X), !,", "ir_rc_stmt(expr(L, X)) :- fail, ccl_lang(c), ir_type_lead(X), !,", ['exprnet1.c'], "a type's name where a statement begins"),
+ (R, "ir_uncallable(F, B) :- ccl_lang(c), catch(ccl_type_of(F, T), _, fail),", "ir_uncallable(F, B) :- fail, ccl_lang(c), catch(ccl_type_of(F, T), _, fail),", ['exprnet1.c'], "a record that is called in C"),
+ ('library/ccl_check.pl', "ck_param_extern(PTs, L0, block(Is), Ln, W) :- ccl_lang(c),", "ck_param_extern(PTs, L0, block(Is), Ln, W) :- fail, ccl_lang(c),", ['exprnet1.c'], "an extern beside a parameter"),
+
+ (S, "ccl_cr_dots(V0, V), Key = s(S, V)-Ts", "Key = s(S, x)-Ts", ['ooltypes2.cpp'], "two definitions out of their class told apart by an ellipsis"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]
+COPIES += [('DM1', 'library/ccl_ir.pl', "( ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_to', to(L)), ir_int_ptr_check(assigning, E, ET, T), nb_setval('$ir_to', none) ;", '( fail -> true ;', ['typename1.c'], "an assignment's place by its own typedef in an error that leaves its expression whole (the main session's)")]

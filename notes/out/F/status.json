@@ -342,5 +342,25 @@
  "F3": {
   "s": "done",
   "why": "constev1.cpp to constev7.cpp; a library format string over a run-time pointer (std::format_string<int> f(s)) still builds"
+ },
+ "F27": {
+  "s": "done",
+  "why": "typename1.cpp; the note of what asked a template's instance is F21b"
+ },
+ "F30": {
+  "s": "done",
+  "why": "written7.cpp; two statements of one line that disagree keep the old words"
+ },
+ "F40": {
+  "s": "done",
+  "why": "tupname1.cpp"
+ },
+ "F79": {
+  "s": "done",
+  "why": "unset1.cpp to unset3.cpp; the sequence word is area D's; a template's instance, an anonymous member and a base's member say nothing"
+ },
+ "F9": {
+  "s": "done",
+  "why": "ctorvt1.cpp to ctorvt6.cpp; of the list's layouts h01230, h01450 and h01477 are clang's, h01335 is an empty virtual base's place (F7)"
  }
 }

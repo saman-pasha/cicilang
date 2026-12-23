@@ -106,3 +106,11 @@
 - A GLOBAL REGISTER VARIABLE READ 0, SILENTLY, IN 1.6.195 TOO, found by the fixture that holds what the storage rule must leave: `register unsigned long sp __asm__("rsp");` made a global object of the name `rsp`, and `sp` was 0. It is LLVM's named register now; a function that writes the stack pointer through it keeps the frame
   pointer, which a fixture showed (its locals moved with the register). Beside it an asm's clobber of no register, `"bogus"`, was taken and clobbered nothing; the names were asked of clang 23 one by one on two machines.
 - A FINDING ABOUT COCOLOG: `thread_local` is an operator there, so `W = thread_local` in a clause is a syntax error, which the library's loading passed over, the clause gone; it is quoted, `'thread_local'`.
+- NETS OF DECLARATIONS, a line a program, each held to clang 23: 59 and 13 lines of C's declarators and parameters (28 were taken with no word, one stopped at the stack's end), 40 of C++'s redeclarations in a file, a namespace, a block and a template (24 taken) and 40 of members declared twice (33 taken). The rules are the storage words',
+  the declarators' and C++'s names declared twice. THE CRASH: `struct S { struct S x; };` in the build that goes on asked its own size for ever.
+- FOUND BY THE FIXTURES OF WHAT THOSE RULES MUST LEAVE, EACH SILENT AND WRONG IN 1.6.195 TOO:
+  - `enum fixed : long; enum fixed fx;` (C23) was an `i32`: the opaque declaration's fixed type was dropped (`ccl_tag_find/2`).
+  - `s.m('x')` of `template <class T> int m(T)` beside `int m(int)` called the plain member; `s.k(&s)` of `k(T)` beside `k(T *)` the first declared; `f(buf)` of `f(const char *)` beside `f(char *)` over a char array the const one, free functions too
+    (`cpp_member_template_wins/4`, `cpp_most_special_member/3`, `cpp_arg_exact/2`). A pool of 239 overload fixtures ran over the change.
+  - Two hidden friends of one name were refused, LLVM's `invalid redefinition of function 'fr'` (`cpp_note_friend_name/2`).
+- A CONDITIONAL'S ARM THAT CALLS WHAT NOTHING DECLARES, `return c ? ww(1) : 2;`, was `not lowered yet: type(unknown)` (`ir_arm_implicit/3`); this area's older rule of an undeclared arm is out again, since the walk of a refused statement says it.

@@ -202,3 +202,17 @@ does. The program's comma operator was never called either; it is. The words of 
 which the temporary hid, are clang++'s again, and those at a comma's right operand and under `&&`, in C too, are
 clang's now: 34 lines of two files. 21 broken copies more, each caught.
 
+The probes of the constant evaluation beside those destructors found four refusals of valid programs that no list had:
+`constexpr int d = g(4) + 5;` asked in a static assertion, a constexpr function whose for has an expression for its
+init, one with a temporary of a constexpr destructor, and a range-for over a string literal; and one silent wrong
+answer, `D2{1, 2}` of an array type's name, whose elements were never constructed. Sixteen shapes of a constexpr body
+more, a sort, a Collatz walk, a union's member, a structured binding, a nested loop, are clang++'s. A merge of this
+round had left the table of a unit's named constants in two forms (area P's keyed one and a list), `type_error(atom,
+...)` for a reference to const that a constant initializes: the area's list found it. 17 broken copies more.
+
+Three nets of ordinary C++, some 90 lines of declarations each, found three refusals more of valid programs: `new
+Node{...}` of a struct nested in a class template, a member variable template (whose initializer the reader dropped)
+and a variable template that is no constant, which had no object. Each is done by the general rule, and the objects
+have clang++'s symbols, compared over 14 instances of one file. What else the nets refused is the safe part's, by the
+owner's rules. 16 broken copies more.
+
