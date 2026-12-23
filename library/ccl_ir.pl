@@ -8038,6 +8038,7 @@ ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
 ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.
+ir_stmt_(declaration(L, static, _, Vs)) :- ccl_lang(cpp), ir_dep_members_any, ir_dep_at(L, ir_dep_inits(Vs)), fail.   % (1.6.196)
 ir_stmt_(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(B, [], noinit)), fail.
 ir_stmt_(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_expr(E)), fail.
 ir_stmt_(case(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.
@@ -8814,6 +8815,7 @@ ir_macho_stub(S) :- atom_codes(S, Cs),   % LLVM's getAsInteger(0, unsigned): 0x 
     Ds \== [], ir_macho_digits(Ds, R, 0, V), V =< 4294967295.
 ir_macho_digits([], _, V, V).
 ir_macho_digits([C|Cs], R, V0, V) :- ( C >= 0'0, C =< 0'9 -> W is C - 0'0 ; C >= 0'a, C =< 0'f -> W is C - 0'a + 10 ; C >= 0'A, C =< 0'F -> W is C - 0'A + 10 ), W < R, !, V1 is V0 * R + W, ir_macho_digits(Cs, R, V1, V).
+ir_dep_gdecl(_, Vs) :- ccl_lang(cpp), !, ( Vs = [var(N, _, _)|_], atom(N) -> nb_setval('$ir_gname', N), ( ir_dep_lib(N) -> true ; ir_dep_inits(Vs) ) ; true ).   % C++'s: the members that a list gives a value (1.6.196)
 ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
     ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
 ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
@@ -8859,16 +8861,20 @@ ir_dep_type_use(T) :- ( ccl_lang(c), ir_dep_any, \+ ir_in_deprecated_fn -> ( ir_
 ir_dep_at(L, G) :- ( integer(L), L > 0, nb_current('$ir_line', L0) -> nb_setval('$ir_line', L), ( catch(G, _, fail) -> true ; true ), nb_setval('$ir_line', L0) ; ( catch(G, _, fail) -> true ; true ) ).
 ir_dep_file(L, G) :- ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ( catch(G, _, fail) -> true ; true ).
 %% ... a member: at its access, and at the item of a list that gives it a value
+ir_dep_members_any :- ccl_lang(cpp), !, nb_current('$ccl_dep_member', yes).   % C++'s, by the reader's mark (1.6.196)
 ir_dep_members_any :- ir_dep_table(Ds), memberchk('$dm'(_)-_, Ds).
-ir_dep_member_use(ST, N) :- ccl_lang(c), atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn, catch(ccl_member_type(ST, N, MT), _, fail), nonvar(MT), ccl_gattr_of(MT, deprecated(L, M)), !, ir_warn(deprecated(N, M, at(L, N, member))).
+ir_dep_member_use(ST, N) :- atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn, catch(ccl_member_type(ST, N, MT), _, fail), nonvar(MT), ccl_gattr_of(MT, deprecated(L, M)), !, ( ccl_lang(c) -> K = member ; ir_dep_made(ST, N) -> K = mem(made) ; K = mem(no) ), ir_warn(deprecated(N, M, at(L, N, K))).
 ir_dep_member_use(_, _).
-ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ccl_lang(c), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, [] at a declaration's list -- the driver finds a place's own line by it (dr_dep_item_line/4) --, none where none is kept
+%% ... C++'s member that a constructor or a default member initializer makes, where no token of the statement names it (1.6.196)
+ir_dep_made(_, _) :- nb_current('$ir_fn', F), atom(F), atomic_list_concat([C, C|_], '.', F), !.
+ir_dep_made(ST, N) :- ( ST = base(_, [typedef(C)]) ; ST = base(_, [struct(C, _)]) ), atom(C), catch(cpp_class(C, cls(_, _, _, _, Ds, _)), _, fail), is_list(Ds), memberchk(N-_, Ds), !.
+ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, [] at a declaration's list -- the driver finds a place's own line by it (dr_dep_item_line/4) --, none where none is kept
 ir_dep_init(_, _, _).
-ir_dep_inits(Vs) :- \+ ccl_lang(cpp), ir_dep_members_any, !, forall(( member(var(_, T, I), Vs), nonvar(T), \+ ccl_gattr_of(T, deprecated(_, _)) ), ir_dep_init(T, I, [])).
+ir_dep_inits(Vs) :- ir_dep_members_any, !, forall(( member(var(_, T, I), Vs), nonvar(T), \+ ccl_gattr_of(T, deprecated(_, _)) ), ir_dep_init(T, I, [])).
 ir_dep_inits(_).
 ir_dep_init_(T, Items, P) :- catch(ccl_resolve_type(T, T1), _, fail), !,
     (   T1 = arr(_, ET) -> ir_dep_init_elems(Items, ET, 0, P)
-    ;   T1 = base(_, [S]), compound(S), S =.. [K, _, _], memberchk(K, [struct, union]), catch(ccl_members_of(T1, Ms0), _, fail) -> findall(M, ( member(M, Ms0), M = member(_, N, _), N \== anon ), Ms), ir_dep_items(Items, Ms, Ms, K, 0, P)
+    ;   T1 = base(_, [S]), compound(S), S =.. [K, _, _], memberchk(K, [struct, union]), catch(ccl_members_of(T1, Ms0), _, fail) -> findall(M, ( member(M0, Ms0), M0 = member(_, N, B), N \== anon, ( ccl_lang(cpp), ir_dep_made(T, N) -> M = member(none, N, B) ; M = M0 ) ), Ms), ir_dep_items(Items, Ms, Ms, K, 0, P)
     ;   true ).
 ir_dep_init_(_, _, _).
 ir_dep_init_elems([], _, _, _).

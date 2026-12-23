@@ -1708,7 +1708,7 @@ ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, c
 %% enumerator's, is clang++'s `use of undeclared identifier 'later'', where it built; a class's members are in its complete
 %% class (the frame of its names, ccl_cls_frame), a class's and a typedef's name is known, and a template's body notes a call
 %% of literal arguments alone (ccl_use_tmpl/1), its dependent names looked up where it is made
-ccl_uses_open(File) :- nb_setval('$ccl_ovl', []), nb_setval('$ccl_nothrows', []), nb_setval('$ccl_defd', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), nb_setval('$ccl_dropped_enums', []), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
+ccl_uses_open(File) :- nb_setval('$ccl_dep_member', no), nb_setval('$ccl_ovl', []), nb_setval('$ccl_nothrows', []), nb_setval('$ccl_defd', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), nb_setval('$ccl_dropped_enums', []), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
 ccl_uses_check(File) :-
     nb_setval('$ccl_use_file', none), nb_getval('$ccl_uses_all', A), reverse(A, Us),
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
@@ -4342,12 +4342,13 @@ ccl_gattrs_saved(g(Own, Spec)) :- ccl_lang(c), !, ( nb_current('$ccl_gattrs', Ow
 ccl_gattrs_saved(none).
 ccl_gattrs_put(g(Own, Spec)) :- !, b_setval('$ccl_gattrs', Own), b_setval('$ccl_gattrs_spec', Spec).
 ccl_gattrs_put(_).
-ccl_member_dep(T0, T) :- ccl_lang(c), !, ( nb_current('$ccl_gattrs', Own) -> true ; Own = [] ), ( nb_current('$ccl_gattrs_spec', Spec) -> true ; Spec = [] ),
+ccl_member_dep(T0, T) :- ( ccl_lang(c) -> true ; ccl_prog_text, \+ T0 = fn(_, _, _), \+ ccl_member_nodestroy ), !, ( nb_current('$ccl_gattrs', Own) -> true ; Own = [] ), ( nb_current('$ccl_gattrs_spec', Spec) -> true ; Spec = [] ),
     ( Own == [] -> true ; b_setval('$ccl_gattrs', []) ),
-    ( ( memberchk(deprecated(L, M), Own) ; memberchk(deprecated(L, M), Spec) ) -> ccl_add_gattr(deprecated(L, M), T0, T) ; T = T0 ).
+    ( ( memberchk(deprecated(L, M), Own) ; memberchk(deprecated(L, M), Spec) ) -> ccl_add_gattr(deprecated(L, M), T0, T), nb_setval('$ccl_dep_member', yes) ; T = T0 ).
 ccl_member_dep(T0, T) :- \+ T0 = fn(_, _, _), ( nb_current('$ccl_gattrs', Own0) -> true ; Own0 = [] ), ( nb_current('$ccl_gattrs_spec', Spec) -> true ; Spec = [] ), ( member(D, Own0) ; member(D, Spec) ), D = destroy(_), !,   % a static data member's no_destroy (1.6.196)
     findall(G, ( member(G, Own0), G \= destroy(_), G \= deprecated(_, _) ), Own1), b_setval('$ccl_gattrs', Own1), ccl_add_gattr(D, T0, T).
 ccl_member_dep(T, T) :- ( nb_current('$ccl_gattrs', Own), memberchk(deprecated(_, _), Own), \+ T = fn(_, _, _) -> ccl_dep_notes_less(Own, Own1), b_setval('$ccl_gattrs', Own1) ; true ).   % C++: a data member's note is dropped (1.6.170)
+ccl_member_nodestroy :- ( nb_current('$ccl_gattrs', Gs) ; nb_current('$ccl_gattrs_spec', Gs) ), is_list(Gs), memberchk(destroy(_), Gs), !.
 ccl_dep_entry(tagdep(N, L, M), '$dt'(N)-d(L, M)).
 ccl_dep_entry(edep(N, L, M), '$de'(N)-d(L, M)).
 ccl_dep_entry(deprecated(_, _), '$dm'(any)-1).   % some type has the attribute: the lowering asks a member's only then (ir_dep_members_any/0)

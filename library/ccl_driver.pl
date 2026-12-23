@@ -2928,6 +2928,13 @@ dr_deprecated_place(_, Ws, Ws).
 dr_deprecated_place_([], _, _, []).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, pos(Path)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),   % a member given a value by its place: the item's own line
     ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
+%% ... C++'s data member (1.6.196): the K-th token of it in the statement that is no member initializer's, else an item of an
+%% aggregate's list at the statement's line, and nothing where a constructor or a default member initializer gives the value
+dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, mem(Md)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
+    findall(x, member(k(FW, L, N-Md), Seen), Xs), length(Xs, K0), Kth is K0 + 1, ( catch(dr_dep_stmt(FW, L, Span), _, fail) -> true ; Span = [] ), dr_dep_mem_occs(Span, N, Md, no, Occs), length(Occs, NO),
+    (   Kth =< NO -> nth1(Kth, Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1]
+    ;   NO =:= 0, Md == no, memberchk(tok(p, '{', _), Span) -> Out = [w(deprecated(N, M, X, NF), P, L)|Out1]
+    ;   Out = Out1 ), dr_deprecated_place_(Ws0, F, [k(FW, L, N-Md)|Seen], Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
     ( catch(dr_deprecated_file(F, NN, DL, K, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
     ( K = cf(TN) -> true ; TN = N ),   % a C++ function's token (1.6.196)
@@ -2939,6 +2946,11 @@ dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X
     ;   last(Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1] ),
     dr_deprecated_place_(Ws0, F, [k(FW, L, TN)|Seen], Out1).
 dr_deprecated_place_([W|Ws0], F, Seen, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Seen, Ws).
+dr_dep_mem_occs([], _, _, _, []).
+dr_dep_mem_occs([tok(id, N, L)|Ts], N, Md, Pv, Os) :- !, ( ( Ts = [tok(p, Nx, _)|_] -> true ; Nx = none ), dr_dep_mem_no(Md, Pv, Nx) -> Os = Os1 ; Os = [L|Os1] ), dr_dep_mem_occs(Ts, N, Md, id, Os1).
+dr_dep_mem_occs([tok(_, V, _)|Ts], N, Md, _, Os) :- dr_dep_mem_occs(Ts, N, Md, V, Os).
+dr_dep_mem_no(no, Pv, Nx) :- memberchk(Pv, [':', ',']), memberchk(Nx, ['(', '{']).   % a member initializer
+dr_dep_mem_no(made, Pv, Nx) :- \+ memberchk(Pv, ['.', '->']), \+ ( Nx == '=', memberchk(Pv, [';', '{', '}']) ).
 dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]),
     (   NF = F, dr_tok_file(F, Ts)
     ;   nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F, catch(dr_file_tokens(NF, Ts), _, fail)
