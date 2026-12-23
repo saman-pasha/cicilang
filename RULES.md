@@ -9338,8 +9338,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_member_inits/6`'s two list clauses): `struct S { int a, b, c, d; int f(); }; struct M { S m; M() : m{ 9, 8, 7, 6 }
   {} };` WAS BUILT WITH m NEVER SET, AND NO WORD, at every level below C++20, since the clause of several values asked
   C++20 alone; `m{ k }` was `no viable overloaded '='`, the one item assigned, `m({ 4, 7 })` too, and `B() : S{ 5, 6 }`
-  `base_constructor('S')`. The class is one with no constructor of any kind, not the library's; a value of the class
-  itself in the braces is its copy. `test/c/group196/G/agglist1.cpp` and `agglist3.cpp`, clang++'s output and words.
+  `base_constructor('S')`. The class is one that writes no constructor, not the library's, or a plain struct;
+  a value of the class itself is its copy, `v{ w }` and `v({ w })`. `test/c/group196/G/agglist1.cpp`, `agglist5.cpp` and
+  `agglist6.cpp`, clang++'s output, and `agglist3.cpp` and `agglist4.cpp`, its words.
 - `T({ a, b })` OF AN AGGREGATE IS THE COPY OF `T{ a, b }` ([dcl.init.general]/16.6.2, [over.best.ics]/4; 1.6.196;
   `cpp_paren_list/2`): the list makes the parameter of T's copy or move constructor, and the copy is elided. A local, a
   static one, a global, a functional cast and a new-expression are read as the braced form, a designator among the

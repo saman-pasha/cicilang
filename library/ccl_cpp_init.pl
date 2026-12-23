@@ -1007,6 +1007,7 @@ cpp_norm_inits([I|Is], [I|Js]) :- cpp_norm_inits(Is, Js).
 %% member's braces keep their road, the mark taken off
 %% ... AND ONE ITEM OF A MEMBER OF A CLASS THAT IS AN AGGREGATE IS ITS LIST ([dcl.init.list]/3.4; 1.6.196): `m{ k }' over `struct S { int a, b; int f()
 %% const; }' was `no viable overloaded '='', the item assigned; a value of the class itself is its copy
+cpp_braced_args(N, [init([item([], X)])], [X]) :- X \= init(_), nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), ( memberchk(member(MT, N, _), Data) -> true ; atom(N), MT = base([], [typedef(N)]) ), cpp_list_member(MT), \+ cpp_aggregate_args([X], MT), !.   % ... `v({ w })' and a base's `V({ v })' over an object of the class
 cpp_braced_args(N, ['$braced'(X)], [init([item([], X)])]) :- nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_list_member(MT), cpp_aggregate_args([X], MT), !.
 cpp_braced_args(N, ['$braced'(X)], [A]) :- !, ( nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT) -> A = '$narrow_checked'(MT, X) ; A = X ).
 cpp_braced_args(_, As, As).
@@ -1224,7 +1225,8 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     ;   Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 %% a member of a class that is an aggregate with no constructor of any kind: `m({ ... })' is the copy of the list's object (1.6.196)
-cpp_list_member(MT) :- cpp_class_of_type(MT, MC), \+ cpp_lib_class(MC), \+ cpp_has_ctors(MC), cpp_aggregate_class(MC), !.
+cpp_list_member(MT) :- cpp_class_of_type(MT, MC), \+ cpp_lib_class(MC), cpp_aggregate_class(MC), !.
+cpp_list_member(MT) :- \+ cpp_class_of_type(MT, _), cpp_plain_aggregate(MT).
 cpp_designated_items(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.   % a braced list with a designator (0.201)
 cpp_union_member_init(L, Place, MT, Args, Pre, Pre1) :- ( ccl_std_at_least(20) -> true ; Args = [_, _|_] ), cpp_paren_aggregate(MT, Args), !,   % AN AGGREGATE FROM VALUES (cpp_paren_aggregate/2, 0.197): `std::optional<P> o(std::in_place, 1, 2)' builds `__val_(std::forward<_Args>(__args)...)' over a plain struct
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, Place, init(Items), L, Pre, Pre1).
@@ -1279,7 +1281,7 @@ cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ ccl_std_at_least(20), nb_getval
 %% ... AND A MEMBER'S AND A BASE'S, `M() : m(9, 8) {}' (1.6.196): built, a member with the values and a base `base_constructor('S')'. The reader's
 %% note of a list of several says which was written (ccl_einit_note/4), one value stands with no mark of its braces
 cpp_paren_agg_inits(L, Data, Inits) :- \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), member(init(N, As), Inits), atom(N), As = [A|_], ( As = [_] -> \+ A = '$braced'(_), \+ A = init(_), \+ A = pack(_), PL = L ; cpp_paren_inits_at(N, As, L, PL) ),
-    ( memberchk(member(T, N, _), Data) -> true ; T = base([], [typedef(N)]), catch(cpp_class_of_type(T, _), _, fail) ), catch(cpp_paren_agg_early(PL, T, As), E, true), nonvar(E), !, cpp_rc_cands(E, PL, var(N, T, ctor(As))), throw(E).   % with clang++'s note of each constructor
+    ( memberchk(member(T, N, _), Data) -> true ; T = base([], [typedef(N)]), catch(cpp_class_of_type(T, _), _, fail) ), catch(cpp_paren_agg_early(PL, T, As), E, true), nonvar(E), E = error(not_lowered(no_matching_ctor(_)), _), !, cpp_rc_cands(E, PL, var(N, T, ctor(As))), throw(E).   % with clang++'s note of each constructor
 cpp_paren_agg_inits(_, _, _).
 cpp_paren_inits_at(N, As, L, PL) :- integer(L), nb_current('$ccl_minits', Es), findall(X-K, ( member(m(N, X, K, As0), Es), X >= L, As0 == As ), Ps), sort(Ps, [PL-K1|_]), K1 == paren.
 cpp_agg_name(T, C) :- cpp_class_of_type(T, C0), !, C = C0.   % a class's, or a plain struct's or union's tag
