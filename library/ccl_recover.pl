@@ -97,7 +97,8 @@ ck_faults(G, [Ln-W|Ps], Fn) :- nb_setval('$ck_line', Ln), ( ir_rc_on -> catch(ca
 %% ---- the unit's items ---------------------------------------------------------------------------------------------------
 %% an item under the recovery: a function that throws is lowered again, statement by statement; another item's error is noted,
 %% its declarators each on its own; and the errors that wait up to the next item's line are said in their places
-ir_rc_item(I, Is) :- ir_rc_words(W0), nb_getval('$ir_errs', Er0), nb_setval('$ir_errs0', Er0), nb_setval('$ir_fn_err', no), ir_rc_get('$ir_implicit_lib', Ls), nb_setval('$ir_rc_lib', Ls),
+ir_rc_item(I, Is) :- ( nb_getval('$ir_pend', [_|_]), ir_rc_next_line([I], L0) -> ir_rc_flush(L0, 1000000000) ; true ), ir_rc_words(W0),   % ... those that wait for a line before the item's first
+    nb_getval('$ir_errs', Er0), nb_setval('$ir_errs0', Er0), nb_setval('$ir_fn_err', no), ir_rc_get('$ir_implicit_lib', Ls), nb_setval('$ir_rc_lib', Ls),
     ( ir_rc_waits(I) -> E = error(not_lowered(waits), none) ; catch(\+ \+ ir_item(I), E, true) -> true ; ir_item_name(I, N), E = error(not_lowered(item(N)), where(file, line(0))) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_failed(I, E, W0) ),
     ir_rc_item_end(I, Is, W0).
@@ -146,8 +147,10 @@ ir_rc_pend_safe(pe(_, _, _, _, _, safe)).
 %% ... BUT A FUNCTION THAT OWNS, in cicilang's C, and that the safe part refuses has the safe part's word: the lowering of what it
 %% refused calls the drains and the releases that the refusal is about, and its errors are none of clang's
 ir_rc_owns(I) :- ck_sub_term(X, I), nonvar(X), ( X == own ; X = own(_) ; X = release(_) ; X = '$autodrop'(_) ; X = defer(_, _, _) ), !.
-ir_rc_of_read(pe(_, _, _, _, error(R, _), _)) :- \+ R = not_lowered(_), \+ R = ownership(_, _, _).
+ir_rc_of_read(pe(_, _, _, _, error(R, _), _)) :- \+ R = not_lowered(_), \+ R = ownership(_, _, _), \+ ir_rc_semi(error(R, none)).
+ir_rc_semi(error(R, _)) :- nonvar(R), R = said(Ws), memberchk(err(_, _, _, Ps), Ws), catch(dr_parts_text(Ps, M), _, fail), sub_atom(M, 0, _, _, 'expected \';\'').   % ... but a `;' that is missing, after what stands before it
 ir_rc_insert([], Ws, Ws).
+ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), member(w(err(E1, _), _, L1), Ws0), L1 == L, E1 = error(not_lowered(_), _), !, ir_rc_insert(Ps, Ws0, Ws).   % clang's parser asks no `;' after an expression that has an error
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_pnote(E, Nt), W = w(err(E, Nt), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
     ( ( ir_rc_of_read(pe(P, _, L, _, E, _)) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
 ir_rc_after(X, _, yes) :- !, \+ ir_warn_at_once(X).
@@ -300,7 +303,7 @@ ir_rc_own(W) :- functor(W, F, _), memberchk(F, [undeclared_use, undeclared_call,
 ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd == [] -> true ; nb_current('$ccl_text_paths', Ps), ccl_rc_all_in(Rd, Ps) ), \+ nb_current('$ccl_in_ctext', yes).   % ... and of its own headers, whose tokens are the file's text (ccl_stream_item/5)
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
-ccl_rc_begin :- nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_rc_begin :- nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
 ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
@@ -309,16 +312,16 @@ ccl_refuse_on(F, L, Parts, Prev) :- ( ccl_rc_on -> atomic_list_concat(Parts, M),
 ccl_rc_member(N) :- ( ccl_rc_on, atom(N) -> nb_getval('$ccl_rc_members', Ms), nb_setval('$ccl_rc_members', [N|Ms]) ; true ).
 %% an item's parse: a refusal of the reader ends the item alone
 ccl_rc_parse(Ts0, G) :- ( nb_current('$ccl_rc_deep', yes) ; \+ ccl_rc_on ; Ts0 = [tok(pp, _, _), tok(pragma, own(_, _), _)|_] ), !, call(G).   % ... and the items of a namespace or of a linkage specification are the item's
+ccl_rc_parse(Ts0, G) :- ccl_rc_holds_items(Ts0), !, nb_getval('$ccl_rc_ns', N0), N is N0 + 1, nb_setval('$ccl_rc_ns', N), ( catch(G, E, ( nb_setval('$ccl_rc_ns', N0), throw(E) )) -> nb_setval('$ccl_rc_ns', N0) ; nb_setval('$ccl_rc_ns', N0), fail ).   % a namespace's items, each read as the file's are
 ccl_rc_parse(Ts0, G) :- nb_setval('$ccl_rc_deep', yes), ( catch(ccl_rc_parse_(Ts0, G), E, ( nb_setval('$ccl_rc_deep', no), throw(E) )) -> nb_setval('$ccl_rc_deep', no) ; nb_setval('$ccl_rc_deep', no), fail ).
 ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), length(Es0, N0), nb_setval('$ccl_rc_n0', N0), ( nb_current('$ccl_gnu_folds', Gf) -> true ; Gf = [] ), nb_setval('$ccl_rc_folds', Gf), nb_setval('$ccl_rc_threw', no), nb_getval('$ccl_scope', S0), length(S0, D),
-        ( catch(G, E, ( ccl_rc_takes(E), \+ ccl_rc_holds_items(Ts0) -> ( nb_getval('$ccl_rc_again', left) -> true ; ccl_soft(E) ), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), fail ).
+        ( catch(G, E, ( ccl_rc_takes(E) -> ( nb_getval('$ccl_rc_again', left) -> true ; ccl_soft(E) ), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), fail ).
 ccl_rc_takes(error(refusal(_, here(_, _)), _)).
 ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% ... C++'s item that holds items, whose own fault ends the read as before: clang's parser goes on inside it
-ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), ( memberchk(W, [namespace, extern, export, module, import]) -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
-ccl_rc_holds_members([tok(_, W, _)|_]) :- ccl_lang(cpp), memberchk(W, [template, class, struct, union, using, enum, typedef]), !.
+ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), ( memberchk(W, [namespace, export, module, import]) -> true ; W == extern, Ts = [tok(str, _, _), tok(p, '{', _)|_] -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
-ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds_items(Ts0), ( nb_getval('$ccl_rc_threw', yes) -> true ; \+ ccl_rc_holds_members(Ts0) ), nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none),
+ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds_items(Ts0), ( nb_getval('$ccl_rc_ns', 0) -> true ; \+ Ts0 = [tok(p, '}', _)|_] ), nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none),
     (   nb_getval('$ccl_rc_threw', yes) -> M = none
     ;   ( nb_getval('$ccl_rc_again', left) ; nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) ) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
     ;   nb_getval('$ccl_soft', Es), length(Es, K1), nb_getval('$ccl_rc_n0', K0), nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0),
