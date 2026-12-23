@@ -707,7 +707,7 @@ cpp_rc_begin :- nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_cases', []), ( ir_
 cpp_rc_units(U0, U) :- \+ ir_rc_on, !, ir_cpp_note_tags(U0), ccl_cpp_units(U0, U).
 cpp_rc_units(U0, U) :- nb_setval('$cpp_rc_insts', []), catch(cpp_rc_units_all(U0, U), E, ( cpp_rc_insts_back, throw(E) )), cpp_rc_insts_back.
 cpp_rc_units_all(U0, U) :- cpp_rc_run(U0, R), ( R = err(_, _) -> cpp_text_units(U0, U1) ; U1 = U0 ), cpp_rc_units_(R, U1, 0, U).   % ... over one list of the items, the program's own headers' in it
-cpp_rc_run(U0, R) :- cpp_rc_warns(Ws), nb_setval('$ir_fail_note', none), catch(( ir_cpp_note_tags(U0), ( ccl_cpp_units(U0, U) -> R = ok(U) ; R = failed ) ), E, true),
+cpp_rc_run(U0, R) :- cpp_rc_warns(Ws), nb_setval('$ir_fail_note', none), catch(( ir_cpp_note_tags(U0), ( ccl_cpp_units(U0, U), forall('$cpp_cls'(ZC, _), ( catch(cpp_abi_rec(ZC, ZR), ZE, (zz_tr('ERR ~q ~q', [ZC, ZE]), fail)) -> ZR = abi(Z1,Z2,Z3,Z4,Z5,Z6,Z7,_), zz_tr('~w ~w ~w ~w ~w ~w ~q ~q', [ZC,Z1,Z2,Z3,Z4,Z5,Z6,Z7]) ; zz_tr('NONE ~w', [ZC]) )) -> R = ok(U) ; R = failed ) ), E, true),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_warns', Ws), cpp_rc_insts_of(E), R = err(E, Nt) ).
 %% ... the template's instances that the error names, for its words: the run without the item makes them not, and `Opt<int> b = 4;' of the unit's one `Opt<int>' was
 %% `no matching constructor for initialization of 'int'', the notes lost (1.6.196)
@@ -966,3 +966,5 @@ ir_rc_placed([], _, _, []).
 ir_rc_placed([W|Ws], Xs, Seen, [J-W|Ps]) :- W = w(tokw(M, _), _, _), findall(I, ( catch(ir_rc_tok_at(M, Xs, I), _, fail), \+ memberchk(M-I, Seen) ), Is), ( Is = [J|_] -> true ; J = none ), ir_rc_placed(Ws, Xs, [M-J|Seen], Ps).
 ir_rc_place(Xs, I-W, [J-V|Vs], [J-V|Us]) :- integer(I), integer(J), ir_rc_tok_before(I, J, Xs), !, ir_rc_place(Xs, I-W, Vs, Us).
 ir_rc_place(_, P, Vs, [P|Vs]).
+
+zz_tr(F, As) :- open('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/scratch/F/trace.txt', append, ZS), format(ZS, F, As), nl(ZS), close(ZS).
