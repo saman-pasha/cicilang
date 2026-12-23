@@ -4974,7 +4974,7 @@ ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
 ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_catches(Env, Cs), ccl_pop_scope.
 ccl_ctor_inits(Env, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
 ccl_ctor_inits(_, []) --> [].
-ccl_init_list(Env, [I|Is]) --> ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X], X \= pack(_) -> As = ['$braced'(X)] ; As0 = [pack(X)] -> As = ['$braced'(pack(X))] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
+ccl_init_list(Env, [I|Is]) --> ccl_line(NL), ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren), ( As = [A1], nonvar(A1), A1 = init(_) -> ccl_item_line_note(A1, NL) ; true ) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_brace_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X], X \= pack(_) -> As = ['$braced'(X)] ; As0 = [pack(X)] -> As = ['$braced'(pack(X))] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
 %% A MEMBER INITIALIZER'S DESIGNATED BRACED LIST (C++20, [class.base.init]/7, [dcl.init.aggr]/3.1; 0.201): `__containers_{.keys =
 %% std::move(__key_cont), .values = std::move(__mapped_cont)}' of libc++ 21's flat_map is ONE argument, the list itself with its
@@ -6433,14 +6433,14 @@ ccl_new_expr(E) --> { Env = genv }, ( ccl_p('('), ccl_args(Ps), ccl_p(')'), ! ; 
     ( ccl_p('['), !, ccl_expr(N), ccl_p(']'), ccl_new_dims(T, ET), ccl_new_array_init(I),   % C++: `new _Up[__n]()' value-initializes its elements, which libc++'s make_unique writes
         { ( I == none -> A = new_array(ET, N) ; A = new_array_init(ET, N, I) ), ccl_new_node(Ps, A, E) }
     ; ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_new_node(Ps, new(T, As), E) }
-    ; ccl_p('{'), !, ccl_args(As), ccl_p('}'), { ccl_new_node(Ps, new_brace(T, As), E) }   % `new T{args}' list-initializes, the reader's `new_brace(T, As)' (reader 224), where `new T(args)' value-initializes or is a call of a constructor
+    ; ccl_p('{'), !, ccl_brace_args(As), ccl_p('}'), { ccl_new_node(Ps, new_brace(T, As), E) }   % `new T{args}' list-initializes, the reader's `new_brace(T, As)' (reader 224), where `new T(args)' value-initializes or is a call of a constructor
     ; { ccl_new_node(Ps, new_default(T), E) } ).   % `new T' with NO initializer is default-initialized, `new T()' value-initialized (0.127)
 %% AN ARRAY OF ARRAYS, `new T[n][c]...' (1.6.132; [expr.new]/9: each bound after the first is a constant): the element is the
 %% array of those bounds, `new int[n][2]' an `int (*)[2]' to n arrays of two; the second `[' ended the read of the item
 ccl_new_dims(T, ET) --> ccl_p('['), !, ccl_cond_expr(C), ccl_p(']'), ccl_new_dims(T, ET0), { ET = arr(C, ET0) }.
 ccl_new_dims(T, T) --> [].
 ccl_new_array_init(As) --> ccl_p('('), !, ccl_args(As), ccl_p(')').
-ccl_new_array_init(As) --> ccl_p('{'), !, ccl_args(As), ccl_p('}').
+ccl_new_array_init(As) --> ccl_p('{'), !, ccl_brace_args(As), ccl_p('}').
 ccl_new_array_init(none) --> [].
 ccl_new_node([], N, N) :- !.
 ccl_new_node(Ps, N, new_at(Ps, N)).
@@ -6530,6 +6530,11 @@ ccl_member_qrest([], N) --> ccl_id(N).
 ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
 ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).                             % f(args...): the pack expanded
 ccl_args([]) --> [].
+%% ... a braced list's own, of a new-expression and of a mem-initializer, each with its line where it is not the statement's (1.6.196)
+ccl_brace_args([A|As]) --> ccl_line(IL), ccl_brace_arg(A0), !, ccl_targ_pack(A0, A), { ccl_item_line_note(A, IL) }, ( ccl_p(','), !, ccl_brace_args(As) ; { As = [] } ).
+ccl_brace_args([]) --> [].
+ccl_brace_arg(A) --> ccl_peek(p, '{'), !, ccl_initializer(A).
+ccl_brace_arg(A) --> ccl_assign_expr(A).
 %% ... AN ARGUMENT AFTER A COMMA (1.6.86; C17 6.5.2/1, [expr.post.general]): `g(1, )' was read as `g(1)', and its words were the
 %% count's; clang's `expected expression' at the `)'
 ccl_args_next(_) --> [tok(p, ')', L)], !, { ccl_far(L), ccl_refuse(['expected expression']) }.

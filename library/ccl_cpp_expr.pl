@@ -32,6 +32,7 @@ cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx
 cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
 cpp_expr(Ctx, '$member_init'(E), E1) :- !, cpp_expr(Ctx, E, E1).
+cpp_expr(_, '$paren_list'(TX, I), _) :- !, cpp_item_at(I, cpp_refuse_stmt(paren_init_list(TX))).   % 1.6.196 (cpp_braced_args/3)
 cpp_expr(Ctx, '$narrow_checked'(T, X), X1) :- !, cpp_expr(Ctx, X, X1), cpp_item_at(X, cpp_narrow_check(T, X1)).   % a braced scalar's item, its narrowing asked (1.6.75, cpp_narrow_check/2)                         % a scalar member's initializer, which the desugaring writes as an assignment (1.6.29, cpp_assign_int_ptr/3)
 %% A USER-DEFINED LITERAL ([lex.ext], [over.literal]; 0.117): the call of its literal operator over the literal as the standard hands it
 %% over -- an integer literal as an `unsigned long long', a floating one as a `long double', a string as its pointer and its length,
@@ -1324,11 +1325,22 @@ cpp_new_scalars(Ctx, Spec, T, N1, Items, E) :-
     PT = ptr([], T), SizeT = base([], [unsigned, long]), ccl_gensym('$an', Nv), ccl_gensym('$ap', P),
     Size = bin('*', id(Nv), sizeof_type(T)), cpp_alloc_call(Spec, T, Size, P, Call, Undo, NT),
     ( Items == none -> M = garbage, Items1 = [] ; NT == yes -> M = nzeroed(Size), Items1 = Items ; M = zeroed(Size), Items1 = Items ),
-    findall(V, ( member(V0, Items1), ( V0 = item(_, V) -> true ; V = V0 ) ), Vs), cpp_new_fill_all(Vs, T, P, 0, Sets),
+    findall(V, ( member(V0, Items1), ( V0 = item(_, V) -> true ; V = V0 ) ), Vs), ( maplist(cpp_new_plain, Vs) -> cpp_exprs(Ctx, Vs, VsN) ; VsN = Vs ), cpp_new_narrow_elems(T, VsN), cpp_new_fill_all(Vs, T, P, 0, Sets),
     ( Sets \== [], Undo \== none -> Sets1 = [eh_cleanup(0, block([expr(0, Undo)]))|Sets] ; Sets1 = Sets ),   % an item that throws gives the block back
     ( NT == yes, Sets1 \== [] -> Body = [if(0, id(P), block(Sets1), none)] ; Body = Sets1 ),
     append([declaration(0, none, SizeT, [var(Nv, SizeT, '$cpp_walked'(N1))]), declaration(0, none, T, [var(P, PT, alloc(M, T, Call))])|Body], [expr(0, id(P))], Stmts),
     cpp_expr(Ctx, stmt_expr(block(Stmts)), E).
+%% A BRACED NEW'S ITEMS THAT NARROW (1.6.196; [dcl.init.list]/7, [expr.new]/23): `new P{1.5, 2}' over `struct P { int a; int b; };' and
+%% `new int[2]{1, 2.5}' built with a warning alone, the braces read as parentheses, where clang++ says `type 'double' cannot be
+%% narrowed to 'int' in initializer list'; an aggregate's items are judged as a braced declaration's are (cpp_init_convs/3), an
+%% array's each against the element
+cpp_new_narrow(T, As) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C), !, cpp_list_ctor(init(As), C).
+cpp_new_narrow(T, As) :- nb_getval('$cpp_in_lib', no), !, nb_setval('$cpp_list_ctor', none), findall(item([], V), member(V, As), Items), nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), _).
+cpp_new_narrow(_, _).
+%% ... an item that the walk may read twice: names, literals and operators, the desugared one naming its constant's value
+cpp_new_plain(V) :- compound(V), functor(V, F, _), memberchk(F, [id, int, uint, long, ulong, llong, ullong, chr, float, floatf, neg, not, compl, bin, cast, ccast, enum_const, bool]), V =.. [_|As], forall(( member(A, As), compound(A), \+ functor(A, base, _), \+ functor(A, ptr, _), \+ is_list(A) ), cpp_new_plain(A)).
+cpp_new_narrow_elems(T, Vs) :- nb_getval('$cpp_in_lib', no), !, forall(member(V, Vs), ( nonvar(V), V = init(Sub) -> findall(X, ( member(X0, Sub), ( X0 = item(_, X) -> true ; X = X0 ) ), Xs), cpp_new_narrow(T, Xs) ; cpp_item_at(V, cpp_narrow_item(T, V)) )).
+cpp_new_narrow_elems(_, _).
 %% ... THE ITEMS OF `new T[n]{...}', stored over the zero bytes, an element after an element (1.6.132). AN ELEMENT'S OWN BRACED LIST
 %% is the compound literal of its values: `new P[2]{ { 16, 17 }, { 18, 19 } }' over a plain struct was `not lowered yet:
 %% expr(init(...))', the list stored as a value. AN ELEMENT THAT IS AN ARRAY, `new int[n][2]{ { 20, 21 }, { 22, 23 } }', takes its
@@ -3405,7 +3417,7 @@ cpp_new_expr(_, _, _, N, _) :- ( cpp_new_valued(N, T0, _) ; N = new_default(T0) 
 cpp_new_expr(Ctx, G, Ps, new_brace(T0, As), E) :- As \== [], cpp_type(T0, T), cpp_class_of_type(T, C), findall(item([], V), member(V, As), Items), cpp_il_braced(C, Items, ET), !,
     cpp_check_access(Ctx, C, '$ctor'), cpp_init_list(Ctx, ET, Items, IL), cpp_new(aspec(new, G, Ps), T, [IL], E).
 cpp_new_expr(Ctx, G, Ps, new_brace(T0, [X]), E) :- cpp_type(T0, T), cpp_braced_scalar_type(T), \+ cpp_class_of_type(T, _), !, cpp_new_expr(Ctx, G, Ps, new(T0, ['$narrow_checked'(T, X)]), E).   % a scalar's braced new, its narrowing asked (1.6.75)
-cpp_new_expr(Ctx, G, Ps, N, E) :- cpp_new_valued(N, T0, As), !, cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
+cpp_new_expr(Ctx, G, Ps, N, E) :- cpp_new_valued(N, T0, As), !, cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( N = new_brace(_, _) -> cpp_new_narrow(T, As1) ; nb_setval('$cpp_list_ctor', none) ), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
 cpp_new_expr(Ctx, G, Ps, new_default(T0), E) :- !, cpp_type(T0, T), ( cpp_class_of_type(T, CN) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new_default(aspec(new, G, Ps), T, E).   % `new T' with no initializer (0.127)
 %% `new T[n]' of a class that constructs or destroys, or that keeps a cookie (cpp_new_objects); `new T[n]()' AND `new T[n]{}'
 %% VALUE-INITIALIZE every element ([expr.new]/24), which for a scalar and for a class with nothing to run is its zero bytes

@@ -1292,7 +1292,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   I == none, \+ cpp_has_ctors(C) -> InitS = block([])   % nothing to construct: the static's zero bytes (1.6.172)
         ;   I = init(Items), cpp_aggregate_class(C), \+ cpp_il_ctor_for(C, Items, _)   % AN AGGREGATE CLASS FROM ITS BRACED LIST, or C++20's parentheses (0.197): member by member, as a local's (`static Q q{8, P(9, 10)};' was refused `no_constructor(Q, 2)' where its value does not fold)
         ->  cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), cpp_aggregate_inits(Data, Es1, id(N), L, InitSs), InitS = block(InitSs)
-        ;   cpp_ctor_args(Ctx, W, C, Args), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ( cpp_ctor(C, Args, CName) -> true ; cpp_refuse(L, no_constructor(C, NA)) ),
+        ;   cpp_ctor_args(Ctx, W, C, Args), cpp_copy_init_void(I, T, Args, L), length(Args, NA), cpp_list_ctor(I, C), ( cpp_ctor(C, Args, CName) -> true ; cpp_refuse(L, no_constructor(C, NA)) ),
             cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1), cpp_copies(call(id(CName), [addr(id(N))|Args1]), Call), InitS = expr(L, Call) ),
         cpp_once_guard(B, T, L, N, G, GT, Acq, Rel, Abort),
         ( cpp_dtor(C, DName) -> cpp_once_atexit(B, T, L, N, DName, R1), Reg = [R1] ; Reg = [] ),
@@ -1394,7 +1394,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, I0)|Vs], Pieces) :- atom(N), I0 
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
     cpp_type(T0, T1), cpp_size_by_init(T1, I, T),
     (   Sto \== static, Sto \== extern, cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_ctor_args(Ctx, I, C, ArgsW), cpp_copy_init_conv(I, T, C, ArgsW, Args)
-    ->  cpp_check_access(Ctx, C, '$ctor'), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ccl_declare(N, T),
+    ->  cpp_check_access(Ctx, C, '$ctor'), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ccl_declare(N, T), cpp_list_ctor(I, C),
         %% C++17: A PRVALUE OF THE CLASS IS THE OBJECT, elided -- no constructor runs and none is looked for.
         %% `auto __guard = std::__make_scope_guard(f);' hands a `__scope_guard' to the only constructor
         %% `__scope_guard(_Func)' has, which takes the closure, and LLVM refused the store; the temporary that
@@ -1827,6 +1827,10 @@ cpp_agg_written_call(T, K, G) :- cpp_class_of_type(T, C), atom(C), catch(cpp_cla
     findall(T0, ( member(member(T0, _, _), Ms), \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
 cpp_agg_written_call(_, _, G) :- call(G).
 cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
+%% ... AN ITEM OF PARENTHESIZED VALUES IS ITS VALUE AGAIN ONCE THE NARROWING IS ASKED (1.6.196; [dcl.init.general]/16.6.2.2): the cast that
+%% cpp_paren_items/3 wrote kept the lowering's words of the conversion back, `P p(300, 1);' of C++20 said none where clang++ says
+%% `implicit conversion from 'int' to 'signed char' changes value from 300 to 44'
+cpp_init_conv(MT, cast(base(Q, _), A), V) :- is_list(Q), memberchk(paren_item, Q), !, cpp_init_conv(MT, A, V).
 cpp_init_conv(MT, V, V1) :- \+ cpp_class_of_type(MT, _), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).
 cpp_init_conv(_, V, V).
 %% ... AND AN ITEM OF A POINTER FOR A SCALAR MEMBER, OR OF A SCALAR FOR A POINTER MEMBER, IS clang++'S WORDS OF A MEMBER
@@ -1877,7 +1881,8 @@ cpp_int_in(V, RT) :- cpp_bool_res(RT), !, ( V =:= 0 ; V =:= 1 ).
 cpp_int_in(V, RT) :- ccl_size_of(RT, ST), B is 8 * ST, ( B >= 64 -> ( ir_signed(RT) -> true ; V >= 0 ) ; ir_signed(RT) -> Lo is -(2 ** (B - 1)), Hi is 2 ** (B - 1) - 1, V >= Lo, V =< Hi ; Hi is 2 ** B - 1, V >= 0, V =< Hi ).   % a 64-bit type's bounds are cocolog's own, whose integers stop there
 cpp_int_exact_in_float(V, ST) :- ( ST =:= 4 -> M = 24 ; ST =:= 8 -> M = 53 ; M = 64 ), ( M >= 63 -> true ; A is abs(V), cpp_mantissa_fits(A, M) ).
 cpp_mantissa_fits(A, M) :- ( A < 2 ** M -> true ; A mod 2 =:= 0, A1 is A // 2, cpp_mantissa_fits(A1, M) ).
-cpp_fp_const(X, F) :- catch(cpp_fp_fold(X, F0), _, fail), number(F0), F is float(F0).
+cpp_fp_const(X, F) :- catch(cpp_fp_fold(X, F0), _, fail), number(F0), !, F is float(F0).
+cpp_fp_const(X, F) :- catch(cpp_eval_expr(X, [], flt(_, F0)), _, fail), number(F0), F is float(F0).   % a constexpr object of a block or of a class, a constexpr function's call (1.6.196): `constexpr double d = 2.0; float x{d};' was refused, a program that clang++ builds
 cpp_fp_fold(float(F), F) :- !, number(F).
 cpp_fp_fold(ldbl(F0), F) :- !, ( number(F0) -> F = F0 ; atom(F0), atom_number(F0, F) ).   % a long double literal, `1.5L', its text kept, `ldbl('1.5')'
 cpp_fp_fold(X, F) :- compound(X), X =.. [K, V], memberchk(K, [int, long, llong, uint, ulong, ullong]), integer(V), !, F = V.
@@ -1897,11 +1902,13 @@ cpp_braced_scalar_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R
 cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; Z = int(0) ).
 %% THE DEFAULT MEMBER INITIALIZERS of the aggregate's class come along (0.112): from the caller that knows the class
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
-cpp_aggregate_inits(Data0, Es0, Obj, L, Inits) :- ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
+cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
     ( catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
     ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ),
     ( atom(OC), '$cpp_union'(OC) -> cpp_union_agg(Data1, Es1, Defs, Data, Es) ; Data = Data1, Es = Es1 ),
     cpp_agg_inits(Data, Es, Defs, Obj, L, Inits).
+%% parenthesized values, each item its value (1.6.196, cpp_init_conv/3)
+cpp_paren_values(Es0, Es) :- ( is_list(Es0), member(E0, Es0), nonvar(E0), E0 = cast(base(Q0, _), _), is_list(Q0), memberchk(paren_item, Q0) -> findall(E, ( member(X, Es0), ( nonvar(X), X = cast(base(Q, _), A), is_list(Q), memberchk(paren_item, Q) -> E = A ; E = X ) ), Es) ; Es = Es0 ).
 %% A UNION'S BRACED LIST INITIALIZES ONE MEMBER ([dcl.init.aggr]/5, /18; 1.6.55): the first, or the one a designator names, from its
 %% item; an empty list the member that a default member initializer gives, else the first. Each member took its item or its
 %% default in turn, and `U w = {7}' over `union U { int a; float f = 2.5f; }' kept f's 2.5 over a's 7

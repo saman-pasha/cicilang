@@ -2429,6 +2429,7 @@ dr_value_text(dup_case(V), ['duplicate case value ''', V, '''']).   % a case val
 dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C, ''' both equal ''', V, '''']).
 dr_value_text(ret_novalue(F), ['non-void function ''', F, ''' should return a value [-Wreturn-mismatch]']).   % a return's value and a function's result (1.6.76)
 dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a value [-Wreturn-mismatch]']).
+dr_value_text(paren_init_list(A), ['cannot initialize non-class type ''', A, ''' with a parenthesized initializer list']).   % 1.6.196 (cpp_braced_args/3)
 dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
 dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
 dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).

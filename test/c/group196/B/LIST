@@ -135,3 +135,10 @@ implint|w|implint1.c|
 implint|w|implint2.c|
 implint|w|implint3.c|
 implint|w|implint4.c|
+newlines|w|newlines1.cpp|
+newnarrow|w|newnarrow1.cpp|
+newnarrow|r|newnarrow2.cpp|
+meminit|w|meminit1.cpp|
+parenagg|r|parenagg1.cpp|-std=c++20
+constlocal|r|constlocal1.cpp|
+globorder|w|globorder1.cpp|

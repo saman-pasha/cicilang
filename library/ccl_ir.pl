@@ -2557,6 +2557,9 @@ ir_const_conv_word(E, ET, T, null_expr(B)) :- ccl_lang(c), ir_null_expr(E, ET, T
 ir_const_conv_word(E, ET, T, enum_conv(SA, SB)) :- ccl_lang(c), catch(ir_enum_enum(E, ET, T, SA, SB), _, fail), !.
 ir_const_conv_word(E, ET, T, W) :- ir_uchar_conv_word(E, ET, T, W), W \== none, !.
 ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
+%% ... a const integer object's value (1.6.196; clang's IntExprEvaluator reads the initializer): `const int k = 300; signed char c = k;' in
+%% a block is `implicit conversion from 'const int' to 'signed char' changes value from 300 to 44', as a file's is
+ir_const_conv_word(E, ET, T, W) :- ET \== unknown, ir_cobj_any, catch(( \+ catch(ccl_const_eval(E, _), _, fail), ir_cobj_fold(E, 4, E1), E1 \== E, ccl_const_eval(E1, _), ccl_resolve_type(ET, RT), ir_const_conv(E1, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
 ir_const_conv_word(E, ET, T, W) :- catch(ir_int_float(E, ET, T, W), _, fail), !.
 ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
 %% ... A NULL POINTER CONSTANT THAT IS NO LITERAL ZERO (1.6.196; C17 6.3.2.3/3, an integer constant expression of value 0; clang's
@@ -4835,6 +4838,7 @@ ir_cobj_global('$ir_gdecl', Vs) :- findall(N-o(T, I, global, static), ( member(v
 ir_cobj_global(_, _).
 ir_cobj_ok(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, E) -> catch(ccl_resolve_type(E, base(Q, _)), _, fail) ; R = ptr(Q, _) -> true ; R = base(Q, _) ), memberchk(const, Q), \+ memberchk(volatile, Q), !.
 ir_cobj(X, T, I, St) :- ( nb_getval('$ir_env', Env), ir_in_frames(Env, X, loc(A, _)) -> nb_current('$ir_lcobj', Os), once(( member(X-o(T, I, A0, St), Os), A0 == A )) ; nb_current('$ir_gcobj', Os), memberchk(X-o(T, I, _, St), Os) ).
+ir_cobj_any :- ( nb_current('$ir_lcobj', [_|_]) -> true ; nb_current('$ir_gcobj', [_|_]) ), !.
 ir_cobj_init(init([item([], E)]), E) :- !.
 ir_cobj_init(init([E]), E) :- E \= item(_, _), E \= init(_), !.
 ir_cobj_init(E, E) :- E \= init(_), E \== none.
@@ -7738,7 +7742,7 @@ ir_warn(_) :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.
 ir_warn(What) :- \+ ir_warn_at_once(w(What, _, _)), ( nb_current('$ir_unreached', yes) ; nb_current('$ir_dead', yes) ), !, ir_warn_held_dead(What).
 ir_warn(What) :-
     (   nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> L = GL, ( nb_current('$ir_gname', D) -> true ; D = none )
-    ;   nb_current('$ir_line', L0), integer(L0) -> L = L0, nb_getval('$ir_fn', D) ; L = 0, D = none ),
+    ;   nb_current('$ir_line', L0), integer(L0) -> ( L0 =:= 0, nb_current('$ir_line_seen', L1), integer(L1) -> L = L1 ; L = L0 ), nb_getval('$ir_fn', D) ; L = 0, D = none ),   % a statement of the desugaring's own, a new-expression's `*p = 4.5', stands in the program's (1.6.196)
     ir_word_file(D, P),   % the program's own header's file, where it defines the object or the function
     ( nb_current('$ir_fn', file), \+ ir_warn_at_once(w(What, P, L)) -> ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-L|FWs]) ; true ),   % a file-scope object's word, said where its declaration ends (1.6.177, dr_file_word/2)
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
@@ -7830,7 +7834,8 @@ ir_warn_insert(W, At, F0, F) :- length(Pre, At), append(Pre, Post, F0), !, appen
 %% ... each word before the first of the block of the first function after its line, the blocks in their order
 ir_warn_globals([], Bs, F, F) :- nb_setval('$ir_wblocks', Bs).
 ir_warn_globals([W|Ws], Bs, F0, F) :- W = w(_, _, L), findall(FL-S, ( member(b(FL, _, S, _), Bs), integer(S), FL > L ), Ss0), msort(Ss0, Ss),
-    (   Ss = [_-At|_] -> ir_warn_insert(W, At, F0, F1), findall(B, ( member(b(FL1, La1, S1, E1), Bs), ( integer(S1), S1 >= At -> S2 is S1 + 1, E2 is E1 + 1, B = b(FL1, La1, S2, E2) ; B = b(FL1, La1, S1, E1) ) ), Bs1)
+    ( Ss = [_-At0|_] -> true ; length(F0, At0) ), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), ( nth0(I, F0, w(_, P1, L1)), I < At0, integer(L1), L1 > L, memberchk(P1-L1, FWs), \+ ( member(b(_, _, S9, E9), Bs), integer(S9), S9 =< I, I < E9 ) -> At = I ; At = At0 ),   % ... or before the first word of a later global's own initializer (1.6.196)
+    (   length(F0, N0), At < N0 -> ir_warn_insert(W, At, F0, F1), findall(B, ( member(b(FL1, La1, S1, E1), Bs), ( integer(S1), S1 >= At -> S2 is S1 + 1, E2 is E1 + 1, B = b(FL1, La1, S2, E2) ; B = b(FL1, La1, S1, E1) ) ), Bs1)
     ;   append(F0, [W], F1), Bs1 = Bs ), ir_warn_globals(Ws, Bs1, F1, F).
 %% ... A FULL EXPRESSION'S WORDS OF ITS COMPLETED CHECK COME AFTER THE VALUE THROWN AWAY (1.6.168; Sema::ActOnFinishFullExpr:
 %% DiagnoseUnusedExprResult, then CheckCompletedExpr's conversions and comparisons, ir_ca_warn/1): `(2 >= (a || b));' says
@@ -9897,6 +9902,9 @@ ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT),
 %% 3e38;' were spelled as a double's hex, which LLVM refuses for an integer, and `int g = -2.5;' was refused, global_init
 ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT), catch(ir_fp_value(E, F), _, fail), ( number(F) ; F = bv(_, _, _) ; F = big(_) ), ir_int_of_float(T, F, C), !.   % a long double's value truncated exactly (0.154): `unsigned long long g = 18446744073709551615.0L;'
 ir_gconst(E, T, C) :- nonvar(T), ir_gptr_type(T), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C).   % an address constant (0.208, ir_gaddr/3)
+%% C++: A STATIC LOCAL'S INITIALIZER THAT NAMES A BLOCK'S const INTEGER (1.6.196; [expr.const]/4): `const int k = 3; static int s = k;' was
+%% `not lowered yet: global_init(id(k))', a program that clang++ builds; the object's initializer is its value (ir_cobj_fold/3)
+ir_gconst(E, T, C) :- ccl_lang(cpp), compound(E), E \= init(_), ir_cobj_fold(E, 4, E1), E1 \== E, catch(ccl_const_eval(E1, _), _, fail), !, ir_gconst(E1, T, C).
 ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ( ccl_lang(c), sub_atom(N, 0, _, _, '__builtin_'), ck_sub_term(X, E), X = call(F, _), F == id(N) -> ir_fail(unknown_builtin(N)) ; ir_undeclared(N) ).   % ... A NAME THAT NOTHING DECLARES (1.6.74), a builtin's that clang does not know called in its words (1.6.96)
 %% C: A STATIC OBJECT'S INITIALIZER THAT IS NO CONSTANT (1.6.105; C17 6.7.9/4) -- a variable's value, a call of the program's
 %% function, a division or a remainder by zero -- is clang's `initializer element is not a compile-time constant' at the
