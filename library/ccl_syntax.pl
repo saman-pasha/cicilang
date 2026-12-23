@@ -3262,7 +3262,7 @@ ccl_external(Env0, Env, Item) --> ccl_cpp, { ccl_prog_text }, ccl_alias_head, !,
 ccl_external(Env, Env, Item) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), { ccl_prefix_quals(Qs0, Qs2) }, ccl_qname(Env, type, Q), ccl_qdef_kind(Q, K), !,
     ccl_qdef(K, Env, L, Qs0, Qs2, Q, Item).
 ccl_external(Env, Env, static_assert(L, E, Msg)) --> ccl_cpp, ccl_line(L), ccl_kw(static_assert), !, ccl_p('('), ccl_cond_expr(E), ( ccl_p(','), ccl_primary(Msg), ! ; { Msg = none } ), ccl_p(')'), ccl_p(';').
-ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_gnu_inline_item(Base, Item0, Item1), ccl_ovl_item(Item1, Item) }.
+ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_tn_result(Item0, Base, L), ccl_gnu_inline_item(Base, Item0, Item1), ccl_ovl_item(Item1, Item) }.
 %% CLANG'S `overloadable' IN C (1.6.196; clang's Attributes in Clang: "allows functions to be overloaded in C"): a declaration that has
 %% it is a function of its own whose name in the unit is its symbol, the Itanium name of the function by its parameters, `_Z1fi',
 %% with gattr(ovl(Name, Line)) on its result; a call by the name written chooses one (ccl_ovl_pick/3). Two such functions were
@@ -5663,6 +5663,7 @@ ccl_cr_body(nested(base(_, Ss)), F) :- !, ccl_cr_bodies(Ss, F).
 ccl_cr_body(_, _).
 %% what a declaration of a file's, a namespace's or a block's names, for the walk
 ccl_cr_enumerator(_-enr).
+ccl_cr_enumerator(m(_, enr, _)).
 ccl_cr_decl(declare(L, base(_, Ss)), L, Es) :- findall(N-K, ( member(S, Ss), ccl_cr_spec(S, N, K) ), Es).
 ccl_cr_decl(typedef(L, Vs), L, Es) :- findall(E, ( Vs = [var(_, base(_, Ss), _)|_], member(S, Ss), ccl_cr_spec(S, N, K), E = N-K ; member(var(N, T, _), Vs), atom(N), E = N-td(T) ), Es).
 ccl_cr_decl(declaration(L, _, base(_, Ss), Vs), L, Es) :- findall(E, ( member(S, Ss), ccl_cr_spec(S, N, K), E = N-K ; member(var(N, _, _), Vs), atom(N), E = N-obj ), Es).
@@ -5683,7 +5684,7 @@ ccl_cr_blocks(T, F) :- ( compound(T), functor(T, K, _), \+ memberchk(K, [expr, d
 ccl_cr_blocks_l([], _).
 ccl_cr_blocks_l([A|As], F) :- ( is_list(A) -> ccl_cr_blocks_l(A, F) ; ccl_cr_blocks(A, F) ), ccl_cr_blocks_l(As, F).
 ccl_cr_block([], _, _).
-ccl_cr_block([I|Is], Es0, F) :- ( nonvar(I), ccl_cr_decl(I, L, Ns) -> ccl_cr_block_names(Ns, L, F, Es0, Es) ; Es = Es0 ), ccl_cr_block(Is, Es, F).
+ccl_cr_block([I|Is], Es0, F) :- ( nonvar(I), ccl_cr_decl(I, L, Ns0) -> ( member(Tg-tag, Ns0), member(e(Tg, tag, _), Es0) -> exclude(ccl_cr_enumerator, Ns0, Ns) ; Ns = Ns0 ), ccl_cr_block_names(Ns, L, F, Es0, Es) ; Es = Es0 ), ccl_cr_block(Is, Es, F).
 ccl_cr_block_names([], _, _, Es, Es).
 ccl_cr_block_names([N-K|Ns], L, F, Es0, Es) :- ( member(e(N, K0, L0), Es0), ccl_cr_block_again(K0, K, N, W, Nt) -> ccl_refuse_noted_on(F, L, W, [n(F, L0, Nt)]), Es1 = Es0 ; Es1 = [e(N, K, L)|Es0] ), ccl_cr_block_names(Ns, L, F, Es1, Es).
 ccl_cr_block_again(tag, tag, N, W, Nt) :- !, ccl_cr_fault(tag, tag, N, W, Nt).
@@ -5697,7 +5698,8 @@ ccl_cr_block_again(K0, K, N, W, Nt) :- ccl_cr_again(K0, K, N, W, Nt).
 ccl_cr_member(M, _) :- ( nb_current('$ccl_lib_unit', yes) ; \+ is_list(M) ), !.
 ccl_cr_member(M, Sp) :- ccl_cr_member_(M, Sp).
 ccl_cr_member_([], _).
-ccl_cr_member_([X|Xs], Sp) :- findall(m(N, K, L), ( ccl_cr_entry(X, N, K), ( N = '$ctor' -> Sp = s(L, _, _) ; N = '$dtor' -> Sp = s(L, _, _) ; atom(N) -> ccl_member_line(Sp, N, L) ; Sp = s(L, _, _) ) ), Es), ccl_cr_entries(Es), ccl_cr_member_(Xs, Sp).
+ccl_cr_member_([X|Xs], Sp) :- findall(m(N, K, L), ( ccl_cr_entry(X, N, K), ( N = '$ctor' -> Sp = s(L, _, _) ; N = '$dtor' -> Sp = s(L, _, _) ; atom(N) -> ccl_member_line(Sp, N, L) ; Sp = s(L, _, _) ) ), Es0),
+    ( member(m(Tg, tag, _), Es0), nb_current('$ccl_cr_ms', Ms), member(m(Tg, tag, _), Ms) -> exclude(ccl_cr_enumerator, Es0, Es) ; Es = Es0 ), ccl_cr_entries(Es), ccl_cr_member_(Xs, Sp).
 ccl_cr_entries([]).
 ccl_cr_entries([m(N, K, L)|Es]) :- nb_current('$ccl_cr_ms', Ms), ( member(m(N, K0, L0), Ms), ccl_cr_fault(K0, K, N, W, Nt) -> ccl_here(F, _), ccl_refuse_noted_on(F, L, W, [n(F, L0, Nt)]) ; b_setval('$ccl_cr_ms', [m(N, K, L)|Ms]) ), ccl_cr_entries(Es).
 ccl_cr_entry(typedef(_, Vs), N, td(T)) :- member(var(N, T, _), Vs), atom(N).
@@ -5875,7 +5877,7 @@ ccl_member_decl(Env, [method(L, Qs, T, operator(conv(T)), [], false, Body)|As]) 
 ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)|As]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !,
     ccl_params(Env, Ps, V), ccl_p(')'), ccl_method_quals(Qs1a), { ccl_nothrow_prefix(Qs1a, Qs1) }, ccl_ctor_rest(Env, Ps, Inits, Body), { append(Qs0, Qs1, Qs2), ( V == true -> Qs = [ctor_va|Qs2] ; Qs = Qs2 ), ccl_ctor_attrs(Ps, As) }.   % a constructor's ellipsis, `ctor_va' (1.6.152)
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
-ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
+ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !, { ccl_tn_defines(Base, L, 'the result type of a function') },   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10n), ccl_nothrow_qual(L, Name, Ps, Ret, Qs10n, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
 ccl_member_decl(Env, Ms) --> ccl_line(L), { b_setval('$ccl_mnotes', m([])) }, ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0b), ccl_member_notes(Ms0b, Ms0) }, ccl_member_end(L, Ms0),
@@ -6768,7 +6770,13 @@ ccl_type_id(Env, Sto, Base, T) --> { ccl_dep_mark(CG) }, ccl_decl_specs(Env, typ
 %% a function's result were taken
 ccl_tn_defines(Base, L, Wh) :- ( nb_current('$ccl_lib_unit', yes) -> true ; ccl_tn_def(Base, K, Tag, _), nonvar(L) -> ( ccl_lang(cpp) -> ccl_here(F, _), ccl_tn_def_name(Tag, K, Wh, F, L, W), ( W == '(null)' -> Q = '' ; Q = '\'' ), ccl_refuse_on(F, L, [Q, W, Q, ' cannot be defined in ', Wh], left(W)) ; nb_setval('$ccl_tn_tag', yes) ) ; true ).
 ccl_tn_def(base(_, Sps), K, Tag, B) :- is_list(Sps), member(Sp, Sps), compound(Sp), ( Sp = struct(Tag, B), K = struct ; Sp = union(Tag, B), K = union ; Sp = class(K, Tag, _, B) ; Sp = enum(Tag, B), K = enum ; Sp = enum_class(Tag, B), K = enum ), is_list(B), !.
-ccl_tn_def_name(Tag, K, Wh, F, L, W) :- ( atom(Tag), Tag \== anon -> W = Tag ; Wh == 'a parameter type', K == enum -> W = '(null)' ; catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat(['(unnamed ', K, ' at ', F, ':', L, ':', C, ')'], W) ).
+ccl_tn_def_name(Tag, K, Wh, F, L, W) :- ( atom(Tag), Tag \== anon -> ( Wh == 'a parameter type' -> W = Tag ; ccl_tn_path(P), atom_concat(P, Tag, W) ) ; Wh == 'a parameter type', K == enum -> W = '(null)' ; catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat(['(unnamed ', K, ' at ', F, ':', L, ':', C, ')'], W) ).
+%% ... with the class's or the namespace's path, where no block is open
+ccl_tn_path(P) :- ( ccl_in_block -> P = '' ; nb_current('$ccl_cls_keys', [K|_]), atom(K), K \== none, atom_concat('::', K1, K) -> atom_concat(K1, '::', P) ; ccl_ns_path_now(Ss), ccl_tn_segs(Ss, P) ).
+ccl_tn_segs([], '').
+ccl_tn_segs([S|Ss], P) :- ccl_tn_segs(Ss, P0), ( S == anon -> atom_concat('(anonymous namespace)::', P0, P) ; nb_current('$ccl_inl_ns', Is), memberchk(S, Is) -> P = P0 ; atomic_list_concat([S, '::', P0], P) ).
+ccl_tn_result(I, Base, L) :- ( ccl_lang(cpp), ccl_tn_def(Base, _, _, _), ( I = function(_, _, _, _, _, _, _) ; ( I = declaration(_, _, _, Vs) ; I = typedef(_, Vs) ), member(var(_, T, _), Vs), ccl_tn_fn(T) ) -> ccl_tn_defines(Base, L, 'the result type of a function') ; true ).
+ccl_tn_fn(T) :- compound(T), ( T = fn(_, _, _) ; T = ptr(_, T1), ccl_tn_fn(T1) ; T = arr(_, T1), ccl_tn_fn(T1) ), !.
 %% C: A TAG THAT AN EXPRESSION'S TYPE NAME DEFINES IS DECLARED BEFORE ITS STATEMENT (1.6.203; C17 6.2.1/4 and /7): `int k = sizeof(struct s
 %% { char c[3]; }); struct s l;' was `variable has incomplete type 'struct s'', a valid program refused, and a second definition of s after it was taken.
 %% The read's tree has `struct s { ... };' as an item before the statement, the type name keeping its tag alone; an if's, a loop's and a switch's
@@ -7081,6 +7089,11 @@ ccl_musttail_stmt(args(L), _, _) :- !, ( ccl_prog_text -> ccl_say_note(L, '\'cla
 ccl_musttail_stmt(at(L, Sp), SL, S) :- ( functor(S, return, _) -> ccl_here(F, _), ( S = return(_, E) -> ccl_mt_kind(E, K) ; K = other ), ccl_gnu_note(mt(F, SL, L, Sp, K)) ; ccl_prog_text -> atomic_list_concat(['\'', Sp, '\' attribute only applies to return statements'], W), ccl_say_note(L, W, error, []) ; true ).
 ccl_mt_kind(paren(E), K) :- !, ccl_mt_kind(E, K).
 ccl_mt_kind(E, K) :- ( E = call(_, _) -> K = call ; K = other ).   % a return of a call, or of another value, told apart from the others of its line
+%% C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.203; [stmt.pre]/1, its scope the statement's own, [stmt.select]/1): `if (n) int z = 1;',
+%% `for (;;) struct s { int a; } v;' were `could not read this item'. C has none there
+ccl_substmt(Env, block([D])) --> ccl_cpp, ccl_sub_decl_ahead, ccl_push_scope, ccl_block_item(Env, _, D), ccl_pop_scope, !.
+ccl_substmt(Env, S) --> ccl_statement(Env, S).
+ccl_sub_decl_ahead(S, S) :- S = [tok(kw, K, _), tok(Kd, V, _)|_], ( memberchk(K, [struct, union, enum, class, typedef, static, constexpr, register, extern, using]) -> true ; memberchk(K, [int, char, short, long, float, double, signed, unsigned, bool, wchar_t, auto, const, volatile, char8_t, char16_t, char32_t]), \+ ( Kd == p, memberchk(V, ['(', '{']) ) ).
 ccl_statement(Env, S) --> ccl_line(L), ccl_comma_here(S0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L) }, ccl_statement_(Env, S), { b_setval('$ccl_stmt_line', O), ccl_unseq_here(S, S0) }.
 %% ... C++'S -Wunsequenced AT THE READ (1.6.196, ir_unseq_words/2), a held word of the function; in a template none, whose instance would say it with clang's note
 ccl_unseq_here(S, S0) :- ( ccl_lang(cpp), ccl_unseq_asked(S) -> ( S = '$splice'(Ss) -> true ; S = block([D|_]), S0 = [tok(kw, _, _)|_] -> Ss = [D] ; Ss = [S] ), forall(( member(S1, Ss), compound(S1), arg(1, S1, L), integer(L) ), ( catch(ir_unseq_words(S1, Ws), _, fail), Ws \== [], ccl_held_here(Ws, L, S0) -> true ; true )) ; true ).
@@ -7115,21 +7128,21 @@ ccl_statement_(Env, if_consteval(L, Neg, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw
 %% __specialized_algorithm<...>; _SpecialAlg::__has_algorithm)', stopped the read of `<algorithm>' at line
 %% 6136 of 14177. A PARTIAL READ IS SILENT (0.44), so the summary simply held no `sort'.
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), ccl_p('('), ccl_for_init(Env, Init), !,
-    ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_stmt_items(Init1, [if_constexpr(L, C, T, E)], Items) }.
-ccl_statement_(Env, if_constexpr(L, C, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), !, ccl_p('('), ccl_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ).   % C++17: decided at compile time
+    ccl_expr(C), ccl_p(')'), ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_stmt_items(Init1, [if_constexpr(L, C, T, E)], Items) }.
+ccl_statement_(Env, if_constexpr(L, C, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), !, ccl_p('('), ccl_expr(C), ccl_p(')'), ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ).   % C++17: decided at compile time
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_for_init(Env, Init), !,                       % C++17: if (init; cond), a block of the two
-    ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, T), ccl_init_redef(Init1, E), ccl_init_stmt_items(Init1, [if(L, C, T, E)], Items) }.
+    ccl_truth_expr(C), ccl_p(')'), ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, T), ccl_init_redef(Init1, E), ccl_init_stmt_items(Init1, [if(L, C, T, E)], Items) }.
 %% C++26's `if (auto [a, b] = e)' ([stmt.pre]/2: a structured binding as the condition, the OBJECT converted to bool):
 %% a temporary holds e, the names bind into it (bindings(L, yes, Ns, id(Tmp)), the desugaring's deferred road), and
 %% the test is the temporary's -- a class through its operator bool, as any condition is
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_bind_cond(L, Tmp, Ds), ccl_p(')'), !,
-    ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { append(Ds, [if(L, id(Tmp), T, E)], Items) }.
+    ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { append(Ds, [if(L, id(Tmp), T, E)], Items) }.
 ccl_statement_(Env, block([D, if(L, id(N), T, E)])) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !,   % if (T x = e): the declaration, then the test of x
-    ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ), { ccl_cond_redef(N, T), ccl_cond_redef(N, E) }.
-ccl_statement_(Env, if(L, C, T, E)) --> ccl_line(L), ccl_kw(if), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, T), ( ccl_kw(else), !, ccl_statement(Env, E) ; { E = none } ).
+    ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_cond_redef(N, T), ccl_cond_redef(N, E) }.
+ccl_statement_(Env, if(L, C, T, E)) --> ccl_line(L), ccl_kw(if), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ).
 ccl_statement_(Env, for(L, none, none, none, block([D, if(L, not(id(N)), break(L), none), S]))) --> ccl_cpp, ccl_line(L), ccl_kw(while), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !, ccl_statement(Env, S), { ccl_cond_redef(N, S) }.   % while (T x = e): x made and tested in each pass (1.6.78)
-ccl_statement_(Env, while(L, C, S)) --> ccl_line(L), ccl_kw(while), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_statement(Env, S).
-ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_statement(Env, S), ccl_kw(while), ccl_p('('), ccl_line(LC), { ccl_do_line_note(L, LC), ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', LC) }, ccl_truth_expr(C), { b_setval('$ccl_stmt_line', O) }, ccl_p(')'), ccl_p(';').   % the condition's calls at its own line (1.6.74, ccl_do_line_note/2)
+ccl_statement_(Env, while(L, C, S)) --> ccl_line(L), ccl_kw(while), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_substmt(Env, S).
+ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_substmt(Env, S), ccl_kw(while), ccl_p('('), ccl_line(LC), { ccl_do_line_note(L, LC), ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', LC) }, ccl_truth_expr(C), { b_setval('$ccl_stmt_line', O) }, ccl_p(')'), ccl_p(';').   % the condition's calls at its own line (1.6.74, ccl_do_line_note/2)
 %% A `for' IS A BLOCK (C17 6.8.5/5, [stmt.for]/1; 0.264): its init's names end with it, as a compound statement's do --
 %% `double m = 0.5; for (int m = 0; ...) ...; println("{}", m);' printed the double by `%d', the loop's int still in scope
 ccl_statement_(Env, S) --> ccl_line(L), ccl_kw(for), !, ccl_p('('), ccl_push_scope, ccl_for_rest(Env, L, S), ccl_pop_scope.
@@ -7143,9 +7156,9 @@ ccl_statement_(_, continue(L)) --> ccl_line(L), ccl_kw(continue), !, ccl_p(';').
 ccl_statement_(_, igoto(L, E)) --> ccl_line(L), ccl_kw(goto), ccl_p('*'), !, ccl_expr(E), ccl_p(';').   % GNU'S COMPUTED GOTO, `goto *p;' (1.6.79)
 ccl_statement_(_, goto(L, N)) --> ccl_line(L), ccl_kw(goto), !, ccl_id(N), ccl_p(';').
 ccl_statement_(Env, block([Init1, switch(L, E, S)])) --> ccl_cpp, ccl_line(L), ccl_kw(switch), ccl_p('('), ccl_for_init(Env, Init), !,                % C++17: switch (init; e)
-    ccl_expr(E), ccl_p(')'), ccl_statement(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, S) }.
+    ccl_expr(E), ccl_p(')'), ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, S) }.
 ccl_statement_(Env, block([D, switch(L, id(N), S)])) --> ccl_cpp, ccl_line(L), ccl_kw(switch), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !, ccl_statement(Env, S), { ccl_cond_redef(N, S) }.   % switch (T x = e) (1.6.78)
-ccl_statement_(Env, switch(L, E, S)) --> ccl_line(L), ccl_kw(switch), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_statement(Env, S).
+ccl_statement_(Env, switch(L, E, S)) --> ccl_line(L), ccl_kw(switch), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_substmt(Env, S).
 %% A LABEL'S BODY MAY BE A DECLARATION, which is a statement in C++ ([stmt.label], and C23's rule too):
 %% libc++'s sort writes `case 2: __destruct_n __d(0); ...' and the read of `<algorithm>' stopped there.
 ccl_statement_(Env, case(L, E, S)) --> ccl_line(L), ccl_kw(case), !, ccl_comma_here(CS), { b_setval('$ccl_in_case', yes) }, ccl_cond_expr(E0), ( ccl_p('...') -> ccl_cond_expr(E1), { E = gnu_range(E0, E1) } ; { E = E0 } ), ccl_p(':'), { b_setval('$ccl_in_case', no), ccl_uneval_at(L, E, CS), ccl_ovf_full_at(L, E, CS), ccl_comma_at(L, E, CS, all), ccl_cpp_ub_check(L, E, ['case value is not a constant expression']), ccl_undecl_operand(E) }, ccl_label_body(Env, S).   % its commas (1.6.184)   % GNU'S CASE RANGE, `case 1 ... 3:' (1.6.79), its bounds the lowering's (ir_case_ranges/2)
@@ -7190,11 +7203,11 @@ ccl_var_name(var(N, _, _), N) :- atom(N), !.
 ccl_var_name(T, N) :- compound(T), \+ T = init(_), arg(_, T, X), ccl_var_name(X, N).
 ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init)), { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
 %% C++: for (decl : range) S is for_each(L, var(N, T, none), Range, S); `auto', `auto &', `auto &&', `auto *' read as such
-ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_statement(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_range_stmt(L, Decl, R, S, Out) }.   % C++20: for (init; x : xs)
-ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_statement(Env, S), { ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
-ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D), ccl_p(';'), !, ccl_opt_expr(Step), ccl_p(')'), ccl_statement(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
+ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_range_stmt(L, Decl, R, S, Out) }.   % C++20: for (init; x : xs)
+ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_substmt(Env, S), { ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
+ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D), ccl_p(';'), !, ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
     { ccl_cond_redef(N, S), ( Step \== none, ccl_names_id(N, Step) -> ccl_gensym('$fstep', Lab), ccl_cont_goto(S, Lab, S1), ccl_cleanup_for(L, Init, none, none, block([D, if(L, not(id(N)), break(L), none), S1, label(L, Lab, expr(L, Step))]), Out) ; ccl_cleanup_for(L, Init, none, Step, block([D, if(L, not(id(N)), break(L), none), S]), Out) ) }.
-ccl_for_rest(Env, L, Out) --> ccl_for_init(Env, Init), ccl_opt_expr(C0), { ccl_iop_truth(C0, C) }, ccl_p(';'), ccl_opt_expr(Step), ccl_p(')'), ccl_statement(Env, S), { ccl_cleanup_for(L, Init, C, Step, S, Out) }.
+ccl_for_rest(Env, L, Out) --> ccl_for_init(Env, Init), ccl_opt_expr(C0), { ccl_iop_truth(C0, C) }, ccl_p(';'), ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S), { ccl_cleanup_for(L, Init, C, Step, S, Out) }.
 %% ... AND ITS STEP NAMES IT ([stmt.for]/1, [stmt.pre]/2; 1.6.79, 1.6.80): `for (; int x = next(); s += x)' was `use of undeclared
 %% identifier 'x'', the step standing outside the body's block that declares x. The step is the block's last statement, behind a
 %% label of the desugaring's own, `{ statement expression ; }' as [stmt.for]/1 writes it, and each `continue' of the body's own

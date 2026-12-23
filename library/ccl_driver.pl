@@ -5263,7 +5263,7 @@ dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(c
 dr_anon_records(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts), dr_an_scan(Ts, none, [file], Ws), Ws \== [].
 dr_an_scan([], _, _, []).
 dr_an_scan([T|Ts], P, [C|Cs], Ws) :-
-    ( T = tok(kw, K, L), memberchk(K, [struct, union, class]), Ts = [tok(p, '{', _)|B], dr_an_start(P), dr_group_braces(B, 0, In, [tok(p, ';', _)|_]) -> dr_an_words(K, L, P, C, In, W0)
+    ( T = tok(kw, K, L), memberchk(K, [struct, union, class]), Ts = [tok(p, '{', _)|B], dr_an_start(P), dr_group_braces(B, 0, In, Af), Af = [tok(p, ';', _)|_] -> dr_an_words(K, L, P, C, In, W0)
     ; memberchk(C, [record, file]), dr_an_start(P), dr_an_nothing([T|Ts], W0) -> true ; W0 = [] ),
     ( T = tok(p, '{', _) -> dr_an_brace(P, K1), Cs1 = [K1, C|Cs] ; T = tok(p, '}', _), Cs = [_|_] -> Cs1 = Cs ; Cs1 = [C|Cs] ),
     ( T = tok(p, '}', L9), C == record -> P1 = tok(id, '}', L9) ; dr_an_prev(P, T, P1) ), append(W0, Ws1, Ws), dr_an_scan(Ts, P1, Cs1, Ws1).   % what follows a record's brace is its declaration's, `struct G { int g; } const;'

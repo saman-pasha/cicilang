@@ -952,31 +952,27 @@ pp_directive_line(d(A), Body) :- atom_codes(A, Cs), pp_ws(Cs, R), pp_hash_intro(
 pp_lex_line(N, A0, Toks) :- nb_getval('$pp_top', yes), ( ccl_ucn_text(A0) -> true ; ccl_lex_atom_marked(A0, N, Ts, _), ( memberchk(tok(other, _, _), Ts) ; memberchk(h(tok(other, _, _), _), Ts) ) ), ccl_rc_on, pp_lit_mend(A0, N, A1), !, pp_lex_line(N, A1, Toks).
 pp_lex_line(N, A, Toks) :-
     (   ( ccl_digit_quotes(A, A1) -> ccl_lex_atom_marked(A1, N, T0, Rest), ccl_quotes_joined(T0, A, T) ; ccl_lex_atom_marked(A, N, T, Rest) ) -> ( Rest \== [], nb_getval('$pp_top', yes) -> pp_lex_refuse(N) ; true ),
-        ( nb_getval('$pp_top', yes), ( memberchk(tok(other, _, _), T) ; memberchk(h(tok(other, _, _), _), T) ), ccl_rc_on -> pp_stray(A, N, T, Toks) ; nb_current('$pp_spelled_out', yes), once(( memberchk(tok(other, _, _), T) ; memberchk(h(tok(other, _, _), _), T) )), pp_e_quotes(A, N, T), fail ; Toks = T ), ( nonvar(T0), T0 \== T -> true ; pp_lit_warns(A, T) )   % ... a constant that no space parts from a number is converted nowhere (1.6.196)
+        ( nb_getval('$pp_top', yes), ( memberchk(tok(other, _, _), T) ; memberchk(h(tok(other, _, _), _), T) ), ccl_rc_on -> pp_stray(A, N, T, Toks) ; nb_current('$pp_spelled_out', yes), once(( memberchk(tok(other, _, _), T) ; memberchk(h(tok(other, _, _), _), T) ; sub_atom(A, _, 2, _, '\'\'') )), pp_e_quotes(A, N, T), fail ; Toks = T ), ( nonvar(T0), T0 \== T -> true ; pp_lit_warns(A, T) )   % ... a constant that no space parts from a number is converted nowhere (1.6.196)
     ;   Toks = [] ).
 %% A CHARACTER THAT BEGINS NO TOKEN, IN A BUILD THAT GOES ON (1.6.203; clang's lexer, tok::unknown): `@', a backquote, a `\' and a
 %% quote that its line does not close ended the read with one error, and every later error of the file was lost. Each is a token that fits
 %% no place, tok(other, Code, Line), at which its item stops with the words of what the place wanted, and the read goes on from the
-%% next. A literal left open takes the rest of its line, `missing terminating '"' character [-Winvalid-pp-token]', and `''' is `empty
-%% character constant'; a character past ASCII between tokens is an error of its own, `unexpected character <U+201C>' or, where a name
+%% next. A literal left open takes the rest of its line (its warning is pp_lit_toks/2's); a character past ASCII between tokens is an error of its own, `unexpected character <U+201C>' or, where a name
 %% may go on with it, `not allowed at the start of an identifier', and is left out
 pp_stray(A, N, T0, Toks) :- atom_codes(A, Cs), pp_current_file(F),
-    (   pp_open_quote(Cs, none, Cs1, Q) -> pp_open_warn(F, N, Q), ( nb_current('$pp_open_quotes', Qs) -> true ; Qs = [] ), nb_setval('$pp_open_quotes', [F-N|Qs]),
+    (   pp_open_quote(Cs, none, Cs1, Q) -> ( nb_current('$pp_open_quotes', Qs) -> true ; Qs = [] ), nb_setval('$pp_open_quotes', [F-N|Qs]),
         atom_codes(A1, Cs1), ( ccl_lex_atom_marked(A1, N, T1, _) -> true ; T1 = [] ), pp_stray_toks(T1, F, T2), append(T2, [h(tok(other, Q, N), ['$sp'])], Toks)
     ;   pp_stray_toks(T0, F, Toks) ).
 %% ... -E says a literal left open and an empty constant, and writes the line as it is
-pp_e_quotes(A, N, T) :- pp_says(F), atom_codes(A, Cs), ( append(_, [X, tok(other, 0'', _)|_], T), pp_unwrap(X, tok(other, 0'', _), _) -> pp_empty_warn(F, N) ; true ), ( pp_open_quote(Cs, none, _, Q) -> pp_open_warn(F, N, Q) ; true ).
+pp_e_quotes(A, N, T) :- pp_says(F), atom_codes(A, Cs), ( member(X, T), pp_unwrap(X, tok(lit, E, _), _), memberchk(E, ['\'\'', 'L\'\'', 'u\'\'', 'U\'\'', 'u8\'\'']) -> pp_warn(F, N, ['empty character constant'], ' [-Winvalid-pp-token]') ; true ), ( pp_open_quote(Cs, none, _, Q) -> pp_open_warn(F, N, Q) ; true ).
 pp_stray_toks([], _, []).
-pp_stray_toks([X, tok(other, C, N)|Ts0], F, Us) :- C >= 128, pp_unwrap(X, tok(K, V, L), HS), memberchk(K, [id, kw]), atom(V), !,   % ... in a name, which goes on with it, as clang's lexer carries on
+pp_stray_toks([X, tok(other, C, N)|Ts0], F, Us) :- integer(C), C >= 128, pp_unwrap(X, tok(K, V, L), HS), memberchk(K, [id, kw]), atom(V), !,   % ... in a name, which goes on with it, as clang's lexer carries on
     dr_hex4(C, H), pp_warn(F, N, ['character <U+', H, '> not allowed in an identifier'], error), atom_codes(V, Vs), append(Vs, [C], Vs1), ( Ts0 = [tok(K2, V2, _)|Ts1], memberchk(K2, [id, kw]), atom(V2) -> atom_codes(V2, C2), append(Vs1, C2, Vs2), Ts = Ts1 ; Vs2 = Vs1, Ts = Ts0 ),
     atom_codes(V1, Vs2), ( HS == [] -> X1 = tok(id, V1, L) ; X1 = h(tok(id, V1, L), HS) ), pp_stray_toks([X1|Ts], F, Us).
-pp_stray_toks([X, T|Ts], F, Us) :- pp_unwrap(X, tok(other, C, _), _), memberchk(C, "LuU"), T = tok(other, Q, _), memberchk(Q, [0'', 0'"]), !, pp_stray_toks([T|Ts], F, Us).
-pp_stray_toks([X, tok(other, 0'', _)|Ts], F, [X|Us]) :- pp_unwrap(X, tok(other, 0'', N), _), !, pp_empty_warn(F, N), pp_stray_toks(Ts, F, Us).
-pp_stray_toks([X|Ts], F, Us) :- pp_unwrap(X, tok(other, C, N), _), C >= 128, !,
+pp_stray_toks([X|Ts], F, Us) :- pp_unwrap(X, tok(other, C, N), _), integer(C), C >= 128, !,
     dr_hex4(C, H), ( catch(ccl_id_cp(more, C), _, fail) -> W = ['character <U+', H, '> not allowed at the start of an identifier'] ; W = ['unexpected character <U+', H, '>'] ), pp_warn(F, N, W, error), pp_stray_toks(Ts, F, Us).
 pp_stray_toks([X|Ts], F, [X|Us]) :- pp_stray_toks(Ts, F, Us).
 pp_warn_top(L, Ws, Fl) :- ( pp_says(F) -> pp_warn(F, L, Ws, Fl) ; true ).
-pp_empty_warn(F, N) :- pp_warn(F, N, ['empty character constant'], ' [-Winvalid-pp-token]').
 pp_open_warn(F, N, Q) :- ( Q =:= 0'" -> W = 'missing terminating \'"\' character' ; W = 'missing terminating \' character' ), pp_warn(F, N, [W], ' [-Winvalid-pp-token]').
 %% the line up to a quote that nothing closes, less its literal's prefix, and the quote; a digit separator is none, and a line of a raw
 %% string is not cut
