@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_static_places(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
 %% being walked, where clang++ says `use of undeclared identifier 'nope'' at the definition. It is asked of the program's function
@@ -124,6 +124,15 @@ cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
+%% C++20'S USING-DECLARATIONS OF ENUMERATIONS BELOW C++20 (1.6.196; [enum.udecl], [namespace.udecl]/8; clang's -Wc++20-extensions): `using enum E;' is
+%% clang++'s `using enum declaration is a C++20 extension' and `using E::a;' of a scoped enumeration's enumerator `using declaration naming a
+%% scoped enumerator is a C++20 extension', in a namespace, a block and a class, each at its line; they said nothing. In the program's text,
+%% where the reader met such a using (`'$ccl_prog_using'')
+cpp_using_words(Units) :- \+ ccl_std_at_least(20), ( nb_current('$ccl_ue_mlines', MLs) -> true ; MLs = [] ), ( nb_current('$ccl_prog_using', yes) -> true ; MLs \== [] ), !, forall(member(ML, MLs), cpp_at_line(ML, cpp_warn(cxx20_using(enum)))),
+    findall(L-W, ( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), cpp_using_word(I, L, W) ), Ws), forall(member(L-W, Ws), cpp_at_line(L, cpp_warn(cxx20_using(W)))).
+cpp_using_words(_).
+cpp_using_word(T, L, W) :- compound(T), ( T = using(L, U), integer(L) -> ( U = enum(_) -> W = enum ; U = name(scoped(P, N)), atom(N), last(P, E), cpp_scoped_enum_of(E, N), W = name ) ; arg(_, T, A), cpp_using_word(A, L, W) ).
+cpp_scoped_enum_of(E, N) :- atom(E), ccl_scoped_enum(E), catch(ccl_tag(E, Es), _, fail), is_list(Es), memberchk(enumerator(N, _), Es), !.
 %% A STATIC DATA MEMBER OF A LOCAL CLASS OR OF AN UNNAMED ONE (1.6.196; [class.local]/3, [class.static.data]/2) is clang++'s `static data member
 %% 'x' not allowed in local struct 'q'' or `... in anonymous struct', each at its line: `struct { static const int x = 4; } a;' built. The scope
 %% that decides is the innermost of a function and a class of no name, a typedef's among them; asked where the reader noted a static data

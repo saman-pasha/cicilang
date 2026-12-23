@@ -2510,6 +2510,9 @@ ir_ptr_warn(_, _, _, _).
 %% after the promotions; a signed target holds its own range, an unsigned one its width's values and the negative ones that fit
 %% its width as signed (`unsigned u = -1;' is the sign's warning, which clang says not by default), and `_Bool' every value.
 %% It built with no word
+%% ... AND AN ARM OF A CONDITIONAL AND THE RIGHT OPERAND OF A COMMA EACH ITS OWN (1.6.196; clang's CheckConditionalOperator): `char c = n ? 300 : 1;' and
+%% `char d = (n, 400);' said nothing; the arm that a constant condition leaves out says none
+ir_const_conv_warn(E, _, T) :- ir_conv_arms(E, Es), !, forall(member(A, Es), ( catch(ccl_type_of(A, AT), _, fail) -> ir_const_conv_warn(A, AT, T) ; true )).
 ir_const_conv_warn(E, ET, T) :- ir_const_conv_word(E, ET, T, W), !, ir_warn(W).
 ir_const_conv_warn(_, _, _).
 ir_const_conv_word(E, _, T, W) :- ir_lit_past64(E), !, ULL = base([], [unsigned, long, long]), ir_const_conv_word(cast(ULL, E), ULL, T, W).   % a literal past 64 bits is clang's unsigned long long of its low bits after its error (1.6.188, pp_big_past64/1)
@@ -2517,6 +2520,9 @@ ir_const_conv_word(E, ET, T, W) :- ir_uchar_conv_word(E, ET, T, W), W \== none, 
 ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
 ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
 ir_lit_past64(E) :- nonvar(E), E =.. [K, big(A)], memberchk(K, [int, uint, long, ulong]), catch(pp_big_past64(A), _, fail), !.
+ir_conv_arms(cond(C, A, B), Es) :- ( catch(ccl_const_eval(C, V), _, fail), number(V) -> ( V =:= 0 -> Es = [B] ; Es = [A] ) ; Es = [A, B] ).
+ir_conv_arms(comma(_, B0), [B]) :- ( B0 = paren(B) -> true ; B = B0 ), \+ B = cond(_, _, _).   % ... of the comma its operand alone, as clang asks it
+ir_conv_arms(paren(E), Es) :- ir_conv_arms(E, Es).
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
 %% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),
 %% g(\n 300, 4);' said it at the statement's line

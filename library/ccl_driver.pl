@@ -5090,6 +5090,8 @@ dr_warn_words(noproto_args(none), 'passing arguments to a function without a pro
 dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
 dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
     atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
+dr_warn_words(field_uninit(F), M, ' [-Wuninitialized]') :- !, atomic_list_concat(['field \'', F, '\' is uninitialized when used here'], M).   % 1.6.196, cpp_ctor_uninit_warn/3
+dr_warn_words(cxx20_using(K), M, ' [-Wc++20-extensions]') :- !, ( K == enum -> M = 'using enum declaration is a C++20 extension' ; M = 'using declaration naming a scoped enumerator is a C++20 extension' ).   % 1.6.196, cpp_using_words/1
 dr_warn_words(alignof_gnu(Sp), M, ' [-Wgnu-alignof-expression]') :- !, atomic_list_concat(['\'', Sp, '\' applied to an expression is a GNU extension'], M).   % 1.6.168
 dr_warn_words(uneval_side(_, _, _), 'expression with side effects has no effect in an unevaluated context', ' [-Wunevaluated-expression]') :- !.   % 1.6.168 (ir_uneval_stmt/1)
 dr_warn_words(unseq(modmod, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['multiple unsequenced modifications to \'', N, '\''], M).   % 1.6.168 (ir_unseq_stmt/1)

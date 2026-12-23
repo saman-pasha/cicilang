@@ -154,3 +154,8 @@ sys-redef|w|sysredef1.c|-isystem sysm
 sys-redef|w|sysredef1.cpp|-isystem sysm
 sys-redef|w|sysredef2.c|-isystem sysm
 sys-redef|w|sysredef2.cpp|-isystem sysm
+cond-conv|w|condconv1.c|
+cond-conv|w|condconv1.cpp|
+using-ext|w|usingext1.cpp|
+using-ext|w|usingext1.cpp|-std=c++20
+field-uninit|w|fielduninit1.cpp|

@@ -6483,6 +6483,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A BASE NAMED BY A TYPEDEF OR AN ALIAS OF A TEMPLATE'S INSTANCE GIVES ITS MEMBERS BEFORE THE GLOBAL MACROS (1.6.196;
   `ccl_cls_alias_key/3`): `typedef R<int> IR; struct A : IR { int f() const { return format(3); } };` was `macro
   'format' failed`, for the program's own classes. `test/c/group196/E/libmacro4.cpp`. (1.6.196)
+- C++20'S USING-DECLARATIONS OF ENUMERATIONS HAVE THEIR WORD BELOW C++20 (1.6.196; [enum.udecl], [namespace.udecl]/8;
+  `cpp_using_words/1`): `using enum E;` is `using enum declaration is a C++20 extension` and `using E::a;` of a scoped
+  enumeration's enumerator `using declaration naming a scoped enumerator is a C++20 extension`, each at its line in a
+  namespace, a block and a class, whose lines the reader keeps (`ccl_ue_member_line/1`).
+  `test/c/group196/E/usingext1.cpp`. (1.6.196)
 
 ### The mode and the level
 
@@ -7921,6 +7926,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   reference type 'int &' would not be initialized` --, that part's own after it, and `'X' has been explicitly marked
   deleted here` at the member that says so. A template's instance's says none yet. `test/c/group196/E/gonenotes1.cpp`,
   `gonenotes2.cpp`. (1.6.196)
+- A FIELD READ IN A CONSTRUCTOR'S INITIALIZERS BEFORE ITS OWN (1.6.196; [class.base.init]/13; clang's
+  DiagnoseUninitializedFields; `cpp_ctor_uninit_warn/3`): `S() : b(1), a(b) {}` over `int a; int b;`, `a(a)` and a
+  base's initializer that reads a field are clang++'s `field 'b' is uninitialized when used here [-Wuninitialized]`,
+  at the constructor's line. The scalar fields read as values are asked; a call's argument, an address and a parameter
+  of the name are none. `test/c/group196/E/fielduninit1.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -19419,6 +19429,11 @@ in the first topic (The ccllib gate).
   and DriverKit are clang's `thread-local storage is not supported for the current target` at each declarator of a
   thread's object, C's and C++'s; `--target=arm64-apple-macos`, whose version is 10.4 (`dr_llvm_triple/2`), built one.
   `test/c/group196/E/tlstarget1.c`, `tlstarget1.cpp`. (1.6.196)
+- A CONDITIONAL'S ARM AND A COMMA'S RIGHT OPERAND EACH CONVERT WITH A WORD OF THEIR OWN (1.6.196; clang's
+  CheckConditionalOperator; `ir_conv_arms/2` in `ir_const_conv_warn/3`): `char c = n ? 300 : 1;`, nested conditionals'
+  arms, a return's, an argument's and `char d = (n, 400);` are `implicit conversion from 'int' to 'char' changes value
+  from 300 to 44`; the arm that a constant condition leaves out and a conditional under a comma say none, as clang's
+  do. They said nothing. `test/c/group196/E/condconv1.c`, `condconv1.cpp`. (1.6.196)
 
 ### The pipeline
 
@@ -26821,7 +26836,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
   is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
   'k == 4'` with its note is `static assertion failed`, and its `anonymous non-C-compatible type given name for
-  linkage purposes by typedef declaration` is not said; two of a line's words may come in the other order. (1.6.193)
+  linkage purposes by typedef declaration` is not said. (1.6.193)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES

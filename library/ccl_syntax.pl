@@ -1693,6 +1693,8 @@ ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current('$ccl_cls_names'
 ccl_sub_typedef(T, N) :- compound(T), ( T = typedef(N0), atom(N0) -> N = N0 ; T =.. [_|As], member(X, As), ccl_sub_typedef(X, N) ).
 ccl_sub_scoped(T, P) :- compound(T), ( T = scoped(P0, _), is_list(P0) -> P = P0 ; T =.. [_|As], member(X, As), ccl_sub_scoped(X, P) ).
 ccl_prog_using_seen :- ( ccl_prog_text -> nb_setval('$ccl_prog_using', yes) ; true ).
+%% ... and the lines of a class's `using enum E;', whose members stand in its place (1.6.196, cpp_using_words/1)
+ccl_ue_member_line(L) :- ( ccl_prog_text, nb_current('$ccl_ue_mlines', Ls), \+ memberchk(L, Ls) -> nb_setval('$ccl_ue_mlines', [L|Ls]) ; true ).
 %% ... and one that brings an operator function, `using ::operator+;' (1.6.196), under which no operator is hidden (cpp_op_hidden/3)
 ccl_op_using_seen(Q) :- ( Q = scoped(_, operator(_)), ccl_prog_text -> nb_setval('$ccl_op_using', yes) ; true ).
 ccl_prog_add(N) :- ccl_nm_put('$ccl_prog_names', N, yes).
@@ -4914,7 +4916,7 @@ ccl_member_decl(Env, [using(L, name(Q))]) --> ccl_cpp, ccl_line(L), ccl_kw(using
 ccl_member_decl(Env, [using(L, pack(Q))]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_qname(Env, type, Q), ccl_p('...'), ccl_p(';'), !.   % `using Bs::operator()...;' -- the pack form of the same declaration (reader version 115): the desugaring expands it over the bound pack, one using-declaration per base (libc++'s __all_overloads, and the `overloaded' idiom of C++17)
 %% ... AND A CLASS'S using enum (1.6.196; [enum.udecl]/2): each enumerator a name of the class, read as the class's constant `static
 %% constexpr E t = E::t;', so that `S::t' and a member function's t name it; it was dropped, and `S::u' was undeclared
-ccl_member_decl(Env, Ms) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(enum), !, ccl_here_toks(S0), ccl_qname(Env, type, Q), ccl_here_toks(S1), ccl_p(';'),
+ccl_member_decl(Env, Ms) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(enum), !, ccl_here_toks(S0), ccl_qname(Env, type, Q), ccl_here_toks(S1), ccl_p(';'), { ccl_ue_member_line(L) },
     { append(QTs, S1, S0), !, ( ccl_ue_names(Q, _, Ns) -> true ; Ns = [] ), ( nb_current('$ccl_cls_frame', f(Cf)) -> append(Ns, Cf, Cf1), nb_setval('$ccl_cls_frame', f(Cf1)) ; true ), findall(M, ( member(N, Ns), ccl_ue_member_toks(N, L, QTs, Ts), once(phrase(ccl_member_decl(Env, Ms1), Ts, [])), member(M, Ms1) ), Ms) }.
 ccl_member_decl(_, [using(L)]) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, ccl_skip_to_semi.
 ccl_member_decl(Env, [template(L, Ps, M)]) --> ccl_cpp, ccl_line(L), ccl_kw(template), !, { ccl_env_mark(G0) }, ccl_tparams(Env, Ps0, Env1),
