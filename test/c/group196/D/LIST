@@ -418,3 +418,14 @@ eqsign|w|eqsign3.cpp|
 constobj|w|constobj3.c|-std=c23
 wholeerr|w|wholeerr1.c|
 wholeerr|w|wholeerr2.c|
+paramint|w|paramint1.c|
+paramint|w|paramint1.c|-std=c23
+paramint|w|paramint2.c|
+paramint|w|paramint2.c|-std=c23
+storage|w|storage1.c|
+storage|w|storage2.cpp|
+storage|w|storage3.c|
+storage|w|storage4.c|
+storage|w|storage5.cpp|
+storage|r|storage6.c|
+storage|r|storage7.cpp|
