@@ -28,8 +28,8 @@ ir_rc_through(error(resource_error(_), _)).
 ir_rc_class(E, K, T) :- E = error(_, _), catch(dr_dry(E, Ps), _, fail), !, ( Ps = [_, ' ''', _, ''' in ', _, ' (function ', _, ')'] -> K = safe ; Ps = ['not lowered yet: '|_] -> K = own ; K = clang ), catch(dr_parts_text(Ps, T), _, T = '').
 ir_rc_class(_, own, '').
 %% the words so far, kept as they stand for an error of the compiler's own, which is said as it was if no error of clang's comes
-ir_rc_words(ws(Ws, Ds, Fs, Rs, P)) :- ir_rc_get('$ir_warnings', Ws), ir_rc_get('$ir_dead_warns', Ds), ir_rc_get('$ir_file_words', Fs), ir_rc_get('$ck_return_warns', Rs), ( nb_current('$ir_fail_file', P) -> true ; P = none ).
-ir_rc_words_back(ws(Ws, Ds, Fs, Rs, P)) :- nb_setval('$ir_warnings', Ws), nb_setval('$ir_dead_warns', Ds), nb_setval('$ir_file_words', Fs), nb_setval('$ck_return_warns', Rs), nb_setval('$ir_fail_file', P).
+ir_rc_words(ws(Ws, Ds, Fs, Rs-Ls, P)) :- ir_rc_get('$ir_warnings', Ws), ir_rc_get('$ir_dead_warns', Ds), ir_rc_get('$ir_file_words', Fs), ir_rc_get('$ck_return_warns', Rs), ir_rc_get('$ir_late_warns', Ls), ( nb_current('$ir_fail_file', P) -> true ; P = none ).
+ir_rc_words_back(ws(Ws, Ds, Fs, Rs-Ls, P)) :- nb_setval('$ir_warnings', Ws), nb_setval('$ir_late_warns', Ls), nb_setval('$ir_dead_warns', Ds), nb_setval('$ir_file_words', Fs), nb_setval('$ck_return_warns', Rs), nb_setval('$ir_fail_file', P).
 ir_rc_get(K, V) :- ( nb_current(K, V0), V0 \== none -> V = V0 ; V = [] ).
 ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_setval('$ir_rc_first', f(E, W)) ; true ).
 %% AN ERROR NOTED among the words, at its line in its file; one that the pass over the unit's names or the check gave already
@@ -60,13 +60,13 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
-ir_rc_finish :- ir_rc_flush(all), ( nb_current('$ir_errs', yes) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+ir_rc_finish :- ir_rc_flush(all), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 
 %% ---- the check -----------------------------------------------------------------------------------------------------------
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
 ck_fn_checked(L, Ret, Name, Params, Body) :- ir_rc_on, !, nb_getval('$ccl_scope', S0), length(S0, D),
     ( catch(\+ \+ ck_function(L, Ret, Name, Params, Body), E, true) -> true ; E = error(not_lowered(phase(check)), where(Name, line(L))) ),
-    ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_scope_to(D), ir_rc_pend(E, Name) ).
+    ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_scope_to(D), ( ir_rc_class(E, _, T), ir_rc_place(E, P, L1), nb_getval('$ir_pend', Es), memberchk(pe(P, Name, L1, T, _, _), Es) -> true ; ir_rc_pend(E, Name) ) ).   % one that the function's form gave already is that one
 ck_fn_checked(L, Ret, Name, Params, Body) :- \+ \+ ck_function(L, Ret, Name, Params, Body).
 ir_rc_scope_to(D) :- nb_getval('$ccl_scope', S), length(S, N), ( N > D -> ccl_scope_pop, ir_rc_scope_to(D) ; true ).
 %% the faults of a list Ln-W, each by the goal that throws its words: the first alone without the recovery
@@ -110,8 +110,8 @@ ir_rc_gpoison(N) :- nb_getval('$ir_gpoison', Ns), ( memberchk(N, Ns) -> true ; n
 ir_rc_item_end(I, Is, ws(Ws0, _, _, _, _)) :- nb_getval('$ir_pend', Es), ( Es == [] -> true ; ir_rc_item_end_(I, Is, Ws0, Es) ).
 ir_rc_item_end_(I, Is, Ws0, Es) :-
     (   I = function(FL, _, _, Name, _, _, B), B \== none, partition(ir_rc_pend_of(Name, FL), Es, Mine0, _), Mine0 \== []
-    ->  ( ( nb_current('$ir_fn_err', yes) ; memberchk(pe(_, _, _, _, _, clang), Mine0) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
-        ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
+    ->  ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
+        ( ( nb_current('$ir_fn_err', yes) ; memberchk(pe(_, _, _, _, _, clang), Mine0) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
         reverse(New, Fwd), ir_rc_insert(Mine, Fwd, Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
         subtract(Es, Mine0, Es1)
     ;   Es1 = Es ),
@@ -141,7 +141,7 @@ ir_rc_restore(sn(KVs, _)) :- memberchk('$ccl_scope'-S0, KVs), length(S0, D), ir_
 %% the statement's words dropped, where it is walked again part by part
 ir_rc_drop(sn(_, M)) :- ir_rc_get('$ir_warnings', Ws), length(Ws, N), K is N - M, ( K > 0 -> length(New, K), append(New, Old, Ws), nb_setval('$ir_warnings', Old) ; true ).
 ir_rc_redo(declaration(L, Sto, B, Vs), _, Sn) :- Vs = [_, _|_], !, ir_rc_drop(Sn), ir_rc_vars(Vs, L, Sto, B).
-ir_rc_redo(declaration(_, Sto, _, [var(N, T, I)]), E, _) :- !, ir_rc_head(E, [I]), ir_rc_declare(N, T, Sto).
+ir_rc_redo(declaration(_, Sto, _, [var(N, T, I)]), E, _) :- !, ir_rc_bounds(T, Bs), ir_rc_head(E, [Bs, I]), ir_rc_declare(N, T, Sto).
 ir_rc_redo(if(L, C, T, F), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)), ( T == empty, F == none -> ir_kw_warn(empty_body(if), L) ; true ) ), [C]),
     ir_stmt(T), ( F == none -> true ; ir_stmt(F) ).
@@ -159,6 +159,8 @@ ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(return(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(igoto(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(_, E, _) :- ir_rc_note(E).
+ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
+ir_rc_bounds(_, init([])).
 ir_rc_vars([], _, _, _).
 ir_rc_vars([V|Vs], L, Sto, B) :- ir_stmt(declaration(L, Sto, B, [V])), ir_rc_vars(Vs, L, Sto, base([], [int])).
 ir_rc_body(S, LE) :- ir_loop_push(LE, lc), ir_stmt(S), ir_loop_pop.
@@ -196,13 +198,11 @@ ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
 %% THE ERRORS OF A STATEMENT'S EXPRESSIONS Xs, whose lowering threw E: each operand is asked on its own, from the leaves up, and one
 %% that is refused leaves the expression over it silent, as clang's RecoveryExpr does. Where no part of the expressions is
 %% refused, E is the statement's own -- a conversion at its site --, and it is silent where the expressions name an invalid
-%% declaration. The walk gives the errors that an expression has wherever it stands, by the kind of the error (ir_rc_own/1);
-%% an E of another kind is said alone, as before
+%% declaration. The walk gives the errors that an expression has wherever it stands, by the kind of the error (ir_rc_own/1)
 ir_rc_head(E, Xs) :- nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
     (   Rs == [] -> ( nb_getval('$ir_rx_poison', yes) -> true ; Q == bad, X = not_lowered(X1), ir_rc_own(X1), \+ ir_rc_class(E, clang, _) -> true ; ir_rc_note(E) )
-    ;   X = not_lowered(X1), ( ir_rc_own(X1) ; member(e(X2), Rs), X2 == X1 ) -> forall(member(R, Rs), ir_rc_say(R, W))
-    ;   ir_rc_class(E, clang, _) -> ir_rc_note(E)
-    ;   forall(member(R, Rs), ir_rc_say(R, W)) ).
+    ;   member(e(_), Rs) -> forall(member(R, Rs), ir_rc_say(R, W))
+    ;   forall(member(R, Rs), ir_rc_say(R, W)), ir_rc_note(E) ).
 ir_rc_say(e(X), W) :- ir_rc_note(error(not_lowered(X), W)).
 ir_rc_say(implicit(F), _) :- ir_implicit_note(F).
 ir_rc_add(X) :- nb_getval('$ir_rx', Rs), nb_setval('$ir_rx', [X|Rs]).

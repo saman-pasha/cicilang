@@ -354,7 +354,8 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
     findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
-    append([E0, E1, E2, E3, E4, E5, E6, E7], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
+    ( ir_rc_on -> ck_undeclared_labels(Body, Us8), findall(Ln-undeclared_label(N), ( append(Pre, [Ln-N|_], Us8), \+ memberchk(_-N, Pre) ), E8) ; E8 = [] ),   % each label that the function does not have, where the build goes on (1.6.196)
+    append([E0, E1, E2, E3, E4, E5, E6, E7, E8], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
@@ -366,6 +367,7 @@ ck_form_fail(default) :- ck_fail(default_outside, default, default).
 ck_form_fail(multi_default) :- ck_fail(multi_default, default, default).
 ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
 ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
+ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
 ck_form_fail(bypass(K)) :- nb_getval('$ck_line', L), ck_jump_bypass_fail(K, L).
 %% A JUMP INTO THE SCOPE OF A C++ INITIALIZATION OR OF A CLEANUP, BY THE SCOPES (1.6.79; [stmt.dcl]/3, GCC's cleanup; clang's
@@ -3386,9 +3388,10 @@ ck_register_items([I|Is], R0, Ln) :-
 %% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
 %% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
 %% walk did not reach, in dead code, stays the check's own `not_checked'
-ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL),   % a label's address too (1.6.79)
-    \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
+ck_undeclared_label(Body) :- ck_undeclared_labels(Body, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
+ck_undeclared_labels(Body, Us) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL),   % a label's address too (1.6.79)
+    \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us0), msort(Us0, Us).
 ck_seed_merge([], S, S).
 ck_seed_merge([L-St|Bs], S0, S) :- ( select(L-Old, S0, S1) -> ck_merge(Old, St, New), ck_seed_put(S1, L, New, Old, S0, S2) ; S2 = [L-St|S0] ), ck_seed_merge(Bs, S2, S).
 ck_seed_put(S1, L, New, Old, S0, S) :- ( New == Old -> S = S0 ; S = [L-New|S1] ).

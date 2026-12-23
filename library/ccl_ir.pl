@@ -1836,6 +1836,7 @@ ir_no_member(N, T) :- ir_member_words(N, T, W), !, ir_fail(W).
 ir_no_member(N, T) :- ir_fail(no_member(N, T)).
 ir_member_words(N, T, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ccl_resolve_type(T, R), _, fail), ir_type_text(T, TT), atom(TT),
     (   R = ptr(_, _) -> W = member_ref_ptr(TT)
+    ;   ( R = arr(_, _) ; R = fn(_, _, _) ) -> W = member_ref_base(TT)   % an array's and a function's (1.6.196)
     ;   R = base(_, Ss), member(S, Ss), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> W = member_ref_none(N, TT)
     ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S) ) -> W = member_ref_base(TT) ).   % a scalar's specifiers are words
 
