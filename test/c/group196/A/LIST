@@ -137,6 +137,8 @@ tmplnames|w|tn4.cpp|
 tmplnames|w|tn5.cpp|
 tmplnames|r|tn6.cpp|-std=c++20
 tmplnames|w|tn7.cpp|
+tmplnames|r|tn8.cpp|-std=c++20
+tmplnames|r|tn9.cpp|-std=c++20
 enumstop|w|es1.c|
 enumstop|w|es2.c|
 enumstop|w|es3.c|
