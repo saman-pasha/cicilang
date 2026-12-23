@@ -1894,7 +1894,7 @@ ccl_add_gattr(cc(K), T0, T) :- !, ( ccl_add_cc(K, T0, T1) -> T = T1 ; T = T0 ). 
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
-ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- ( R0 = ref(Q, T) -> R = ref([gattr(G)|Q], T) ; R0 = rref(Q, T), R = rref([gattr(G)|Q], T) ), ccl_use_mark(G), !.   % a use's mark of a function that returns a reference (1.6.196)
+ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- ( R0 = ref(Q, T) -> R = ref([gattr(G)|Q], T) ; R0 = rref(Q, T), R = rref([gattr(G)|Q], T) ), ( ccl_use_mark(G) ; G = enif(_, _, _) ), !.   % a use's mark of a function that returns a reference (1.6.196)
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
 ccl_add_gattr(_, T, T).
 ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
@@ -1991,6 +1991,14 @@ ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
 ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one
+%% THE CONDITIONS OF CLANG'S `enable_if' ON A FUNCTION (1.6.196; ccl_enif_put/4), of its parameters, or none; and whether each is a
+%% constant that is not zero over a call's arguments, each converted to its parameter's type: one that is no constant holds not
+ccl_enif_of(Ps, Cs) :- Ps = [_|_], append(_, [P], Ps), !, compound(P), arg(1, P, T), compound(T), arg(1, T, Q), is_list(Q), memberchk(gattr(enif(Cs0)), Q), Cs = Cs0.
+ccl_enif_holds(Cs, Ps, As) :- findall(N-T, ( nth0(I, Ps, P), arg(1, P, T0), ccl_enif_bare(T0, T), atom_concat('$fp', I, N) ), NTs), ir_diagif_map(NTs, As, Map), \+ ( member(c(E0, _, _), Cs), ir_diagif_put(E0, Map, E), \+ ccl_enif_true(E) ).
+ccl_enif_true(E) :- ( ccl_lang(cpp) -> catch(cpp_const_bool(E, V), _, fail), V == true ; ir_diagif_true(E) ), !.
+ccl_enif_off(Ps0, Ps) :- append(Ps1, [P0], Ps0), !, P0 =.. [param, T0|Xs], ccl_enif_bare(T0, T), P =.. [param, T|Xs], append(Ps1, [P], Ps).
+ccl_enif_bare(T0, T) :- T0 =.. [F, Q0|Xs], is_list(Q0), !, findall(X, ( member(X, Q0), X \= gattr(enif(_)) ), Q), T =.. [F, Q|Xs].
+ccl_enif_bare(T, T).
 %% A CALL OF AN OVERLOADED NAME IN C (1.6.196; clang's Attributes in Clang, overloadable: C++'s ranking, with two ranks more, a
 %% conversion that C alone has, `void *' to `int *' and a pointer to an incompatible type): ccl_ovl_pick(Name, Args, R), R ok(Symbol),
 %% ambiguous(Cands) or none(Cands), each candidate o(Name, Symbol, Type); a name that a block's object hides is none of it. A

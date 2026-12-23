@@ -27,7 +27,7 @@ cpp_builtin_word(W) :- memberchk(W, [void, char, short, int, long, float, double
 %% the overload an argument list names: one whose parameters take it EXACTLY (C++ prefers such a non-template
 %% to any template), else the one whose parameters fit best (cpp_pick, the methods')
 cpp_fn_exact(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs01), cpp_enif_cands(Cs01, As, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
     ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, Ps, D), !.
 %% A PLAIN OVERLOAD'S PARAMETERS NAME NO FREE TEMPLATE PARAMETER (0.136): a template's raw signature among the noted
 %% overloads of a name (`duration<_Rep, _Period> abs(duration<_Rep, _Period>)' beside `int abs(int)') is the template's
@@ -74,8 +74,20 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
     cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
+%% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196; clang's Attributes in Clang, Sema's compareEnableIfAttrs): one whose
+%% conditions do not hold over the arguments is none, and of two of the same parameters the one of the more conditions
+cpp_enif_cands(Cs0, As, Cs) :- member(C, Cs0), ccl_enif_of(C, _), !, findall(X, ( member(X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As) ; true ) ), Cs1),
+    findall(X-B-N, ( member(X, Cs1), cpp_enif_core(X, B, N) ), KCs), findall(X, ( member(X-B-N, KCs), \+ ( member(_-B1-N1, KCs), B1 == B, N1 > N ) ), Cs).
+cpp_enif_cands(Cs, _, Cs).
+%% ... of a class's members, each Qualifiers-Parameters: two of one qualification
+cpp_enif_mcands(Cs0, C, As, Cs) :- member(_-P, Cs0), ccl_enif_of(P, _), !, cpp_enif_args(As, As1), cpp_as_callee(C, findall(Q-X, ( member(Q-X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As1) ; true ) ), Cs1)),
+    findall(Q-X-B-N, ( member(Q-X, Cs1), cpp_enif_core(X, B, N) ), KCs), findall(Q-X, ( member(Q-X-B-N, KCs), \+ ( member(Q1-_-B1-N1, KCs), Q1 == Q, B1 == B, N1 > N ) ), Cs).
+cpp_enif_mcands(Cs, _, _, Cs).
+cpp_enif_args([], []).
+cpp_enif_args([A|As], [B|Bs]) :- ( catch(cpp_const_value(A, V), _, fail), integer(V) -> B = int(V) ; B = A ), cpp_enif_args(As, Bs).
+cpp_enif_core(Ps, K, N) :- cpp_params_key(Ps, K0), ( ccl_enif_of(Ps, Es) -> length(Es, N), sub_atom(K0, B, _, _, '.ei'), !, sub_atom(K0, 0, B, _, K) ; N = 0, K = K0 ).
 %% ... THE DECLARATIONS THAT THE CALL SAW (1.6.72; [basic.lookup.unqual]/4, ccl_call_seen/2): where the reader kept the call at this
 %% line, the overloads that only a later declaration gives, by their parameters' keys, are no candidates of it; a hidden friend,
 %% which no table of the reader's holds, stays
