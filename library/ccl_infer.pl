@@ -720,14 +720,14 @@ ccl_members_of_(T, Ms) :- ccl_resolve_type(T, base(_, [class(_, _, _, Ms0)])), !
 %% member by member and element by element: `.f = v' and `[k] = v' move the cursor, a later designation of the
 %% same slot replaces it, `.a.b = v' and `[1].x = v' gather under their slot as a sub-list (itself normalized where
 %% it is emitted), a member of an anonymous struct or union goes through the member that holds it, a hole is
-%% `init([])', the type's zero; a union keeps the one member given last. A list with no designator is as written. A SLOT PAST EVERY
-%% ONE BEFORE IT IS A NEW ONE, and the list is written out from the slots sorted by their places (1.6.196): each item searched the
-%% slots of all before it, so a table of 600 `[i] = v' took three and a half times the steps of one of 300
+%% `init([])', the type's zero; a union keeps the one member given last, which stands first among the slots (1.6.196: a global
+%% `union u g = { .i = 5, .c = { 'a' } };' kept the first one, 5 where clang gives 97, with no word). A list with no designator is
+%% as written. A SLOT PAST EVERY ONE BEFORE IT IS A NEW ONE, and the list is written out from the slots sorted by their places
+%% (1.6.196): each item was looked for among the slots of all before it, and a table of `[i] = v' took the square of its items
 ccl_init_norm(_, Items, Out) :- \+ ( member(item(Ds, _), Items), Ds \== [] ), !, Out = Items.
 ccl_init_norm(T, Items, Out) :- ccl_resolve_type(T, T1), ccl_init_place(Items, T1, 0, -1, [], Slots),
-    (   T1 = base(_, [union(_, Ms)]) -> ( last(Items, _), Slots = [_|_] -> ccl_init_last(Slots, I-V), ccl_nth0_member(Ms, I, N), Out = [item([field(N)], V)] ; Out = [] )
+    (   T1 = base(_, [union(_, Ms)]) -> ( Slots = [I-V|_] -> ccl_nth0_member(Ms, I, N), Out = [item([field(N)], V)] ; Out = [] )
     ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out) ).
-ccl_init_last(Slots, S) :- last(Slots, S).
 ccl_nth0_member(Ms, I, N) :- I1 is I + 1, ccl_nth(I1, Ms, member(_, N, _)).
 ccl_init_fill(I, Max, _, []) :- I > Max, !.
 ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ccl_init_take(Slots, I, V, Slots1), I1 is I + 1, ccl_init_fill(I1, Max, Slots1, Out).

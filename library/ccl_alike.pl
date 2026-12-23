@@ -72,7 +72,7 @@ ccl_alike_inside([T|Ns], P, Out, [T|Ms]) :-
 %% own(N): the list itself has an N already, as a parameter or by a unit before (unit_rules). vague(yes): other units may have
 %% the function too, and its local types and static objects have one name in all of them ([basic.def.odr]/15)
 ccl_alike_own_of(P, Out, Out1) :-
-    ( memberchk(own(_), Out) -> findall(N, ( member(N, Out), ( atom(N) ; N = vague(_) ) ), Out9) ; Out9 = Out ),   % the names of the file, with no copy of them for each body (1.6.196)
+    findall(N, ( member(N, Out), ( atom(N) ; N = vague(_) ) ), Out9),
     (   \+ memberchk(vague(yes), Out9), ccl_alike_head_of(P, W),
         memberchk(W, [inline, constexpr, consteval, template]) -> Out0 = [vague(yes)|Out9]
     ;   Out0 = Out9 ),

@@ -9659,7 +9659,7 @@ ir_gconst_agg(arr(NE, E), Items0, LL0, LL, C) :- ir_arr_count(NE, K),
 %% positional one past the bound or the last member on, a designated one after it too -- `int g[2] = {1, 2, 3, [0] = 9};' keeps
 %% g[0] 1 -- and the list made positional (ccl_init_norm/3) had placed the designator before the bound was met. A list whose
 %% items are elided into its elements' braces is counted by no such walk and goes on as before (ir_gitems/5, ir_gvalues/4)
-ir_gexcess_cut(T1, Items0, Items) :- ccl_lang(c), member(item([_|_], _), Items0), ir_gcut_shape(T1, K, Ms, RK),
+ir_gexcess_cut(T1, Items0, Items) :- ccl_lang(c), once(member(item([_|_], _), Items0)), ir_gcut_shape(T1, K, Ms, RK),
     catch(ir_gcut(Items0, T1, K, Ms, 0, Pre), _, fail), Pre \== Items0, !, ( append(Pre, XR, Items0) -> ir_excess_of(RK, XR, W) ; W = excess_elements(RK) ), ir_excess_warn(W), Items = Pre.
 ir_gexcess_cut(_, Items, Items).
 %% ... AND A LIST WHOSE POSITIONAL ITEMS ARE ELIDED INTO ITS ELEMENTS' OR MEMBERS' BRACES BEFORE A DESIGNATOR (1.6.113; C17 6.7.9/17,
