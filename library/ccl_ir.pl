@@ -238,11 +238,17 @@ ir_name_nowhere(Q) :- \+ sub_atom(Q, 0, _, _, '__'), \+ catch(ccl_declared(Q, _)
 %% header includes; Top the header the program includes, How the read and Path the file of the header that holds the item
 ir_hdr_incs([], _, _, S, S, C, C).
 ir_hdr_incs([I|Is], Lib0, Top0, S0, S, C0, C) :-
-    (   I = include(_, _, file(P, How, U0)), atom(P), ( catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ), \+ memberchk(path(K), S0), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)   % a header once by its file, not by its spelling (1.6.178)
+    (   I = include(_, _, file(P, How, U0)), atom(P), ( catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ), ( \+ memberchk(path(K), S0) -> true ; How == preprocessed, Lib0 == no, ir_hdr_in_text(P) ), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)   % a header once by its file, not by its spelling (1.6.178)
     ->  ( ( Lib0 == yes ; ir_hdr_lib_path(P) ) -> Lib = yes ; Lib = no ), ( Top0 == none -> Top = P ; Top = Top0 ),
         ir_hdr_items(Js, Lib, s(Top, How, P), [path(K)|S0], S1, C0, C1)
     ;   S1 = S0, C1 = C0 ),
     ir_hdr_incs(Is, Lib0, Top0, S1, S, C1, C).
+%% ... BUT THE PROGRAM'S OWN HEADER IN C AT EACH INCLUSION (1.6.196; C17 6.10.2/3): the read gives an inclusion what the file's run
+%% took of the header there (ccl_stream_item/5), nothing where its guard is in force, so a header with no guard that the program
+%% includes again under other macros -- `#define NAME two' before the second -- defines its functions and its objects again; the
+%% second one's were declared and never defined, `undefined reference to `two''. A macro file's C header, which the reader reads
+%% alone at each inclusion, is once
+ir_hdr_in_text(P) :- \+ ir_hdr_lib_path(P), \+ sub_atom(P, _, _, 0, '.pl.h').
 ir_hdr_lib_path(P) :- cpp_system_path(P), !.
 ir_hdr_lib_path(P) :- ccl_own_include_dirs(Ds), member(D, Ds), atom_concat(D, '/', D1), sub_atom(P, 0, _, _, D1), !.
 ir_hdr_items([], _, _, S, S, C, C).

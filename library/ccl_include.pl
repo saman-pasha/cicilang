@@ -233,7 +233,7 @@ ccl_live_top(File, Tokens) :-
     (   nb_current('$ccl_reading', [])
     ->  pp_live_begin,
         (   catch(ccl_pp_top(File, Tokens, _), E, ( pp_live_end(_), throw(E) ))
-        ->  pp_live_end(Es), ( ccl_lang(c) -> nb_setval('$ccl_live', Es) ; nb_setval('$cpp_live', Es) )
+        ->  pp_live_end(Es), ( pp_stream_lang -> nb_setval('$ccl_live', stream) ; nb_setval('$cpp_live', Es) )
         ;   pp_live_end(_), fail )
     ;   ccl_pp_top(File, Tokens, _) ).
 
@@ -439,11 +439,11 @@ ccl_kb_unit(included_partial(How, L, F), included(How), Is, partial(unit(Is), li
 %% from; a nested read saves and restores it with the outer grammar's other
 %% globals (its typedef environment, its farthest line)
 ccl_with_file(File, Goal) :-
-    ccl_save_globals(Saved),
+    ccl_save_globals(Saved), nb_getval('$ccl_reading', Rd0), ( nb_current('$ccl_sent', S0) -> true ; S0 = 0 ), nb_setval('$ccl_sent', 0),
     nb_setval('$ccl_file', File), nb_setval('$ccl_lambda_seq', 0),   % the file's lambdas counted from its own start (0.236, ccl_lambda_at/2)
-    ( catch(Goal, E, (ccl_restore_globals(Saved), throw(E)))
-    -> ccl_restore_globals(Saved)
-    ;  ccl_restore_globals(Saved), fail ).
+    ( catch(Goal, E, (ccl_restore_globals(Saved), nb_setval('$ccl_reading', Rd0), nb_setval('$ccl_sent', S0), throw(E)))   % ... the headers that its text held open too (1.6.196, ccl_stream_unit/5)
+    -> ccl_restore_globals(Saved), nb_setval('$ccl_sent', S0)
+    ;  ccl_restore_globals(Saved), nb_setval('$ccl_sent', S0), fail ).
 ccl_save_globals(g(F, E, Far, M, Sc, Gs, Td, Tg, En, Ex, Cn, LS)) :-
     ccl_global('$ccl_file', F, none), ccl_env_names(E), ccl_global('$ccl_far', Far, 0), ccl_global('$ccl_macros', M, []),
     ccl_global('$ccl_scope', Sc, []), ccl_tab_save('$ccl_gscope', Gs), ccl_tab_save('$ccl_typedefs', Td), ccl_tab_save('$ccl_tags', Tg),
@@ -552,6 +552,7 @@ ccl_own_closure_([Q|Qs], Seen, Hs) :-
     ;   ccl_own_closure_(Qs, Seen, Hs) ).
 %% THE CONFIGURATION AT AN #include OF THE USER'S FILE (0.239; pp_inc_config/2), which its top run noted by line: the
 %% reader reads the header under it; a header's own includes are read under the header's
+ccl_inc_cfg_at(L, Cfg) :- nb_current('$ccl_sent', E), E > 0, !, nb_current('$pp_inc_cfgs', Cs), memberchk((E-L)-Cfg, Cs).   % an #include of the program's own header, whose text the file's run took (1.6.196)
 ccl_inc_cfg_at(L, Cfg) :- ccl_global('$ccl_reading', Rd, []), ( Rd == [] -> true ; Rd = [P|_], nb_current('$ccl_cfgs_of', P) ), nb_current('$pp_inc_cfgs', Cs), memberchk(L-Cfg, Cs), !.
 %% ... AND AT AN #include OF THE PROGRAM'S OWN HEADER READ AS THE PROGRAM'S FILE IS (0.298; ccl_pp_own_parse/3): its own
 %% run noted them, by its lines. `#define K 5' and `#include "d.h"' in a header, `int a[K];' in d.h: d.h was read under

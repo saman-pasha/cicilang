@@ -70,12 +70,12 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% does not lex whole is the lexical error it always was.
 ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
     ( var(E) -> true ; E == failed -> fail ; throw(E) ),
-    pp_finish(Out, Tokens),
+    pp_finish(Out, Tokens), ( Top == yes -> pp_streams_finish ; true ),
     nb_getval('$pp_files', Fs), reverse(Fs, Files).
 %% A COMPUTED #include IN THE USER'S FILE (C17 6.10.2/4; 0.211): the header that a macro names is known only in the run,
 %% and a run is not re-entrant, so the macros of one that the prescan did not make ready are made ready after the run
@@ -104,6 +104,7 @@ pp_prescan_specs([line(_, A)|Ls], Specs) :-
     pp_prescan_specs(Ls, Specs1).
 pp_prescan_ready([], _).
 pp_prescan_ready([Spec|Specs], Path) :- ( catch(pp_ready_one(Spec, Path), _, true) -> true ; true ), pp_prescan_ready(Specs, Path).
+pp_ready_one(Spec, Path) :- pp_stream_lang, \+ Spec = _-_, once(ccl_resolve_include(Spec, Path, P)), ccl_own_header(P), !.   % the program's own header, whose text the run takes in its place (1.6.196, pp_stream_include/5): no table of it is asked
 pp_ready_one(Spec-Cfg, Path) :- !, pp_with_cfg(Cfg, ccl_header_macros_ready(Spec, Path)).   % under the configuration at its #include (0.239)
 pp_ready_one(Spec, Path) :- ( pp_spec_system(Spec) -> pp_sans_user(ccl_header_macros_ready(Spec, Path)) ; ccl_header_macros_ready(Spec, Path) ).   % no includer's macro (0.298)
 %% THE LIBRARY HEADERS THAT THE PROGRAM'S OWN HEADERS INCLUDE, at any depth (0.298): their tables made ready before the
@@ -924,8 +925,10 @@ pp_directive_line(d(A), Body) :- atom_codes(A, Cs), pp_ws(Cs, R), pp_hash_intro(
 %% all in the preprocessor's mode: `#' and `##' punctuators, a number as spelled;
 %% a text line's tokens that white space precedes marked, h(T, ['$sp']) (0.209)
 pp_lex_line(N, A, Toks) :-
-    (   ccl_lex_atom_marked(A, N, T, Rest) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> throw(lexical(N)) ; true ), pp_lit_warns(A, T)
+    (   ccl_lex_atom_marked(A, N, T, Rest) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> pp_lex_refuse(N) ; true ), pp_lit_warns(A, T)
     ;   Toks = [] ).
+%% ... a line that does not lex whole, in the file or in its own header, whose text the file's run takes (1.6.196)
+pp_lex_refuse(N) :- ( nb_current('$pp_own_text', yes) -> pp_current_file(F), pp_own_stop(F), throw(error(syntax_error(cicilang_ast(F, lexical, line(N))), cicilang_ast(F))) ; throw(lexical(N)) ).
 pp_lex_body(Codes, Toks) :- atom_codes(A, Codes), ( ccl_lex_atom(A, 0, T, _) -> Toks = T ; Toks = [] ).
 %% A MACRO'S BODY (0.209): each token's mark in its line, 1 where white space came before it -- a body's tokens have no
 %% line of their own, pp_wrap/6 gives them the invocation's. A NAME WRITTEN WITH A UNIVERSAL CHARACTER NAME keeps its
@@ -1011,7 +1014,7 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
-    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
+    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> nb_setval('$pp_packs', yes), Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ) -> pp_poison_use(L)   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
@@ -1416,7 +1419,7 @@ pp_directive_(endif, _, _, L, Ls, Ls, Out, Out) :- !, pp_cond_branch(endif, L), 
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
 %% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
 %% parse turns into the struct's mark (ccl_pack_pass/2) and -E spells back as the directive; it was dropped with every pragma
-pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_args(R2, As), !, ( nb_getval('$pp_top', yes) -> pp_pack_note(As, L) ; true ), Out0 = [tok(pragma, pack(As), L)|Out].
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_args(R2, As), !, ( nb_getval('$pp_top', yes) -> pp_pack_note(As, L), nb_setval('$pp_packs', yes) ; true ), Out0 = [tok(pragma, pack(As), L)|Out].
 %% ... clang's `#pragma push_macro("N")' and `#pragma pop_macro("N")' (1.6.82; GCC's manual, Push/Pop Macro Pragmas): the first
 %% keeps N's definition, or that it has none, on a stack of the run's, and the second puts the last one kept back, defined or
 %% undefined; they were dropped, and a macro redefined between them kept its new body. `#pragma GCC error "text"' is an
@@ -1436,7 +1439,7 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word
     ( nb_current('$pp_spelled_out', yes) -> Out0 = [tok(pragma, msg(Kd, M), L)|Out] ; Out0 = Out ).
 pp_directive_(pragma, Rest, _, _, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(poison, W2), !,   % GCC'S `#pragma GCC poison' (1.6.84): its names, which a later line of the text may not use (pp_toks/6)
     pp_poison_names(R4, Ns), nb_getval('$pp_poison', P0), append(P0, Ns, P), nb_setval('$pp_poison', P).
-pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_weak_words(Rest, Wk), !, Out0 = [tok(pragma, Wk, L)|Out].   % GCC'S `#pragma weak NAME' (1.6.84) and `#pragma weak NAME = TARGET' (1.6.88), a token of its own that the reader takes (ccl_weak_pass/3): the name's declarations and definition weak, and an alias of the target's
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_weak_words(Rest, Wk), !, nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out].   % GCC'S `#pragma weak NAME' (1.6.84) and `#pragma weak NAME = TARGET' (1.6.88), a token of its own that the reader takes (ccl_weak_pass/3): the name's declarations and definition weak, and an alias of the target's
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(NS, W), memberchk(NS, ['GCC', clang]), pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(system_header, W2), !, pp_system_header_pragma(L).   % (1.6.177)
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- !, pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(PW, W),
     (   PW == once -> pp_current_file(F), nb_getval('$pp_once', O), pp_once_key(F, K), nb_setval('$pp_once', [K|O]), Out0 = Out, pp_once_main(F, L)
@@ -1449,7 +1452,7 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- !, pp_ws(Rest, R1), pp_w
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), throw(pp_error(L, M)).
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
-pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), !.          % an own header's directives in the file's run make no text: its own read embeds
+pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), \+ pp_streaming, !.          % an own header's directives in the file's run make no text: its own read embeds
 pp_directive_(embed, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out).
 pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line([C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
@@ -1837,10 +1840,11 @@ pp_pack_inc(A) :- ( A = Path-P -> true ; Path = A, P = pk(none, []) ), ( nb_curr
     ( memberchk(Path-_, Is) -> true ; nb_setval('$pp_pack_incs', [Path-P|Is]) ).
 pp_pack_after(P0, L, Out1, Out) :- ( nb_current('$pp_packst', P1) -> true ; P1 = pk(none, []) ),
     (   P1 == P0 -> Out1 = Out
-    ;   Out1 = [tok(pragma, pack_state(P1), L)|Out],
-        ( nb_current('$pp_own_text', yes) -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
+    ;   Out1 = [tok(pragma, pack_state(P1), L)|Out], pp_pack_left(P0, L) ).
+pp_pack_left(P0, L) :- ( nb_current('$pp_packst', P1) -> true ; P1 = pk(none, []) ),
+        ( P1 == P0 -> true ; nb_current('$pp_own_text', yes) -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
         ; pp_current_file(F), W = ['the current #pragma pack alignment value is modified in the included file'],
-          ( nb_current('$pp_pack_at', at(NF, NL)) -> pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ; pp_warn(F, L, W, ' [-Wpragma-pack]') ) ) ).
+          ( nb_current('$pp_pack_at', at(NF, NL)) -> pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ; pp_warn(F, L, W, ' [-Wpragma-pack]') ) ).
 pp_pack_items(Cs0, []) :- pp_ws(Cs0, [0')|_]), !.
 pp_pack_items(Cs0, [A|As]) :- pp_ws(Cs0, Cs1), pp_pack_item(Cs1, A, Cs2), pp_ws(Cs2, Cs3), ( Cs3 = [0',|Cs4] -> pp_pack_items(Cs4, As) ; Cs3 = [0')|_], As = [] ).
 pp_pack_item([C|Cs], N, Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits([C|Cs], Ds, Rest), number_codes(N, Ds).
@@ -1940,6 +1944,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
         ( nb_current('$pp_deps', DD), DD \== none -> pp_dep_path(Spec0, Spec, From, Path, DP), pp_dep_note(DP) ; true ),   % the files of -M and its kin (1.6.183)
         (   sub_atom(Path, _, 3, 0, '.pl') -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]
         ;   nb_getval('$pp_top', yes), pp_top_inner -> pp_splice_include(Path, L, Out0, Out)   % inside an item: its file's text in place (0.310)
+        ;   Spec = local(_), pp_streaming, ccl_own_header(Path) -> pp_inc_text(Cmp, Spec, Body, Text), pp_stream_include(Path, L, Text, Out0, Out)   % the program's own header: its text in the run (1.6.196)
         ;   nb_getval('$pp_top', yes) -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out1],
                                         ( Spec = local(_), ccl_own_header(Path) -> pp_pack_before(Path, P0), pp_own_include(Spec, Path, L), pp_pack_after(P0, L, Out1, Out) ; Out1 = Out, pp_lib_include(Spec, Path, L, Cmp) )   % #pragma pack's cap across the program's own header (1.6.104, pp_pack_after/4)
         ;   pp_once_in(Path) -> Out0 = Out
@@ -2086,6 +2091,7 @@ pp_depth_walk([X|Xs], E, D0, D) :- !, pp_depth_el(X, D0, D1), pp_depth_walk(Xs, 
 pp_depth_walk(_, _, D, D).
 pp_depth_el(pp_out(K), D0, D) :- !, nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D).
 pp_depth_el(h(T, _), D0, D) :- !, pp_depth_el(T, D0, D).
+pp_depth_el(tok(pragma, _, _), D, D) :- !.   % ... nor a pragma that `_Pragma' writes (1.6.196)
 pp_depth_el(tok(pp, _, _), D, D) :- !.   % a directive kept for the reader is no token of an item (1.6.126)
 pp_depth_el(tok(K, V, _), d(O, R, Last), D) :- !, pp_depth_tok(K, V, O, R, Last, D).
 pp_depth_el(_, D, D).
@@ -2110,6 +2116,37 @@ pp_depth_recent(R, T, R1) :- ( R = [_, _, _|_] -> R1 = R ; append(R, [T], R1) ).
 pp_depth_outer([K1-extern, lit-_]) :- pp_depth_word(K1), !.
 pp_depth_word(kw).
 pp_depth_word(id).
+%% THE PROGRAM'S OWN HEADERS ARE THE FILE'S TEXT, ONE STREAM (1.6.196; C17 6.10.2/3, `replacement of that directive by the entire
+%% contents of the header'; 5.1.1.2): in C the top run runs each header of the program's own where its #include stands -- its
+%% directives and its lines, under the macros, the conditionals, the counts and the caps in force there --, and the parse reads the
+%% header's tokens at the #include in the scope that stands there, into the include item's own unit, file(Path, preprocessed, unit(Items))
+%% (ccl_stream_item/7). Each inclusion is an entry of the run: its number E, its tokens the global `'$pp_stoks:E'', and the token after
+%% the #include's, tok(pragma, own(E, Path), L), names it. A header was read in a read of its own, raw or in a run that its includer's
+%% macros were given to by their names (0.298), and again in its includer's scope where that read stopped (1.6.190): a macro that a
+%% header defines before it includes another did not reach the other, `__COUNTER__' began again in each, a header included twice under
+%% other macros was one read, and N headers each including the next were read 2^N times.
+%% A HEADER THAT ENDS INSIDE AN ITEM, OR THAT CLOSES WHAT IT DID NOT OPEN, IS NO UNIT: `struct s {' of one header and `};' of another, a
+%% function's body that the includer closes, `static const' alone. Its tokens stand in place, as an #include inside an item's do (0.310,
+%% pp_splice_include/4): the run's depth runs over the header from a fence, a brace that holds items, and a depth that comes back to
+%% the fence with no item begun is a header whole
+pp_streaming :- nb_getval('$pp_top', yes), pp_stream_lang, \+ nb_current('$pp_prologue', yes).
+pp_stream_lang :- ccl_lang(c).
+pp_streams_reset :- nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
+pp_stream_include(Path, L, Text, Out0, Out) :-
+    nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
+    ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
+    ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]),
+    ( nb_current('$pp_packst', P0) -> true ; P0 = pk(none, []) ),
+    ( nb_current('$pp_snum', E0) -> true ; E0 = 0 ), E is E0 + 1, nb_setval('$pp_snum', E), nb_getval('$pp_sents', Es), nb_setval('$pp_sents', [E|Es]),
+    atom_concat('$pp_stoks:', E, K), nb_setval(K, []), nb_getval('$pp_sent', Up), nb_setval('$pp_sent', E),
+    nb_getval('$pp_depth', D0), D0 = d(O0, _, _), nb_setval('$pp_depth', d([b(outer)|O0], [], ';')),
+    pp_own_text(Path), nb_setval('$pp_sent', Up), nb_setval('$pp_own_chain', Ch0),
+    pp_pack_left(P0, L),
+    (   nb_getval('$pp_depth', d([b(outer)|O1], [], _)), O1 == O0
+    ->  nb_setval('$pp_depth', D0), Out0 = [tok(pp, Text, L), tok(pragma, own(E, Path), L)|Out]
+    ;   nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D), nb_setval('$pp_depth', D), pp_reline_key(K, L), pp_spliced_note(Path), Out0 = [pp_out(K)|Out] ).
+%% the tokens of the run's entries, each made the reader's as the file's own are (pp_finish/2)
+pp_streams_finish :- nb_getval('$pp_sents', Es), forall(member(E, Es), ( atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts), ( Ts == none -> true ; pp_finish(Ts, Ts1), nb_setval(K, Ts1) ) )).
 %% THE PROGRAM'S OWN HEADER AT AN #include OF THE TOP RUN: the configuration at the #include noted for the reader's read
 %% of it where the #include is a line of the run's own file (pp_inc_user_macros/4), and its directives run in the run
 pp_own_include(Spec, Path, L) :-
@@ -2120,7 +2157,7 @@ pp_own_include(Spec, Path, L) :-
 %% A LIBRARY HEADER AT AN #include OF THE TOP RUN: its table under the configuration at the #include (0.239), the newest
 %% first (pp_header_macro/3), or the file run again with it made ready ('$pp_late')
 pp_lib_include(Spec, Path, L, Cmp) :-
-    pp_inc_config(Spec, Cfg), ( nb_current('$pp_own_text', yes) -> true ; pp_note_inc_cfg(L, Cfg) ),
+    pp_inc_config(Spec, Cfg), ( nb_current('$pp_own_text', yes) -> ( pp_streaming, nb_getval('$pp_sent', E), E > 0 -> pp_note_inc_cfg(E-L, Cfg) ; true ) ; pp_note_inc_cfg(L, Cfg) ),   % an own header's, by its entry and its line (1.6.196)
     ( nb_current('$pp_ftm', C0) -> true ; C0 = [] ), ( Cfg == C0 -> H = Path ; H = Path-Cfg ),
     (   pp_hdr_known(H, HP, HK) -> nb_getval('$pp_hdrs', Hs), nb_setval('$pp_hdrs', [hk(H, HP, HK)|Hs]), nb_getval('$pp_ninc', I0), I1 is I0 + 1, nb_setval('$pp_ninc', I1),
                                  pp_refetch_hdr_names, pp_yield_to(HP, HK), pp_hdr_poison(HP, HK), pp_assert_include(Spec), ( Spec = local(_) -> pp_local_each_names(Path) ; true )
@@ -2148,15 +2185,18 @@ pp_hdr_poison(HP, HK) :-
 %% the header's value back (1 where clang has 5)
 pp_own_text(Path) :-
     nb_getval('$pp_stack', St), length(St, Depth),
-    (   Depth > 120 -> true
+    (   Depth > 120, \+ pp_streaming -> true
     ;   pp_guarded(Path) -> true
     ;   pp_once_in(Path) -> true
     ;   nb_getval('$pp_files', Fs), ( memberchk(Path, Fs) -> true ; nb_setval('$pp_files', [Path|Fs]) ),
         ( nb_current('$pp_own_text', T0) -> true ; T0 = no ), nb_setval('$pp_stack', [Path|St]), nb_setval('$pp_own_text', yes),
         ( nb_current('$pp_conds', C0) -> true ; C0 = [] ), nb_setval('$pp_conds', []),   % the header's open conditionals, its own (1.6.189, pp_own_conds_end/1)
-        ( catch(\+ \+ ( pp_source(Path, Lines), pp_run_dirs(Lines), pp_own_conds_end(Path), pp_note_guard(Path, Lines) ), E, true) -> true ; true ),
+        ( catch(\+ \+ ( pp_source(Path, Lines), pp_own_lines(Lines), pp_own_conds_end(Path), pp_note_guard(Path, Lines) ), E, true) -> true ; true ),
         nb_setval('$pp_conds', C0), nb_setval('$pp_own_text', T0), nb_setval('$pp_stack', St),
         ( var(E) -> true ; throw(E) ) ).
+%% ... its lines: the run's entry's tokens where its text is the file's (1.6.196, pp_stream_include/5), else its directives alone
+pp_own_lines(Lines) :- pp_streaming, !, pp_run(Lines, Out, []), nb_getval('$pp_sent', E), atom_concat('$pp_stoks:', E, K), nb_setval(K, Out).
+pp_own_lines(Lines) :- pp_run_dirs(Lines).
 pp_run_dirs([]).
 pp_run_dirs([line(N, A)|Ls]) :- pp_live_note(N), ( pp_directive_line(A, Body) -> pp_directive(Body, N, Ls, Ls1, _, []), pp_run_dirs(Ls1) ; pp_run_dirs(Ls) ).
 %% A CONDITIONAL THAT THE PROGRAM'S OWN HEADER LEAVES OPEN IS THE HEADER'S ERROR (1.6.189; C17 6.10.1/1, an if-section is whole in
@@ -2224,7 +2264,7 @@ pp_do_embed(Rest, _, L, Out0, Out) :-
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) ),
     !,
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), throw(pp_error(L, M)) ),   % a file of -M and its kin (1.6.183)
+    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), pp_embed_refuse(L, M) ),   % a file of -M and its kin (1.6.183)
     pp_lex_body(R2, PTs), pp_embed_params(PTs, Params),
     read_file_to_codes(Path, Codes), pp_bytes(Codes, Bytes0),
     ( memberchk(limit(K), Params) -> pp_take(K, Bytes0, Bytes) ; Bytes = Bytes0 ),
@@ -2232,7 +2272,8 @@ pp_do_embed(Rest, _, L, Out0, Out) :-
     ;   pp_embed_ints(Bytes, L, Ints), ( memberchk(prefix(P), Params) -> true ; P = [] ), ( memberchk(suffix(S), Params) -> true ; S = [] ),
         append(P, Ints, T0), append(T0, S, Toks) ),
     pp_reline_all(Toks, L, Toks1), append(Toks1, Out, Out0).
-pp_do_embed(_, _, L, _, _) :- throw(pp_error(L, '#embed: expected "file" or <file>')).
+pp_do_embed(_, _, L, _, _) :- pp_embed_refuse(L, '#embed: expected "file" or <file>').
+pp_embed_refuse(L, M) :- ( nb_current('$pp_own_text', yes) -> pp_current_file(F), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)) ; throw(pp_error(L, M)) ).   % in an own header's text, at its line (1.6.196)
 pp_spec_name(local(N), N).  pp_spec_name(system(N), N).
 pp_inc_rest([34|R], R2) :- pp_after(R, 34, R2).
 pp_inc_rest([0'<|R], R2) :- pp_after(R, 0'>, R2).
