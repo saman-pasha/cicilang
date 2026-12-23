@@ -26605,11 +26605,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   whose right operand is a comparison takes the comparison's words, `c = 400, (a < b) != 2, a;`, the read nesting commas
   to the right, where clang says `left operand of comma operator has no effect`.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
-  column; a stop that has no words of clang's ends the build with the read's errors before it and none of the
-  lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an error of the compiler's own, `not lowered
-  yet`, beside one of clang's is not said, so a form that is not done shows itself once the others are mended; a
-  statement that the desugaring refuses says its first error alone where the lowering would find another beside it; the
-  other words of a statement of several lines, a call of an undeclared function among them, are at its first line; the
-  types of a misspelled name's correction, `did you mean 'x'?`; the escapes of a stringized text; two words of one line
-  whose order clang takes from their columns; the notes of a constant evaluation in C++ and of a template among a call's
-  candidates.
+  column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
+  read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an
+  error of the compiler's own, `not lowered yet`, beside one of clang's is not said, so a form that is not done shows
+  itself once the others are mended; a statement that the desugaring refuses says its first error alone where the
+  lowering would find another beside it; the other words of a statement of several lines, a call of an undeclared
+  function among them, are at its first line; the types of a misspelled name's correction, `did you mean 'x'?`; the
+  escapes of a stringized text; two words of one line whose order clang takes from their columns, where one names no
+  token of the line; `typeof(a)` of an object whose type nothing declares, which says the type's name again; the notes
+  of a constant evaluation in C++ and of a template among a call's candidates.
