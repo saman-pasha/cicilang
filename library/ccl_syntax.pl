@@ -2330,7 +2330,7 @@ ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('
     forall(member(T, [fn, obj, ot, ft, st, tag, td, en, im]), ( ccl_redef_table(T, P), ccl_nm_open(P) )), nb_setval('$ccl_rd_libs', []), ccl_redef_implicit,
     catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
-%% A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()', for what comes after it (1.6.202; C90 6.3.2.2, as clang goes on
+%% A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()', for what comes after it (1.6.203; C90 6.3.2.2, as clang goes on
 %% below C23 after its error): the function's own declaration later is `conflicting types for 'g'' where its type is not that one's, and a
 %% static one `static declaration of 'g' follows non-static declaration', with the note `previous implicit declaration is here' at the
 %% call's line. Neither was said. The table im holds the first call of each such name; a library function's call declares the library's
@@ -2514,7 +2514,7 @@ ccl_redef_enum_values([E|Es], Next, Sofar, [E|Vs]) :- ccl_redef_enum_values(Es, 
 ccl_redef_enumerators([], _, _).
 ccl_redef_enumerators([enumerator(N, _)|Es], F, L) :- !,
     ( ccl_redef_seen(en, N, at(F0, L0)) -> ccl_refuse_on(F, L, ['redefinition of enumerator \'', N, '\''], sd(N, here(F0, L0), scope, 'previous definition is here', none))
-    ; member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\''], prev(kind, N, L))   % `int g; enum { g };' (1.6.202)
+    ; member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\''], prev(kind, N, L))   % `int g; enum { g };' (1.6.203)
     ; ccl_redef_see(en, N, at(F, L)) ), ccl_redef_enumerators(Es, F, L).
 ccl_redef_enumerators([_|Es], F, L) :- ccl_redef_enumerators(Es, F, L).
 %% a typedef again names the same type (C17 6.7/3) -- the types compared resolved; a struct, a union or an enum of no tag
@@ -2536,7 +2536,7 @@ ccl_redef_canon(T, K) :- ( catch(ccl_type_canon(T, K0), _, fail) -> K = K0 ; K =
 ccl_redef_type_words(base(_, [Sp]), N, A) :- ( Sp = struct(anon, B), K = struct ; Sp = union(anon, B), K = union ; Sp = enum(anon, B), K = enum ), B \== none, !, atomic_list_concat([K, ' ', N], A).
 ccl_redef_type_words(T, _, A) :- ccl_redef_words(T, A).
 ccl_redef_words(T, A) :- ( catch(ir_type_aka(T, A0), _, fail), atom(A0) -> A = A0 ; format(atom(A), '~w', [T]) ).
-%% A SECOND DECLARATION OF A NAME IN A BLOCK, A CLASS OR A NAMESPACE (1.6.202; C17 6.7/3, a constraint: "If an identifier has no linkage,
+%% A SECOND DECLARATION OF A NAME IN A BLOCK, A CLASS OR A NAMESPACE (1.6.203; C17 6.7/3, a constraint: "If an identifier has no linkage,
 %% there shall be no more than one declaration of the identifier in the same scope and in the same name space", but a typedef again as
 %% the same type; 6.7.2.3/1, a tag's content once; [basic.scope.scope]/4, [class.mem.general]/5): `struct s { int a; }; struct s { int b;
 %% };', `enum { d = 1 }; enum { d = 2 };', `int g; enum { g };' and `typedef int t; int t;' in a function's body, in C and in C++, were
@@ -2667,6 +2667,22 @@ ccl_scd_clash(fn, fn, _, _, _, _, _, _, _, _) :- !, fail.
 ccl_scd_clash(obj, _, T, _, _, _, N, cx(_, class), ['duplicate member \'', N, '\''], 'previous declaration is here') :- \+ ( T = base(Q, _), is_list(Q), memberchk(static, Q) ), !.
 ccl_scd_clash(_, _, _, _, _, _, N, _, ['redefinition of \'', N, '\' as different kind of symbol'], 'previous definition is here').
 ccl_scd_refuse(W, N, at(L, _, F), at(L0, _, F0), Cx, Nt, Fl) :- ( Cx = cx(_, class) -> Wh = class ; Wh = scope ), ccl_refuse_on(F, L, W, sd(N, here(F0, L0), Wh, Nt, Fl)).
+%% ... IN C++ TWO WALKS SAY A NAME DECLARED AGAIN (1.6.203): this one, whose notes name an unguarded header and each name's own line, and the
+%% walk of the names declared again (ccl_cr_items/3, ccl_cr_entries/1), which knows a class's functions, a template and an alias. An error that
+%% both say at one place is the first one's, a type alias's the second one's
+ccl_scd_merge :- ccl_lang(cpp), nb_current('$ccl_soft', Es), is_list(Es), findall(k(F, L, M, E), ( member(E, Es), ccl_scd_mine(E), ( catch(dr_en_own_line(E, E1), _, fail) -> true ; E1 = E ), ccl_scd_place(E1, F, L, M) ), Ks), Ks \== [], !,
+    ccl_scd_weave(Es, Ks, [], Us, Ws), findall(E, ( member(W, Ws), ( W = m(E) -> \+ ( member(U, Us), U == E ) ; W = d(E) ) ), Es1), nb_setval('$ccl_soft', Es1).
+ccl_scd_merge.
+ccl_scd_weave([], _, Us, Us, []).
+ccl_scd_weave([E|Es], Ks, Us0, Us, Ws) :-
+    (   ccl_scd_mine(E) -> Ws = [m(E)|Ws1], Us1 = Us0
+    ;   ccl_scd_place(E, F, L, M), member(k(F, L, M1, Em), Ks), ( M1 == M ; ccl_scd_named(M, N), ccl_scd_named(M1, N) ; sub_atom(M, 0, _, _, 'type alias') ) -> ( sub_atom(M, 0, _, _, 'type alias') -> Ws = [d(E)|Ws1] ; ccl_scd_unnote(E, M), ( member(U, Us0), U == Em -> Ws = Ws1 ; Ws = [d(Em)|Ws1] ) ), Us1 = [Em|Us0]
+    ;   Ws = [d(E)|Ws1], Us1 = Us0 ), ccl_scd_weave(Es, Ks, Us1, Us, Ws1).
+ccl_scd_unnote(error(refusal(_, here(_, L)), _), M) :- ( nb_current('$ccl_ref_notes', Ns), select(r(M, _, L, _), Ns, Ns1) -> nb_setval('$ccl_ref_notes', Ns1) ; true ).
+%% ... the name that a word quotes first
+ccl_scd_named(M, N) :- once(sub_atom(M, B, 1, _, '\'')), B1 is B + 1, sub_atom(M, B1, _, 0, R), once(sub_atom(R, K, 1, _, '\'')), sub_atom(R, 0, K, _, N).
+ccl_scd_mine(error(_, Pv)) :- nonvar(Pv), Pv = sd(_, _, _, _, _).
+ccl_scd_place(error(refusal(M, here(F0, L0)), _), F, L, M) :- ( ccl_line_plain(L0, F, L) -> true ; F = F0, L = L0 ).
 %% A MACRO'S ARGUMENT READ AFTER THE MACRO (0.264; CCLLIB.md's phase 0.7): a macro whose clause heads mark a place
 %% unread(_) (ccl_pl_unread/4 in library(ccl_include)) gets that argument unread, unread(Tokens), and reads it where its
 %% C text puts it (ccl_ctext_put/6), after the text declares its names: `loop(m, 3, println("{}", m))' reads the println
@@ -5477,7 +5493,8 @@ ccl_cr_item(extern_c(_, Js), P, F) :- !, ccl_cr_items(Js, P, F).
 ccl_cr_item(namespace(L, N0, Js), P, F) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon -> ccl_cr_name(N, ns, P, L, F), P1 = [N|P] ; P1 = ['$anon'|P] ), ccl_cr_items(Js, P1, F).
 ccl_cr_item(function(L, _, _, N, _, _, B), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F) ; true ), ccl_cr_blocks(B, F).
 ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ccl_cr_name(N, K, P, L, F) ; true ), ( I = function(_, _, _, _, _, _, B) -> ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; true ).
-ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
+ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es0), ( member(Tg-tag, Es0), ccl_nm_get('$ccl_crs', Tg, Ts), member(e(P0, tag, _, _), Ts), P0 == P -> exclude(ccl_cr_enumerator, Es0, Es) ; Es = Es0 ),   % (a tag defined again gives no enumerator, 1.6.203)
+    forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
 %% the blocks of a class's members' bodies, its nested classes' too
 ccl_cr_bodies([], _).
 ccl_cr_bodies([S|Ss], F) :- ( compound(S), ( S = class(_, _, _, Ms) ; S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms) -> forall(( member(M, Ms), ( M = template(_, _, M1) -> true ; M1 = M ) ), ccl_cr_body(M1, F)) ; true ), ccl_cr_bodies(Ss, F).
@@ -5485,6 +5502,7 @@ ccl_cr_body(M, F) :- ( M = method(_, _, _, _, _, _, B) ; M = ctor(_, _, _, _, B)
 ccl_cr_body(nested(base(_, Ss)), F) :- !, ccl_cr_bodies(Ss, F).
 ccl_cr_body(_, _).
 %% what a declaration of a file's, a namespace's or a block's names, for the walk
+ccl_cr_enumerator(_-enr).
 ccl_cr_decl(declare(L, base(_, Ss)), L, Es) :- findall(N-K, ( member(S, Ss), ccl_cr_spec(S, N, K) ), Es).
 ccl_cr_decl(typedef(L, Vs), L, Es) :- findall(E, ( Vs = [var(_, base(_, Ss), _)|_], member(S, Ss), ccl_cr_spec(S, N, K), E = N-K ; member(var(N, T, _), Vs), atom(N), E = N-td(T) ), Es).
 ccl_cr_decl(declaration(L, _, base(_, Ss), Vs), L, Es) :- findall(E, ( member(S, Ss), ccl_cr_spec(S, N, K), E = N-K ; member(var(N, _, _), Vs), atom(N), E = N-obj ), Es).
@@ -6976,7 +6994,7 @@ ccl_cont_goto_args([], _, []).
 ccl_cont_goto_args([A|As], Lab, [B|Bs]) :- ccl_cont_goto(A, Lab, B), ccl_cont_goto_args(As, Lab, Bs).
 %% a for's declaration with a cleanup (1.6.8): its pieces a block's, ahead of the loop, as the autodrop makes them (ccl_amv_stmt/3)
 ccl_cleanup_for(L, cdecl(Base, Ds, Cs), C, Step, S, block(Is)) :- !, ccl_cleanup_pieces(Ds, Cs, L, none, Base, Ps), append(Ps, [for(L, none, C, Step, S)], Is).
-%% ... AND ONE WHOSE ENUMERATION ITS OWN INITIALIZER NAMES, `for (enum { i, j = 3 } k = i; k < j; k++)' in C (1.6.202; C17 6.2.1/7: an
+%% ... AND ONE WHOSE ENUMERATION ITS OWN INITIALIZER NAMES, `for (enum { i, j = 3 } k = i; k < j; k++)' in C (1.6.203; C17 6.2.1/7: an
 %% enumerator's scope begins just after it): the initializer's i was `use of undeclared identifier 'i'', a valid program refused, since a
 %% block's enumerators are noted where its declaration is an item. The declaration stands before the loop in a block of the two (6.8.5/5)
 ccl_cleanup_for(L, decl(Base, Ds), C, Step, S, block([declaration(L, none, Base, Ds), for(L, none, C, Step, S)])) :- ccl_lang(c), Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.

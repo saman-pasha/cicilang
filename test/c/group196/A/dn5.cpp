@@ -1,4 +1,4 @@
-// a name declared twice in a block, C++ (1.6.202; [basic.scope.scope]/4)
+// a name declared twice in a block, C++ (1.6.203; [basic.scope.scope]/4)
 void a(int P) { enum { d = 1 }; enum { d = 2 }; }
 void b(int P) { int g; enum { g = 1, k }; }
 void c(int P) { enum { g = 1 }; int g; }

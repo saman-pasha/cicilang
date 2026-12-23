@@ -1,4 +1,4 @@
-// a using-directive is transitive (1.6.202; [namespace.udir]/4)
+// a using-directive is transitive (1.6.203; [namespace.udir]/4)
 #include <cstdio>
 namespace q { int qa = 1; int x = 10; namespace { int qh = 4; int qg(int k) { return k + 8; } struct S { int v; }; enum { E = 6 }; } }
 namespace z { int x = 20; int qh = 21; struct S { int w; }; }
