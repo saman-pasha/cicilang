@@ -550,8 +550,9 @@ cpp_set_value(E, _, E).
 %% class's functions are, since every unit that has the class has it
 cpp_static_decls(_, _, [], []).
 cpp_static_decls(L, C, [N-T0|Ss], [D|Ds]) :- cpp_with_gvar(gv(smem(C, N), inline), cpp_static_decl(L, C, N, T0, D)), cpp_static_decls(L, C, Ss, Ds).   % its initializer's closures named under it (0.236): `N1K2siMUllE_E'
-cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T),
-    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), cpp_static_conv_warn(ML, T0, E) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
+cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T),
+    ( cpp_static_inst_note(C, N, Name, T0, IL) -> L = IL, Inst = yes ; L = L0, Inst = no ),
+    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), ( Inst == yes -> true ; cpp_static_conv_warn(ML, T0, E) ) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
     (   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
     ;   \+ cpp_ctor_class_type(T), cpp_static_agg_call(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % an aggregate from a call of its class's own constexpr function (0.201, below)
@@ -563,6 +564,12 @@ cpp_static_decl(L, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_typ
     ;   cpp_static_dynamic(C, N, T, E, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, E)
     ;   \+ cpp_sinit(C, N, _), catch('$cpp_sinline'(C, N), _, fail) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_static_default_init(C, Name, T)   % an inline one with no initializer (0.218, below)
     ;   D = declaration(L, extern, T, [var(Name, T, none)]) ).
+%% A CLASS TEMPLATE'S INSTANCE'S STATIC DATA MEMBER HAS ITS INITIALIZER'S LINE AND ITS OWN WORDS (1.6.196): `template <class T> int A<T>::cnt =
+%% 4.5;' said the constant's conversion at the use's line and again at the unit's last, for each instance, used or not. clang says it at the
+%% definition, and once an instance: a const one's initializer defined out of the class at the use with no note, one written in the class
+%% never, and another's at the unit's end with `in instantiation of static data member 'A<int>::cnt' requested here' (ir_static_words/3)
+cpp_static_inst_note(C, N, Name, T0, L) :- nb_getval('$cpp_in_lib', no), cpp_is_lazy(C), atom(Name), catch('$cpp_dmi_line'(C, N, L), _, fail), integer(L), L > 0,
+    ( T0 = base(Q, _), memberchk(const, Q) -> ( catch('$cpp_sdef_out'(C, N), _, fail) -> K = now ; K = never ) ; K = late ), assertz('$cpp_static_inst'(Name, K)).
 %% ... A STATIC DATA MEMBER'S LITERAL FOR A CLASS'S ENUMERATION (1.6.121; [conv.integral]): `static const Dir cd = 1;' in its class,
 %% `cannot initialize a variable of type 'const Dir' with an rvalue of type 'int'' at the member's line; `S::Dir S::sd = 1;' out
 %% of it, `'S::Dir''; the type named as the declaration writes it, W (cpp_enum_written_call/2). A written literal alone, the type an

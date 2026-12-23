@@ -1095,7 +1095,7 @@ cpp_use_static(C, N) :-
     (   cpp_is_lazy(C), \+ cpp_instance_done(static(C, N)), \+ cpp_making(static(C, N)),
         cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss)
     ->  cpp_trace(use_static(C, N)),
-        nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [static(C, N)|M0]),
+        nb_getval('$cpp_making', M0), ( nb_getval('$cpp_in_lib', no), catch(cpp_static_name(C, N, Nm), _, fail) -> cpp_inst_asked(Nm, M0) ; true ), nb_setval('$cpp_making', [static(C, N)|M0]),   % what asked it, for clang's note (1.6.196)
         cpp_lazy_lib(C, Lib),
         (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_static_decls(0, C, [N-T], Ds))), cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) )),
                   E, ( nb_setval('$cpp_making', M0), throw(E) ))
