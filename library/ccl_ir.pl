@@ -7441,9 +7441,22 @@ ir_us_number(item(Ds, V), item(Ds1, V1), K0, K) :- !, ir_us_number(Ds, Ds1, K0, 
 ir_us_number(E, E1, K0, K) :- E =.. [F|As], ir_us_number_all(As, As1, K0, K), E1 =.. [F|As1].
 ir_us_number_all([], [], K, K).
 ir_us_number_all([A|As], [B|Bs], K0, K) :- ir_us_number(A, B, K0, K1), ir_us_number_all(As, Bs, K1, K).
-ir_unseq(E, Ls, Total, Form) :-
+ir_unseq(E, Ls, Total, Form) :- ir_unseq_out(E, Ls, Out), forall(member(unseq(Kd, O, K), Out), ir_warn(unseq(Kd, O, K, Total, Form))).
+ir_unseq_out(E, Ls, Out) :-
     nb_setval('$us_tree', [0-r(0, no)]), nb_setval('$us_next', 1), nb_setval('$us_region', 0), nb_setval('$us_uses', []), nb_setval('$us_side', none), nb_setval('$us_dead', no), nb_setval('$us_out', []), nb_setval('$us_cur', 0), nb_setval('$us_locals', Ls),
-    ( catch(ir_us_rv(E), _, fail) -> nb_getval('$us_out', Out0), reverse(Out0, Out), forall(member(unseq(Kd, O, K), Out), ir_warn(unseq(Kd, O, K, Total, Form))) ; true ).
+    ( catch(ir_us_rv(E), _, fail) -> nb_getval('$us_out', Out0), reverse(Out0, Out) ; Out = [] ).
+%% C++'S SEQUENCE CHECK (1.6.196; the same checker by C++17's rules, the lowest level: [expr.ass]/1, [expr.shift]/4, [expr.sub]/1, [expr.call]/8, [dcl.init.list]/4): the words of a statement of the program's C++ as the reader has it, the desugaring's calls and temporaries hiding `f(i++, i)' from the
+%% lowering. An assignment's right operand comes before its left one, a shift's and a subscript's left one before its right one, a call's callee before its
+%% arguments, whose own evaluations have no order among them; an assignment and a prefix step are sequenced before their value, `i = ++i + 1' says
+%% nothing; a braced list's items are in their order. An object is a name of a scalar type that the read knows
+ir_unseq_words(S, Ws) :- ( S = part(L, Form, Sk0, Ls0) -> true ; ir_us_skeleton(S, L, Form, Sk0), Ls0 = [] ), ir_us_worth(Sk0), !, ir_us_number(Sk0, Sk, 0, Total), ir_us_parts(Sk, Parts0), findall(p(E, Ls), ( member(p(E, Ls1), Parts0), append(Ls1, Ls0, Ls) ), Parts),
+    findall(unseq(Kd, O, K, Total, Form), ( member(p(E, Ls), Parts), ir_unseq_out(E, Ls, Out), member(unseq(Kd, O, K), Out) ), Ws).
+ir_unseq_words(_, []).
+%% ... one part before the other, each in a region of its own
+ir_us_order(A, B) :- nb_getval('$us_region', Old), ir_us_alloc(AR), ir_us_alloc(BR), nb_setval('$us_region', AR), ir_us_seq(A), nb_setval('$us_region', BR), call(B), nb_setval('$us_region', Old), ir_us_merge(AR), ir_us_merge(BR).
+ir_us_listed(Vs) :- nb_getval('$us_region', Old), ir_us_listed_(Vs, Old, Rs), nb_setval('$us_region', Old), forall(member(R, Rs), ir_us_merge(R)).
+ir_us_listed_([], _, []).
+ir_us_listed_([V|Vs], Old, [R|Rs]) :- nb_setval('$us_region', Old), ir_us_alloc(R), nb_setval('$us_region', R), ir_us_rv(V), ir_us_listed_(Vs, Old, Rs).
 %% THE TREE OF REGIONS (clang's SequenceTree): a region's uses are unsequenced with a later use where its representative, the
 %% nearest region above that is not merged, lies on the later one's road to the root
 ir_us_alloc(S) :- nb_getval('$us_next', S), S1 is S + 1, nb_setval('$us_next', S1), nb_getval('$us_region', P), nb_getval('$us_tree', T), nb_setval('$us_tree', [S-r(P, no)|T]).
@@ -7478,7 +7491,8 @@ ir_us_check(O, Other, Kind) :- ir_us_info(O, U), U = u(A, B, C, Said),
 ir_us_pre_use(O) :- ir_us_check(O, modv, moduse).
 ir_us_post_use(O) :- ir_us_check(O, mods, moduse), ir_us_add(O, use).
 ir_us_pre_mod(O, K) :- nb_setval('$us_cur', K), ir_us_check(O, modv, modmod), ir_us_check(O, use, moduse).
-ir_us_post_mod(O, K) :- nb_setval('$us_cur', K), ir_us_check(O, mods, modmod), ir_us_add(O, mods).
+ir_us_post_mod(O, K) :- ir_us_post_mod(O, K, mods).
+ir_us_post_mod(O, K, As) :- nb_setval('$us_cur', K), ir_us_check(O, mods, modmod), ir_us_add(O, As).   % C++'s assignment and prefix step are the value's (1.6.196)
 %% A SEQUENCED PART (clang's SequencedSubexpression): at its end each side effect of it is a value's modification in the
 %% region that the walk stands in, and the side effect that it hid is back
 ir_us_seq(G) :- nb_getval('$us_side', Old), nb_setval('$us_side', []), call(G), nb_getval('$us_side', Sd), ir_us_seq_end(Sd), nb_setval('$us_side', Old).
@@ -7488,25 +7502,36 @@ ir_us_seq_end([O-Saved|Rest]) :- ir_us_info(O, u(Us, Mv, Ms, Sd)),
 ir_us_dead(G) :- nb_getval('$us_dead', D0), nb_setval('$us_dead', yes), call(G), nb_setval('$us_dead', D0).
 ir_us_in(R, G) :- nb_setval('$us_region', R), call(G).
 %% an object: a variable's name, an array's and a function's none (they decay, and no value is read), an enumerator's none
-ir_us_obj(E, N) :- nonvar(E), E = id(N), atom(N), ir_us_type(N, T0), catch(ccl_resolve_type(T0, T), _, fail), T \= arr(_, _), T \= fn(_, _, _).
+ir_us_obj(E, N) :- nonvar(E), E = id(N), atom(N), ir_us_type(N, T0), catch(ccl_resolve_type(T0, T), _, fail), T \= arr(_, _), T \= fn(_, _, _), ( ccl_lang(cpp) -> ir_us_scalar(T) ; true ).
+ir_us_scalar(ref(_, T)) :- !, catch(ccl_resolve_type(T, T1), _, fail), ir_us_scalar(T1).
+ir_us_scalar(rref(_, T)) :- !, catch(ccl_resolve_type(T, T1), _, fail), ir_us_scalar(T1).
+ir_us_scalar(T) :- ( T = ptr(_, _) ; ccl_is_integer(T) ; ccl_is_float(T) ; T = base(_, [E]), compound(E), functor(E, F, _), memberchk(F, [enum, enum_class]) ), !.
 ir_us_type(N, T) :- nb_getval('$us_locals', Ls), memberchk(N-T0, Ls), !, T = T0.
-ir_us_type(N, T) :- nb_getval('$ir_env', E), ir_in_frames(E, N, loc(_, T0)), !, T = T0.
-ir_us_type(N, T) :- \+ catch(ccl_const_eval(id(N), _), _, fail), ( nb_getval('$ir_gmap', G), memberchk(N-T0, G) -> true ; ccl_declared(N, T0) ), !, T = T0.
+ir_us_type(N, T) :- nb_current('$ir_env', E), ir_in_frames(E, N, loc(_, T0)), !, T = T0.
+ir_us_type(N, T) :- \+ catch(ccl_const_eval(id(N), _), _, fail), ( nb_current('$ir_gmap', G), memberchk(N-T0, G) -> true ; ccl_declared(N, T0) ), !, T = T0.
+%% ... the object of C++'s lvalue (clang's getObject): a comma's right operand, and of a modification an assignment's left one and a prefix step's
+ir_us_object('$m'(_, E), mod, O) :- !, ( E = assign(_, L, _) -> true ; E =.. [F, L], memberchk(F, [preinc, predec]) ), ir_us_object(L, mod, O).
+ir_us_object(comma(_, B), M, O) :- !, ir_us_object(B, M, O).
+ir_us_object(E, _, O) :- ir_us_obj(E, O).
 %% a value that is read
 ir_us_rv(E) :- ir_us_obj(E, O), !, ir_us_pre_use(O), ir_us_post_use(O).
+ir_us_rv(E) :- ccl_lang(cpp), E = comma(_, _), ir_us_object(E, use, O), !, ir_us_pre_use(O), ir_us_visit(E), ir_us_post_use(O).   % C++'s comma is an lvalue, read as a whole (1.6.196)
 ir_us_rv(E) :- ir_us_visit(E).
 %% a node itself, its own value not read
 ir_us_visit(E) :- var(E), !.
 ir_us_visit('$m'(K, E)) :- !, ir_us_mod(E, K).
 ir_us_visit(comma(A, B)) :- !, nb_getval('$us_region', Old), ir_us_alloc(BR), ir_us_alloc(AR),
-    nb_setval('$us_region', BR), ir_us_seq(ir_us_rv(A)), nb_setval('$us_region', AR), ir_us_rv(B), nb_setval('$us_region', Old), ir_us_merge(BR), ir_us_merge(AR).
+    nb_setval('$us_region', BR), ir_us_seq(( ccl_lang(cpp), ir_us_lvalue(A) -> ir_us_visit(A) ; ir_us_rv(A) )), nb_setval('$us_region', AR), ( ccl_lang(cpp), ir_us_lvalue(B) -> ir_us_visit(B) ; ir_us_rv(B) ), nb_setval('$us_region', Old), ir_us_merge(BR), ir_us_merge(AR).
 ir_us_visit(bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, nb_getval('$us_region', Old), ir_us_alloc(LR), ir_us_alloc(RR),
     nb_setval('$us_region', LR), ir_us_seq(ir_us_rv(A)),
     (   ir_us_truth(A, K), ( Op == '&&' -> K =:= 0 ; K =\= 0 ) -> true                                    % the walk's own fold: the right operand is not evaluated
     ;   ir_cfg_op(A, AT, AF), ( Op == '&&' -> AT == no ; AF == no ) -> ir_us_dead(ir_us_in(RR, ir_us_rv(B)))   % ... or clang's CFG does not reach it
     ;   ir_us_in(RR, ir_us_rv(B)) ),
     nb_setval('$us_region', Old), ir_us_merge(LR), ir_us_merge(RR).
+ir_us_visit(bin(Op, A, B)) :- memberchk(Op, ['<<', '>>', '.*', '->*']), ccl_lang(cpp), !, ir_us_order(ir_us_rv(A), ir_us_rv(B)).
 ir_us_visit(bin(_, A, B)) :- !, ir_us_rv(A), ir_us_rv(B).
+ir_us_visit(cond(C, T, F)) :- ccl_lang(cpp), ir_us_lvalue(T), ir_us_lvalue(F), ir_us_same_type(T, F), \+ ( T == lv(_) ), !, ir_us_visit(cond(C, lv(T), lv(F))).   % C++'s conditional of two lvalues is one, whose arms no value is read of (1.6.196; [expr.cond]/5)
+ir_us_visit(lv(E)) :- !, ir_us_visit(E).
 ir_us_visit(cond(C, T, F)) :- !, nb_getval('$us_region', Old), ir_us_alloc(CR), ir_us_alloc(TR), ir_us_alloc(FR),
     nb_setval('$us_region', CR), ir_us_seq(ir_us_rv(C)),
     ( ir_us_fold(C, K0) -> ( K0 =\= 0 -> K = true ; K = false ) ; K = none ), ir_cfg_op(C, CT, CF),
@@ -7514,7 +7539,12 @@ ir_us_visit(cond(C, T, F)) :- !, nb_getval('$us_region', Old), ir_us_alloc(CR), 
     ( K == true -> true ; CF == no -> ir_us_dead(ir_us_in(FR, ir_us_rv(F))) ; ir_us_in(FR, ir_us_rv(F)) ),
     nb_setval('$us_region', Old), ir_us_merge(CR), ir_us_merge(TR), ir_us_merge(FR).
 ir_us_visit(call(F, As)) :- is_list(As), !, ( nonvar(F), F = id(B), memberchk(B, ['__builtin_constant_p', '__builtin_classify_type', '__builtin_object_size', '__builtin_dynamic_object_size']) -> true   % clang's builtins that evaluate no operand
+    ;   ccl_lang(cpp) -> ir_us_seq(ir_us_order(ir_us_rv(F), forall(member(A, As), ir_us_rv(A))))
     ;   ir_us_seq(( ir_us_rv(F), forall(member(A, As), ir_us_rv(A)) )) ).
+ir_us_visit(ctor(As)) :- is_list(As), !, ir_us_seq(forall(member(A, As), ir_us_rv(A))).   % C++'s constructor (1.6.196)
+ir_us_visit(E) :- ( E = new(_, As) ; E = new_brace(_, As) ), is_list(As), !, ( E = new(_, _) -> ir_us_seq(forall(member(A, As), ir_us_rv(A))) ; ir_us_seq(ir_us_listed(As)) ).
+ir_us_visit(braced_temp(call(_, As))) :- is_list(As), !, ir_us_seq(ir_us_listed(As)).
+ir_us_visit(index(A, I)) :- ccl_lang(cpp), !, ir_us_order(ir_us_rv(A), ir_us_rv(I)).
 ir_us_visit(index(A, I)) :- !, ir_us_rv(A), ir_us_rv(I).
 ir_us_visit(deref(P)) :- !, ir_us_rv(P).
 ir_us_visit(arrow(P, _)) :- !, ir_us_rv(P).
@@ -7523,13 +7553,26 @@ ir_us_visit(addr(E)) :- !, ir_us_visit(E).
 ir_us_visit(E) :- E =.. [F, A], memberchk(F, [neg, pos, not, bitnot]), !, ir_us_rv(A).
 ir_us_visit(cast(_, E)) :- !, ir_us_rv(E).
 ir_us_visit(ccast(_, E)) :- !, ir_us_rv(E).
+ir_us_visit(ccast(_, _, E)) :- !, ir_us_rv(E).
 ir_us_visit(compound_lit(_, I)) :- !, ir_us_visit(I).
+ir_us_visit(init(Items)) :- is_list(Items), ccl_lang(cpp), !, findall(V, member(item(_, V), Items), Vs), ir_us_seq(ir_us_listed(Vs)).
 ir_us_visit(init(Items)) :- is_list(Items), !, forall(member(item(_, V), Items), ir_us_rv(V)).   % C's list: its items in one region
 ir_us_visit(_).
+%% ... an lvalue by its form, and two operands of one type but for a reference
+ir_us_lvalue('$m'(_, E)) :- !, ir_us_lvalue(E).
+ir_us_lvalue(E) :- compound(E), ( E = id(_) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = assign(_, _, _) ; E = preinc(_) ; E = predec(_) ; E = member(X, _), ir_us_lvalue(X) ; E = comma(_, X), ir_us_lvalue(X) ; E = cond(_, X, Y), ir_us_lvalue(X), ir_us_lvalue(Y) ), !.
+ir_us_same_type(A, B) :- ir_us_plain_type(A, K1), ir_us_plain_type(B, K2), K1 == K2.
+ir_us_plain_type('$m'(_, E), K) :- !, ir_us_plain_type(E, K).
+ir_us_plain_type(assign(_, A, _), K) :- !, ir_us_plain_type(A, K).
+ir_us_plain_type(E, K) :- E =.. [F, A], memberchk(F, [preinc, predec]), !, ir_us_plain_type(A, K).
+ir_us_plain_type(E, K) :- ( E = id(N), ir_us_type(N, T0) -> true ; ccl_type_of(E, T0) ), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T2), ccl_type_canon(T2, K).
 %% a modification: an assignment reads its right operand, a compound one its left one too
+ir_us_mod(assign(Op, L, R), K) :- ccl_lang(cpp), !, ( ir_us_object(L, mod, O0) -> O = o(O0) ; O = none ),
+    ( O = o(X) -> ir_us_pre_mod(X, K) ; true ), ir_us_order(ir_us_rv(R), ( ir_us_visit(L), ( O = o(X), Op \== '=' -> ir_us_post_use(X) ; true ) )), ( O = o(X) -> ir_us_post_mod(X, K, modv) ; true ).
 ir_us_mod(assign(Op, L, R), K) :- !, ( ir_us_obj(L, O0) -> O = o(O0) ; O = none ),
     ( O = o(X) -> ir_us_pre_mod(X, K) ; true ), ir_us_visit(L), ( O = o(X), Op \== '=' -> ir_us_post_use(X) ; true ), ir_us_rv(R), ( O = o(X) -> ir_us_post_mod(X, K) ; true ).
-ir_us_mod(E, K) :- E =.. [_, A], ( ir_us_obj(A, O) -> ir_us_pre_mod(O, K), ir_us_post_mod(O, K) ; ir_us_visit(A) ).
+ir_us_mod(E, K) :- ccl_lang(cpp), E =.. [F, A], \+ A = id(_), ir_us_object(A, mod, O), !, ir_us_pre_mod(O, K), ir_us_visit(A), ( memberchk(F, [preinc, predec]) -> ir_us_post_mod(O, K, modv) ; ir_us_post_mod(O, K) ).
+ir_us_mod(E, K) :- E =.. [F, A], ( ir_us_obj(A, O) -> ir_us_pre_mod(O, K), ( ccl_lang(cpp), memberchk(F, [preinc, predec]) -> ir_us_post_mod(O, K, modv) ; ir_us_post_mod(O, K) ) ; ir_us_visit(A) ).
 %% THE WALK'S OWN FOLD (clang's EvaluateAsBooleanCondition as the SequenceChecker asks it): a constant, a comma's right
 %% operand -- what its left operand cannot fold is a side effect that the fold ignores --, a logical operator whose left
 %% operand folds, a conditional whose condition folds. `X && 0' with an X that does not fold is not folded here: the tracker of
