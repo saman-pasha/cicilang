@@ -2399,8 +2399,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   read noted (the C reader's topic, `ccl_fold_notes/2`) says clang's word at the declarator's name's line (`ir_fold_warn/3`, the
   driver's `dr_name_line/4` and `dr_fold_place/3`, which puts it before the first word of its file of a later line, as clang says
   it where it reads the declarator, and a block's before its function's first word since 1.6.184); one a declarator, so `int
-  a[n][n];` says one. A block's own array of that bound is a variable length array and a parameter's a pointer, which say nothing.
-  `test/c/folds.c`. (1.6.183)
+  a[n][n];` says one. A block's own array of that bound is a variable length array and a parameter's a pointer, which say nothing,
+  but one that has an initializer is folded with its word (1.6.196, below). `test/c/folds.c`. (1.6.183, 1.6.196)
+- A BLOCK'S CONST OBJECT FOLDS WHERE C ASKS A CONSTANT (1.6.196; C17 6.6/10, GNU's folding as clang has it; `ccl_note_block_folds/2`, `ccl_cf/2`): over `const int n = 3;` of a
+  block an enumerator, a bit-field's width, a static assertion, a case and its range, a designator's place, a static object's initializer with its list, and the bound of a member's array, of a
+  static's, of a compound literal and of an array with an initializer, `int e[n] = { 1, 2 };`, take its value, an array's with the word `variable length array folded to constant array as an
+  extension`. The value is an entry of the frame that declares the name, `'$cf'(N)`, under its type, or a double's literal; the reader puts it in the name's place in those places alone, not
+  under `&`, for the object is no constant elsewhere: `int a[n];` is a variable length array still. A volatile object and one whose initializer is no constant are none. Each was refused --
+  `use of undeclared identifier 'E'`, `variable-sized object may not be initialized` --, and `(int[n]){ 1, 2 }` was an object of no size whose items were written past it. A compound literal of a
+  bound that does not fold is `compound literal cannot be of variable-length array type` (`ccl_complit_vla/2`); it was taken. `test/c/group196/B/widthconst2.c`, `constfold1.c` to `constfold3.c`,
+  `blockfold1.c`, `blockfold2.c`, `litvla1.c`. (1.6.196)
+- A LOGICAL OPERATOR'S CONSTANT IS ITS LEFT OPERAND'S WHERE THAT DECIDES IT (1.6.196; C17 6.5.13/4, 6.5.14/4; `ccl_const_eval/2`): `enum { E = 1 || 1 / 0 };`, `_Static_assert(1 || k, "")`,
+  `int a[1 || f()];` and `int g = 0 && f();` are constants, the right operand never evaluated; each was `expression is not an integer constant expression` or refused by its bound. An integer constant
+  expression may hold a comma in an operand that is not evaluated, `int a[1 ? 2 : (3, 4)];`, and no variable's name or call there (`ccl_nonice/1`, `ccl_nonice_uneval/1`; clang's CheckICE), so that
+  a null pointer constant is one, and `int *p = 0 && k;` and `(0, 0)` are `incompatible integer to pointer conversion` (`ir_int_ptr_clash/4`, `ir_cmp_pair/5`); they were taken. `test/c/group196/B/shortcirc1.c`
+  to `shortcirc4.c`, `shortcirc1.cpp`, `shortcirc2.cpp`, `icecomma1.c`, `nullice1.c`. (1.6.196)
+- WHAT IS NO CONSTANT IN C'S WIDTH AND IN A BLOCK'S ENUMERATOR IS REFUSED WHERE THE READ TAKES IT (1.6.196; C17 6.7.2.1/4, 6.7.2.2/2; `ccl_c_const_fault/2`): `expression is not an integer constant
+  expression`, a floating value's `integer constant expression must have integer type, not 'double'` (a file's enumerator's too, `dr_syn_enum_words/2`), and over a const object, with a case and a static
+  assertion, the notes `initializer of 'q' is not a constant expression` or `... is unknown` and `declared here` (`ccl_c_const_note/3`); an earlier enumerator of the same enumeration is left to its
+  value. `struct S { int x : k; };` over a variable was taken, and a block's enumerator was `use of undeclared identifier 'A'` at its first use. `test/c/group196/B/widthconst1.c`, `enumconst1.c`
+  to `enumconst3.c`. (1.6.196)
+- C++'S STATIC CONST MEMBER WITH NO CONSTANT IN ITS CLASS (1.6.196; [class.static.data]/4; `ccl_cpp_static_check/3`): `static const int a = 1 << 40;`, `1 / 0` and `f()` over a function that is not
+  constexpr are `in-class initializer for static data member is not a constant expression` with the evaluation's note, and the read goes on; an inline one is the run time's. Each was taken.
+  `test/c/group196/B/staticconst1.cpp`. (1.6.196)
 - A FOLDED CONSTANT'S COMMA OF NO EFFECT, `left operand of comma operator has no effect` [-Wunused-value], AND ITS COMPARISON,
   `equality comparison result unused` [-Wunused-comparison] -- `inequality` for `!=`, `relational` for `<` and its kin --
   (1.6.184; the read's notes, `ir_fold_note/3`, `dr_fold_after/2`): a file's comma is said before its own line's other words, as
@@ -4981,7 +5002,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the read takes a constant -- an array's bound in every declarator and type's name (`ccl_suffix//2`), a bit-field's width, a
   case's value, the argument of `_Alignas`, `alignas` and GCC's `aligned`, an enumerator's value, a static assertion's condition
   and a file's object's initializer -- notes each comma whose left operand has no effect, `c(File, Line, Key, Scope)`, and a
-  comparison there, `k(File, Line, Kind, Key, Scope)` (`ccl_comma_at/3`, `ccl_comma_walk/2`, `ccl_comma_left/2`,
+  comparison there, `l(File, Line, fold_cmp(Kind), Key, At)`, which clang says at once, before a block's commas (1.6.196) (`ccl_comma_at/3`, `ccl_comma_walk/3`, `ccl_comma_left/2`,
   `ccl_comma_pure/1`): an operand of no effect is a literal, a name, an operator of no effect over them, a cast to a type that is
   not void, sizeof; a conditional and a cast to void are none. A type's own bounds are its declarators' notes, not the enclosing
   expression's. The Key is the file, the place of the expression's first token in the read's list and the comma's number, so that
@@ -4989,12 +5010,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   else `block`. A block's static or extern object's fold is `g(File, Line, Name, ItemLine)`, the line of the item that holds it
   (`ccl_block_folds/2`, `'$ccl_top_line'`). The read folds each such constant, and the lowering saw no comma: none was said. A
   comma's left operand that is a function's name folds too, `enum { E = (g, 1) };`, which was `expression is not an integer
-  constant expression` (`ccl_const_eval/2`). (1.6.184)
+  constant expression` (`ccl_const_eval/2`). (1.6.184, 1.6.196)
+- AN INITIALIZER'S WORDS BY WHAT REACHES THEM (1.6.196; clang's Sema::DiagIfReachable): a comma's left operand, a shift's count and a division by zero in a file's object's, a static local's and a
+  static member's initializer say none in a part that a constant leaves unreached -- a conditional's other arm, `&&`'s and `||`'s right operand behind a left one that decides, `int d = 1 ? 2 : 1 / 0;`
+  (`ccl_comma_reach/2`, `ir_ginit_sub/4`, `ir_ginit_arms/3`) --, a comparison's words apart, which clang says at once; and the comma of a file's constexpr object and of a static const member that is
+  not inline says none at all (`ccl_init_mode/2`, a class template's too, `cpp_tdef_static_const/1`). A bound, a width, an enumerator and their kin, which no CFG has, say each part's. A
+  static data member's own initializer says the read's words as a file's object's does, with its overflow and, an inline one, its shift's count (`ccl_member_notes/3`, `ccl_init_words/3`,
+  `ccl_cfg_at/2`); it said none. A comma stands after its declaration's at-once words (`ccl_init_when/4`, the driver's `dr_fold_after/2`), and a logical not on a comparison's left is said in each
+  constant that the read folds, `enum { A = !K == 2 };` (`ir_lnot_form/4`). `test/c/group196/B/initreach1.c`, `initreach2.cpp`, `commaorder1.c`, `commaorder1.cpp`, `lnotconst1.c`, `lnotconst1.cpp`,
+  `shiftbool1.cpp`. (1.6.196)
 - A LOGICAL OPERATOR'S CONSTANT, A COMPARISON IN PARENTHESES AND C'S `_Alignof` IN A CONSTANT THAT THE READ FOLDS ARE NOTED
   (1.6.185; clang's CheckLogicalOperands, DiagnoseUnusedComparison and its GNU extension word of `_Alignof`): at each place of
   1.6.184's commas, `&&` and `||` whose right operand is a constant that is no truth value -- C's other than 0 and 1, C++'s any
   that is no bool -- over integer operands are `l(File, Line, logic_const(Op), Key, At)`, where the read folds the operator
-  (`ccl_comma_walk/2`, the lowering's test `ir_logic_const/2`); C's `_Alignof` and C23's `alignof` of an expression are `l(...,
+  (`ccl_comma_walk/3`, the lowering's test `ir_logic_const/2`); C's `_Alignof` and C23's `alignof` of an expression are `l(...,
   alignof_gnu(Spelling), ...)`, after their operand's notes; At is `file` at file scope, else the item's line, so that the word
   goes before the function's commas (`dr_fold_now/2`). The tree keeps no parentheses and no spelling, so the read marks them:
   `ccl_mark/2` keeps the last sixteen terms that it marked on its road, a parenthesized comparison `paren` (`ccl_paren_mark/1`, a
@@ -21589,8 +21618,9 @@ in the first topic (The ccllib gate).
 - ... C++'S CASTS THROWN AWAY (1.6.196; clang's Expr::isUnusedResultAWarning): `static_cast<int>(x);`, `int(3);`, `reinterpret_cast<long *>(p);` and a cast
   to a reference are `expression result unused [-Wunused-value]` (`ir_unused_res/2`), a class's value too where the cast is no constructor's: `static_cast<C>(3);`,
   `(C)f();` and one through a conversion function (`cpp_thrown_away/4`, a value thrown away beside it, which the lowering says in the body's order); `(C)c;`, `C{c};`
-  and `C();` say none, `C{};` its word. `std::move(x);` and `std::forward<T>(x);`, which are written as casts, have their function's word, `ignoring return value
-  of function declared with 'nodiscard' attribute`. Each said nothing, and `(C)c;` a false word. `test/c/group196/B/unusedcast1.cpp` to `unusedcast3.cpp`. (1.6.196)
+  and `C();` say none, `C{};` its word. Of a class that is `nodiscard` the cast has the class's word, `ignoring temporary of type 'P' declared with 'nodiscard' attribute`, a call's `ignoring return
+  value of type ...` and an aggregate's `U{};` too, but one that a destructor ends stays a value unused. `std::move(x);` and `std::forward<T>(x);`, which are written as casts, have their function's word, `ignoring return value
+  of function declared with 'nodiscard' attribute`. Each said nothing, and `(C)c;` a false word. `test/c/group196/B/unusedcast1.cpp` to `unusedcast3.cpp`, `nodiscard3.cpp`. (1.6.196)
 - ... AND A COMPARISON IN PARENTHESES AFTER A HEAD, A LABEL AND A CASE (1.6.114; `dr_paren_stmt_start/1`,
   `dr_head_open/3`, `dr_case_head/1`): the group that the driver takes at a statement's start may follow an if's, a
   while's or a for's head, `if (x) (x == 1);`, an else, a do, a label, `lab: (x == 4);`, a case and a default, `case 1:
@@ -22061,7 +22091,7 @@ in the first topic (The ccllib gate).
   second statement's word before the first's error. `test/c/group196/B/errfirst1.cpp`. (1.6.196)
 - THE PRECEDENCE WORDS IN A CONSTANT THAT THE READ FOLDS, AND THE WORDS OF A CONSTANT INITIALIZER'S LIST (1.6.196): an enumerator, an array's bound, a bit-field's width, a
   case's value, a static assertion, and a file's and a static object's initializer say the words of an operator's and a conditional's precedence as a statement does
-  (`ccl_comma_walk/2`, `ccl_prec_number/3`). The items of a file's and a static object's list say them too, with the constants of logical operators and the commas of no effect, each at
+  (`ccl_comma_walk/3`, `ccl_prec_number/3`). The items of a file's and a static object's list say them too, with the constants of logical operators and the commas of no effect, each at
   its item's line, the commas after the others as clang says them (`ccl_init_leaf/3`, `ccl_init_notes/2`); a C++ list that the run time makes is the lowering's. A comma of no
   effect in a global's floating value is its right operand, where `double d[] = { (1.5, 2.5) };` was `not lowered yet: global_init`. Each said nothing.
   `test/c/group196/B/constprec1.c`, `constprec2.cpp`, `initwords1.c`, `initwords2.cpp`, `initcomma1.c`. (1.6.196)
@@ -27162,7 +27192,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. After a narrowing that a braced list refuses, the conversion's own word is said of a class's static data member
-  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
+  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
+  its declaration's error, clang's after it, and before a shift's count of its own operand; a static data member's shift as a truth value, `static const int a = 0 && (1 << 4);`, and the comma of a class
+  template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
+  functions stand before those of the constants of its later members on other lines. C++'s NULL IS NO INTEGER (found at 1.6.196): where an integer or a floating value is asked, `f(NULL)` over
+  `f(int)`, `double d = NULL;`, `x + NULL`, `return NULL;` of an int is refused or takes the pointer's zero, with none of clang++'s words of it, `implicit conversion of NULL constant to 'int'`
+  [-Wnull-conversion] and `use of NULL in arithmetic operation` [-Wnull-arithmetic]. In C++ `int d = 1 / 0;` at namespace scope is `not lowered yet: global_init`. An unnamed enumeration of a
   function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
   stand by their lines.
   The safe part refuses `return &x;` of a local

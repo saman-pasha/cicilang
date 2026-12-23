@@ -1269,10 +1269,8 @@ ccl_cf_type(T, T).
 ccl_cf_vars(_, Ds, Ds) :- \+ ccl_lang(c), !.
 ccl_cf_vars(_, [], []).
 ccl_cf_vars(Sto, [V0|Ds0], [V|Ds]) :-
-    (   V0 = var(N, T0, I0), ( memberchk(Sto, [static, extern]) -> ccl_cf_init(I0, I) ; I0 \== none, I = I0 ) -> ccl_cf_type(T0, T), V = var(N, T, I)
+    (   V0 = var(N, T0, I0), ( memberchk(Sto, [static, extern]) -> ccl_cf(I0, I) ; I0 \== none, I = I0 ) -> ccl_cf_type(T0, T), V = var(N, T, I)
     ;   V = V0 ), ccl_cf_vars(Sto, Ds0, Ds).
-ccl_cf_init(init(Is0), init(Is)) :- !, findall(item(D, X), ( member(item(D, X0), Is0), ccl_cf_init(X0, X) ), Is).
-ccl_cf_init(X0, X) :- ccl_cf(X0, X).
 %% AN ARRAY'S SIZE IS FIXED WHERE IT IS DECLARED, in C (0.195; 6.7.6.2/5): a bound that names a constant -- a named constant,
 %% an enumerator, a block's `constexpr' -- is folded where the declaration is read, a member's and a bit-field's width
 %% too, so that a local of the name met later names nothing of the type: `int a[N];' under a block's `constexpr int N =
