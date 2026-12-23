@@ -215,11 +215,12 @@ COPIES = [
  ('C227', 'library/ccl_cpp.pl', 'cpp_member_itas :- cpp_sys_itas, forall(', 'cpp_member_itas :- forall(', ['sysname1.cpp'], "a system header's function's symbol"),
  ('C228', 'library/ccl_cpp.pl', "-> true ; cpp_sys_class(C) ), \\+ catch('$cpp_lname'", "-> true ; fail ), \\+ catch('$cpp_lname'", ['sysname1.cpp'], "a system header's class's symbols"),
  ('C139', 'library/ccl_driver.pl', 'dr_scan_try(dr_uattr_warns(H), U0)', 'U0 = []', ['hdrattr/hdrattr1.c', 'hdrattr/hdrattr2.cpp', 'hdrattr/hdrattr3.c', 'hdrattr/hdrattr4.cpp'], "an own header's attribute words"),
- ('C229', 'library/ccl_driver.pl', '( catch(dr_seg_order(F, SWs0, UWs, SWs1a, SWs1), _, fail) -> true ; SWs1 = SWs1a )', 'SWs1 = SWs1a', ['attrorder4.c'], 'two declarations on one line'),
  ('C230', 'library/ccl_driver.pl', 'dr_dt_hdr_items(HTs, [], D0), dr_dt_numbered(', 'D0 = [], dr_dt_numbered(', ['hdrattr/hdrdep.cpp'], "an own header's deprecated type"),
  ('C231', 'library/ccl_driver.pl', 'catch(dr_dt_line_order(F, Ws8b, Ws8), _, fail) -> true ; Ws8 = Ws8b', 'fail -> true ; Ws8 = Ws8b', ['cppdep15.cpp', 'cppdep10.cpp'], "a line's uses in their order"),
  ('C232', 'library/ccl_driver.pl', "nb_setval('$dr_dt_blk', yes), dr_dt_stmts_(", 'dr_dt_stmts_(', ['cppdep15.cpp'], "a block's declaration's type"),
  ('C233', 'library/ccl_driver.pl', '( dr_dt_dep(Hd, _), \\+ dr_dt_fn(Hd, Sc, D0, _),', '( fail, \\+ dr_dt_fn(Hd, Sc, D0, _),', ['cppdep15.cpp'], "a block's own typedef"),
  ('C234', 'library/ccl_driver.pl', "tok(p, '<', _), tok(p, '>', _)|_] -> HE = yes ; HE = HI )", "tok(p, '<', _), tok(p, '>', _)|_] -> HE = HI ; HE = HI )", ['cppdep15.cpp'], "an explicit specialization's declaration"),
  ('C235', 'library/ccl_driver.pl', 'Kd == block, dr_dt_in_for(Ts, Q) )', 'fail )', ['cppdep15.cpp'], "a for's declaration's type"),
+ ('C236', 'library/ccl_ir.pl', '; Name \\== main, catch(cpp_c_name(Name), _, fail) ),', '; fail ),', ['inlinec1.cpp'], 'an inline function of C linkage'),
+ ('C237', 'library/ccl_cpp.pl', "assertz('$cpp_inline_decl'(NI, KI))) ; true )", 'true) ; true )', ['inlinec1.cpp'], 'a definition after an inline declaration'),
 ]

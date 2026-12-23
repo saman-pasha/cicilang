@@ -79,3 +79,10 @@ the symbol -- 16 symbols of a net of its forms are clang++'s --, where it had th
 nets found beside them: a build that never ended over `W<decltype(top)>` of an unnamed `top`, a method that gives a
 pointer to member losing its `const`, and a class template's temporary over an address, `Get<&gg>()`, refused.
 
+NINE REFUSED PROGRAMS (area E): a lambda's result over a class of its own body and its enumerations beside outer
+objects of their names (one step names a block's classes for the body's walk and the result's), a class with a member
+function inside an unnamed union or a typedef's unnamed record, an `auto` over an object whose declaration defines its
+enumeration, a case label past 60 bits, the contextual conversion of a static assertion's condition with clang++'s
+words of it, and a pragma's weak alias of a target that nothing declares with clang's word of an identifier that is
+never declared.
+

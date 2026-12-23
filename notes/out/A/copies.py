@@ -36,7 +36,7 @@ COPIES = [
  ('A35', 'library/ccl_driver.pl', 'dr_value_mnote(F, L, V, N) :- integer(L), ( integer(V) -> V0 = V', 'dr_value_mnote(F, L, V, N) :- fail, integer(L), ( integer(V) -> V0 = V', ['mn3.c'], 'a value by the body in force'),
  ('A36', 'library/ccl_ir.pl', 'ir_hdr_trials(Cands, Own, T, Tr) :- \\+ ccl_lang(cpp), !,', 'ir_hdr_trials(Cands, Own, T, Tr) :- fail, !,', ['hu1.c', 'hu2.c', 'hu4.c'], 'the unused definitions of a header'),
  ('A37', 'library/ccl_ir.pl', '( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).', '( nonvar(E) -> ir_item_error(I, E) ; true ).', ['hu3.c'], "an unused form that is not lowered yet refuses no program (test/reader.pl's k184b fails: the doors)"),
- ('A38', 'library/ccl_ir.pl', 'ir_trial_back(St) :- forall(member(K-V, St), nb_setval(K, V)).', 'ir_trial_back(_).', ['hu3.c'], "the module as it was after an unused definition (no word and no value shows it: the reader gate's k184b fails)"),
+ ('A38', 'library/ccl_ir.pl', 'ir_trial_back(St) :- ccl_undo_back, forall(member(K-V, St), nb_setval(K, V)).', 'ir_trial_back(_) :- ccl_undo_back.', ['hu3.c'], "the module as it was after an unused definition (no word and no value shows it: the reader gate's k184b fails)"),
  ('A39', 'library/ccl_ir.pl', 'ir_ginit_ptrs(T, Init) :- ccl_lang(c), Init \\== none, !,', 'ir_ginit_ptrs(T, Init) :- fail, Init \\== none, !,', ['gp1.c', 'gp2.c', 'gp3.c', 'gp4.c'], "a static object's pointer conversions"),
  ('A40', 'library/ccl_ir.pl', '    ->  ir_ginit_rec(Items, Ms, 0, Ps0), msort(Ps0, Ps), forall(member(p(_, _, MT, X, _), Ps), ir_ginit_ptr(MT, X))\n', '    ->  true\n', ['gp2.c'], "a record's items' conversions"),
  ('A41', 'library/ccl_ir.pl', 'ir_ptr_site_check(_, E, _, T) :- ir_is_bool(T), ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).', '', ['bc3.c'], 'an address for a truth value'),
@@ -108,4 +108,5 @@ COPIES = [
  ('A111', 'library/ccl_ir.pl', 'ir_rmw_of(T, _, Op0, Op) :- memberchk(Op0-Op, [max-umax, min-umin]), \\+ ir_signed(T), !.\n', '', ['at1.c'], "an unsigned object's greater one"),
  ('A112', 'library/ccl_ir.pl', 'memberchk(After-CC, [max-sgt, min-slt, umax-ugt, umin-ult])', 'memberchk(After-CC, [max-slt, min-sgt, umax-ult, umin-ugt])', ['at1.c'], 'the greater one after'),
  ('A113', 'library/ccl_infer.pl', 'ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_result(B),', 'ccl_type_of(call(id(B), [P|_]), T) :- fail, ccl_atomic_result(B),', ['at2.cpp'], "the type of an atomic built-in's value"),
+ ('A114', 'library/ccl_syntax.pl', "ccl_log_add('$ccl_undos', K-V) ; true ).", 'true ; true ).', ['hu6.c'], "a name's entry that an unused function made goes after it"),
 ]

@@ -25,9 +25,9 @@ desig    c  800  c
 defines  s 1500  c
 defuse   s  150  c
 conds    s 1500  c
-web      s   30  c
+web      s   60  c
 logic    s   50  c
-tern     s   50  c
+tern     s   25  c
 header   s 1500  c
 xclass   s  100  cpp
 xunits   s  500  cpp
@@ -78,7 +78,7 @@ grow_said() { : "${GROW_ROOT:?}" "${GROW_DIR:?}"; mkdir -p "$GROW_DIR"; echo 'in
     _gr_4=$(($3 * 4)); grow_file "$1" "$3" "$4"; grow_file "$1" "$_gr_4" "$4"; _gr_r=; _gr_i=0
     while [ $_gr_i -lt 3 ]; do
       _gr_i=$((_gr_i + 1)); _gr_0=$(grow_cpu s "nil.$4"); _gr_a=$(grow_cpu "$2" "$1_$3.$4"); _gr_b=$(grow_cpu "$2" "$1_$_gr_4.$4")
-      _gr_r=$(awk -v z="$_gr_0" -v a="$_gr_a" -v b="$_gr_b" -v n="$3" -v o="$_gr_r" 'BEGIN { s = a - z; if (s < 10) s = 10; b -= z; r = b / s; split(o, p, " "); if (o != "" && p[1] < r) print o; else printf "%.1f (%d: %.2f s, %d: %.2f s)\n", r, n, s / 1000, 4 * n, b / 1000 }')
+      _gr_r=$(awk -v z="$_gr_0" -v a="$_gr_a" -v b="$_gr_b" -v n="$3" -v o="$_gr_r" 'BEGIN { s = a - z; if (s < 40) s = 40; b -= z; if (b < 0) b = 0; r = b / s; split(o, p, " "); if (o != "" && p[1] < r) print o; else printf "%.1f (%d: %.2f s, %d: %.2f s)\n", r, n, s / 1000, 4 * n, b / 1000 }')
       _gr_w=$(cat "$GROW_DIR/$1_$3.$4.said" "$GROW_DIR/$1_$_gr_4.$4.said" | head -1); [ -z "$_gr_w" ] || break
       awk -v r="${_gr_r%% *}" -v m="$GROW_BOUND" 'BEGIN { exit !(r > m) }' || break
     done

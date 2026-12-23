@@ -52,6 +52,8 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 
 **A system header's C++ names (C13).** A C++ library with its header in a system directory did not link: `int ext(int);` was called as `ext`. Its functions and its classes' members have their Itanium names; 1,659 addresses of the C library's functions over 60 headers are clang++'s, symbol for symbol.
 
+**Inline functions of C linkage.** Found beside the system headers: an `extern "C"` inline function, and one defined after its inline declaration, was a strong definition in each unit of its header, and the link failed.
+
 **Found and left, of the base too.** `struct C { C(int); }; template <class T> struct H { T h; }; H<C> h{C(1)};` at file scope is refused, `no matching constructor`; `Q<decltype(f)>::v` of a function's type in a body is `use of undeclared identifier 'v'`.
 
 **What changes.** The reader's reads change (attributes' notes and qualifiers, `ccl_reader_version/1` to be raised) and so does what the lowering emits (`ccl_lowering_version/1`). No module changed.

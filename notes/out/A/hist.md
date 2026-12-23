@@ -72,6 +72,10 @@ function named swap, refused `too many arguments to function call`.
 And two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
 `a > 2` as a vector of _Bool.
 
+**After the merge of area P.** Its named tables keep an entry a name, and the state that an unused function's walk puts back was each key's
+value alone: a struct that such a function was the first to name had its mark and no definition, and a valid program was refused by LLVM.
+What an entry held before is kept during such a walk (`ccl_undo_note/2`; `hu6.c`).
+
 **Atomics, beside the list.** The search for a form that is not lowered yet met `__atomic_fetch_max`, `__atomic_clear` and
 `__atomic_test_and_set`, valid C refused as undeclared functions: done, with C11's names and the type of an atomic built-in's value for `auto`.
 
