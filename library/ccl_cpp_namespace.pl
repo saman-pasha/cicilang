@@ -20,7 +20,8 @@ cpp_ns_resolve(Units000, Units) :-
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
     findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
     findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
-    sort(Pairs0, Pairs), cpp_ns_quals_(Pairs, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4)
+    cpp_reset('$cpp_ns_fnname'/1), forall(( member(in(_, FI1), Flat), ( FI1 = template(_, _, FI2) -> true ; FI2 = FI1 ), ( FI2 = function(_, _, _, FN1, _, _, _) ; FI2 = declaration(_, _, _, FVs), member(var(FN1, fn(_, _, _), _), FVs) ), atom(FN1), \+ '$cpp_ns_fnname'(FN1) ), assertz('$cpp_ns_fnname'(FN1))),   % the functions' names (cpp_ns_not_late/3)
+    sort(Pairs0, Pairs), cpp_ns_quals_(Pairs, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs1), cpp_ns_typedef_quals(Flat, Pairs, Qs1, TQs), append(Qs1, TQs, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4), and the typedefs of one name in two namespaces (1.6.196), as a header's are (0.201): `typedef int T; namespace n { typedef long T; ... sizeof(T) }' was the int's
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
     cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
@@ -179,7 +180,7 @@ cpp_own_flat(P, [I|Is], [in(P, I)|Flat]) :- cpp_own_flat(P, Is, Flat).
 cpp_ns_path(P, N, P1) :- ( atom(N), N \== anon -> append(P, [N], P1) ; N = inline(_) -> append(P, [N], P1) ; P1 = P ).
 cpp_ns_item_path(P, I, PI) :- ( '$cpp_ns_names'(Ns) -> ccl_item_ns_path(P, I, Ns, PI) ; PI = P ).
 cpp_ns_rewrite_units([], _, []).
-cpp_ns_rewrite_units([unit(Is)|Us], Qs, [unit(Is1)|Us1]) :- cpp_ns_rewrite_items(Is, [], Qs, Is1), cpp_ns_rewrite_units(Us, Qs, Us1).
+cpp_ns_rewrite_units([unit(Is)|Us], Qs, [unit(Is1)|Us1]) :- cpp_reset('$cpp_ns_seen'/2), cpp_ns_rewrite_items(Is, [], Qs, Is1), cpp_ns_rewrite_units(Us, Qs, Us1).
 cpp_ns_rewrite_items([], _, _, []).
 cpp_ns_rewrite_items([namespace(L, N, Js)|Is], P, Qs, [namespace(L, N, Js1)|Is1]) :- !, cpp_ns_path(P, N, P1), cpp_ns_rewrite_items(Js, P1, Qs, Js1), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([include(L, S, file(F, raw, unit(Js)))|Is], P, Qs, [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_ns_rewrite_items(Js, P, Qs, Js1), cpp_ns_rewrite_items(Is, P, Qs, Is1).
@@ -194,13 +195,32 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(sco
     ( '$cpp_using_join'(KS, K) -> true ; assertz('$cpp_using_join'(KS, K)) ), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_rename_names(Is, Map, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
-cpp_ns_rewrite_items([I|Is], P, Qs, [I3|Is1]) :-
+cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), cpp_ns_not_late(P, Qs0, Qs),
     (   catch(once(cpp_index_name(I, N)), _, fail), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   cpp_ns_enum_name(I, _), cpp_ns_item_path(P, I, PI), cpp_qualify_enum(Qs, PI, I, I1) -> true
+    ;   I = typedef(TL, [var(TN, TT, TX)]), atom(TN), cpp_index_key(Qs, P, TN, TK), TK \== TN -> I1 = typedef(TL, [var(TK, TT, TX)])
     ;   I1 = I ),
     cpp_qualify_body(Qs, P, I1, I20), cpp_lib_outer_body(Qs, P, I20, I2),
     ( cpp_ns_named_path(P, NP0) -> cpp_using_blocks(I2, NP0, Qs, I3) ; I3 = I2 ),   % ... and in a block, the statements after it (0.139)
-    cpp_ns_rewrite_items(Is, P, Qs, Is1).
+    cpp_ns_rewrite_items(Is, P, Qs0, Is1).
+%% A NAME THAT ITS NAMESPACE DECLARES FURTHER ON IS THE OUTER ONE (1.6.196; [basic.lookup.unqual]/4: declared before its use): `enum { A = 1 };
+%% int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }' was 907 for clang++'s 102, with no word --
+%% each bare use in the namespace was its own name's key, wherever the declaration stood. '$cpp_ns_seen'(Name, Path) holds what the
+%% unit's items declared up to this one, itself among them; an enumerator's, an object's or a type's key is left out for an item
+%% before its declaration where an enclosing scope's name is declared already (cpp_ns_not_late/3). A function's name keeps the
+%% road of the calls (1.6.72, cpp_seen_cands/3), and a name that no outer scope has, its key
+cpp_ns_seen_note(I, P) :- cpp_ns_named_path(P, NP), findall(N, cpp_ns_declares_now(I, N), Ns), forall(( member(N, Ns), \+ '$cpp_ns_seen'(N, NP) ), assertz('$cpp_ns_seen'(N, NP))), !.
+cpp_ns_seen_note(_, _).
+cpp_ns_declares_now(I, N) :- catch(once(cpp_index_name(I, N)), _, fail), atom(N).
+cpp_ns_declares_now(I, N) :- cpp_ns_enum_name(I, N), atom(N).
+cpp_ns_declares_now(declaration(_, _, _, Vs), N) :- member(var(N, _, _), Vs), atom(N).
+cpp_ns_declares_now(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
+cpp_ns_declares_now(declare(_, base(_, [S])), N) :- compound(S), arg(1, S, N), atom(N).
+cpp_ns_declares_now(template(_, _, I), N) :- cpp_ns_declares_now(I, N).
+cpp_ns_not_late(P, Qs0, Qs) :- cpp_ns_named_path(P, NP), NP \== [], findall(N-P0, ( member(q(Ns, N, P0), Qs0), Ns \== bare, append(P0, _, NP), P0 \== [], \+ '$cpp_ns_seen'(N, P0), \+ '$cpp_ns_fnname'(N), cpp_ns_outer_seen(P0, N) ), Ls), Ls \== [], !,
+    findall(Q, ( member(Q, Qs0), Q = q(_, N, P1), \+ memberchk(N-P1, Ls) ), Qs).
+cpp_ns_not_late(_, Qs, Qs).
+cpp_ns_outer_seen(P0, N) :- append(P1, [_|_], P0), '$cpp_ns_seen'(N, P1), !.
 %% A BARE USE OF A KEYED NAME IN A NAMESPACE NESTED IN ONE THAT DECLARES IT (0.221; [basic.lookup.unqual]/4, cpp_lib_quals/4):
 %% C++'s search goes from the use's namespace out, and the innermost enclosing namespace that declares the name is the one found
 %% -- `max(a, b)' inside `ns::detail' is `ns::max', which was the library's bare one. Since 0.233 a name two of the program's
