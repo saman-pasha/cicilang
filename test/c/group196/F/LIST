@@ -267,8 +267,12 @@ constev|r|constev6.cpp|-std=c++20
 constev|l|constev7.cpp|-std=c++20
 tmplctor|r|tmplctor1.cpp|-std=c++20
 tmplctor|l|tmplctor2.cpp|
+tmplctor|l|tmplctor3.cpp|-std=c++20
 written|l|written1.cpp|
 written|l|written2.c|
+written|l|written3.cpp|
 convfn|l|convfn1.cpp|
 convfn|l|convfn2.cpp|
 globrec|l|globrec1.cpp|
+globcopy|l|globcopy1.cpp|
+globcopy|l|globcopy2.cpp|

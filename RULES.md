@@ -2695,6 +2695,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   conditional and a comma, the parentheses those that the precedences ask. And a type's text in the lowering's words
   is the operand's type where nothing resolved the `typeof` (`ir_untypeof/2`): `from 'base([],[typeof(...)])'` was
   printed. Fixture `written2.c`. (1.6.196)
+- AN ERROR NAMES A TEMPLATE'S INSTANCE THAT THE UNIT WITHOUT THE REFUSED ITEM MAKES NOT (1.6.196; `cpp_rc_insts_of/1`,
+  `cpp_rc_insts_back/0`): the desugaring that goes on after an error runs the unit again without the item, and
+  `Opt<int> b = 4;`, the one use of `Opt<int>`, left the words `initialization of 'int'` and no note, since the
+  class's record was of the run before. The instances that an error's term names are kept, and put back when the runs
+  end. Fixture `globcopy2.cpp`. (1.6.196)
 
 ## The lexers
 
@@ -10467,6 +10472,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_default_ctor_exists/1`): a class whose one constructor is a template that takes an argument has none, so
   `struct Hd { Opt<int> o; };` over such a class is refused where an `Hd` is made with no item, not at its definition,
   and a class derived from it as well. Fixtures `tmplctor1.cpp`, `tmplctor2.cpp`. (1.6.196)
+- A GLOBAL'S COPY-INITIALIZATION THAT NO CONSTRUCTOR TAKES HAS ITS OWN WORDS (1.6.196; [dcl.init.general]/16.6.3;
+  `cpp_refuse_noctor/3`): `X x = 5;` at file scope over an explicit `X(int)` is `no viable conversion from 'int' to
+  'X'` with the candidates' notes, as a local's is, where it had a direct initialization's words. A constructor
+  template that the copy-initialization cannot take has its note, `explicit constructor is not a candidate`, and
+  `(explicit specifier evaluates to true)` where its condition holds over the deduced parameters
+  (`cpp_ctor_tmpl_explicits/3`). Fixtures `globcopy1.cpp`, `tmplctor3.cpp`. (1.6.196)
 
 ## Templates
 
