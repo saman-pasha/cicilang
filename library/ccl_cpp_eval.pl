@@ -39,6 +39,8 @@ cpp_const_fold(bin(Op, A, B), V) :- memberchk(Op, ['&&', '||']), cpp_float_truth
 cpp_const_fold(cond(C, A, B), V) :- cpp_float_typed(C), cpp_eval_reduce(not(C), [], int(N)), integer(N), !, ( N =:= 0 -> cpp_const_value(A, V) ; cpp_const_value(B, V) ).   % a conditional's floating condition (1.6.193)
 cpp_const_fold(not(E), V) :- cpp_float_typed(E), cpp_eval_reduce(not(E), [], int(V)), integer(V), !.   % the evaluator's literal itself: a comparison it leaves as it was came back here through cpp_const_value/2, for ever
 cpp_const_fold(stmt_expr(B), V) :- cpp_eval_reduce(stmt_expr(B), [], R), R \== stmt_expr(B), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % a statement expression's value, an immediately invoked lambda's (0.257, cpp_init_call/1)
+%% A PLACE THROUGH A CONSTEXPR POINTER, `*q', `q[2]' AND `p->n' (1.6.196; [expr.const]/5.9): the evaluator's own read of it
+cpp_const_fold(E, V) :- cpp_const_through(E), cpp_eval_reduce(E, [], R), R \== E, cpp_eval_value(R, V), cpp_eval_scalar(V), !.
 %% AN INDEX INTO A CONSTANT ARRAY ([expr.const]): a static member array with an in-class initializer of constants,
 %% subscripted by a constant -- `__matches[__i]', the array libc++'s get<T> searches
 cpp_const_fold(index(id(Name), I0), V) :- cpp_const_value(I0, K), '$cpp_sinit'(C, N, init(_)), cpp_static_name(C, N, Name), !,
@@ -572,6 +574,7 @@ cpp_eval_zeroed(_, 0).
 cpp_eval_agg_init(arr(B, ET), Init, Env0, Env, arr(L)) :- ( Init == none ; Init == init([]) ), !, Env = Env0, cpp_eval_expr(B, Env0, K), integer(K), cpp_eval_zero(ET, Z), length(L, K), cpp_eval_all(L, Z).
 cpp_eval_agg_init(arr(B, ET), init(Items), Env0, Env, arr(L)) :- !, cpp_eval_items(Items, ET, Env0, Env, L0), length(L0, N0),
     ( B == none -> K = N0 ; cpp_eval_expr(B, Env0, K), integer(K), K >= N0 ), P is K - N0, cpp_eval_zero(ET, Z), length(Pad, P), cpp_eval_all(Pad, Z), append(L0, Pad, L).
+cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text(S, ET, Cs), !, append(Cs, [0], L0), ( B == none -> L = L0 ; cpp_eval_expr(B, Env, K), integer(K), length(L, K), cpp_eval_pad(L, L0) ).   % A STRING LITERAL'S CHARACTERS (1.6.196; [dcl.init.string])
 cpp_eval_agg_init(arr(_, _), E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V), V = arr(_).
 cpp_eval_agg_init(obj(Ms), Init, Env, Env, obj(Ps)) :- ( Init == none ; Init == init([]) ), !, cpp_eval_members_zero(Ms, Ps).
 cpp_eval_agg_init(uni(Ms), Init, Env, Env, uni(none, Ms)) :- ( Init == none ; Init == init([]) ), !.   % A UNION'S VALUE IS ITS ACTIVE MEMBER (0.234; [class.union]/2): none until one is written,
@@ -799,6 +802,18 @@ cpp_eval_put(0, [_|L], V, [V|L]) :- !.
 cpp_eval_put(K, [X|L0], V, [X|L]) :- K > 0, K1 is K - 1, cpp_eval_put(K1, L0, V, L).
 cpp_eval_put_field(F, V, [F-_|Ps], [F-V|Ps]) :- !.
 cpp_eval_put_field(F, V, [X|Ps0], [X|Ps]) :- cpp_eval_put_field(F, V, Ps0, Ps).
+%% ... AND A COMPARISON OF POINTERS, a difference of two and a pointer's truth (1.6.196): `static_assert(p != nullptr)'
+cpp_const_ptrs(bin(Op, A, B)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '-']), ( cpp_const_ptr_typed(A) ; cpp_const_ptr_typed(B) ), !.
+cpp_const_ptrs(not(E)) :- cpp_const_ptr_typed(E).
+cpp_const_ptr_typed(E) :- compound(E), E \= int(_), catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.
+cpp_const_through(E) :- cpp_const_ptrs(E).
+cpp_const_through(deref(_)).
+cpp_const_through(arrow(_, _)).
+cpp_const_through(index(id(N), _)) :- cpp_global_agg(N, ptr(_, _)).
+%% a string literal's characters as an array of the type holds them, and the zeros past them
+cpp_eval_text(S, ET, Cs) :- compound(S), S =.. [K, Cs0], memberchk(K, [str, u8str, wstr, u16str, u32str]), is_list(Cs0), ( memberchk(K, [str, u8str]), catch(ccl_const_eval(cast(ET, int(255)), -1), _, fail) -> findall(C, ( member(C0, Cs0), ( C0 > 127 -> C is C0 - 256 ; C = C0 ) ), Cs) ; Cs = Cs0 ).
+cpp_eval_pad([], _).
+cpp_eval_pad([X|Xs], L) :- ( L = [X|L1] -> true ; X = 0, L1 = [] ), cpp_eval_pad(Xs, L1).
 %% a LOCAL's noted aggregate, from the innermost open frame that holds its name (0.257, cpp_note_local_agg/3): a local of the name
 %% with no note there is no constant, and hides a file-scope one
 cpp_global_agg(N, V) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, F), !, ccl_fr_in(F, '$lagg'(N), agg(T, Init)), cpp_agg_value(T, Init, V).
@@ -833,7 +848,7 @@ cpp_eval_switch_run([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_stmt(S, Env
 cpp_eval_foreach([], _, _, Env, Env, next).
 cpp_eval_foreach([X|Xs], N, S, Env0, Env, R) :- cpp_eval_step, cpp_ec_new(X, Id), cpp_eval_block(S, [N-'$cell'(Id)|Env0], [_|Env2], R1),
     ( R1 = ret(_) -> Env = Env2, R = R1 ; R1 == break -> Env = Env2, R = next ; cpp_eval_foreach(Xs, N, S, Env2, Env, R) ).
-cpp_const_reduce(E, int(V)) :- compound(E), ( E = call(_, _) ; E = index(_, _) ; E = member(_, _) ; E = bin(Op, A, B), cpp_float_cmp(Op, A, B) ), cpp_const_fold(E, V), !.
+cpp_const_reduce(E, int(V)) :- compound(E), ( E = call(_, _) ; E = index(_, _) ; E = member(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = bin(Op, A, B), cpp_float_cmp(Op, A, B) ; cpp_const_ptrs(E) ), cpp_const_fold(E, V), !.
 cpp_const_reduce(E, int(V)) :- compound(E), ( E = cast(_, _) ; E = ccast(_, _, _) ; E = not(_) ; cpp_float_truth(E) ), cpp_const_fold(E, V), !.
 cpp_const_reduce(E, E1) :- compound(E), !, E =.. [F|Xs], cpp_const_reduce_list(Xs, Ys), E1 =.. [F|Ys].
 cpp_const_reduce(E, E).

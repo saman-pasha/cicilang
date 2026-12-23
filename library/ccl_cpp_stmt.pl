@@ -1767,6 +1767,7 @@ cpp_note_const(B, N, T, I, I) :- I \== none, atom(N), cpp_const_agg_type(T), cpp
     (   catch(cpp_eval_init(T, I, [], _, _), Err, ( cpp_trace(const_agg_error(N, Err)), fail ))
     ->  cpp_note_local_agg(N, T, I), cpp_trace(const_local_agg(N))
     ;   cpp_trace(const_agg_not_folded(N, I)), cpp_agg_items_trace(I) ).
+cpp_note_const(B, N, T, I, I) :- atom(N), cpp_agg_usable(B), cpp_const_pointer(T, I, V), !, cpp_note_local_agg(N, T, '$value'(V)).   % a constexpr pointer (1.6.196)
 cpp_note_const(_, _, _, I, I).
 %% AN AGGREGATE OF THE PROGRAM'S IS USABLE IN CONSTANT EXPRESSIONS ONLY WHERE IT IS `constexpr' ([expr.const]/4; 0.258): `const A a =
 %% {3, 4}; static_assert(a.x == 3);' built where clang++ refuses it, at file scope too (cpp_fold_const_inits/5). A `const' one is no

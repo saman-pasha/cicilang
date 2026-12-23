@@ -256,3 +256,8 @@ cppdep|w|cppdep16.cpp
 inhctor|r|inhctor1.cpp
 cppdep|w|cppdep17.cpp
 cppdep|w|cppdep18.cpp
+conststr|r|conststr1.cpp
+conststr|r|conststr2.cpp
+conststr|w|conststr3.cpp
+constaddr|r|constaddr1.cpp
+constaddr|r|constaddr2.cpp

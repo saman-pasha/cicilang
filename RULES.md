@@ -13727,6 +13727,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   read wherever any local of the name was in scope, so `int g(A q) { const int y = sq(q.x); ... }` after
   `constexpr A q = {3, 4};` in an earlier function folded y from that aggregate, 9 where it is 25 (0.104 to 0.256), and
   a local's note overwrote a file-scope constant's of its name. (0.104, 0.257, 0.258)
+- A STRING LITERAL'S ARRAY AND A CONSTEXPR POINTER ARE VALUES TO THE EVALUATOR (1.6.196; [expr.const]/4 and /5.9,
+  [dcl.init.string]; `cpp_eval_agg_init/5` over `cpp_eval_text/3`, `cpp_const_pointer/3`, `cpp_const_through/1`,
+  `cpp_const_ptrs/1`, `cpp_reads_place/1`): `constexpr char arr[] = "abc"; static_assert(arr[1] == 'b');`, `constexpr
+  const char *q = "abc"; static_assert(q[2] == 'c');`, `*tp` over `tp = tab + 1`, `st[1].n[0]` of a table of records and
+  `t2 == tag`, at file scope and in a block, in a case label, a bound and a template's argument, were each `static
+  assertion expression is not an integral constant expression`, valid programs refused. The array holds the characters
+  as its element's type does, zeros past them; the pointer is noted once, as a block's or a file's constant object is
+  (`'$value'(V)`), a null one too; a read through `*`, `[]` and `->`, a comparison, a difference and the truth of
+  pointers are the evaluator's. A pointer to what is no constant, `constexpr int *p = &gi;`, reads nothing, as in
+  clang++. Fixtures `conststr1.cpp` to `conststr3.cpp`.
 - A file-scope `const` integral object with a constant initializer is a constant ([expr.const]): a HEADER's through
   `cpp_global_const/2` -> `cpp_fold_global/2` under `'$cpp_gfolding:N'`, keeping only a SUCCESS (`'$cpp_gconst:N'`), the
   program's own a named constant (above, 0.195). Why: a failure in an abandoned candidate would stand for ever;
@@ -14089,7 +14099,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   member defined out of its class is assigned inside `'$in_class'(C, ...)`, in the class's words and access. The test
   (`cpp_runtime_init/1`) is on the desugared initializer: a call that did not fold, a read of a variable (a name that is
   no function, no enumerator and does not fold), a dereference, a member, an index, an assignment, an increment, a `new`
-  or the address of anything but a name. Everything else stays what it was, a constant the lowering spells or refuses.
+  or the address of anything but a place of static storage. A STATIC ARRAY'S NAME AND THE ADDRESS OF AN ELEMENT OR A
+  MEMBER OF A STATIC OBJECT ARE CONSTANTS (1.6.196; [expr.const]/12; `cpp_rt_place/1`, `cpp_rt_static_array/1`): `constexpr
+  const char *t2 = tag;` and `int *p = &arr[2];` were assigned before `main`, and `int *q = n::na;` over a namespace's
+  array was refused `no owner behind`, `cpp_rt_names/2` naming it as the lowering does; a reference's name, whose address
+  is its referent's, was the slot's, `int *p = &rf;` a silent wrong pointer, and a thread's object is the run time's
+  (`constaddr1.cpp`, `constaddr2.cpp`). Everything else stays what it was, a constant the lowering spells or refuses.
   Never for a `thread_local`, an `extern` declaration, a class, an array that the next rule does not take or a
   reference. A global `int *p = new int(7);` is still `untied` (the safe part's rule: a global slot with no owner
   behind). `globalscalar.cpp`. (0.117)
@@ -27699,10 +27714,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   condition that calls a template leaves the function this compiler's name; clang's `value of type 'struct s' is not
   contextually convertible to 'bool'` is not said. `pass_object_size`: two declarations that differ by it are not held
   to each other, nor is the attribute twice on one parameter. `__builtin_object_size(b - 1, 0)`, a pointer before its
-  object, is -1 where clang says 0. A CONSTEXPR STRING OF THE FILE'S is no constant in C++: `constexpr char arr[] =
-  "abc"; static_assert(arr[1] == 'b');` and `constexpr const char *q = "abc"; static_assert( __builtin_strlen(q) == 3);`
-  say `static assertion expression is not an integral constant expression`, and `__builtin_strchr` and
-  `__builtin_char_memchr` fold nowhere.
+  object, is -1 where clang says 0. An assertion that reads a pointer or an array that is
+  no constant has not clang's note, `read of non-constexpr variable 'm' is not allowed in a constant expression`, and
+  `__builtin_strchr` and `__builtin_char_memchr` fold nowhere.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): on
   one line an operator's word stands before its right operand's and a call's before its argument's, where clang says the
   operands' first, and a closure's words may stand after a later line's.
