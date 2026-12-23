@@ -23216,6 +23216,10 @@ in the first topic (The ccllib gate).
   `wcschr`, `wmemchr`, `wmemcmp`, `wmemcpy` and `wmemmove`, are library builtins (`ccl_lib_proto/4` by
   `ir_wchar_words/3`, the target's own `wchar_t`), declared again with other types in clang's words; C++'s
   `fmaximum_num` and `fminimum_num` are the math shapes of two of one type (`cpp_math_shape/3`).
+- AN INLINE FUNCTION OF C LINKAGE, AND ONE DEFINED AFTER AN INLINE DECLARATION, ARE ONE DEFINITION TOO (1.6.196;
+  [dcl.inline]/6; `ir_cpp_inline_sto/4`, `'$cpp_inline_decl'/2`): `extern "C" { inline int g(int a) { ... } }` and
+  `inline int h(int); int h(int a) { ... }` in a header are `linkonce_odr`, by the overload's own parameters, as
+  clang++'s; two units of the header were `multiple definition` at the link. `inlinec1.cpp`, each symbol's kind by nm.
 - A SYSTEM HEADER'S FUNCTION AND CLASS OF C++ LINKAGE HAVE THEIR ITANIUM NAMES (1.6.196; [dcl.link]/2, the Itanium ABI
   5.1; `cpp_sys_itas/0`, `cpp_sys_name/1`, `cpp_sys_class/1`): `int ext(int);` of a C++ library's header in a library
   directory, outside every namespace, is `_Z3exti` and its class's member `_ZN3LkC1mEi`, inline ones, overloads and a

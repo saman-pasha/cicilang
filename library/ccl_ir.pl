@@ -8535,7 +8535,8 @@ ir_static_locals([var(N, T, Init)|Vs]) :-
 %% has its Itanium symbol, as clang++'s is; a strong definition in each of two units was `multiple definition' at the link. A local
 %% name's (`_ZZ') and a weak one keep theirs
 ir_cpp_inline_sto(Name, Ret, Sto0, Sto) :- ccl_lang(cpp), atom(Name), ( Sto0 == inline ; Sto0 == none, catch('$cpp_inline_def'(Name), _, fail) ),
-    catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), sub_atom(S, 0, 2, _, '_Z'), \+ sub_atom(S, 0, 3, _, '_ZZ'), \+ ccl_gattr_of(Ret, weak), !, Sto = linkonce.
+    ( catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), sub_atom(S, 0, 2, _, '_Z'), \+ sub_atom(S, 0, 3, _, '_ZZ') -> true ; Name \== main, catch(cpp_c_name(Name), _, fail) ),   % ... and one of C linkage (1.6.196): `extern "C" { inline int g(int a) { ... } }' in a header of two units
+    \+ ccl_gattr_of(Ret, weak), !, Sto = linkonce.
 ir_cpp_inline_sto(_, _, Sto, Sto).
 %% A STATIC LOCAL OF A FUNCTION THAT OTHER UNITS MAY HOLD IS ONE OBJECT IN THE PROGRAM ([dcl.inline]/6, [basic.def.odr]/14;
 %% Itanium 5.1.6, 2.8; 1.6.155): a C++ function emitted `linkonce_odr' (or `weak_odr') -- an inline function of a header, a
