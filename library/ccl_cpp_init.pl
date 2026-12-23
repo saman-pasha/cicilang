@@ -573,6 +573,9 @@ cpp_fold_const_inits_(U, Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
 %% constant, so a static assertion over c was refused once a condition that does not fold was (cpp_note_const/4 too)
 cpp_init_call(call(_, _)).
 cpp_init_call(stmt_expr(_)).
+%% ... AND AN OPERATOR OVER ONE (1.6.196; [expr.const]): `constexpr int d = g(4) + 5; static_assert(d == 12);' was refused in every version, `static
+%% assertion expression is not an integral constant expression', and d made before main, where `constexpr int d = g(4);' was a constant
+cpp_init_call(E) :- compound(E), functor(E, F, _), memberchk(F, [bin, neg, not, bitnot, pos, cond, cast, ccast, member, index, comma]), arg(_, E, X), nonvar(X), cpp_init_call(X), !.
 %% auto parameters become invented type parameters, in order: `$A1', `$A2' ...
 cpp_auto_params(Ps, K, Ps1, TPs) :-
     cpp_auto_params_(Ps, K, Ps1, TPs0, Rs),

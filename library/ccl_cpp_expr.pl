@@ -305,6 +305,12 @@ cpp_expr(_, sizeof_type(T0), sizeof_type(T)) :- !, cpp_type(T0, T), cpp_load_typ
     ( T = base(_, [typedef(C)]), atom(C), cpp_incomplete_class(C) -> ( catch('$cpp_inst_fault'(C, IE), _, fail) -> throw(IE) ; cpp_refuse(0, incomplete_type(C)) ) ; true ).   % sizeof AN INCOMPLETE TYPE IS ILL-FORMED ([expr.sizeof]/1), and in a template argument that is the substitution failure libc++'s `__has_default_three_way_comparator<L, R, sizeof(__default_three_way_comparator<L, R>) >= 0>' detects by; folded to a size it said every pair had a default comparator and the eager road called an operator() of nothing
 cpp_expr(Ctx, compound_lit(T0, init(Items)), E) :- cpp_designated(Items), cpp_type(T0, T), cpp_class_of_type(T, C), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_slots(Items, Data, 0, [], _), !,
     cpp_agg_values(Data, Items, Vs0), cpp_exprs(Ctx, Vs0, Vs), cpp_agg_temp(T, C, Data, Vs, E).
+%% AN ARRAY OF OBJECTS MADE BY ITS TYPE, `D2{1, 2}' and `(D[2]){1, 2}' ([expr.type.conv]/2, [dcl.init.aggr]/4; 1.6.196): each element is built in
+%% place from its item, one past the items from none, and all are destroyed at the end of the full-expression, the last first (cpp_obj_array/5,
+%% a braced argument's road). The items' bytes were copied and no constructor and no destructor ran, in every version, with no word
+cpp_expr(Ctx, compound_lit(T0, init(Items)), stmt_expr(block(Ss))) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), \+ cpp_designated(Items), cpp_type(T0, T), ccl_resolve_type(T, arr(NB, ET0)), cpp_type(ET0, ET),
+    cpp_elem_class(ET, EC), ( cpp_has_ctors(EC) ; cpp_dtor(EC, _) ), !, length(Items, N), ( NB == none -> K = 0 ; ccl_const_eval(NB, NV), K is max(0, NV - N) ), length(Ps, K), maplist(=(item([], init([]))), Ps), append(Items, Ps, Is),
+    findall(E2, ( member(item(_, E1), Is), once(cpp_expr(Ctx, E1, E10)), once(cpp_il_item(ET, E10, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss).
 cpp_expr(Ctx, compound_lit(T0, I), compound_lit(T, I1)) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I1).
 %% `Gen{h}' inside the class template Gen is read as a functional cast (the reader knows Gen as a template there):
 %% to an AGGREGATE of another class's value it is LIST-INITIALIZATION ([dcl.init.list]), the first member from it --

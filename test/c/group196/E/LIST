@@ -211,3 +211,15 @@ comma-op|r|commaop1.cpp|-w
 comma-op|r|commaop2.cpp|-w
 comma-op|r|commaop3.cpp|-w
 op-cand|w|tmplrec1.cpp|
+drop-value|r|dropval5.cpp|-w
+const-call|w|constcall1.cpp|
+const-call|w|constcall2.cpp|
+const-call|w|constcall3.cpp|
+const-body|w|constbody1.cpp|-std=c++20
+const-body|w|constbody2.cpp|-std=c++20
+const-body|r|constbody3.cpp|-std=c++20 -Wno-unused-value
+range-lit|r|rangelit1.cpp|-std=c++20 -w
+range-lit|r|rangelit2.cpp|-std=c++20 -w
+range-lit|w|rangelit3.cpp|-w
+arr-made|r|arrmade1.cpp|-std=c++20 -w
+arr-made|r|arrmade2.cpp|-std=c++20 -w

@@ -161,6 +161,7 @@ cpp_eval_stmt(empty, Env, Env, next) :- !.
 cpp_eval_stmt('$value'(E), Env, Env, ret(V)) :- !, cpp_eval_expr(E, Env, V).   % a statement expression's last expression (0.257)
 cpp_eval_stmt(declare(_, _), Env, Env, next) :- !.   % a type a body declares, a local struct's (0.201): its tag is in the table, no effect
 cpp_eval_stmt(eh_cleanup(_, _), Env, Env, next) :- !.   % a constructor's cleanup of what it built (0.201): run only while an exception unwinds, which a constant evaluation never does
+cpp_eval_stmt(eh_drop(_, _), Env, Env, next) :- !.   % ... and a statement's temporary's (1.6.196): `R(x).v();' over a constexpr destructor was no constant
 cpp_eval_stmt(try(_, B, _), Env0, Env, R) :- !, cpp_eval_block(B, Env0, Env, R).   % A TRY BLOCK (C++20's P1002; 0.257): its block runs, and a handler never does -- a throw is no step the evaluator takes (C++26's P3068 is not done), so a throw in the block fails the evaluation
 cpp_eval_stmt(static_assert(_, _, _), Env, Env, next) :- !.
 cpp_eval_stmt(using(_, _), Env, Env, next) :- !.   % A USING-DECLARATION OR -DIRECTIVE IN A BODY (1.6.21) names, and does nothing: libc++ 23's __split_buffer swaps by `using std::swap; swap(__begin_, __begin);', and every push_back that grows a vector was no constant (as the check's and the lowering's using(_, _))
@@ -181,7 +182,7 @@ cpp_eval_stmt(ifce(_, CT, _), Env0, Env, R) :- !, cpp_eval_block(CT, Env0, Env, 
 cpp_eval_stmt(while(_, C, S), Env0, Env, R) :- !, cpp_eval_while(C, S, Env0, Env, R).
 cpp_eval_stmt(do(_, S, C), Env0, Env, R) :- !, cpp_eval_do(C, S, Env0, Env, R).
 cpp_eval_stmt(for(_, Init, C, Step, S), Env0, Env, R) :- !, length(Env0, N0),
-    ( Init == none -> Env1 = Env0 ; cpp_eval_stmt(Init, Env0, Env1, next) ),
+    ( Init == none -> Env1 = Env0 ; cpp_eval_effect(Init, Env0, Env1, _) ),   % an expression, `for (i = 0; ...)' (1.6.196): none was a constant, a declaration being its block's before (cpp_stmt_)
     cpp_eval_for(C, Step, S, Env1, Env2, R), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env).
 cpp_eval_stmt(switch(_, E, S), Env0, Env, R) :- !, cpp_eval_effect(E, Env0, Env1, V),
     ( S = block(Is) -> true ; Is = [S] ), cpp_eval_switch_flat(Is, Flat), cpp_eval_nested_hit(Is, Env1, V, Hit),
@@ -192,7 +193,7 @@ cpp_eval_stmt(switch(_, E, S), Env0, Env, R) :- !, cpp_eval_effect(E, Env0, Env1
     ( R1 == break -> R = next ; R = R1 ).
 cpp_eval_stmt(case(_, _, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).   % a nested label that the evaluation passes (1.6.196)
 cpp_eval_stmt(default(_, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).
-cpp_eval_stmt(for_each(_, var(N, _, _), Range, S), Env0, Env, R) :- !, cpp_eval_place(Range, Env0, arr(L)), cpp_eval_foreach(L, N, S, Env0, Env, R).
+cpp_eval_stmt(for_each(_, var(N, _, _), Range, S), Env0, Env, R) :- !, ( Range = compound_lit(T, I) -> cpp_eval_init(T, I, Env0, _, arr(L)) ; cpp_eval_place(Range, Env0, arr(L)) ), cpp_eval_foreach(L, N, S, Env0, Env, R).   % ... an array made there (1.6.196)
 cpp_eval_while(C, S, Env0, Env, R) :- cpp_eval_step,
     ( C == none -> CV = 1 ; cpp_eval_effect(C, Env0, Env1, CV) ), ( C == none -> Env1 = Env0 ; true ),
     (   cpp_eval_false(CV) -> Env = Env1, R = next
@@ -223,6 +224,7 @@ cpp_eval_effect(predec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_pl
 cpp_eval_effect(postinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, 1, V1), cpp_eval_stepped(P, Env0, V1, V2), cpp_eval_store(P, V2, Env0, Env).
 cpp_eval_effect(postdec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, -1, V1), cpp_eval_stepped(P, Env0, V1, V2), cpp_eval_store(P, V2, Env0, Env).
 cpp_eval_effect(comma(A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, _), cpp_eval_effect(B, Env1, Env, V).
+cpp_eval_effect(stmt_expr(block(Ss)), Env, Env, 0) :- \+ append(_, [expr(_, _)], Ss), !, cpp_eval_stmts(Ss, Env, _, next).   % a for's init or step whose temporaries end with it (cpp_temps_around/5; 1.6.196)
 cpp_eval_effect(cond(C, A, B), Env0, Env, V) :- !, cpp_eval_effect(C, Env0, Env1, CV), ( \+ cpp_eval_false(CV) -> cpp_eval_effect(A, Env1, Env, V) ; cpp_eval_effect(B, Env1, Env, V) ).
 cpp_eval_effect(bin('&&', A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, AV), ( cpp_eval_false(AV) -> Env = Env1, V = 0 ; cpp_eval_effect(B, Env1, Env, BV), ( cpp_eval_false(BV) -> V = 0 ; V = 1 ) ).
 cpp_eval_effect(bin('||', A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, AV), ( \+ cpp_eval_false(AV) -> Env = Env1, V = 1 ; cpp_eval_effect(B, Env1, Env, BV), ( cpp_eval_false(BV) -> V = 0 ; V = 1 ) ).
@@ -638,6 +640,7 @@ cpp_eval_addr(ccast(_, T, E), Env, ptr(C, Path1)) :- cpp_eval_ref_type(T), cpp_e
 cpp_eval_addr(ccast(_, T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, A).
 cpp_eval_addr(cast(T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, A).
 cpp_eval_addr(id(N), Env, ptr(cell(Id), [])) :- \+ memberchk(N-_, Env), cpp_eval_static_cell(N, Id).
+cpp_eval_addr(stmt_expr(block(Ss)), Env, A) :- append(Ss0, [expr(_, id(N))], Ss), !, cpp_eval_stmts(Ss0, Env, Env1, next), cpp_eval_addr(id(N), Env1, A).   % a temporary that its statement expression builds and names (1.6.196): `R(x).v()' in a constexpr body, over a class with a constexpr destructor, whose flag is set there, was no constant
 cpp_eval_addr(call(id(F), Args), Env, A) :- cpp_eval_ref_fn(F), cpp_eval_fn(F, Params, Ss), !, cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call(F, Params, Ss, Args1, A), A = ptr(_, _).   % a call of a function that returns a reference: its referent (0.168)
 %% an object whose members an address goes into: a class's, and a union's, through its active member or one written next (0.234)
 cpp_eval_has_members(obj(_)).

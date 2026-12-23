@@ -6766,6 +6766,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   using declaration already in scope`, with the notes of the library's overload and of its using-declaration. An
   overload of other parameters, a template of the library's and isinf's and isnan's of a double, which stand under
   `enable_if`, are no conflict. Each built. `test/c/group196/E/usingfn1.cpp` to `usingfn3.cpp`. (1.6.196)
+- A RANGE-FOR OVER A STRING LITERAL AND OVER AN ARRAY MADE THERE (1.6.196; [stmt.ranged]/1; two clauses of
+  `cpp_stmt_/3`): `for (char c : "abc")`, whose last element is the terminator, each kind of literal with its own
+  element's type, was the safe part's `not_checked 'range_for'`; it is walked through a reference to the literal, so
+  that an element's address outlives the loop. `for (auto [a, b] : (P[]){{1, 2}, {3, 4}})` was `not lowered yet:
+  range_for_over_a_value(array)`, and `for (const D &d : D2{1, 2})` constructed none; the array is an object of its
+  own for the loop. The evaluator walks both (`cpp_eval_stmt/4` of `for_each`). `test/c/group196/E/rangelit1.cpp` to
+  `rangelit3.cpp`. (1.6.196)
 
 ### The mode and the level
 
@@ -8261,14 +8268,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `for (...; get(i))` over a class with a destructor never ran it, in every version up to 1.6.195, with no word -- a
   string or a vector that a function gave back leaked, a guard's release never came. The value initializes a hidden
   `$tmp`, flagged and destroyed on unwinding as any temporary is. The words of the call itself, `ignoring return value
-  of function declared with pure attribute`, are asked of the call in its temporary (`ir_dropped_seen/2`).
-  `test/c/group196/E/dropval1.cpp` to `dropval4.cpp`. (1.6.196)
+  of function declared with pure attribute`, are asked of the call in its temporary (`ir_dropped_seen/2`), and the
+  safe part takes the assignment for the call that it is, by the temporary's name, `$tmpd_K` (`ck_stmt/3`,
+  `ck_expr/3`): `get(&x);` over a class that holds the pointer has no owner to name. `test/c/group196/E/dropval1.cpp`
+  to `dropval5.cpp`. (1.6.196)
 - A CLASS'S VALUE CAST TO ITS OWN CLASS IS THAT VALUE (1.6.196; [expr.static.cast]/4, [dcl.init.general]/16.6.1; the
   second clause of `cpp_cast_made/3`, the first of `cpp_temporary/4`): `f(static_cast<R>(get(1)))`, `(R)get(2)` and
   `R(get(3))` made a second object, by a move, one of the two destroyed by nothing, and `static_cast<R>(get(6)).id`
   was `not lowered yet: lvalue(cast(...))`. A new-expression's one argument is the new object where it is of the
   object's class alone (`cpp_new_ctor/6`): `new Leaf<R>(static_cast<R>(x))` constructs a Leaf from an R.
   `test/c/group196/E/dropval2.cpp`, `birth9.cpp`. (1.6.196)
+- AN ARRAY OF OBJECTS MADE BY ITS TYPE CONSTRUCTS AND DESTROYS ITS ELEMENTS ([expr.type.conv]/2, [dcl.init.aggr]/4,
+  [class.temporary]; 1.6.196; `cpp_expr/3` of `compound_lit` over `cpp_obj_array/5`): `D2{1, 2}` of `typedef D D2[2]`
+  and GNU's `(D[2]){1, 2}` copied the items' bytes, and no constructor and no destructor ran, in every version, with
+  no word. Each element is built in place from its item, one past the items from none, and the array is a temporary of
+  the full-expression, destroyed on unwinding too. A reference bound to it, to an element or to a member of one makes
+  it live as long as the reference: a hidden local array (`cpp_array_under/5` over `cpp_array_made/3`, at the
+  declaration). The braces of an aggregate element are written: `Q2{3, 4}` over a class with a destructor and no
+  constructor is `no viable overloaded '='`, as `Q2 a{3, 4};` is. `test/c/group196/E/arrmade1.cpp`, `arrmade2.cpp`.
+  (1.6.196)
 
 ### Registration and members
 
@@ -13382,6 +13400,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   elided (`cpp_eval_elided/3`) and one of an array of characters that a string literal gives, `c1[1] == 'b'`, were no
   constant of a static assertion. A `const` object that is not constexpr is none still, and so is a read past an
   array's end or through a null pointer. `test/c/group196/E/constobj1.cpp`, `constobj4.cpp`. (1.6.196)
+- A CONSTANT WHOSE INITIALIZER IS AN OPERATOR OVER A CONSTEXPR CALL IS A CONSTANT (1.6.196; [expr.const],
+  [basic.start.static]; the last clause of `cpp_init_call/1` in `cpp_fold_const_inits_/5`): `constexpr int d = g(4) +
+  5; static_assert(d == 12);` was refused in every version, `static assertion expression is not an integral constant
+  expression`, at file scope and in a namespace, and the object was made before main; `constexpr int d = g(4);` alone
+  was folded. The binary and unary operators, the conditional, a cast, a member, a subscript and a comma over a call
+  are evaluated too. `test/c/group196/E/constcall1.cpp` to `constcall3.cpp`. (1.6.196)
+- A CONSTEXPR BODY'S TEMPORARIES ARE DESTROYED, AND A FOR'S INIT MAY BE AN EXPRESSION (1.6.196; [class.temporary]/4,
+  [expr.const]; `cpp_eval_stmt/4`'s `eh_drop`, `cpp_eval_addr/3` of a statement expression, `cpp_eval_effect/4` of one
+  with no value): over a class with a constexpr destructor `R(x).v();`, `int y = R(x).v();` and `while (R(x).v() <
+  20)` were no constant expressions, their cleanup's flag being a form that the evaluator had none for, and `for (i =
+  0; i < n; i++)` with `i` declared before made any function no constant. `test/c/group196/E/constbody1.cpp` to
+  `constbody3.cpp`. (1.6.196)
 
 ### The doors
 

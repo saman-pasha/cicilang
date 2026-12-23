@@ -1203,7 +1203,7 @@ ccl_note_own_constants([]).
 ccl_note_own_constants([I|Is]) :- ccl_note_own_constant(I), ccl_note_own_constants(Is).
 ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q), \+ memberchk(volatile, Q), !, ( ccl_lang(c), memberchk(constexpr, Q) -> forall(( member(var(N0, _, _), Vs), atom(N0) ), ( nb_current('$ccl_cexprs', Cx0) -> nb_setval('$ccl_cexprs', [N0|Cx0]) ; true )) ; true ),
     forall(( ccl_lang(cpp), member(var(N, ref(_, RT0), E), Vs), atom(N), E \== none, ( RT0 = base(RQ, [auto]) -> catch(ccl_type_of(E, RT), _, fail) ; RT0 = base(RQ, _), RT = RT0 ), memberchk(const, RQ), ccl_is_integer(RT), catch(once(ccl_const_eval(cast(RT, E), V)), _, fail) ),   % ... and a reference to const that a constant initializes (1.6.196; [expr.const]/4.8): `const int &t = 11; int a[t];'
-           ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-V|L]) )),
+           ccl_consts_put(N, V)),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ccl_consts_put(N, V)),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ( ccl_lang(cpp) -> memberchk(constexpr, Q) ; true ), catch(( ccl_resolve_type(T, RT), ccl_is_float(RT) ), _, fail) ),   % ... and a floating one's initializer, fconst(E), which the narrowing's fold reads (1.6.89, cpp_fp_fold/2): in C++ a constexpr one's alone, [expr.const]/4, and in C a const one's, which an array's bound folds as GNU's extension (1.6.90, ck_runtime_term/2)

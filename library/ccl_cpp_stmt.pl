@@ -167,6 +167,11 @@ cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).  
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
 cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(Ctx, Is, Js)).   % A CONSTRUCTOR'S PROLOGUE (0.258, cpp_ctor_body/7): its block's statements, which initialize and assign nothing the program wrote
+%% AN ARRAY THAT A REFERENCE'S INITIALIZER MAKES LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 1.6.196): `const D (&r)[2] = D2{1, 2};' is
+%% a hidden local array and the reference to it
+cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), '$splice'(Js)) :- Sto \== static, Sto \== extern, append(Pre, [var(N, RT, I0)|Post], Vs), ( RT = ref(_, _), E = P ; RT = rref(_, _), E = move(P) ),
+    cpp_array_under(I0, X, P, T, I), !, ccl_gensym('$range', X), ( Pre == [] -> Ds = [] ; Ds = [declaration(L, Sto, B, Pre)] ),
+    append(Ds, [declaration(L, none, T, [var(X, T, I)]), declaration(L, Sto, B, [var(N, RT, E)|Post])], Ds1), cpp_stmts(Ctx, Ds1, Js).
 cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_decl_stmt(Ctx, L, Sto, B, Vs, S).
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
@@ -293,6 +298,10 @@ cpp_stmt_(Ctx, for_each(L, Decl, R, S), Out) :-
     For = for(L, none, bin('!=', id(B), id(E)), preinc(id(B)), block([Body0, S])),
     append(Pre, Decls, Ds), append(Ds, [For], Items),
     cpp_stmt(Ctx, block(Items), Out).
+cpp_stmt_(Ctx, for_each(L, D, R, S), Out) :- ccl_string_item(R), ccl_lit_units(R, Us), ccl_type_of(R, ptr(_, ET)), !, length([0|Us], NE), AT = arr(int(NE), ET),   % A RANGE-FOR OVER A STRING LITERAL (1.6.196; [stmt.ranged]/1): `for (char c : "abc")', its terminator the last, was the check's `not_checked 'range_for''
+    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, D, id(Rn), S)]), Out).
+cpp_stmt_(Ctx, for_each(L, D, R, S), Out) :- cpp_array_made(R, T, I), !,   % ... and over an array made there, `(P[]){{1, 2}, {3, 4}}' and `A3{1, 2, 3}' of a typedef: an object of its own for the loop
+    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Rn, T, I)]), for_each(L, D, id(Rn), S)]), Out).
 %% ... A STRUCTURED BINDING OVER AN ARRAY (1.6.108; [stmt.ranged]/1, [dcl.struct.bind]): `for (auto [a, b] : ps)' binds each element
 %% by an index, as a class's range binds its iterator's; the check refused it, `not_checked 'range_for''
 cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1), catch(( ccl_type_of(R1, RT), ccl_resolve_type(RT, arr(NE, _)) ), _, fail), NE \== none, !,
@@ -382,6 +391,12 @@ cpp_stmt_(_, S, S).
 %% ... BY THE FUNCTION THAT THE CALL CHOSE (1.6.193): cpp_call_ret_type/2 knows a name of one function, and `for (int x : g(1))' over `int
 %% (&g(int))[3]' beside `double (&g(char))[2]' walked the plain iterator over the reference's own bytes, a sum of garbage with no word. The
 %% range is walked unevaluated for its type; an operator's call, `o[3]' and `o()' over a class, is a call too
+cpp_array_under(E, X, id(X), T, I) :- cpp_array_made(E, T, I), !.
+cpp_array_under(index(E, K), X, index(P, K), T, I) :- cpp_array_under(E, X, P, T, I).   % ... an element of it, `D &&x = D2{1, 2}[1];', and a member
+cpp_array_under(member(E, F), X, member(P, F), T, I) :- cpp_array_under(E, X, P, T, I).
+%% an array that an expression makes by its type, as it is read: a compound literal, and a type's name and braces
+cpp_array_made(compound_lit(T0, I), T, I) :- I = init(_), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, T), T = arr(_, _) ), _, fail).
+cpp_array_made(braced_temp(call(F, As)), T, init(Is)) :- cpp_array_named(F, T0), findall(item([], A), member(A, As), Is), cpp_size_by_init(T0, init(Is), T).
 cpp_range_call_array(Ctx, R, AT) :- ( R = call(_, _) -> true ; R = index(O, _), catch(cpp_unevaluated(cpp_expr(Ctx, O, O1)), _, fail), cpp_class_of_type_of(O1, _) ), nb_getval('$cpp_in_lib', no),
     catch(( cpp_unevaluated(cpp_expr(Ctx, R, R1)), cpp_range_call_type(R1, RT0), ccl_unref(RT0, AT), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none, !.
 cpp_range_call_array(_, R, AT) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none.
@@ -1198,14 +1213,16 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 %% leaked, a guard's release never came. Its value initializes a registered temporary; the call's own words, [[nodiscard]]'s, are asked of
 %% the assignment (the lowering's ir_unused_kind/2)
 cpp_dropped(E, E1) :- ( nonvar(E), ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_dropped_(E, E1) -> true ; E1 = E ).
-cpp_dropped_(E, stmt_expr(block([expr(0, assign('=', id(Tmp), E)), expr(0, int(0))]))) :- E = call(_, _), cpp_dropped_class(E, T, Dtor), !, ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
+cpp_dropped_(E, stmt_expr(block([expr(0, assign('=', id(Tmp), E)), expr(0, int(0))]))) :- E = call(_, _), cpp_dropped_class(E, T, Dtor), !, ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
 cpp_dropped_(cast(V, X), cast(V, X1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_(X, X1).
 cpp_dropped_(ccast(K, V, X), ccast(K, V, X1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_(X, X1).
 cpp_dropped_(comma(A, B), comma(A, B1)) :- !, cpp_dropped_(B, B1).
-cpp_dropped_(cond(C, A, B), cond(C, A1, B1)) :- cpp_dropped_arm(A, A1), cpp_dropped_arm(B, B1), \+ ( A1 == A, B1 == B ).
-cpp_dropped_arm(A, A1) :- cpp_dtor_prvalue(A, _, Dtor), !, cpp_byval_arm(A, Dtor, A1).   % ... an arm's under a flag, built where the arm is taken
+cpp_dropped_(cond(C, A, B), cond(C, A2, B2)) :- cpp_dropped_arm(A, A1), cpp_dropped_arm(B, B1), \+ ( A1 == A, B1 == B ), cpp_dropped_pair(A, A1, B1, B2), cpp_dropped_pair(B, B1, A1, A2).
+cpp_dropped_arm(A, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, assign('=', id(F), int(1))), expr(0, int(0))]))) :- A = call(_, _), cpp_dropped_class(A, T, Dtor), !,   % ... an arm's under a flag, built where the arm is taken
+    ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), ccl_gensym('$tf', F), ccl_declare(F, base([], [int])), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, flag(F, Dtor))|Ts]).
 cpp_dropped_arm(cast(V, A), cast(V, A1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_arm(A, A1).
 cpp_dropped_arm(A, A).
+cpp_dropped_pair(A, A1, B, B1) :- ( A1 \== A, A1 = stmt_expr(_), \+ B = stmt_expr(block([expr(0, assign('=', _, call(_, _)))|_])) -> B1 = stmt_expr(block([expr(0, B), expr(0, int(0))])) ; B1 = B ).   % ... and the other arm, `c ? get(1) : R(2)', of its type
 cpp_dropped_class(E, T, Dtor) :- cpp_dtor_prvalue(E, T, Dtor), !.
 cpp_dropped_class(E, base([], [typedef(C)]), Dtor) :- cpp_class_of_type_of(E, C), cpp_dtor(C, Dtor), cpp_born_value(E, C).
 cpp_opt_expr(_, none, none) :- !.
