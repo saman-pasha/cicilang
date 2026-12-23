@@ -7,13 +7,15 @@
 #define S16(p) (S4(p##0) + S4(p##1) + S4(p##2) + S4(p##3))
 typedef int t0; typedef long t1; typedef char t2;
 struct tag { char c[3]; };
-int a00 = 7000;
+int a00 = 7000; int far[] = { 1, 2, 3, 4, 5, 6 };
 static int deep(int s, int last) {
   int r = 0;
   int first = 5;
   t0 t1 = 4;                                  /* an object hides the file's typedef */
-  L16(a) L16(b) L16(c)
-  r += S16(a) + S16(b) + S16(c) + first + last + (int)sizeof t1;
+  extern int far[];                           /* its bound is a later declaration's */
+  L16(a) L16(b) L16(c) L16(f) L16(g)
+  extern int far[6];
+  r += S16(a) + S16(b) + S16(c) + S16(f) + S16(g) + first + last + (int)sizeof t1 + (int)sizeof far + far[5];
   {
     typedef short first_t; struct tag { char c[9]; } g; typedef double t0;
     first_t a00 = 100;                        /* ... an earlier name of the long block */

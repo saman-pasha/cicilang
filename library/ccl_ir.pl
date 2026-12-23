@@ -7631,16 +7631,16 @@ ir_us_visit(ccast(_, E)) :- !, ir_us_rv(E).
 ir_us_visit(compound_lit(_, I)) :- !, ir_us_visit(I).
 ir_us_visit(init(Items)) :- is_list(Items), !, forall(member(item(_, V), Items), ir_us_rv(V)).   % C's list: its items in one region
 ir_us_visit(_).
-%% a logical operator, with what the CFG knows of it (ir_cfg_join/6), which the operator over it asks: a chain of them is walked once
-%% (1.6.196) -- each level asked again of every level below it, and that one of those below, so a condition of 150 `a != N &&' took
-%% 146 million steps and one of 300 eight times as many
+%% a logical operator, with its two sides as the CFG has them, s(CanBeTrue, CanBeFalse) (ir_cfg_join/6), which the operator over it
+%% asks: a chain of them is walked once (1.6.196) -- each level asked again of every level below it, and that one of those below, so a
+%% condition of 150 `a != N &&' took 146 million steps and one of 300 eight times as many
 ir_us_logic(Op, A, B, S) :- nb_getval('$us_region', Old), ir_us_alloc(LR), ir_us_alloc(RR),
-    nb_setval('$us_region', LR), ir_us_seq(ir_us_rv_sides(A, SA)), SA = s(_, AT, AF),
-    (   ir_us_truth(A, K), ( Op == '&&' -> K =:= 0 ; K =\= 0 ) -> ir_cfg_sides(B, SB)                      % the walk's own fold: the right operand is not evaluated
+    nb_setval('$us_region', LR), ir_us_seq(ir_us_rv_sides(A, SA)), SA = s(AT, AF),
+    (   ir_us_truth(A, K), ( Op == '&&' -> K =:= 0 ; K =\= 0 ) -> ir_cfg_op(B, BT, BF), SB = s(BT, BF)       % the walk's own fold: the right operand is not evaluated
     ;   ( Op == '&&' -> AT == no ; AF == no ) -> ir_us_dead(ir_us_in(RR, ir_us_rv_sides(B, SB)))           % ... or clang's CFG does not reach it
     ;   ir_us_in(RR, ir_us_rv_sides(B, SB)) ),
     nb_setval('$us_region', Old), ir_us_merge(LR), ir_us_merge(RR), ir_cfg_join(Op, A, B, SA, SB, S).
-ir_us_rv_sides(E, S) :- ( nonvar(E), E = bin(Op, A, B), memberchk(Op, ['&&', '||']) -> ir_us_logic(Op, A, B, S) ; ir_us_rv(E), ir_cfg_sides(E, S) ).
+ir_us_rv_sides(E, S) :- ( nonvar(E), E = bin(Op, A, B), memberchk(Op, ['&&', '||']) -> ir_us_logic(Op, A, B, S) ; ir_us_rv(E), ir_cfg_op(E, T, F), S = s(T, F) ).
 %% a modification: an assignment reads its right operand, a compound one its left one too
 ir_us_mod(assign(Op, L, R), K) :- !, ( ir_us_obj(L, O0) -> O = o(O0) ; O = none ),
     ( O = o(X) -> ir_us_pre_mod(X, K) ; true ), ir_us_visit(L), ( O = o(X), Op \== '=' -> ir_us_post_use(X) ; true ), ir_us_rv(R), ( O = o(X) -> ir_us_post_mod(X, K) ; true ).
@@ -7728,20 +7728,10 @@ ir_cfg_rel('!=', V, L) :- V =\= L.
 %% WHETHER AN OPERAND CAN BE TRUE AND CAN BE FALSE (CFGBuilder::VisitLogicalOperator): a logical operator by its operands,
 %% the right one asked only where the left lets the walk reach it; another operand by what the CFG knows of it, and a right
 %% operand that it knows nothing of by what it knows of the whole operator
-ir_cfg_op(E, T, F) :- ir_cfg_sides(E, s(_, T, F)).
-%% ... with what it knows of the operand itself, s(Known, CanBeTrue, CanBeFalse), Known true, false or none (ir_cfg_known/2), each
-%% operand asked once (1.6.196)
-ir_cfg_sides(E, S) :- ( nonvar(E), E = bin(Op, A, B), memberchk(Op, ['&&', '||']) -> ir_cfg_sides(A, SA), ir_cfg_sides(B, SB), ir_cfg_join(Op, A, B, SA, SB, S)
-    ;   ( ir_cfg_known(E, K0) -> K = K0 ; K = none ), ir_cfg_tf(K, T, F), S = s(K, T, F) ).
-ir_cfg_join(Op, A, B, s(KA, AT, AF), s(KB, BT0, BF0), s(K, T, F)) :- ( Op == '||' -> Dec = true ; Dec = false ),
-    (   KA == Dec -> K = KA                                                 % ir_cfg_nocache/2's rules of the operator
-    ;   KA \== none -> K = KB
-    ;   KB \== none -> ( KB == Dec -> K = KB ; K = none )
-    ;   ir_cfg_logic(Op, A, B, K0) -> K = K0
-    ;   K = none ),
-    (   ( Op == '&&' -> AT == no ; AF == no ) -> BT = no, BF = no
-    ;   ( KB \== none ; nonvar(B), B = bin(O2, _, _), memberchk(O2, ['&&', '||']) ) -> BT = BT0, BF = BF0
-    ;   ir_cfg_tf(K, BT, BF) ),
+ir_cfg_op(E, T, F) :- ( nonvar(E), E = bin(Op, A, B), memberchk(Op, ['&&', '||']) -> ir_cfg_op(A, AT, AF), ir_cfg_op(B, BT, BF), ir_cfg_join(Op, A, B, s(AT, AF), s(BT, BF), s(T, F))
+    ;   ( ir_cfg_known(E, K0) -> K = K0 ; K = none ), ir_cfg_tf(K, T, F) ).
+%% ... from its operands' sides, each asked once (1.6.196)
+ir_cfg_join(Op, A, B, s(AT, AF), s(BT0, BF0), s(T, F)) :- ( BT0 == yes, BF0 == yes, ir_cfg_logic(Op, A, B, K) -> ir_cfg_tf(K, BT, BF) ; BT = BT0, BF = BF0 ),
     (   Op == '&&' -> ir_cfg_and(AT, BT, T), ir_cfg_and(AT, BF, X), ir_cfg_or(AF, X, F)
     ;   ir_cfg_and(AF, BT, X), ir_cfg_or(AT, X, T), ir_cfg_and(AF, BF, F) ).
 ir_cfg_tf(true, yes, no).

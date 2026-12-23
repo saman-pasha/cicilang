@@ -8,7 +8,11 @@ labels|r|labels1.c|
 labels|w|labels2.c|
 again|r|again1.c|
 macros|l|macros1.c|
+macros|r|macros2.c|
 desig|r|desig1.c|
+desig|r|desig2.c|
+logic|r|logic1.c|
+logic|r|logic2.cpp|
 c23align|w|c23align.c|-std=c23
 overloads|r|overloads1.cpp|
 twofiles|r|two_a.c|two_b.c
