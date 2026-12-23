@@ -5838,7 +5838,7 @@ dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L =
 %% the read (dr_note_includes/2) from the AST's include nodes, each at the line of its #include in the file that holds it
 dr_note_includes(F, unit(Is)) :- !, findall(P-Ch, dr_include_chain(Is, F, [], P, Ch), Cs0),
     ( nb_current('$pp_entered_own', En), nb_current('$pp_skipped_of', F0), F0 == F -> reverse(En, En1), findall(P-Ch, ( member(P-Ch0, En1), findall(X-L, ( member(X-L0, Ch0), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ) ), Ch1), reverse(Ch1, Ch) ), Es) ; Es = [] ),
-    append(Es, Cs0, Cs), nb_setval('$dr_inc_chains', Cs).   % the program's own headers as the run entered them, the first time first (1.6.196)
+    append(Es, Cs0, Cs1), list_to_set(Cs1, Cs), nb_setval('$dr_inc_chains', Cs).   % the program's own headers as the run entered them, the first time first (1.6.196)
 dr_note_includes(_, _) :- nb_setval('$dr_inc_chains', []).
 dr_include_chain(Is, Cur, Up, P, Ch) :- dr_include_item(Is, include(L, _, file(Q, _, U))), atom(Q),
     Up1 = [Cur-L|Up], ( P = Q, reverse(Up1, Ch) ; ( U = unit(Js) ; U = partial(unit(Js), _, _) ), dr_include_chain(Js, Q, Up1, P, Ch) ).
