@@ -507,7 +507,20 @@ cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
 cpp_enum_path_tag(_, Path, K) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), cpp_ns_key(Prefix, E, K), K \== E, ccl_tag(K, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % `n2::Mode::Fast': a tag two namespaces declare, by its key (0.127)
+cpp_enum_path_tag(Ctx, Path, Tag) :- cpp_enum_class_alias(Ctx, Path, Tag), !.   % AN ALIAS OF AN ENUMERATION names its enumerators (1.6.196), below: a class's, and one that the path names through its class
 cpp_enum_path_tag(_, Path, E) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % a file-scope enum, its namespaces flattened away
+cpp_enum_path_tag(_, Path, Tag) :- cpp_enum_scope_alias(Path, Tag), !.   % ... a block's and a namespace's
+%% AN ALIAS OF AN ENUMERATION NAMES ITS ENUMERATORS ([dcl.enum]/11 with [dcl.typedef]/1; 1.6.196): `using E = g::K;' in a class or a block and
+%% `E::ep' is g::K's ep. No clause took the alias, so the name went to the table of all enumerators by its bare name, which answers with
+%% another enumeration's of the name with no word -- `y == Q::none' over `using Q = q::K;' was p::K's none -- and which since 1.6.194 holds
+%% no scoped enumeration's enumerator that another enumeration has too: every program over <format> was refused
+%% `undeclared('__Regional_Indicator')', a name that libc++'s break table says through `using __EGC = ...::__property;'
+%% ... and in a constant that is folded from the written term (ccl_const_eval/2: a static member's initializer, an enumerator's), by the enum's own list
+cpp_enum_class_alias(Ctx, Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix == [] -> cpp_enum_class_of(Ctx, C) ; ccl_last(Prefix, Q), atom(Q), catch(cpp_class_l(Q, _), _, fail), C = Q ), cpp_class_typedef(C, E, T, D), cpp_in_class(D, cpp_enum_aliased(T, Tag)), !.
+cpp_enum_scope_alias(Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix \== [], cpp_ns_key(Prefix, E, K) -> true ; K = E ), ccl_typedef_of(K, _), cpp_enum_aliased(base([], [typedef(K)]), Tag), !.
+cpp_enum_alias_value(P, N, V) :- ( catch(cpp_class_ctx(Cx), _, fail) -> true ; Cx = none ), ( cpp_enum_class_alias(Cx, P, Tag) -> true ; cpp_enum_scope_alias(P, Tag) ), ccl_tag(Tag, Es), is_list(Es), cpp_enum_walk(Es, 0, [], Ps), memberchk(N-V, Ps).
+cpp_enum_aliased(T0, Tag) :- T0 = base(_, [S0]), ( S0 = typedef(_) -> true ; S0 = enum(_, _) -> true ; S0 = enum_class(_, _) ),
+    catch(( cpp_type(T0, T1), ccl_resolve_type(T1, base(_, [S])) ), _, fail), compound(S), ( S = enum(Tag, _) ; S = enum_class(Tag, _) ), !, atom(Tag), Tag \== anon.
 cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
 cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 %% `Shape::Circle', an enumerator of an UNSCOPED enum nested in the class the path names: the enumerators are the class's
@@ -535,8 +548,10 @@ cpp_hdr_enum_tag(Path, N, Tag) :- is_list(Path), Path = [_|_], forall(member(S, 
 cpp_enum_value(Tag, N, V) :- '$cpp_enumv'(Tag, N, V0), !, V = V0.
 cpp_enum_value(Tag, N, V) :- \+ '$cpp_enumv'(Tag, '$walked', _), ccl_tag(Tag, Es), is_list(Es), ccl_is_enum_tag(Es),   % the whole list once: every enumerator that folds is remembered, the rest are the table's
     ( nb_current('$cpp_enum_walking', W0) -> true ; W0 = [] ), \+ memberchk(Tag, W0),   % never an enum's walk inside its own (0.198: an initializer names another enum's enumerators, cpp_enum_quals/2)
-    nb_setval('$cpp_enum_walking', [Tag|W0]), ( catch(cpp_enum_walk(Es, 0, [], Pairs), _, fail) -> nb_setval('$cpp_enum_walking', W0) ; nb_setval('$cpp_enum_walking', W0), fail ),
+    nb_setval('$cpp_enum_walking', [Tag|W0]), ( catch(cpp_enum_walk_in(Tag, Es, Pairs), _, fail) -> nb_setval('$cpp_enum_walking', W0) ; nb_setval('$cpp_enum_walking', W0), fail ),
     cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)), '$cpp_enumv'(Tag, N, V0), !, V = V0.
+%% ... a class's enumeration's in the words of the class that holds it (1.6.196): `enum { r = (int)Q::none };' over the class's `using Q = q::K;'
+cpp_enum_walk_in(Tag, Es, Pairs) :- ( sub_atom(Tag, _, _, _, '.'), '$cpp_nested_out'(Tag), '$cpp_ctype'(C, E, base(_, [typedef(Tag)])), atomic_list_concat([C, '.', E], Tag) -> cpp_in_class(C, cpp_enum_walk(Es, 0, [], Pairs)) ; cpp_enum_walk(Es, 0, [], Pairs) ).
 cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-

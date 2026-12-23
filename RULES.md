@@ -7293,6 +7293,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `qualuse_value.cpp`, `qualuse_deep.cpp`, `qualuse_member.cpp` and `qualuse_count.cpp`, each refused in clang++'s words
   to the end of the line, and `test/cpp/run/qualseen.cpp`; a name that a namespace declares at the use is no note, so
   `::f(x)` beside `namespace n { int f(int); }` before the file's `int f(int)` is taken still (Not done).
+- AN ALIAS OF AN ENUMERATION NAMES ITS ENUMERATORS (1.6.196; [dcl.typedef]/1, [dcl.enum]/11; `cpp_enum_class_alias/3`,
+  `cpp_enum_scope_alias/2`, `cpp_enum_aliased/2`): `E::ep` over a class's, a block's or a namespace's `using E =
+  g::K;` is g::K's ep, in the walk (`cpp_enum_path_tag/3`), in a constant that is folded from the written term
+  (`cpp_enum_alias_value/3`, the first clause of `ccl_const_eval/2` over a scoped name), in a static member's
+  initializer, which is read in its class (`cpp_shadowing_static/2`), and in a class's own enumerators, whose list is
+  walked in the class that holds it (`cpp_enum_walk_in/3`). The name went to the table of all enumerators by its bare
+  name: `y == Q::none` over `using Q = q::K;` compared with p::K's none, with no word, and since 1.6.194, which keeps
+  no scoped enumeration's enumerator there that another enumeration has too, every program over `<format>` of libc++
+  23 was refused `undeclared('__Regional_Indicator')`, a name that the grapheme rules say through a class's alias.
+  Fixtures `enumalias1.cpp` to `enumalias6.cpp` of `test/c/group196/F`, and `test/cpp/run/stdformat.cpp`.
 
 ## Includes, summaries and the store
 
@@ -13828,6 +13838,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   takes the record's road of 1.6.72: nothing tells a copy of its value from the value made in place. One with a
   destructor is destroyed after main (the classes' topic). Fixture `test/cpp/run/globalaggs.cpp`; braces for a class
   with a private data member, which is no aggregate, are taken (Not done).
+- AN OPERATION OF THE EVALUATOR'S IS OF ITS OPERANDS' TYPES, AND A STORED VALUE OF ITS PLACE'S (1.6.196;
+  [expr.arith.conv]/1, [basic.fundamental]/2, [expr.call]/6, [class.bit]/1): a value is held as its number alone, so a
+  constexpr function over an unsigned or a narrow type gave wrong constants with no word -- `g(-2)` over an unsigned
+  parameter was bound as -2 and `v / 2` gave -1; `v--` over an unsigned 0 kept -1, `s++` over a signed char 127 kept
+  128; `(v - 4) / 2` over an unsigned 3 was 0 for 2147483647; `~v`, `-v` and `(unsigned char)(x += 300)` kept no type;
+  and `v.a = 9` over `unsigned a : 3` was 9 where the run time has 1. An operation whose operands and result are small
+  and not negative is done at once (`cpp_eval_bin/7`), and any other keeps each operand under a cast to the type that
+  its text has (`cpp_eval_leaf/4`, `cpp_eval_stype/3`: a place's declared type, else the inference over the expression
+  with each name of the body as a value of its type), so that the one evaluator's rules convert and wrap
+  (`ccl_cv_binary/7`); an argument that its reduction left an operation is of its parameter's type
+  (`cpp_eval_conv_val/5`); a step's, a compound assignment's and a bit-field's value is of its place
+  (`cpp_eval_stepped/4`, `cpp_eval_place_conv/6`, `cpp_eval_bits/4`), a bit-field's item in a braced list too.
+  Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
 
 ## Object layout and the ABI
 

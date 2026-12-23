@@ -18,6 +18,7 @@ template <class A, int M> A D<A, M>::f(A a) { return a; } template <class A, int
 template <class A, int M> int D<A, M>::I::z(A a) { return a + M; } template <class A, int M> template <class V> int D<A, M>::mt(V v, int k) { return (int)v + k; }
 template <class A, int M> typename D<A, M>::vt D<A, M>::h(vt *p) { return *p; }
 template <> int D<char, 1>::g(int a) const { return a * 100; }
+template <> int D<long, 1>::g(int a) const { return a * 10; }
 template <> int D<char, 2>::q = 77;
 template <class... Ts> struct V { static int n(); }; template <class... Us> int V<Us...>::n() { return sizeof...(Us); }
 typedef struct TD { int t(); static int s; int v; TD(); ~TD(); } TD_t; int TD_t::t() { return v; } int TD_t::s = 7; TD_t::TD() : v(6) { } TD_t::~TD() { printf("d\n"); }

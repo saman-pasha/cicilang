@@ -404,3 +404,7 @@ constevalub|w|constevalub2.cpp|
 constevalstep|r|constevalstep1.cpp|
 opwords|w|opwords1.c|
 opwords|w|opwords2.cpp|
+forstop|w|forstop1.c|
+forstop|r|forstop2.c|
+knrundecl|w|knrundecl1.c|
+targconst|w|targconst2.cpp|
