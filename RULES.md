@@ -22086,6 +22086,28 @@ in the first topic (The ccllib gate).
   parentheses of a name or a member's access that the whole initializer is (`ccl_paren_auto/4`), so that d is a
   reference, where it was a copy with no word; a global one's type is its initializer's decltype. Fixtures
   `dparen1.cpp` and `dparen2.cpp` of `test/c/group196/E`. (1.6.196)
+- A THREAD'S OBJECT OF NAMESPACE SCOPE THAT THE RUN TIME MAKES IS MADE IN EACH THREAD, AT ITS FIRST USE THERE
+  (1.6.196; [basic.start.dynamic]/7, [basic.stc.thread], the Itanium ABI's 2.8, clang's EmitThreadLocalInitFuncs): a
+  class's object, a scalar's run-time value, an array of objects and a class's static member. `cpp_tinit_add/2` takes
+  the statements that `cpp_ginit_put/4` gave the unit's initialization, and `cpp_tinit_items/1` writes them, in order,
+  into `$cpp_tls_init` under a guard that is the thread's own; a destructor is registered by `__cxa_thread_atexit`,
+  `_tlv_atexit` on a Mac. EACH USE GOES THROUGH THE ACCESSOR: `cpp_tls_units/2`, after the symbols are settled, writes
+  each use of such an object, and of one that another unit defines, as a call of clang++'s wrapper `_ZTW1s`, which
+  calls the defining unit's `_ZTH1s` where there is one, a local or a parameter of the name left alone. `thread_local
+  S s(4);` was made once, before main, in the first thread alone: another thread's was zero bytes, with no word;
+  `thread_local int t = h();` was `not lowered yet: global_init(...)`. Two units of the one compiler and of the other
+  link both ways (`thrunit1.cpp`). Fixtures: `test/c/group196/E/thrfile1.cpp`, `thrfile2.cpp`, `thrunit1.cpp`.
+- ANOTHER UNIT'S THREAD OBJECT IS DECLARED A THREAD'S (1.6.196; C17 6.7.1/3): `extern _Thread_local int t;` is
+  `external thread_local global`, in C and in C++ (`ir_globals/2`); it was `external global`, which the linker
+  refused, `TLS definition ... mismatches non-TLS reference`. Fixture: `test/c/group196/E/exttls1.c`.
+- A GLOBAL AGGREGATE WHOSE MEMBERS A CONSTRUCTOR MAKES OR A REFERENCE BINDS IS MADE MEMBER BY MEMBER IN ITS PLACE
+  (1.6.196; [dcl.init.aggr]/4): `cpp_global_decl/5`'s clause over `cpp_fill_type/1` puts a `'$cpp_fill'(Place, Type,
+  Items)` a element into the unit's initialization, which `cpp_expr/3` walks as a local's members are walked
+  (`cpp_elem_from/6`), designators, default member initializers and elided braces with them. `R rs[2] = {{.s = S(1),
+  .k = 2}, {.s = 3, .k = 4}};` copied and destroyed a temporary a member, with no word, and `A x = {v, c};` of a
+  struct of references was refused by its assignment operator. AN ARRAY'S DESIGNATED ITEM HAS ITS OWN INDEX
+  (`cpp_items_placed/2`; GNU's in C++), each element built in its place, a place that no item names from no item.
+  Fixtures: `test/c/group196/E/aggplace1.cpp`, `aggplace2.cpp`.
 
 ### Decimal floating types
 
@@ -26142,14 +26164,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   type information of a class whose key function another unit defines is weak in every unit, where clang++'s is the
   key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or
   object that nothing names is emitted, C's and C++'s, where clang emits none; an unnamed type's objects in a
-  namespace are external, where clang++'s are internal. STATIC STORAGE: a global array of objects with a designated
-  item, or a thread's keeps the old road, and a constexpr one is made at run time, so its elements are no constants of
-  the program; a global instance of a type macro given a literal, `const vector<int> gv = {1, 2, 3};`, takes the
-  literal's items as the struct's members; a namespace's `thread_local` object with a run-time initializer is `not
-  lowered yet: global_init(...)`; `--target=arm64-apple-macos` with no version builds a thread's object, where clang
-  says `thread-local storage is not supported for the current target`; one `auto` whose declarators are a plain one
-  and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s link by `__next_prime`'s symbol waits for the mac job
-  over 1.6.171's commit.
+  namespace are external, where clang++'s are internal. STATIC STORAGE: a constexpr global array of objects is made at
+  run time, so its elements are no constants of the program; a global instance of a type macro given a literal, `const
+  vector<int> gv = {1, 2, 3};`, takes the literal's items as the struct's members; `--target=arm64-apple-macos` with
+  no version builds a thread's object, where clang says `thread-local storage is not supported for the current
+  target`; one `auto` whose declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s
+  link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: `typedef struct { struct { int a;
   int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is `not lowered
   yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a == 2`.
@@ -26160,8 +26180,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   class E : unsigned long long { a = 1ULL << 63 }` says `no case matching constant switch condition` with the case
   there. CLASSES: `union { struct { int a; int f() { return a; } } in; long l; } u;`, a class with a member function
   in an unnamed union that has none, is `not lowered yet: no_member(f, ...)`. REFERENCES, by a bare name as by a path:
-  `A x = {v, c};` at file scope, a struct of references, is refused by its assignment operator; `S &r() { return n::s;
-  }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
+  `S &r() { return n::s; }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
 - WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static
   int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv;
   auto & q = C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5

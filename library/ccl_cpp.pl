@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
 %% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
 %% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
@@ -1037,7 +1037,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
-    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
+    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), cpp_reset('$cpp_tls_dyn'/1), nb_setval('$cpp_tinit', []), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
@@ -1626,10 +1626,15 @@ cpp_global_decl(L, extern, B, Vs, Out) :- Vs \== [],   % AN `extern' DEFINITION 
     member(var(N1, T1, I1), Vs), ( cpp_runtime_init(I1) -> true ; catch(cpp_global_object(none, N1, T1, I1, _), _, fail) ), !,
     forall(( member(var(_, T2, _), Vs), \+ ( catch(ccl_resolve_type(T2, R2), _, fail), ir_const_object_type(R2) ) ), cpp_warn(extern_init)),   % clang++'s `'extern' variable has an initializer' of one that is not const, which the lowering says of a declaration that it gets as `extern' (ir_globals/2)
     cpp_global_decl(L, none, B, Vs, Out).
+cpp_global_decl(L, Sto, B, [var(N, T0, I0)], [declaration(L, Sto1, B, [var(N, T, none)])]) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), I0 = init(Items0), Items0 \== [],   % AN AGGREGATE WHOSE MEMBERS ARE BORN OR BOUND WHERE THEY STAND (1.6.196; [dcl.init.aggr]/4): `R rs[2] = {{.s = S(1), .k = 2}, ...};' over a member of a class was each member's temporary, copied and destroyed, `m1 d1' for clang++'s `m1', with no word, and `A x = {v, c};' of a struct of references was refused by its assignment operator
+    catch(( cpp_type(T0, T1), cpp_size_by_init(T1, I0, T), cpp_fill_type(T) ), _, fail),
+    ( ccl_resolve_type(T, arr(_, _)) -> cpp_items_placed(Items0, Items), cpp_global_elems(T, id(N), Items, [], Es), cpp_global_elem_type(T, T0, ETr), findall(S, ( member(Place-X, Es), ( X = some(X1) -> true ; X1 = init([]) ), S = expr(L, '$cpp_fill'(Place, ETr, X1)) ), Ss) ; Ss = [expr(L, '$cpp_fill'(id(N), T, I0))] ), !,
+    ccl_gdeclare([N-T]), ccl_tables_changed,
+    ( catch(cpp_elem_class(T, EC), _, fail), cpp_dtor(EC, _) -> cpp_member_dtor(T, id(N), 0, Ds), cpp_gdtor_reg_stmts(N, Ds, Reg), append(Ss, [Reg], Ss1) ; Ss1 = Ss ),
+    cpp_ginit_put(Sto, N, T0, Ss1), cpp_inline_storage(Sto, [var(N, T, none)], Sto1).
 cpp_global_decl(L, Sto, B, [var(N, T0, I0)], [declaration(L, Sto1, B, [var(N, T, none)])]) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no),   % A GLOBAL ARRAY OF OBJECTS IS CONSTRUCTED ELEMENT BY ELEMENT BEFORE MAIN AND DESTROYED AFTER IT (1.6.172; [dcl.init.aggr]/4, [basic.start.dynamic]/1, [basic.start.term]/1): `std::string names[2] = {"alpha", "beta"};' was `not lowered yet: case(str(...))', `C ca[2] = {C(1), C(2)};' `undeclared('$tmp_1')', and `K kz[2];' over a default constructor was the array's zero bytes, never constructed and never destroyed. Each element is made in its place in the unit's initialization function, in order -- of its item, a braced list its arguments, and of nothing past the items --, and the array's destruction, its elements in reverse, is registered after them
-    \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
     catch(( cpp_type(T0, T1), cpp_size_by_init(T1, I0, T), ccl_resolve_type(T, arr(_, ET)), cpp_elem_class(ET, EC) ), _, fail), cpp_has_ctors(EC),
-    ( I0 == none -> \+ cpp_trivial_default(EC), Items = [] ; I0 = init(Items) ),
+    ( I0 == none -> \+ cpp_trivial_default(EC), Items = [] ; I0 = init(Items0) -> cpp_items_placed(Items0, Items) ),
     \+ ( T1 = arr(none, ET1), ccl_resolve_type(ET1, arr(_, _)), member(item(_, X0), Items), X0 \= init(_) ),   % a bound that elided braces give is not counted here
     cpp_global_elems(T, id(N), Items, [], Es), !, cpp_global_elem_type(T0, ET, ETr),
     findall(S, ( member(Place-X, Es), ( X = some(X1) -> cpp_global_elem_args(EC, X1, As) ; As = [] ), S = expr(L, new_at([addr(Place)], new(ETr, As))) ), Ss),
@@ -1645,12 +1650,23 @@ cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_de
 %% Es the Place-some(Item) or Place-none; a designated item keeps the road that it had
 cpp_global_elems(T, Place, Items0, Rest, Es) :- ccl_resolve_type(T, arr(Bd, ET)), catch(ccl_const_eval(Bd, K), _, fail), integer(K), ( ccl_resolve_type(ET, arr(_, _)) -> Sub = yes ; Sub = no ), cpp_global_elems_(0, K, Sub, ET, Place, Items0, Rest, Es).
 cpp_global_elems_(K, K, _, _, _, Items, Items, []) :- !.
-cpp_global_elems_(I, K, no, ET, Place, Items0, Rest, [index(Place, int(I))-X|Es]) :- !, ( Items0 = [item(D, X0)|Items1] -> D == [], X = some(X0) ; Items1 = [], X = none ),
+cpp_global_elems_(I, K, no, ET, Place, Items0, Rest, [index(Place, int(I))-X|Es]) :- !, ( Items0 = [item(D, X0)|Items1] -> D == [], ( X0 == '$hole' -> X = none ; X = some(X0) ) ; Items1 = [], X = none ),
     I1 is I + 1, cpp_global_elems_(I1, K, no, ET, Place, Items1, Rest, Es).
 cpp_global_elems_(I, K, yes, ET, Place, Items0, Rest, Es) :- P = index(Place, int(I)),
     (   Items0 = [item(D, init(Is))|Items1] -> D == [], cpp_global_elems(ET, P, Is, [], Es0)
     ;   cpp_global_elems(ET, P, Items0, Items1, Es0) ),
     I1 is I + 1, cpp_global_elems_(I1, K, yes, ET, Place, Items1, Rest, Es1), append(Es0, Es1, Es).
+%% the items in their places, a designated one at its index (GNU's in C++; 1.6.196), a place that no item names '$hole'
+cpp_items_placed(Items, Items) :- \+ ( member(item([D|_], _), Items), D = at(_) ), !.
+cpp_items_placed(Items0, Items) :- cpp_items_at(Items0, 0, Ps), findall(K, member(K-_, Ps), Ks), max_list(Ks, M), numlist(0, M, Ns), findall(item([], X), ( member(K, Ns), findall(Y, member(K-Y, Ps), Ys), ( Ys == [] -> X = '$hole' ; last(Ys, X) ) ), Items).
+cpp_items_at([], _, []).
+cpp_items_at([item(D, X)|Is], K0, [K-X|Ps]) :- ( D == [] -> K = K0 ; D = [at(E)], ccl_const_eval(E, K), integer(K) ), K1 is K + 1, cpp_items_at(Is, K1, Ps).
+%% an aggregate, or an array of them, one of whose members is a reference, or an object that a constructor makes
+cpp_fill_type(T) :- ccl_resolve_type(T, arr(_, E)), !, ( ccl_resolve_type(E, arr(_, _)) -> cpp_fill_type(E) ; cpp_fill_elem(E) ).
+cpp_fill_type(T) :- cpp_fill_refs(T, 6).
+cpp_fill_elem(E) :- cpp_class_of_type(E, C), cpp_aggregate_class(C), cpp_agg_member_constructs(C), !.
+cpp_fill_elem(E) :- cpp_fill_refs(E, 6).
+cpp_fill_refs(T, D) :- D > 0, \+ ( cpp_class_of_type(T, C), cpp_has_ctors(C) ), catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, E) -> D1 is D - 1, cpp_fill_refs(E, D1) ; R = base(_, [_|_]), catch(ccl_members_of(R, Ms), _, fail), is_list(Ms), D1 is D - 1, member(member(MT, _, _), Ms), ( ( MT = ref(_, _) ; MT = rref(_, _) ) -> true ; cpp_fill_refs(MT, D1) ) ), !.
 cpp_global_elem_type(arr(_, T), _, E) :- !, cpp_global_elem_type_(T, E).
 cpp_global_elem_type(_, T, E) :- cpp_global_elem_type_(T, E).
 cpp_global_elem_type_(T, E) :- ( T = arr(_, T1) -> true ; catch(ccl_resolve_type(T, arr(_, T1)), _, fail) ), !, cpp_global_elem_type_(T1, E).

@@ -60,3 +60,9 @@ ns-enum|r|nsenum1.cpp|
 ns-enum|r|nsenum2.cpp|
 ns-macro|e|nsmacro1.cpp|
 global-path|r|gpath1.cpp|
+thread-objects|r|thrfile1.cpp|-lc++abi
+thread-objects|r|thrfile2.cpp|-lc++abi -pthread
+thread-objects|r|thrunit1.cpp|thrunit1b.cpp -lc++abi
+thread-objects|r|exttls1.c|exttls1b.c
+agg-place|r|aggplace1.cpp|-lc++abi -Wno-c99-designator
+agg-place|r|aggplace2.cpp|-lc++abi -Wno-c99-designator
