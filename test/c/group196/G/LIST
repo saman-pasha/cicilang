@@ -202,8 +202,8 @@ dstore|k|dstore1.c|-D_GNU_SOURCE
 dstore|k|dstore1.c|-U__linux__ -DFOO=3
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z1 -DNAME=z1
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z2 -DNAME=z2
-dstore|k|dstore3.c|-lm
-dstore|k|dstore3.c|-D_GNU_SOURCE -lm
+dstore|k|dstore3.c|-lm -Wno-unused-command-line-argument
+dstore|k|dstore3.c|-D_GNU_SOURCE -lm -Wno-unused-command-line-argument
 dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z1 -DDCL4=z1
 dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z2 -DDCL4=z2
 cmdmac|r|cmdmac1.c|-w
