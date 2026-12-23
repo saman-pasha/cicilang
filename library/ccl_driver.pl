@@ -4369,6 +4369,8 @@ dr_warn_note(empty_body(_, _), F, L) :- !, dr_note_line(F, L, ['put the semicolo
 dr_warn_note(prec_bit(Op, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']), dr_mnote_say,
     dr_note_line(F, L, ['place parentheses around the ', Op, ' expression to evaluate it first']), dr_mnote_say.
 dr_warn_note(prec_shift(_, C, _, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', C, '\' expression to silence this warning']), dr_mnote_say.
+dr_warn_note(prec_cond(Op, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the \'', Op, '\' expression to silence this warning']), dr_mnote_say,
+    dr_note_line(F, L, ['place parentheses around the \'?:\' expression to evaluate it first']), dr_mnote_say.
 dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL), write(': note: format string is defined here'), nl, dr_warn_note(fmt(C, Wh, X), F, L).   % 1.6.111
 dr_warn_note(fmt(_, _, sarr(_, _, _, NF, NL)), _, _) :- !, dr_note_line(NF, NL, ['callee declares array parameter as static here']).   % 1.6.196
 dr_warn_note(fmt(_, _, memset0), F, L) :- !, dr_note_line(F, L, ['parenthesize the third argument to silence']), dr_mnote_say.   % 1.6.196
@@ -4443,6 +4445,7 @@ dr_token_checked(empty_body(_, _)).
 dr_token_checked(paren_eq(_, _)).
 dr_token_checked(prec_bit(_, _, _, _)).
 dr_token_checked(prec_shift(_, _, _, _)).
+dr_token_checked(prec_cond(_, _)).
 dr_token_checked(fmt(_, _, _)).
 dr_token_checked(lnot(_, _, _)).
 dr_token_checked(dangling_else(_)).
@@ -4455,6 +4458,7 @@ dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_xop_window(F, L, Fs), !, fi
 dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_xop_window(F, L, Fs), !, findall(R, dr_prec_match(Fs, L, Op, C, S, R), Rs), nth1(N, Rs, at(LT)), dr_xop_said(LT, L1).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
+dr_token_line(prec_cond(Op, N), F, L, L1) :- ( dr_xop_window(F, L, Ts) -> true ; dr_tok_file(F, Ts) ), findall(k(E, B, LT), dr_cond_match(Ts, L, Op, k(E, B, LT)), Ks0), msort(Ks0, Ks), nth1(N, Ks, k(_, _, LT1)), ( integer(LT1) -> L1 = LT1 ; dr_xop_said(LT1, L1) ).
 dr_token_line(lnot(Op, _, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_lnot_match(Ts, L, Op, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(chain(A, B, N), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_stmt_window(Run, L, Win), dr_xtoks(Win, [], Xs), dr_chain_scan(Xs, none, [none], Cs),   % 1.6.196
     findall(LT, member(c(A, B, LT), Cs), LTs), nth1(N, LTs, LT1), dr_line_file(LT1, L1), ( integer(LT1) -> true ; dr_arg_notes(LT1, plain, Ns), Ns \== [] -> nb_setval('$dr_mnote', Ns), nb_setval('$dr_fmt_macro', yes) ; true ).
@@ -5887,10 +5891,21 @@ dr_prec_match(Ts, L, Op, C, S, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, 
     (   memberchk(Op, ['&', '|', '^']), dr_side_top(Other, D, tok(p, X, _)), memberchk(X, ['&', '|', '^']) -> R = none
     ;   memberchk(Op, ['<<', '>>']) -> R = at(LC)   % a shift's words at its additive operator, a bitwise one's at itself
     ;   R = at(LO) ).
+%% ... A CONDITIONAL'S CONDITION, the tokens at the `?''s depth before it, whose top operator no parentheses wrap (1.6.196, ir_cond_prec/3).
+%% The conditionals of a statement in the order in which each ends, the last begun first where two end together, as clang says them:
+%% k(Where it ends, how far from there it begins, the line of its `?')
+dr_cond_match(Ts, L, Op, k(E, B, LQ)) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_line_stmt(Run0, L, Run),
+    dr_tok_depths(Run, 0, none, Ds), append(Lf, [d(tok(p, '?', LQ), D, _)|Rt], Ds), reverse(Lf, RLf), dr_side(RLf, D, 0, left, SL0), reverse(SL0, SL), dr_side_top(SL, D, tok(p, Op, _)),
+    length(Lf, N0), dr_cond_end(Rt, D, 1, 0, B0), E is N0 + B0, B is B0.
+dr_cond_end([], _, _, N, N).
+dr_cond_end([d(T, TD, _)|Ds], D, Q, N, E) :-
+    (   ( TD < D ; TD =:= D, Q =:= 0, T = tok(p, X, _), memberchk(X, [',', ';', ':']) ) -> E = N
+    ;   ( TD =:= D, T = tok(p, '?', _) -> Q1 is Q + 1 ; TD =:= D, T = tok(p, ':', _) -> Q1 is Q - 1 ; Q1 = Q ), N1 is N + 1, dr_cond_end(Ds, D, Q1, N1, E) ).
 %% ... EACH STATEMENT THAT BEGINS ON THE LINE, in its order (1.6.122): `c = (a & b) == 1; c = a & b == 1;' said no word, the second
 %% statement's operator never asked, the first's in its parentheses
 dr_line_stmt(Run0, L, Run) :- dr_stmt_run(Run0, 0, R1), ( Run = R1 ; append(R1, [_|Rest], Run0), Rest = [tok(_, _, L2)|_], L2 == L, dr_line_stmt(Rest, L, Run) ).
 dr_stmt_run([], _, []).
+dr_stmt_run([T, B|Ts], 0, [T, B|Rs]) :- T = tok(p, '=', _), B = tok(p, '{', _), !, dr_stmt_run(Ts, 1, Rs).   % an initializer's own list (1.6.196)
 dr_stmt_run([T|Ts], D, Rs) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> Rs = [] ; Rs = [T|Rs1], dr_tok_depth(T, D, D1), dr_stmt_run(Ts, D1, Rs1) ).
 %% ... each token at its depth, a group's parentheses at the depth that holds the group, and whether an operand ends before it
 dr_tok_depths([], _, _, []).
@@ -5996,6 +6011,7 @@ dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of
 dr_fold_after(X, w(Fw, P, L)) :- X = w(DX, _, _), functor(DX, deprecated, 4), ( Fw = fold_now(D, _) ; Fw = fold_lead(file, D) ), nb_current('$dr_dep_pos', Ps), memberchk(p(X, St, IX), Ps), memberchk(p(w(D, P, L), St, IW), Ps), !, IX > IW.   % two deprecated names of one statement by their places (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
 dr_fold_after(w(_, _, LX), w(fold_now(_, _), _, L)) :- !, integer(LX), LX >= L.   % a block's word that clang says at once before its line's words (1.6.185)
+dr_fold_after(w(W, _, LX), w(fold_lead(file, _), _, L)) :- nonvar(W), functor(W, lit_conv, _), !, integer(LX), LX > L.   % a floating literal's conversion, which clang says as it reads the item, before its declaration's commas (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
 dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.
 dr_early_error(error(_, C)) :- C == early, !.
@@ -6152,6 +6168,7 @@ dr_warn_words(fmt(_, _, W), M, Fl) :- !, dr_fmt_words(W, M, Fl).   % a format's 
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
 dr_warn_words(prec_bit(Op, C, _, _), M, ' [-Wparentheses]') :- !, atomic_list_concat([Op, ' has lower precedence than ', C, '; ', C, ' will be evaluated first'], M).   % 1.6.108, ir_prec_warn/3
+dr_warn_words(prec_cond(Op, _), M, G) :- !, ( memberchk(Op, ['&', '|']) -> G = ' [-Wbitwise-conditional-parentheses]' ; G = ' [-Wparentheses]' ), atomic_list_concat(['operator \'?:\' has lower precedence than \'', Op, '\'; \'', Op, '\' will be evaluated first'], M).
 dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, atomic_list_concat(['operator \'', Op, '\' has lower precedence than \'', C, '\'; \'', C, '\' will be evaluated first'], M).
 dr_warn_words(paren_eq(_, _), 'equality comparison with extraneous parentheses', ' [-Wparentheses-equality]') :- !.   % 1.6.196, ir_cond_word/3
 dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107

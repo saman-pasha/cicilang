@@ -341,7 +341,7 @@ cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
 %% C++): `m ? a : b' is LLVM's select over the lanes of m that are not zero, an ext vector's whose top bit is set; `!v' is `v == 0', `a
 %% && b' `(a != 0) & (b != 0)', each lane all ones or none, both operands made. `a < b ? a : b' was `not lowered yet:
 %% vector_condition(<)' and `!k' LLVM's `integer/byte constant must have integer/byte type'
-cpp_expr(Ctx, cond(C, A, B), E) :- cpp_expr(Ctx, C, C1), !, cpp_expr_cond(Ctx, C1, A, B, E).
+cpp_expr(Ctx, cond(C, A, B), E) :- cpp_expr(Ctx, C, C1), !, cpp_expr_cond(Ctx, C1, A, B, E), ( nb_current('$cpp_in_lib', no), C = bin(Op, _, _), C1 \= bin(_, _, _), catch(ir_cond_prec(C, A, Op), _, fail) -> cpp_warn_nth(prec_cond(Op)) ; true ).   % the program's own operator in a condition, `cout << b ? "y" : "n"' (1.6.196, ir_cond_prec/3)
 %% C++: A SCALAR PRVALUE HAS NO ADDRESS AND IS NO PLACE (1.6.22; [expr.unary.op]/3, [expr.ass]/1, [expr.pre.incr]/1): `&h()',
 %% `h() = 4', `h() += 1' and `h()++' over `int h()' are refused in clang++'s words, `cannot take the address of an rvalue of
 %% type 'int'' and `expression is not assignable'; the assignment and the step ran on a temporary, and the address was the

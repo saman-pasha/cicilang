@@ -571,7 +571,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
 %% 4.5;' said the constant's conversion at the use's line and again at the unit's last, for each instance, used or not. clang says it at the
 %% definition, and once an instance: a const one's initializer defined out of the class at the use with no note, one written in the class
 %% never, and another's at the unit's end with `in instantiation of static data member 'A<int>::cnt' requested here' (ir_static_words/3)
-cpp_static_inst_warn(Name, ML, T0, E) :- ( catch('$cpp_static_inst'(Name, never), _, fail) -> true ; ( nb_current('$cpp_tdef_now', P0) -> true ; P0 = none ), nb_setval('$cpp_tdef_now', Name), cpp_static_conv_warn(ML, T0, E), nb_setval('$cpp_tdef_now', P0) ).
+cpp_static_inst_warn(Name, ML, T0, E) :- ( nb_current('$cpp_tdef_now', P0) -> true ; P0 = none ), nb_setval('$cpp_tdef_now', Name), cpp_static_conv_warn(ML, T0, E), nb_setval('$cpp_tdef_now', P0).
 %% AN INTEGRAL STATIC DATA MEMBER THAT IS NOT CONST HAS ITS CONSTANT IN THE OBJECT TOO ([basic.start.static]/2, constant initialization; 1.6.196):
 %% `static inline int in = 5;' and `template <class T> int A<T>::o = 6;' were zero bytes and a store of the unit's initializer, so what
 %% ran before it read 0, and the definition was not the one that clang++'s units hold; a floating constant is converted, a const one's too
