@@ -596,12 +596,31 @@ dr_en(error(ownership(assign_to_const, N, const_type(_)), where(_, line(L))), _,
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+%% ... a member written in a const member function (1.6.196): the function's own place, by its class's scopes
+dr_en(error(ownership(assign_to_const, _, const_method(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
+dr_en(error(not_lowered(const_method_member(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
+dr_en_method(F, M, L) :- dr_en_back(F, L, Rs0), ( Rs = Rs0 ; append(_, [tok(_, _, L)|Rs], Rs0) ), dr_en_encl(Rs, 0, Es), append(_, [fn(M, L0, Ps)|Es1], Es), !, findall(N, member(scope(N), Es1), Ns0), append(Ps, Ns0, Ns1), \+ memberchk(none, Ns1), reverse(Ns1, Ns2), append(Ns2, [M], Ns), atomic_list_concat(Ns, '::', Q), dr_note_line(F, L0, ['member function ''', Q, ''' is declared const here']).
+%% the functions, classes and namespaces around a place, the innermost first; a template's class is `none', whose name is its instance's
+dr_en_encl([], _, []).
+dr_en_encl([T|Rs], D, Es) :- ( T = tok(p, '}', _) -> D1 is D + 1, dr_en_encl(Rs, D1, Es) ; T = tok(p, '{', _), D > 0 -> D1 is D - 1, dr_en_encl(Rs, D1, Es) ; T = tok(p, '{', _) -> ( dr_en_opener(Rs, X) -> Es = [X|Es1] ; Es = Es1 ), dr_en_encl(Rs, 0, Es1) ; dr_en_encl(Rs, D, Es) ).
+dr_en_opener([tok(_, W, _)|Rs], X) :- memberchk(W, [const, noexcept, override, final]), Rs = [T1|_], ( T1 = tok(p, ')', _) ; T1 = tok(_, W1, _), memberchk(W1, [const, noexcept, override]) ), !, dr_en_opener(Rs, X).
+dr_en_opener([tok(p, ')', L1)|Rs], fn(M, L0, Ps)) :- !, dr_en_past([tok(p, ')', L1)|Rs], 0, [tok(id, M, L0)|R1]), dr_en_fn_path(R1, Ps).
+dr_en_opener([tok(id, N, _), tok(kw, namespace, _)|_], scope(N)) :- !.
+dr_en_opener(Rs, scope(N)) :- append(Pre, [tok(kw, W, _)|R2], Rs), memberchk(W, [struct, class, union]), !, \+ ( member(tok(p, X, _), Pre), memberchk(X, [';', '{', '}', '(', ')']) ), ( last(Pre, tok(id, N0, _)), \+ R2 = [tok(p, '>', _)|_] -> N = N0 ; N = none ).
+dr_en_past([T|Rs], D, R) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> R = Rs ; dr_en_past(Rs, D1, R) ).
+dr_en_fn_path([tok(p, '::', _), tok(id, S, _)|R], [S|Ps]) :- !, dr_en_fn_path(R, Ps).
+dr_en_fn_path([tok(p, '::', _)|_], [none]) :- !.
+dr_en_fn_path(_, []).
+%% ... a structured binding's name, `const auto [a, b] = s;'
+dr_en_binding(F, N, L, L0) :- dr_en_back(F, L, Rs), append(_, [tok(id, N, L0), tok(p, X, _)|R1], Rs), memberchk(X, ['[', ',']), dr_en_bind_head([tok(p, X, 0)|R1]), !.
+dr_en_bind_head([tok(p, '[', _)|R]) :- !, ( R = [tok(kw, auto, _)|_] ; R = [tok(p, A, _), tok(kw, auto, _)|_], memberchk(A, ['&', '&&']) ), !.
+dr_en_bind_head([tok(p, ',', _), tok(id, _, _)|R]) :- dr_en_bind_head(R).
 %% the line where the header P declares the function C
 dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
 dr_en_line(error(_, where(_, line(L))), L) :- !.
 dr_en_line(_, 0).
 dr_en_toks(F, Ts) :- dr_file_tokens(F, Ts).
-dr_en_const(N, L, F) :- dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['variable ''', N, ''' declared const here']).
+dr_en_const(N, L, F) :- ( dr_en_any(F, N, L, L0) -> true ; dr_en_binding(F, N, L, L0) ), dr_note_line(F, L0, ['variable ''', N, ''' declared const here']).
 %% the variable length array that a goto at the line L jumps over: the first declaration of one between it and its label
 dr_en_vla(F, N, L, L0) :- dr_en_toks(F, Ts), append(_, [tok(kw, goto, L), tok(id, N, _)|R], Ts), append(Bt, [tok(id, N, _), tok(p, ':', _)|_], R), !,
     append(Pre, [tok(id, _, L0), tok(p, '[', _), tok(id, B, _)|_], Bt), \+ catch(ccl_enum_value(B, _), _, fail), reverse(Pre, Rs), dr_en_declares(Rs), !.
@@ -630,7 +649,7 @@ dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
-dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
+dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', '&', '&&', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
 dr_en_stmt([], _, St, St).
 dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0, St0 \== [] -> St = St0 ; D1 is D + 1, dr_en_stmt(Rs, D1, [T|St0], St) )
     ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> St = St0 ; D1 is D - 1, dr_en_stmt(Rs, D1, [T|St0], St) )
@@ -686,9 +705,14 @@ cpp_rc_begin :- nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_cases', []), ( ir_
 %% class loses the member of the error's line, and whatever else goes whole, its names poison. What names one of those is left
 %% out with no word. An error that no item's absence moves ends the unit, after the errors before it
 cpp_rc_units(U0, U) :- \+ ir_rc_on, !, ir_cpp_note_tags(U0), ccl_cpp_units(U0, U).
-cpp_rc_units(U0, U) :- cpp_rc_run(U0, R), ( R = err(_, _) -> cpp_text_units(U0, U1) ; U1 = U0 ), cpp_rc_units_(R, U1, 0, U).   % ... over one list of the items, the program's own headers' in it
+cpp_rc_units(U0, U) :- nb_setval('$cpp_rc_insts', []), catch(cpp_rc_units_all(U0, U), E, ( cpp_rc_insts_back, throw(E) )), cpp_rc_insts_back.
+cpp_rc_units_all(U0, U) :- cpp_rc_run(U0, R), ( R = err(_, _) -> cpp_text_units(U0, U1) ; U1 = U0 ), cpp_rc_units_(R, U1, 0, U).   % ... over one list of the items, the program's own headers' in it
 cpp_rc_run(U0, R) :- cpp_rc_warns(Ws), nb_setval('$ir_fail_note', none), catch(( ir_cpp_note_tags(U0), ( ccl_cpp_units(U0, U) -> R = ok(U) ; R = failed ) ), E, true),
-    ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_warns', Ws), R = err(E, Nt) ).
+    ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_warns', Ws), cpp_rc_insts_of(E), R = err(E, Nt) ).
+%% ... the template's instances that the error names, for its words: the run without the item makes them not, and `Opt<int> b = 4;' of the unit's one `Opt<int>' was
+%% `no matching constructor for initialization of 'int'', the notes lost (1.6.196)
+cpp_rc_insts_of(E) :- nb_getval('$cpp_rc_insts', Is0), findall(K-I, ( ck_sub_term(K, E), atom(K), sub_atom(K, _, _, _, '.'), \+ memberchk(K-_, Is0), catch('$cpp_inst'(K, I), _, fail) ), Is1), sort(Is1, Is2), append(Is2, Is0, Is), nb_setval('$cpp_rc_insts', Is).
+cpp_rc_insts_back :- nb_getval('$cpp_rc_insts', Is), forall(( member(K-I, Is), \+ catch('$cpp_inst'(K, _), _, fail) ), assertz('$cpp_inst'(K, I))).
 cpp_rc_units_(ok(U), _, _, U) :- !.
 cpp_rc_units_(failed, _, _, _) :- !, fail.
 cpp_rc_units_(err(E, Nt), [unit(Is)|Us], N, U) :- ir_rc_class(E, clang, _), cpp_rc_raw_line(E, L), L > 0, cpp_rc_apart(Is, L, Is1), !, cpp_rc_units_(err(E, Nt), [unit(Is1)|Us], N, U).   % each declarator an item of its own

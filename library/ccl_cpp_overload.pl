@@ -1029,6 +1029,7 @@ cpp_cand_keyed([], _, _, _, _, []).
 cpp_cand_keyed([Cd|Cs], I, Mode, C, As, Ns) :- I1 is I + 1,
     ( catch(cpp_cand_verdict(Cd, I, Mode, C, As, Key, N), _, fail) -> Ns = [Key-N|Ns1] ; Ns = Ns1 ), cpp_cand_keyed(Cs, I1, Mode, C, As, Ns1).
 cpp_cand_verdict(cand(P, _, _, _, explicit), I, copy, _, _, k(3, 0, 0, I), n(P, ['explicit constructor is not a candidate'])) :- !.
+cpp_cand_verdict(cand(P, _, _, _, explicit_true), I, copy, _, _, k(3, 0, 0, I), n(P, ['explicit constructor is not a candidate (explicit specifier evaluates to true)'])) :- !.
 cpp_cand_verdict(cand(_, _, Ps, V, K), _, copy, _, As, none, none) :- K \== fn, cpp_required(Ps, Min), length(Ps, Max), length(As, N), ( N < Min -> true ; N > Max, V \== true ), !.   % a converting constructor takes one argument: another count is no candidate of a copy-initialization
 cpp_cand_verdict(cand(P, W, Ps, V, _), I0, _, _, As, k(4, D, S, I), n(P, [W, ' not viable: ', T])) :- cpp_required(Ps, Min), length(Ps, Max), length(As, N),
     ( N < Min -> S = 1 ; N > Max, V \== true -> S = 0 ), !, D is abs(Max - N), ( P = class(_) -> I is I0 + 1000 ; I = I0 ), cpp_cand_count(Ps, Min, Max, V, N, T).   % the implicit constructors after the written ones, which clang adds first
@@ -1059,10 +1060,10 @@ cpp_cand_arg(Mode, _, PT, A, W, F) :- cpp_arg_words(A, AS), ( cpp_string_literal
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
     ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, W = rvalue ), PT = PT.
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, _, AS, baseo(AS, BS), 9) :- PC \== none, AC \== none, ( RP = ref(_, _) ; RP = rref(_, _) ), cpp_derives(PC, AC), cpp_cv_missing(B, AT, none), !, ir_type_aka(PT, BS).
-cpp_cand_arg_(copy, RP, PT, _, _, PC, _, _, AC, _, AS, known(AS, BS, ''), 9) :- ( PC \== none ; AC \== none ), !, ( ( RP = ref(_, _) ; RP = rref(_, _) ) -> ir_type_aka(PT, BS) ; ir_type_aka(PT, BS) ).
+cpp_cand_arg_(copy, _, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( PC == none -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
 cpp_cand_arg_(_, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- PC \== none, !, \+ ( cpp_class(PC, _), cpp_converting_ctor(PC, A), \+ cpp_ctor_none(copy, PC, [A]) ), \+ ( cpp_class(PC, _), cpp_class_ctor_any(PC) ),
     \+ ( AC \== none, catch(cpp_conv_result(AC, base([], [typedef(PC)]), _), _, fail) ), ( RP = ref(_, B0), \+ cpp_type_const(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).
-cpp_cand_arg_(_, RP, PT, B, _, _, A, _, AC, _, AS, known(AS, BS, ''), 9) :- AC \== none, !, cpp_arg_fit(PT, A, S), S =:= 0, ( RP = ref(_, B0), \+ cpp_type_const(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ).
+cpp_cand_arg_(_, RP, PT, B, _, _, A, _, AC, _, AS, known(AS, BS, Fix), F) :- AC \== none, !, cpp_arg_fit(PT, A, S), S =:= 0, ( RP = ref(_, B0), \+ cpp_type_const(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).   % ... a class's value too, whose address the parameter takes (1.6.196)
 cpp_cand_arg_(_, RP, PT, B, RB, _, A, AT, _, Cat, AS, W, F) :-
     (   RP = ref(_, _), cpp_lvalue_lref_kind(PT, A, K), \+ cpp_string_literal(A, _) -> ( K = drops(Q) -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N), F = 9 ; ir_type_aka(PT, BS), W = known(AS, BS, Fix), cpp_cand_fix(B, A, PT, Fix, F) )
     ;   RP = ref(_, _), Cat == rvalue, cpp_rvalue_lref_pair(PT, A) -> F = 9, ( catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> W = lvalue ; ir_type_aka(PT, BS), W = known(AS, BS, '') )
@@ -1103,7 +1104,10 @@ cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, c
     ( member(X, [copy_ctor, move_ctor, copy_assign, move_assign, dtor]), cpp_sdecl(C, X, _) -> I2 = [] ; I2 = [cand(P, 'candidate constructor (the implicit move constructor)', [param(rref([], T), none)], false, ctor)] ),
     findall(cand(in(C, L), 'candidate constructor', Ps, V, K), ( member(c(L, Qs, Ps), Cs0), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ), ( cpp_is_explicit(C, Qs) -> K = explicit ; K = ctor ) ), I3),
     append([I0, I1, I2, I3], Cands).
-cpp_ctor_notes(Mode, C, As, Ns) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_ctor_cands(C, Cands), _, fail) -> cpp_cand_notes(Mode, C, Cands, As, Ns) ; Ns = [] ).
+cpp_ctor_notes(Mode, C, As, Ns) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_ctor_cands(C, Cands0), _, fail) -> ( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 ), cpp_cand_notes(Mode, C, Cands, As, Ns) ; Ns = [] ).
+%% ... a constructor template's too, that a copy-initialization cannot take (1.6.196): one that is explicit, and one whose condition holds over the deduced parameters
+cpp_ctor_tmpl_explicits(C, As, Ts) :- findall(TPs-M, ( '$cpp_mt'(C, ctor, TPs, M), M = ctor(L, Qs, _, _, _), integer(L), L > 0, \+ memberchk(inherited, Qs) ), Cs), Cs \== [], ( catch(cpp_ctor_holding(Cs, C, As, Hs), _, fail) -> true ; Hs = [] ),
+    findall(cand(in(C, L), 'candidate constructor', [], false, K), ( member(_-ctor(L, Qs, _, _, _), Cs), ( memberchk(explicit, Qs) -> K = explicit ; member(h(_, _, ctor(L, Qs1, _, _, _), B, _), Hs), cpp_explicit_under(C, Qs1, B) -> K = explicit_true ) ), Ts).
 %% ... and none of them takes the arguments: each has a verdict (1.6.196). `Plain p(e);' of an `enum class' for an int, `DB y(&b);' of a
 %% base's pointer for a derived class's, `Cp c(5);' of an rvalue for an `int &', `Dt e(&ip);' of an `int **' and `Plain p = t;' over
 %% `Plain(Mid)' and `Mid(Tag)', two conversions, took the constructor of the count, and the value was built wrong with no word. A class
@@ -1177,4 +1181,5 @@ cpp_ambig_cast(_, G) :- call(G).
 %% ... and the refusals that carry them
 cpp_refuse_nofn(F, As) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
 cpp_refuse_nomember(C, M, As) :- cpp_member_notes(C, M, As, Ns), cpp_noted(no_matching_member(M), Ns, W), cpp_refuse_prog(W).
+cpp_refuse_noctor(C, As, _) :- As = [A], nb_current('$cpp_noctor_how', copy(C, T, A1)), A1 == A, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W).   % a global's `= E' (1.6.196): it had a direct initialization's words, `no matching constructor for initialization of 'A''
 cpp_refuse_noctor(C, As, N) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).

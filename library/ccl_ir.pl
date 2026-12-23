@@ -10059,6 +10059,7 @@ ir_gconst(cast(T, E), _, Text) :- ccl_resolve_type(T, memptr(_, _, F)), ccl_reso
 %% the object is the function's private global, `@f.s.1' (ir_static_locals/1). A name in a constant address is the static
 %% local's symbol where the function that is lowered now has one of that name (ir_static_local_sym/3), else the global's
 ir_gconst(addr(id(N)), _, Ref) :- ir_static_local_sym(N, _, Ref), !.
+ir_gconst(addr(id(N)), T0, Ref) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T), ( T = ref(_, _) ; T = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_gconst(addr(E), T0, Ref).   % a reference's address is its object's (1.6.196; [expr.unary.op]/3): `int *p = &rn;' held the address of the pointer that rn is
 ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> ir_note_extern(S, T) ; true ).
 ir_gconst(addr(compound_lit(CT, I)), _, Ref) :- !, ir_complit_global(CT, I, Ref).   % A COMPOUND LITERAL'S ADDRESS AT FILE SCOPE (1.6.94)
 ir_gconst(compound_lit(CT, I), T, Ref) :- ccl_resolve_type(CT, arr(_, _)), nonvar(T), ccl_resolve_type(T, ptr(_, _)), !, ir_complit_global(CT, I, Ref).   % ... and an array's, which decays
@@ -10280,6 +10281,7 @@ ir_gaddr(L, Ref, Off) :- ir_glval(L, Ref, Off, T), ccl_resolve_type(T, arr(_, _)
 ir_gaddr_elem(A, Ref, Off, ES) :- ir_gaddr(A, Ref, Off), catch(ccl_type_of(A, AT), _, fail), ccl_resolve_type(AT, RT), ( RT = ptr(_, ET) ; RT = arr(_, ET) ), ccl_size_of(ET, ES), !.
 %% a static object's lvalue: its symbol, its byte offset, its type
 ir_glval(id(N), Ref, 0, T) :- ir_static_local_sym(N, T, Ref), !.
+ir_glval(id(N), Ref, Off, T) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_glval(E, Ref, Off, T).   % ... a reference's object, `&rn + 1' (1.6.196)
 ir_glval(id(N), Ref, 0, T) :- ccl_declared(N, T), \+ ccl_resolve_type(T, fn(_, _, _)), ir_gname(N, T, S), atom_concat('@', S, Ref).
 ir_glval(index(E, I), Ref, Off, ET) :- ir_glval(E, Ref, Off0, AT), ccl_resolve_type(AT, arr(_, ET)), ir_gint_const(I, V), ccl_size_of(ET, ES), Off is Off0 + V * ES.
 ir_glval(member(E, F), Ref, Off, FT) :- ir_glval(E, Ref, Off0, T), ccl_resolve_type(T, R), ccl_offset_member_of(R, F, FT, MO), Off is Off0 + MO.

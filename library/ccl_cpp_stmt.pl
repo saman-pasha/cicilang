@@ -189,7 +189,7 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     ->  ( K0 =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, Get)]),
                 ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_elem_type(I0, T, Tc, RTn), cpp_binding_element(T, TT, Tmp, I0, RTn, VTn, Get) ), Decls),
-        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_elem_type(I0, T, Tc, RT) ), RTs)
+        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_elem_type(I0, T, Tc, RT) ), RTs), cpp_tuple_named(L, Ns, Tc, RTs)
     ;   catch(( ccl_resolve_type(T, arr(NE0, ET)), ccl_const_eval(NE0, NE) ), _, fail), integer(NE)   % AN ARRAY (1.6.108; [dcl.struct.bind]/2): each name its element
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
@@ -513,6 +513,9 @@ cpp_binding_element(T, _, Tmp, I, _, ref([], base([], [auto])), Get) :- cpp_bind
 cpp_binding_elem_type(I, T, Tc, RT) :- member(X, [Tc, T]), catch(( cpp_instantiate_class(tuple_element, [int(I), X], TE), cpp_class_typedef(TE, type, RT0), ccl_resolve_type(RT0, RR) ), _, fail), !,
     ( cpp_type_const(Tc), RR \= ref(_, _), RR \= rref(_, _), \+ cpp_type_const(RT0), catch(ccl_add_quals([const], RR, RT1), _, fail) -> RT = RT1 ; RT = RT0 ).
 cpp_binding_elem_type(_, _, _, none).
+%% ... and the name that clang++'s words have for a name's type, `std::tuple_element<0UL, const std::pair<int, int>>::type' (1.6.196; dr_tup_name/5)
+cpp_tuple_named(L, Ns, Tc, RTs) :- ( nb_getval('$cpp_in_lib', no), catch(ir_type_aka(Tc, E), _, fail), \+ sub_atom(E, _, _, _, 'aka')
+    -> forall(( member(N-RT, RTs), RT \== none, nth0(I, Ns, N), ccl_unref(RT, RT0), catch(( cpp_type(RT0, RT2), ccl_type_canon(RT2, RT1), ir_type_aka(RT1, S) ), _, fail), atom(S), \+ sub_atom(S, _, _, _, 'aka') ), ( atomic_list_concat(['std::tuple_element<', I, 'UL, ', E, '>::type'], X), assertz('$cpp_tup_name'(N, L, X, S)) )) ; true ).
 %% the library's tuple_size of a const type, which asks the type's own, is declared
 cpp_tuple_quals_lib :- catch('$cpp_spec'(tuple_size, _, Pat, _), _, fail), ck_sub_term(X, Pat), X == '__enable_if_tuple_size_imp', !.
 cpp_binding_get(T, G) :- cpp_tuple_tag(T, C), !, cpp_adl_fn(C, get, G).
@@ -649,6 +652,8 @@ cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
 cpp_conv_to(E, T, E1) :- cpp_conv_to(implicit, E, T, E1).
 cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib', no),   % A CONDITIONAL'S VALUE CONVERTED ARM BY ARM (1.6.114), each arm's temporaries its own (cpp_conv_arm/4):
     cpp_conv_arm(How, A, T0, A1), cpp_conv_arm(How, B, T0, B1), !.   % `int n = b ? Tag{4} : Tag{5};' calls the chosen arm's `operator int()'; the operator took the conditional's address, `not lowered yet: lvalue(cond(...))'
+cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- cpp_class_of_type_of(E, C), cpp_closure_class(C), catch(ccl_resolve_type(T0, base(_, [bool])), _, fail),   % A CLOSURE AS A TRUTH VALUE (1.6.196; [conv.bool]): its pointer to a function, never null; LLVM refused the comparison of the closure with 0
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(PT)), _, _, _), Ms), !, cpp_warn(closure_true), cpp_conv_to(How, E, PT, E2).
 cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
@@ -767,7 +772,8 @@ cpp_conv_member_(Mode, How, C, RT, CT0, RCT) :- cpp_base_scope(C, B), cpp_conv_m
 cpp_conv_result_type(T0, T) :- ( ( T0 = ref(_, X) ; T0 = rref(_, X) ) -> ccl_resolve_type(X, T) ; T = T0 ).
 cpp_conv_mode(exact, RT, RCT) :- catch(( cpp_bare_type(RT, B1), cpp_bare_type(RCT, B2) ), _, fail), B1 == B2.
 cpp_conv_mode(fits, RT, RCT) :- cpp_conv_fits(RT, RCT).
-cpp_conv_fits(RT, RCT) :- ( ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
+cpp_conv_fits(RT, RCT) :- ( RT = base(_, [bool]), ( RCT = ptr(_, _) ; RCT = memptr(_, _, _) ) -> true   % a pointer's truth value after the conversion function ([over.best.ics]/6, [conv.bool]; 1.6.196): `k(x)' of a `bool' over `operator T *() const' was `no matching function'
+    ; ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
 %% ... AN ARITHMETIC RESULT FITS AN ENUMERATION OF ITS OWN TYPE ALONE, AND A SCOPED ENUMERATION FITS NO OTHER TYPE
 %% ([conv.integral]/1 converts to an integer type, never to an enumeration; [dcl.enum]/10; 1.6.1): `operator double()'
 %% fitted a parameter of a scoped enum, so `+m' beside a free `int operator+(E)' called it over the double made an E

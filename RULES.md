@@ -2695,6 +2695,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   conditional and a comma, the parentheses those that the precedences ask. And a type's text in the lowering's words
   is the operand's type where nothing resolved the `typeof` (`ir_untypeof/2`): `from 'base([],[typeof(...)])'` was
   printed. Fixture `written2.c`. (1.6.196)
+- AN ERROR NAMES A TEMPLATE'S INSTANCE THAT THE UNIT WITHOUT THE REFUSED ITEM MAKES NOT (1.6.196; `cpp_rc_insts_of/1`,
+  `cpp_rc_insts_back/0`): the desugaring that goes on after an error runs the unit again without the item, and
+  `Opt<int> b = 4;`, the one use of `Opt<int>`, left the words `initialization of 'int'` and no note, since the
+  class's record was of the run before. The instances that an error's term names are kept, and put back when the runs
+  end. Fixture `globcopy2.cpp`. (1.6.196)
+- AN ARGUMENT'S TYPE AND ITS PARAMETER'S ARE SPELLED AS THEIR DECLARATIONS WROTE THEM TOO (1.6.196; `dr_wr_pass/4`,
+  `dr_wr_parm/3`, `dr_wr_notes/4`): `h(p)` over `struct Fo p` is `no viable conversion from 'struct Fo' to 'int *'`,
+  and a candidate's note `no known conversion from 'struct Fo' to 'struct Fo *' for 1st argument`, the argument by the
+  line's calls and the parameter by the function's tokens at the note's place; a local `auto q = p.n;` is what it was
+  made of. A closure is named by its place in a note, never by its key, a typedef's `(aka ...)` is closed in every
+  note (`dr_note_line/3`), and a parameter that has no name, `void g(struct Fo);`, has none in `passing argument to
+  parameter here` (`dr_param_typed/1`). A candidate that takes the address of a class's object has the hint `take the
+  address of the argument with &` (`cpp_cand_arg_/13`). Fixtures `written4.cpp` to `written7.cpp`, `candfix1.cpp`.
+  (1.6.196)
+- A CAST THROUGH `typename C::D` HAS THE WORD IN ITS ERROR (1.6.196; `dr_wr_cast/4`): `cannot convert 'R' to 'typename
+  C::D' (aka 'int') without a conversion operator`, in a template's instance with the instance's class, where every
+  cast through the name on the line has it; and a deduced instance's cast is said at its own line
+  (`cpp_site_refused/2`), where it was at the call's. Fixture `typename1.cpp`. (1.6.196)
+- A STRUCTURED BINDING OVER THE TUPLE PROTOCOL HAS THE PROTOCOL'S TYPE IN THE WORDS (1.6.196; [dcl.struct.bind]/4;
+  `cpp_tuple_named/4`, `dr_tup_name/5`): `'std::tuple_element<0UL, const std::pair<int, int>>::type' (aka 'const
+  int')` in an assignment's, an initialization's and a reference's words, where no later declaration has the name.
+  Fixture `tupname1.cpp`. (1.6.196)
+- THE NOTE OF WHAT A REFUSED WRITE FINDS CONST (1.6.196; `dr_en_const/3`, `dr_en_method/3`): a reference's and a
+  structured binding's name has `variable 'c' declared const here`, as a plain object has, and a member that a const
+  member function writes `member function 'n::S::f' is declared const here`, with the scopes around the function; a
+  template's class says none. Fixture `constnote1.cpp`. (1.6.196)
 
 ## The lexers
 
@@ -10467,6 +10493,32 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_default_ctor_exists/1`): a class whose one constructor is a template that takes an argument has none, so
   `struct Hd { Opt<int> o; };` over such a class is refused where an `Hd` is made with no item, not at its definition,
   and a class derived from it as well. Fixtures `tmplctor1.cpp`, `tmplctor2.cpp`. (1.6.196)
+- A GLOBAL'S COPY-INITIALIZATION THAT NO CONSTRUCTOR TAKES HAS ITS OWN WORDS (1.6.196; [dcl.init.general]/16.6.3;
+  `cpp_refuse_noctor/3`): `X x = 5;` at file scope over an explicit `X(int)` is `no viable conversion from 'int' to
+  'X'` with the candidates' notes, as a local's is, where it had a direct initialization's words. A constructor
+  template that the copy-initialization cannot take has its note, `explicit constructor is not a candidate`, and
+  `(explicit specifier evaluates to true)` where its condition holds over the deduced parameters
+  (`cpp_ctor_tmpl_explicits/3`). Fixtures `globcopy1.cpp`, `tmplctor3.cpp`. (1.6.196)
+- A FIELD THAT A CONSTRUCTOR READS BEFORE IT SETS IT HAS CLANG'S WORD (1.6.196; clang's DiagnoseUninitializedFields,
+  on by default; `cpp_unset_fields/4`): `field 'a' is uninitialized when used here [-Wuninitialized]`, and `reference
+  'r' is not yet bound to a value when used here`, at the read's line, with the note `during field initialization in
+  this constructor` for a default member initializer's. The desugared initializers are walked in their order, each a
+  statement over the member that it makes: what stands for a value reads, an address and a reference's argument reads
+  not, a member function's object and a copy constructor's source are read, an assignment inside an initializer sets
+  its member for the next ones, and an array's element is never said. A union's, an anonymous member's, a base's
+  member and a template's instance are asked not. Fixtures `unset1.cpp` to `unset3.cpp`. (1.6.196)
+- A CLASS'S LITERAL VALUE FOR A GLOBAL SCALAR IS CONVERTED (1.6.196; [dcl.init.general]/16.7; `cpp_dyn_scalar/9`,
+  `cpp_converts_out/1`): `int v = V{};` over `V::operator int()` at file scope was the literal's zero bytes, and `int
+  (*fp)(int) = [](int k) { return k; };` a null pointer, each with no word. Fixtures `globconv1.cpp` to
+  `globconv3.cpp`. (1.6.196)
+- A POINTER THAT A CONVERSION FUNCTION GIVES IS A TRUTH VALUE (1.6.196; [over.best.ics]/6, [conv.bool];
+  `cpp_conv_fits/2`): `bool b = p;`, `f(p)` of a `bool` parameter and `return p;` over `operator int *() const` take
+  it; the call was `no matching function`. A closure is one by its pointer to a function, never null, with clang++'s
+  `address of lambda function pointer conversion operator will always evaluate to 'true'`; LLVM refused the
+  comparison. Fixtures `convbool1.cpp`, `convbool2.cpp`. (1.6.196)
+- A STATIC MEMBER'S `static` UNDER A POINTER OR A REFERENCE IS NO PART OF ITS TYPE (1.6.196; `ccl_ool_bare/2`):
+  `static int *p;` and `int *C::p = &n;` were `redefinition of 'p' with a different type: 'int *' vs 'int *'` by this
+  version's own rule of a definition out of its class. Fixture `oolref1.cpp`. (1.6.196)
 
 ## Templates
 
@@ -24432,6 +24484,11 @@ in the first topic (The ccllib gate).
   C++'s assignment to a plain struct or union has the notes of its implicit operators (`ir_assign_notes/3`). C++'s
   words name a union `'Un'` and a pointer to a struct `'St *'` (`ir_records_bare/2`). Fixtures `unionval1.c`,
   `unionval2.cpp`. (1.6.196)
+- A REFERENCE'S ADDRESS IN A STATIC INITIALIZER IS ITS OBJECT'S (1.6.196; [expr.unary.op]/3, [basic.start.static]/2;
+  `ir_gconst/3`, `ir_glval/4`, `cpp_rt_open_ref/1`): `int &rn = n; int *p = &rn;` held the address of the pointer that
+  `rn` is, with no word, and so did a record's item, an array's, `&rn + 1` and a static local's. A reference that is
+  declared alone so far, `extern int &rn; int &un = rn;`, is read when the run time starts, where a store through `un`
+  wrote over the pointer. Fixtures `refaddr1.cpp` to `refaddr4.cpp`. (1.6.196)
 
 ## Time and memory
 
@@ -26936,18 +26993,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   whose void variables of a `typeof` or a `decltype` type name the type as written; a void value through `printf`'s
   ellipsis has the format's type since 1.6.27, and a closure's call given one clang++'s `no matching function for call
   to object of type '(lambda at f.cpp:7:14)'` since 1.6.58): the elaborated names, the `decltype`s and the `typeof`s
-  of the declarations are the words' since 1.6.196 (the driver's topic, `dr_wr_words/4`), but in a candidate's note,
-  whose parameter is `'Fo'` for clang++'s `'struct Fo'`, in the words of an object's call, and where several
-  statements of ONE LINE fit the word and disagree. An operand of a `typeof` that is a cast to a class, a braced value
-  or a lambda keeps the plain words (`ccl_spell_operand/2`).
+  of the declarations are the words' since 1.6.196 (the driver's topic, `dr_wr_words/4`), but in the words of an
+  object's call, and where several statements of ONE LINE fit the word and disagree. An operand of a `typeof` that is
+  a cast to a class, a braced value or a lambda keeps the plain words (`ccl_spell_operand/2`).
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.68 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
   1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a
   class's typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and
-  alias, 1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`: a declaration's is found
-  in the file's text since 1.6.196 (the driver's topic), but a cast through `typename C::D` names `'C::D' (aka
-  'int')`, and a variable of `typename T::P` in a template names its target, `'int *'`, where clang++ writes
-  `'typename C::D' (aka 'int')` and `'typename C::P' (aka 'int *')` with the instance's argument.
+  alias, 1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`: a declaration's and a
+  cast's are found in the file's text since 1.6.196 (the driver's topic), but a variable of `typename T::P` in a
+  template names its target, `'int *'`, where clang++ writes `'typename C::P' (aka 'int *')` with the instance's
+  argument.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'

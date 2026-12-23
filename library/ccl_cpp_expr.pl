@@ -1682,7 +1682,7 @@ cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_value
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
-    (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), H), ( nb_setval('$cpp_fn_refusal', W), nb_setval('$cpp_fn_refusal_at', H), fail ))
+    (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), H), ( nb_setval('$cpp_fn_refusal', W), nb_setval('$cpp_fn_refusal_at', H), nb_setval('$cpp_fn_refusal_of', F), fail ))
     ->  cpp_fill_defaults(Name, As, As0), cpp_ref_args(Name, As0, As1), E = call(id(Name), As1)   % THE INSTANCE'S DEFAULTS FILLED (0.93, as at the explicit call above), then THE ARGUMENT PASS RUNS ON A TEMPLATE'S INSTANCE TOO (the free road's since 0.79): a class value where the instance's parameter wants another class goes through its conversion operator, and `std::__concatenate_strings(a.get_allocator(), __lhs, __rhs)' -- whose parameters are `__type_identity_t<basic_string_view<...>>' -- stored a basic_string's bytes into a string_view, which LLVM refused
     ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
@@ -1779,7 +1779,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
 %% ... A DEDUCED INSTANCE'S REFUSAL OF A SITE'S WORDS IS SAID AT ITS LINE (1.6.67): `return a;' in `template <class T> T *g(T a)'
 %% called `g(1)' was `cannot initialize return object ...' at no line, where an instance named by its arguments, `g<int>(1)',
 %% had the line of its body's statement; a site's words come from the program's code alone (dr_site_word/1)
-cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
+cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ; W = record_no_conversion_operator(_, _), nb_current('$cpp_fn_refusal_of', F), atom(F), \+ catch(cpp_library_function(F), _, fail) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
 %% A LOCAL OBJECT'S CALL THAT NO operator() OF ITS CLASS TAKES (1.6.67; [over.call.object]/1, [over.match.viable]/4): `f(2.5)'
 %% of a closure over `[](int *p)' reached the lowering as a call of the object, `not lowered yet: call(id(f))'; clang++'s
 %% `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'' (cpp_closure_spelled/2). A class whose
@@ -2137,6 +2137,7 @@ cpp_lref_words(lvalue, _, R, A, ref_lvalue_bind(R, A)).
 cpp_lref_words(drops(Ds), _, R, A, ref_drops_bind(R, A, Q, N)) :- atomic_list_concat(Ds, ' ', Q), ( Ds = [_] -> N = qualifier ; N = qualifiers ).
 cpp_lref_word(RT, V) :- ( catch(once(ccl_resolve_type(RT, R)), _, fail), cpp_cv_quals(R, Qs), memberchk(volatile, Qs) -> V = 'volatile' ; V = 'non-const' ).   % `volatile' is an operator: quoted
 cpp_null_aka(T, 'std::nullptr_t') :- ccl_nullptr_type(T), !.   % clang++ spells it `std::nullptr_t' (1.6.74)
+cpp_null_aka(T, S) :- T = base([], [typedef(C)]), atom(C), sub_atom(C, 0, 7, _, 'lambda.'), catch(cpp_closure_spelled(C, S0), _, fail), !, S = S0.   % a closure by its place (1.6.196): a candidate's note had `lambda.1_mj13gj'
 cpp_null_aka(T, S) :- ir_type_aka(T, S).
 %% ... AND A CALL THROUGH AN OBJECT'S operator() (1.6.56; [over.call.object]/1, [dcl.init.ref]/5): the operator that the call
 %% chose takes 1.6.49's rvalue and 1.6.51's lvalue of another type or of more qualifiers for its non-const lvalue reference
@@ -3567,7 +3568,7 @@ cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_
 cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
     R = base(_, _), \+ ( catch(cpp_class_of_type(T, C), _, fail), cpp_class_method(C, operator(conv(_)), _, _, _, _) ), ir_type_text(T, A), atom(A), !.
 cpp_new_placed(Ctx, Ps1, N0, E) :-
-    (   cpp_new_valued(N0, '$copied'(T0), As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, C) -> true ; C = none ), cpp_ambig_to(T0, cpp_as_copy_init(C, cpp_new_at(Ps1, T, As1, E)))   % a global's `= E' is a copy-initialization (1.6.196, cpp_dynamic_init/6)
+    (   cpp_new_valued(N0, '$copied'(T0), As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, C) -> true ; C = none ), ( As1 = [A1] -> nb_setval('$cpp_noctor_how', copy(C, T, A1)) ; true ), cpp_ambig_to(T0, cpp_as_copy_init(C, cpp_new_at(Ps1, T, As1, E)))   % a global's `= E' is a copy-initialization (1.6.196, cpp_dynamic_init/6)
     ;   cpp_new_valued(N0, T0, As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), cpp_new_at(Ps1, T, As1, E)
     ;   N0 = new_default(T0) -> cpp_type(T0, T), cpp_new_at(default, Ps1, T, [], E)   % `new (p) T' (0.127)
     ;   N0 = new_array(T0, N), Ps1 = [P1] -> cpp_new_at_array(Ctx, P1, T0, N, none, E)
