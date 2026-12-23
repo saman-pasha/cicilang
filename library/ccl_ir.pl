@@ -7145,6 +7145,8 @@ ir_excess_lit(init([item(_, V)|_]), X) :- !, ir_excess_lit(V, X).
 ir_excess_lit(neg(V), num(N)) :- ir_excess_lit(V, num(N0)), !, N is -N0.
 ir_excess_lit(V, num(N)) :- compound(V), V =.. [F, N], memberchk(F, [int, uint, long, ulong, llong, ullong, float]), number(N), !.
 ir_excess_lit(str(S), str(S)) :- is_list(S), !.
+%% ... or the name that its text begins with (1.6.196), so that two lists of one shape are told apart by their items
+ir_excess_lit(V, X) :- compound(V), ( V = id(N), atom(N) -> X = name(N) ; ( V = call(A, _) ; V = member(A, _) ; V = arrow(A, _) ; V = index(A, _) ; V = bin(_, A, _) ; V = cond(A, _, _) ; V = postinc(A) ; V = postdec(A) ) -> ir_excess_lit(A, X), X = name(_) ; fail ), !.
 ir_excess_lit(_, none).
 ir_init_list(Items0, Addr, T) :- ccl_lang(c), !, ( nb_current('$ir_elided', yes), \+ ir_own_list(Items0) -> E = yes ; E = no ),   % a list that elision made, or the program's own (1.6.117)
     ir_io_ranges(local, Items0, ItemsR), ir_io_deep(T, ItemsR, ItemsD), ir_sem_order(T, ItemsD, Items), ( E == no -> ir_char_list_mode(T, Mode) ; Mode = no ),
@@ -7329,7 +7331,7 @@ ir_warn(_) :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.
 ir_warn(What) :- \+ ir_warn_at_once(w(What, _, _)), ( nb_current('$ir_unreached', yes) ; nb_current('$ir_dead', yes) ), !, ir_warn_held_dead(What).
 ir_warn(What) :-
     (   nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> L = GL, ( nb_current('$ir_gname', D) -> true ; D = none )
-    ;   nb_current('$ir_line', L0), integer(L0) -> L = L0, nb_getval('$ir_fn', D) ; L = 0, D = none ),
+    ;   nb_current('$ir_line', L0), integer(L0) -> ( L0 =:= 0, nb_getval('$ir_fn', '$cpp_ginit'), nb_current('$ir_line_seen', LS), integer(LS) -> L = LS ; L = L0 ), nb_getval('$ir_fn', D) ; L = 0, D = none ),   % ... a statement that the desugaring makes in an object's initializer by its declaration's (1.6.196)
     ( atom(D), catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = none ),   % the program's own header's file, where it defines the object or the function
     ( nb_current('$ir_fn', file), \+ ir_warn_at_once(w(What, P, L)) -> ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-L|FWs]) ; true ),   % a file-scope object's word, said where its declaration ends (1.6.177, dr_file_word/2)
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
@@ -7352,6 +7354,12 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     append([Now, Late, Rs], Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1).
 ir_warn_order(_, _).
+%% ... THE WORDS OF A C++ OBJECT THAT THE RUN TIME MAKES STAND AT ITS DECLARATION'S PLACE (1.6.196): its initializer is a statement of the unit's constructor, the
+%% last function of all, so that `int z = f() ? (3, 4) : 5;' said its word after main's; each goes before the first word of a later line of its file
+ir_ginit_place(N0, Name) :- atom(Name), sub_atom(Name, 0, _, _, '$cpp_ginit'), nb_current('$ir_warnings', Ws), length(Ws, N), K is N - N0, K > 0, N0 > 0, !, length(New, K), append(New, Old, Ws),
+    reverse(New, Fwd), reverse(Old, Olds), foldl(ir_ginit_insert, Fwd, Olds, All), reverse(All, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_ginit_place(_, _).
+ir_ginit_insert(W, Os, Os1) :- ( W = w(_, P, L), integer(L), append(Pre, [X|Post], Os), X = w(_, P1, L1), P1 == P, integer(L1), L1 > L, L1 // 67108864 =:= L // 67108864 -> append(Pre, [W, X|Post], Os1) ; append(Os, [W], Os1) ).   % a line may carry its file (ccl_line_code/3)
 %% ... the words after the mark B moved to the mark A before it: a for's step, which clang reads before the body (1.6.196)
 ir_warn_move(A, B) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - B, M is B - A, K > 0, M > 0, length(New, K), append(New, Rest, Ws), length(Mid, M), append(Mid, Old, Rest), !,
     append([Mid, New, Old], Ws1), nb_setval('$ir_warnings', Ws1).
@@ -8938,7 +8946,7 @@ ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_f
     (   Params0 = [P0|Params], ( P0 = param(TT, this) ; P0 = param(TT, this, _) ), catch('$cpp_static_abi'(Name), _, fail)   % A STATIC MEMBER FUNCTION of the program is defined with no `this' (0.160), as it is called (ir_call) ...
     ->  ( Body = block(Is), ir_names_this(Is) -> Body1 = block([declaration(FL, none, TT, [var(this, TT, nullptr)])|Is]) ; Body1 = Body )   % ... and a body that still NAMES it -- a lambda made there that captured it, libc++'s variant `__make_fmatrix_impl' -- has the null the desugaring kept, as a local
     ;   Params = Params0, Body1 = Body ),
-    ir_arr_params_note(Name, FL, Params), ir_nx_guard(Name, FL, Body1, Body2), ir_warn_mark(WM0), nb_setval('$ir_fn_wmark', WM0), nb_setval('$ir_cg_fail', none), ir_function(Sto, Ret, Name, Params, Var, Body2, Text), ir_warn_order(WM0, Name), ir_cg_fail_now,
+    ir_arr_params_note(Name, FL, Params), ir_nx_guard(Name, FL, Body1, Body2), ir_warn_mark(WM0), nb_setval('$ir_fn_wmark', WM0), nb_setval('$ir_cg_fail', none), ir_function(Sto, Ret, Name, Params, Var, Body2, Text), ir_warn_order(WM0, Name), ir_ginit_place(WM0, Name), ir_cg_fail_now,
     ir_add_fdef(Text),
     ir_fn_sym(Name, Sym), nb_getval('$ir_defined', Ds), nb_setval('$ir_defined', [Sym|Ds]), ir_inits_note(Name, Ret, Sym).
 ir_item(declaration(GL, Sto, GB, Vs)) :- !, nb_setval('$ir_gbase', GB), ( integer(GL) -> nb_setval('$ir_gline', GL) ; true ), nb_setval('$ir_fn', file), ir_dep_gdecl(GB, Vs), findall(T, ( member(var(_, T, _), Vs) ; T = GB ), DTs), ir_item_darwin(DTs, GL), ir_decl_lines_note('$ir_gdecl', Vs, GL), ir_fdecl_vars(Vs, GL), ir_incomplete_vars(Vs, Sto, global), ir_globals(Vs, Sto), ir_gdrops_note(Vs, Sto).   % AT FILE SCOPE (0.310): '$ir_fn' kept the last function's name, and a global's refusal after a function's definition named that function's line (ir_init_refuse/1)

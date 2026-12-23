@@ -2267,7 +2267,7 @@ dr_diag(F, not_lowered(incompatible_pointers(A, B)), where(_, line(L))) :- !, dr
 %% and a C++ program's errors, and the text of C++'s literal its own
 dr_diag(F, not_lowered(gnu_range_effects), where(_, line(L))) :- !, dr_error(F, L, ['cannot compile this GNU array range designator extension yet']).   % 1.6.115, ir_io_ranges/3
 dr_diag(F, not_lowered(excess_elements(K)), where(_, line(L))) :- !, dr_error(F, L, ['excess elements in ', K, ' initializer']).
-dr_diag(F, not_lowered(excess_at(K, D, R)), where(_, line(L))) :- !, ( catch(dr_excess_line(F, L, D, R, L1), _, fail) -> true ; L1 = L ), dr_error(F, L1, ['excess elements in ', K, ' initializer']).   % ... at the excess item's line (1.6.157, dr_excess_line/5)
+dr_diag(F, not_lowered(excess_at(K, D, R)), where(_, line(L))) :- !, ( catch(dr_excess_line(F, L, D, R, error, L1), _, fail) -> true ; L1 = L ), dr_error(F, L1, ['excess elements in ', K, ' initializer']).   % ... at the excess item's line (1.6.157, dr_excess_line/5)
 dr_diag(F, not_lowered(string_too_long), where(_, line(L))) :- !, dr_error(F, L, ['initializer-string for char array is too long']).
 dr_diag(F, not_lowered(string_too_long(K, N)), where(_, line(L))) :- !,
     dr_error(F, L, ['initializer-string for char array is too long, array size is ', K, ' but initializer has size ', N, ' (including the null terminating character)']).
@@ -2726,7 +2726,8 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_fold_place(EWs, F, EWs2), dr_ir_warnings_(EWs2, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
+    ( nb_current('$dr_no_warnings', yes) -> OWs = [] ; nb_current('$dr_own_scanned', OF), OF == F -> OWs = [] ; catch(dr_uattr_own(F, OWs), _, fail) -> true ; OWs = [] ), nb_setval('$dr_own_scanned', F),   % the unknown attributes of the program's own headers (1.6.196)
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; OWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_fold_place(EWs, F, EWs2), dr_ir_warnings_(EWs2, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), append(OWs, Ws0, Ws0o), dr_warn_by_place(Ws0o, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% ... a word at a line that carries its file is that file's (1.6.196, ccl_line_code/3)
 dr_plain_warns([], _, []).
@@ -3153,7 +3154,7 @@ dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_valued(X, V), ( P == none -> F 
     nb_setval('$dr_mnote', N), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(reorder_init(Prev, Cur), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_reorder_lines(F, L, Prev, Cur, L1, LN), _, fail), !,   % C++'s designators' lines (1.6.122)
     dr_ir_warning(F, Last, reorder_at(Prev, Cur, LN), L1), dr_ir_warnings_(Ws, F0, F).
-dr_ir_warnings_([w(excess_at(K, D, R), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_excess_line(F, L, D, R, L1), _, fail), !,   % the excess item's line (1.6.157)
+dr_ir_warnings_([w(excess_at(K, D, R), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), findall(x, ( member(w(excess_at(_, D1, R1), P1, L2), Ws), P1 == P, L2 == L, D1 == D, R1 == R ), Lf), length(Lf, Later), catch(dr_excess_line(F, L, D, R, Later, L1), _, fail), !,   % the excess item's line (1.6.157)
     dr_ir_warning(F, Last, excess_at(K, D, R), L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(fold_vla(N), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_name_line(F, L, N, L1), _, fail), L1 =\= L, !,   % the declarator's name's line (1.6.183)
     dr_ir_warnings_([w(fold_vla(N), P, L1)|Ws], F0, Last).
@@ -3471,11 +3472,18 @@ dr_skip_value([T|Ts], D, R) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_skip_value(Ts
 %% words' line, each braced list among its tokens split into its items, and the list whose item R from its end has the excess item's
 %% shape -- a braced list or a scalar -- and first literal (ir_excess_of/3): that item's first line. An item of no literal is found
 %% where one list alone fits; a list that brace elision fills is no list of the tokens, and its words stay at the declaration's line
-dr_excess_line(F, L, d(Shape, X), R, L1) :- integer(L), integer(R), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_line_stmts(Run, L, Sts),
+%% ... LISTS ALIKE (1.6.196): `{ k, k,\n k }' twice in a table's rows are told by their order, the K-th word of one shape, first item and count at the K-th of
+%% the lists that fit, or of the longest of them, where the words at the declaration are as many; an error, which ends the build, is the first of the
+%% longest's. Both were said at the declaration's line
+dr_excess_line(F, L, d(Shape, X), R, Later, L1) :- integer(L), integer(R), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_line_stmts(Run, L, Sts),
     member(St, Sts), dr_ex_lists(St, Lists), dr_ex_cands(Lists, R, Shape, X, Cs0),
     ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, R, scalar, X, Cs) ; Cs = Cs0 ),   % a list that elision made of the scalars that follow: its first
-    ( X == none -> Cs = [L1] ; Cs = [L1|_] ), !, integer(L1), L1 > L.
-dr_ex_cands(Lists, R, Shape, X, Cs) :- findall(LI, ( member(Items, Lists), length(Items, N), N >= R, I is N - R + 1, nth1(I, Items, It), dr_ex_fits(It, Shape, X), It = [tok(_, _, LI)|_] ), Cs).
+    Cs = [c(L10, _)|Cs1], !, findall(N, member(c(_, N), Cs), Ns), msort(Ns, Ns1), last(Ns1, NM), findall(LM, member(c(LM, NM), Cs), Ms),   % the longest of them, `{ 1, k }' beside `{ 1, k,\n k }'
+    (   Later == error -> ( Cs1 == [] -> LX = L10 ; Ms = [LX|_] )
+    ;   ( nb_current('$dr_ex_seen', S0) -> true ; S0 = [] ), Key = k(F, L, Shape, X, R), ( append(Pre, [Key-Sn|Post], S0) -> append(Pre, Post, S1) ; Sn = 0, S1 = S0 ), K is Sn + 1, nb_setval('$dr_ex_seen', [Key-K|S1]), T is K + Later,
+        ( length(Cs, T) -> nth1(K, Cs, c(LX, _)) ; length(Ms, T) -> nth1(K, Ms, LX) ; ( Cs1 == [] ; X \== none, \+ X = name(_) ) -> LX = L10 ; fail ) ),
+    integer(LX), LX >= L, L1 = LX.
+dr_ex_cands(Lists, R, Shape, X, Cs) :- findall(c(LI, N), ( member(Items, Lists), length(Items, N), N >= R, I is N - R + 1, nth1(I, Items, It), dr_ex_fits(It, Shape, X), It = [tok(_, _, LI)|_] ), Cs).
 dr_ex_lists(St, Lists) :- findall(Items, ( append(_, [tok(p, '{', _)|After], St), dr_ex_items(After, 0, [], [], Items) ), Lists).
 dr_ex_items([tok(p, '}', _)|_], 0, Cur, Acc, Items) :- !, dr_ex_push(Cur, Acc, Acc1), reverse(Acc1, Items).
 dr_ex_items([tok(p, ',', _)|Ts], 0, Cur, Acc, Items) :- !, dr_ex_push(Cur, Acc, Acc1), dr_ex_items(Ts, 0, [], Acc1, Items).
@@ -3489,6 +3497,7 @@ dr_ex_first([tok(p, P, _)|Ts], T) :- memberchk(P, ['{', '(', '-', '+']), !, dr_e
 dr_ex_first([T|_], T).
 dr_ex_lit(T, num(V)) :- dr_value_tok(T, V).
 dr_ex_lit(tok(str, Cs, _), str(S)) :- Cs == S.
+dr_ex_lit(tok(id, N, _), name(N)).
 %% A CONVERSION'S WORD AT ITS VALUE'S LINE (1.6.122; clang's caret of -Wconstant-conversion, -Wliteral-conversion and an
 %% initializer's bit-field word is the value's own): where the statement that begins at the word's line runs over several lines,
 %% the word is said at the line of the value's token -- the K-th literal of the value in the statement for the K-th word of that
@@ -4246,11 +4255,19 @@ dr_in_if0(Rs, w(_, _, L)) :- member(A-B, Rs), L > A, L < B, !.
 %% ('$pp_skipped', the lines of this file's run): `#elif defined(__clang__)' after a GCC branch is the usual place of a
 %% GCC-only attribute. A file that the store served had no run, and no word at the build that kept it: its tokens are not
 %% read. Every such attribute was dropped with no word
-dr_uattr_warns(F, Ws) :- nb_current('$pp_skipped_of', F0), F0 == F, dr_tok_file(F, Ts), dr_uattr_any(Ts, F),
+dr_uattr_warns(F, Ws) :- nb_current('$pp_skipped_of', F0), F0 == F, ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), dr_uattr_warns(F, Sk, Ws).
+dr_uattr_warns(F, Sk, Ws) :- dr_tok_file(F, Ts), dr_uattr_any(Ts, F),
     ( dr_uattr_whole(F, Ts), catch(dr_xtok_file(F, Xs, _), _, fail) -> Local = no ; Xs = Ts, Local = yes ),
     ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
-    ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), ( catch(dr_uattr_decls(Xs, Sk, Marks), _, fail) -> true ; Marks = [] ),
+    ( catch(dr_uattr_decls(Xs, Sk, Marks), _, fail) -> true ; Marks = [] ),
     dr_uattr_scan(Xs, Local, Marks, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws).
+%% ... AND OF THE PROGRAM'S OWN HEADERS (1.6.196): each header that this file's run read says its own at its lines, `h.h:2: warning: unknown attribute 'foo'
+%% ignored', placed by the #include that brought it (dr_warn_by_place/3); it said nothing
+dr_uattr_own(F, Ws) :- nb_current('$pp_skipped_of', F0), F0 == F, nb_current('$dr_inc_chains', Cs), findall(P, ( member(P-_, Cs), atom(P), catch(ccl_own_header(P), _, fail) ), Ps0), sort(Ps0, Ps),
+    findall(K-w(X, P, L), ( member(P, Ps), dr_own_skipped(P, Sk), catch(dr_uattr_warns(P, Sk, Ws0), _, fail), member(w(X, _, L), Ws0), dr_pos_key(F, P, L, K) ), KWs0), keysort(KWs0, KWs), findall(W, member(_-W, KWs), Ws).   % by the places of their #includes
+%% ... the lines that each entry of the header skipped: a second #include of it is its guard's group
+dr_own_skipped(P, Sk) :- findall(S, ( nb_current('$pp_skipped_own', Ss), member(P-S, Ss) ), Sk0), findall(x, ( nb_current('$pp_entered_own', En), member(P-_, En) ), Xs), length(Xs, N),
+    ( N =< 1 -> Sk = Sk0 ; findall(s(A, B), ( member(s(A, B), Sk0), findall(x, ( member(s(A1, B1), Sk0), A1 =< A, B1 >= B ), Ys), length(Ys, K), K >= N ), Sk) ).
 dr_in_skipped(Sk, w(_, _, L)) :- integer(L), member(s(A, B), Sk), L >= A, L < B, !.
 %% an attribute's opening among the file's own tokens, or in the body of a macro that the file names
 dr_uattr_any(Ts, _) :- dr_uattr_open(Ts), !.
@@ -5372,7 +5389,9 @@ dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L =
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from
 %% main.c:1:', the outermost first, a line for each header between -- the chain of each header of the unit, noted after
 %% the read (dr_note_includes/2) from the AST's include nodes, each at the line of its #include in the file that holds it
-dr_note_includes(F, unit(Is)) :- !, findall(P-Ch, dr_include_chain(Is, F, [], P, Ch), Cs), nb_setval('$dr_inc_chains', Cs).
+dr_note_includes(F, unit(Is)) :- !, findall(P-Ch, dr_include_chain(Is, F, [], P, Ch), Cs0),
+    ( nb_current('$pp_entered_own', En), nb_current('$pp_skipped_of', F0), F0 == F -> reverse(En, En1), findall(P-Ch, ( member(P-Ch0, En1), findall(X-L, ( member(X-L0, Ch0), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ) ), Ch1), reverse(Ch1, Ch) ), Es) ; Es = [] ),
+    append(Es, Cs0, Cs), nb_setval('$dr_inc_chains', Cs).   % the program's own headers as the run entered them, the first time first (1.6.196)
 dr_note_includes(_, _) :- nb_setval('$dr_inc_chains', []).
 dr_include_chain(Is, Cur, Up, P, Ch) :- dr_include_item(Is, include(L, _, file(Q, _, U))), atom(Q),
     Up1 = [Cur-L|Up], ( P = Q, reverse(Up1, Ch) ; ( U = unit(Js) ; U = partial(unit(Js), _, _) ), dr_include_chain(Js, Q, Up1, P, Ch) ).

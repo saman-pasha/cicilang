@@ -195,3 +195,17 @@ incuse|w|incuse13.c|
 incuse|w|incuse14.c|
 incuse|w|incuse15.cpp|
 incuse|w|incuse16.c|
+excessline|w|excessline1.c|
+excessline|w|excessline2.c|
+excessline|w|excessline3.c|
+excessline|w|excessline4.c|
+excessline|w|excessline5.c|
+excessline|w|excessline6.c|
+excessline|w|excessline7.c|
+ginitorder|w|ginitorder1.cpp|
+ginitorder|w|ginitorder2.cpp|
+ginitorder|w|ginitorder3.cpp|
+ginitorder|r|ginitorder4.cpp|
+hdrattr|w|hdrattr1.c|
+hdrattr|w|hdrattr1.cpp|
+hdrattr|k|hdrattr2.c|
