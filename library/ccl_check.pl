@@ -298,10 +298,11 @@ ck_function(L, Ret, Name, Params0, Body0) :-
 %% walk): `non-void function does not return a value [-Wreturn-type]' where no path returns, `... in all control paths' where
 %% one does -- `main' none, its end returning 0 -- said at the body's closing brace, which the driver finds from the function's
 %% line in its file (dr_close_line/3); it built with no word
-ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
+ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ ck_naked_fn(Name, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
     ( nb_current('$ck_live_return', yes) -> K = some ; K = none ),
     ( nb_current('$ck_return_warns', Ws) -> true ; Ws = [] ), nb_setval('$ck_return_warns', [Name-w(return_type(K, Name, L), none, L)|Ws]).   % said at the function's end of the lowering's words (ir_warn_order/2)
 ck_return_type_warn(_, _, _).
+ck_naked_fn(N, Ret) :- ( ccl_gattr_of(Ret, naked(_)) -> true ; catch(ccl_tab_all('$ccl_gscope', N, Ts), _, fail), member(T, Ts), nonvar(T), ccl_gattr_of(T, naked(_)) ), !.   % GCC's naked: its asm returns (1.6.196)
 %% ... AND WHERE THE SAFE PART'S PATH ENDS AT A CALL OF A FUNCTION WHOSE BODY RETURNS NEVER (1.6.105, '$ck_noreturn_fns'): clang knows
 %% no such function but a declared one, walks on to the body's end and warns. The end is clang's where the body ends by such a
 %% call by the safe part's rules and not by clang's (ck_cl_ends/1: a return, a call that does not return -- a declared one alone

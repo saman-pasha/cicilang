@@ -1,0 +1,11 @@
+symattr|r|sym1.c
+symattr|r|sym4.c
+symattr|w|symw1.c
+symattr|w|symw2.c
+symattr|w|symw5.cpp
+visib|r|sym2.c|-rdynamic
+visib|r|sym2.c|-rdynamic -fvisibility=hidden
+visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
+visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi -fvisibility=hidden
+visib|w|symw3.c
+visib|w|symw4.c
