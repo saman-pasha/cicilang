@@ -23548,12 +23548,12 @@ in the first topic (The ccllib gate).
   with its scope, and each later token that names it, bare in its scope or qualified by its scope's last name, is a use
   at its line, the declaration's type after its initializer's words. NOT A USE: a name after `.` or `->`, in a
   deprecated declaration's own item, in the class's body, in a member's definition out of a deprecated class, `struct
-  S;` again, a base's name in a class derived of it, which is the injected one, a constructor's initializer, and a name
-  that the file declares as something else too (`dr_dt_other/2`). An enumerator of a deprecated enumeration has the
-  enumeration's words and note; another name of a deprecated class the class's; a template's instance is written with
-  its arguments, `TT<int>`. A deprecated function's name in a default argument and as a global's address is said by the
-  same walk (`dr_dt_fns/5`). The program's own headers give their entries first, each note in its header
-  (`dr_dt_hdrs/1`); a use in a header says none. `cppdep9.cpp` to `cppdep13.cpp`, `hdrattr/hdrdep.cpp`.
+  S;` again, a base's name in a class derived of it, which is the injected one, and a name that the file declares as
+  something else too (`dr_dt_other/2`). An enumerator of a deprecated enumeration has the enumeration's words and note;
+  another name of a deprecated class the class's; a template's instance is written with its arguments, `TT<int>`. A
+  deprecated function's name in a default argument and as a global's address is said by the same walk (`dr_dt_fns/5`).
+  The program's own headers give their entries first, each note in its header (`dr_dt_hdrs/1`); a use in a header says
+  none. `cppdep9.cpp` to `cppdep13.cpp`, `hdrattr/hdrdep.cpp`.
 - `nodiscard` OF A CLASS, AN ENUMERATION AND A CONSTRUCTOR (1.6.196; C23 6.7.12.2, [dcl.attr.nodiscard]/2; clang's
   isUnusedResultAWarning): the attribute at a class's or an enumeration's head is the type's (`ccl_nd_split/2`: C's
   among the tag's marks, C++'s in a table of the read), and a call's value of the type thrown away, under a comma and in

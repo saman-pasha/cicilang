@@ -3074,7 +3074,7 @@ dr_dt_items(Ts, Sc, H, D0, D, Us0, Us) :- dr_dt_head(Ts, Hd, St),
             (   K == enum -> dr_dt_enums(Body, Hd, Nm, Dep, Sc, H1, D1, D2, Us1, Us2)
             ;   ( Nm == none -> Sc1 = Sc ; Sc1 = [Nm|Sc] ), dr_dt_items(Body, Sc1, H1, D1, D2, Us1, Us2) ),
             dr_dt_typedefs(Hd, Tl, Sc, D2, D3), dr_dt_uses(Tl, Sc, HI, D3, Us2, Us3), dr_dt_items(Rest1, Sc, H, D3, D, Us3, Us)
-        ;   dr_dt_ended(Hd, Rest) -> dr_dt_hush(Hd, D0, H, HI), dr_dt_quals(Hd, Sc, Sc1), dr_dt_noinit(Hd, Hd1), dr_dt_before(Hd1, Hda, Hdb), dr_dt_uses(Hda, Sc, HI, D0, Us0, Us0b), dr_dt_uses(Hdb, Sc1, HI, D0, Us0b, Us0c), dr_dt_fns(Hd1, HI, D0, Us0c, Us1), dr_dt_stmts(Body, Sc1, HI, D0, Us1, Us2), ( dr_dt_fn(Hd, Sc, D0, D1) -> true ; D1 = D0 ), dr_dt_items(Rest, Sc, H, D1, D, Us2, Us)
+        ;   dr_dt_ended(Hd, Rest) -> dr_dt_hush(Hd, D0, H, HI), dr_dt_quals(Hd, Sc, Sc1), dr_dt_before(Hd, Hda, Hdb), dr_dt_uses(Hda, Sc, HI, D0, Us0, Us0b), dr_dt_uses(Hdb, Sc1, HI, D0, Us0b, Us0c), dr_dt_fns(Hd, HI, D0, Us0c, Us1), dr_dt_stmts(Body, Sc1, HI, D0, Us1, Us2), ( dr_dt_fn(Hd, Sc, D0, D1) -> true ; D1 = D0 ), dr_dt_items(Rest, Sc, H, D1, D, Us2, Us)
         ;   dr_dt_head(Rest, Tl0, St1), dr_dt_tail(Tl0, St1, Tl, Rest1), append(Hd, [tok(p, '{', 0)|Body], X1), append(X1, [tok(p, '}', 0)|Tl], X), dr_dt_hush(X, D0, H, HI), dr_dt_uses(X, Sc, HI, D0, Us0, Us1), dr_dt_items(Rest1, Sc, H, D0, D, Us1, Us) )
     ;   dr_dt_hush(Hd, D0, H, HI), ( dr_dt_again(Hd) -> Us1 = Us0 ; dr_dt_uses(Hd, Sc, HI, D0, Us0, Us1a), dr_dt_fns(Hd, HI, D0, Us1a, Us1) ), dr_dt_simple(Hd, Sc, D0, D1), ( St = [_|Rest] -> true ; Rest = [] ), dr_dt_items(Rest, Sc, H, D1, D, Us1, Us) ).
 %% the tokens before the first `;' or `{' outside parentheses and brackets, and what follows from there
@@ -3124,9 +3124,6 @@ dr_dt_quals(Hd, Sc, Sc1) :- dr_dt_bare(Hd, Bs), findall(N, ( append(P0, [tok(id,
 %% ... and the result's type before the first qualifier, which stands outside of it
 dr_dt_before(Hd, A, [tok(id, Q, L), tok(p, '::', L1)|R]) :- append(A, [tok(id, Q, L), tok(p, '::', L1)|R], Hd), \+ member(tok(p, '(', _), A), !.
 dr_dt_before(Hd, [], Hd).
-%% ... a constructor's initializers name no type: `R() : S(1) {}'
-dr_dt_noinit(Hd, Hd1) :- append(A, [tok(p, ')', L), tok(p, ':', _)|_], Hd), \+ member(tok(p, '?', _), A), !, append(A, [tok(p, ')', L)], Hd1).
-dr_dt_noinit(Hd, Hd).
 %% `struct S;' again
 dr_dt_again([tok(_, K, _)|R]) :- memberchk(K, [struct, class, union, enum]), !, dr_dt_attrs(R, _, R1), ( R1 = [tok(id, _, _)] ; R1 = [tok(_, C, _), tok(id, _, _)], memberchk(C, [class, struct]) ), !.
 %% a typedef's and an alias's names
