@@ -25,7 +25,7 @@ ir_rc_begin :- nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
 %% AN ERROR'S CLASS: clang, whose words are clang's; safe, the safe part's; own, a form that the compiler does not do yet
-ir_rc_class(E, K, T) :- E = error(_, _), catch(dr_dry(E, Ps), _, fail), !, ( Ps = [_, ' ''', _, ''' in ', _, ' (function ', _, ')'] -> K = safe ; Ps = ['not lowered yet: '|_] -> K = own ; K = clang ), catch(dr_parts_text(Ps, T), _, T = '').
+ir_rc_class(E, K, T) :- E = error(_, _), catch(dr_dry(E, Ps), _, fail), !, ( Ps = [_, ' ''', _, ''' in ', _, ' (function ', _, ')'] -> K = safe ; Ps = [P1|_], atom(P1), sub_atom(P1, 0, _, _, 'not lowered yet') -> K = own ; K = clang ), catch(dr_parts_text(Ps, T), _, T = '').
 ir_rc_class(_, own, '').
 %% the words so far, kept as they stand for an error of the compiler's own, which is said as it was if no error of clang's comes
 ir_rc_words(ws(Ws, Ds, Fs, Rs-Ls, P)) :- ir_rc_get('$ir_warnings', Ws), ir_rc_get('$ir_dead_warns', Ds), ir_rc_get('$ir_file_words', Fs), ir_rc_get('$ck_return_warns', Rs), ir_rc_get('$ir_late_warns', Ls), ( nb_current('$ir_fail_file', P) -> true ; P = none ).
@@ -129,7 +129,8 @@ ir_rc_item_end_(I, Is, Ws0, Es) :-
     ->  ( memberchk(pe(_, _, _, _, _, safe), Mine0), ir_rc_owns(I) -> nb_setval('$ir_warnings', Ws0), nb_getval('$ir_errs0', Er0), nb_setval('$ir_errs', Er0), nb_setval('$ir_fn_err', no), Mine1 = [] ; Mine1 = Mine0 ),
         ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
         ( ( nb_current('$ir_fn_err', yes) ; nb_getval('$ir_apoison', Ap), Ap \== [], ck_sub_term(Y, I), nonvar(Y), Y = id(An), memberchk(An, Ap) ; memberchk(pe(_, _, _, _, _, clang), Mine1) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
-        reverse(New, Fwd), ir_rc_insert(Mine, Fwd, Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
+        reverse(New, Fwd), partition(ir_rc_of_read, Mine, Rds, Oths), reverse(Rds, Rds1), append(Oths, Rds1, Mine2), ir_rc_insert(Mine2, Fwd, Fwd1),   % the read's, each before the words of its line, the last of them first
+        reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
         subtract(Es, Mine0, Es1)
     ;   Es1 = Es ),
     nb_setval('$ir_pend', Es1), ( I =.. [_, IL|_], integer(IL) -> true ; IL = 1000000000 ), ir_rc_flush(NL, IL).
@@ -139,9 +140,10 @@ ir_rc_pend_safe(pe(_, _, _, _, _, safe)).
 %% ... BUT A FUNCTION THAT OWNS, in cicilang's C, and that the safe part refuses has the safe part's word: the lowering of what it
 %% refused calls the drains and the releases that the refusal is about, and its errors are none of clang's
 ir_rc_owns(I) :- ck_sub_term(X, I), nonvar(X), ( X == own ; X = own(_) ; X = release(_) ; X = '$autodrop'(_) ; X = defer(_, _, _) ), !.
+ir_rc_of_read(pe(_, _, _, _, error(R, _), _)) :- \+ R = not_lowered(_), \+ R = ownership(_, _, _).
 ir_rc_insert([], Ws, Ws).
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_pnote(E, Nt), W = w(err(E, Nt), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
-    ( ( E = error(R, _), \+ R = not_lowered(_), \+ R = ownership(_, _, _) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
+    ( ( ir_rc_of_read(pe(P, _, L, _, E, _)) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
 ir_rc_after(X, _, yes) :- !, \+ ir_warn_at_once(X).
 ir_rc_after(X, L, _) :- ( X = w(_, _, L1), integer(L1), L1 > L -> true ; \+ ir_warn_at_once(X) ).
 ir_rc_next_line([I|Is], L) :- ( compound(I), arg(1, I, L0), integer(L0), L0 > 0, \+ ir_rc_of_header(I) -> L = L0 ; ir_rc_next_line(Is, L) ).

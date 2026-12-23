@@ -5640,14 +5640,17 @@ ccl_cleanup_decl_('$splice'([T, D0]), Cs, '$splice'([T|Ps])) :- ccl_cleanup_decl
 ccl_cleanup_sto(Sto, base(Q, _)) :- memberchk(Sto, [none, auto, register]), \+ memberchk('_Thread_local', Q), \+ memberchk(thread_local, Q).
 ccl_cleanup_pieces(Ds, Cs, L, Sto, Base, Ps) :- ccl_anon_tag_def(Base), Ds = [_, _|_], !,
     ccl_autodrop_decl(declaration(L, Sto, Base, Ds), P0), ( P0 = '$splice'(Q0) -> true ; Q0 = [P0] ),
-    findall(Df, ( member(var(N, T, _), Ds), memberchk(N-c(Ts, CL), Cs), ccl_cleanup_fn(Ts, CL, T, F), ccl_cleanup_defer(CL, N, F, Df) ), Dfs), append(Q0, Dfs, Ps).
+    findall(Df, ( member(var(N, T, _), Ds), memberchk(N-c(Ts, CL), Cs), ccl_cleanup_piece(Ts, CL, T, N, Df0), member(Df, Df0) ), Dfs), append(Q0, Dfs, Ps).
 ccl_cleanup_pieces(Ds, Cs, L, Sto, Base, Ps) :- ccl_cleanup_each(Ds, Cs, L, Sto, Base, first, Ps).
 ccl_cleanup_each([], _, _, _, _, _, []).
 ccl_cleanup_each([D|Ds], Cs, L, Sto, Base0, W, Ps) :-
     ( W == first -> Base = Base0 ; ccl_tag_ref(Base0, Base) ),
     ccl_autodrop_decl(declaration(L, Sto, Base, [D]), P0), ( P0 = '$splice'(Q0) -> true ; Q0 = [P0] ),
-    ( D = var(N, T, _), memberchk(N-c(Ts, CL), Cs) -> ccl_cleanup_fn(Ts, CL, T, F), ccl_cleanup_defer(CL, N, F, Df), append(Q0, [Df], Q) ; Q = Q0 ),
+    ( D = var(N, T, _), memberchk(N-c(Ts, CL), Cs) -> ccl_cleanup_piece(Ts, CL, T, N, Df), append(Q0, Df, Q) ; Q = Q0 ),
     ccl_cleanup_each(Ds, Cs, L, Sto, Base0, rest, Ps1), append(Q, Ps1, Ps).
+%% ... an attribute that is refused is dropped, as clang drops it, and the read goes on (1.6.196, ccl_rc_on/0)
+ccl_cleanup_piece(Ts, L, T, N, Ds) :- ccl_rc_on, !, catch(( ccl_cleanup_fn(Ts, L, T, F), ccl_cleanup_defer(L, N, F, D), Ds = [D] ), E, ( ccl_rc_takes(E) -> ccl_soft(E), Ds = [] ; throw(E) )).
+ccl_cleanup_piece(Ts, L, T, N, [D]) :- ccl_cleanup_fn(Ts, L, T, F), ccl_cleanup_defer(L, N, F, D).
 ccl_cleanup_defer(L, N, F, defer(L, ['$cleanup'(N)], block([expr(L, call(F, [addr(id(N))]))]))).
 ccl_tag_ref(base(Q, [S0]), base(Q, [R])) :- S0 =.. [K, N, Ms], ( K == struct ; K == union ), atom(N), N \== anon, is_list(Ms), !, R =.. [K, N, none].
 ccl_tag_ref(B, B).
