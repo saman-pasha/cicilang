@@ -163,3 +163,4 @@ macro-redef|f|macredef1.c|
 macro-redef|f|macredef1.cpp|
 macro-redef|e|macredef2.c|
 macro-redef|e|macredef2.cpp|
+nx-overload|w|nxoverload1.cpp|

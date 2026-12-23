@@ -15042,6 +15042,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `test/cpp/symnet_under.cpp`, 10 symbols.
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
+- ONE OF SEVERAL OVERLOADS DECLARED noexcept IS CALLED BY A PLAIN CALL (1.6.196; [except.spec]/5;
+  `cpp_nx_note_protos/1`): of `int f(int) noexcept; int f(double);`, which another unit defines, a call of f(int)
+  where a destructor waits was an invoke, and clang++'s is a call: the reader's set of such names holds a name alone,
+  so each declaration's name and parameter types are kept too (`'$ccl_nxkeys'`). The words of
+  `test/c/group196/E/nxoverload1.cpp` are held to clang++'s; its calls and invokes were compared in the IR text by
+  hand, `clang++ -S -emit-llvm` beside `cicilang++`'s. (1.6.196)
 
 ### Exceptions
 

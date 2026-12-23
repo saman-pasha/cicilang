@@ -5257,6 +5257,7 @@ ccl_sym_word(internal_linkage, internal_linkage).   ccl_sym_word('__internal_lin
 ccl_nothrow_here :- ccl_lang(cpp), ( nb_current('$ccl_gattrs', Own), memberchk(nothrow, Own) ; nb_current('$ccl_gattrs_spec', Spec), memberchk(nothrow, Spec) ), !.
 ccl_nothrow_quals(Qs0, Qs) :- ( ccl_nothrow_here, \+ memberchk(noexcept, Qs0) -> Qs = [noexcept|Qs0] ; Qs = Qs0 ).
 ccl_nothrow_mark(L, N0, fn(_, Ps, _)) :- ccl_lang(cpp), ccl_prog_text, !, ccl_nothrow_key(N0, Ps, N),
+    ( ccl_nx_flag(yes), nb_current('$ccl_nxkeys', NKs), \+ memberchk(N, NKs) -> nb_setval('$ccl_nxkeys', [N|NKs]) ; true ),   % a declaration with a plain noexcept, by its parameters (1.6.196, cpp_nx_note_protos/1)
     (   ccl_nothrow_here -> ( atom(N0) -> ccl_set_add('$ccl_nxs', N0) ; true ), ccl_nothrow_noted(N, L)
     ;   ccl_nx_flag(no) -> ccl_nothrow_missing(N, L) ; true ).
 ccl_nothrow_mark(_, _, _).
