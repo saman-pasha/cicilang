@@ -100,7 +100,7 @@ ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
-    ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
+    ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
     ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
@@ -8640,7 +8640,7 @@ ir_case_lines([case(E, L)|Cs], PT, PL, [Line|Ls]) :- ir_const_int(E, N0), ir_cas
 %% the operand less the low bound with the span, before the switch, as clang's code generation emits them
 ir_case_ranges(Is, PT) :- ir_case_range_list(Is, Rs0), Rs0 \== [], !, ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs),
     findall(Lo-(L-Hi), ( member(L-A-B, Rs0), ir_line(L), ir_case_bounds(A, B, PT, Lo, Hi), Hi >= Lo ), Rs1), keysort(Rs1, Rs),
-    ( ir_case_overlap(Rs, Cs, none, L, V) -> ir_line(L), ir_fail(dup_case(V)) ; true ).
+    ir_case_overlaps(Rs, Cs, none, Os), ir_case_say(Os).
 ir_case_ranges(_, _).
 ir_case_range_list([], []).
 ir_case_range_list([case(L, gnu_range(A, B), St)|Is], [L-A-B|Rs]) :- !, ir_case_range_list([St|Is], Rs).
@@ -8650,10 +8650,15 @@ ir_case_range_list([_|Is], Rs) :- ir_case_range_list(Is, Rs).
 ir_case_bounds(A, B, PT, Lo, Hi) :- ir_case_bound(A, PT, Lo), ir_case_bound(B, PT, Hi).
 ir_case_bound(F, PT, V) :- catch(ir_const_int(F, V0), _, fail), integer(V0), !, ir_case_wrap(V0, PT, V).
 ir_case_bound(F, PT, _) :- ir_case_nonconst(F, PT, W), ir_fail(W).
-ir_case_overlap([Lo-(L-Hi)|Rs], Cs, PH, LO, VO) :-
-    (   PH \== none, Lo =< PH -> LO = L, VO = PH
-    ;   findall(V, ( member(_-_-V, Cs), V >= Lo, V =< Hi ), Vs), Vs \== [] -> max_list(Vs, VO), LO = L
-    ;   ir_case_overlap(Rs, Cs, Hi, LO, VO) ).
+%% ... each range that overlaps, o(Line, V, the other label's line), whose note is `previous case defined here' (1.6.196)
+ir_case_overlaps([], _, _, []).
+ir_case_overlaps([Lo-(L-Hi)|Rs], Cs, PH, Os) :-
+    (   PH = p(V, L0), Lo =< V -> Os = [o(L, V, L0)|Os1]
+    ;   findall(X, ( member(_-_-X, Cs), X >= Lo, X =< Hi ), Vs), Vs \== [] -> max_list(Vs, V), memberchk(L0-_-V, Cs), Os = [o(L, V, L0)|Os1]
+    ;   Os = Os1 ),
+    ir_case_overlaps(Rs, Cs, p(Hi, L), Os1).
+ir_case_say([]).
+ir_case_say([o(L, V, L0)|Os]) :- ir_line(L), ( Os \== [], nb_current('$ir_rec', yes) -> ir_where(W), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(dup_case(V)), W)), ir_case_say(Os) ; ir_fail_noted(dup_case(V), case(L0)) ).
 ir_case_range_jumps([], _, _, _).
 ir_case_range_jumps([case(gnu_range(A, B), L)|Cs], PT, PL, V) :- ir_case_bounds(A, B, PT, Lo, Hi), Hi - Lo >= 64, !,
     ir_case_value(Lo, PT, LoT), Span is Hi - Lo, ir_case_value(Span, PT, ST), ir_fresh(D), ir_ins([D, ' = sub ', PL, ' ', V, ', ', LoT]),

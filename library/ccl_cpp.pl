@@ -1141,7 +1141,7 @@ cpp_note_fwd_classes([I|Is]) :-
     ;   true ),
     cpp_note_fwd_classes(Is).
 cpp_include_fns([]).
-cpp_include_fns([include(_, local(_), file(P, _, unit(Js)))|Is]) :- atom(P), \+ cpp_system_path(P), !, cpp_include_fns(Js), cpp_header_fns(Js), cpp_include_fns(Is).   % a "..." header of the PROGRAM's; a system header read raw keeps its declarations (`abs' over __builtin_labs)
+cpp_include_fns([include(L, local(_), file(P, _, unit(Js)))|Is]) :- atom(P), \+ cpp_system_path(P), !, cpp_rc_hdr_at(P, L, cpp_include_fns(Js)), cpp_rc_in_header(P, cpp_header_fns(Js)), cpp_include_fns(Is).   % a "..." header of the PROGRAM's; a system header read raw keeps its declarations (`abs' over __builtin_labs)
 cpp_include_fns([include(_, _, _)|Is]) :- !, cpp_include_fns(Is).
 cpp_include_fns([namespace(_, _, Js)|Is]) :- !, cpp_include_fns(Js), cpp_include_fns(Is).
 cpp_include_fns([_|Is]) :- cpp_include_fns(Is).

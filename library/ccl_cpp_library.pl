@@ -320,7 +320,7 @@ cpp_register_([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_p
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
 cpp_register_([include(_, _, file(P, preprocessed, unit(Js)))|Is]) :- !, ( cpp_read_now_summarized(P, F) -> cpp_load_ast(F) ; cpp_index_header(Js) ), cpp_register_(Is).   % a library header, flattened: indexed by name, each item registered when a name is first asked for -- from the AST its read wrote, where there is one (0.218, below)
 cpp_register_([include(_, _, file(_, summary, summary(F)))|Is]) :- !, cpp_load_ast(F), cpp_register_(Is).              % served from its summary: its items from the AST file beside it (ccl_ast_write)
-cpp_register_([include(_, _, file(_, _, unit(Js)))|Is]) :- !, cpp_register_header(Js), cpp_register_(Is).   % a header read whole (the program's own): its classes and templates
+cpp_register_([include(_, _, file(P, _, unit(Js)))|Is]) :- !, cpp_rc_in_header(P, cpp_register_header(Js)), cpp_register_(Is).   % a header read whole (the program's own): its classes and templates
 cpp_register_(I) :- \+ ( I == [] ; I = [_|_] ), !, cpp_register_([I]).
 cpp_register_([]).
 cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register_(Is).
@@ -606,7 +606,7 @@ cpp_register_header([]).
 cpp_register_header([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- cpp_class_item_name(C0, C), !,
     (   cpp_class_l(C, _) -> true
     ;   cpp_class_encloses(C0, C),
-        cpp_hdr_pre_apart(C, cpp_isolated(( cpp_register_class(K, L, C, Bases, Ms), cpp_item(declare(L, base([], [class(K, C, Bases, Ms)])), Items) ))), cpp_add_instance_items(Items) ),
+        cpp_hdr_pre_apart(C, cpp_isolated(( cpp_register_class(K, L, C, Bases, Ms), cpp_rc_item(declare(L, base([], [class(K, C, Bases, Ms)])), Items) ))), cpp_rc_hdr_names(Items), cpp_add_instance_items(Items) ),
     cpp_register_header(Is).
 cpp_register_header([namespace(_, _, Js)|Is]) :- !, cpp_register_header(Js), cpp_register_header(Is).
 cpp_register_header([declare(L, base(Q, [struct(N, Ms)]))|Is]) :- atom(N), Ms \== none, \+ '$cpp_promoted'(N), \+ cpp_class_l(N, _), cpp_struct_promotes(N, Ms), !,   % a header's plain struct promoted (cpp_struct_promotes): emitted with the header's classes
@@ -628,14 +628,14 @@ cpp_header_fns([declare(_, base(_, [S]))|Is]) :- ( S = class(_, C0, _, _), cpp_c
     cpp_ginit_pre_put(Ps), cpp_header_fns(Is).
 cpp_header_fns([I|Is]) :- I = function(_, _, _, N, _, _, B), atom(N), B \== none, \+ '$cpp_hdrfn'(N), !,
     assertz('$cpp_hdrfn'(N)),
-    ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(N)) ),
+    ( cpp_isolated(cpp_rc_item(I, Items)) -> cpp_rc_hdr_names(Items), cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(N)) ),
     cpp_header_fns(Is).
 cpp_header_fns([I|Is]) :- cpp_hdr_member_def(I), !,   % ... A MEMBER IT DEFINES OUT OF ITS CLASS (1.6.149): `inline int Ink::a() const { ... }' and `inline
-    ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(I)) ),   % Ink::Ink(int k) : c(k) {}' were never emitted, and
+    ( cpp_isolated(cpp_rc_item(I, Items)) -> cpp_rc_hdr_names(Items), cpp_add_instance_items(Items) ; cpp_trace(header_fn_not_emitted(I)) ),   % Ink::Ink(int k) : c(k) {}' were never emitted, and
     cpp_header_fns(Is).                                                                                            % a call of one or the class's table named a symbol that no unit defined
 cpp_header_fns([I|Is]) :- I = declaration(_, Sto, _, [var(N, T, _)|_]), Sto \== extern, T \= fn(_, _, _), \+ '$cpp_hdrfn'(var(N)), !,   % ... AND A VARIABLE IT DEFINES (0.192): an inline one linkonce, initialized and destroyed once (cpp_ginit_add/3), a const one the unit's own -- it was defined nowhere, and `inline Cnt gc(5);' in a header was an undefined symbol at the link
     assertz('$cpp_hdrfn'(var(N))),
-    ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_var_not_emitted(N)) ),
+    ( cpp_isolated(cpp_rc_item(I, Items)) -> cpp_rc_hdr_names(Items), cpp_add_instance_items(Items) ; cpp_trace(header_var_not_emitted(N)) ),
     cpp_header_fns(Is).
 cpp_header_fns([_|Is]) :- cpp_header_fns(Is).
 cpp_hdr_member_def(function(_, _, _, scoped(_, _), _, _, B)) :- B \== none.
