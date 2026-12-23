@@ -269,11 +269,6 @@ cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items),
     cpp_expr(Ctx, assign('=', A, T), E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items == [] ), cpp_expr(Ctx, A, A1), catch(ccl_type_of(A1, TA0), _, fail), nonvar(TA0), TA0 \== unknown, ccl_unref(TA0, TA),
     cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, ( Items = [item(_, X)] -> X2 = '$narrow_checked'(TA, X) ; cpp_zero_of(TA, X2) ), cpp_expr(Ctx, assign('=', A, X2), E).   % A BRACED LIST ASSIGNED TO A SCALAR is its one item, or its zero ([expr.assign]/8; 1.6.75): `x = {4}' was `not lowered yet: expr(init(...))'
-%% A VALUE OF ANOTHER TYPE ASSIGNED TO A CLASS WHOSE OPERATORS = TAKE THE CLASS'S OWN VALUE ALONE IS A TEMPORARY OF THE CLASS (1.6.196;
-%% [over.best.ics], [class.temporary]): `a = 9;' over `T(int)' and `a = u;' over `U::operator T()' make the prvalue, which the move
-%% assignment takes, `operator=(T &&)', as `a = T(9);' does; the copy assignment was chosen, by the value's own type
-cpp_expr(Ctx, assign('=', A, B), E) :- nb_getval('$cpp_in_lib', no), B \= init(_), B \= '$cpp_walked'(_), cpp_assign_converts(Ctx, A, B, C, How), !, cpp_expr(Ctx, B, B1), T = base([], [typedef(C)]),
-    ( How == ctor -> cpp_implicit_temp(T, C, B1, B2) ; cpp_conv_to(B1, T, B2) ), cpp_expr(Ctx, assign('=', A, '$cpp_walked'(B2)), E).
 cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_deleted_assign_check(A1, B1),
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
         ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)

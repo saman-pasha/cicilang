@@ -2409,6 +2409,7 @@ dr_value_text(ret_only(_), ['functions that differ only in their return type can
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
 %% kind (cpp_udl_check/2)
 dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
+dr_value_text(base_twice(B), ['base class ''', S, ''' specified more than once as a direct base class']) :- dr_class_spelled(B, S).   % (1.6.196)
 dr_value_text(final_base(B), ['base ''', S, ''' is marked ''final''']) :- dr_class_spelled(B, S).   % a class's bases' and members' specifiers (1.6.77)
 dr_value_text(static_const, ['static member function cannot have ''const'' qualifier']).
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
@@ -5115,6 +5116,7 @@ dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_li
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
 dr_warn_words(braced_scalar, 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % 1.6.122 (ir_gbraced/3, cpp_warn/1)
+dr_warn_words(base_inaccessible(K, C, A, Ps), M, ' [-Winaccessible-base]') :- !, dr_class_spelled(A, SA), dr_class_spelled(C, SC), findall(T, ( member(P, Ps), findall(Y, ( member(X, P), dr_class_spelled(X, Y) ), Ys), atomic_list_concat(Ys, ' -> ', Z), atomic_list_concat(['\n    ', K, ' ', SC, ' -> ', Z], T) ), Ts), atomic_list_concat(Ts, W), atomic_list_concat(['direct base \'', SA, '\' is inaccessible due to ambiguity:', W], M).   % (1.6.196)
 dr_warn_words(braced_scalar(_, _), 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % an argument's and a return's, each by its place (cpp_warn/1)
 dr_warn_words(many_braces, 'too many braces around scalar initializer', ' [-Wmany-braces-around-scalar-init]') :- !.
 dr_warn_words(ptr_int_cmp(equality, A, B), M, ' [-Wpointer-integer-compare]') :- !, atomic_list_concat(['comparison between pointer and integer (\'', A, '\' and \'', B, '\')'], M).   % C's pointer and integer compared (1.6.105, ir_cmp_warn/5)

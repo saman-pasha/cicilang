@@ -362,11 +362,6 @@ cpp_written_copy_assign(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(metho
     catch(cpp_in_class(C, cpp_type(PT, T)), _, fail), ccl_unref(T, T1), cpp_class_of_type(T1, C), !.
 cpp_assign_from_own(B, C, B0) :- ( B = move(B0) -> true ; B0 = B ), cpp_class_of_type_of(B0, C), !.
 cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(method(_, _, _, operator('='), Ps, _, _), Ms), \+ cpp_own_class_param(C, Ps) ).
-%% ... the class of a place whose operators = are its copy and its move assignment, and how another type's value makes one (1.6.196)
-cpp_assign_converts(Ctx, A, B, C, How) :- cpp_quiet_type(Ctx, A, _, AT0), ccl_unref(AT0, AT), cpp_class_of_type(AT, C), atom(C), \+ cpp_lib_class(C),
-    ( cpp_written_copy_assign(C) -> true ; cpp_dtor(C, _) ), cpp_own_assigns(C),
-    cpp_quiet_type(Ctx, B, B1, BT0), ccl_unref(BT0, BT), ( cpp_rec_tag(BT, D) -> D \== C, \+ cpp_derives(D, C) ; D = none ), \+ ccl_void_typed(BT),
-    ( cpp_converting_ctor(C, B1), \+ cpp_ctor_none(copy, C, [B1]) -> How = ctor ; D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail) -> How = conv ), !.
 %% AN OBJECT OF A DERIVED CLASS ASSIGNED TO A BASE'S IS ITS BASE SUB-OBJECT, the slicing copy ([class.copy.assign]: the implicit
 %% `C &operator=(const C &)' binds the derived object's C part, [over.ics.ref]; 0.163) -- `sd2 = se' over `SE : SD' was refused
 %% `assignment_to_a_class_with_destructor(SD)', the implicit memberwise assignment taking SD's own value only. Where the class

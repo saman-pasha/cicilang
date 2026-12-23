@@ -10030,10 +10030,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN XVALUE IS MOVED FROM, AND A PRVALUE IS THE OBJECT, WHEREVER THEY STAND (1.6.196; [dcl.init.general]/16.6,
   [class.copy.elision]/1): `return static_cast<T &&>(t);`, `return std::forward<T>(t);` and a member of an xvalue
   copied the bytes, so one object was destroyed twice; `a = 9;` and `a = u;` through a converting constructor or a
-  conversion function took the copy assignment, not the move (`cpp_assign_converts/5`); `new T(f(5))`, an aggregate's
-  item `f(2)` and an array's moved once more than C++17 allows (`cpp_new_ctor/6`, `cpp_agg_inits/6`); and `T b =
-  (T(2), T(3));` destroyed the second temporary twice. Fixtures `xvalmove1.cpp` to `xvalmove3.cpp`, `commaop3.cpp`.
-  (1.6.196)
+  conversion function took the copy assignment, not the move (`cpp_rref_better/4` in the overloads' tie); `new
+  T(f(5))`, an aggregate's item `f(2)` and an array's moved once more than C++17 allows (`cpp_new_ctor/6`,
+  `cpp_agg_inits/6`); and `T b = (T(2), T(3));` destroyed the second temporary twice. Fixtures `xvalmove1.cpp` to
+  `xvalmove3.cpp`, `commaop3.cpp`. (1.6.196)
 - A REFERENCE TO A CLASS BOUND TO A VALUE OF NO CLASS BINDS A TEMPORARY OF THE CLASS (1.6.196; [dcl.init.ref]/5.4.1,
   [class.temporary]/6; `cpp_class_ref_temp/5`, `cpp_class_ref_misfit/4`): `const std::string &s = "hello";`, `const G
   &a = d;` of a double, `G &&r = 5;` and `const W &q = {1, 2};` bound the reference to the characters or to the scalar
@@ -10058,6 +10058,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_own_return/2`): `S() { auto g = [] { return 1; }; }` and a local class's member function in one were refused,
   `constructor 'S' should not return a value`. `return 3;` of the body's own is refused as before. Fixtures
   `lamxtor1.cpp`, `lamxtor2.cpp`. (1.6.196)
+- A DIRECT BASE WRITTEN TWICE IS REFUSED, AND ONE THAT NO CONVERSION REACHES IS WARNED OF (1.6.196; [class.mi]/3,
+  [class.member.lookup]; clang's `AttachBaseSpecifiers`; `cpp_bases_check/4`, `cpp_base_walk/6`, `'$cpp_dbs'(Class,
+  Bases)`): `struct B : A, A {}`, by a typedef's name and beside a virtual one too, built; it is `base class 'A'
+  specified more than once as a direct base class`. A direct base that is an indirect one as well, over two objects of
+  it, `struct C : B, A` over `B : A`, builds with clang++'s warning `direct base 'A' is inaccessible due to
+  ambiguity:` and a line for each path, `struct C -> B -> A`, which `bin/cicilang` passes; a virtual base that every
+  path shares is no such base. Fixtures `basetwice1.cpp` to `basetwice3.cpp`. (1.6.196)
 
 ## Templates
 
