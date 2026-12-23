@@ -5791,16 +5791,21 @@ ir_alloca_align(Bits, Al) :- ( catch(ccl_const_eval(Bits, N0), _, fail), integer
 ir_math_call(N, FT, I) :- ir_math_call_fits(N, FT), ir_math_intrinsic(N, FT, I).
 %% the C library's function N that the unit calls by clang's library builtin: no static function of the unit's -- an
 %% external one is the builtin still, as clang's (1.6.162) --, no block's declaration, and a declaration of the file whose type
-%% fits the builtin's (1.6.159; the nothrow callee's too, 1.6.162)
+%% fits the builtin's (1.6.159; the nothrow callee's too, 1.6.162). IN C++ A FUNCTION OF C++ LINKAGE IS NO BUILTIN (1.6.196;
+%% clang's FunctionDecl::getBuiltinID; ir_lib_name_own/1): the program's `double ceil(double)', and `namespace g { double
+%% fabs(double x) { return -x; } }', were LLVM's intrinsics at their calls, with no word, and never called
 ir_math_call_fits(N) :- ir_math_call_fits(N, _).
 ir_math_call_fits(N, FT) :- \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), \+ ir_block_declared(N), ir_lookup(N, loc(Addr, T0)), ir_file_fn_addr(Addr),
-    catch(ccl_lib_builtin_fn(N, BT), _, fail), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT).
+    ( catch(ccl_lib_builtin_fn(N, BT), _, fail) -> true ; memberchk(N, [abs, labs, llabs]), atom_concat('__builtin_', N, B), ccl_abs_builtin(B, AT), BT = fn(AT, [param(AT, anon)], false) ), \+ ir_lib_name_own(N), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT).
 ir_math_intrinsic(F, fn(RT, _, _), I) :- ir_lib_intrinsic(F, RT, I), !.
+ir_math_intrinsic(F, fn(RT, _, _), int_abs(F, I)) :- memberchk(F, [abs, labs, llabs]), !, ir_type(RT, IL), atom_concat('llvm.abs.', IL, I).   % the integer absolute values (1.6.196; clang's CodeGen, BI__builtin_abs): the program's own external `int abs(int)' in C is the builtin at its calls, as `fabs' is since 1.6.162
 ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_math_stem(F, Stem, _),
     (   Stem == fmod -> I = frem
     ;   memberchk(Stem, [acos, asin, atan, atan2, cos, cosh, exp, exp2, log, log10, log2, pow, sin, sinh, sqrt, tan, tanh]) -> ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', Stem, '.', X], I)
     ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I)
     ;   Stem == sincos, Ps = [param(PT, _)|_] -> ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.sincos.', X], I0), I = sincos(I0, LP) ).   % ... and sincos llvm.sincos, as clang's on Darwin (1.6.165)
+ir_math_call_emit(int_abs(F, I), RT, Ps, _, Args, V) :- !, ir_type(RT, IL), atom_concat('@', F, Callee), ir_regs_start(scalar, R0), ir_args_noted(Callee, Ps, ir_args_(Args, Ps, R0, [Part], _)), atomic_list_concat(Ws, ' ', Part), last(Ws, X),   % the argument made and worded as any call's
+    atomic_list_concat(['declare ', IL, ' @', I, '(', IL, ', i1)'], D), ir_note_extern(I, raw(D)), ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', I, '(', IL, ' ', X, ', i1 true)']).
 ir_math_call_emit(frem, RT, [param(PA, _), param(PB, _)], _, [A, B], V) :- !, ir_expr(A, VA0, TA), ir_convert(VA0, TA, PA, VA), ir_expr(B, VB0, TB), ir_convert(VB0, TB, PB, VB),
     ir_type(RT, L), ir_fresh(V), ir_ins([V, ' = frem ', L, ' ', VA, ', ', VB]).
 %% SINCOS ON DARWIN IS LLVM'S llvm.sincos (1.6.165; clang's CGBuiltin, where errno is no math function's): one call answers both
@@ -7660,7 +7665,7 @@ ir_stmts_unreached([]).
 ir_stmts_unreached([S|Ss]) :- ( ir_reached_label(S) -> ir_stmts([S|Ss]) ; ir_in_unreached(ir_stmt(S)), ir_stmts_unreached(Ss) ).
 %% a case's label, a label whose address the function takes, and one that a goto at or before its line names; a label that only
 %% a later goto names is reached from no path before it
-ir_reached_label(S) :- ( S = case(_, _, _) ; S = default(_, _) ), !.
+ir_reached_label(S) :- ( S = case(_, _, _) ; S = default(_, _) ; S \= label(_, _, _), nb_current('$ir_sw', [_|_]), ck_inner_label(S) ), !.   % ... and a statement that a switch's label stands in (1.6.196)
 ir_reached_label(label(Ln, N, _)) :- ( nb_current('$ir_addr_labels', As), memberchk(N, As) ; nb_current('$ir_gotos', Gs), member(N-GL, Gs), integer(GL), integer(Ln), GL =< Ln
     ; nb_current('$ir_reach_labels', Rs), memberchk(N, Rs) ), !.   % ... or a later one that a reached path takes (1.6.116, ir_gr_labels/2)
 ir_labeled(S) :- ( S = label(_, _, _) ; S = case(_, _, _) ; S = default(_, _) ), !.
@@ -7876,15 +7881,15 @@ ir_stmt_(label(_, L, S)) :- !, ir_reg_name(L, LR), atom_concat('L.', LR, LL), ir
 %% took `case 1:', and a case of 18446744073709551615ULL raised a type error
 ir_stmt_(switch(L, E, block(Is))) :- !, ir_line(L),
     ir_expr(E, V0, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))),
-    ir_label(LE), ir_case_dups(Is, PT), ir_case_ranges(Is, PT), ir_switch_cases(Is, Cases, Default),   % a case value twice refused (1.6.76, ir_case_dups/2), and a range's overlap (1.6.79)
+    ck_case_flat(Is, Fl), ir_label(LE), ir_case_dups(Fl, PT), ir_case_ranges(Fl, PT), ir_switch_cases(Fl, Cases, Default),   % a case value twice refused (1.6.76, ir_case_dups/2), and a range's overlap (1.6.79); the labels of the nested statements among them (1.6.196, ck_case_flat/2)
     ( Default = none -> DL = LE ; Default = DL ),
     ir_case_lines(Cases, PT, PL, Lines), ir_join(Lines, ' ', CL),
     ir_case_range_jumps(Cases, PT, PL, V), ir_end(['switch ', PL, ' ', V, ', label %', DL, ' [ ', CL, ' ]']),
-    ir_env_push, ir_loop_push(LE, none), ir_xblock_begin(K), ir_switch_body(Is, Cases, Default), ir_xblock_end(K, Is), ir_loop_pop, ir_run_defers(1), ir_env_pop,   % -g: its block's end at the brace (0.242)
-    ir_block(LE), ir_switch_warns(L, E, T0, Is).   % its warnings at its end, as clang's ActOnFinishSwitchStmt says them (1.6.123)
+    ir_env_push, ir_loop_push(LE, none), ir_xblock_begin(K), ir_switch_open(Is, Cases, Default, Sw0), ir_switch_body(Is, Cases, Default), nb_setval('$ir_sw', Sw0), ir_xblock_end(K, Is), ir_loop_pop, ir_run_defers(1), ir_env_pop,   % -g: its block's end at the brace (0.242)
+    ir_block(LE), ir_switch_warns(L, E, T0, Fl).   % its warnings at its end, as clang's ActOnFinishSwitchStmt says them (1.6.123)
 ir_stmt_(switch(L, E, S)) :- !, ir_stmt(switch(L, E, block([S]))), ( S == empty -> ir_kw_warn(empty_body(switch), L) ; true ).
-ir_stmt_(case(_, _, S)) :- !, ir_stmt(S).
-ir_stmt_(default(_, S)) :- !, ir_stmt(S).
+ir_stmt_(case(L, E, S)) :- !, ir_case_here(L, E), ir_stmt(S).
+ir_stmt_(default(L, S)) :- !, ir_case_here(L, default), ir_stmt(S).
 ir_stmt_(gnu_asm(L, A)) :- !, ir_line(L), ir_asm(A, L).       % GNU's asm statement (0.215)
 ir_stmt_(S) :- ir_fail(stmt(S)).
 %% A BRANCH OF AN `if' WHOSE CONDITION FOLDS TO THE OTHER ONE, AND THAT HOLDS NO LABEL, IS ONE THAT CLANG'S CODE GENERATION DROPS
@@ -8661,6 +8666,15 @@ ir_const_int(chr(C), C) :- !.
 ir_const_int(neg(int(N)), M) :- !, M is -N.
 ir_const_int(E, V) :- ccl_const_eval(E, V), !.
 ir_const_int(E, _) :- ir_fail(case(E)).
+%% A LABEL OF THE SWITCH THAT STANDS IN A NESTED STATEMENT (1.6.196; ck_case_flat/2): its block begins where the label is met, its
+%% jump noted at the switch as a forward goto's is (ir_fwd_note/2) and asked at the label for a variable-length array or a
+%% defer that it passes, clang's `cannot jump from switch statement to this case label'. The labels at the body's own level
+%% are ir_switch_body/3's
+ir_switch_open(Is, Cases, D, Sw0) :- ( nb_current('$ir_sw', Sw0) -> true ; Sw0 = [] ), nb_setval('$ir_sw', [sw(Cases, D)|Sw0]), ir_bpath_root(GP),
+    forall(ck_nested_label(Is, X), ( ( X = case(_, E, _) -> memberchk(case(E, LL), Cases) ; LL = D ), ir_fwd_note(LL, GP) )).
+ir_case_here(L, E) :- nb_current('$ir_sw', [sw(Cases, D)|_]), ( E == default -> LL = D ; memberchk(case(E, LL), Cases) ), !,
+    ir_bpath_root(LP), nb_getval('$ir_defers', D0), findall(N, ( member(F, D0), length(F, N) ), Counts), ir_vla_counts(Vlas),
+    catch(ir_fwd_check(LL, LP, Counts, Vlas), _, ( ir_line(L), ir_fail(jump_bypass(switch)) )), ir_block(LL).
 ir_switch_body([], _, _).
 ir_switch_body([case(L, E, _)|_], _, _) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.   % a case label's deprecated names (1.6.125)
 ir_switch_body([case(_, E, S)|Is], Cases, D) :- !, memberchk(case(E, L), Cases), ir_block(L), ir_switch_body([S|Is], Cases, D).
@@ -8791,7 +8805,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     nb_setval('$ir_fn', Name), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no),
     ir_incomplete_sig(Ret, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
     nb_getval('$ir_fn_line', FL), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ir_xbegin(FL),
-    nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), nb_setval('$ir_labels', []), nb_setval('$ir_fwd', []), nb_setval('$ir_fwdk', []), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
+    nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), nb_setval('$ir_labels', []), nb_setval('$ir_sw', []), nb_setval('$ir_fwd', []), nb_setval('$ir_fwdk', []), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
     nb_setval('$ir_tries', []), nb_setval('$ir_unreached', no), nb_setval('$ir_quiet', no), nb_setval('$ir_ldecl', []), nb_setval('$ir_lfmt', []), nb_setval('$ir_lcobj', []), nb_setval('$ir_personality', no), nb_setval('$ir_ehslots', none), nb_setval('$ir_unwinding', no), nb_setval('$ir_coro', none),
     ir_ret_abi(Ret, RetAbi), nb_setval('$ir_ret_abi', RetAbi),
     ccl_scope_push, ir_addr_labels(Body), findall(N-GL, ( ck_sub_term(X, Body), nonvar(X), X = goto(GL, N) ), Gs), nb_setval('$ir_gotos', Gs), ir_gr_labels(Body, Gs),   % the gotos, for a label in code that no path reaches (ir_reached_label/1)

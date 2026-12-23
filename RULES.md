@@ -20176,6 +20176,21 @@ in the first topic (The ccllib gate).
 - A range-for over an array is `for (int i = 0; i < N; i++) { T x = xs[i]; S }` for both passes
   (`ccl_for_each_as_for/2`); `auto &` and `auto &&` bind a reference. Any other range-for that reaches the lowering is
   `range_for_over_non_array`. (0.32)
+- A SWITCH'S LABEL IN A STATEMENT NESTED IN ITS BODY (1.6.196; C17 6.8.4.2/2-3, [stmt.switch]/4: a label belongs to
+  the closest switch around it, whatever statements stand between them). Duff's device, `switch (c % 4) { case 0: do {
+  n++; case 3: n++; ... } while (--k > 0); }`, `if (0) { case 1: ... }` and `{ { case 5: ... } }` lost each such label
+  with no word, and the program did what no case said. `ck_case_flat/2` gives the labels of a switch's body in the
+  order of the text, however deep, a nested switch's left out. The lowering makes each a target of its `switch`
+  instruction, and the label's block begins where the walk meets it (`ir_switch_open/4`, `ir_case_here/2`, `'$ir_sw'`
+  the switches open); the duplicates, the ranges and the switch's warnings ask the same list. The safe part takes the
+  jump to a nested label as a forward goto's edge (`ck_case_edges/2`, `ck_case_in/4`, `'$case'(Switch, Line, Value)`
+  in `'$ck_fwd'`), so that the declarations that it passes and the loops that it enters are followed as a goto's are;
+  the statements before a first label are reached by no path. A jump into the scope of a C++ initialization, a
+  cleanup, a for's declaration, a try block, a statement expression or a variable-length array is clang's `cannot jump
+  from switch statement to this case label` (`ck_gs_case/2`), and a goto's into a for's declaration or a try block its
+  own words. The constant evaluator goes on from a nested label (`cpp_eval_nested_hit/4`, `cpp_eval_into/5`). A loop
+  whose pass from a label ends each path has no pass after it (`ck_loop_again/3`): the walk of `goto in; for (;;) {
+  in: return 3; }` did not end. Fixtures `test/c/group196/E/nest1.c` to `nest11.c`, the check `nested-case`. (1.6.196)
 
 ### References, temporaries, moves and new (C++)
 
@@ -22602,6 +22617,14 @@ in the first topic (The ccllib gate).
   `wcschr`, `wmemchr`, `wmemcmp`, `wmemcpy` and `wmemmove`, are library builtins (`ccl_lib_proto/4` by
   `ir_wchar_words/3`, the target's own `wchar_t`), declared again with other types in clang's words; C++'s
   `fmaximum_num` and `fminimum_num` are the math shapes of two of one type (`cpp_math_shape/3`).
+- A FUNCTION OF C++ LINKAGE IS NO LIBRARY BUILTIN, AND AN EXTERNAL abs IS ONE (1.6.196; clang's
+  `FunctionDecl::getBuiltinID`). The program's `double ceil(double x) { return x + 3; }`, a namespace's `double
+  fabs(double x) { return -x; }`, `round`, `ceilf`, `fmin` and `fma` in C++ were LLVM's intrinsics at their calls,
+  with no word, and never called: the test of a library function's call (`ir_math_call_fits/2`) asked the name and the
+  type and not the linkage, which `ir_lib_name_own/1` now answers, as it does for the warnings of a library function.
+  The calls of `abs`, `labs` and `llabs` by the library's declaration, or by the program's own external definition in
+  C, are `llvm.abs`, as clang's are, the argument converted and worded as any call's (`int_abs/2`). Fixtures
+  `test/c/group196/E/math1.cpp` to `math6.cpp`, the check `own-math`. (1.6.196)
 
 ### GNU's inline assembly
 
@@ -26063,51 +26086,51 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   consumed`; `const unsigned &q = bf;` of an anonymous union's bit-field is `address of bit-field requested`; `A x = {v, c};` at file
   scope, a struct of references, is refused by its assignment operator; `S &r() { return n::s; }` of a `const S` builds, where clang++
   says that it drops the qualifier. (1.6.194)
-- WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static int sv;
-  static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv; auto & q =
-  C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5 }; const int & t =
-  11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum class E { t = 5 }; enum { t = 11 };
-  int a[(int) E::t]; struct S { int b : (int) E::t; }; const int k = (int) E::t; int main() { switch (E::t) { { case E::t :
-  printf("ok "); } } }` ends with 0 where clang 23's prints `ok`, with no word; `int main() { { enum E : long long { B = 1 };
-  auto && e = B; } }` is refused, `plain pointer not consumed: 'e' in scope_end (function main)`; `enum class E { t = 5 }; const
-  auto & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum { t = 11 }; int main() {
-  enum class q { t = 5 }; enum { q = t }; int a[t]; printf("%d %d %d\n", q, (int) sizeof a, (int) q::t); }` is refused, `use of
-  undeclared identifier 'q'`; `struct S { int * p; }; void put(S & s) { auto && x = 1; s.p = & x; } int main() { }` is refused,
-  `no owner behind: 's->p' in assign(=,member(id(s),p),addr(id(x))) (function put)`; `namespace ns { struct S { int v; }; int
-  twice(int k) { return k * 2; } } typedef ns::S twice; twice other(int k) { return twice { k + 1 }; } int main() { int(&
-  tw)(int) = ns::twice; auto & h = ns::twice; twice(& ot)(int) = ::other; }` is refused, `no viable conversion from returned
-  value of type 'int' to function return type 'twice' (aka 'ns::S')`; `enum class E { }; int x; int arr[3]; namespace n_b { long
-  E[4]; } template < int * P > int t_b() { } template < long * P > int w() { } int main_b_() { return t_b < & x > () + t_b < arr
-  > () + w < n_b::E > (); } int main() { }` is refused, `not lowered yet: kind_mismatch('P') (function file)`; `extern "C" {
-  static double sqrt(double x) { return x + 1; } } namespace { double floor(double x) { return x + 2; } } double ceil(double x)
-  { return x + 3; } int main() { printf("%g %g %g\n", sqrt(4.0), floor(4.0), ceil(4.0)); return 0; }` prints `5 6 4` where clang
-  23's prints `5 6 7`, with no word; `namespace m { enum class n { t = 5 }; } namespace n { enum { t = 11 }; } int main() {
-  printf("%d %d\n", (int) m::n::t, n::t); }` prints `5 5` where clang 23's prints `5 11`, with no word; `enum E : unsigned char
-  { A = 1, C = 3 }; int f() { enum E : long long { A = 1LL << 40, D }; E e = D; return sizeof e; } int g() { E e = C; printf("%d
-  %d %d\n", (int) sizeof(E), A, e); printf("%d %d\n", (int) sizeof(E), A); return 0; } int h() { { enum E : short { Q };
-  printf("%d ", (int) sizeof(E)); } { enum E : int { Q2 }; printf("%d ", (int) sizeof(E)); } { enum E : long { Q3 };
-  printf("%d\n", (int) sizeof(E)); } return 0; } namespace n { int k() { E e = A; enum E : char { Z = 2 }; E z = Z; return e *
-  100 + sizeof(e) * 10 + sizeof(z) + z; } enum E : short { A = 9 }; } int main() { f(); g(); h(); printf("%d\n", n::k()); }`
-  prints `1 1 3 1 1 2 4 8 923` where clang 23's prints `1 1 3 1 1 2 4 8 113`, with no word; `int printf(const char *, ...); int
-  g(void) { return 7; } int h2(void) { return 9; } int v = 3; #pragma weak h = g int h(void); #pragma weak wv = v extern int wv;
-  _Pragma("weak h2 = g2") int h2(void); #ifdef __ELF__ /* an undefined weak function: ELF's linker gives it the address 0;
-  Mach-O's refuses the link (1.6.166) */ _Pragma("weak w") int w(void); #define W_THERE (w ? 1 : 0) #else #define W_THERE 0
-  #endif int main(void) { printf("%d %d %d %d\n", h(), wv, h2(), W_THERE); return 0; }` is refused, `call to 'h2' is ambiguous`;
-  `namespace w_ { int w = 2; } using namespace w_; int main() { int & w = ::w; w = 8; printf("%d\n", w); }` ends with 139 where
-  clang 23's prints `8`, with no word; `auto && o = 1; int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints
-  `1` where clang 23's prints `2`, with no word; `inline namespace w_ { int o = 1; } int main() { decltype((::o)) d = ::o; d++;
-  printf("%d\n", o); }` prints `1` where clang 23's prints `2`, with no word; `namespace w_ { int o = 1; } using namespace w_;
-  int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints `1` where clang 23's prints `2`, with no word; `struct
-  T { int T = 4; } T, * p = & T; int main() { auto c = T; }` is refused, `no matching constructor for initialization of 'T'`;
-  `int main() { auto l = [] { enum M : short { R = 3 }; auto && r = R; }; }` is refused, `not lowered yet: auto(r) (function
-  file)`; `int main() { struct { } M = { }; auto l = [] { enum M : short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }`
-  is refused, `not lowered yet: lambda_result_type (function file)`; `namespace v { int v = 2; } int main() { int * v = & v::v;
-  }` is refused, `plain pointer not consumed: 'v' in scope_end (function main)`; `static_assert(""); int main() { }` is refused,
-  `static assertion expression is not an integral constant expression`; `int main() { auto l = [] { enum l : int { S2 = 2 }; l e
-  = S2; }; }` is refused, `unknown type name 'l'`; `int main() { int t = 9; enum class s { t = 5 }; { int s = t; printf("%d
-  %d\n", s, (int) s::t); } }` is refused, `use of undeclared identifier 's'`; `namespace n { enum n { t = 11 }; } int E(n::n) {
-  return 1; } int main() { enum class E { t = 5 }; printf("%d %d\n", E(n::t), n::t + 1); }`, which 1.6.194 refused, prints `1
-  12` where clang 23's prints `11 12`, with no word, by a fault that 1.6.194 has in the form that the rules write. (1.6.195)
+- WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static
+  int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv;
+  auto & q = C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5
+  }; const int & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `int main() {
+  { enum E : long long { B = 1 }; auto && e = B; } }` is refused, `plain pointer not consumed: 'e' in scope_end
+  (function main)`; `enum class E { t = 5 }; const auto & t = 11; static_assert(t == 11); int main() { }` is refused,
+  `static assertion failed`; `enum { t = 11 }; int main() { enum class q { t = 5 }; enum { q = t }; int a[t];
+  printf("%d %d %d\n", q, (int) sizeof a, (int) q::t); }` is refused, `use of undeclared identifier 'q'`; `struct S {
+  int * p; }; void put(S & s) { auto && x = 1; s.p = & x; } int main() { }` is refused, `no owner behind: 's->p' in
+  assign(=,member(id(s),p),addr(id(x))) (function put)`; `namespace ns { struct S { int v; }; int twice(int k) {
+  return k * 2; } } typedef ns::S twice; twice other(int k) { return twice { k + 1 }; } int main() { int(& tw)(int) =
+  ns::twice; auto & h = ns::twice; twice(& ot)(int) = ::other; }` is refused, `no viable conversion from returned
+  value of type 'int' to function return type 'twice' (aka 'ns::S')`; `enum class E { }; int x; int arr[3]; namespace
+  n_b { long E[4]; } template < int * P > int t_b() { } template < long * P > int w() { } int main_b_() { return t_b <
+  & x > () + t_b < arr > () + w < n_b::E > (); } int main() { }` is refused, `not lowered yet: kind_mismatch('P')
+  (function file)`; `namespace m { enum class n { t = 5 }; } namespace n { enum { t = 11 }; } int main() { printf("%d
+  %d\n", (int) m::n::t, n::t); }` prints `5 5` where clang 23's prints `5 11`, with no word; `enum E : unsigned char {
+  A = 1, C = 3 }; int f() { enum E : long long { A = 1LL << 40, D }; E e = D; return sizeof e; } int g() { E e = C;
+  printf("%d %d %d\n", (int) sizeof(E), A, e); printf("%d %d\n", (int) sizeof(E), A); return 0; } int h() { { enum E :
+  short { Q }; printf("%d ", (int) sizeof(E)); } { enum E : int { Q2 }; printf("%d ", (int) sizeof(E)); } { enum E :
+  long { Q3 }; printf("%d\n", (int) sizeof(E)); } return 0; } namespace n { int k() { E e = A; enum E : char { Z = 2
+  }; E z = Z; return e * 100 + sizeof(e) * 10 + sizeof(z) + z; } enum E : short { A = 9 }; } int main() { f(); g();
+  h(); printf("%d\n", n::k()); }` prints `1 1 3 1 1 2 4 8 923` where clang 23's prints `1 1 3 1 1 2 4 8 113`, with no
+  word; `int printf(const char *, ...); int g(void) { return 7; } int h2(void) { return 9; } int v = 3; #pragma weak h
+  = g int h(void); #pragma weak wv = v extern int wv; _Pragma("weak h2 = g2") int h2(void); #ifdef __ELF__ /* an
+  undefined weak function: ELF's linker gives it the address 0; Mach-O's refuses the link (1.6.166) */ _Pragma("weak
+  w") int w(void); #define W_THERE (w ? 1 : 0) #else #define W_THERE 0 #endif int main(void) { printf("%d %d %d %d\n",
+  h(), wv, h2(), W_THERE); return 0; }` is refused, `call to 'h2' is ambiguous`; `namespace w_ { int w = 2; } using
+  namespace w_; int main() { int & w = ::w; w = 8; printf("%d\n", w); }` ends with 139 where clang 23's prints `8`,
+  with no word; `auto && o = 1; int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints `1` where
+  clang 23's prints `2`, with no word; `inline namespace w_ { int o = 1; } int main() { decltype((::o)) d = ::o; d++;
+  printf("%d\n", o); }` prints `1` where clang 23's prints `2`, with no word; `namespace w_ { int o = 1; } using
+  namespace w_; int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints `1` where clang 23's prints
+  `2`, with no word; `struct T { int T = 4; } T, * p = & T; int main() { auto c = T; }` is refused, `no matching
+  constructor for initialization of 'T'`; `int main() { auto l = [] { enum M : short { R = 3 }; auto && r = R; }; }`
+  is refused, `not lowered yet: auto(r) (function file)`; `int main() { struct { } M = { }; auto l = [] { enum M :
+  short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }` is refused, `not lowered yet: lambda_result_type
+  (function file)`; `namespace v { int v = 2; } int main() { int * v = & v::v; }` is refused, `plain pointer not
+  consumed: 'v' in scope_end (function main)`; `static_assert(""); int main() { }` is refused, `static assertion
+  expression is not an integral constant expression`; `int main() { auto l = [] { enum l : int { S2 = 2 }; l e = S2;
+  }; }` is refused, `unknown type name 'l'`; `int main() { int t = 9; enum class s { t = 5 }; { int s = t; printf("%d
+  %d\n", s, (int) s::t); } }` is refused, `use of undeclared identifier 's'`; `namespace n { enum n { t = 11 }; } int
+  E(n::n) { return 1; } int main() { enum class E { t = 5 }; printf("%d %d\n", E(n::t), n::t + 1); }`, which 1.6.194
+  refused, prints `1 12` where clang 23's prints `11 12`, with no word, by a fault that 1.6.194 has in the form that
+  the rules write. (1.6.195)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
