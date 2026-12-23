@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0y), cpp_anon_braces(Units0y, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
@@ -137,6 +137,119 @@ cpp_text_unit(Ps, unit(Is0), unit(Is)) :- !, cpp_text_items(Is0, Ps, Is, []).
 cpp_text_unit(_, U, U).
 cpp_text_items([], _, Is, Is).
 cpp_text_items([I|Is0], Ps, Is, T) :- ( I = include(_, _, file(P, raw, unit(Js))), memberchk(P, Ps) -> cpp_text_items(Js, Ps, Is, T1) ; I = extern_c(X, Js), is_list(Js) -> cpp_text_items(Js, Ps, Js1, []), Is = [extern_c(X, Js1)|T1] ; Is = [I|T1] ), cpp_text_items(Is0, Ps, T1, T).
+%% THE BRACES OF AN ANONYMOUS STRUCT IN ITS HOLDER'S LIST (1.6.196; [dcl.init.aggr]/5, /14; an anonymous struct is GNU's): `struct S { int
+%% a; struct { int b, c; }; int d; }; S s = { 1, { 3, 4 }, 5 };' gives b 3 and c 4. Its members stand among the class's own
+%% (cpp_norm_members_/3), so the inner list was b's, and clang++'s program was `excess elements in scalar initializer' -- and with one
+%% item inside, `{ 1, { 3 }, 5 }', it was built with c the 5 --. The list is written here as its members are, `{ 1, 3, 4, 5 }', the
+%% members that the inner list gives nothing their default or `{}' where an item follows, while the classes still stand as they are
+%% written: an object's initializer, an array's, a member's default one, a mem-initializer's, a braced functional cast's, a
+%% new-expression's and a return's; an argument's and an assignment's where the desugaring knows the type (cpp_ab_here/3). A list
+%% with a designator and one that elides the braces of a class before it stay as they are. An anonymous union is one member.
+%% '$cpp_ab' holds each class by its path, `n.O.S', the innermost first in a block, '$cpp_ab_at' the path where the walk stands
+cpp_anon_braces(Us0, Us) :- nb_setval('$cpp_ab', []), nb_setval('$cpp_ab_at', []), nb_setval('$cpp_ab_loc', []), nb_setval('$cpp_ab_line', 0),
+    (   nb_current('$ccl_anonst', yes) -> findall(E, ( member(unit(Is), Us0), cpp_ab_class(Is, [], E) ), Tab), nb_setval('$cpp_ab', Tab), cpp_ab_walk(Us0, none, Us), nb_setval('$cpp_ab_at', typed)
+    ;   Us = Us0 ).
+%% the classes, the typedefs and the using-declarations of the items, by their paths; an unnamed and an inline namespace is its holder's
+cpp_ab_class(Is, P, E) :- member(I, Is), cpp_ab_class_(I, P, E).
+cpp_ab_class_(I, P, E) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ; I = nested(B) ; I = typedef(_, Vs), is_list(Vs), once(member(var(_, B, _), Vs)) ), cpp_ab_def(B, N, D), D = c(Ms, _),
+    ( N == anon -> cpp_ab_class(Ms, P, E) ; cpp_ab_path(P, N, P1), ( cpp_ab_key(P1, K), E = K-D ; cpp_ab_class(Ms, P1, E) ) ).
+cpp_ab_class_(typedef(_, Vs), P, K-D) :- is_list(Vs), member(var(N, T, _), Vs), atom(N), cpp_ab_path(P, N, P1), cpp_ab_key(P1, K), ( cpp_ab_def(T, _, D0) -> D = D0 ; D = as(T) ).
+cpp_ab_class_(using(_, name(scoped(Q, N))), P, K-as(base([], [typedef(scoped(Q, N))]))) :- atom(N), cpp_ab_path(P, N, P1), cpp_ab_key(P1, K).
+cpp_ab_class_(using(_, namespace(X)), _, using-X).
+cpp_ab_class_(template(_, _, J), P, E) :- cpp_ab_class_(J, P, E).
+cpp_ab_class_(I, P, E) :- ( I = extern_c(_, Js) ; I = include(_, _, file(_, _, unit(Js))) ), is_list(Js), cpp_ab_class(Js, P, E).
+cpp_ab_class_(namespace(_, N, Js), P, E) :- is_list(Js), ( atom(N), N \== anon -> append(P, [N], P1) ; P1 = P ), cpp_ab_class(Js, P1, E).
+cpp_ab_path(P, scoped(Q, N), P1) :- !, atom(N), is_list(Q), ( Q = [global|Q1] -> append(Q1, [N], P1) ; append(P, Q, P2), append(P2, [N], P1) ).
+cpp_ab_path(P, N, P1) :- atom(N), append(P, [N], P1).
+cpp_ab_key(P, K) :- \+ ( member(X, P), \+ atom(X) ), atomic_list_concat(P, '.', K).
+%% c(Members, Aggregate), its bases as members before its own
+cpp_ab_def(B, N, c(Ms, Agg)) :- nonvar(B), B = base(_, [S]), ( S = class(K, N, Bs, Ms0), K \== union ; S = struct(N, Ms0), Bs = [] ), is_list(Ms0), findall(member(base([], [typedef(X)]), '$base', none), member(base(_, X), Bs), BMs), length(Bs, NB),
+    append(BMs, Ms0, Ms), ( length(BMs, NB), \+ member(ctor(_, _, _, _, _), Ms) -> Agg = yes ; Agg = no ).
+%% the walk of the units; R the result type of the function whose body is walked
+cpp_ab_walk(T, _, T) :- \+ compound(T), !.
+cpp_ab_walk(str(S), _, str(S)) :- !.
+cpp_ab_walk(T, _, _) :- arg(1, T, L), integer(L), functor(T, F, _), memberchk(F, [declaration, return, expr, function, method, ctor, declare]), nb_setval('$cpp_ab_line', L), fail.   % the line that a refusal names
+cpp_ab_walk(function(L, St, R, N, Ps, V, B0), _, function(L, St, R, N, Ps, V, B)) :- !, ( N = scoped(Q, _), is_list(Q) -> true ; Q = [] ), cpp_ab_in(Q, B0, R, B).
+cpp_ab_walk(method(L, Qs, R, N, Ps, V, B0), _, method(L, Qs, R, N, Ps, V, B)) :- !, cpp_ab_walk(B0, R, B).
+cpp_ab_walk(lambda(Cs0, Ps, R, B0), _, lambda(Cs, Ps, R, B)) :- !, cpp_ab_walk(Cs0, none, Cs), cpp_ab_walk(B0, R, B).
+cpp_ab_walk(namespace(L, N, Js0), R, namespace(L, N, Js)) :- !, ( atom(N), N \== anon -> Q = [N] ; Q = [] ), cpp_ab_in(Q, Js0, R, Js).
+cpp_ab_walk(block(Ss0), R, block(Ss)) :- is_list(Ss0), !, nb_getval('$cpp_ab', Tab), cpp_ab_stmts(Ss0, R, Ss), nb_setval('$cpp_ab', Tab).
+cpp_ab_walk(return(L, init(Is)), R, return(L, V)) :- !, cpp_ab_list(R, init(Is), V0), cpp_ab_args(V0, none, V).
+cpp_ab_walk(var(N, T, init(Is)), R, var(N, T, V)) :- !, cpp_ab_list(T, init(Is), V0), cpp_ab_args(V0, R, V).
+cpp_ab_walk(class(K, N, Bs, Ms0), R, class(K, N, Bs, Ms)) :- !, ( atom(N), N \== anon -> Q = [N] ; Q = [] ), nb_getval('$cpp_ab_at', P), append(P, Q, P1), nb_setval('$cpp_ab_at', P1), cpp_ab_members(Ms0, Ms0, Ms1), nb_setval('$cpp_ab_at', P), cpp_ab_in(Q, m(Ms1), R, m(Ms)).
+cpp_ab_walk(ctor_def(L, C, Qs, Ps, Is0, B0), R, ctor_def(L, C, Qs, Ps, Is, B)) :- is_list(Is0), cpp_ab_name(C, [c(Ms, _)]), !, cpp_ab_inits(Is0, Ms, Is1), cpp_ab_args(Is1, R, Is), cpp_ab_walk(B0, none, B).
+cpp_ab_walk(braced_temp(call(id(C), As0)), R, braced_temp(call(id(C), As))) :- !, cpp_ab_exprs(base([], [typedef(C)]), As0, As1), cpp_ab_args(As1, R, As).
+cpp_ab_walk(new_brace(T, As0), R, new_brace(T, As)) :- !, cpp_ab_exprs(T, As0, As1), cpp_ab_args(As1, R, As).
+cpp_ab_walk(call(id(F), [I0]), R, call(id(F), As)) :- nonvar(I0), I0 = init(_), cpp_ab_record(base([], [typedef(F)])), !, cpp_ab_list(base([], [typedef(F)]), I0, I1), cpp_ab_args([I1], R, As).
+cpp_ab_walk(T0, R, T) :- cpp_ab_args(T0, R, T).
+cpp_ab_in(Q, T0, R, T) :- nb_getval('$cpp_ab_at', P), ( Q == [] -> true ; append(P, Q, P1), nb_setval('$cpp_ab_at', P1) ), cpp_ab_args(T0, R, T1), nb_setval('$cpp_ab_at', P), T = T1.
+cpp_ab_args(T0, R, T) :- ( compound(T0), \+ T0 = block(_) -> T0 =.. [F|As0], cpp_ab_each(As0, R, As), T =.. [F|As] ; compound(T0) -> cpp_ab_walk(T0, R, T) ; T = T0 ).
+cpp_ab_each([], _, []).
+cpp_ab_each([A0|As0], R, [A|As]) :- cpp_ab_walk(A0, R, A), cpp_ab_each(As0, R, As).
+%% a block's statements: a class and a typedef of its own hide the names of outside it from there on
+cpp_ab_stmts([], _, []).
+cpp_ab_stmts([S0|Ss0], R, [S|Ss]) :- nb_getval('$cpp_ab_at', P), findall(E, cpp_ab_class_(S0, P, E), Es), ( Es == [] -> true ; nb_getval('$cpp_ab', Tab0), append(Es, Tab0, Tab), nb_setval('$cpp_ab', Tab), nb_getval('$cpp_ab_loc', L0), findall(E, cpp_ab_class_(S0, [], E), Ls), append(Ls, L0, L1), nb_setval('$cpp_ab_loc', L1) ),
+    cpp_ab_walk(S0, R, S), cpp_ab_stmts(Ss0, R, Ss).
+cpp_ab_members([], _, []).
+cpp_ab_members([default_init(N, I0)|Ms0], All, [default_init(N, I)|Ms]) :- member(member(T, N, _), All), !, cpp_ab_list(T, I0, I), cpp_ab_members(Ms0, All, Ms).
+cpp_ab_members([ctor(L, Qs, Ps, Is0, B)|Ms0], All, [ctor(L, Qs, Ps, Is, B)|Ms]) :- is_list(Is0), !, cpp_ab_inits(Is0, All, Is), cpp_ab_members(Ms0, All, Ms).
+cpp_ab_members([M|Ms0], All, [M|Ms]) :- cpp_ab_members(Ms0, All, Ms).
+%% a constructor's member initializers, `m{ 9, { 8, 7 }, 6 }' and `m({ ... })', by the members' types
+cpp_ab_inits([], _, []).
+cpp_ab_inits([init(N, As0)|Is0], All, [init(N, As)|Is]) :- member(member(T, N, _), All), is_list(As0), cpp_ab_record(T), !,
+    ( As0 = [init(Js)], is_list(Js), \+ ( member(J, Js), \+ J = item([], _) ) -> findall(V, member(item([], V), Js), As1) ; As1 = As0 ), cpp_ab_exprs(T, As1, As), cpp_ab_inits(Is0, All, Is).
+cpp_ab_inits([I|Is0], All, [I|Is]) :- cpp_ab_inits(Is0, All, Is).
+cpp_ab_exprs(T, As0, As) :- findall(item([], A), member(A, As0), Is0), cpp_ab_list(T, init(Is0), init(Is)), findall(A, member(item([], A), Is), As).
+%% a list for an object of the type, as it is where the walk does not take it whole
+cpp_ab_list(T, V0, V) :- ( nonvar(T), nonvar(V0), V0 = init(Is0), is_list(Is0), \+ ( member(It, Is0), \+ It = item([], _) ), cpp_ab_list_(T, Is0, Is) -> V = init(Is) ; V = V0 ).
+cpp_ab_list_(arr(_, T), Is0, Is) :- !, findall(item([], V), ( member(item([], V0), Is0), cpp_ab_list(T, V0, V) ), Is).
+cpp_ab_list_(ref(_, T), Is0, Is) :- !, cpp_ab_list_(T, Is0, Is).
+cpp_ab_list_(rref(_, T), Is0, Is) :- !, cpp_ab_list_(T, Is0, Is).
+cpp_ab_list_(base(_, [S]), Is0, Is) :- cpp_ab_named(S, N), cpp_ab_name(N, Ds), Ds \== [], findall(Is1, ( member(D, Ds), ( D = c(Ms, _), cpp_ab_fields(Ms, Fs), cpp_ab_put(Fs, Is0, Is2) -> Is1 = Is2 ; D = as(T), cpp_ab_list_(T, Is0, Is2) -> Is1 = Is2 ; Is1 = Is0 ) ), Rs0), sort(Rs0, Rs),
+    ( Rs = [Is] -> true ; nb_getval('$cpp_ab_line', L), throw(error(not_lowered(anonymous_struct_list), where(file, line(L)))) ).   % two classes of one name that take the list otherwise
+cpp_ab_named(typedef(N), N).
+cpp_ab_named(struct(N, _), N).
+cpp_ab_named(class(_, N, _, _), N).
+cpp_ab_record(T) :- nonvar(T), T = base(_, [S]), cpp_ab_named(S, N), cpp_ab_name(N, Ds), member(D, Ds), ( D = c(_, _) ; D = as(T1), ( T1 = arr(_, _) ; cpp_ab_record(T1) ) ), !.
+%% what a name stands for: from the path of the walk outward, a using-directive's namespace; at a typed site an instance's
+%% template, a local class by its bare name, and a class by the last of its path, which is its name where no other class has it
+cpp_ab_name(tmpl(N, _), Ds) :- !, cpp_ab_name(N, Ds).
+cpp_ab_name(scoped(Q, N0), Ds) :- !, ( N0 = tmpl(N, _) -> true ; N = N0 ), nb_getval('$cpp_ab', Tab), nb_getval('$cpp_ab_at', P), ( Q = [global|Q1] -> P0 = [] ; is_list(Q), Q1 = Q, P0 = P ), append(Q1, [N], Q2),
+    ( cpp_ab_outward(P0, P2), append(P2, Q2, P3), cpp_ab_key(P3, K), memberchk(K-D, Tab) -> Ds = [D] ; Ds = [] ).
+cpp_ab_name(N, Ds) :- atom(N), nb_getval('$cpp_ab', Tab), nb_getval('$cpp_ab_at', P),
+    (   cpp_ab_outward(P, P2), append(P2, [N], P3), cpp_ab_key(P3, K), memberchk(K-D, Tab) -> Ds = [D]
+    ;   findall(D, ( member(using-X, Tab), ( X = scoped(Q, X1) -> append(Q, [X1, N], P3) ; P3 = [X, N] ), cpp_ab_key(P3, K), memberchk(K-D, Tab) ), Ds1), Ds1 \== [] -> Ds = Ds1
+    ;   catch('$cpp_inst'(N, inst(G, _)), _, fail) -> cpp_ab_name(G, Ds)
+    ;   sub_atom(N, B, _, _, '.local_') -> sub_atom(N, 0, B, _, M), nb_getval('$cpp_ab_loc', Ls), findall(D, member(M-D, Ls), Ds)
+    ;   P == typed, \+ catch(cpp_lib_class(N), _, fail), atomic_list_concat(Xs, '.', N), last(Xs, M), atom_concat('.', M, M1), nb_getval('$cpp_ab_loc', Ls), append(Tab, Ls, Tab1), findall(D, ( member(K-D, Tab1), ( K == M ; atom_concat(_, M1, K) ) ), Ds) ), !.
+cpp_ab_name(_, []).
+cpp_ab_outward(typed, P2) :- !, P2 = [].
+cpp_ab_outward(P, P).
+cpp_ab_outward(P, P2) :- append(P1, [_], P), cpp_ab_outward(P1, P2).
+%% where the desugaring knows the type of a list as it is written: an argument's and an assignment's
+cpp_ab_here(T0, V0, V) :- nb_current('$cpp_ab_at', typed), nb_getval('$cpp_in_lib', no), nonvar(V0), V0 = init(_), ccl_unref(T0, T), cpp_ab_list(T, V0, V), V \== V0.
+cpp_ab_params([P|Ps], [A0|As0], [A|As]) :- !, ( ( P = param(T, _) ; P = param(T, _, _) ), cpp_ab_here(T, A0, A) -> true ; A = A0 ), cpp_ab_params(Ps, As0, As).
+cpp_ab_params(_, As, As).
+cpp_ab_fields([], []).
+cpp_ab_fields([member(_, anon, W)|Ms], Fs) :- W \== none, !, cpp_ab_fields(Ms, Fs).
+cpp_ab_fields([member(T, N, _)|Ms], [f(T, D)|Fs]) :- !, ( member(default_init(N, D0), Ms) -> D = D0 ; D = init([]) ), cpp_ab_fields(Ms, Fs).
+cpp_ab_fields([nested(B)|Ms], [g(Gs)|Fs]) :- cpp_ab_def(B, anon, c(Ns, _)), !, cpp_ab_fields(Ns, Gs), cpp_ab_fields(Ms, Fs).
+cpp_ab_fields([nested(base(_, [U]))|Ms], [u|Fs]) :- ( U = union(anon, _) ; U = class(union, anon, _, _) ), !, cpp_ab_fields(Ms, Fs).
+cpp_ab_fields([_|Ms], Fs) :- cpp_ab_fields(Ms, Fs).
+cpp_ab_put(_, [], []) :- !.
+cpp_ab_put([], Is, Is) :- !.
+cpp_ab_put([f(T, _)|Fs], [item([], V0)|Is0], [item([], V)|Is]) :- ( V0 = init(_) -> true ; \+ T = arr(_, _), \+ cpp_ab_record(T), \+ catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail) ), !, cpp_ab_list(T, V0, V), cpp_ab_put(Fs, Is0, Is).
+cpp_ab_put([u|Fs], [I|Is0], [I|Is]) :- !, cpp_ab_put(Fs, Is0, Is).
+cpp_ab_put([g(Gs)|Fs], [item([], init(Js0))|Is0], Is) :- !, \+ ( member(J, Js0), \+ J = item([], _) ), cpp_ab_put(Gs, Js0, Js), length(Js, M), cpp_ab_flat(Gs, Ds, []), length(Ds, N),
+    (   M > N -> cpp_ab_flat(Fs, DFs, []), findall(item([], init([])), member(_, DFs), Is1), Js1 = Js   % one too many in the inner list: too many in the whole, the error of the rest
+    ;   Is0 == [] -> Js1 = Js
+    ;   length(Pre, M), append(Pre, Zs0, Ds), ( member(Z, Zs0), ck_sub_term(X, Z), nonvar(X), X = id(_) -> nb_getval('$cpp_ab_line', L), throw(error(not_lowered(anonymous_struct_default), where(file, line(L)))) ; true ), findall(item([], Z), member(Z, Zs0), Zs), append(Js, Zs, Js1) ),   % a default initializer that names something is the class's scope's, and is refused here
+    ( nonvar(Is1) -> true ; cpp_ab_put(Fs, Is0, Is1) ), append(Js1, Is1, Is).
+cpp_ab_put([g(Gs)|Fs], Is0, Is) :- append(Gs, Fs, Fs1), cpp_ab_put(Fs1, Is0, Is).
+%% a field's own value where the list gives it none: its default member initializer, or `{}'
+cpp_ab_flat([], Ds, Ds).
+cpp_ab_flat([g(Gs)|Fs], Ds, T) :- !, cpp_ab_flat(Gs, Ds, T1), cpp_ab_flat(Fs, T1, T).
+cpp_ab_flat([F|Fs], [D|Ds], T) :- ( F = f(_, D0) -> D = D0 ; D = init([]) ), cpp_ab_flat(Fs, Ds, T).
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the
@@ -1564,6 +1677,7 @@ cpp_item(declaration(L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs]), Out) 
     cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !,
     T1 = base(Q, [typedef(tmpl(TN, Args))]), ( B0 = base(Q0, [typedef(TN0)]) -> B1 = base(Q0, [typedef(tmpl(TN, Args))]) ; B1 = B0 ),
     cpp_item(declaration(L, Sto, B1, [var(N, T1, I)|Vs]), Out).
+cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, T0, ctor([init(Items)])), Vs0), cpp_paren_list(T0, Items), !, findall(V, ( member(V0, Vs0), ( V0 = var(N, T1, ctor([init(Is)])), cpp_paren_list(T1, Is) -> V = var(N, T1, init(Is)) ; V = V0 ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).   % `Q t({ 5, 6 });' (1.6.196)
 cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, ctor(As)), Vs0), cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- ccl_std_at_least(20), cpp_paren_agg_vars(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % C++20'S PARENTHESIZED AGGREGATE INITIALIZATION AT NAMESPACE SCOPE (cpp_paren_aggregate/2, 0.197): `P g(1, 2);' reached the lowering as `global_init(ctor([1, 2]))'
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _), Vs0), cpp_member_path_class(Path, _), !,

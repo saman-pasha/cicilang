@@ -202,7 +202,29 @@ dstore|k|dstore1.c|-D_GNU_SOURCE
 dstore|k|dstore1.c|-U__linux__ -DFOO=3
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z1 -DNAME=z1
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z2 -DNAME=z2
+dstore|k|dstore3.c|
+dstore|k|dstore3.c|-D_GNU_SOURCE
+dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z1 -DDCL4=z1
+dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z2 -DDCL4=z2
 cmdmac|r|cmdmac1.c|-w
 cmdmac|r|cmdmac1.c|-w -DBUFSIZ=4
 cmdmac|r|cmdmac1.c|-w -DINT_MAX=4 -DBUFSIZ=1 -DEOF=2
 cmdmac|r|cmdmac1.c|-w -DOWN2=5 -DDEFLT=7 -UBUFSIZ
+anonbr|r|anonbr1.cpp|-Wl,--no-as-needed -lc++abi
+anonbr|r|anonbr1.cpp|-Wl,--no-as-needed -lc++abi -std=c++23
+anonbr|r|anonbr2.cpp|-Wl,--no-as-needed -lc++abi
+anonbr|w|anonbr3.cpp|
+anonbr|r|anonbr4.cpp|
+anonbr|r|anonbr5.cpp|
+anonbr|r|anonbr6.cpp|
+anonbr|f|anonbr7.cpp|
+anonbr|r|anonbr8.cpp|
+anonbr|r|anonbr9.cpp|
+anonbr|w|anonbr10.cpp|
+anonbr|f|anonbr11.cpp|
+agglist|r|agglist1.cpp|
+agglist|r|agglist1.cpp|-std=c++20
+agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi
+agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
+agglist|w|agglist3.cpp|
+agglist|w|agglist4.cpp|
