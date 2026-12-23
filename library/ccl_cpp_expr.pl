@@ -4,6 +4,7 @@
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
+cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
     (   cpp_class_of_type_of(X1, C), cpp_polymorphic(C) -> E = rtti_dyn(X1)            % a polymorphic object: its DYNAMIC type, through its table's prefix
     ;   X1 == nullptr -> E = rtti(ext('_ZTIDn'))   % `nullptr' is a std::nullptr_t (0.180)
@@ -2853,8 +2854,10 @@ cpp_targs_settled([A|As]) :- ( cpp_is_type(A) -> true ; cpp_settled_value(A) -> 
 %% was `uint(5)' no longer turned into an int, and `S<5u>{}' over `template <auto N>' reached the lowering as the template-id)
 cpp_settled_value(A) :- compound(A), functor(A, F, 1), memberchk(F, [int, uint, long, ulong, chr, wchr, u16chr, u32chr, bool]), !.
 cpp_settled_value(cast(base(_, _), X)) :- cpp_settled_value(X).
+cpp_settled_value(cast(memptr(_, Q, _), _)) :- is_list(Q), memberchk(mname(_), Q), !.   % a pointer to member (1.6.196, cpp_member_targ/2)
 cpp_settled_value(id(F)) :- atom(F), cpp_nttp_fn_name(F), !.   % A FUNCTION'S NAME OR ADDRESS names its instance too (0.206): `NF<is_odd>()', libc++ 21's
 cpp_settled_value(addr(id(F))) :- atom(F), cpp_nttp_fn_name(F), !.   % `__nttp_not_fn_t<_Fn>()', is a temporary of the instance, where it was refused `expr(tmpl(...))'
+cpp_settled_value(id(N)) :- atom(N), nb_getval('$cpp_in_lib', no), \+ cpp_local(N), cpp_ref_targ(id(N), _), !.   % the object of a reference parameter (1.6.196): `W<k>()' over `template <const int &R>'
 %% a name the program declares as a function (0.206)
 cpp_nttp_fn_name(F) :- catch(ccl_type_of(id(F), T), _, fail), nonvar(T), T = fn(_, _, _).
 %% A TYPE'S NAME CALLED: a temporary of the class it names, an aggregate of the items, the cast it looks like, or

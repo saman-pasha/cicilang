@@ -9103,6 +9103,8 @@ ir_odr_link(_, linkonce_odr).
 %% a symbol that names what is its unit's own: a reference to a name of internal linkage, which the mangler noted
 %% (`'$cpp_ita_lref'', cpp_ita_extname/2), and an unnamed namespace's segment, `12_GLOBAL__N_1', the same text in every unit --
 %% `namespace { template<class T> int at(T) ... }' in two units was one weak instance, and the second unit ran the first's body
+%% ... and a closure's `$_N' and a local class's local name in a function that no other unit holds (1.6.196, cpp_lown_note/2): `call([] {
+%% return 3; })' in two units, at file scope or in two `static int late()', was one `_Z4callI3$_0EiT_', and each unit ran the first's
 ir_sym_unit_own(S) :- sub_atom(S, _, _, _, '12_GLOBAL__N_1'), !.
 ir_sym_unit_own(S) :- catch('$cpp_ita_lref'(F), _, fail), sub_atom(S, _, _, _, F), !.
 %% A VARIABLY MODIFIED PARAMETER'S BOUNDS ARE EVALUATED ON ENTRY (C 6.9.1/10; 0.197): `int a[n][n]' is the pointer `int (*a)[n]', whose

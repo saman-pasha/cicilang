@@ -3915,7 +3915,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   where it was an `int` on every machine until 1.6.181, and C's `L'a'` and `L"x"`'s elements are of that type too, `ccl_type_of/2`
   and `ir_expr_/4` by `ir_wchar_words/1`, where they were `wchar_t` of no integer that `_Generic` took; fixtures
   `test/c/run/widechars.c` and `widechars2.c`, a file that declares no `wchar_t`, the compile gate's and the cross gate's),
-  `max_align_t`, `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads as C's cast), `offsetof` over `__builtin_offsetof`;
+  `max_align_t`, clang's struct of a `long long` and a `long double`, 32 bytes, and a `long double` on Apple alone (1.6.196: it was
+  one on every machine, 16 bytes, its symbol `e` for `11max_align_t`, and an overload over both an `invalid redefinition`;
+  `maxalign1.c`, `maxalign2.cpp`), `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads as C's cast), `offsetof` over `__builtin_offsetof`;
   at C23 `nullptr_t` and `unreachable()`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include
   <stddef.h>` and the others clang's header names, on every inclusion, as clang's header clears it (0.179): left defined, it made
   every later inclusion one more request, which libc++ 18's `<stddef.h>` answers by `#include_next` alone -- so at C++23, whose
@@ -7835,6 +7837,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   road; a member the class declares itself with the same parameter types hides the base's ([namespace.udecl]/15,
   `cpp_fwd_hidden`). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
   base has no sub-object and no hop (`cpp_base_hops`). `usingbase.cpp`, `overloaded.cpp`. (0.121)
+- TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local]; the reader's `ccl_class_twin/6`): a local
+  class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
+  ... }; ... }` of one text on one line, a macro's two uses, was one class: one static local, one type. The second on a
+  line holds an empty typedef of its rank, so its text is its own. `twolocal1.cpp`. (1.6.196)
+- A LAMBDA'S AND AN `auto` FUNCTION'S FIRST RETURN IS TYPED WITH THE BLOCK'S OWN TYPES DECLARED (1.6.196;
+  `cpp_first_return_plain/3`): a plain struct, a union and an enumeration of the block, and a class of its object's
+  declaration, under the names that `cpp_stmts/3` gives them: `[](int t) { struct Q { int t; }; Q q{t}; return q.t;
+  }(1)` was `not lowered yet: lambda_result_type`. `closure4.cpp`, `closure5.cpp`. (1.6.196)
 - A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int v) { ... } } o;` (1.6.22), is the
   class and then the declaration of its objects by its name, each object's type too, by its elaborated name since 1.6.71
   (`cpp_subst_term/4` in `cpp_stmts/3`, `cpp_sco_tag/3`), as an unnamed one was: `o.m(1)` was `not lowered yet:
@@ -14550,6 +14560,45 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `t<arr>' of `template <int *P>' is the array's first element's address, a subobject of the array by its element's type,
   `_Z1tIXadsoiL_Z3arrEEEEvv', and a namespace's array `XadsolL_ZN1n2laEEEE' (cpp_ita_value/3); the instance kept this
   compiler's name, `t.arr'. Gated by the driver gate's check of `test/cpp/arrargs.cpp` against clang++'s symbols. (1.6.159)
+- A CLOSURE THAT A HEADER GIVES TO MORE THAN ONE UNIT IS ONE DEFINITION, UNDER CLANG++'S NAME, WHEREVER IT STANDS
+  (1.6.196; Itanium 5.1.8 <closure-type-name>, clang's getCurrentMangleNumberContext): in an inline variable's
+  initializer, `_ZNK3lamMUliE_clEi`; in a default member initializer, `_ZNK1S1aMUlvE_clEv`; in a default argument of a
+  member function, `d_`, counted from the last parameter, `_ZZN1S1mEiEd_NKUlvE_clEv`; in a `constexpr` function, which
+  is inline (`cpp_cx_fn/1`); and what a generic lambda's body holds, by the operator's instance,
+  `_ZZZ3genvENK3$_0clIiEEDaT_EN1L1gEv`. A default argument's and a default member initializer's lambda is marked where
+  the function and the class note it (`cpp_dctx_mark/3`, among its captures; `cpp_dctx_encl/2`), and a free function's
+  default argument is a closure of file scope, as clang++'s. Each was named in the function whose call or constructor
+  evaluated it, `internal` or under the unit's tag: linked with a clang++ unit of the same header a static local of the
+  lambda was two objects, and the caller's own closures took the next numbers, so that two units' one symbol was two
+  bodies. A GENERIC LAMBDA'S INSTANCE HAS CLOSURES AND LOCAL CLASSES OF ITS OWN (`cpp_fsig_root/2`, `cpp_lctx/2`): over
+  an int and over a double they were one class. ONE OF NO LINKAGE, in a function that no other unit holds up to the
+  outermost (`cpp_lodr/1`), AND EACH INSTANCE OVER IT IS ITS UNIT'S OWN (`cpp_lown_note/2`, `ir_sym_unit_own/1`): two
+  units' `static int g = call([] { return 3; });` with 3 and 4 were one `_Z4callI3$_0EiT_`, and so were two `static int
+  late()` through theirs: both read the first's, with no word. Gated by the C++ gate's pair
+  `test/cpp/link/closures_*.cpp`, both ways with clang++'s, and `closure1.cpp` to `closure7.cpp` in `test/c/group196/G`.
+  AN INLINE VARIABLE'S GUARD is the ABI's too, `_ZGV2iv`, eight bytes (`cpp_ita_guard_of/2`): under a name of this
+  compiler's each compiler's first unit made the object, constructed twice in a program of the two;
+  `test/cpp/link/inlinevars_*.cpp`. (1.6.196)
+- A TEMPLATE ARGUMENT OF EVERY KIND IS SPELLED (1.6.196; Itanium 5.1.5.4 <template-arg>; `cpp_ita_value/6`,
+  `cpp_ita_ext/4`): a pointer to member by the member's name, `XadL_ZN1A1aEEE`, which a template's argument keeps
+  (`cpp_member_targ/2`, the qualifier `mname(N)`) -- `t<&U::p>` and `t<&U::q>` over a union's members at one offset were
+  one instance, and `M<&A::f>()` was refused --; a function by its encoding once (`XadL_Z6_Z2gfiiEE` before); an object
+  that a reference parameter names, `L_Z1kE`, converted to the reference's const type `XcvRKiL_ZN1n2obEEE`; a value of
+  class type, `Xtl1KLi1EEE`, the zeros at its end left out (`cpp_ita_agg/3`); a null pointer by its parameter's type,
+  `LDn0E` of a placeholder; a template, `1VE`, with the parameter's own list before it where the argument's is another,
+  `TtTyTpTyE` (`cpp_ita_ttp_same/2`; the reader keeps the list of each template template parameter of the program). A
+  parameter's dependent type is declared before its value, `TnRKT_`; the pattern's `typename T::type` is `NT_4typeE`,
+  `V<V<T>>` and `C<int>` over a template parameter theirs; a conversion function template `_ZN1Ocv1VIT_EIiEEv` and an
+  operator template. Each name inside is read against the symbol's own substitutions. A vector of GCC's `vector_size`
+  and clang's `ext_vector_type` are two types, and a function's `abi_tag` stands after its name, `_Z3u18B5cxx11v`. Each
+  kept a name of this compiler's, which no unit of clang++'s finds. `mangle1.cpp` to `mangle3.cpp` in
+  `test/c/group196/G`, each linked with a unit that names clang++'s symbols. (1.6.196)
+- THE ARGUMENT OF A REFERENCE PARAMETER IS THE OBJECT, NOT ITS VALUE (1.6.196; [temp.arg.nontype]/2, [temp.type]/2.7;
+  `cpp_ref_targs/2`, `cpp_ref_targ/2`, `cpp_targ_bound/3`): over `const int k = 3; static const int s = 3;` a `template
+  <const int &R> int &cnt() { static int n; return n; }` had one instance for k and s, `cnt.3`, by the constant that
+  each name folds to, so the two shared n, with no word, and `&R` was `cannot take the address of an rvalue`. Where the
+  program has such a template each argument written for the parameter is marked before anything folds it.
+  `reftarg1.cpp`, `reftarg2.cpp`. (1.6.196)
 - A TEMPLATE'S INSTANCE OVER A NAME OF INTERNAL LINKAGE IS ITS UNIT'S OWN (1.6.165; [basic.link]/3, [temp.arg.nontype];
   `cpp_note_internal_names/2`, `cpp_ita_extname/2`, `cpp_ita_scoped_name/3`, `cpp_ita_lref/2`, `ir_sym_unit_own/1`,
   `ir_odr_link/2`): a `static` object, array or function at file scope or in a namespace, and a const object that no
@@ -17744,6 +17793,10 @@ in the first topic (The ccllib gate).
   was `no owner behind`, and so were `g = end + 1` into a global, `*rest = end` through a parameter and `c->at = end`
   into a parameter's struct. `test/c/run/outparam.c`, in C and as C++; `test/c/safe/sum_of_loose.c`, the sum of a loose
   pointer whose memory is never freed, refused. (0.99, 0.100, 0.299)
+- A `std::type_info` LIVES AS LONG AS THE PROGRAM ([expr.typeid]/1, /7; 1.6.196): `&typeid(X)` and the result of its
+  `name()` are static storage (`ck_static_value/1`), `const std::type_info *a; { a = &typeid(S); }` was `plain pointer
+  not consumed`; and `typeid` is an lvalue (`cpp_lvalue/1`), so a reference binds it, which was refused. `typeid1.cpp`,
+  `typeid2.cpp`. (1.6.196)
 - A value that lives as long as the program is never fresh (`ck_static_value/1`): a narrow or wide string literal,
   `&global`, a global array or function, arithmetic on one, a conditional of two. So a vtable store is no fresh value.
   So is a pointer that the C library answers from its own static storage (C17 7.11.1.1, 7.11.2.1, 7.22.4.6, 7.24.6.2,
@@ -25571,15 +25624,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
-  -- as clang++ 18 spells them. What it does not spell keeps this compiler's name: a const object for a
-  reference parameter, which is named by its value, `LRKi3E`, where clang++ names the object, `L_ZL1kE` (found by 1.6.165's
-  probes, which gave a name of internal linkage clang++'s `L_ZL` and its instance a local symbol); a lambda in a default
-  argument (`d_`) and in a default member
-  initializer (clang's `N1D2fpMUliE_E`; this compiler names it in the constructor whose walk makes it), the local entities of a generic lambda's call
-  operator, a closure made in a library's walk. The `$_N` numbers are the order the walk makes the closures, where
-  clang's are the order its code generation first names them. Two local classes of one text on one line of one function
-  are one class (a local class keeps its line, no place in it). The reader drops `constexpr` on a free function, so a
-  closure there is `$_N` where clang's is `Ul`.
+  -- as clang++ 18 spells them, and since 1.6.196 a program's template's every argument. A closure made in a library's
+  walk keeps this compiler's name with its unit's tag, and so do its instances, which no other unit names; the `$_N`
+  numbers, of names that no other unit sees, are the order the walk makes the closures, where clang's are the order its
+  code generation first names them (`typeid(l).name()` of two lambdas of one function used in the other order shows it).
 - On a Mac a C++ program is linked by `c++` against the system's libc++, not the tree whose headers it was read from
   (`ccl_link_libs/1` names no library there), its experimental archive alone the tree's (0.251); the headers'
   availability marks, which read the deployment target (`pp_macos_min/1`), keep the program to what the system's library
