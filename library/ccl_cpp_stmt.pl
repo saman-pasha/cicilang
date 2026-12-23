@@ -777,6 +777,8 @@ cpp_lvalue(comma(_, B)) :- cpp_lvalue(B).   % A COMMA IS OF ITS RIGHT OPERAND'S 
 cpp_lvalue(assign(_, _, _)).   % ... AN ASSIGNMENT IS AN LVALUE, its left operand ([expr.ass]/1), a compound one too; a class's written operator= is a call by here, its result's category the call's
 cpp_lvalue(preinc(_)).         % ... AND SO IS A PREFIX ++ OR -- ([expr.pre.incr]/1); a postfix one is a prvalue
 cpp_lvalue(predec(_)).
+cpp_lvalue(rtti(_)).           % ... AND typeid's, an lvalue of const std::type_info ([expr.typeid]/1; 1.6.196): `const std::type_info &ti = typeid(x);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(x)))'
+cpp_lvalue(rtti_dyn(_)).
 cpp_xvalue_object(move(_)).
 cpp_xvalue_object(call(scoped(_, move), _)).
 cpp_xvalue_object(ccast(_, rref(_, _), _)).

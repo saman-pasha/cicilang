@@ -20627,6 +20627,10 @@ in the first topic (The ccllib gate).
 - A REFERENCE TO CONST OVER A BIT-FIELD binds a temporary of its value (1.6.196; [class.bit]/3, [dcl.init.ref]/5.4;
   `ir_ref_converts/3`, `cpp_bitfield_width/2`, one of an anonymous struct or union in the object among them), where it
   was `address of bit-field requested`. Fixtures `refbits1.cpp` and `refbits2.cpp` of `test/c/group196/E`. (1.6.196)
+- typeid's RESULT IS AN LVALUE (1.6.196; [expr.typeid]/1; `cpp_lvalue/1`'s `rtti` and `rtti_dyn`): `const std::type_info
+  &ti = typeid(x);`, `const auto &q = typeid(b);`, a member reference's initializer and a returned reference bind it,
+  where a reference's initializer made a temporary of it, `not lowered yet: expr(rtti_dyn(id(x)))`. (`group196/D`
+  typeidref.)
 
 ### Statics, globals and initializers
 
