@@ -186,6 +186,8 @@ ccl_const_eval(ccast(_, T, F), V) :- ccl_float_operand(F, X), ccl_resolve_type(T
 ccl_const_eval(cast(T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval(ccast(_, T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval('$narrow_checked'(_, E), V) :- !, ccl_const_eval(E, V).   % `int{x}' as the reader marks it (1.6.79)      % C++'s own casts, a functional one among them: `type(~0)' folds as `(type) ~0' does
+ccl_const_eval(sizeof_type(T), V) :- nb_current('$ccl_cv_ub', none), !, ccl_cv_unwatched(sizeof_type(T), V).   % ... an operand's undefined step is no step of the constant (1.6.196, ccl_const_ub/2)
+ccl_const_eval(sizeof(E), V) :- nb_current('$ccl_cv_ub', none), !, ccl_cv_unwatched(sizeof(E), V).
 ccl_const_eval(sizeof_type(T), V) :- !, \+ ccl_c_vla_type(T), ccl_sizeof_value(T, V).   % C's array type whose bound is no constant expression is no constant's operand (1.6.185, ccl_c_vla_type/1). A SIZE IS ONE ANSWER (0.117): the resolver leaves alternatives, and a test that backtracked into the fold (a static assertion) met a 0 after the right 16
 %% GCC'S `__atomic_always_lock_free(size, ptr)' (0.194), which libc++'s `is_always_lock_free' asks and libc++ 21's atomic_ref with
 %% an aligned pointer: 1 for a size of 1, 2, 4 or 8 bytes -- the default CPU's lock-free widths; 16 needs cmpxchg16b -- where
@@ -218,7 +220,13 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% and libc++'s `-((intmax_t(1) << (sizeof(intmax_t) * CHAR_BIT - 1)) + 1)' is INTMAX_MAX -- it was +2^63 here, the sum 2^63 + 1, the negation
 %% -2^63 - 1, and every `__no_overflow<...>::value' of <chrono> false, so no duration converted to another. An operand with no type
 %% (a name the tables lack) keeps the mathematical shift.
-ccl_const_eval(bin('<<', A, B), V) :- !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op('<<', X, Y, V0), ccl_shl_wrap(A, V0, V).
+%% ... AND A COUNT THAT C LEAVES UNDEFINED IS CLANG'S (1.6.196; C17 6.5.7/3, clang's VisitBinaryOperator): a negative count is the other
+%% shift by its magnitude, and a count past the width is held to the width less one, so that `1 << -1' is 0, `7 >> -1' 14 and `(1 << 40)'
+%% the shift by 31, the type's least value -- the word of the shift was said and the value was the mathematical one's: `2 + (1 << 40)' was
+%% 2 for clang's -2147483646, `1u << 35' 0 for 2147483648, and `int e = 1 << -1;' was `not lowered yet' (ccl_cv_shift/5)
+ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_cv_shift(Op, A, X, Y, V).
+ccl_const_eval(bin(Op, A, B), V) :- nb_current('$ccl_cv_ub', none), memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
+    ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
 %% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's
 %% type, at any level that no pointer stands above -- `sizeof(int[(1, 2)])', `sizeof(int[k])' of a const object --, whose size
@@ -294,25 +302,42 @@ ccl_body_constant(N, V) :- nb_current('$cpp_lconsts', LC), memberchk(N-V0, LC), 
 %% and only the rest asks the operands' types: where their common type is unsigned, the operands are converted to it, the operation is
 %% done, and the result wraps to it (a comparison answers 0 or 1). `#if' has an evaluator of its own, every type 64 bits wide there
 %% (1.6.196, pp_eval/2)
+%% A SIGNED OPERATION WHOSE RESULT ITS TYPE DOES NOT HOLD IS WRAPPED AT ITS STEP (1.6.196; C17 6.5/5, undefined, as clang's evaluator
+%% folds it under its word of the overflow, `result is -2'147'483'648'): `(2147483647 + 1) < 0' is 1, `(2147483647 + 1) / 2' is
+%% -1073741824 -- a global's initializer, an enumerator and a static assertion computed the mathematical
+%% sum, 0 and 1073741824, under that very word
 ccl_cv_unary(E, V1, V) :-
-    (   ccl_cv_small(V1) -> V = V1
-    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_cv_unsigned(T1) ), _, fail) -> ccl_w_cast(T1, V1, V)
+    (   ccl_cv_small(V1), \+ nb_current('$ccl_bitint_read', yes) -> V = V1
+    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_is_integer(T1) ), _, fail) -> ccl_cv_wrapped(T1, V1, V)
     ;   V = V1 ).
 ccl_cv_binary(Op, A, B, X, Y, V0, V) :-
-    (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0) -> V = V0
+    (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0), \+ nb_current('$ccl_bitint_read', yes) -> V = V0   % ... a file that names a _BitInt, whose arithmetic promotes nothing (C23 6.3.1.1/2), asks each operation's type (1.6.196): `(unsigned _BitInt(8))200 + (unsigned _BitInt(8))100' is 44
     ;   ccl_cv_typed_op(Op, Rel),
-        catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T0), ccl_cv_unsigned(T0) ), _, fail)
-    ->  ccl_w_cast(T0, X, X1), ccl_w_cast(T0, Y, Y1), ccl_const_op(Op, X1, Y1, V1), ( Rel == yes -> V = V1 ; ccl_w_cast(T0, V1, V) )
-    ;   Op == '>>', \+ ccl_cv_small(X), catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_promoted_or_unknown(TA0, TL0), TL0 \== unknown, ccl_cv_unsigned(TL0) ), _, fail)
-    ->  ccl_w_cast(TL0, X, X1), ccl_const_op('>>', X1, Y, V)
+        catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T) ), _, fail)
+    ->  ( ccl_cv_unsigned(T) -> ccl_w_cast(T, X, X1), ccl_w_cast(T, Y, Y1), ccl_const_op(Op, X1, Y1, V1) ; V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_wrapped(T, V1, V) )
     ;   V = V0 ).
+%% ... a value wrapped to its type, a signed one that changes noted where the caller asks for the undefined steps (ccl_const_ub/2)
+ccl_cv_wrapped(T, V0, V) :- ccl_w_cast(T, V0, V), ( V \== V0, nb_current('$ccl_cv_ub', none), \+ ccl_cv_unsigned(T) -> ccl_cv_ub(range(V0, T)) ; true ).
+%% a shift by clang's rule, its left operand's promoted type T of W bits: the operand as T holds it, a negative count the
+%% other shift, a count past the width W - 1; an operand of no known type keeps the mathematical shift, its count not negative
+ccl_cv_shift(Op, A, X, Y, V) :- catch(( ccl_type_of(A, AT), AT \== unknown, ccl_promoted_or_unknown(AT, T), T \== unknown, ccl_is_integer(T) ), _, fail), !,
+    ( ccl_resolve_type(T, base(_, BS)), memberchk(bitint(BE), BS) -> ccl_bitint_width(BE, W) ; ccl_size_of(T, Sz), W is Sz * 8 ), ccl_w_cast(T, X, X1),
+    ( ccl_w_cmp(Y, 0, <) -> ccl_w_neg(Y, Y1), ( Op == '<<' -> Op1 = '>>' ; Op1 = '<<' ) ; Y1 = Y, Op1 = Op ),
+    ( integer(Y1), Y1 < W -> Y2 = Y1 ; Y2 is W - 1 ), ccl_const_op(Op1, X1, Y2, V0), ccl_w_cast(T, V0, V),
+    ( nb_current('$ccl_cv_ub', none), ( ( Op1 \== Op ; Y2 \== Y1 ) -> U = shift(Y, T) ; Op1 == '<<', \+ ccl_cv_unsigned(T), \+ ( ccl_lang(cpp), ccl_std_at_least(20) ), ( ccl_w_cmp(X1, 0, <) -> U = shl_negative(X1) ; ccl_w_wrap(V0, W, false, V0) -> fail ; U = shl_discards ) ) -> ccl_cv_ub(U) ; true ).
+ccl_cv_shift(Op, _, X, Y, V) :- ccl_const_op(Op, X, Y, V).
 ccl_cv_small(X) :- integer(X), X >= 0, X < 2147483648.
 ccl_cv_unsigned(T) :- ccl_is_integer(T), \+ ccl_is_bool_type(T), ccl_int_rank(T, _, true), !.
 ccl_is_bool_type(T) :- ccl_resolve_type(T, base(_, S)), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 ccl_cv_typed_op('+', no). ccl_cv_typed_op('-', no). ccl_cv_typed_op('*', no). ccl_cv_typed_op('/', no). ccl_cv_typed_op('%', no).
 ccl_cv_typed_op('&', no). ccl_cv_typed_op('|', no). ccl_cv_typed_op('^', no).
 ccl_cv_typed_op('<', yes). ccl_cv_typed_op('>', yes). ccl_cv_typed_op('<=', yes). ccl_cv_typed_op('>=', yes). ccl_cv_typed_op('==', yes). ccl_cv_typed_op('!=', yes).
-ccl_shl_wrap(A, V0, V) :- ( catch(( ccl_type_of(A, AT), AT \== unknown, ccl_promoted_or_unknown(AT, T), T \== unknown ), _, fail) -> ccl_w_cast(T, V0, V) ; V = V0 ).
+%% THE UNDEFINED STEPS OF A CONSTANT'S EVALUATION (1.6.196): the first signed overflow or shift by a bad count that the evaluation of E
+%% meets, in no arm that it does not take: range(Value, Type), shift(Count, Type), shl_negative(Value) or shl_discards, a signed left
+%% shift whose bits its type does not hold as an unsigned one either
+ccl_const_ub(E, U) :- ( nb_current('$ccl_cv_ub', Old) -> true ; Old = off ), nb_setval('$ccl_cv_ub', none), ( catch(once(ccl_const_eval(E, _)), _, true) -> true ; true ), nb_getval('$ccl_cv_ub', U0), nb_setval('$ccl_cv_ub', Old), U0 \== none, U = U0.
+ccl_cv_ub(U) :- nb_setval('$ccl_cv_ub', U), ( nb_current('$cpp_eval_line', L) -> nb_setval('$cpp_eval_ub_at', L) ; true ).   % ... with the statement of a C++ evaluation that met it (cpp_ub_watched/4)
+ccl_cv_unwatched(E, V) :- nb_setval('$ccl_cv_ub', off), ( catch(once(ccl_const_eval(E, V0)), _, fail) -> nb_setval('$ccl_cv_ub', none), V = V0 ; nb_setval('$ccl_cv_ub', none), fail ).
 ccl_const_op('+', X, Y, V) :- ccl_w_add(X, Y, V).
 ccl_const_op('-', X, Y, V) :- ccl_w_sub(X, Y, V).
 ccl_const_op('*', X, Y, V) :- ccl_w_mul(X, Y, V).
@@ -468,6 +493,7 @@ ccl_bits_int([B|Bs], I0, I) :- I1 is I0 * 2 + B, ccl_bits_int(Bs, I1, I).
 ccl_float_scale2(0, F, F) :- !.
 ccl_float_scale2(E, F0, F) :- F1 is F0 * 2.0, E1 is E - 1, ccl_float_scale2(E1, F1, F).
 ccl_cast_shape(base(_, S), 1, bool) :- ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
+ccl_cast_shape(base(_, S), Bits, Signed) :- memberchk(bitint(E), S), !, ccl_bitint_width(E, Bits), ( memberchk(unsigned, S) -> Signed = false ; Signed = true ).   % a _BitInt's own width, not its bytes' (1.6.196): `(_BitInt(5))20' was 20 for -12
 ccl_cast_shape(RT, Bits, Signed) :- ccl_is_integer(RT), ccl_size_of(RT, Bytes), Bits is Bytes * 8, ( ccl_int_rank(RT, _, true) -> Signed = false ; Signed = true ).
 ccl_w_wrap(X, 1, bool, V) :- !, ( X == 0 -> V = 0 ; V = 1 ).
 ccl_w_wrap(X, Bits, Signed, V) :- integer(X), Bits =< 32, !, P is 1 << Bits, M0 is X mod P, ( M0 < 0 -> M is M0 + P ; M = M0 ), H is P // 2, ( Signed == true, M >= H -> V is M - P ; V = M ).
@@ -1320,7 +1346,7 @@ ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
-ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T).
+ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T0), ( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 ).   % C's comma is no lvalue, so an array decays there (1.6.196; C17 6.3.2.1/3): `sizeof(i, a)' over `int a[3]' is 8, a pointer's; C++'s is the array's 12
 ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT), ( AT == BT, ccl_one_arith(AT) -> T = AT ; ccl_cond_type(A, B, AT, BT, T) ).
 ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression
     ccl_scope_push, ccl_note_items(Is),
@@ -1428,6 +1454,7 @@ ccl_float_builtin_type('__builtin_flt_rounds', base([], [int])).   % FLT_ROUNDS,
 %% a string literal is an ARRAY whose bytes `sizeof' counts (6.5.3.4, [expr.sizeof]; 0.103): the narrow one its codes
 %% and the NUL, a wide one a code point per element (the body is UTF-8 bytes, ccl_utf8_count), `wchar_t' and
 %% `char32_t' four bytes each, `char16_t' two -- the type stays the pointer it decays to everywhere else
+ccl_literal_bytes(comma(_, B), N) :- !, ccl_lang(cpp), ccl_literal_bytes(B, N).   % C++'s comma is the literal still (1.6.196)
 ccl_literal_bytes(str(S), N) :- length(S, L), N is L + 1.
 ccl_literal_bytes(u8str(S), N) :- length(S, L), N is L + 1.
 ccl_literal_bytes(wstr(S), N) :- ccl_utf8_count(S, K), N is (K + 1) * 4.
