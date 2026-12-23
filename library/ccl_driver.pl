@@ -3046,11 +3046,18 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% body, in a member's definition out of it, a constructor's initializer or a declaration `struct S;' of the name again. An enumerator of
 %% a deprecated enumeration has the enumeration's words and note. A name that the file declares as something else too says nothing, nor
 %% does one that a function declares. Each said nothing in C++
-dr_dt_words(F, Ws) :- ccl_lang(cpp), \+ nb_current('$dr_dt_said', yes), dr_tok_file(F, Ts0), dr_dt_any(Ts0, F), !, nb_setval('$dr_dt_said', yes),   % once a unit
+dr_dt_words(F, Ws) :- ccl_lang(cpp), \+ nb_current('$dr_dt_said', yes), dr_tok_file(F, Ts0), dr_dt_hdrs(HTs), once(( dr_dt_any(Ts0, F) ; HTs = [_|_] )), !, nb_setval('$dr_dt_said', yes),   % once a unit
     ( dr_macro_holds(F, attr), catch(dr_xtok_file(F, Xs, _), _, fail) -> Ts = Xs ; Ts = Ts0 ),
-    ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), dr_dt_live(Ts, Sk, Ts1), nb_setval('$dr_dt_toks', Ts1), nb_setval('$dr_dt_bases', []), dr_dt_items(Ts1, [], no, [], _, Us, []),
-    findall(w(deprecated(N, M, at(LA, NN, type), F), none, L), ( member(u(N, M, LA0, NN, L0), Us), dr_line_file(LA0, LA), dr_line_file(L0, L) ), Ws).
+    ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), dr_dt_live(Ts, Sk, Ts1), findall(T, ( member(_-HT, HTs), member(T, HT) ), All0), append(All0, Ts1, All), nb_setval('$dr_dt_toks', All), nb_setval('$dr_dt_bases', []),
+    dr_dt_hdr_items(HTs, [], D0), dr_dt_items(Ts1, [], no, D0, _, Us, []),
+    findall(w(deprecated(N, M, at(LA, NN, type), NF), none, L), ( member(u(N, M, LA0, NN, L0), Us), ( LA0 = hf(H, LA1) -> NF = H ; NF = F, LA1 = LA0 ), dr_line_file(LA1, LA), dr_line_file(L0, L) ), Ws).
 dr_dt_words(_, []).
+%% ... the entries of the program's own headers, each with the header of its note; a use in a header says none (Not done)
+dr_dt_hdrs(HTs) :- ( nb_current('$pp_hsk', Hk0), is_list(Hk0) -> reverse(Hk0, Hk) ; Hk = [] ), findall(H-Ts1, ( member(H-Sk, Hk), catch(dr_file_tokens(H, Ts), _, fail), member(tok(id, D, _), Ts), memberchk(D, [deprecated, '__deprecated__']), dr_dt_live(Ts, Sk, Ts1) ), HTs0), dr_dt_once(HTs0, [], HTs).
+dr_dt_once([], _, []).
+dr_dt_once([H-Ts|HTs], Seen, Out) :- ( memberchk(H, Seen) -> Out = Out1 ; Out = [H-Ts|Out1] ), dr_dt_once(HTs, [H|Seen], Out1).
+dr_dt_hdr_items([], D, D).
+dr_dt_hdr_items([H-Ts|HTs], D0, D) :- dr_dt_items(Ts, [], no, D0, D1, _, []), findall(E, ( member(t(N, K, Sc, LA, M, NN), D1), ( LA = hf(_, _) -> LB = LA ; LB = hf(H, LA) ), E = t(N, K, Sc, LB, M, NN) ), D2), dr_dt_hdr_items(HTs, D2, D).
 dr_dt_any(Ts, _) :- member(tok(id, D, _), Ts), memberchk(D, [deprecated, '__deprecated__']), !.
 dr_dt_any(_, F) :- dr_macro_holds(F, attr).
 dr_dt_live(Ts, [], Ts) :- !.

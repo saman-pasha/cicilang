@@ -23552,7 +23552,8 @@ in the first topic (The ccllib gate).
   that the file declares as something else too (`dr_dt_other/2`). An enumerator of a deprecated enumeration has the
   enumeration's words and note; another name of a deprecated class the class's; a template's instance is written with
   its arguments, `TT<int>`. A deprecated function's name in a default argument and as a global's address is said by the
-  same walk (`dr_dt_fns/5`). `cppdep9.cpp` to `cppdep13.cpp`.
+  same walk (`dr_dt_fns/5`). The program's own headers give their entries first, each note in its header
+  (`dr_dt_hdrs/1`); a use in a header says none. `cppdep9.cpp` to `cppdep13.cpp`, `hdrattr/hdrdep.cpp`.
 - `nodiscard` OF A CLASS, AN ENUMERATION AND A CONSTRUCTOR (1.6.196; C23 6.7.12.2, [dcl.attr.nodiscard]/2; clang's
   isUnusedResultAWarning): the attribute at a class's or an enumeration's head is the type's (`ccl_nd_split/2`: C's
   among the tag's marks, C++'s in a table of the read), and a call's value of the type thrown away, under a comma and in
@@ -26836,9 +26837,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   own errors, which stop the read, and the tokens' words are not said around a reader's error. THE SUBJECTS that the
   walk does not tell: a block's `extern` function, an unnamed enumeration's typedef under `NSObject`, and an object of
   an `extern struct S { ... } s;` in C++ whose name another declaration takes. The stop at the twentieth error counts a
-  file's errors; a note's and a remark's lines after the stop are not asked, the build having ended. OF THE NULL'S RULE
-  (1.6.196): the note of a word at `NULL` is not said, clang's naming a line of its own <stddef.h>, and `_Nonnull` on
-  what is no pointer is not refused.
+  file's errors; a note's and a remark's lines after the stop are not asked, the build having ended. IN C++ (1.6.196) a
+  use of a deprecated type in the program's own header says no word, nor does one in a template's body that depends on
+  its parameters. OF THE NULL'S RULE (1.6.196): the note of a word at `NULL` is not said, clang's naming a line of its
+  own <stddef.h>, and `_Nonnull` on what is no pointer is not refused.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): THE SEQUENCE CHECK IS C'S: C++ says none,
   where clang++ says its words by C++17's rules; a `_Generic`'s chosen expression is walked and its controlling
   expression's side effects (`-Wunevaluated-expression`) are not said, the reader having chosen; a comparison of
