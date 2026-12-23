@@ -1,0 +1,1 @@
+statik int z;
