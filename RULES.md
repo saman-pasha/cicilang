@@ -2482,7 +2482,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   linkage's brace opens file scope (`{ns`), a lambda's is an operand's (`{lam`), whose end is a value
   (`dr_lex_cpp_plain/3`). Each was `lexical error`. `expected ')'`, `expected ']'` and `expected '}'` have their note
   `to match this '('` by the tokens before the stop (`dr_lex_note/3`), and a literal left open its warning before the
-  error, `missing terminating '"' character` (`dr_lex_open_quote/2`). Where the walk does not know the place the stop is
+  error, `missing terminating '"' character`, which the preprocessor's walk says. Where the walk does not know the place the stop is
   `lexical error` as before. (`group196/D` lexstop, lexs1 to lexs41.)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected
@@ -2501,20 +2501,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `dr_cmp_value/2`); and an unsequenced word's notes are told by the place of its first other use, so one use inside an
   argument and one outside have their notes (`dr_unseq_notes/5`, `dr_seq_same/2`). (`group196/D` cmpmacro, seqmac.)
 - C++'S DEPRECATED NAMES (1.6.196; [dcl.attr.deprecated], GCC's `deprecated`): each use of a deprecated typedef, alias,
-  alias template, class, class template's instance (`'V<int>' is deprecated`), enumeration, enumerator, namespace, data
-  member, member function, static member, function and object is clang++'s `'old_t' is deprecated: use new` with its
-  note and the note of the macro that wrote the attribute. The file's tokens, and those of the program's own headers,
+  alias template, class, class template's instance (`'V<int>' is deprecated`), enumeration, enumerator, namespace and data
+  member is clang++'s `'old_t' is deprecated: use new` with its
+  note and the notes of the macros that wrote the attribute or the name. The file's tokens, and those of the program's own headers,
   are scanned once before they are parsed (`ccl_cdep_scan/1`, the table `'$ccl_cdeps'`: a name, its scopes, its
-  attribute's line and words), and the parse asks the table where it takes a name as a type, a value, a path's segment
+  attribute's line and words), and the parse asks the table where it takes a name as a type, a functional cast's too, a value, a path's segment
   or an object's member (`ccl_cdep_type/2`, `ccl_cdep_value/2`, `ccl_cdep_path/2`, `ccl_cdep_member/4`), and a member
   that a braced list gives a value by its place (`ccl_cdep_items/3`); a word is a note of the read by the token's place.
-  An item that is itself deprecated, a later declaration of it and a deprecated class's member defined out of it say
-  none (`ccl_cdep_filter/2`); a result's word stands after its parameters' and an object's type's after its
+  A typedef and an alias of a deprecated class or enumeration are deprecated with its note, and a using-declaration's name is the name that it
+  means, in a block to the block's end (`ccl_cds_aliased/5`). An item that is itself deprecated, a later declaration of it and a deprecated
+  class's member defined out of it say
+  none (`ccl_cdep_filter/2`), nor does a class that derives from it, whose name for it is the injected one (`ccl_cdep_within/1`); a result's word
+  stands after its parameters' and an object's type's after its
   initializer's (`ccl_cdep_order/3`); a block's own type, a local, a parameter, a template's parameter and a class's own
-  name hide the file's, and an explicit specialization's head says none; an overloaded function says its word where each
-  overload is deprecated (`ccl_cdep_alone/3`), as the read chooses none; a case label's enumerator with no words of its
-  own has `-Wdeprecated-declarations-switch-case`. An object under GNU's spelling stays the lowering's
-  (`ir_deprecated_use/3`). (`group196/D` depcpp.)
+  name hide the file's, and an explicit specialization's head says none; in a case label a name with no words of its
+  own has `-Wdeprecated-declarations-switch-case`. A FUNCTION'S WORD, a member function's among them, is the desugaring's, which knows the
+  overload that the call chose (below), and an object's the lowering's (`ir_deprecated_use/3`); the words of one line that has both are set in the
+  line's order (`dr_dt_sort/3`). (`group196/D` depcpp; `test/c/group196/B/deptype1.cpp` to `deptype9.cpp`.)
 - CLANG'S SPELLING CORRECTION OF A NAME THAT C DOES NOT DECLARE (1.6.196; Sema::CorrectTypo): `use of undeclared
   identifier 'countr'; did you mean 'counter'?` with the note `'counter' declared here`, `unknown type name 'uint_d';
   did you mean 'uint_t'?` in a declaration, and under a call's words the note `did you mean 'strlen'?` with the
@@ -2588,15 +2591,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   integer and a pointer and `p -= q` of two pointers are clang's conversions, where each was stored with no word.
   (`group196/D` typename.)
 
-- THE WORDS OF THE TOKENS AND OF THE TEXT OF THE PROGRAM'S OWN HEADERS (1.6.196; clang's lexer and parser read them where the
-  `#include` stands; `pp_header_warns/0`, `dr_header_words/2`, `dr_header_scan/2`): an escape past its range -- clang's error,
-  a program that built --, an unknown escape, a comment in a comment, a number that only an unsigned type holds and `2 ^ 8`; an
-  unknown attribute, one on a wrong subject or with a wrong argument, a specifier written twice, `packed` that packs nothing,
-  `_Generic`'s association of a qualified type and a double that rounds to zero had no word in a header, where the file's own
-  line has it. Each own header's text and tokens are asked as the file's are, once a build, under the lines that its run
-  skipped (`'$pp_hsk'`), each word at its place in the text (`dr_header_merge/4` over `dr_pos_key/4`), and those after an
-  error's place after the error (`dr_header_before/3`). The notes of a constant that a header's read folds are said there too
-  (`dr_fold_follows/4`). `test/c/group196/A/ht1.c` to `ht5.c`, `fo1.c`, `fo2.cpp`. (1.6.196)
+- THE WORDS OF THE TOKENS OF THE PROGRAM'S OWN HEADERS (1.6.196; clang's parser reads them where the `#include` stands;
+  `pp_header_warns/0`, `dr_header_words/2`, `dr_header_scan/2`): `2 ^ 8`, an unknown attribute, one on a wrong subject or with
+  a wrong argument and `_Generic`'s association of a qualified type had no word in a header, where the file's own line has it.
+  Each own header's tokens are asked as the file's are, once a build, under the lines that its run skipped (`'$pp_hsk'`), each
+  word at its place in the text (`dr_header_merge/4` over `dr_pos_key/4`), and those after an error's place after the error
+  (`dr_header_before/3`). The words of its text and of its specifiers -- an escape past its range, clang's error, a program that
+  built, an unknown escape, a comment in a comment, a number that only an unsigned type holds, a specifier written twice, a
+  double that rounds to zero -- are `dr_own_text/1`'s (the driver's topic of the text of the program's own headers). The notes of
+  a constant that a header's read folds are said there too (`dr_fold_follows/4`), and an error of a header after a word of the
+  same header says its `In file included from` no second time (`'$dr_err_last'`, `dr_ir_warnings_/3`).
+  `test/c/group196/A/ht1.c` to `ht5.c`, `fo1.c`, `fo2.cpp`, `test/c/group196/B/hdrerr1.c`. (1.6.196)
 - THE NOTE OF THE MACRO THAT WRITES AN UNDECLARED NAME (1.6.196; clang's DiagnosticRenderer; `dr_undeclared_notes/3`,
   `dr_body_notes/5`): `#define B_OUT (B_IN + 1)` and a use of B_OUT said `use of undeclared identifier 'B_IN'` with no
   `note: expanded from macro 'B_OUT'`; and a value that a macro's body in force there writes has its note where a
@@ -2990,17 +2995,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang has it (`ccl_wchr_value/2`). `test/c/run/widestrs.c`. (1.6.182)
 - AN ESCAPE PAST ITS LITERAL'S ELEMENT IS CLANG'S ERROR (1.6.182; C 6.4.4.4/9, [lex.ccon]/8): `'\x1234'`, `"\777"`, `u"\x10000"`
   and `L'\x100000000'` are `hex escape sequence out of range` and `octal escape sequence out of range` at the literal's line, an
-  element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L one's (`pp_lit_range/5` over
-  `pp_lit_esc/4`, the file's own literals that the preprocessor's run reads). A literal among a function-like macro's arguments is
-  the macro's (`pp_lit_depth/4`): `WIDE("\x1234")` of `#define WIDE(s) L ## s` is a wide string after the paste, as clang's
-  literal parser reads it. The build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the
-  driver gate's check. AND A MACRO'S (1.6.187; clang checks a literal where the expansion puts it): an object-like macro's body's
-  literal is checked where the macro is used, `hex escape sequence out of range` at the use's line under the note `expanded from
-  macro 'ESC'` (`dr_lit_one_words/2`, the walk of 1.6.167 over the tokens with the bodies in place, which asked the body's other
-  words alone), and a function-like macro that pastes nothing and stringizes nothing writes its argument's literal as it is,
-  `CH('\777')` of `#define CH(c) c` the error at the argument under the macro's note (`pp_lit_plain_macro/1`); a macro that
-  pastes or stringizes keeps its arguments' literals, as before. Each said nothing. `test/c/escmacros.c`, the driver gate's check.
-  (1.6.182, 1.6.187)
+  element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L one's (`pp_lw_range/4`). The
+  build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the driver gate's check. AND WHERE A
+  MACRO PUTS THE LITERAL (1.6.187, 1.6.196; clang checks a literal where the expansion puts it): a body's at each use under the
+  note `expanded from macro 'ESC'`, an argument's as the body writes it -- `CH('\777')` of `#define CH(c) c` the error, and
+  `WIDE("\x1234")` of `#define WIDE(s) L ## s` a wide string after the paste -- by the walk of the driver's topic
+  (`dr_lit_macro_warns/5`). `test/c/escmacros.c`, the driver gate's check. (1.6.182, 1.6.187, 1.6.196)
+- A LITERAL IS ONE TOKEN TO ITS CLOSING QUOTE, WHATEVER IT HOLDS (1.6.196; C17 6.4.4.4/1 and clang's `LexCharConstant` and
+  `LexStringLiteral`, which ask nothing of the characters): in the preprocessor's mode `''`, `L'ab'`, `u8'ab'`, `'\u12'` and
+  `"\x"` are `tok(lit, Spelling, L)` (`ccl_odd_lit/2`), and a quote that nothing closes begins one token to the line's end,
+  `tok(other, Text, L)` (`ccl_line_rest/2`). The native lexer cuts such a literal into pieces, a quote or a prefix's letter
+  among them that begins no token, and its answer is dropped for the DCG's where it holds one (`ccl_odd_lit_toks/1`). It read
+  `''` on to the line's next quote: `FIRST('', 1) + FIRST('', 20)` over `#define FIRST(x, y) y` was 20 and not 21 with no word,
+  `STR('')` was refused in C++, and `DROP(')` took the parenthesis for its own. The reader's token of such a literal is a value of
+  its kind in the file's own run and an own header's, whose words are said, and a character that begins no token elsewhere
+  (`pp_lit_bad/3`); `''` is no expression anywhere. `test/c/group196/B/charlit1.c` to `charlit8.c`. (1.6.196)
+- THE WORDS OF A LITERAL ARE CLANG'S LITERAL PARSERS' (1.6.196; `pp_lit_words/2`, `pp_lw_items/5`, `pp_lw_esc/6`, `pp_lw_ucn/5`,
+  `pp_lw_delim/7`, `pp_lw_ucn_ok/2`, `pp_lw_chars/3`), in the literal's order, each `lw(Words, Flag, Place)`: `L'ab'` is `wide
+  character literals may not contain multiple characters`, `u'ab'` and C23's `u8'ab'` `Unicode character literals may not ...`,
+  errors; a character that the element does not hold, `'é'`, `'\u00e9'`, `u'\U0001F600'`, `character too large for enclosing
+  character literal type`; `\x` and `\u` with no digit, `\u12`, `\x{}`, `\o{9}` and `\N` with no brace each in its words; a
+  surrogate and a value past U+10FFFF `invalid universal character`; and BELOW C23 a universal character name of the basic set,
+  `'\u0041'` and `\N{NULL}`, is `character 'A' cannot be specified by a universal character name` or `universal character name
+  refers to a control character` (C17 6.4.3/2) -- C23 and C++ take them (C23 6.4.4.5, [lex.charset]) --, so that
+  `test/c/run/uniname.c` is built as C23. `character constant too long for its type` is said once, where the characters do not
+  fit in an int, leading NULs apart. `'\u0041'` was a multi-character constant too long for its type, and the errors were
+  `lexical error`, `expected expression` or no word. A name of `\N{...}` that is nobody's says clang's error and not its five
+  notes `did you mean`. (1.6.196)
 - A LITERAL'S SUFFIX STANDS AT ITS LITERAL (1.6.196; [lex.ext]/1, [lex.pptoken]/3): a name after white space, `1 _y`, on
   the next line, or that a macro writes alone, `1 X` over `#define X _y`, is a token of its own, and the declaration is
   `expected ';' at end of declaration`; it called `operator""_y`, a program that clang++ refuses. The tokens hold no
@@ -3057,6 +3078,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/c/run/trigraphs.c`. (0.108)
 - Trailing blanks after a final backslash still splice ([lex.phases]/2 as clang reads it; `pp_ends_backslash`); a `//`
   comment ending in a backslash swallows the next line (`pp_join` before `pp_clean`). `test/c/run/splice.c`. (0.99)
+- THE TOKENS OF A CONTINUED LINE STAND ON THEIR OWN PHYSICAL LINES (1.6.196; C17 5.1.1.2/1.2, and clang's place of a token, which
+  `__LINE__` and each word name): in a text line the splice between two tokens is a newline, which the lexers count
+  (`pp_spl_join/2`, `pp_spl_walk/5`); inside a name, a literal or a comment it goes, and its newline stands after the token. A
+  directive's line is joined with none. `{ __LINE__, \` and `__LINE__ }` a line below was one number twice, and a word of a
+  statement after the splice stood at the first line. The driver's reading of the file's tokens joins them so too
+  (`dr_spliced/2`): the reader's lexer takes no backslash outside a directive, and the tokens ended there, so that every word that
+  they confirm or place was lost from the first such line to the file's end. `test/c/group196/B/splice1.c` to `splice3.c`.
+  (1.6.196)
 - `pp_run/3` sends a `#` line to `pp_directive/6`; it lexes a text line (`pp_lex_line/3`, marked since 0.209: the Lexers
   topic) and expands it (`pp_toks/6`, mode `top`), pulling the next lines for a function-like macro's arguments. (M5,
   0.209)
@@ -3333,8 +3362,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before the name. Each said nothing. AND THE FILE'S #define OF A NAME THAT THE COMMAND LINE DEFINED names the LAST `-D` of
   it at its line (`'$pp_cmdline_at'`): `-DX -DX=1` named the first `-D`, and `-UX -DX=1` the `-U`.
 - THE WORDS OF THE FILE'S TEXT ARE CLANG'S WARNINGS (1.6.124; clang's `Lexer`, `CharLiteralParser`,
-  `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_one/3`, `pp_lit_body/6`,
-  `pp_esc_known/1`, `pp_esc_rest/3`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
+  `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_words/2`,
+  `pp_esc_known/1`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
   `pp_rawl/6`, `pp_rawc/7`, `pp_tri_say/8`, `pp_skip_note/2`, `pp_warn_lex/4`; the driver's `dr_pp_lex/2`,
   `dr_late_in_body/2`, `dr_merge_by_line/3`'s lexw): a character constant of two, three or more than four characters is
   `multi-character character constant [-Wmultichar]` -- of four none, a wide one none, an escape one character with its
@@ -4106,7 +4135,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `limits.h` defines `_GCC_LIMITS_H_` and the limits from the predefined macros (`__INT_MAX__` and kin, the widths at
   C23, `__INT_WIDTH__` and kin since 0.194, and C23's `__STDC_VERSION_LIMITS_H__`), then takes the C library's own
   `limits.h` by `#include_next` where there is one. Why: glibc asks the compiler's header for them, so `INT_MAX` was
-  undefined on Linux. (0.93, 0.194)
+  undefined on Linux. EACH `#define` OF IT AND OF `stdbool.h` STANDS ON THE LINE THAT CLANG 23'S HEADER HAS IT ON (1.6.196), so that a note of
+  `char c = INT_MAX;` names clang's line, `limits.h:50: note: expanded from macro 'INT_MAX'`, where it was 26: a line that a change adds
+  is made up for before the next `#define`. `test/c/group196/B/limline1.c`. (0.93, 0.194, 1.6.196)
 - `float.h` (from the predefined macros), `stdbool.h` and `iso646.h` (C only), `stdalign.h`, `stdnoreturn.h`. (M2)
   `stdbool.h` defines `bool`, `true` and `false` before C23 alone (0.214; C23 7.18: they are keywords there, as in
   clang's and gcc's headers; `true` was the int 1, `c23bool.c`). `float.h` holds C11's limits too, under clang's guard
@@ -4835,7 +4866,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `__typeof__(b)` took the first b's type through the lowering's cache (the lowering's topic). Reader `k87` holds a
   file-scope `typedef typeof(K) kint` as `typeof` of K's `const int`. `test/c/run/scopedtypes.c`. Reader 203. (1.6.2)
 - A K&R definition (C 6.9.1/13) is read as its prototype (`ccl_knr_ids`, `ccl_knr_decls`, `ccl_knr_params`,
-  `ccl_knr_adjust`): an undeclared parameter is `int`, an array a pointer, a `float` a `double`, and its type is
+  `ccl_knr_adjust/2`): an undeclared parameter is `int`, an array a pointer, a narrow type's the promoted one (1.6.196, below), and its type is
   marked as no prototype (0.302, below): a call of another count is undefined behaviour (C17 6.5.2.2/6), not a
   constraint's breach, and is refused in clang's words for it, `too few arguments in call to 'add'`.
   `test/c/run/cforms.c`. AT C23, WHICH REMOVED IT, a K&R definition is clang's `unknown type name 'a'` at its line,
@@ -4844,6 +4875,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   implicit int` (1.6.25; C23 6.9.1, C99 6.7.2/2; `ccl_knr_check/3`), where both were read, the name an `int`; each
   name that no declaration follows is said, the last first, with its flag `[-Wimplicit-int]`, and the definition goes
   on (1.6.196, `group196/D` knrundecl). The driver gate's eight bodies. (0.108, 0.302, 1.6.25)
+- ... EACH OF ITS PARAMETERS OF A NARROW TYPE ARRIVES PROMOTED (1.6.196; C17 6.5.2.2/6, 6.9.1/10; clang's emitArgumentDemotion;
+  `ccl_knr_params/7`, `ccl_knr_promoted/2`, `ccl_knr_proto/3`): the parameter has the promoted type under a name of the
+  reader's own, `$knr.x`, and the body begins with the declared object made of it. `int r(x) char x; { return x; }` called
+  r(300) is 44, where it was 300 -- the callee trusted that the caller had extended a char --, and a `float x` is a float
+  in the body, where it was a double: `sizeof x` was 8 and `x * x` a double's product. WHERE A PROTOTYPE OF THE DECLARED
+  TYPES STANDS BEFORE IT, GNU C'S FORM (clang's MergeFunctionDecl), `float q(float); float q(x) float x; { ... }`, the
+  definition has the prototype's type; it was refused, `conflicting types for 'q'`, a program that clang builds. Clang's
+  -Wknr-promoted-parameter is said at each such parameter's own declaration, `promoted type 'double' of K&R function
+  parameter is not compatible with the parameter type 'float' declared in a previous prototype`, with its note at the
+  prototype's parameter (`ir_knr_promoted/4`, `dr_knr_place/5`, `dr_knr_proto/5`). `test/c/group196/B/knr1.c`. (1.6.196)
 - **AN EMPTY LIST IS NO PROTOTYPE IN C BEFORE C23** (0.302; C17 6.7.6.3/14, 6.9.1/7; `ccl_empty_params/1`): `int f();`
   says nothing of f's parameters, so a call of it, or through a pointer of its type, may take any arguments, where `int
   f(void);` declares none and a call of one argument is refused (the lowering's topic of a call's count). The two were
@@ -4876,9 +4917,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `[[nodiscard("words")]]` `fattr(nodiscard(Words))`, and `deprecated`, GCC's and C23's, with words or with none,
   `deprecated(Line, Words)`, the line the attribute's; each is the qualifier `gattr(...)` of the declarator's type
   (`ccl_gattr_take/2`), which the lowering asks of a call thrown away and of a name's use. An enumerator's attributes
-  are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone:
-  C++'s are read and dropped still (Not done). They were read and dropped. The driver gate's checks of 1.6.124.
+  are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone
+  until 1.6.196 (the next bullet). They were read and dropped. The driver gate's checks of 1.6.124.
   (1.6.124)
+- ... AND IN C++, IN THE PROGRAM'S TEXT AND ITS OWN HEADERS (1.6.196; [dcl.attr.nodiscard], [dcl.attr.deprecated]; `ccl_attr_said/0`): the
+  notes of a function are its result's qualifier as C's are, a reference's too, and every road of a type to another object's leaves
+  them (`cpp_storage_off/2`: `decltype(g()) y;` is no deprecated y). A CLASS'S, A CONSTRUCTOR'S, A CONVERSION FUNCTION'S AND A DATA
+  MEMBER'S stand among the members as layout markers, `cppattr(tag, A)`, `cppattr(ctor(Params), A)`, `cppattr(conv(T), A)` and
+  `cppattr(member(N), A)` (`ccl_ctor_attrs/2`, `ccl_member_note/2`), the facts `'$cpp_attr'/3` and, by the function's name, `'$cpp_fattr'/2`;
+  an enumeration's is the note of its declaration's base (`cpp_nd_enums/1`); a prototype's holds for a definition that has none
+  (`cpp_note_fn_attrs/3`). THE LOWERING SAYS clang++'s words: a call thrown away of the function's attribute, through a class's table
+  too (`ir_virtual_fn/2`), or of its result's class or enumeration, `ignoring return value of type 'E' declared with ...` with its last
+  name and an instance's arguments; a temporary thrown away by its constructor's attribute, `ignoring temporary created by a constructor
+  declared with ...`, then by its class's, `ignoring temporary of type 'E' ...` (`ir_nd_temp/2`); a use of a deprecated function, member
+  function, constructor, operator or conversion function by the name that its declaration gives it, `'m'`, `'t<int>'`, `'operator+'`
+  (`ir_cpp_shown/2`), found by the driver among the tokens past the other functions of the name (`dep_other/1`). No word in a deprecated
+  function, nor in a member function of a deprecated class. C++'s were
+  read and dropped. `test/c/group196/B/nodiscard1.cpp`, `nodiscard2.cpp`, `deprecated1.cpp` to `deprecated4.cpp`, `attrtypes1.cpp`. (1.6.196)
+- EVERY ROAD OF A CALL ASKS THE FUNCTION'S ATTRIBUTES (1.6.196; `ir_call_asked/1`): a call that is a place, `mk().a`, `*pi() = 3` and `r()++`, and one that a
+  reference binds said no deprecated word, nor GCC's `error`. `test/c/group196/B/deprecated5.c`. (1.6.196)
 - C'S `deprecated` ON A TAG, AN ENUMERATOR AND A MEMBER IS KEPT (1.6.125, reader 266; GCC's manual, the common type
   attributes and the enumerator attributes, C23 6.7.12.3; `ccl_dep_mark/1`, `ccl_dep_split/2`, `ccl_dep_split_named/3`,
   `ccl_tagdep_note/3`, `ccl_edep_note/2`, `ccl_tagdeps_open/1`, `ccl_tagdeps_close/3`, `ccl_collect_deps/3`,
@@ -5013,6 +5070,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   list goes on with an int; at C23 the name is `unknown type name 'b'`, the parameter has none and its uses are
   undeclared, and qualifiers alone are `a type specifier is required for all declarations`. It was `could not read
   this item`. (`group196/D` paramint.)
+- THE DECLARATORS THAT C REFUSES (1.6.196; a net of 59 one-line declarations and one of 13 held to clang 23):
+  `restrict` of a type that is no pointer and `_Atomic` of `void`, an array, a function or a qualified type
+  (`ccl_qual_check/3`, `ccl_atomic_spec/3`; C17 6.7.3/2, 6.7.2.4/3); a function that returns a function
+  (`ck_ret_array/2`; 6.7.6.3/1); an array of arrays of no bound, `int a[2][];`, and a parameter's (`ck_void_arr/2`,
+  `ccl_param_rows/3`; 6.7.6.2/1); `static` and a qualifier in a bracket of no parameter (`ccl_arr_words//0`;
+  6.7.6.2/1), C99's in a parameter's in C++; a bound that is no integer, `size of array has non-integer type 'double'`
+  (`ccl_bound_typed/3`); a parameter of type void beside another, named or qualified (`ccl_param_void/5`; 6.7.6.3/4,
+  /10), `int f(...)` before C23; `enum E { }` (`use of empty enum`); a typedef's initializer, in a block and in C++
+  too (`ccl_typedef_inits/2`); and an enumeration that nothing completes, an object's of it and a file's tentative one
+  (`ir_incomplete_type/2`). C++'s `int a[];` with no initializer at file scope (`ccl_unsized_vars/3`), `enum E;`
+  (`ccl_enum_forward/2`) and a flexible array member that another member follows are clang++'s errors too. Each was
+  taken. (`group196/D` declnet, redecl.)
+- AN OPAQUE ENUMERATION OF A FIXED TYPE HAS THAT TYPE (1.6.196; C23 6.7.2.2, `enum E : long;`): its fixed type stands
+  in its tag's table, `[enum_base(long)]`, and its definition, wherever it stands, before it (`ccl_tag_find/2`); it
+  defines nothing, so it may stand again (`ccl_redef_spec/3`). An object of it was an int's, in 1.6.195 too, with no
+  word. (`group196/D` enumopaque.)
+- A RECORD THAT HOLDS ITSELF (1.6.196; C17 6.7.2.1/3): `struct S { struct S x; };` is `field has incomplete type
+  'struct S'` with the note `definition of 'struct S' is not complete until the closing '}'` (`dr_en_inside/5`),
+  another record's the note of its forward declaration, and in the build that goes on the member is an int
+  (`ccl_mf_mended/2`): its size was asked for ever, and the run stopped at the stack's end. (`group196/D` declnet.)
 - A TYPE NAME'S ARRAY OF A NEGATIVE SIZE IS CLANG'S `array size is negative` IN C (1.6.196; C17 6.7.6.2/1;
   `ccl_tn_negative/1` where a type name is read): `sizeof(int[-1])`, the size that a program writes to assert, was a
   value of some size. One that a macro writes lacks the macro's note. (`group196/D` negtype.)
@@ -5666,6 +5743,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   identifier 'constexpr'`, `typeof(x) y` under `-std=c17` `call to undeclared function 'typeof'` with clang's flag, and
   `auto x = 3;` `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
   [-Wimplicit-int]`; each was a syntax error with no word of why, or a u8 character read.
+- A DECLARATION THAT NAMES NO TYPE (1.6.196; C99 removed C89's implicit int; `dr_implicit_int/4`): `const x9 = 1;`, `static y;`, `z = 3;`
+  and `main() { ... }` at file scope, `const b = 2;` in a block, `const m;` among a struct's members and `int h(const a)` are `type
+  specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]` at the name's line,
+  where the read stopped with `syntax error: could not read this item`: a run of storage words and qualifiers with no type
+  before a declarator's name that is no typedef's, at an item's start the name alone. The build stops at the first; clang
+  takes `int` and goes on. A parameter's name alone after a typed one, `int g(int a, b)`, is not told. C's.
+  `test/c/group196/B/implint1.c` to `implint4.c`. (1.6.196)
 - A DATA MEMBER DECLARED TWICE IS REFUSED (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5; reader 241;
   `ccl_member_dups/4` in `ccl_members_//3`): `struct S { int a; double b, a; };`, a union's, a bit-field's and a block's
   struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the line of the second's name
@@ -6958,6 +7042,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a static member's second type `redefinition of 'q' with a different type`, and a member that a class template does
   not declare is refused as a class's is. Each was taken. The types are compared as the program means them, a typedef
   by its target; what a template's parameter makes is asked nothing. (`group196/D` ooltypes.)
+- C++'S NAMES DECLARED TWICE (1.6.196; [basic.scope.scope]/3, [class.mem.general]/5, [over.load], [dcl.typedef]/6,
+  [basic.def.odr]/1, [temp.local]/6; nets of 40 and 40 lines held to clang++ 23): in a file, a namespace and a block,
+  an enumerator again (`redefinition of enumerator 'A'`), a typedef or an alias of another type, a type of a typedef's
+  name, a class template and a function template of one head defined twice, a template's parameter named twice, a
+  namespace of an object's name, a type defined twice in a block and a typedef of a local's name (`ccl_cr_items/3`, a
+  walk of the program's items at the read's end as `ccl_ool_check/2`'s, the table '$ccl_crs' a name's entries); in a
+  class a member function of the same parameters and qualifiers, `class member cannot be redeclared`, one of another
+  result, a static one beside one that is not, a constructor, a destructor and a conversion function again, a member
+  of a function's name and a function of a member's, a nested type, a typedef and an enumerator again
+  (`ccl_cr_member/2` as each member is read, '$ccl_cr_ms' the class's so far). Each was taken, one of the two
+  deciding. The parameters are compared by their types, a top-level qualifier off and an array a pointer; types that
+  the read cannot compare, a typedef's beside its target among them, are two. Two objects, functions and classes of a
+  file are the desugaring's to tell, as before, and an enumerator after an object of its name has its words,
+  `redefinition of 'A'`. (`group196/D` redecl.)
 - A MEMBER, AND A NAMESPACE'S FUNCTION, DECLARED BY A TYPEDEF AND DEFINED BY ITS TYPE IS ONE FUNCTION (1.6.196;
   [dcl.typedef]/1; `cpp_mdef_match/3`'s `types`, `cpp_same_ptypes/3`, `cpp_same_tptypes/5`, `cpp_ptype_canon/3`):
   `struct S { my_int f(my_int); };` with `int S::f(int x) { ... }`, a constructor, an operator, a namespace's function
@@ -7314,7 +7412,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enum at c23a.cpp:2:3)'', and a bare one of the file scope's enumeration `'(unnamed enum at F:L:C)'', an rvalue
   (cpp_anon_enum_source/1 over the value's form as written, `'$cpp_enum_raw'`, and ir_anon_enum_loc/3: the `enum' that a `{'
   follows, no typedef before it, whose braces hold the name at their top). It was `'int'', and the bare one an lvalue.
-  (1.6.159)
+  A NUMBER'S CONVERSION NAMES IT TOO, AND BY THE SCOPES THAT HOLD IT (1.6.196; `ir_anon_enum_text/3`, in `ir_enum_conv_source/4`): `signed
+  char c = big;` in N is from `'N::(unnamed enum at f.cpp:1:15)'`, in a class from `'Q::(unnamed enum at ...)'`, whose enumerator named
+  bare is of its enumeration (`cpp_bare_enum_tag/3`), in an unnamed namespace `'(anonymous namespace)::(unnamed enum at ...)'`, and a
+  function's own has no scope; it was `'int'`, or this compiler's own name, `'Q::anon'`, and a function's named one `'Z.local_2_n70eiw'`,
+  now `'Z'`. `unnenum1.cpp`. (1.6.159, 1.6.196)
 - A RANGE-FOR OVER A CALL'S ARRAY BY REFERENCE (1.6.159; [stmt.ranged]/1): `for (auto &x : s.get())' of `int (&get())[3]' binds
   the call's array to a reference of its own and walks it by an index, as the range-for over a local reference to an array
   does (1.6.133); the call's result type is read from its declaration with no walk of the call (cpp_call_ret_type/2: a member
@@ -8169,7 +8271,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `'$cpp_sfn_pre'/2`, the class's static functions' names noted before its record): `<mdspan>`'s `array<_OtherIndexType,
   rank()>` (the Template arguments topic). `targcall.cpp` (C++20). (0.136, 0.201)
 - A bitfield keeps its width, folded in the class's words (`cpp_split_members` -> `cpp_bit_width`). Why: without it
-  libc++'s string is 40 bytes where the shipped library's is 24. (0.75)
+  libc++'s string is 40 bytes where the shipped library's is 24. One that a constexpr function's call gives folds at the layout
+  (`ccl_bit_width/2`; 1.6.196), as the class is registered before the function is walked: `struct Y { int bf : f8(3); int dm; };` was
+  refused, `no member named 'dm' in 'Y'`. `bitwidth1.cpp`. (0.75, 1.6.196)
 - An anonymous struct's members are the holder's own (`cpp_norm_members_`), written `struct(anon, Ns)` or, with default
   member initializers, `class(struct, anon, _, Ns)`: libc++'s compressed pair, `__vector_layout`. An anonymous union
   becomes one member `$anonK`, its names reached through a hop (`cpp_data_member/3`). AN ANONYMOUS STRUCT'S `packed` IS
@@ -8977,6 +9081,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Temporaries and type names called
 
+- A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2; `cpp_dropped/2`): the value of a call that no
+  object takes -- at a statement, cast to void, left of a comma, in a for's first and last expression, a conditional's of two calls, through a
+  pointer, a class's table and a conversion function (`cpp_dtor_prvalue/3`) -- initializes a temporary `$tmpv_K` of its full expression where the
+  class has a destructor, destroyed at its end after the call's own temporaries were built and before they are destroyed. `lock(m);` over a function
+  that returns a guard ran no destructor, in every version up to 1.6.198, and each such call left its object's memory. The last statement of
+  GNU's statement expression is its value and no value thrown away (`'$value'(E)`). A for's first expression destroys its temporaries at its end,
+  not at the loop's. `test/c/group196/B/discarded1.cpp`. (1.6.196)
+
+- `std::abs(double)` OVER <cstdlib> ALONE (1.6.196): libc++'s header declares `float fabs(float)` and no C `fabs`, and `__builtin_fabs(x)` of its
+  `abs(double)` was desugared to a call of the name `fabs`, by the overload's type: `std::abs(-3.5)` was -3.5, with no word, in every version. A
+  library builtin whose function's name an overload of another arithmetic type has keeps its own name (`cpp_lib_overloaded/2`), and the lowering
+  calls the C library's function by the builtin's type (`ir_call/4`). `test/c/group196/B/absval1.cpp`. (1.6.196)
+- A FUNCTION STANDS BEFORE A TEMPLATE WHOSE PARAMETERS ARE ITS OWN ([over.match.best]/2.4; 1.6.196; `cpp_fn_twin/4`): `abs(c)` of an unsigned char over
+  C's `int abs(int)` and libc++'s `template <class = int> int abs(int)` is C's, whose word clang++ says; an argument that no function took exactly went
+  to the template first, and `f(uc)` over the program's own two was `invalid redefinition of function`. Asked where each template of the name has parameters
+  that name none of its own; one that takes the argument exactly goes before. `absover1.cpp`, `absval1.cpp`. (1.6.196)
 - `Counter(v)` and a functional cast to a class are temporaries in statement expressions (`cpp_temporary`), built where
   the evaluation order puts them. An aggregate's is a compound literal, or is built member by member where a member
   constructs (`cpp_aggregate_inits`): the tree's `_InsertReturnType{end(), false, _NodeHandle()}`. `C()` with nothing
@@ -9487,7 +9607,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `static_cast<R>(std::move(s))`, `(R) r` -- the move constructor for an xvalue, the copy one for an lvalue -- where the
   cast was the value itself: libc++'s `_LIBCPP_AUTO_CAST` over an argument pack copied a move-only value, and `R t =
   static_cast<R>(std::move(s));` was refused `move of a non-owner`. A prvalue of the class stays itself, and a cast that
-  made its prvalue IS that prvalue, which the elisions see (`cpp_cast_made/3`). `castclass.cpp`. (0.201)
+  made its prvalue IS that prvalue, which the elisions see (`cpp_cast_made/3`). `castclass.cpp`. (0.201) AND A PRVALUE CAST TO ITS OWN
+  CLASS IS THAT PRVALUE (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]; `cpp_own_prvalue/2`, in `cpp_cast_made/3` and
+  `cpp_temporary/4`): `f(static_cast<R>(get(3)))` over a reference parameter never destroyed the call's object, and `f(R(get(6)))` moved it
+  and destroyed two, each with no word and in every version. `castown1.cpp`. (0.201, 1.6.196)
 - A return of a conditional over class arms returns each arm on its own ([class.copy.elision]; `cpp_stmt_(return)`).
   Why: `value_or` copied the lvalue arm bitwise. (0.82)
 - A class value converts through its conversion operator where a scalar or another class is wanted (`cpp_conv_to`):
@@ -9992,8 +10115,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   body walked in the class (`'$cpp_friend_in'`, 0.112). Why: filter_view's iterator `operator==` read `__iterator` in
   the caller's words. A PLAIN HIDDEN FRIEND BESIDE A FREE FUNCTION OF ITS NAME JOINS THE NAME'S SET (1.6.72;
   [class.friend]/7, [over.match]/1; `cpp_note_friend_fns/1`): `friend int fr(H)` and `int fr(double)` were never one
-  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; a friend that no
-  other function of the program's name stands beside keeps its road. `friendsets.cpp`. (0.78, 0.112, 1.6.72)
+  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; a friend that
+  no other function of the program's name stands beside keeps its road. TWO HIDDEN FRIENDS OF ONE NAME ARE A SET TOO
+  (1.6.196; `cpp_note_friend_name/2`), of one class, `friend int fr(S &)` beside `friend int fr(const S *)`, or of
+  two: they were two functions of one symbol, LLVM's `invalid redefinition of function`. (`group196/D` ovlrank.)
+  `friendsets.cpp`. (0.78, 0.112, 1.6.72)
 - A library class's hidden friend sees the class's statics (0.117; [class.friend]/7): its body is walked with no `this`
   and no `Ctx`, so a bare static const resolves through the class context set around it (`cpp_expr(id)`: `Ctx == none,
   cpp_class_ctx(Cx)`): libc++'s `__bit_iterator::__bits_per_word` in the friend `operator-`. A declaration-specifier may
@@ -11252,7 +11378,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4;
   `cpp_static_mutable/2` in `cpp_static_const/3`): `static inline int count = 5;` and a class template's `template <class
   T> int Box<T>::count = 0;` folded to their initializers, and `++count` was `not lowered yet: lvalue(int(5))`; a scalar
-  one of no such word is its global. `itadecls.cpp`, `explicitinsts.cpp`. (1.6.148)
+  one of no such word is its global. `itadecls.cpp`, `explicitinsts.cpp`. ITS CONSTANT IS IN THE OBJECT ([basic.start.static]/2, constant
+  initialization; 1.6.196; `cpp_static_scalar_const/4`): `static inline int in = 5;` and an instance's `count` were zero bytes and a store
+  of the unit's initializer, so what ran before it, a constructor of priority 101, read 0, and the definition was not the one that
+  clang++'s units hold; and an integral static's floating constant, `static const int k = 2.5;`, is its value converted
+  (`cpp_static_fp_shape/4`), an array's bound too. `statinit1.cpp`. (1.6.148, 1.6.196)
 - AN EXPLICIT INSTANTIATION DEFINITION MAKES ITS INSTANCE FOR THE OTHER UNITS (1.6.148; [temp.explicit]/2, /3, /9, /10;
   `cpp_explicit_fn_def/5`, `cpp_explicit_class_def/2`, `cpp_explicit_member_def/4`, `'$cpp_explicit_def'`,
   `ir_odr_link/2`): `template int twice<int>(int);`, `template long thrice<>(long);` and `template double
@@ -11589,6 +11719,15 @@ is in `test/cpp/run/`.
   the member templates (`cpp_member_template_call`), the arity alone (`cpp_args_no_clash/2`), a variadic member, the
   first base, a later base (`cpp_extra_method/5`). An ellipsis is the worst match ([over.ics.ellipsis]).
   `detectbase.cpp`. Why: with the arity before the templates, `basic_string::compare` called itself. (0.79, 0.88)
+- OF THE PROGRAM'S OWN CLASS'S MEMBERS, THE BEST BY C++'S RULE, TEMPLATES AMONG THEM (1.6.196; [over.match.best]/2,
+  [temp.func.order]): a member that takes the arguments exactly stands before every member that converts one
+  (`cpp_member_exact_ranked/6`) and before every template; a member template that deduces with no conversion stands
+  before the plain members that convert (`cpp_member_template_wins/4`); and of two templates the more specialized is
+  taken (`cpp_most_special_member/3`). `s.m('x')` of `template <class T> int m(T)` beside `int m(int)` called the
+  second, and `s.k(&s)` of `k(T)` beside `k(T *)` the first declared, in 1.6.195 too, with no word. AN ARRAY IS THE
+  POINTER TO ITS FIRST ELEMENT, EXACTLY ([conv.array], [over.ics.scs]; `cpp_arg_exact/2`, `cpp_qualification_conv/3`):
+  `f(buf)` of `f(const char *)` beside `f(char *)` over a `char` array called the first, a free function's too. The
+  library's own classes keep the road above. (`group196/D` ovlrank.)
 - The constructor road, `cpp_ctor/3`: the class's own value takes its copy or move constructor, written or implicit,
   and no other ([over.best.ics]). Else: the constructors that fit (`cpp_pick/3`), the constructor templates (never for
   the own value), the implicit copy or move, the arity alone, the implicit default constructor. Why:
@@ -12510,7 +12649,9 @@ is in `test/cpp/run/`.
   cicilang++, with `specials_helper.cpp`, built by clang++, each defining a part of a class's members and calling the
   other's, and `test/cpp/run/itaspecials.cpp` calls each symbol through an asm label. AND THE REST OF THE PROGRAM'S
   NAMES (1.6.148; Itanium 5.1.2, <local-name>, <template-args>; `cpp_member_itas/0`): a function template's instance,
-  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`; a hidden friend
+  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`, an operator template's by its
+  code, `_ZplIiEiN2n12n21AEPT_` and `_ZN2n12n2ltIiEEbNS0_1AET_` (1.6.196; `cpp_ita_fseg/4`, which were `_Z9op.plus.2IiE...` and, in a
+  namespace, no symbol at all, `_ZN2n12n212IiEE...`; `tmplops1.cpp`); a hidden friend
   is a function of its class's namespace, `_Z4peekRK1H` and `_ZN3geo5gpeekERKNS_1GE` (`cpp_note_itas/2`'s clause of a
   class); a member allocation function, static by [class.free], `_ZN1AnwEm` and `_ZN1AdlEPv`; a namespace's object,
   `_ZN3geo2hvE`, and a static data member, `_ZN1A4madeE` (`cpp_ita_ns_object/2`, `cpp_static_member/3`), where an
@@ -12673,6 +12814,11 @@ is in `test/cpp/run/`.
 - `cpp_operator/5` tries: the left class's member operator; a free operator (`cpp_free_operator_call/4`); a free
   operator over an enumeration operand (`cpp_enum_operator_call/4`); a rewritten candidate (`cpp_rewritten_cmp/4`);
   the refusal `no_operator(Op)`; else the plain form. (0.67, 0.94, 0.112)
+- THE PROGRAM'S `operator,` IS A COMMA'S WHERE IT TAKES THE OPERANDS ([over.match.oper]/2 and /9; `cpp_comma_two/5`):
+  `(a, b)` over `A operator,(A, B)` was the built-in comma, b's own value, with no word -- a wrong value built, in every version. The
+  tree nests a list to the left as the operator groups, `l = 1, 2, 3` as `((l = 1), 2), 3`: the left operand is desugared first, and the two are
+  the operator's where one of them is of a class or an enumeration that it takes; a left operand that stays the built-in comma gives its
+  last value to it (`cpp_comma_last/2`, `cpp_comma_put/3`). `commaop1.cpp`. (1.6.196)
 - A member operator that is not exact for the arguments (`cpp_member_exact/2`) yields to a free operator that answers
   where the free one's parameters score at least the member's (`cpp_prefer_free/3`, 0.127; [over.match.best]: the members
   and the free functions are one set). Why: `cout << "hello"` is the free `const _CharT *` template, not the member over
@@ -12789,7 +12935,8 @@ is in `test/cpp/run/`.
   (0.66, 0.83, 0.86, 0.93)
 - The pass runs on every call the desugaring walks (`cpp_expr(call)`), an operator's call, a temporary's constructor
   call (`cpp_temporary`), placement new (`cpp_new_at`), a template instance's call, a local's constructor call
-  (`cpp_decl_pieces`, `localconv.cpp`), and a braced default (`cpp_braced_defaults/4`). Why: `w["apple"]` handed a
+  (`cpp_decl_pieces`, `localconv.cpp`), and a braced default (`cpp_braced_defaults/4`; by the declaration's last parameters, a member's
+  `this` being the first, 1.6.196: `dfltarg2.cpp`). Why: `w["apple"]` handed a
   `const char *` to `operator[](const key_type &)`. (0.79, 0.84, 0.112)
 - A call through a cast to a reference calls the operand ([expr.static.cast]; the `ccast` clause of `cpp_call/4`); a
   cast to a base's reference calls the base's `operator()` on the sub-object (`cpp_base_operator_call`).
@@ -12818,6 +12965,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### The closure class
 
+- AN ARRAY CAPTURED BY COPY IS COPIED WHOLE (1.6.196; [expr.prim.lambda.capture]/10, /15; `cpp_capture_how/3`, `cpp_closure_value/5`,
+  `cpp_closure_spread/3`, `cpp_closure_arrays/5`): the closure's member has the array's type and takes its elements in their order, a
+  list of them where they are 64 or fewer or where their class constructs or destroys, else a copy of the array. `char b[4] = "abc"; auto f =
+  [b]() mutable { b[0] = 'X'; ... };` wrote the outer b, a later write of b was read through the closure, and `sizeof(b)` in the
+  body was 8, with no word: the member was a pointer to b. Found by a probe of a captured array's size word.
+  `test/c/group196/B/lamarray1.cpp` to `lamarray3.cpp`. (1.6.196)
 - A lambda becomes the class `lambda.K` (`cpp_lambda/6` -> `cpp_lambda_/6`; `'$cpp_lambdas'` counts K): a data member
   per capture, and `operator()` over the parameters and body, marked `closure`. It is registered and emitted under
   `cpp_isolated/1`, so a local that is not captured is undeclared in the body -- a constant of the function excepted,
@@ -12909,10 +13062,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### Captures
 
-- `cpp_captures/5` gives each capture `Name-val(T)` (the local's type decayed) or `Name-ref(T)` (a `ref([], T)` member;
+- `cpp_captures/5` gives each capture `Name-val(T)` (the local's type, an array's kept since 1.6.196) or `Name-ref(T)` (a `ref([], T)` member;
   `cpp_cap_member_type/2`). A CAPTURE BY REFERENCE REFERS TO THE ENTITY'S OWN TYPE ([expr.prim.lambda.capture]/12;
-  0.227, `cpp_capture_how/3`): the entity's type unreferenced, an array an array and a `const` kept, where a capture by
-  copy decays. Decayed, libc++ 22's `emplace_back` lambda, `[&] {
+  0.227, `cpp_capture_how/3`): the entity's type unreferenced, an array an array and a `const` kept. Decayed, libc++ 22's `emplace_back` lambda, `[&] {
   __emplace_back_assume_capacity(std::forward<_Args>(__args)...); }`, captured its `const char (&)[6]` argument as a
   reference to a `const char *`, which the address of an array does not bind (the lowering's reference member rules),
   and `sizeof` of a captured array was a pointer's. `lambdaarrref.cpp`. (0.36, 0.227)
@@ -16298,6 +16450,18 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   0.121, 0.138)
 - A conversion to a class asks the source's type (`cpp_converting/2`): a constructor whose parameter takes its kind.
   Why: any one-argument constructor counted, and `is_convertible<const wchar_t *, string_view>` was true. (0.115)
+- WHAT A CLASS'S SPECIAL MEMBERS ARE IS ITS BASES' AND ITS MEMBERS' TOO ([class.prop]/1, [class.copy.ctor]/11, [class.copy.assign]/9,
+  [class.dtor]/8, [class.default.ctor]/3; `cpp_special/3`, `cpp_trivially_copyable/1`, `cpp_trivially_made/2`, `cpp_trivially_put/2`): each
+  operation of a type -- its copy, its move, the two assignments, its destructor, its default constructor -- is trivial, the
+  program's or not there: a written one that is no default is the program's, a deleted one is not there, a defaulted and an implicit one
+  is its parts' together, and none but the destructor is trivial in a class with a virtual function or a virtual base; a move that the
+  class does not declare is its copy. The traits `__is_trivially_copyable`, `__is_trivial`, `__is_trivially_constructible` and
+  `__is_trivially_assignable` ask it, and a union's copies. A class whose base or whose member had a copy constructor of the program's was
+  trivially copyable, so that libc++ moved the elements of a `std::vector` and of a `std::copy` by their bytes and called no constructor; a
+  class with a constructor of the program's own was not, which the default constructor has no part in. BESIDE THEM: `new B[n]` of a
+  class whose base or member constructs ran no constructor (`cpp_trivial_class/1` asks `cpp_implicit_ctor_needed/1`); what may throw is asked of
+  the bases too (`cpp_part_types/2`), where a vector's growth moved what it copies; and no array is assigned or made of another, no
+  reference made of nothing, and no const object assigned but by an `operator=` of a const object. `test/c/group196/B/trivcopy1.cpp`. (1.6.196)
 - `__is_trivially_equality_comparable` (`cpp_trait_of`) is true for the integral types and pointers. It is false for a
   floating type (0.0 == -0.0 with other bits), a class, and an enum (`cpp_enum_type/1`), since a program may write its
   own `==` for an enum (`enumeq.cpp`). False for an int, `std::find` recursed; true for an enum, `std::find` used
@@ -19941,7 +20105,9 @@ in the first topic (The ccllib gate).
   `double`, has been refused since 0.288. A `const int` zero is no null pointer constant in C and is refused, as clang
   refuses it. An `enum`'s type is spelled `enum e` (`ck_c_spec_text/2`), where its term was; C's `_Bool` is `bool` where
   clang's printing policy spells it so -- at C23, and below it where the macro `bool` is `_Bool`, as `<stdbool.h>`
-  defines it, by its state at the file's end -- and `_Bool` else (1.6.119: it was `_Bool` always). C alone. The driver
+  defines it -- and `_Bool` else (1.6.119: it was `_Bool` always), by the macro's state where clang says the word
+  (1.6.196; `dr_bool_named/5`, the file's own #define and #undef lines before the place, a held word's place the token past
+  the body; `test/c/group196/B/boolname1.c`): it was the state at the file's end. C alone. The driver
   gate holds seven forms. Lowering 169. (0.302, 1.6.119)
 - **... AND THEIR WORDS ARE CLANG'S WHOLE** (1.6.77; `ir_int_conv_hint/5`, `c_int_conversion/5`): C's flag closes them,
   ` [-Wint-conversion]`; a pointer whose pointee is the target's type adds `; dereference with *`, an lvalue whose
@@ -20890,6 +21056,21 @@ in the first topic (The ccllib gate).
   a[](1.5, 2);`, `char c[](300, 2);`, `U u(1.5);` and `P p(l, 2)` over a `long l` were refused in the words of a braced
   list's narrowing (`parenaggr2.cpp`, found by the C++ gate of chain80). A nested braced list keeps its own rule; see
   the record of what 1.6.75 leaves.
+- ... AND ITS ITEMS' CONVERSIONS HAVE THEIR WORDS (1.6.196; `cpp_paren_items_/3`, `cpp_init_conv/3`, `cpp_paren_values/2`): the cast that keeps
+  the narrowing away is marked and taken off once the narrowing is asked, so that `P p(300, 1.5);` says both conversions, as
+  clang++ does. `test/c/group196/B/parenagg1.cpp`. (1.6.196)
+- C++: A BRACED new's AND A CONSTRUCTOR'S BRACED ITEMS NARROW TOO (1.6.196; [dcl.init.list]/3.7 and /7, [expr.new]/23): `new P{1.5, 2}`,
+  `new int[2]{1, 2.5}` and `new Q{303}`, `Q q{303};` and a global's over `Q(signed char)` were taken with a warning, the braces
+  read as parentheses; an aggregate's items are judged as a declaration's (`cpp_new_narrow/2`), an array's against its element
+  (`cpp_new_narrow_elems/2`), a constructor's against the parameters of the one that the list chose (`cpp_list_ctor_narrow/3`).
+  A CONSTANT IS WHAT THE EVALUATOR FOLDS (`cpp_fp_const/2`): `constexpr double d = 2.0; float x{d};` in a block was refused as no
+  constant, a program that clang++ builds. An item on a later line of a new's or a mem-initializer's braces has its own line
+  (`ccl_brace_args//1`). `test/c/group196/B/newnarrow1.cpp`, `newnarrow2.cpp` and `meminit1.cpp`. (1.6.196)
+- C++: A SCALAR'S MEM-INITIALIZER OF A BRACED LIST IN PARENTHESES (1.6.196; `cpp_braced_args/3`): `B() : u({7}) {}` over `unsigned char u`
+  is `cannot initialize non-class type 'unsigned char' with a parenthesized initializer list`, at the member's name; it was `not
+  lowered yet: expr(init(...))`. `test/c/group196/B/meminit1.cpp`. (1.6.196)
+- C++: A STATIC LOCAL'S INITIALIZER MAY NAME A BLOCK'S const INTEGER (1.6.196; [expr.const]/4; `ir_gconst/3`): `const int k = 3; static int s
+  = k;` was `not lowered yet: global_init(id(k))`, a program that clang++ builds. `test/c/group196/B/constlocal1.cpp`. (1.6.196)
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -21405,6 +21586,11 @@ in the first topic (The ccllib gate).
   and a prefix step are lvalues, so the comparison's note `use '=' to turn this equality comparison into an assignment`
   follows `(x = 1) == 2;`. Each was said only where no part had an effect. The driver gate's checks of 1.6.112.
   (1.6.112)
+- ... C++'S CASTS THROWN AWAY (1.6.196; clang's Expr::isUnusedResultAWarning): `static_cast<int>(x);`, `int(3);`, `reinterpret_cast<long *>(p);` and a cast
+  to a reference are `expression result unused [-Wunused-value]` (`ir_unused_res/2`), a class's value too where the cast is no constructor's: `static_cast<C>(3);`,
+  `(C)f();` and one through a conversion function (`cpp_thrown_away/4`, a value thrown away beside it, which the lowering says in the body's order); `(C)c;`, `C{c};`
+  and `C();` say none, `C{};` its word. `std::move(x);` and `std::forward<T>(x);`, which are written as casts, have their function's word, `ignoring return value
+  of function declared with 'nodiscard' attribute`. Each said nothing, and `(C)c;` a false word. `test/c/group196/B/unusedcast1.cpp` to `unusedcast3.cpp`. (1.6.196)
 - ... AND A COMPARISON IN PARENTHESES AFTER A HEAD, A LABEL AND A CASE (1.6.114; `dr_paren_stmt_start/1`,
   `dr_head_open/3`, `dr_case_head/1`): the group that the driver takes at a statement's start may follow an if's, a
   while's or a for's head, `if (x) (x == 1);`, an else, a do, a label, `lab: (x == 4);`, a case and a default, `case 1:
@@ -21620,7 +21806,7 @@ in the first topic (The ccllib gate).
   (the clause enters itself once under `'$us_again'`), a condition's word is said after the condition, a for's three
   each after its own part and before the body. `test/c/heldorder.c`, `test/c/cfgknown.c`; the driver gate.
 - ... THE PARSE'S WORDS INSIDE A SIZEOF'S OPERAND (1.6.191; clang 23 says them though the operand is not evaluated;
-  `ir_uneval_inner/1`, `ir_uneval_walk/1` in `ir_uneval_stmt/1`): a logical operator's constant operand, `sizeof(k = (3 &&
+  `ir_uneval_inner/1` in `ir_uneval_stmt/1`, by `ir_dry/3` since 1.6.196): a logical operator's constant operand, `sizeof(k = (3 &&
   3))`'s `use of logical '&&' with constant operand` with its notes, and C's absolute value function over an argument of another
   kind, `sizeof(abs(-1.5))`'s `using integer absolute value function 'abs' when argument is of floating point type` with its notes,
   in the operand's order and before its side effects' word; an operand of a variable length array type is lowered, its words the
@@ -21809,22 +21995,21 @@ in the first topic (The ccllib gate).
   literal's bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a
   string does not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
   `ir_trap_string/2`), a wide, a UTF-16, a UTF-32 and a UTF-8 literal's and in a global's initializer too (1.6.111,
-  `ir_str_lit/2`, `ir_ginit_term_warn/1`), and with clang's `note: expanded from macro 'S'` where a macro's body
-  writes its `+`, `S("abcd")` over `#define S(x) x + 1`, at the #define's line that holds the `+`, or a function-like
-  macro's argument writes it, at the line where the body uses the parameter, after the warning and after its note
-  (1.6.115, `dr_str_plus_note/3`, `dr_define_plus_line/3`), and where that macro is another macro's body's, each
-  macro's note, outer first, the outer one's at its #define's line that names the next, a continued one's too
-  (1.6.117, `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero
-  one that rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is
-  3.40282347E+38 [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text
-  and the target's format, a text beside the bound by its digits (1.6.196, `ir_ld_from/2`: LDBL_MAX's own said that it
-  is too large) (a double literal that rounds to zero is found by its line's text, 1.6.122, `dr_tiny_warns/2`,
-  `dr_tiny_count/3`, `dr_float_spell/5`, `dr_tiny_text/4`: the reader holds it as 0.0, so a line with such a token and
-  as many decimal spellings of no suffix, a nonzero digit and the value zero says `magnitude of floating-point
-  constant too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by its line -- `1e-400`
-  and `2e-324` say it, `4e-324` and `0.0` none); and sizeof of a parameter declared as an array `sizeof on array
-  function parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note
-  `declared here`. (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
+  `ir_str_lit/2`, `ir_ginit_term_warn/1`), and with clang's `note: expanded from macro 'S'` where a macro's body writes
+  its `+`, `S("abcd")` over `#define S(x) x + 1`, at the #define's line that holds the `+`, or a function-like macro's
+  argument writes it, at the line where the body uses the parameter, after the warning and after its note (1.6.115,
+  `dr_str_plus_note/3`, `dr_define_plus_line/3`), and where that macro is another macro's body's, each macro's note,
+  outer first, the outer one's at its #define's line that names the next, a continued one's too (1.6.117,
+  `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero one that
+  rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
+  [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text and the target's
+  format, a text beside the bound by its digits (1.6.196, `ir_ld_from/2`: LDBL_MAX's own said that it is too large) (a double literal that rounds to zero is found by its spelling, 1.6.122, `dr_tiny_warns/2`, `dr_tiny_num/1`:
+  the reader holds it as 0.0, so a decimal or a hexadecimal number of no suffix, a nonzero digit and the value zero says
+  `magnitude of floating-point constant too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by
+  its line, where the macros put it -- `1e-400`, `2e-324` and `0x1p-2000`, 1.6.196, say it, `4e-324`, `0.0` and one that a macro
+  drops none); and sizeof of a parameter declared as an array `sizeof on array function parameter
+  will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
+  (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
   while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
@@ -21859,6 +22044,30 @@ in the first topic (The ccllib gate).
   THAT BEGINS ON THE LINE IS ASKED, in its order (1.6.122, `dr_line_stmt/3`): the line's first statement alone was, and
   `c = (a & b) == 1; c = a & b == 1;` said no word, the second statement's operator never asked and the first's in its
   parentheses. `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108 and 1.6.122. (1.6.108, 1.6.122)
+- A CONDITIONAL WHOSE CONDITION IS AN ARITHMETIC OPERATOR OVER A TRUTH VALUE (1.6.196; clang's DiagnoseConditionalPrecedence; `ir_cond_prec/2`, `ir_looks_bool/1`, the driver's
+  `dr_cond_match/4`): `k + b ? 2 : 3` over a `bool b` is `operator '?:' has lower precedence than '+'; '+' will be evaluated first [-Wparentheses]` at the `?` with
+  clang's two notes, in C and in C++; `&` and `|` have the group -Wbitwise-conditional-parentheses and `^` none. The operator's right operand is of type bool, a comparison, a
+  logical operator, a `!`, or a pointer that no operator makes. It is said after the arms' own words, the conditionals of a statement in the order in which they end; not where
+  the operator stands in parentheses. An overloaded operator is one, `cout << b ? "y" : "n"` (the desugaring's word, `cpp_warn_nth/1`); a template says it at its definition
+  where the operand's type is known there, and each instance again. It said nothing. `test/c/group196/B/condprec1.c` to `condprec4.cpp`. (1.6.196)
+- A FIELD ASSIGNED TO ITSELF (1.6.196; clang's CheckIdentityFieldAssignment; `ir_self_field/2`, the driver's `dr_self_match/4`): `m = m;` and `this->m = m;` in a member function are
+  `assigning field to itself [-Wself-assign-field]` at the `=`, a class's own `operator=` and a lambda that captured `this` too; a volatile field, one in parentheses, a base's member and another
+  object's say none, and a template says it at its definition, no instance again. It said nothing. `test/c/group196/B/selffield1.cpp`. (1.6.196)
+- A STATIC DATA MEMBER'S BRACED INITIALIZER NARROWS NOTHING (1.6.196; [dcl.init.list]/7; `cpp_static_narrow/4`, `cpp_narrow_list/2`): `static inline signed char a[2] = {300, 1};`, `static inline int
+  i{2.5};` and `float S::k[2] = {1, 16777217};` are refused in clang++'s words, an aggregate's items by its members, a constexpr call by its value; the class and its other members stand. They were
+  taken. `test/c/group196/B/statnarrow1.cpp`. (1.6.196)
+- THE DESUGARING'S WORDS AMONG THE LOWERING'S (1.6.196; the driver's `dr_merge_by_line/3`): one that clang says at once stands before what a body says at its end, a line further on too, and an
+  error that the desugaring gave before the words that its line says after it, which each error notes (`cpp_rc_err/3`, `'$cpp_rc_said'`, `dr_err_first/3`): `h({{2}}); int x{{4}};` said the
+  second statement's word before the first's error. `test/c/group196/B/errfirst1.cpp`. (1.6.196)
+- THE PRECEDENCE WORDS IN A CONSTANT THAT THE READ FOLDS, AND THE WORDS OF A CONSTANT INITIALIZER'S LIST (1.6.196): an enumerator, an array's bound, a bit-field's width, a
+  case's value, a static assertion, and a file's and a static object's initializer say the words of an operator's and a conditional's precedence as a statement does
+  (`ccl_comma_walk/2`, `ccl_prec_number/3`). The items of a file's and a static object's list say them too, with the constants of logical operators and the commas of no effect, each at
+  its item's line, the commas after the others as clang says them (`ccl_init_leaf/3`, `ccl_init_notes/2`); a C++ list that the run time makes is the lowering's. A comma of no
+  effect in a global's floating value is its right operand, where `double d[] = { (1.5, 2.5) };` was `not lowered yet: global_init`. Each said nothing.
+  `test/c/group196/B/constprec1.c`, `constprec2.cpp`, `initwords1.c`, `initwords2.cpp`, `initcomma1.c`. (1.6.196)
+- A COMMA'S VALUE IS CONVERTED AS ITS RIGHT OPERAND (1.6.196; `ir_conv_values/4`): `signed char c = (k, 300);` says clang's -Wconstant-conversion, and C's `int i = (k, 1.5);` its
+  -Wliteral-conversion; C++'s floating literal there, a conditional or a comma under the comma, and a comma that is a conditional's arm say none, as clang has it. It said nothing.
+  `test/c/group196/B/commaconv1.c`, `commaconv2.cpp`. (1.6.196)
 - ... A SWITCH'S WARNINGS (1.6.123; clang's `ActOnFinishSwitchStmt`; `ir_switch_warns/4`, `ir_bool_valued/2`,
   `ir_case_all/3`, `ir_switch_overflow/3`, `ir_switch_enum/3`, `ir_switch_missing/3`): said at the switch's end, in
   clang's order. A condition known to have a boolean value -- a `_Bool`'s, a comparison's, a logical operator's, a
@@ -21906,8 +22115,12 @@ in the first topic (The ccllib gate).
   of the argument's kind, from the called one's rank up, whose parameter holds the argument, a later one of the
   argument's very type before it (clang's `getBestAbsFunction`), none where none holds it (`labs` of an `__int128`); a
   second note names the header where nothing declares the function, `include the header <math.h> or explicitly provide a
-  declaration for 'fabs'`, and a name that is an object's has no note. C alone: C++'s call is an overload's. The driver
-  gate's two checks of 1.6.123. (1.6.123)
+  declaration for 'fabs'`, and a name that is an object's has no note. The driver
+  gate's two checks of 1.6.123. IN C++ since 1.6.196 (`ir_abs_named/3`): a call of the function of C linkage or of its builtin, by the name
+  that the program wrote; the note names `std::abs` for every kind but a complex one, its header `<cstdlib>` or `<cmath>` where none that
+  declares it is read (`ir_abs_note/4`); the program's own function of the name is no builtin (`ir_lib_name_own/1`), nor an overload of the
+  library's. AND a constant's conversion to a builtin's parameter is said in C++ too (`ir_builtin_param/3`). `test/c/group196/B/absolute1.cpp`
+  to `absolute3.cpp`. (1.6.123, 1.6.196)
 - ... SIZEOF OVER SIZEOF THAT COUNTS NO ELEMENTS, CONFIRMED BY THE FILE'S TOKENS (1.6.123; clang's
   `DiagnoseDivisionSizeofPointerOrArray`; `ir_sizeof_div_warn/2`, `ir_sizeof_operand_type/2`, `ir_sizeof_decl_note/2`,
   `'$ir_fn_params'`, the driver's `dr_sizeof_div/5`, `dr_sizeof_div_match/7`, `dr_sizeof_text/3`, `dr_decl_note/3`):
@@ -21966,6 +22179,23 @@ in the first topic (The ccllib gate).
   applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
   header's name after the include's chain. They are said at once, in the function's order of its words
   (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
+- ... WHEREVER CLANG'S isUnusedResultAWarning REACHES THE CALL, AND BY THE POINTER, THE MEMBER AND THE RESULT'S TYPE (1.6.196;
+  Expr::isUnusedResultAWarning, DiagnoseUnusedExprResult, CallExpr::getUnusedResultAttr, C23 6.7.12.2; `ir_unused_res/2`,
+  `ir_unused_word/3`, `ir_unused_say/3`, `ir_call_fattr/2`, `ir_callee_fn/3`, `ir_type_nodiscard/2`, the reader's `ccl_nd_split/2`,
+  `ccl_tagnd_note/3`, `ccl_member_dep/2`, the driver's `dr_nd_place/4`): a call is one of the rule's own values -- a comma's right
+  operand, a statement expression's last, `({ f(); });`, under a cast to an integer that is no `_Bool`, `(char)f();`, GNU's
+  `c ?: f();` --, a conditional has its LAST arm's words, `c ? 2 : f();` f's and `c ? f() : 2;` `expression result unused`, and `c &&
+  f();` is the value's. A callee is a function, `*` and `&` of one, a pointer to one, `(*p)();`, or a member, `h->q();`, whose
+  declaration has the attribute; a pointer's `const` and `pure`, which clang ignores, say none -- they did. Then the RESULT'S TYPE:
+  `struct [[nodiscard]] S`, a union's, an enumeration's, the attribute before the tag or after the brace, and a typedef's
+  `warn_unused_result`, an unnamed record's by its typedef: `ignoring return value of type 'S' declared with 'nodiscard' attribute:
+  words [-Wunused-value]`. A tag's is `gattr(tagnd(Tag, A))` in the reader and `'$dn'(Tag)-A` in the enumerators' table, as
+  `deprecated`'s is; it was left to the declarator, `struct [[nodiscard]] S { ... } f(void);` the function's. THE WORDS ARE SAID WHERE NO
+  PATH REACHES THE CALL and in a macro's body, `return 0; f();`, `#define DO f()`, at the callee's own line with every macro's
+  note, `const` and `pure` in dead code too but in no macro's body. `test/c/group196/B/nodis1.c` to `nodis5.c`. (1.6.196)
+- ... A LOOP'S EMPTY BODY AT THE END OF THE BLOCK THAT HOLDS THE LOOP (1.6.196; clang's ActOnCompoundStmt asks DiagnoseEmptyLoopBody of
+  each statement beside the next; `ir_loop_empty/2`, `ir_eb_open/1`, `ir_eb_close/1`): `while (c); { f(); }` says f's word, then `while loop
+  has empty body`; an if's and a switch's are said at the statement. The loop's came first. `loopempty1.c`. (1.6.196)
 - ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3; `ir_deprecated_use/3`,
   `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`, `dr_deprecated_file/5`, `dr_top_id/4`): a
   name whose declaration has `deprecated` -- GCC's `__attribute__((deprecated))` and `((deprecated("words")))`, C23's
@@ -21984,29 +22214,35 @@ in the first topic (The ccllib gate).
   `dr_macro_note/3`, `dr_call_macro/4`, `dr_macro_body/3`, the preprocessor's `pp_macro_place/3`): a format's and a
   size's warning is a candidate of the K-th call of its function from the statement's line (1.6.109), and the calls are
   the file's tokens' and each that the body of a function-like macro invoked there writes, a macro's in a macro's body
-  too -- the first K of them, from the statement's line to its block's end, 2000 tokens at most; the first form walked to
-  the file's end at each warning, 19 s where 1.6.166 took 11 for 400 functions with a format's word each. A token's line
+  too -- the first K of them, in the statements that begin on the line (`dr_stmt_window/3`, 1.6.196: 2000 tokens until then, so
+  that a later statement's call could stand for this one's K-th); the first form walked to the file's end at each warning, 19 s
+  where 1.6.166 took 11 for 400 functions with a format's word each. A token's line
   says where it came from: an integer the file's own; `b(Use, Macro, BodyLine)` a token of the macro's body at the line
   of its #define that holds it, a body over several lines by a backslash having several; `a(Line, Macro, BodyLine)` a
   token of an argument, put where the body names the parameter. The warning stands at the file's line, and its notes
   are `note: expanded from macro 'strcpy'` at each BodyLine from the file's token outwards, in the file that defines the
-  macro -- the run's own #define, or a library header's by its table's places. The macro is the run's as the read left
-  it; a body with `#` or `##` is none. A `_chk` builtin's size word through a macro is named by the macro, clang's
+  macro -- the run's own #define, or a library header's by its table's places. The body is the one in force at the use's line
+  (1.6.188's `dr_macro_body_l/4`, since 1.6.196 for these words too: a format call through a macro that the file `#undef`s
+  later said nothing, and one that it defines again the later body's line). `#` AND `##` ARE DONE (1.6.196; C17 6.10.3.2,
+  6.10.3.3; `dr_macro_hash/6`, `dr_paste/4`, `dr_body_toks/2`): `#x` is one string, `a ## b` the token that the two spellings
+  read as, an argument of no token none, and `__VA_OPT__(...)` its tokens where the rest has one; such a body was put in no
+  place, so that `#define LOG(f, ...) printf(f "\n", ##__VA_ARGS__)`, the common form, said no format's word at all. A `_chk` builtin's size word through a macro is named by the macro, clang's
   readable name. Why: Apple's `<string.h>` and `<stdio.h>` define `strcpy`, `memcpy`, `sprintf` and their kin as macros
   over the `_chk` builtins, so that every fortify and format warning of a Mac's build said nothing, and so did each of a
   program's own macro that wraps a call. `test/c/fortmacro.c` over `lk_secure.h`, as C and as C++, `test/c/macrocalls.c`
   and `test/c/chkdirect.c`, as clang's (a driver check).
-- THE WORDS OF WHAT A MACRO OF THE PROGRAM WRITES (1.6.167; `dr_xwindow/4`, `dr_window/4`, `dr_xtoks/3`, `dr_xflat/2`,
+- THE WORDS OF WHAT A MACRO OF THE PROGRAM WRITES (1.6.167; `dr_xwindow/4`, `dr_stmt_window/3`, `dr_xtoks/3`, `dr_xflat/2`,
   `dr_own_macro/1`, `dr_obj_macro/2`, `dr_define_obj_body/4`, `dr_xnote/4`, `dr_xtok_file/3`, `dr_xscan_new/4`,
-  `dr_xword_note/4`, `dr_spec_macro_warns/4`, `dr_tiny_macro/2`, `dr_tiny_body/2`): the warnings that the file's tokens
+  `dr_xword_note/4`, `dr_spec_macro_warns/4`, `dr_tiny_words/2`): the warnings that the file's tokens
   confirm or give said nothing of a form that a macro writes, the tokens showing the macro's name. THE TOKENS WITH THE
   BODIES IN PLACE: each invocation of a macro of the run, function-like and object-like, is its body's tokens there, a
   macro's in a macro's body too and a macro in its own body left as it is -- the program's own macro and a LIBRARY
   HEADER'S ALIKE: clang says the word of what a system header's macro writes where the program's file uses it (eleven
   forms asked; the step's first form left a library header's macro its name, on a supposition that was not asked). A
   macro's body is read once a run (`dr_macro_body/3`). A LOGICAL NOT ON A COMPARISON'S LEFT, A DANGLING ELSE AND sizeof OVER sizeof are
-  asked over a window of them -- the statement's line to its block's end, 600 tokens at most -- where the file's own
-  tokens show none; A SPECIFIER WRITTEN TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO are scanned
+  asked over a window of them -- the statements that begin on the line, whole (`dr_stmt_window/3`; 600 tokens until 1.6.196, so
+  that a form further on in a long statement said none) -- where the file's own tokens show none, `return !n == 1`'s own word no
+  part of the operand (1.6.196); A SPECIFIER WRITTEN TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO are scanned
   again over the whole file's, and each word that the file's own tokens did not give is said -- THE WHOLE FILE ONLY WHERE
   A MACRO THAT IT NAMES HOLDS WHAT THE SCAN READS (`dr_macro_holds/2`, `dr_used_macros/2`,
   `dr_reached_macros/2`, each macro reached once since 1.6.196, `dr_body_has/3`): a qualifier, a storage word, a sign, a
@@ -22017,17 +22253,21 @@ in the first topic (The ccllib gate).
   that uses the macro, with clang's note `expanded from macro 'M'` at the #define's line that holds the token -- the
   second of a duplicate, the `!`, the `else`, the `/` --, each of a logical not's two notes with it. `#define NOT(a, b)
   (!a == b)`, `#define TWICE const const int` and `#define TINY 1e-400` said nothing at their uses.
-- ... A LITERAL'S WORDS THAT A MACRO WRITES OR IS GIVEN (1.6.167; clang's Sema reads a literal's characters and a
-  number's value where the token is used; `dr_lit_macro_warns/5`, `dr_lit_walk/4`, `dr_lit_line/3`, `dr_lit_spells/3`,
-  `dr_lit_one_words/2`, `dr_lit_raw/5`, `dr_lit_key/5`, `dr_lit_claim/5`, `dr_lit_flat/2`, the preprocessor's
-  `pp_warn_lex/5`): an unknown escape, a multi-character constant and a decimal literal that only an unsigned type
-  holds, in a #define's body, said nothing -- the preprocessor reads the file's own lines for them, and a directive's is
-  none. The walk is over the file's tokens with the bodies in place, in their order: a body's number by its token; a
-  body's string or character constant by its spelling in the #define's line, the line's literals in their order, each
-  lexed alone, and an expansion's tokens met in that order, read by the preprocessor's own walk (`pp_lit_one/3`); and AN
-  ARGUMENT'S LITERAL, `LOG("\q")`, whose word the preprocessor said at the file's line with its column (`lex(C)`): the
-  word whose column ends the same literal is said in the walk's order with the macro's note, and no more as the file's
-  own. A macro that nothing uses says none; a line with a raw string none of its body. BY THE BODY IN FORCE AT THE USE'S LINE
+- ... A LITERAL'S WORDS THAT A MACRO WRITES OR IS GIVEN (1.6.167, 1.6.196; clang's Sema reads a literal's characters and a
+  number's value where the token is used; `dr_lit_macro_warns/5`, `dr_sp_xtoks/2`, `dr_lit_walk/3`, `dr_lit_place/6`,
+  `dr_lit_notes/3`, `dr_lex_codes/2`): where a literal with a word stands in a file that uses a macro, or a macro that it uses holds
+  one, the file's tokens are read in the preprocessor's mode, each literal as it is spelled (`'$dr_sp'`), with the bodies in
+  place, and each literal's words are `pp_lit_words/2`'s where the expansion has it: a body's at each use with the macros' notes,
+  an argument's once for each place that the body gives it, `BOTH('ab')` over `(x + x)` twice, and NONE WHERE THE MACRO DROPS IT
+  OR MAKES A STRING OF IT, `DROP('ab')`, `STR("\q")`. THE NOTES ARE THE WORD'S (clang's checkRangesForMacroArgExpansion): an
+  escape's word has the escape's range and says each level, `KEEP("\q")`; a constant's own word, a number's and an error of the
+  whole constant have the token's place alone and lose the levels of the argument, `KEEP('ab')` none (`dr_arg_notes/3`). A
+  literal's word stands among the comment's and the trigraph's of its line by its column. 1.6.167's walk said the word of an
+  argument that no expansion has, a kept constant's with a note that clang has not, and read a body's literals by their count in
+  the #define's line. IN A CONDITION (`pp_ev_char/4`; clang's EvaluateValue): `#if 'ab' == 1` says its word at the directive,
+  an operand that is not evaluated too, a macro's with its note, and `L'xy'`, `'\x'` and `''`, `invalid token at start of a
+  preprocessor expression`, are its errors. `test/c/group196/B/charlit3.c`, `charlit7.c`, `condlit1.c` to `condlit3.c`. A macro
+  that nothing uses says none. BY THE BODY IN FORCE AT THE USE'S LINE
   (1.6.188; C17 6.10.3.5, a macro's definition lasts to its #undef; `dr_macro_body_l/4`, `dr_macro_at/3`, `dr_file_defs/3`,
   `dr_macro_body_line/4`, `dr_macro_old_body/2`, `dr_file_def_names/2`): the walk took the run's last body at every use, so
   `#define S "ok"`, a use, then `#undef S`, `#define S "\x100"` and a use said the escape's error at both uses, a false
@@ -22042,6 +22282,17 @@ in the first topic (The ccllib gate).
   2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. The skipped groups are
   walked beside the lines (`dr_live_line/5`), where each line was held to every group: `test/c/group196/P/macros2.c`, the
   growth check's `conds`. (1.6.188, 1.6.196)
+- ... AND THE TEXT OF THE PROGRAM'S OWN HEADERS HAS ITS WORDS (1.6.196; clang reads a header as it reads the file;
+  `dr_own_text/1`, `dr_own_words/3`, `dr_own_lits/3`, `dr_own_key/5`): a comment's `/*`, a trigraph, a literal's escapes,
+  characters and bounds, at the header's line -- each header at each `#include` that the run ran, less the groups that the run
+  skipped in it (`pp_own_entry/1`, `pp_skip_note/2`) --, placed by the lines of the `#include`s that brought it (`'$pp_own_ents'`)
+  among the preprocessor's words, from the store or not. A header that the file reads twice says its words twice, each run of them
+  after the `#include` lines of its own inclusion (`dr_own_again/3`, `dr_inc_again/2`; `hdrtwice.c`). They were the file's own alone. A literal's error in a header is said so, and with
+  `-w` too, as the file's (`dr_hard_word/1`: `-w` lost it, and the program was built). THE WORDS PAST AN `#include` THAT FINDS NO FILE
+  are none (`dr_pp_past_stop/1`), the file's literals after it said theirs before clang's fatal error. TWO FORMS OF THE FILE'S OWN
+  TEXT: a block comment's end that a backslash splits is `escaped newline between */ characters at block comment end [-Wcomment]`
+  at the star's line and ends it (`pp_split_end/3`), and a raw string over several lines holds no comment (`raw(Close)`, a state
+  of `pp_rawc/7`). `test/c/group196/B/hdrword1.c` to `hdrword4.c`, `textword1.c` to `textword3.c`. (1.6.196)
 - ... A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO AND A VALUE THAT A HEADER'S MACRO WRITES (1.6.167;
   `dr_dep_macro/6`, `dr_obj_define_at/4`, `dr_macro_chain/3`, `dr_io_mnote/3`): `#define OLD(x) old(x)` has clang's note
   at the line of the #define that holds the name, as an object-like macro's had (1.6.125); and the note of a
@@ -22393,9 +22644,18 @@ in the first topic (The ccllib gate).
   -- the first call of the name from the statement's line that holds a sizeof, another call of it before, with none, passed --;
   and IN C++ THE CALL IS NAMED AS THE PROGRAM WROTE IT, `'__builtin_memcpy' call operates on ...` -- the desugaring gives
   a library builtin its function's name and notes the builtin by its statement's line, by its arguments where it has no
-  line; the function's own name stood there. A plain call and a builtin's of one function on one line are both named by
-  the builtin (Not done). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
+  line; the function's own name stood there. A plain call beside a
+  builtin's of one function on one line has its own name since 1.6.196 (`cpp_builtin_plain/2`, `ir_cpp_written_k/4`), and each word finds
+  its own call of the line, the macro that wrote it with it (`mem_at/2`, `dr_memaccess_nth/4`; `test/c/group196/B/memcall1.cpp` and `memcall2.c`). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
+- ... AND A CLASS THAT ITS BYTES DO NOT HOLD WHOLE, IN C++ (1.6.196; the same function of clang's, -Wdynamic-class-memaccess and
+  -Wnontrivial-memcall; `ir_memaccess_class/4`, `ir_memaccess_dynamic/4`): an argument that the size's words left and that points to a
+  class with a table, to an array of one or to a class that holds one is `destination for this 'memset' call is a pointer to
+  dynamic class 'V'; vtable pointer will be overwritten`, `source of ... copied` or `moved`, a comparison's `first operand of ...
+  compared`, `class containing a dynamic class`; else the first argument of memset, bzero, memcpy and memmove to a class that is not
+  trivially copyable is `first argument in call to 'memset' is a pointer to non-trivially copyable type 'N'`; each at the argument's line
+  with the note `explicitly cast the pointer to silence this warning`. The program's own call alone: the zero that the desugaring
+  gives a member in a constructor says none (`cpp_own_zero/1`, `cpp_builtin_plain/2`). `test/c/group196/B/dynmem1.cpp`. (1.6.196)
 - ... THROUGH A MACRO, AS APPLE'S HEADERS WRITE THE CALLS (1.6.170; clang's `CheckMemaccessArguments`;
   `dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`; fixture `test/c/macmemsize.c` over
   `lk_macstring.h`): THE WORD OF THE sizeof'S OWN POINTER TYPE names the function that is called, `argument to 'sizeof'
@@ -22447,8 +22707,8 @@ in the first topic (The ccllib gate).
   block's that is no typedef (`ccl_dep_object/0`; fixtures `test/cpp/depobjs.cpp` and `test/cpp/deptypedefs.cpp`, the driver
   gate's checks), and drops it from every other declarator -- a typedef's, whose note at a block made each object of the type `'y'
   is deprecated`, and a member's -- and at a tag; the lowering says the word of a name that is the function's own, one that the
-  desugaring gave no other symbol. In C++ no deprecated name was said, and no object's until 1.6.181 (Not done: a typedef's, a
-  member's and a tag's).
+  desugaring gave no other symbol. In C++ no deprecated name was said, and no object's until 1.6.181, nor a typedef's, a
+  member's and a tag's until 1.6.196.
 - THE NOTE OF A DEPRECATED NAME WHOSE ATTRIBUTE A MACRO WRITES (1.6.170; `dr_deprecated_file/5`, `dr_dep_attr_macro/2`,
   `dr_dep_attr_note/4`, `dr_top_id/4`; fixtures `test/c/macdeprecated.c`, `test/cpp/macdeprecated.cpp`): the header's
   line has the macro's name and no `deprecated`, and the note was said in the file that used the name where a name of
@@ -22563,6 +22823,27 @@ in the first topic (The ccllib gate).
   apart both named the name, and the file was taken; a member's and an enumerator's name stand in braces, a tag's far
   above an attribute after its body. They were said at the statement's first line. The driver gate's checks of 1.6.125.
   (1.6.125)
+- ... WHAT 1.6.125 LEFT OF A DEPRECATED NAME IN C (1.6.196; clang's DiagnoseUseOfDecl, getAvailabilityFromDecl). IN AN OPERAND THAT THE
+  READ FOLDS OR DROPS (the reader's `ccl_dep_at/3`, `ccl_dep_bound/3`, `ccl_dep_generic/5`, `ccl_dep_in/2`): an array's bound, a bit-field's
+  width, an enumerator's value, an alignment's argument, a static assertion among members, `typeof`'s operand, `_Generic`'s controlling
+  expression and the associations that it does not choose -- a note `l(File, Line, deprecated(...), Key, At)` of the unit's
+  `'$gnu_folds'`, said before its line's words, by the names' places among the statement's tokens (`dr_fold_after/2`,
+  `'$dr_dep_pos'`), and none in a deprecated function (`ir_dep_fn_line/1`). A TYPE OF NO NAME (`ccl_dep_split_c/2`,
+  `ccl_anon_enum_deps/4`, `ir_dep_shown/2`): the attribute is the type's, `'struct (unnamed at F:L:C)' is deprecated` at the
+  declaration, by its typedef's name where one names it, and an unnamed enumeration's enumerators are deprecated; it was the
+  declarator's, whose every use said its word. A TYPEDEF OF A DEPRECATED TAG, through any typedef of it, is deprecated
+  (`ir_dep_td_tag/5`). AN ITEM THAT ELIDES A BRACE (`ir_dep_take/6`, `ir_dep_after/7`; C17 6.7.9/20): the places after it are followed, an
+  array's elements and a designator of several steps too, and a compound literal's item and a later declarator's stand at their own
+  line (`dr_dep_list/3`, `ir_dep_lit/2`). A NAME THAT A MACRO WRITES beside the same name in its statement has the macro's note
+  (`dr_dep_occs/4`, `dr_dep_said/7`), and a library attribute's macro its own macro's, `__MALLOC_DEPRECATED`, then
+  `__attribute_deprecated__`, at the line of the #define that holds the word (`dr_dep_attr_chain/3`). AN ATTRIBUTE OF A DECLARATION AFTER
+  THE USE counts not (`ir_attr_late/2`), `warn_unused_result`'s and `const`'s too. `test/c/group196/B/depfold1.c`, `depfold2.c`, `depanon1.c`,
+  `deptd1.c`, `depelide1.c`, `deplit1.c`, `depmac1.c`, `libdep1.c`, `depafter1.c`. (1.6.196)
+- ... THE DECLARATIONS OF THE PROGRAM'S OWN HEADERS THAT DEFINE NOTHING HAVE THEIR WORDS (1.6.196; clang reads a header as it reads
+  the file; `ir_header_decls/2`, `ir_header_decl/3`, `ir_word_file/2`): a prototype's, an extern object's, a typedef's, a record's and an
+  unused static function's deprecated names, the words of `warn_unused_result`, `[[nodiscard]]`, `const` and `pure` on a function of no
+  value, of an attribute that a declaration may not have, and of the constants that the header's read folds, each in the header's
+  name at its line. The lowering takes a header's definitions alone, and these said nothing. `hdrdecl1.c`. (1.6.196)
 - ... THE ATTRIBUTES AND SPECIFIERS THAT CLANG IGNORES (1.6.125; clang's -Wignored-attributes and
   `ParsedFreeStandingDeclSpec`'s -Wmissing-declarations; `ir_attr_ignored/2`, the reader's `ccl_ginl_mark/3`, the
   driver's `dr_ign_scan/3`, `dr_ign_match/3`, `dr_ign_leads/3`, `dr_ign_words/3`): GNU's `gnu_inline` on a function that
@@ -22581,6 +22862,101 @@ in the first topic (The ccllib gate).
   the record's, and a record's body is not read, so a member's is none and a member's declaration of a tag alone is the
   lowering's. A group that `#if 0` opens is none. They said nothing. The driver gate's check of 1.6.125. In C++ the class key
   is a struct's, its bases passed over before its body; C++ said none of them before 1.6.180. (1.6.125, 1.6.180)
+- AN ATOMIC BUILTIN'S TYPE (1.6.196; clang's `AtomicExpr`; `ccl_atomic_expr/2`): `__atomic_*` and `__c11_atomic_*` have the type
+  that clang gives them -- the pointee's with no qualifier and no `_Atomic` for a load, an exchange and a fetch, `_Bool` for a
+  compare and exchange, void for a store -- wherever a type is asked with no lowering: `sizeof` and `__typeof__` of such a call
+  were `not lowered yet`. Each is a side effect in an operand that is not evaluated. `test/c/group196/B/atomictype1.c`. (1.6.196)
+- C'S NULL POINTER CONSTANT IS ANY INTEGER CONSTANT EXPRESSION OF VALUE 0 (1.6.196; C17 6.3.2.3/3; `ck_null/1`, `ir_null_expr/3`):
+  `int *p = 1 - 1;`, `'\0'`, `0 * 1` and an enumerator of value zero in a function are null to the safe part, where each was
+  `plain pointer not consumed`, new memory; and at an initializer, an assignment, an argument and a return, at file scope too,
+  one that is no literal zero is `expression which evaluates to zero treated as a null pointer constant of type 'int *'
+  [-Wnon-literal-null-conversion]`. A const object of value 0 is none (6.6/6). `test/c/group196/B/nullexpr1.c`,
+  `nullexpr2.c`. (1.6.196)
+- THE CONVERSIONS OF A CONSTANT THAT SAID NO WORD, AND ONE THAT SAID TOO MANY (1.6.196): an integer constant of more bits than its floating
+  target's precision that the conversion rounds is `implicit conversion from 'int' to 'float' changes value from 16777217 to
+  16777216 [-Wimplicit-const-int-float-conversion]`, at each site, a global's items and beside a floating operand, the rounded
+  value as LLVM's APFloat prints it (`ir_int_fp_conv/4`, `ir_apf_text/4`), none for C++'s enumerator; a conditional's arms are each converted
+  (`ir_conv_values/4`), an integer one beside a floating one in the conditional alone (`ir_conv_mixed/2`), and a pointer's null constant is asked of the
+  conditional whole (`ir_conv_values_for/4`); an enumeration for another one is C's -Wimplicit-enum-enum-cast (`ir_enum_enum/5`); an atomic builtin's value
+  is converted as an assignment's. A constant of the target's width that its sign changes says its word where its own type is
+  signed and it is no literal of another base: `int x = 1u << 31;`, `signed char c = 0xff;` are quiet, `= 255` is not
+  (`dr_same_width_quiet/3`, the slots read in the preprocessor's mode); each said a false word. `test/c/group196/B/intfloat1.c`,
+  `intfloat2.cpp`, `intfloat3.c`, `enumenum1.c`, `topbit1.c`, `builtinw1.c`. (1.6.196)
+- WORDS OF AN OPERAND THAT IS NOT EVALUATED (1.6.196): a `_Generic`'s controlling expression is asked its words while the read
+  has it (`ccl_generic_words/5`, `ir_dry/3`); sizeof's and
+  _Alignof's operand in a global's initializer and in a static assertion its formats', absolute values', precedences' and logical
+  nots', and a global's `sizeof(p) / sizeof(p[0])` its word (`ir_uneval_file/2`). `test/c/group196/B/uneval1.c`,
+  `uneval2.c`, `generic1.c`. (1.6.196)
+- C'S OTHER DEFAULT WARNINGS (1.6.196), each in clang's words: a const object of a block with no initializer and a struct with a const
+  member (`ir_const_init_warn/1`); `&p.i` of a record that GCC's `packed` marks, none where the pointer's type asks no more alignment
+  than the record has (`ir_packed_addr/4`); `va_start` over a name that is not the last parameter or that the default promotions
+  change, `va_arg` of a promotable type (`ir_va_start_words/1`; `<stdarg.h>`'s `va_start` hands its second argument on below C23);
+  `memset(p, v, 0)`, a comparison as the size of memcmp and its kin, and a null pointer for a parameter of GCC's nonnull, the C
+  library's header's too (`ir_call_words/3`; the reader notes nonnull(Is) on the function's result, `ccl_layout_scan/1`); an empty format
+  with arguments; an index past a string literal; a compound shift by its left operand's own width; a _Bool beside 0 or 1; an empty
+  case range; a static array of a block whose bound folds; an assumption with side effects; GCC's nand; an unknown CPU feature; and
+  a label's attributes before a statement. Two comparisons whose constants differ in width are no pair to the CFG
+  (`ir_cfg_width/4`). `test/c/group196/B/constinit1.c`, `packedaddr1.c`, `varargs1.c`, `memsize1.c`, `memset1.c`, `nonnull1.c`, `fmtempty1.c`,
+  `litindex1.c`, `shlassign1.c`, `rangecmp1.c`, `emptyrange1.c`, `foldstatic1.c`, `labelattr1.c`. (1.6.196)
+- A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR IN C (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1, 6.7.3/2, 6.7.4/2, 6.7.6.3/2): the
+  storage words and `inline` and `_Noreturn` by the reader (`ccl_sto_check/4`, `ccl_sto_fault/7`) -- a second storage word is `cannot combine
+  with previous 'typedef' declaration specifier`, at the later of the two; `inline` on what is no function, a tag's declaration alone among
+  them, `'inline' can only appear on functions`, once a declarator; `register` and `auto` at file scope once a declaration, at the first
+  declarator that they do not fit --, and `restrict` over what is no pointer, once a declarator
+  (`ccl_restrict_said/6`): `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka. Each
+  was built with no word. Such an error stands before the words of a declaration that declares nothing (`ir_rc_before_tok/3`). `volatile` alone
+  on a declaration of a tag alone is said WITH NO PLACE, as clang 23 says it
+  (`noplace(Words, Flag)`; the command takes a line that begins `warning: ` for a diagnostic). An own header's warnings of its
+  specifiers are said at the header (`dr_own_specs/3`). `test/c/group196/B/specs1.c` to `specs4.c`, `tagspec1.c`,
+  `tagspec2.cpp`. (1.6.196)
+- AN ATTRIBUTE AFTER THE DEFINITION IS DROPPED, AND TWO OVER TWO DECLARATIONS CLASH, IN C (1.6.196; clang's
+  `checkNewAttributesAfterDef` and `mergeDeclAttributes`; `dr_attr_redecl/2`, `dr_ar_walk/4`): the file's declarations are walked
+  in their order, and an attribute on a later declaration of a function, an object of an initializer or a tag that is defined is
+  `attribute declaration must precede definition [-Wignored-attributes]` at the attribute with the note `previous definition is
+  here` -- one that the definition has, one of the type (`noreturn`, a calling convention) and one that has a word of its own
+  aside --, a name that a macro writes among them, under its note; before the definition, `hot` on one declaration and `cold` on
+  another are the error of one declaration's two. The first said nothing, the second was built. `test/c/group196/B/precede1.c`,
+  `precede2.c`, `hotcold1.c`, `hotcold2.c`. (1.6.196)
+- C++'S RECORDS OF NO NAME AND NO DECLARATOR (1.6.196; [class.union.anon], clang's `BuildAnonymousStructOrUnion`;
+  `dr_anon_records/2`, `dr_an_words/6`, `dr_an_member/4`), read from the file's tokens: outside a class `class { int a; };` is `anonymous structs
+  and classes must be class members`, and a union at namespace scope with no `static` its own error; in the record a private or
+  protected member, a member function, a type, a static object, a friend and a template are each an error in clang's words, the
+  static object's first; then `declaration does not declare anything [-Wmissing-declarations]` of an empty one. A class's member
+  and a file's declaration of type words or qualifiers alone, `int;`, `const;`, is that warning, and `typedef int;` in a class
+  `typedef requires a name`, which the reader takes there now (`ccl_member_nothing//0`) -- it stopped there. The lowering's word
+  is C's and a block's: a class's `enum K : int;` said it, a false warning. The reader's refusal of the first such record at
+  file scope (1.6.191) stays for a file that is no compiled one. `test/c/group196/B/anonrec1.cpp`, `anonrec2.cpp`,
+  `memnothing1.cpp`, `opaquenum1.cpp`, `filenothing1.cpp`. (1.6.196)
+- A CHAINED COMPARISON IS A WARNING THAT IS AN ERROR BY DEFAULT (1.6.196; clang 23's -Wparentheses, `chained comparison 'X < Y <
+  Z' does not behave the same as a mathematical expression`; `dr_chain_words/2`, `dr_chain_scan/4`): C's are read from the
+  file's tokens with the macros' bodies in place -- a comparison whose left operand is a comparison in no parentheses -- wherever
+  they stand, a file's constants among them; `-Wno-parentheses` and `-w` turn it off, `-Wno-error=parentheses` makes it a
+  warning (`err(Flag)`, `dr_err_flag/1`, `dr_err_state/2`). A file that loads a macro file is read by the lowering's candidate
+  alone (`chain/2`), since its `<` may open a type's arguments, and so is C++'s. `test/c/group196/B/chain1.c`, `chain2.c`,
+  `chain3.cpp`. (1.6.196)
+- A WORD STANDS AT ITS VALUE'S OR ITS OPERATOR'S PLACE AMONG THE TOKENS WITH THE MACROS' BODIES IN PLACE (1.6.196; clang's
+  `getExprLoc`; the lowering names a statement's line alone). A CONVERSION'S WORD (`dr_value_place/5`, `dr_vp_scan/7`): the statements that begin at
+  the line are cut into value slots -- after `=`, `return`, a comma, a call's `(`, a list's `{`, a conditional's `?` and `:` --, each
+  is parsed and folded, and the K-th word of a value takes the K-th slot of it, a list's and an argument list's from the right,
+  as the lowering says them; the place is the slot's top operator, `300 + 1` at its `+`, else its first token, and each macro level
+  on the way to it is noted, a function-like macro's body and an argument's. AN OPERATOR'S WORD (`dr_op_place/4`, `dr_op_all/4`,
+  `dr_op_fits/4`): a shift's, a division's, an overflow's, a comparison's; the word's own form chooses among the operators of
+  the tokens by their operands, and two pointers of distinct types take the line's only comparison. A brace around a scalar
+  stands at its brace (`dr_brace_place/3`), an address as a truth value at its `&`, an excess item that a macro writes under its
+  note. AN ASSIGNMENT AS A CONDITION and an operator's precedence that a macro writes or is given are said, with the note under
+  the word and each of its notes (`dr_xop_window/3`). WHAT CLANG HOLDS BACK IN A MACRO is held back: `a && 5` whose operator is a
+  macro's, `a == a` whose operand is, an address compared with a null pointer in a macro's body, a comma's left operand that a
+  body writes (`dr_comma_place/5`) -- `#define LOG(x) (#x, x)` said a false `left operand of comma operator has no effect` at each
+  use. An argument that calls the macro itself, `ID(ID(300))`, is in place before the body is scanned (`dr_xargs/5`). Each word
+  stood at its statement's first line and with no note. `test/c/group196/B/valplace1.c`, `opplace1.c` to `opplace5.c`,
+  `braceplace1.c`, `braceplace2.c`, `commabody1.c`, `argself1.c`, `macforce4.c`. (1.6.196)
+- THE FILE'S TOKENS ARE THE READER'S WHATEVER ASKS THEM FIRST (1.6.196): `dr_tok_file/2` turns the preprocessor's mode off for its
+  read, since the kept tokens serve every later word -- the first words of 1.6.196's own literals read them in the other mode, and
+  no attribute's word in a namespace's or a linkage specification's braces was said. `test/c/group196/B/attrns1.cpp`. (1.6.196)
+- AN EQUALITY THAT A CONDITION'S OWN PARENTHESES HOLD ALONE (1.6.196; clang's DiagnoseEqualityWithExtraParens): `if ((n == 1))` whose left
+  operand is a place that an assignment may change is `equality comparison with extraneous parentheses [-Wparentheses-equality]`
+  with two notes, at its `==`; a candidate of the lowering (`ir_paren_eq_left/1`) that the tokens confirm (`dr_paren_eq_kw/4`).
+  `test/c/group196/B/pareneq1.c`. (1.6.196)
 - ... strncat'S SIZE (1.6.125; clang's `CheckStrncatArguments`, -Wstrncat-size; `ir_strncat_call/2`,
   `ir_strncat_warn/3`, `ir_strip_casts/2`, `ir_same_name/2`): the size that is the sizeof of the destination,
   `strncat(buf, src, sizeof(buf))`, or that less the destination's length, `sizeof buf - strlen(buf)`, is `the value of
@@ -22589,8 +22965,8 @@ in the first topic (The ccllib gate).
   the terminating null byte`, and `the value of the size argument to 'strncat' is wrong` where it is not; the sizeof of
   the source, alone or less anything, is `size argument in 'strncat' call appears to be size of the source`, with the
   note over such an array. The operands are names, through casts, as clang's `referToTheSameDecl` has them; the
-  builtin's name too. Said at once, before a word that the body keeps to its end. In C alone. It said nothing. The
-  driver gate's check of 1.6.125. (1.6.125)
+  builtin's name too. Said at once, before a word that the body keeps to its end. It said nothing. In C++ too since
+  1.6.196 (`test/c/group196/B/strncat1.cpp`), where it was C's alone. The driver gate's check of 1.6.125. (1.6.196)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -22661,6 +23037,12 @@ in the first topic (The ccllib gate).
   first typedef's; it was an int, so that `f(A0)` over `int f(AT)` was `no matching function for call to 'f'` and `a ==
   A1` of `AT a` compared two enumerations. An enum with no typedef keeps its enumerators ints. Fixture `enumdeduce.cpp`.
   (1.6.111)
+- AN ARGUMENT FOR C'S `int x[static 3]` (1.6.196; C17 6.7.6.3/7, clang's CheckStaticArrayArgument; `ir_static_args/3`, `ir_static_arg/6`, the
+  driver's `dr_static_param/5`): a null pointer constant is `null passed to a callee that requires a non-null argument [-Wnonnull]`, an
+  array of fewer elements, a string literal and a cast's operand too, `array argument is too small; contains 2 elements, callee requires at
+  least 3 [-Warray-bounds]`, one of another element's type by its bytes, each with `callee declares array parameter as static here` at the
+  parameter's line. The read keeps no `static` of a bound, so a call of a function whose parameter has any bound is a candidate that the
+  driver confirms by the declaration's tokens. Each built with no word. `test/c/group196/B/staticarg1.c`. (1.6.196)
 - CLANG'S FORTIFY WARNINGS (1.6.110; clang's `checkFortifiedBuiltinMemoryFunction`; `ir_fort_kind/3`, `ir_fort_check/4`,
   `ir_fort_dest/2`, `ir_fort_size/3`, `ir_fort_strlen/2`, the driver's `dr_fmt_where/4`, `dr_fmt_words/3`): a call of
   memcpy, memmove, mempcpy, memset or bzero whose constant size passes its destination's size is `'memcpy' will always
@@ -22680,6 +23062,71 @@ in the first topic (The ccllib gate).
   `this`. Each is held to its body's end as clang's `DiagRuntimeBehavior` holds it, after the words said at once, none
   where no path reaches the call, and stands at the call's line, the callee's token. `test/c/run/fortkept.c`,
   `test/cpp/run/fortkeptcpp.cpp`; the driver gate's checks of 1.6.110. (1.6.110)
+- ... THROUGH A LAMBDA'S CAPTURE AND THROUGH A REFERENCE (1.6.196; clang's LValue evaluation; `ir_fort_place/3`, `ir_fort_object/1`,
+  `cpp_note_cap_refs/3`): a capture is the object that it names, `[b]` and `[&b]` of `char b[4]` before `memset(b, 0, 10)`, an
+  init-capture its own; a C++ reference's object is unknown, `memset(o.b, 0, 12)` of an `S &o`, a capture of a reference too, which said
+  S's overflow, a word that clang++ does not. `lamsize1.cpp`, `refsize1.cpp`. (1.6.196)
+- ... C++'S LAMBDA AND A GLOBAL'S INITIALIZER SAY THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
+  expression; `ir_warn_place/4`, `ir_warn_inner/7`, `ir_warn_globals/4`, `'$ir_wblocks'`, `'$ir_wowners'`): a lambda's body is a function
+  lowered after its holder's, and what the run time initializes one function at the unit's end, so their words came after every
+  function's. A lambda's word goes among its holder's by its line, one that is held to the lambda's end past the lambda's lines, each
+  before those held to the holder's end; `$cpp_ginit`'s before the first function after its line; a template instance's stay at the
+  unit's end, where clang instantiates it. `cpporder1.cpp`. (1.6.196)
+- ... AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED THE INSTANCE (1.6.196; Sema::PrintInstantiationStack; the desugaring's
+  `cpp_inst_asked/2`, `'$cpp_inst_at'(Name, Line, Asker)`, the lowering's `ir_inst_marked/3`, `ir_inst_chain/3`, `ir_inst_text/2`,
+  `ir_inst_lambdas/3`, the driver's `dr_inst_say/1`, `dr_inst_line/5`): `in instantiation of function template specialization 'f<int>'
+  requested here` at the call's own line, a member template's `'S::m<int>'`, a class template's member's `in instantiation of member
+  function 'Box<int>::g'`, a generic lambda's `'main()::(lambda)::operator()<int>'`, then each instance whose body asked it, once an
+  instance. The words of an instance stand between two marks, `'$inst'(on(Notes))` and `'$inst'(off)`; a lambda's in an instance, which
+  is lowered before the instance, wait for it (`'$ir_wheld'`); a floating literal's conversion in an instance is held to its body's end
+  (clang's PruneWarnings). THE MARKS NEST, and the notes are said under a word whose stack is not the last word's (Sema's
+  LastEmittedCodeSynthesisContextDepth): a generic lambda's instance stands in its asker's words where the call that asks it stands,
+  and a lambda of an instance's body has first `while substituting into a lambda expression here` at the lambda (`ir_inst_lambda/3`,
+  `'$cpp_lambda_in'`), what Sema holds to the lambda's end said once it is substituted, with the instance's note. The words had no
+  note. A namespace's template and an operator are named as clang++ names them, `'n1::n2::operator<<int>'` and `'A<int>::operator=='`
+  (`ir_inst_fname/3`, `ir_inst_dname/2`, the demangler's operators, `cpp_dm_unq/3`), which were `'op.lt.2<int>'` and no note.
+  `instnote1.cpp`, `instnote2.cpp`, `instnote3.cpp`, `tmplnote1.cpp`. (1.6.196)
+- ... A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; the driver's
+  `dr_co_order/3`, `dr_co_top/2`, `dr_co_body/5`, `dr_co_item/5`): the declarations as they stand, and at the outermost class's end the
+  default arguments, then the default member initializers, then the bodies of its member functions, a nested class's among them. The
+  words were said by their lines. The classes are read off the file's tokens, each place its line and its number, so that two kinds of
+  one line are told apart by a constant's own token; a line whose word tells no kind leaves its class as it was. A default member
+  initializer's word that a constructor of the class says again stays with the constructor's. An object's word before a class on one
+  line comes before the class's (`dr_conv_before/3`). `clsorder1.cpp` to `clsorder4.cpp`. (1.6.196)
+- ... A CONSTANT CALL'S ARGUMENTS SAY THEIR CONVERSIONS THOUGH THE CALL FOLDS (1.6.196; clang's CheckImplicitConversion; the desugaring's
+  `cpp_ce_words/1`, `cpp_ce_decl/5`, `cpp_ce_sub/2`, `cpp_ce_word/6`, `'$cpp_ce'`, the lowering's `ir_ce_fn/5`, `ir_ce_file/0`): `constexpr
+  int f8(signed char); const int c = f8(400);` folds in the desugaring, and the lowering, which says an argument's word, met the constant.
+  One walk of the program's tree says them. In an initializer that is no constexpr object's, each; in a constant expression -- a file's
+  constexpr object's initializer, a static assertion, a scoped enumerator, a template's argument, a case's label, an `if constexpr`'s
+  condition, a constexpr static data member -- the word of a value as wide as its signed target, `f8(200)`, and a floating literal's
+  alone, which clang says at once, where DiagRuntimeBehavior says nothing there. The last argument's comes first and an operator's right
+  operand's, as clang's walk takes them; a function's own that are held come at its body's end, one that the lowering says of a call that
+  it lowers is counted once, and one that it would say in a constant expression is taken out. `cearg1.cpp`, `cearg2.cpp`. (1.6.196)
+- ... A DEFAULT ARGUMENT'S CONVERSION IS SAID AT ITS PARAMETER, ONCE (1.6.196; Sema::ActOnParamDefaultArgument; `cpp_ce_params_in/3`,
+  `cpp_dflt_word/4`): `void f(signed char c = 300);` says it at the declaration, and a call that takes the default, which said it each
+  time, is given the converted value. `dfltarg1.cpp`. (1.6.196)
+- ... A TEMPLATE'S OWN TEXT SAYS ITS WORDS AT ITS DEFINITION, AND AGAIN IN EACH INSTANCE (1.6.196; Sema checks what depends on no template
+  parameter where it parses the template; the desugaring's `cpp_tdefs/1`, `cpp_tdef_in/11`, `cpp_tdef_s/7`, the lowering's `ir_tdefs/0`):
+  `template <class T> int f(T t) { signed char c = 300; ... }` says the conversion at the template's line, with no note, whether an
+  instance is made or not; the word was each instance's alone. Each function template of the program's text, each member function of its
+  class templates, each member template and each static data member's definition is, once the unit is desugared, a function of its own,
+  `tdef.K`, from which each statement that depends on a parameter is gone: a name of a dependent type, of a dependent value or of a
+  class template's member depends, and so does what names it; a local of plain type loses a dependent initializer; a condition that
+  depends is the function's own `__tdef_b`, a value that a `switch` asks its `__tdef_i`, and a jump or a return stands on one of two roads,
+  since clang walks no paths there. The lowering lowers it for its words alone after the unit's text is written (`ir_tdef_one/1`), and
+  they stand where the template does. What a dependent expression says of its own form, an operator's precedence and an assignment as a
+  condition, is kept aside, x(Line, How, Expression). A class template's member function holds to its end what clang never says there,
+  its instance's alone. An error of the text ends its words with none said. NOT EACH WORD IS SAID TWICE: an instance builds a binary
+  operator again with no word of its precedence, and what names no variable and holds no conversion, `1 / 0`, not at all
+  (`ir_tdef_only/1`, `ir_tdef_const/3`); a comparison's constant answer, `t == 400` over a signed char, and a logical operator's
+  constant are never an instance's (`ir_inst_never/1`, clang's inTemplateInstantiation()). `tmpldef1.cpp` to `tmpldef5.cpp`. (1.6.196)
+- ... A CLASS TEMPLATE'S DEFAULT MEMBER INITIALIZERS AND STATIC DATA MEMBERS (1.6.196; `dr_ctor_words/8`, `ir_dmi_twice/3`,
+  `cpp_static_inst_note/5`, `ir_static_words/3`): an initializer's word stands at the class, then where an instance's implicit default
+  constructor is first used with `in evaluation of exception specification for 'A<int>::A' needed here` and again with `in implicit
+  default constructor for 'A<int>' first required here`, and in the first constructor that the program wrote twice. A static data
+  member's stands at its definition, and once an instance: with `in instantiation of static data member 'A<int>::cnt' requested here`,
+  and none for a const one that the class initializes. It was said at the use's line and again at the unit's last, for each instance.
+  `tmpldmi1.cpp`, `tmplstat1.cpp`. (1.6.196)
 - ... A CONST OBJECT'S VALUE AND CHARACTERS (1.6.112; clang's EvaluateAsInt and tryEvaluateStrLen, which read an object
   that is const and not volatile, its initializer a constant; `ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
   `ir_cobj_fold/3`, `ir_fort_expr_cs/4`): a size named by a const integer -- `const int n = 8; memcpy(b, src, n);`, a
@@ -22840,7 +23287,7 @@ in the first topic (The ccllib gate).
   one too. (`group196/D` excessline.)
 - A C++ OBJECT THAT THE RUN TIME MAKES SAYS ITS WORDS AT ITS DECLARATION'S PLACE (1.6.196): its initializer is lowered
   in the unit's constructor after the unit's functions, so its words are put before the first word of a later line
-  (`'$cpp_ginit'` with `cpp_decl_line/1`, `ir_ginit_place/2`, `ir_ginit_insert/3`): `int a = f() << 33;` before a
+  (`'$cpp_ginit'` with `cpp_decl_line/1`, `ir_warn_globals/4`): `int a = f() << 33;` before a
   function's own shift. A for's step's words stand before its body's, as clang parses them (`ir_warn_move/2`).
   (`group196/D` ginitorder.)
 - THE SEQUENCE CHECK IN C++, BY C++17'S RULES (1.6.196; [expr.ass]/1, [expr.shift]/4, [expr.sub]/1, [expr.call]/8,
@@ -23864,8 +24311,59 @@ in the first topic (The ccllib gate).
   builtin with type 'void *(__size_t)' (aka 'void *(unsigned long)')' (ir_lib_redecl/4): the builtin's type spelled as clang
   23 spells it -- size_t as `__size_t', the scanf and sprintf families' pointers `restrict', abort's `__attribute__((noreturn))'
   (ir_lib_type_words/3) --; a declaration with no prototype fits where the builtin has no ellipsis and no parameter that the
-  default promotions change (ir_lib_fits/2). A builtin over a va_list, whose type is the target's, and the _chk forms say none.
-  C's. (1.6.159)
+  default promotions change (ir_lib_fits/2). The _chk forms say none. C's. (1.6.159, 1.6.196)
+- ... EVERY LIBRARY BUILTIN THAT CLANG HAS (1.6.196; clang's LazilyCreateBuiltin, asked of the C library's 2920 names;
+  `ir_lib_known/1`, `ir_lib_more/4`, `ir_lib_decl_word/4`, `ir_lib_block_decl/2`): 46 more -- `abs`, `exit`, `strtol`, `isalpha`, `nan` and kin --;
+  `vprintf`, `vsprintf`, `vsnprintf`, `vscanf` and `vsscanf`, whose list is `struct __va_list_tag *` on x86-64 and
+  `__builtin_va_list` elsewhere; and the seven over a FILE, `fopen`, `fread`, `fwrite`, `fprintf`, `fscanf`, `vfprintf` and
+  `vfscanf`: where nothing declares FILE, `declaration of built-in function 'fprintf' requires inclusion of the header
+  <stdio.h>` whatever their type, and where one does the type's words over `FILE *restrict`. A BLOCK'S DECLARATION HAS THEM
+  TOO, at its line, each block's, with the note at the unit's first declaration of the name, where clang makes the builtin. A
+  `static` function has none, which said them; the GNU library's twenty (`index`, `bzero`, `strdup` ...) have none at an ISO
+  level, which said them; `-fno-builtin`, `-ffreestanding` and `-fno-builtin-NAME` take the words away. A K&R definition of
+  such a name is compared by its parameters' types, promoted, and has no word of a definition without a prototype.
+  `test/c/group196/B/libdecl1.c` to `libdecl4.c`. (1.6.196)
+- THE WORDS OF DESIGNATED BIT-FIELDS COME IN THE ORDER THAT THE ITEMS ARE WRITTEN (1.6.196; clang's InitListChecker checks a
+  bit-field as it takes the item; `ir_bf_written/3`, `ir_bf_seq/4`): `{ .one2 = 1, .two = 300 }` said the 300's word first, since a
+  local's items are lowered by their places and a global's by its bytes, and a macro's note among them followed the other's
+  word. The items' walk gives the names and the values in their order, a nested list's at its item, and the words of the list
+  change places among themselves; where the line has two designators of one member the note is by the word's own
+  (`dr_item_nth/6`). `test/c/group196/B/bforder1.c`. (1.6.196)
+- A DEFAULT MEMBER INITIALIZER'S WORDS (1.6.196; clang's ActOnFinishCXXInClassMemberInitializer, then BuildCXXDefaultInitExpr at each
+  use; `cpp_dmi_note/5`, `dr_ctor_words/8`): `struct A { signed char c = 300; };` says its conversion once at the class, at the
+  member's line; again in each constructor that the program defines and that names no value for the member, in the
+  constructor's place; again, at the member's line, where an aggregate's list leaves the member out; and once where the
+  class's implicit or defaulted default constructor is made, at its first use, with `in implicit default constructor for 'A'
+  first required here` under its first word, the outer constructors' after it, the innermost first. What Sema holds to a body's
+  end is said once the constructor is made, with the outer ones' notes alone. The lowering sets the implicit constructor's words
+  aside by its symbol ('$cpp_dmi_ctor', '$ir_ctor_words') and marks each use of it (`ctor_use/1`); the first use in the words'
+  order takes them. They were said once, after the class, and none of a class that nothing constructs. `return {}` of such an
+  aggregate asks the constructor here, and says none. `test/c/group196/B/dmi1.cpp` and `dmi2.cpp`. (1.6.196)
+- A NEW-EXPRESSION'S WORDS HAVE THEIR LINES (1.6.196): the statement of the desugaring's own that stores an item, of line 0, takes the
+  program's line around it (`ir_warn/1`, '$ir_line_seen'), and `new int(4.5)`, `new Q(303)` over several lines say each word at
+  its value's line; they said `F: warning: ...` with no line. `test/c/group196/B/newlines1.cpp`. (1.6.196)
+- A GLOBAL'S WORD THAT THE RUN TIME'S INITIALIZATION SAYS stands before a later global's own (1.6.196; `ir_warn_globals/4`): it stood
+  after every global before the next function. `test/c/group196/B/globorder1.cpp`. (1.6.196)
+- A const INTEGER OBJECT'S VALUE IN A CONVERSION'S WORD (1.6.196; clang's IntExprEvaluator reads the initializer): `const int k = 300;
+  signed char c = k;` in a block is `implicit conversion from 'const int' to 'signed char' changes value from 300 to 44`, in C
+  and in C++, as a file's object's is (`ir_cobj_fold/3` in `ir_const_conv_word/4`). `test/c/group196/B/constlocal1.cpp`. (1.6.196)
+- WHERE A STATEMENT'S WORD IS SAID AMONG THE PREPROCESSOR'S (1.6.196; clang's CheckCompletedExpr and its parser's one token ahead;
+  `dr_full_expr_key/4`, `dr_typedef_end_key/4`): a conversion's word is said where its full expression ends -- the `;`, an
+  init-declarator's `,`, the `)` of a condition --, so the `#warning` among the lines of `n = f(1.5,` ... `2.5);` comes before
+  every word of the statement; the words above the directive's line came before it. `typedef requires a name` is said when the
+  token past its `;` has been read, after the directives directly below it. `test/c/group196/B/pporder1.c`. (1.6.196)
+- A TAG THAT A PARAMETER LIST DECLARES (1.6.196; C17 6.2.1/4 and /7, 6.7.2.3/7; clang's -Wvisibility, on by default; `ir_vis_units/1`):
+  `void f(struct S *p);` with no `struct S` before it declares a type of that list alone, `declaration of 'struct S' will not
+  be visible outside of this function`, at the tag, once a list. The unit's items are walked in their order, the program's own
+  headers in their places, with the file's tags so far and each open list's -- an inner prototype's within the outer's, a
+  struct's members in the scope around it --; a tag that a library header names is known (`ir_vis_hdr/1`, one walk of the
+  headers' items, made only where the file itself has not the tag), and one that an expression declared before, `sizeof(struct
+  S *)`, is found among the tokens (`dr_vis_place/5`). C's. `test/c/group196/B/visib1.c`. (1.6.196)
+- AN OBJECT WITH LINKAGE OF A LIBRARY BUILTIN'S NAME IS REFUSED (1.6.196; clang's `redefinition of 'free' as different kind of
+  symbol`, with its two notes; `ir_lib_objects/3`): `int free;`, `int index;`, `extern int realloc;` at file scope or in a block
+  of C that declares no such function. It was built, and the C library's own calls of the name met the object. A `static`
+  object, a local, a member, an enumerator and a typedef are the program's own, and one over a FILE that nothing declares,
+  `int fread;`, has the header's word alone. `test/c/group196/B/libobj1.c` to `libobj3.c`. (1.6.196)
 - A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): GNU's `pure' and `const' on a file's object,
   `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line; the reader
   keeps each on the object's type. The driver's walk of the subjects says them in C and in C++ since 1.6.179
@@ -23997,6 +24495,10 @@ in the first topic (The ccllib gate).
   error's line (`dr_en_back/3`, `dr_en_decl/6`), after the error alone. A range of case labels names the label that
   holds the value (`ir_case_overlaps/4`), and each range that overlaps is an error. `notes1.c`, `notes2.c`, `ranges1.c`,
   `ranges2.cpp`, `cppredef1.cpp`. (1.6.196)
+- `abs(u)` OF AN UNSIGNED VALUE OVER libc++'S OVERLOADS IS AMBIGUOUS (1.6.196; [over.best.ics]; `cpp_abs_ambiguous/1`, the notes'
+  `dr_abs_decl/2`): over <stdlib.h>, <cstdlib> or <cmath> an `unsigned`, an `unsigned long` and an enumeration over one convert to each of
+  five types by conversions of one rank, and clang++ refuses the call with the five declarations' notes; the C library's `int abs(int)`
+  was called, a wrong value past `INT_MAX`. An `unsigned char` and an `unsigned short` are an int's. `absover1.cpp`. (1.6.196)
 - THE ABSOLUTE VALUE OF A POINTER, AN ARRAY OR A FUNCTION, `abs(p)`, says clang's `taking the absolute value of pointer
   type 'int *' is suspicious` after the error of its argument (1.6.196; `ir_rc_abs/2`). `absptr1.c`, `absptr2.c`.
   (1.6.196)
@@ -24025,8 +24527,22 @@ in the first topic (The ccllib gate).
   address of the argument with &`, `1st argument ('const char *') would lose const qualifier`, `expects an lvalue for
   1st argument`; the conversions' before the counts' and those by their distance. A construction notes its class's
   constructors, the implicit copy and move ones among them at the class's line, and a member function of one declaration
-  `'get' declared here`. Where a template is among the candidates, or one whose reason is not known, no note is said.
+  `'get' declared here`. Where a library's template is among the candidates, or one whose reason is not known, no note is said.
   `cands1.cpp` to `cands3.cpp`. (1.6.196)
+- ... AND A MEMBER FUNCTION'S AND A FUNCTION TEMPLATE'S (1.6.196; clang's `NoteCandidates` and `DiagnoseBadDeduction`; `cpp_rc_methods_all/2`,
+  `cpp_rc_tmpl_why/7`, `cpp_rc_deduced/5`): `s.two(1.5, 2)` over a class's own set has each declaration's reason at its line, a const object's too, `'this'
+  argument has type 'const S', but method is not marked const`; the one member that an argument misfits has `passing argument to parameter 'q'
+  here`, after the implicit copy and move constructors of a class that the value makes not (`cpp_rc_made_notes/4`), and says the argument's words
+  where the call was `no member named 'k' in 'S'` (`cpp_arg_plain_words/3`: a literal for a pointer, a pointer for a number, a value for a class
+  with no constructor of one). Of the program's templates, `candidate template ignored: could not match 'T *' against 'int'`, `deduced conflicting types
+  for parameter 'T' ('int' vs. 'double')`, `couldn't infer template argument 'T'` and `candidate function template not viable: requires ...`, the
+  conversions' notes first, then the deductions', then the counts'; `t(3)` over `void t(T *)` was `not lowered yet: cannot_deduce('T')` at no line. TWO
+  ARITHMETIC TYPES DEDUCED FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE ([temp.deduct.type]/2; the program's templates, `cpp_signature_holds_/7`):
+  `t2(1, 2.5)` over `t2(T, T)` took the first. `test/c/group196/B/memcand1.cpp` to `memcand4.cpp`, `tmplcand1.cpp`, `tmplcand2.cpp`. (1.6.196)
+- A LIST IN A SCALAR'S LIST (1.6.196; clang's warn_many_braces_around_init, [over.ics.list]/10): each list past the first is `too many braces around scalar
+  initializer`, a local's, a global's, a result's and a member function's argument's (`cpp_brace_strip/2`); a function of an overload set whose scalar
+  parameter is given such a list, or one of two items, is no candidate, `cannot convert initializer list argument to 'int'` (`cpp_list_misfits/2`): it was
+  `not lowered yet: expr(init(...))`. `test/c/group196/B/bracearg1.cpp` to `bracearg4.cpp`. (1.6.196)
 - AFTER AN ANGLE INCLUDE THAT ONLY THE FILE'S DIRECTORY HOLDS a C++ file is read on too (1.6.196; `pp_angle_beside/4`,
   C's since 1.6.187). `angle1.cpp`, `angle2.cpp`. (1.6.196)
 - A STATIC ASSERTION'S REQUIREMENT (1.6.196; clang's findFailedBooleanCondition and DiagnoseStaticAssertDetails;
@@ -26632,29 +27148,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   user-defined literal of a raw string over several lines, and one that a function-like macro's argument writes, keep
   the reading of 1.6.100. (C17's `1'000` and a literal's spelling are done in 1.6.196.)
 - CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.125 LEAVES (found at 1.6.104; the driver's topic, the
-  lowering's): a lambda's captured array as a fortify destination, reached through its closure here; C's
-  `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s controlling expression,
-  which the read's pick keeps not (`ccl_generic_pick/3`: the chosen association stands for the whole, and the
-  controlling expression is no part of the AST); printf's literal format in a `static_assert`'s operand, which clang 23
-  takes for no literal (`format string is not a string literal`); a format call through a macro whose body has `#` or
-  `##`, or that the file undefines later, the run's macros being read as its end left them; a double literal that rounds
-  to zero where its spelling is hexadecimal, the line's own decimal text being what the driver reads; clang's note
-  `expanded from macro` past a value thrown away, a string plus an integer and a comparison whose operator a macro
-  writes (`-Wtautological-constant-out-of-range-compare` through `#define LT(a, b) (!a < b)`) -- a macro of the
-  compiler's own header, `char c = INT_MAX;`, is noted at this compiler's `library/include/limits.h`, where clang names
-  its own header's line (the `<built-in>` line after it is clang's since 1.6.179), and `{ T }` over `#define T true`
-  notes T alone, not stdbool's `true` after it --, and in C++ `passing argument to parameter 'u' here` and `candidate
-  function not viable: no known conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds
-  to a constant says no argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where
-  clang++ says the word of a value as wide as its signed target, and in an initializer that is no constexpr object's
-  every word), a literal's conversion in C++20's parenthesized aggregate none (`cpp_paren_items/3` writes each item as a
-  cast, which the braced list's narrowing takes), and a new-expression of an aggregate over several lines, its items'
-  words at its first line, its braces read as its parentheses, so that `new P{1.5, 2}` narrows with no word, a default
-  member initializer's warning once where clang says it again at the first use of an implicit or a defaulted default
-  constructor, twice at a class with a constructor of the program's, and at the member's line for an aggregate's list
-  that leaves the member out, where it is the statement's line here, and twice more in each instance of a template, with
-  its notes, and a format's or a size's warning in a template's instance, said with the function's own and without the
-  note `in instantiation of function template specialization ... requested here`, where clang says it after the unit's;
+  lowering's): a reference bound to an object of static storage as a fortify destination, `S &u = t;` of a static t; a format in the operand of `typeof`, which the read folds; a
+  macro of the compiler's own header, `char c = INT_MAX;`, noted at this compiler's `library/include/limits.h`, where
+  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); an array parameter's
+  `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
+  an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before another that clang says at once on its line; in C++, a constant
+  call's argument's conversion in a `noexcept`'s operand and of a lambda's call, and an overloaded name's, says none (1.6.196's walk), nor
+  a template's default argument in its instance; of a template's own text (1.6.196), a constructor's, a
+  lambda's, a local class's and a variable template's words at the definition, and every word of a text that holds an error, which is
+  no error here where nothing instantiates it (a name that nothing declares is); a const static data member's that its definition
+  initializes says none in its instance, and a class template's friend function that the class defines says its words where it stands,
+  with no note; an `auto` or a constexpr function template's instance is made at its call in clang and says its words before the
+  later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line;
   clang's column, its count line `N warnings generated.`, and the lowering's warnings that clang says after an error,
   the build ending at its first (the words of the file's tokens and text after the error's line are said since 1.6.167,
   a call of a function that nothing declares and of a library builtin go on since 1.6.170 and 1.6.173, and the words
@@ -26715,66 +27220,33 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warnings that have
   no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and
   `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's
-  (`vprintf`), the rest said since 1.6.159.
-  clang's column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to
-  1.6.109) count the candidates of a statement, so that a candidate in parentheses before one with none in the same
-  statement takes its place, and a loop after another statement on its line is no loop of the block's to them. A
-  conversion's word at its value's line (1.6.122) finds the value among the statement's tokens: a value that an
-  expression makes, `300 + 1`, stays at the statement's line; a mem-initializer's braced value on a later line is said
-  at the initializer's line. The words of braces around a scalar stand at the statement's line, where clang says them at
-  the brace's, and a template's braced result or argument of a type that is not dependent says none, where clang++ says
-  it at the template's definition. C++'s designators out of order in a function template are said once for a class with
-  default member initializers and once for each instance for a plain record, with no note of the instance, where clang++
-  says them at the template's definition and again for each instance with its note. A C++ enumerator of an unnamed
-  enumeration in a conversion's words is said as an `int`, where clang++ names it by its place and column, `N::(unnamed
-  enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state at the file's end, where clang takes the state at
-  the warning: a `#define bool _Bool` after the warning, or an `#undef bool` after it, gives the other word. A
-  preprocessor's word's place (1.6.120) is a statement's: a word that Sema says inside a statement of several lines,
-  before a directive among its lines, comes after the directive here; a C++ class's member function defined in its body,
-  which clang parses at the class's end, has its words at their lines. The safe part refuses `return &x;` of a local
-  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs
-  in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --, and a call in an unevaluated
-  operand, `_Generic`'s and a global's `sizeof`'s (a function's `sizeof`'s since 1.6.191), says none where clang says
-  its word; sizeof over sizeof, a logical not on a comparison's left and a dangling else say nothing where the macro's
-  window of 600 tokens ends before them, nor does a sizeof division or a logical not in a global's initializer, which no
-  lowering of an expression reaches; a typedef of no name directly before directives that warn says its word before
-  theirs, where clang's parser reads past them first; a preprocessor's word after a `#line` stands at the file's own
-  line, where clang counts from the directive; a C++ class's member declaration that declares nothing says none, and
-  C++'s `class { int a; };` at file scope is taken where clang++ refuses it twice, and `struct {};` says no `declaration
-  does not declare anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: the
-  words of the file's text are the file's own -- a literal, a comment and a trigraph in the program's own header say
-  none, where clang says them in the header after the include's chain --; a literal in a macro's argument that the macro
-  drops or makes a string says its word, where clang says none, and one in an #if's condition none; a literal on a line
-  that a backslash continues is said at the first of the joined lines; a comment between a literal and the next token is
-  said after the literal's word, where clang's lexer reads it first; a block comment's end that a backslash and a
-  newline split, and a raw string over several lines, are not followed; C++'s ISO levels before C++17, which read
-  trigraphs, were not asked. C's `warn_unused_result`, `[[nodiscard]]` and `deprecated` are C's alone: C++'s, a class's,
-  a constructor's and an enumerator's among them, are read and dropped; a library header's deprecated function says
-  clang's first note and not `expanded from macro '__attribute_deprecated__'`; the attribute on a function of no value
-  says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or enumeration of no name keeps the
-  attribute on its declarator, where clang names the type `struct (unnamed at F:L:C)`, its typedef by the typedef's
-  name, and marks an unnamed enumeration's enumerators; a deprecated typedef's, tag's and member's use in a header's
-  declarations that define nothing -- a prototype, a typedef, a record -- says none, where clang says it in the header;
-  a use in the operand of `typeof`, in an array's bound, in an enumerator's value and in a `_Generic`'s controlling
-  expression says none, each folded or dropped by the read; a member given a value by its place after an item that
-  elides a brace says none, and one in a compound literal or in a later declarator's list stands at the statement's
-  line; a name that a macro writes beside the same name written in its statement has no note `expanded from macro`; the
-  attribute of a declaration after the use counts, where clang takes those before it. `volatile` alone on a declaration
-  of a tag alone says none, where clang 23 says it with no place; `restrict`, `inline` and a storage word beside
-  `typedef` there are clang's errors, not said; `attribute declaration must precede definition` is not said of a name
-  that a macro writes; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function
-  types; type here is 'int'` and its kin, a table by the attribute --, nor has `'hot' and 'cold' attributes are not
-  compatible`. A memory function's size says no `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no
-  `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warnings that have no rule here: `-Wvisibility` (the
-  reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a
-  `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
+  (`vprintf`), the rest said since 1.6.159. clang's
+  column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
+  that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
+  statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. After a narrowing that a braced list refuses, the conversion's own word is said of a class's static data member
+  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope and in a class's `static constexpr`
+  list are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
+  function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
+  stand by their lines.
+  The safe part refuses `return &x;` of a local
+  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct
+  redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
+  deprecated class template's instance that a template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a
+  static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`), but std::move's and std::forward's;
+  a value thrown away in a template whose type depends on no parameter is said at each instance and not at the template's own definition; a deprecated
+  function's use in a template says it at each instance, clang++ at the definition; `static_cast<E>(3);` of a nodiscard class with a destructor is
+  clang++'s `expression result unused`; C's
+  `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
+  assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
+  `-Wstrlcpy-strlcat-size`; a word that names `std::string` says `'std::basic_string<char>'` where clang++ says `'std::string' (aka 'basic_string<char>')`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
+  Clang's default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type, `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - GCC'S PRAGMAS, WHAT 1.6.196 LEAVES (the Preprocessor's topic): a library header that itself includes another under its own
   `#pragma pack` and is read raw gives that one no cap; a library header's `#pragma clang diagnostic` with no `pop` sets nothing
   in its includer; the note `expanded from here` of a `_Pragma`'s own word is not said; and the words of two pragmas and a value on
   one line are told apart by the line alone.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
-  'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
+  'Tag' to 'const Plain &' for 1st argument` and its kin (a member function's argument has its notes since 1.6.196).
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
 - C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
   static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
@@ -26788,9 +27260,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   implicit default constructor's fault of a default's temporary.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
-  giving both one form; an anonymous enumeration's enumerator written bare inside its namespace is named `'int'`, where
-  clang++ names `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since
-  1.6.159); a list that elides a brace over a struct with an array member is left as it is, its items asked not; an
+  giving both one form; a list that elides a brace over a struct with an array member is left as it is, its items asked not; an
   assignment to a local of a class's enumeration in the class's body names it bare whatever the local's declaration
   wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's `true`
   whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at
@@ -27173,21 +27643,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   which Apple's headers define `OS_OVERLOADABLE`. A `__STDC_WANT_*` NAME THAT ONE LIBRARY HEADER DEFINES AND ANOTHER
   READS without including it (the Preprocessor topic). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
   of a const call thrown away): `-fno-math-errno` and the other targets whose math functions set no errno (musl,
-  Android, FreeBSD) are not read, so their math calls say nothing; a library builtin outside the table of prototypes
-  that the program declares with another type, clang's `incompatible redeclaration of library function 'wcschr'` with
-  its note, says nothing (`abs`, `toupper`, the wide functions); `const` on a function of no value, clang's `'const'
+  Android, FreeBSD) are not read, so their math calls say nothing; `const` on a function of no value, clang's `'const'
   attribute on function returning 'void'; attribute ignored`, and `const` or `pure` on a member that is a pointer to a
   function, `... only applies to functions`, say nothing; and C++ has not the warning of const and pure on one
   declaration.
 - WHAT A MACRO'S WORDS LEAVE (1.6.167; the driver's topic of what a macro writes): the tokens with the bodies in place
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
-  twice or undefines is read as the run's end left it, and a body with `#` or `##` is not put in place; IN C++ a plain
-  call and a builtin's of one memory function on one line are both named by the builtin, and a size's word in a global's
-  initializer and in a lambda's body is said after the functions', where clang++ says each at its place;
-  a wide character constant of several characters, clang's `wide character literals may not contain multiple
-  characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
-  says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
-  a macro's note among them follows the other word (found by this step's probe of a value's note).
+  twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
+  not clang's note `<scratch space>:44: note: expanded from here`, whose line counts each token that the run pasted, made a
+  string or gave a builtin macro before it, the library headers' too.
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that
   a namespace's own operator hides is taken for operands whose namespaces do not hold it -- in `namespace b { int
   operator+(S, S); ... t + s ... }` with `int operator+(a::S, b::S);` at file scope, clang++ says `invalid operands to
@@ -27256,8 +27720,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `test/cpp/attrscopes.cpp` said no word on the Mac beside that file's other errors, and the fixture names a section that
   Mach-O takes since 1.6.171, as its check is of the subjects.
 - WHAT THE ATTRIBUTE WORDS LEAVE (1.6.167, 1.6.169; the driver's topic of an attribute that clang does not know): the
-  words are the file's own -- an attribute in the program's own header says none, where clang says it in the header
-  after the include's chain; on one line a specifier's word comes before an attribute's, where clang orders them by
+  words are the file's own and its own headers' (1.6.196); on one line a specifier's word comes before an attribute's, where clang orders them by
   their columns, so `__attribute__((unsed)) const const int x;` has its two words in the other order; a declaration of
   several lines has its words by their lines, where clang says the parse's of a later line before the declaration's of
   an earlier one -- and a list after a definition's parameters that follows a list on an earlier line says no word of
@@ -27323,7 +27786,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
   operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
   template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's
-  error of that function, where clang's error is the name's.
+  error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: a class's member
+  function of a typedef's parameter beside its target's, `void a(I); void a(int);`, a constructor with a result, `void
+  S();`, a member type of its class's name and a member of a template's parameter's name are taken; a nested type and
+  a typedef of its name of another type; `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
+  an E that nothing completes and `-Wvisibility` of an enumeration that a parameter declares; a C++ bound that is no
+  integer, `int a[2.5];`; C++'s file object defined twice on one line; and a wide literal's own type beside a narrow
+  one's pointer, `'int[4]'`.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an

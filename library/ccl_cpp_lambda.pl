@@ -21,7 +21,7 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- atom(Ctx), '$cpp_closure_made'(Ctx,
     nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]).
 cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This),
     cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]),
-    cpp_lambda_root_key(Ctx, Key, RKey), assertz('$cpp_lambda_cls'(RKey, Name, T, Captures, This)).
+    cpp_lambda_root_key(Ctx, Key, RKey), assertz('$cpp_lambda_cls'(RKey, Name, T, Captures, This)), ( RKey = k(_, _, _, _, _, _, inst(_)), nb_current('$cpp_making', M0), is_list(M0), member(P, M0), atom(P), '$cpp_inst_at'(P, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> assertz('$cpp_lambda_in'(Name, P, L)) ; true ).   % a closure of an instance, with its line (1.6.196, ir_inst_chain/3)
 cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, k(Ctx, Caps, Ps0, Ret0, Body, Ts, F)) :- ( cpp_lambda_names_fn(Caps-Body) -> cpp_fsig_now(F0), cpp_lctx(F0, F) ; cpp_lambda_instance(F) ),   % and THE FUNCTION IT IS MADE IN where its text spells that function's name (0.166, cpp_lambda_names_fn/1), or where it is an instance of the program's template (0.236)
     cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ccl_type_of(id(N), T) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197)
 cpp_lambda_root_key(Ctx, k(_, Caps, Ps0, Ret0, Body, Ts, F), k(R, Caps, Ps0, Ret0, Body, Ts, F)) :- cpp_lambda_root(Ctx, R).
@@ -60,7 +60,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
-    cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This),
+    cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
     cpp_lambda_const_check(Caps, Captures, Body),
     ( ( This = yes(EC) ; This = star(EC) ) -> cpp_note_closure_this(Name, EC) ; true ),
     findall(param(PT, N), ( member(cap(_, N, _), Caps), memberchk(N-How, Captures), cpp_cap_member_type(How, PT) ), InitPs), append(SelfPs, InitPs, RetPs),   % an init-capture's name is in scope where the result is deduced
@@ -146,6 +146,8 @@ cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
     ;   This0 = no ),
     cpp_lambda_this_held(Caps, This0, This),
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items).
+%% ... the captures of a reference, whose object clang's fortify check knows not (1.6.196, ir_fort_place/3)
+cpp_note_cap_refs(Name, Ctx, Captures) :- forall(( member(N-How, Captures), atom(N), ( How = ref(_) ; How = val(_) ), ( cpp_local(N) -> ccl_declared(N, T), ( T = ref(_, _) ; T = rref(_, _) ) ; atom(Ctx), '$cpp_cap_ref'(Ctx, N) ) ), assertz('$cpp_cap_ref'(Name, N))).
 cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
     findall(member(MT, N, none), ( member(N-How, Captures), cpp_cap_member_type(How, MT) ), Ms1),
     findall(item([], V), ( member(N-How, Captures), cpp_cap_init(N, How, V0), cpp_expr(Ctx, V0, V) ), Items1),
@@ -201,15 +203,31 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% road of 0.83), a reference member BOUND to its object, and the temporary is destroyed with the statement or elided
 %% into the local it initializes. Bitwise, `[t]' of a class with a destructor held a copy no constructor made and
 %% destroyed it once more than it was made (0.101).
+cpp_closure_value(T, Name, Ms, Items, V) :- cpp_closure_spread(Ms, Items, Items1), Items1 \== Items, !, cpp_closure_value(T, Name, Ms, Items1, V).   % an array member takes its elements, a list of them where they are few (1.6.196, cpp_capture_how/3)
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
-    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
+    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), cpp_has_ctors(MC), !,
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
     (   cpp_dtor(Name, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
     append(Ss0, [expr(0, id(Tmp))], Ss), cpp_trace(closure_value(Name, Ss)).
+cpp_closure_value(T, _, Ms, Items, stmt_expr(block(Ss))) :- cpp_closure_far(Ms, Items), !,   % ... and by a copy of the array where they are many
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_closure_arrays(Ms, Items, Tmp, Items1, Cs),
+    append([declaration(0, none, T, [var(Tmp, T, init(Items1))])|Cs], [expr(0, id(Tmp))], Ss).
 cpp_closure_value(T, Name, _, Items, compound_lit(T, init(Items))) :- cpp_trace(closure_bitwise(Name)).
+cpp_closure_spread([], _, []).
+cpp_closure_spread([member(T, _, _)|Ms], [item(D, V)|Is], [item(D, V1)|Js]) :- ( T = arr(_, _), V \= init(_), ( \+ cpp_plain_elements(T) -> true ; cpp_array_count(T, C), C =< 64 ) -> cpp_array_items(T, V, V1) ; V1 = V ), cpp_closure_spread(Ms, Is, Js).
+cpp_array_count(arr(B, E), C) :- !, ccl_const_eval(B, N), ( catch(ccl_resolve_type(E, arr(B1, E1)), _, fail) -> cpp_array_count(arr(B1, E1), C1) ; C1 = 1 ), C is N * C1.
+cpp_array_items(arr(B, E), V, init(Is)) :- ccl_const_eval(B, N), N1 is N - 1, numlist(0, N1, Ks), ( catch(ccl_resolve_type(E, arr(B1, E1)), _, fail) -> E2 = arr(B1, E1) ; E2 = none ),
+    findall(item([], X), ( member(K, Ks), ( E2 == none -> X = index(V, int(K)) ; cpp_array_items(E2, index(V, int(K)), X) ) ), Is).
+cpp_closure_far([member(T, _, _)|Ms], [item(_, V)|Is]) :- ( T = arr(_, _), V \= init(_) -> true ; cpp_closure_far(Ms, Is) ).
+cpp_closure_arrays([], _, _, [], []).
+cpp_closure_arrays([member(arr(B, E), N, _)|Ms], [item(_, V)|Is], Tmp, [item([], init([]))|Js], [expr(0, call(id(memcpy), [addr(member(id(Tmp), N)), V, sizeof_type(arr(B, E))]))|Cs]) :- V \= init(_), !, cpp_closure_arrays(Ms, Is, Tmp, Js, Cs).
+cpp_closure_arrays([_|Ms], [I|Is], Tmp, [I|Js], Cs) :- cpp_closure_arrays(Ms, Is, Tmp, Js, Cs).
+cpp_plain_elements(T) :- cpp_element_type(T, E), \+ ( cpp_class_of_type(E, C), ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ).
+cpp_element_type(T, E) :- ( T = arr(_, T1) -> true ; T = base(_, [typedef(_)]), catch(ccl_resolve_type(T, arr(_, T1)), _, fail) ), !, cpp_element_type(T1, E).
+cpp_element_type(T, T).
 cpp_closure_bind_value(addr(X), X) :- !.                                                 % a reference capture's item is the object's address; the bind takes the object
 cpp_closure_bind_value(id(this), deref(id(this))) :- !.                                 % `[this]': the reference member bound to the object
 cpp_closure_bind_value(V, V).
@@ -322,6 +340,11 @@ cpp_uneval_subst(id(N0), N, CT, deref(cast(ptr([], CT1), int(0)))) :- N0 == N, !
 cpp_uneval_subst(T, N, CT, T1) :- T =.. [F|As], cpp_uneval_subst_l(As, N, CT, Bs), T1 =.. [F|Bs].
 cpp_uneval_subst_l([], _, _, []).
 cpp_uneval_subst_l([A|As], N, CT, [B|Bs]) :- cpp_uneval_subst(A, N, CT, B), cpp_uneval_subst_l(As, N, CT, Bs).
+%% AN ARRAY CAPTURED BY COPY IS COPIED WHOLE (1.6.196; [expr.prim.lambda.capture]/10, the type of the member is the entity's; /15, an array's
+%% elements are direct-initialized in increasing order): `char b[4] = "abc"; auto f = [b]() mutable { b[0] = 'X'; ... };' wrote
+%% the outer b and a later write of b was read through the closure, with no word -- the member was a pointer --, and `sizeof(b)' in
+%% the body was 8. The copy is cpp_closure_value/5's
+cpp_capture_how(val, CT, val(arr(int(N), E))) :- ccl_unref(CT, CT0), catch(ccl_resolve_type(CT0, arr(B, E)), _, fail), catch(ccl_const_eval(B, N), _, fail), integer(N), N > 0, !.
 cpp_capture_how(val, CT, val(CT1)) :- cpp_decayed(CT, CT1).
 cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% A NAME A LAMBDA CAN CAPTURE is a local of the function it is made in or -- inside a closure's operator() -- a capture of that
