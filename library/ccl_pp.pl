@@ -70,7 +70,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% does not lex whole is the lexical error it always was.
 ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_cmdline_warns, pp_pack_end, ( nb_current('$pp_pack_incs', PIs) -> nb_setval('$ccl_pack_incs', PIs) ; nb_setval('$ccl_pack_incs', []) ), ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, pp_live_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_angle_beside', []) ) ; true ),   % a top run's depth and its spliced files from its start (0.310), and the live lines of its own headers (1.6.7)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -2017,9 +2017,9 @@ pp_beside(From, N) :- atom(From), atom(N), file_directory_name(From, D), atomic_
 %% ... AND THE FILE'S OWN `#include <N>' OF A FILE THAT ONLY ITS DIRECTORY HOLDS IS READ AS `"N"' AFTER THE ERROR (1.6.187; clang's
 %% Preprocessor::LookupFile, which finds it, says the error and reads it): the error is the driver's, '$pp_angle_beside', said before
 %% the read's own (dr_angle_beside/1), and the header's errors follow it -- the build stopped at the error, and `int x = ;' in the
-%% header said nothing. A program's own header's is the header's stop still (pp_missing_words/4), -E's the run's, and C++'s
-%% the build's stop at the error, as before (C++ reads its file otherwise)
-pp_angle_beside(system(N), From, L, N) :- \+ ccl_lang(cpp), nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), \+ ( nb_current('$pp_e_top', T), T \== none ),
+%% header said nothing. A program's own header's is the header's stop still (pp_missing_words/4), -E's the run's. C++'s goes on
+%% as C's since 1.6.196, a header's own top run keeping the file's list
+pp_angle_beside(system(N), From, L, N) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), \+ ( nb_current('$pp_e_top', T), T \== none ),
     \+ nb_current('$pp_own_text', yes), \+ ccl_resolve_include(system(N), From, _), pp_beside(From, N), !,
     ( nb_current('$pp_angle_beside', B0), is_list(B0) -> true ; B0 = [] ), nb_setval('$pp_angle_beside', [b(From, L, N)|B0]).
 %% ... the #include lines from the file down to the header that stops the run, the file's first, for clang's `In file included

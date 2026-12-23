@@ -402,7 +402,7 @@ cpp_for_redef(_, _).
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
     ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
-    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, W) -> cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
+    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, V, W) -> memberchk(L0-_-V, Cs), nb_setval('$ir_fail_note', case(L0)), cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).

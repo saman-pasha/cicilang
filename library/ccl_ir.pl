@@ -8640,7 +8640,7 @@ ir_case_lines([case(E, L)|Cs], PT, PL, [Line|Ls]) :- ir_const_int(E, N0), ir_cas
 %% the operand less the low bound with the span, before the switch, as clang's code generation emits them
 ir_case_ranges(Is, PT) :- ir_case_range_list(Is, Rs0), Rs0 \== [], !, ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs),
     findall(Lo-(L-Hi), ( member(L-A-B, Rs0), ir_line(L), ir_case_bounds(A, B, PT, Lo, Hi), Hi >= Lo ), Rs1), keysort(Rs1, Rs),
-    ( ir_case_overlap(Rs, Cs, none, L, V) -> ir_line(L), ir_fail(dup_case(V)) ; true ).
+    ir_case_overlaps(Rs, Cs, none, Os), ir_case_say(Os).
 ir_case_ranges(_, _).
 ir_case_range_list([], []).
 ir_case_range_list([case(L, gnu_range(A, B), St)|Is], [L-A-B|Rs]) :- !, ir_case_range_list([St|Is], Rs).
@@ -8650,10 +8650,15 @@ ir_case_range_list([_|Is], Rs) :- ir_case_range_list(Is, Rs).
 ir_case_bounds(A, B, PT, Lo, Hi) :- ir_case_bound(A, PT, Lo), ir_case_bound(B, PT, Hi).
 ir_case_bound(F, PT, V) :- catch(ir_const_int(F, V0), _, fail), integer(V0), !, ir_case_wrap(V0, PT, V).
 ir_case_bound(F, PT, _) :- ir_case_nonconst(F, PT, W), ir_fail(W).
-ir_case_overlap([Lo-(L-Hi)|Rs], Cs, PH, LO, VO) :-
-    (   PH \== none, Lo =< PH -> LO = L, VO = PH
-    ;   findall(V, ( member(_-_-V, Cs), V >= Lo, V =< Hi ), Vs), Vs \== [] -> max_list(Vs, VO), LO = L
-    ;   ir_case_overlap(Rs, Cs, Hi, LO, VO) ).
+%% ... each range that overlaps, o(Line, V, the other label's line), whose note is `previous case defined here' (1.6.196)
+ir_case_overlaps([], _, _, []).
+ir_case_overlaps([Lo-(L-Hi)|Rs], Cs, PH, Os) :-
+    (   PH = p(V, L0), Lo =< V -> Os = [o(L, V, L0)|Os1]
+    ;   findall(X, ( member(_-_-X, Cs), X >= Lo, X =< Hi ), Vs), Vs \== [] -> max_list(Vs, V), memberchk(L0-_-V, Cs), Os = [o(L, V, L0)|Os1]
+    ;   Os = Os1 ),
+    ir_case_overlaps(Rs, Cs, p(Hi, L), Os1).
+ir_case_say([]).
+ir_case_say([o(L, V, L0)|Os]) :- ir_line(L), ( Os \== [], nb_current('$ir_rec', yes) -> ir_where(W), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(dup_case(V)), W)), ir_case_say(Os) ; ir_fail_noted(dup_case(V), case(L0)) ).
 ir_case_range_jumps([], _, _, _).
 ir_case_range_jumps([case(gnu_range(A, B), L)|Cs], PT, PL, V) :- ir_case_bounds(A, B, PT, Lo, Hi), Hi - Lo >= 64, !,
     ir_case_value(Lo, PT, LoT), Span is Hi - Lo, ir_case_value(Span, PT, ST), ir_fresh(D), ir_ins([D, ' = sub ', PL, ' ', V, ', ', LoT]),
