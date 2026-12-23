@@ -615,7 +615,7 @@ cpp_eval_init_items([], []).
 cpp_eval_init_items([X|Xs], [item([], T)|Ts]) :- cpp_eval_init_term(X, T), !, cpp_eval_init_items(Xs, Ts).
 cpp_eval_path_term([], E, E).
 cpp_eval_path_term([S|Ss], E0, E) :- ( integer(S) -> E1 = index(E0, int(S)) ; E1 = member(E0, S) ), cpp_eval_path_term(Ss, E1, E).
-ccl_locals_hold(N) :- ccl_locals(Fs), ccl_frame_with(Fs, N, _).
+ccl_locals_hold(N) :- nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, _).
 cpp_eval_agg_kind(T, arr(B, ET)) :- ccl_resolve_type(T, arr(B, ET)), !.
 cpp_eval_agg_kind(T, obj(Ms)) :- ccl_resolve_type(T, T1), ( T1 = base(_, [struct(_, Ms0)]), Ms0 \== none ; T1 = base(_, [class(_, _, _, _)]) ), !, ccl_members_of(T1, Ms).
 cpp_eval_agg_kind(T, uni(Ms)) :- ccl_resolve_type(T, base(_, [union(_, Ms0)])), is_list(Ms0), !, ccl_data_members(Ms0, Ms).   % A UNION (0.234): its value the ACTIVE member, `uni(F-V, Members)', or none -- its data members alone, a union class's `union_tag' mark dropped (0.257: libc++ 22's `__rep', the mark taken for its first member)
@@ -894,7 +894,7 @@ cpp_global_agg(N, V) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs,
 %% a file-scope `const' aggregate with a constant initializer, as a value (recorded by cpp_fold_const_inits_)
 cpp_global_agg(N, V) :- atom(N), atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, Init, global)), cpp_agg_value(T, Init, V).
 %% ... a constexpr reference's, a local's by its frame or a file's: its value is its referent's address (1.6.196)
-cpp_global_ref(N, P) :- atom(N), ccl_locals(Fs), ( ccl_frame_with(Fs, N, F) -> memberchk('$lagg'(N)-agg(T, '$value'(P)), F) ; atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, '$value'(P), global)) ), cpp_eval_ref_type(T), P = ptr(_, _).
+cpp_global_ref(N, P) :- atom(N), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$lagg'(N), agg(T, '$value'(P))) ; atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, '$value'(P), global)) ), cpp_eval_ref_type(T), P = ptr(_, _).
 cpp_agg_value(_, '$value'(V0), V) :- !, V = V0.   % a constexpr local object's VALUE itself (0.257)
 cpp_agg_value(T, Init, V) :- cpp_eval_init(T, Init, [], _, V).
 %% A LABEL IN A NESTED STATEMENT OF THE SWITCH'S BODY (1.6.196; [stmt.switch]/4): `constexpr int d(int c) { ... switch (c % 4) { case

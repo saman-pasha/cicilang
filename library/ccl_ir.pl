@@ -6923,6 +6923,7 @@ ir_unused_warn(_).
 %% was said
 ir_unused_dead(comma(_, B)) :- !, ir_unused_dead(B).
 ir_unused_dead(cond(C, _, B)) :- ( ir_cfg_never(C, nonzero) -> true ; ir_unused_dead(B) ).
+ir_unused_kind(assign('=', id(T), X), W) :- atom(T), sub_atom(T, 0, 5, _, '$tmpd'), !, ir_unused_kind(X, W), W = fattr_unused(_).   % a class value thrown away, in its temporary (1.6.196, cpp_discard/2)
 ir_unused_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
 ir_unused_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.   % a call of a const or pure function (1.6.113, below)
 ir_unused_kind(cond(_, call(FA, _), call(FB, _)), fattr_unused(A)) :- catch(ir_call_fattr(FA, _), _, fail), catch(ir_call_fattr(FB, A), _, fail), !.   % a conditional of two such calls: the last arm's words (1.6.124, clang's isUnusedResultAWarning)
@@ -7034,6 +7035,7 @@ ir_unused_tok(deref(_), u('*')) :- !.
 ir_unused_tok(index(_, _), p('[')) :- !.
 ir_unused_tok(member(_, M), id(M)) :- atom(M), !.
 ir_unused_tok(arrow(_, M), id(M)) :- atom(M), !.
+ir_unused_tok(assign('=', id(T), X), Tok) :- atom(T), sub_atom(T, 0, 5, _, '$tmpd'), !, ir_unused_tok(X, Tok).
 ir_unused_tok(id(N), id(N)) :- atom(N), !.
 ir_unused_tok(call(id(F), _), id(F)) :- atom(F), !.
 ir_unused_tok(sizeof(_), id(sizeof)) :- !.
@@ -8058,7 +8060,7 @@ ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(
 ir_stmt_(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(B, [], noinit)), fail.
 ir_stmt_(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_expr(E)), fail.
 ir_stmt_(case(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.
-ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_locals(Vs) ; ir_locals(Vs, Sto), ir_array_defers(Vs, Sto), ir_dep_inits(Vs) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
+ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_locals(Vs), ir_slk_note(Base) ; Sto == extern, ir_slk_bind(Base, Vs) -> true ; ir_locals(Vs, Sto), ir_array_defers(Vs, Sto), ir_dep_inits(Vs) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
     ccl_note_block_constants(Base, Vs).   % a C23 `constexpr' local is a constant of its block (0.195)
 ir_stmt_(typedef(_, Vs)) :- !, ( ccl_lang(c) -> ccl_block_typedefs(Vs) ; true ).   % a C block's typedef is its block's (1.6.2)
 ir_stmt_(declare(L, B)) :- !, ( ccl_lang(cpp) -> true ; ir_member_nothing(B) ), ( ir_declares_nothing(B) -> ir_warn_at(L, no_declaration) ; true ).
@@ -8072,7 +8074,7 @@ ir_stmt_(ifce(_, _, RT)) :- !, ir_stmt(RT).                                     
 %% (0.192): the desugaring declares a temporary of a class with a destructor by the statement and gives it its value
 %% by `$tmp = f()' (cpp_temp_call: `ha()(5)'); copied bitwise from the call's own slot, a class that holds its own
 %% address -- a std::function's small buffer -- pointed into that slot, and its destructor freed the stack.
-ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _),
+ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), ( sub_atom(N, 4, 1, _, d) -> ir_unused_warn_at(L, assign('=', id(N), R)) ; true ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _),
     ccl_resolve_type(T0, T), ir_sret_call(R, T), !, ir_line(L),
     nb_setval('$ir_sret_into', Addr), ir_expr(R, _, _, _), nb_setval('$ir_sret_into', none).
 ir_stmt_(expr(L, born(P, E))) :- !, ir_line(L), ir_lval(P, Slot, T, _), ir_slot_addr(Slot, Addr), ir_init(Addr, T, E).
@@ -8476,6 +8478,12 @@ ir_vla_expr_type(index(E, _), ET) :- ir_vla_expr_type(E, arr(_, ET)).
 ir_vla_expr_type(deref(E), ET) :- ir_vla_expr_type(E, arr(_, ET)).
 ir_vla_expr_type(index(id(N), _), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr(vla(_), _).   % a row of a variably modified parameter (ir_vm_params/1)
 ir_vla_expr_type(deref(id(N)), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr(vla(_), _).
+%% A FUNCTION'S STATIC LOCAL THAT ANOTHER FUNCTION NAMES (1.6.196; [expr.prim.lambda.capture]/7, [class.local]/1): a lambda's body and a
+%% local class's member function declare it `extern', under its key, and the name is the static's own symbol, noted where its function's
+%% declaration was lowered (cpp_static_keyed/4, cpp_slk_units/2)
+ir_slk_note(base(Q, _)) :- is_list(Q), member('$slk'(N, G), Q), '$cpp_slk_used'(G), ir_lookup(N, loc(A, T)), assertz('$ir_slk'(G, A, T)), fail.
+ir_slk_note(_).
+ir_slk_bind(base(Q, _), Vs) :- is_list(Q), memberchk('$slk'(_, _), Q), forall(( member(var(N, _, _), Vs), memberchk('$slk'(N, G), Q) ), ( catch('$ir_slk'(G, A, T), _, fail) -> ir_local(N, T, A) ; ir_fail(static_of_another_function(N)) )).
 %% a static local is a private global of the function's, initialized once, constant
 ir_static_locals([]).
 ir_static_locals([var(N, T, Init)|Vs]) :-

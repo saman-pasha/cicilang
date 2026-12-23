@@ -101,3 +101,70 @@ cxplace|w|cxplace9.cpp|-isystem sys
 cxplace|w|cxplace10.cpp|-isystem sys
 cxplace|w|cxplace11.cpp|-isystem sys
 cxplace|w|cxplace12.cpp|-isystem sys
+aggref|r|aggref1.cpp|-Wl,--no-as-needed -lc++abi
+arrcap|r|arrcap1.cpp|-Wl,--no-as-needed -lc++abi
+arrcap|r|arrcap2.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref1.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref2.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref3.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref4.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref5.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop1.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop2.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop3.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit1.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit2.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit3.cpp|-Wl,--no-as-needed -lc++abi
+convop|r|convop1.cpp|-Wl,--no-as-needed -lc++abi
+convop|r|convop2.cpp|-Wl,--no-as-needed -lc++abi
+deepcopy|r|deepcopy1.cpp|-Wl,--no-as-needed -lc++abi
+deepcopy|r|deepcopy2.cpp|-Wl,--no-as-needed -lc++abi
+explicitinit|r|explicitinit1.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy1.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy2.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy3.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy4.cpp|-Wl,--no-as-needed -lc++abi
+lamdefault|r|lamdefault1.cpp|-Wl,--no-as-needed -lc++abi
+lamdefault|r|lamdefault2.cpp|-Wl,--no-as-needed -lc++abi
+memptrbase|r|memptrbase1.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake1.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake2.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake3.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove1.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove2.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove3.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic1.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic2.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic3.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic4.cpp|-std=c++20 -Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic5.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst1.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst2.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst3.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst4.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst5.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst6.cpp|-Wl,--no-as-needed -lc++abi
+lamxtor|r|lamxtor1.cpp|-Wl,--no-as-needed -lc++abi
+forstatic|r|forstatic1.cpp|-Wl,--no-as-needed -lc++abi
+forstatic|r|forstatic2.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard1.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard2.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard3.cpp|-Wl,--no-as-needed -lc++abi
+rrefconv|r|rrefconv1.cpp|-Wl,--no-as-needed -lc++abi
+rrefconv|r|rrefconv2.cpp|-Wl,--no-as-needed -lc++abi
+lamxtor|l|lamxtor2.cpp|
+candnote|l|candnote1.cpp|
+candnote|l|candnote2.cpp|
+candnote|l|candnote3.cpp|
+candnote|l|candnote4.cpp|
+candnote|l|candnote5.cpp|
+candnote|l|candnote6.cpp|
+candnote|l|candnote7.cpp|
+candnote|l|candnote8.cpp|
+candnote|l|candnote9.cpp|
+candnote|l|candnote10.cpp|
+candnote|l|candnote11.cpp|
+candnote|l|candnote12.cpp|
+candnote|l|candnote13.cpp|
+candnote|l|candnote14.cpp|
+candnote|l|candnote15.cpp|

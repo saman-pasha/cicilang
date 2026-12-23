@@ -1,0 +1,2 @@
+extern "C" int printf(const char *, ...);
+struct C { int n; C(int x = 0) : n(x) {} C(const C &o) : n(o.n + 10) {} }; int main() { C a[2] = {1, 2}; auto q = [a] { return a[1].n; }; a[1].n = 9; printf("%d\n", q()); char buf[] = "abc"; auto w = [buf] { return buf[0] + (int)sizeof(buf); }; buf[0] = 'z'; printf("%d\n", w()); int m[2][2] = {{1, 2}, {3, 4}}; auto v = [m] { return m[1][0]; }; m[1][0] = 0; printf("%d\n", v()); return 0; }
