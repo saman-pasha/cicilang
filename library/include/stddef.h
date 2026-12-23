@@ -6,7 +6,14 @@ typedef long ptrdiff_t;
 #ifndef __cplusplus
 typedef __WCHAR_TYPE__ wchar_t;   /* the target's: an int, and on aarch64 Linux an unsigned int (1.6.181) */
 #endif
+#ifdef __APPLE__
 typedef long double max_align_t;
+#else   /* GCC's and clang's struct, 32 bytes (1.6.196): a long double had another size, and its overloads were long double's */
+typedef struct {
+  long long __clang_max_align_nonce1 __attribute__((__aligned__(__alignof__(long long))));
+  long double __clang_max_align_nonce2 __attribute__((__aligned__(__alignof__(long double))));
+} max_align_t;
+#endif
 #define offsetof(t, m) __builtin_offsetof(t, m)
 /* C23: nullptr's own type, and unreachable() -- the store keys a C23 read apart from the C17 one */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L

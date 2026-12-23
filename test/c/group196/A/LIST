@@ -152,3 +152,8 @@ packlib|w|lc4.c|--target=x86_64-pc-linux-gnu --sysroot=sroot
 stream|r|st20.c|-isystem sysl -isystem sysm
 stream|r|st21.cpp|-isystem sysl -isystem sysm
 hdrtext|w|ms2.c|--target=arm64-apple-macos13
+mixedstop|w|ob1.c|
+mixedstop|w|ob2.c|
+mixedstop|w|ob3.c|
+maclate|w|ml3.cpp|
+hunused|w|hu5.c|
