@@ -9005,6 +9005,7 @@ ir_case_named([L-_-F|_], PT, _) :- integer(L), ir_line(L), ir_case_nonconst(F, P
 %% expression', a floating one's `integer constant expression must have integer type, not 'double''; clang++'s `case value
 %% is not a constant expression' and `conversion from 'double' to 'int' is not allowed in a converted constant expression'.
 %% It was `not lowered yet: case(...)'
+ir_case_nonconst(F, _, undeclared_use(N)) :- catch(ir_ginit_undeclared(F, N), _, fail), !.   % a case's name that nothing declares, clang's words of it (1.6.196)
 ir_case_nonconst(F, PT, W) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), catch(ccl_resolve_type(T0, R), _, fail), ccl_is_float(R), ir_type_text(R, A), atom(A), !,
     ( ccl_lang(cpp), PT \== none, ir_type_text(PT, P), atom(P) -> W = case_float_cpp(A, P) ; W = case_float(A) ).
 ir_case_nonconst(_, _, W) :- ( ccl_lang(cpp) -> W = case_nonconst_cpp ; W = case_nonconst ).
