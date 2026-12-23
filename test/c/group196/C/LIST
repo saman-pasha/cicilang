@@ -1,0 +1,44 @@
+symattr|r|sym1.c
+symattr|r|sym4.c
+symattr|w|symw1.c
+symattr|w|symw2.c
+symattr|w|symw5.cpp
+visib|r|sym2.c|-rdynamic
+visib|r|sym2.c|-rdynamic -fvisibility=hidden
+visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
+visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi -fvisibility=hidden
+visib|w|symw3.c
+visib|w|symw4.c
+cconv|r|cconv1.c
+cconv|r|cconv1.c|-O2
+cconv|r|cconv2.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
+cconv|r|cconv3.c
+cconv|r|cconv4.c
+destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi
+destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi -fno-c++-static-destructors
+nothrow|r|nothrow1.cpp|-Wl,--no-as-needed -lc++abi
+nothrow|w|nothrow1.cpp
+stmtattr|r|tail1.c
+stmtattr|r|tail2.cpp
+stmtattr|w|tail3.c
+stmtattr|r|stmtattr1.c
+stmtattr|w|stmtattr2.c
+declid|r|declid1.c
+declid|r|declid2.cpp
+declid|w|tyattr1.c|-std=c23
+declid|w|tyattr1.c
+declid|w|tyattr2.cpp
+pragattr|r|pragattr1.c
+pragattr|w|pragattr2.c
+msstruct|r|msstruct1.c
+msstruct|r|bitgap1.c
+addrspace|r|space1.c
+addrspace|r|space1.c|-O2
+addrspace|w|space2.c
+addrspace|w|space3.c
+addrspace|w|space4.c
+want|r|want1.c|-isystem want
+want|k|want2.c|-isystem want
+overload|r|overl1.c
+overload|k|overl2.c
+overload|w|overl3.c
