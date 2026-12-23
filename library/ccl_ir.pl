@@ -2388,9 +2388,13 @@ ir_unary_bad(bitnot, T0, L0) :- ( ir_fp_ll(L0) -> true ; catch(ccl_decimal_kind(
 %% an instance's `bitset_12', which `typedef struct bitset_12 { ... } bitset_12;' declares
 ir_type_text(base(Q, [struct(Tag, _)]), Text) :- atom(Tag), catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [struct(Tag1, _)])), _, fail), Tag1 == Tag, !,
     ir_type_text(base(Q, [typedef(Tag)]), Text).
+ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, _, 11, _, '_GLOBAL__N_'), !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_anon_ns_off(T0, Text).   % A TYPE OF AN UNNAMED NAMESPACE AS IT IS WRITTEN (1.6.196): `K k = 3;' is of `'K'', a named one's of `'n::Q'', where the words had the unit's own name, `'_GLOBAL__N_qn9pff.K'', another in each run
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
 ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Text0 ; Text = T ).
+ir_anon_ns_off(T0, T) :- sub_atom(T0, B, 11, _, '_GLOBAL__N_'), !, sub_atom(T0, 0, B, _, Pre0), B1 is B + 11, sub_atom(T0, B1, _, 0, R0), ( sub_atom(R0, K, 1, _, '.') -> K1 is K + 1 ; sub_atom(R0, K, 2, _, '::') -> K1 is K + 2 ), !, sub_atom(R0, K1, _, 0, R1),
+    ( sub_atom(Pre0, X, 1, 0, '.') -> sub_atom(Pre0, 0, X, _, Pre1), atom_concat(Pre1, '::', Pre) ; Pre = Pre0 ), atom_concat(Pre, R1, T1), ir_anon_ns_off(T1, T).
+ir_anon_ns_off(T, T).
 %% ... AND CLANG'S `(aka ...)' (1.6.24): where the words are clang's -- a void value's, a const place's, an integer's and a
 %% pointer's conversions, a redefinition's -- a type that a typedef names is spelled as written and then, where its
 %% typedefs taken away spell it otherwise, as they leave it: `'I' (aka 'int')', `'I *' (aka 'int *')', `'size_t' (aka
@@ -2411,7 +2415,7 @@ ir_anon_resugar(arr(N, X), arr(N, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(ref(Q, X), ref(Q, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(rref(Q, X), rref(Q, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(T, T).
-ir_aka_text(T, Text0, A) :- ir_has_typedef(T), ir_desugar(T, D), ck_c_type_text(D, A), atom(A), A \== Text0.
+ir_aka_text(T, Text0, A) :- ir_has_typedef(T), ir_desugar(T, D), ck_c_type_text(D, A0), atom(A0), ir_anon_ns_off(A0, A), A \== Text0.
 ir_has_typedef(base(_, S)) :- !, is_list(S), memberchk(typedef(_), S).
 ir_has_typedef(T) :- compound(T), T =.. [_|As], member(A, As), compound(A), ir_has_typedef(A), !.
 ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), T0 = base(Q0, [R]), compound(R), functor(R, K, 2), memberchk(K, [struct, union, enum]), arg(1, R, anon), !,   % AN UNNAMED RECORD THAT A TYPEDEF NAMES (1.6.157), below
@@ -2447,8 +2451,9 @@ ir_anon_after([T|R], D, N) :- dr_tok_depth(T, D, D1), ir_anon_after(R, D1, N).
 ir_anon_tdname([tok(id, N0, _)|R], N) :- N0 == N, !, R = [tok(p, X, _)|_], memberchk(X, [';', ',']).
 ir_anon_tdname([tok(p, X, _)|_], _) :- X == ';', !, fail.
 ir_anon_tdname([_|R], N) :- ir_anon_tdname(R, N).
-ir_anon_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C is C0 + 1,
-    ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ), !.
+ir_anon_col(F, L, K, C) :- ir_anon_cols(F, L, K, C), !.
+ir_anon_cols(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C is C0 + 1,
+    ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ).
 %% ... AND A MEMBER'S RECORD OF NO NAME (1.6.159): the key whose closing brace the member's name and a `:' follow, a bit-field's
 %% (ccl_mf_record_text/3)
 ir_anon_member_loc(N, K, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
@@ -2461,6 +2466,23 @@ ir_anon_enum_loc(A, D0, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(d
     ir_anon_enum_find(Ts, 0, none, A, L, D0), !, catch(ir_anon_col(F, L, enum, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
 ir_anon_enum_find([tok(kw, enum, L), tok(p, '{', _)|R], D, Prev, A, L, D) :- Prev \= tok(kw, typedef, _), ir_anon_enum_holds(R, A), !.
 ir_anon_enum_find([T|R], D, _, A, L, D0) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ir_anon_enum_find(R, D1, T, A, L, D0).
+%% ... AND A NAME WRITTEN BARE BY THE ENUMERATION THAT HOLDS IT WITH ITS SCOPES (1.6.196): Path the namespaces and the classes about it, `(anonymous
+%% namespace)' an unnamed one's, those in a function's braces from there on; where two enumerations of no name hold the name, the one of the class whose member is walked
+ir_anon_enum_scoped(A, Path, Loc) :- ir_anon_enum_scoped(plain, A, Path, Loc).
+ir_anon_enum_scoped(Kd, A, Path, Loc) :- atom(A), nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail), ir_anon_enum_walk(Ts, [], none, Kd, A, Es0), ( Es0 = [_] -> Es = Es0 ; nb_current('$cpp_class_ctx', Cx), atom(Cx), Cx \== none, findall(X, ( member(X, Es0), arg(2, X, Ps1), reverse(Ps1, Ps2), atomic_list_concat(Ps2, '.', Cx) ), Es) ), Es = [e(L, Ps, R)],
+    findall(x, member(tok(kw, enum, L), R), After), findall(x, member(tok(kw, enum, L), Ts), All), length(After, N1), length(All, N2), N is N2 - N1,   % which `enum' of its line
+    findall(C0, catch(ir_anon_cols(F, L, enum, C0), _, fail), Cs), nth1(N, Cs, C), atomic_list_concat([F, L, C], ':', Loc), ( append(Ps0, [block|_], Ps), \+ memberchk(block, Ps0) -> true ; Ps0 = Ps ), reverse(Ps0, Path).
+ir_anon_enum_walk([], _, _, _, _, []).
+ir_anon_enum_walk([tok(kw, enum, L), tok(p, '{', _)|R], St, Prev, Kd, A, Es) :- ( Prev = tok(kw, typedef, _) -> Kd == typedef ; Kd == plain ), ir_anon_enum_holds(R, A), !, Es = [e(L, St, R)|Es1], ir_anon_enum_walk(R, [enum|St], none, Kd, A, Es1).
+ir_anon_enum_walk([T|R], St, Prev, Kd, A, Es) :- ( T = tok(p, '{', _) -> ( Prev = head(S) -> true ; S = block ), St1 = [S|St], P1 = none ; T = tok(p, '}', _) -> ( St = [_|St1] -> true ; St1 = [] ), P1 = none ; St1 = St, ir_anon_enum_head(T, R, Prev, P1) ), ir_anon_enum_walk(R, St1, P1, Kd, A, Es).
+%% the scope that the next brace opens: a namespace's or a class's name, till a `;', a `(' or a `=' ends it
+ir_anon_enum_head(tok(kw, namespace, _), [tok(id, N, _)|_], _, head(N)) :- !.
+ir_anon_enum_head(tok(kw, namespace, _), _, _, head('(anonymous namespace)')) :- !.
+ir_anon_enum_head(tok(kw, K, _), [tok(id, N, _)|_], _, head(N)) :- memberchk(K, [struct, class, union]), !.
+ir_anon_enum_head(tok(p, P, _), _, _, none) :- memberchk(P, [';', '(', ')', '=']), !.
+ir_anon_enum_head(tok(kw, typedef, L), _, _, tok(kw, typedef, L)) :- !.
+ir_anon_enum_head(_, _, head(N), head(N)) :- !.
+ir_anon_enum_head(_, _, _, none).
 ir_anon_enum_holds([tok(p, '}', _)|_], _) :- !, fail.
 ir_anon_enum_holds([tok(id, A0, _)|_], A) :- A0 == A, !.
 ir_anon_enum_holds([_|R], A) :- ir_anon_enum_holds(R, A).
@@ -2699,10 +2721,13 @@ ir_enum_conv_source(E, RT, const_conv(_, SB, V, V1, Now), const_conv(SA, SB, V, 
 ir_enum_conv_source(_, _, W, W).
 ir_enum_of(_, base(_, [X]), Tag) :- compound(X), X = enum(Tag, _), atom(Tag), Tag \== anon, !.
 ir_enum_of(id(N), _, Tag) :- atom(N), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon.
+ir_enum_scoped_text(Tag, S) :- atom(Tag), sub_atom(Tag, _, 11, _, '_GLOBAL__N_'), !, atomic_list_concat(Ps0, '.', Tag), ir_anon_segs(Ps0, Ps), atomic_list_concat(Ps, '::', S).   % an unnamed namespace's, `(anonymous namespace)::K' (1.6.196)
 ir_enum_scoped_text(Tag, S) :- catch(ck_cpp_member_enum(Tag, S0), _, fail), !, S = S0.
 ir_enum_scoped_text(Tag, S) :- catch('$cpp_type_ns'(Tag, NP), _, fail), is_list(NP), findall(A, ( member(A, NP), atom(A), A \== global ), As), As \== [], !,
     atomic_list_concat(Ps, '.', Tag), last(Ps, Bare), append(As, [Bare], Qs), atomic_list_concat(Qs, '::', S).
 ir_enum_scoped_text(Tag, Tag).
+ir_anon_segs([], []).
+ir_anon_segs([P|Ps], [Q|Qs]) :- ( sub_atom(P, 0, 11, _, '_GLOBAL__N_') -> Q = '(anonymous namespace)' ; Q = P ), ir_anon_segs(Ps, Qs).
 ir_const_conv(E, ET, T, const_conv(SA, SB, V, V1, Now)) :- \+ E = chr(_), ccl_is_integer(ET), ccl_resolve_type(T, R), R = base(_, S), \+ memberchk('_Bool', S), \+ memberchk(bool, S),
     ccl_is_integer(R), \+ ccl_resolve_type(ET, base(_, ['_Bool'])), ir_const_wrapped(E, ET, V0),
     ccl_size_align(R, Sz, _), N is Sz * 8, N < 64, ( ir_signed(R) -> Lo is -(1 << (N - 1)), Hi is (1 << (N - 1)) - 1 ; Lo is -(1 << (N - 1)), Hi is (1 << N) - 1 ),

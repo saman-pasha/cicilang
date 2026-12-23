@@ -311,10 +311,12 @@ cpp_eval_said_word(trap(_), _, ['subexpression not valid in a constant expressio
 cpp_eval_said_word(leak, _, ['allocation performed here was not deallocated'], []).
 
 cpp_eval_said_word(nonconst(N), L, ['read of non-const variable ''', N, ''' is not allowed in a constant expression'], [n(decl(N, L), ['declared here'])]).
-cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
+cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; cpp_ita_declared(F, F0, _) -> K = function, atomic_list_concat(FPs, '.', F0), last(FPs, S) ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
     ( nonvar(At) -> ( At = at(HF, _), HF \== none -> Tail = [n(At, ['declared here'])] ; Tail = [] ) ; cpp_eval_fn_line(F, DL) -> Tail = [n(DL, ['declared here'])] ; Tail = [] ).   % a header's function in its header
 cpp_eval_fn_line(F, L) :- ( '$cpp_ownfn'(F, function(L, _, _, _, _, _, _)) ; '$cpp_out'(F, function(L, _, _, _, _, _, _)) ), integer(L), L > 0, !.
 cpp_eval_fn_line(F, L) :- catch('$cpp_ncel'(F, L), _, fail), !.
+cpp_eval_fn_line(F, L) :- cpp_ita_declared(F, _, L), !.   % one that the unit declares alone, by its symbol (1.6.196): its words had the symbol, `'_Z4seedi'', and no place
+cpp_ita_declared(Name, F, L) :- catch('$cpp_ita'(F, K, Name), _, fail), catch('$cpp_fn_at'(F, K, _, _, L), _, fail), !.
 %% `in call to 'f(1, true)'': a free function of the program's, an instance with its arguments, and a member through a named object
 cpp_eval_frame_word(F, Ps0, As0, Vs0, ['in call to ''', S, '(', Args, ')''']) :- cpp_eval_frame_name(F, Ps0, As0, Vs0, S, Ps, As, Vs), cpp_eval_frame_args(Ps, As, Vs, Ts), atomic_list_concat(Ts, ', ', Args).
 cpp_eval_frame_name(F, [P|Ps], [A|As], [_|Vs], S, Ps, As, Vs) :- ( P = param(_, this) ; P = param(_, this, _) ), catch('$cpp_ncew'(F, K, S0), _, fail), ( K == constructor -> true ; cpp_eval_null_this(A) ), !, S = S0.   % a constructor, and a static member function, whose `this' is null

@@ -12698,6 +12698,17 @@ is in `test/cpp/run/`.
   and a `long *` built over the operands' bits. Each `auto` name is noted with its line, sure or not (`N-Line-Kind` in
   `'$ccl_auto_names'`, `'$cpp_autov'/3`), and the last one at or before the statement's line speaks, so that one
   function's unsure `r` silences no other function's. Fixtures `autosure1.cpp`, `autosure2.cpp`. (1.6.196)
+- AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS SCOPES, AND A TYPE OF AN UNNAMED NAMESPACE AS IT IS WRITTEN
+  (1.6.196; [dcl.enum]/5; `cpp_anon_enum_source/1`, `ir_anon_enum_scoped/4`, `ir_anon_enum_walk/6`,
+  `ir_anon_ns_off/2`): `Dir d = up;` in N, in a class, in a block and in an unnamed namespace is clang++'s `an rvalue
+  of type 'N::(unnamed enum at f.cpp:1:15)'`, `'(anonymous namespace)::(unnamed enum at ...)'` and a typedef's
+  `'T::Td'`, where the words said `an lvalue of type 'int'`; the enumeration is the one whose braces hold the name in
+  the file's tokens, of two the one of the class whose member is walked. A class's member `Dir k() { return in; }`
+  over `enum { in }; enum Dir { l };` built, the value folded and found among Dir's (`cpp_enum_raw_other/1`). A type
+  of an unnamed namespace was named by the unit's own key, `'_GLOBAL__N_qn9pff.K'`, another in each run; it is `'K'`,
+  a named one's `'n::Q'` and an enumerator's `'(anonymous namespace)::K'`. A function that the unit declares alone was
+  named by its symbol in a constant expression's note, `'_Z4seedi'`, with no `declared here` (`cpp_ita_declared/3`),
+  and an enumerator after a refused one was undeclared. Fixtures `anonenum1.cpp`, `anonenum2.cpp`. (1.6.196)
 
 ## Lambdas
 
@@ -26442,12 +26453,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the tuple protocol names its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int,
   int>>::type' (aka 'const int')`.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
-  an anonymous enumeration's enumerator written bare inside its namespace is named `'int'`, where clang++ names
-  `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since 1.6.159); an
-  assignment to a local of a class's enumeration in the class's body names it bare whatever the local's declaration
-  wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's
-  `true` whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is
-  found at the item's member's place among the braces, not at the item's own.
+  a candidate's note names an enumeration of no name `'int'` and a parameter's type by its namespace, `'N::Dir'` for
+  clang++'s `'Dir'`; an assignment to a local of a class's enumeration in the class's body names it bare whatever the
+  local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A
+  one-bit field's `true` whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two =
+  1, true }`, is found at the item's member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`

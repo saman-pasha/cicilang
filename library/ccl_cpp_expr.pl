@@ -598,7 +598,7 @@ cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(c
 %% member's (cpp_class_enums/2), so that the place's enumeration has the integer among its values (cpp_enum_folded/2); and C++17's
 %% braced item of an enumeration with a fixed type, an integer that converts to the type ([dcl.init.list]/3.8: `std::byte b{0x0F};',
 %% a member's `E e{9};' and `: e{3}'), the braces marked by cpp_enum_list_call/1 where the desugaring knows them
-cpp_enum_kept(B, RA, _) :- \+ cpp_enum_raw_literal, cpp_enum_folded(B, RA), !.
+cpp_enum_kept(B, RA, _) :- \+ cpp_enum_raw_literal, \+ cpp_enum_raw_other(RA), cpp_enum_folded(B, RA), !.
 cpp_enum_kept(_, RA, RB) :- nb_current('$cpp_enum_list', yes), ccl_std_at_least(17), cpp_enum_fixed(RA), \+ ( RB = base(_, [X]), compound(X), arg(1, X, XT), ccl_scoped_enum(XT) ), ( ccl_is_integer(RB) ; ccl_is_float(RB) ), !.   % a floating value's word is the narrowing's, and a scoped enumeration's value converts to no other (1.6.196)
 cpp_enum_folded(int(V), RA) :- !, integer(V), RA = base(_, [X]), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), atom(Tag), ( once(sub_atom(Tag, _, 1, _, '.')), \+ '$cpp_localst'(_, Tag) -> true ; nb_current('$cpp_class_ctx', C), atom(C), C \== none ),
     catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms), cpp_enum_walk(Ms, 0, [], Pairs) ), _, fail), memberchk(_-int(V), Pairs), !.
@@ -611,6 +611,9 @@ cpp_enum_fixed(base(_, [X])) :- compound(X), ( X = enum_class(_, _) -> true ; X 
 cpp_enum_raw_call(R, G) :- ( nb_current('$cpp_enum_raw', R0) -> true ; R0 = none ), nb_setval('$cpp_enum_raw', R),
     ( catch(G, X, ( nb_setval('$cpp_enum_raw', R0), throw(X) )) -> nb_setval('$cpp_enum_raw', R0) ; nb_setval('$cpp_enum_raw', R0), fail ).
 cpp_enum_raw_literal :- nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, R), \+ ( ck_sub_term(S, R), compound(S), ( S = id(_) ; S = scoped(_, _) ; S = member(_, _) ; S = arrow(_, _) ; S = call(_, _) ) ).
+%% ... nor is a name that an enumeration of no name holds and the place's has not (1.6.196): `Dir k() { return in; }' over `enum { in }; enum Dir { l };' built
+cpp_enum_raw_other(base(_, [X])) :- nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, id(N)), atom(N), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms) ), _, fail),
+    \+ ( member(enumerator(E, _), Ms), atom(E), ( E == N -> true ; atomic_list_concat(Ps, '.', E), last(Ps, N) ) ), catch(ir_anon_enum_scoped(N, _, _), _, fail), !.
 cpp_enum_raw_bare('$member_init'(E0), E) :- !, cpp_enum_raw_bare(E0, E).   % a member's initializer, `: d(1)' and `Dir e = 1;'
 cpp_enum_raw_bare('$narrow_checked'(_, E0), E) :- !, cpp_enum_raw_bare(E0, E).
 cpp_enum_raw_bare(E, E).
@@ -637,8 +640,8 @@ cpp_enum_bare_scope(C) :- nb_current('$cpp_ret', R), R \== none, nb_current('$cp
 cpp_enum_written_call(T0, G) :- ( cpp_enum_written_name(T0, Sp) -> true ; Sp = none ), ( nb_current('$cpp_enum_written', W0) -> true ; W0 = none ), nb_setval('$cpp_enum_written', Sp),
     ( catch(G, X, ( nb_setval('$cpp_enum_written', W0), throw(X) )) -> nb_setval('$cpp_enum_written', W0) ; nb_setval('$cpp_enum_written', W0), fail ).
 cpp_enum_written_name(T0, Sp) :- compound(T0), ck_sub_term(S, T0), compound(S), ( S = typedef(X) ; S = enum(X, _) ), cpp_enum_spelled(X, Sp), !.
-cpp_enum_spelled(X, Sp) :- atom(X), !, atomic_list_concat(Ps, '.', X), atomic_list_concat(Ps, '::', Sp).
-cpp_enum_spelled(scoped(P, N), Sp) :- atom(N), is_list(P), forall(member(A, P), atom(A)), append(P, [N], Ps), atomic_list_concat(Ps, '::', Sp).
+cpp_enum_spelled(X, Sp) :- atom(X), !, atomic_list_concat(Ps0, '.', X), findall(P, ( member(P, Ps0), \+ sub_atom(P, 0, 11, _, '_GLOBAL__N_') ), Ps), atomic_list_concat(Ps, '::', Sp).
+cpp_enum_spelled(scoped(P0, N), Sp) :- atom(N), is_list(P0), forall(member(A, P0), atom(A)), findall(A, ( member(A, P0), \+ sub_atom(A, 0, 11, _, '_GLOBAL__N_') ), P), append(P, [N], Ps), atomic_list_concat(Ps, '::', Sp).
 cpp_enum_respell(SA0, Sp, SA) :- atomic_list_concat(Ws, ' ', SA0), append(QWs, [QN], Ws), atomic_list_concat(QPs, '::', QN), last(QPs, B),
     atomic_list_concat(SPs, '::', Sp), last(SPs, B), append(QWs, [Sp], Ws1), atomic_list_concat(Ws1, ' ', SA).
 %% a data member's type as its class's record holds it, written; a static's, `static', is none of the items' places
@@ -653,11 +656,11 @@ cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, i
 cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
 cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB),
     ( Dir == int_ptr, cpp_lvalue(B), catch(ccl_type_canon(ptr([], TB), K1), _, fail), catch(ccl_type_canon(TA, K2), _, fail), K1 == K2 -> W = int_conversion_amp(Dir, assigning, SB, SA) ; W = int_conversion(Dir, assigning, SB, SA) ).
-cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).
+cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0 ; ir_type_aka(TB, SB) ).
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
-cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB), value-value_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB), value-value_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; cpp_src_type_text(B, TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
 %% ... AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang++'s `(unnamed enum at F:L:C)'): `E e = N::A;' of
 %% `namespace N { enum { A, B }; }' is `... with an rvalue of type 'N::(unnamed enum at c23a.cpp:2:3)'', where the words said
 %% `'int'' -- the desugaring folds the enumerator to its value, and the value's form as written ('$cpp_enum_raw') names it. The
@@ -665,7 +668,13 @@ cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-in
 %% written bare is the file scope's enumeration's alone
 cpp_anon_enum_source(W) :- nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, R),
     (   R = scoped(P, A), is_list(P), P \== [], forall(member(X, P), atom(X)), atom(A) -> ir_anon_enum_loc(A, _, Loc), atomic_list_concat(P, '::', PS), atomic_list_concat([PS, '::(unnamed enum at ', Loc, ')'], W)
-    ;   R = id(A), atom(A), ir_anon_enum_loc(A, 0, Loc), atomic_list_concat(['(unnamed enum at ', Loc, ')'], W) ).
+    ;   R = id(A0), atom(A0), cpp_enum_bare_name(A0, A), ( ir_anon_enum_loc(A, 0, Loc) -> Ps = [] ; ir_anon_enum_scoped(A, Ps, Loc) ), append(Ps, [''], Ps1), atomic_list_concat(Ps1, '::', PS1), atomic_list_concat([PS1, '(unnamed enum at ', Loc, ')'], W) ).   % ... with its scopes (1.6.196)
+%% a name that the desugaring keyed by an unnamed namespace or by its block, as the program wrote it
+cpp_enum_bare_name(A0, A) :- atomic_list_concat(Ps, '.', A0), ( Ps = [A, L|_], sub_atom(L, 0, 6, _, local_) -> true ; append(_, [P, A], Ps), sub_atom(P, 0, 11, _, '_GLOBAL__N_') -> true ; A = A0 ).
+%% an enumerator's enumeration by its scope, its canonical type (1.6.196): `'N::T'' of a typedef's, `'(anonymous namespace)::K''
+cpp_src_type_text(B, TB, S) :- TB = base([], [typedef(T)]), atom(T), ( B == int(0) -> true ; B = cast(TC, int(_)), TC == TB ), nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, R), ( R = id(_) ; R = scoped(_, _) ),
+    catch(ccl_resolve_type(TB, base(_, [X])), _, fail), compound(X), functor(X, F, 2), memberchk(F, [enum, enum_class]), ir_enum_scoped_text(T, S0), ( S0 == T, X = enum(anon, _), cpp_enum_raw_bare(R0, id(A0)), cpp_enum_bare_name(A0, A), catch(ir_anon_enum_scoped(typedef, A, Ps, _), _, fail) -> append(Ps, [T], Ps1), atomic_list_concat(Ps1, '::', S) ; S = S0 ), !.
+cpp_src_type_text(_, TB, S) :- ir_type_aka(TB, S).
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
 cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).
