@@ -222,5 +222,73 @@
  "E90": {
   "s": "done",
   "why": ""
+ },
+ "E70": {
+  "s": "done",
+  "why": "unionstat1.cpp"
+ },
+ "E71": {
+  "s": "done",
+  "why": "crefconst1.cpp"
+ },
+ "E69": {
+  "s": "done",
+  "why": "crefconst1.cpp"
+ },
+ "E74": {
+  "s": "done",
+  "why": "enumqual3.cpp"
+ },
+ "E75": {
+  "s": "stays",
+  "why": "by design: the safe part refuses a borrow that outlives its object; the record is out of the list"
+ },
+ "E76": {
+  "s": "done",
+  "why": "tdname1.cpp, tdname2.cpp"
+ },
+ "E77": {
+  "s": "done",
+  "why": "nsarg1.cpp, nsarg2.cpp"
+ },
+ "E86": {
+  "s": "done",
+  "why": "tagmember1.cpp"
+ },
+ "E92": {
+  "s": "done",
+  "why": "enumqual1.cpp to 4"
+ },
+ "E93": {
+  "s": "done",
+  "why": "enumqual4.cpp, nsenumname1.cpp"
+ },
+ "E116": {
+  "s": "done",
+  "why": "staticlocal1.cpp"
+ },
+ "E47": {
+  "s": "done",
+  "why": "autosame1.cpp to 3"
+ },
+ "E65": {
+  "s": "done",
+  "why": "refconst1.cpp, refconst2.cpp; a namespace's class is spelled n::S in the words"
+ },
+ "E32": {
+  "s": "done",
+  "why": "privagg1.cpp to 3"
+ },
+ "E33": {
+  "s": "done",
+  "why": "privagg3.cpp, globline1.cpp"
+ },
+ "E30": {
+  "s": "done",
+  "why": "ophide1.cpp, ophide2.cpp; the note of a candidate operator is not said"
+ },
+ "E114": {
+  "s": "done",
+  "why": "adlenum1.cpp to 4"
  }
 }

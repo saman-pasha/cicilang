@@ -120,3 +120,27 @@ AN OVER-ALIGNED new BELOW macOS 10.13 (G25, G26): each one's words and note, the
 clang++ picks: `operator delete(void *, std::align_val_t)` for `new A`, where the sized one was named and called when the constructor threw.
 
 THE STORE'S ROWS OF FILES THAT ARE GONE (G103) are taken out at each 64th run, before the vacuum.
+
+**`-g`'s places of what a macro writes, of conversions and of the C++ forms.** The line table of `int m = MAX(a, b) + g(a);` had
+one row where clang's has nine: the statement's text, `MAX(a, b)`, did not align with the tree. The tokens that a statement is
+aligned with have the macros' bodies in place now, each body's token at the macro's name and each argument's at its own place,
+as clang's getFileLoc says. C++ had 0.161's columns for nearly every statement, since the desugaring writes `s.m(3)` as a call
+of a symbol over the object's address: a call is aligned by its callee's name in the source, a constructor, a member's
+initializer, a destructor, a handler, a `throw`, a new-expression, a range-based for and a closure's body each by its own form,
+and a closure's operator() had line 0. Of clang++'s 146 rows of `gcol1.cpp` the old table had about half; the sets are equal
+now, as those of `gcol1.c` (93) and `gcol2.c` (171). The probe's first rule of a branch's place came from clang 18, the box's
+`/usr/bin/clang`, in a shell that had not sourced the gates' environment (1.6.169's rule once more); clang 23 puts it at the
+operator.
+**Conditions, null pointers and const objects at -O0.** Looking for rows that clang's table has not showed instructions that
+clang's code has not: `if (!p)` was an icmp, an xor, a zext and an icmp more; `(void *)0` an inttoptr of a sext; `k.b` of a
+const structure and `K` of `static const int K = 5;` loads; `creal(z)` a call. Each is lowered as clang's -O0 code has it, and
+a closure that initializes its object is made in it, with no copy. Beside them: a closure's copy does not run its captures' copy
+constructors (area F's F77 has it).
+
+**G13, the numbers of a function's closures.** `typeid(a).name()` of two lambdas of one function used in the other order was the
+other's: the walk numbered them where they stand, clang where its code generation first writes the name. `cpp_lorder/2` walks the
+body before its desugaring in the order in which the code is written; twelve small functions of `closnum1.cpp` and `closnum2.cpp` hold
+its rules to clang, a broken copy a rule. Two faults of the base were met on the way, both of valid programs: **`auto x(e);`, in every
+form -- `auto e(5);`, `auto *p(&g);`, `static auto s(6);` --, was `not lowered yet: auto(x)`**, since the reader had the rule for the
+braced form alone (`ccl_var_init_fn//2`); and `auto g = std::move(f);` over a lambda was `move of a non-owner`
+(`ck_moves_library/1`). A closure that captured an object with a destructor stays refused there: its copy is one of bytes (area F's F77).

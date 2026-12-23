@@ -86,3 +86,28 @@ enumeration, a case label past 60 bits, the contextual conversion of a static as
 words of it, and a pragma's weak alias of a target that nothing declares with clang's word of an identifier that is
 never declared.
 
+E70, E71, E69, E74, E76, E77, E86, E92, E93 (what 1.6.195's rules of forms said by others found). `auto &q = C::arr;`
+of a union's static array was `auto(q)`: a union with a static data member was C's. `const int &t = 11;
+static_assert(t == 11);` was no constant. `enum { q = t }` beside `q::t`, `{ int s = t; s::t; }`: an object hid the
+enumeration before `::`. `E(n::t)` in a block with its own `enum class E` called the file's function E, `1 12` for
+clang++'s `11 12`, with no word. `typedef ns::S twice;` beside `ns::twice(int)`: `twice{k + 1}` called the function.
+`w<n_b::E>()` over an array beside a file's `enum class E` was `kind_mismatch('P')`. `struct T { int T = 4; }` was `no
+matching constructor`. Beside them: `int f(n::n);` over a namespace's enumeration of its name was a syntax error in
+the tree's own read, which the forms' rewriting hid until another error had the file read again. E75 is the safe
+part's rule, `no owner behind`, and leaves the list.
+
+E116: `struct { static int x; } a;`, a typedef's unnamed struct's and a local class's static data member built;
+clang++'s words of each are said at the member's line. E47: `auto a = k, *p = &d;` built, in a block and at file
+scope; beside it `auto *p = &g, *q = &cg;` of an int and a const int. The error recovery of area J walked each
+declarator alone after the fault and lost it (`autodiff_ptr.cpp` said nothing). E65: `S &r() { return n::s; }` of a
+const S, a const `*this`, and `f(k)` of `int f(S &)` over a const S built.
+
+E32, E33: `P p{1, 2}` over a class with a private member stored into the member; the class is no aggregate now, and `P
+p{}`, a copy `P c{p}`, a member, an element, an argument, a return and a new-expression were probed each way. Beside
+it `struct W { P p{}; };` was refused, `'a' is a private member of 'P'`. A file's object whose construction is refused
+said its words at the file's last line and again at each function's line. E30, E114: a nearer namespace's operator
+hides the file's, `7` for `100` over an enumeration before with no word; `f(n::t)` of two functions of one parameter
+list in two namespaces is ambiguous. Beside them: `operator+(s, t)` and `n::operator+(s, t)` were
+`undeclared(operator(+))`; a template of the argument's namespace lost to a plain function that converts, 90 for 9,
+with no word. The notes `candidate function` of an ambiguous call are said now, for ten old fixtures too.
+

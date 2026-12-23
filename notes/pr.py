@@ -66,6 +66,13 @@ def one(tree, f, o):
         a, m = ['exit %d' % min(1, sa)] + words(wa), ['exit %s' % (sm if isinstance(sm, str) or sm > 1 else sm)] + words(wm)
         if sm not in (0,) and not words(wm): m += wm.strip().split('\n')[-3:]
     return f, a, m
+def behind(tree):   # the main session's word where a tree holds many commits that the trunk has not: a late merge is a hard merge
+    if not re.search(r'/wt/[A-K]$', tree): return
+    try:
+        subprocess.run(['git', '-C', tree, 'fetch', '-q', S + '/trunk.git', '+main:refs/trunkseen'], timeout=20, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        n = int(subprocess.run(['git', '-C', tree, 'rev-list', '--count', '--no-merges', 'refs/trunkseen..HEAD'], timeout=20, capture_output=True, text=True).stdout or 0)
+        if n >= 12: print('MAIN SESSION: this tree is %d commits ahead of the trunk. Finish the item in your hands, then sync.sh pull, probe and sync.sh push before you begin another one (other areas wait for your work, and only what is in the trunk goes to main, each hour).' % n)
+    except Exception: pass
 def main():
     A = sys.argv[1:]; o = dict(r=False, q=False, o=False, l=False, k=False, c=[], f=[], t=120); fs = []
     if not A or A[0] in ('-h', '--help'): print(__doc__); return
@@ -87,4 +94,5 @@ def main():
             if o['o']: print('  clang:\n    ' + '\n    '.join(a) + '\n  cicilang:\n    ' + '\n    '.join(m))
             else: print('\n'.join('    ' + l for l in difflib.unified_diff(a, m, lineterm='', n=1) if not l.startswith(('---', '+++', '@@')))[:3000])
     print('%d of %d differ' % (bad, len(fs)))
+    behind(tree)
 if __name__ == '__main__': main()

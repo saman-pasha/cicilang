@@ -1,0 +1,158 @@
+{
+ "H1": {
+  "s": "done",
+  "why": "a call through a pointer that holds one function for good is a call of it (ck_const_callees/2)"
+ },
+ "H85": {
+  "s": "done",
+  "why": "a call through a pointer that holds one function for good is a call of it (ck_const_callees/2)"
+ },
+ "H19": {
+  "s": "done",
+  "why": "the same: a constant pointer to free or to a closer"
+ },
+ "H2": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H3": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H4": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H5": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H6": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H106": {
+  "s": "done",
+  "why": "the paths of a body through its statements, a recursion, a try, a goto (ck_reach/6, ck_noreturn_rounds/2)"
+ },
+ "H7": {
+  "s": "done",
+  "why": "a library header's function in C++ is asked too"
+ },
+ "H8": {
+  "s": "done",
+  "why": "a setjmp's value in a local, == N, a switch with no case 0 (ck_setjmp_value/2, ck_setjmp_test/4); default holds both returns"
+ },
+ "H9": {
+  "s": "done",
+  "why": "a setjmp's value in a local, == N, a switch with no case 0 (ck_setjmp_value/2, ck_setjmp_test/4); default holds both returns"
+ },
+ "H93": {
+  "s": "done",
+  "why": "a setjmp's value in a local, == N, a switch with no case 0 (ck_setjmp_value/2, ck_setjmp_test/4); default holds both returns"
+ },
+ "H10": {
+  "s": "done",
+  "why": "the setjmps and the writes of the path (key $sj)"
+ },
+ "H11": {
+  "s": "done",
+  "why": "the setjmps and the writes of the path (key $sj)"
+ },
+ "H12": {
+  "s": "done",
+  "why": "the setjmps and the writes of the path (key $sj)"
+ },
+ "H13": {
+  "s": "done",
+  "why": "the setjmps and the writes of the path (key $sj)"
+ },
+ "H94": {
+  "s": "done",
+  "why": "the setjmps and the writes of the path (key $sj)"
+ },
+ "H14": {
+  "s": "done",
+  "why": "a buffer is the place that its argument names (ck_env_key/3)"
+ },
+ "H15": {
+  "s": "done",
+  "why": "a buffer is the place that its argument names (ck_env_key/3)"
+ },
+ "H16": {
+  "s": "done",
+  "why": "a buffer is the place that its argument names (ck_env_key/3)"
+ },
+ "H17": {
+  "s": "done",
+  "why": "a jump to a returned function's setjmp is refused (longjmp_into_returned)"
+ },
+ "H18": {
+  "s": "done",
+  "why": "a jump to a returned function's setjmp is refused (longjmp_into_returned)"
+ },
+ "H20": {
+  "s": "done",
+  "why": "a signal's handler that jumps (ck_async_points/1)"
+ },
+ "H21": {
+  "s": "done",
+  "why": "callbacks: qsort, bsearch, lfind, twalk, a function's own parameter (ck_cb_points/3)"
+ },
+ "H23": {
+  "s": "done",
+  "why": "a cycle of a backward goto brings what its last pass wrote"
+ },
+ "H110": {
+  "s": "done",
+  "why": "TRY/CATCH frames linked in a global (ck_frame_slots/1)"
+ },
+ "H107": {
+  "s": "done",
+  "why": "operator() of a member, an element, a capture by the object's const (cpp_op_call/6)"
+ },
+ "H116": {
+  "s": "done",
+  "why": "the pointee's const in a typedef (ck_param_const_pointee/2)"
+ },
+ "H42": {
+  "s": "stale",
+  "why": "refused since 1.6.155; out of the Not done list"
+ },
+ "H43": {
+  "s": "stale",
+  "why": "refused since 1.6.155; out of the Not done list"
+ },
+ "H44": {
+  "s": "stale",
+  "why": "refused since 1.6.155; out of the Not done list"
+ },
+ "H45": {
+  "s": "stale",
+  "why": "refused since 1.6.155; out of the Not done list"
+ },
+ "H22": {
+  "s": "stays",
+  "why": "by design: the same as clang"
+ },
+ "H24": {
+  "s": "stays",
+  "why": "by design: the owner's decision of 0.190"
+ },
+ "H50": {
+  "s": "stays",
+  "why": "by design: C++ has it so; a refusal in the constructor is the owner's to say"
+ },
+ "H70": {
+  "s": "stays",
+  "why": "by design: the owner's rule"
+ },
+ "H86": {
+  "s": "stays",
+  "why": "by design: the owner's decision of 1.6.139"
+ },
+ "H25": {
+  "s": "done",
+  "why": "another area's ck_sys_fns/1 of 1.6.196 (a header of -isystem is not walked); probed: builds and prints 3"
+ }
+}

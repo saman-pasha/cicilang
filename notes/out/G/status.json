@@ -358,5 +358,21 @@
  "G102": {
   "s": "done",
   "why": "one type by either key, in both orders of the headers: typekey1.cpp, typekey2.cpp"
+ },
+ "G75": {
+  "s": "done",
+  "why": "the sets of the line tables' rows are clang's for gcol1.c, gcol2.c, gcol1.cpp and all but 4 of 51 of G76's; what is left by name in Not done"
+ },
+ "G76": {
+  "s": "done",
+  "why": "the sets of the line tables' rows are clang's for gcol1.c, gcol2.c, gcol1.cpp and all but 4 of 51 of G76's; what is left by name in Not done"
+ },
+ "G77": {
+  "s": "done",
+  "why": "the sets of the line tables' rows are clang's for gcol1.c, gcol2.c, gcol1.cpp and all but 4 of 51 of G76's; what is left by name in Not done"
+ },
+ "G13": {
+  "s": "done",
+  "why": "closnum1, closnum2; autoparen1 to 3 and movclos1 beside it"
  }
 }
