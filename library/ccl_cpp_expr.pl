@@ -138,6 +138,7 @@ cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx,
 %% pointer and every plain struct, and `__unwrap_iter' (guarded by is_copy_constructible of the iterator) held for nothing
 cpp_expr(_, type(T0), type(T)) :- !, cpp_type(T0, T).
 cpp_expr(Ctx, sizeof(X), E) :- ( cpp_static_body_now(Ctx) ; cpp_closure_uncaptured(Ctx, _, _) ), !, cpp_unevaluated(cpp_expr(Ctx, sizeof(X), E)).   % ... sizeof's operand unevaluated there and in a lambda that captured no `this' (1.6.29), a member that is not static named in it ([expr.prim.id.general]/4)
+cpp_expr(Ctx, sizeof(X), E) :- nb_getval('$cpp_in_lib', no), X = deref(_), catch(cpp_unevaluated(( cpp_expr(Ctx, X, X1), ccl_type_of(X1, T) )), _, fail), T = base(_, [typedef(C)]), atom(C), catch('$cpp_inst'(C, _), _, fail), catch(cpp_incomplete_class(C), _, fail), !, cpp_expr(Ctx, sizeof_type(T), E).   % AN INSTANCE THAT ONLY A POINTER NAMED IS MADE FOR ITS OBJECT'S SIZE (1.6.196; [temp.inst]/2): `sizeof(*p)' over one whose body is refused said the lowering's `sizeof(deref(id(p)))', the kept fault of the instance is its own words
 cpp_expr(_, sizeof(scoped(Path, N)), sizeof_type(T)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), catch(cpp_class_typedef(C, N, _), _, fail), !,   % `sizeof(C::type)' OF A MEMBER TYPE IS A TYPE'S SIZE ([expr.sizeof]/1; 0.201): `sizeof(decltype(v)::value_type)' was the size of a static `vector.int.allocator.int.value_type' that is no object
     cpp_type(base([], [typedef(scoped(Path, N))]), T).
 cpp_expr(Ctx, sizeof(scoped(Path, N)), sizeof(X)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), atom(C), catch(cpp_data_member(C, N, _), _, fail), !, cpp_unevaluated(cpp_expr(Ctx, scoped(Path, N), X)).   % `sizeof(S::a)' OF A DATA MEMBER, unevaluated (1.6.31; [expr.prim.id.general]/4): typed through a null S where no object is at hand -- it was `undeclared('S.a')'
@@ -299,7 +300,7 @@ cpp_expr(Ctx, construct(T0, As0), E) :- !,                                      
     ( T0 = base(Q, [typedef(id(N))]) -> T1 = base(Q, [typedef(N)]) ; T1 = T0 ), cpp_type(T1, T), cpp_exprs(Ctx, As0, As), cpp_type_call(T, As, E).
 cpp_expr(_, alignof_type(T0), alignof_type(T)) :- !, cpp_type(T0, T), cpp_load_type_class(T).   % the type goes through the hook, so `alignof(__max_align_impl<...>)' names its instance
 cpp_expr(_, sizeof_type(T0), sizeof_type(T)) :- !, cpp_type(T0, T), cpp_load_type_class(T),   % ... and a header's class that nothing else named is loaded (1.6.68): `sizeof(std::runtime_error)' was `not lowered yet'
-    ( T = base(_, [typedef(C)]), atom(C), cpp_incomplete_class(C) -> cpp_refuse(0, incomplete_type(C)) ; true ).   % sizeof AN INCOMPLETE TYPE IS ILL-FORMED ([expr.sizeof]/1), and in a template argument that is the substitution failure libc++'s `__has_default_three_way_comparator<L, R, sizeof(__default_three_way_comparator<L, R>) >= 0>' detects by; folded to a size it said every pair had a default comparator and the eager road called an operator() of nothing
+    ( T = base(_, [typedef(C)]), atom(C), cpp_incomplete_class(C) -> ( catch('$cpp_inst_fault'(C, IE), _, fail) -> throw(IE) ; cpp_refuse(0, incomplete_type(C)) ) ; true ).   % sizeof AN INCOMPLETE TYPE IS ILL-FORMED ([expr.sizeof]/1), and in a template argument that is the substitution failure libc++'s `__has_default_three_way_comparator<L, R, sizeof(__default_three_way_comparator<L, R>) >= 0>' detects by; folded to a size it said every pair had a default comparator and the eager road called an operator() of nothing
 cpp_expr(Ctx, compound_lit(T0, init(Items)), E) :- cpp_designated(Items), cpp_type(T0, T), cpp_class_of_type(T, C), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_slots(Items, Data, 0, [], _), !,
     cpp_agg_values(Data, Items, Vs0), cpp_exprs(Ctx, Vs0, Vs), cpp_agg_temp(T, C, Data, Vs, E).
 cpp_expr(Ctx, compound_lit(T0, I), compound_lit(T, I1)) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I1).
@@ -3076,7 +3077,7 @@ cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, po
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
 cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
-    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT), ccl_is_arith(RCT), !.
+    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT) ; RCT = RCT0 ), ccl_is_arith(RCT), !.   % ... to a reference too (1.6.196; [over.built]/2): `r + 3' of a std::reference_wrapper<int> was `no_operator(+)'
 cpp_arith_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_arith_conv_result(B, RCT).
 cpp_ptr_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT), RCT = ptr(_, _), !.
@@ -3462,6 +3463,14 @@ cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_del
 cpp_new_fault(new_default(T0), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, none, W).
 cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, paren, W).   % `new T()' value-initializes, `new T{}' list-initializes (1.6.62)
 cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_default_ctor_fault(T, init(Items), W).
+%% ... AND AN AGGREGATE'S ITEM THAT NARROWS (1.6.196; [dcl.init.list]/7): `new A{n}' over `struct A { char a; }' and an int, `new C{{n}, 2}', an
+%% array's `new A[2]{{n}, {1}}' and a template's instance's `new T{x...}' built, where a declaration's list is asked each item (cpp_narrow_item/2)
+cpp_new_fault(new_brace(T0, As), W) :- cpp_cxx_strict, cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_narrow_list(T, Items, W).
+cpp_new_fault(new_array_init(T0, _, Is), W) :- cpp_cxx_strict, is_list(Is), cpp_type(T0, T), member(I0, Is), ( I0 = item(_, V) -> true ; V = I0 ), nonvar(V), ( V = init(Sub) -> cpp_narrow_list(T, Sub, W) ; cpp_braced_scalar_type(T), catch(cpp_narrow_words(T, V, W), _, fail) ), !.
+cpp_narrow_list(T, Items, W) :- cpp_object_class(T, _, object, Cls), ( Cls = class(C) -> cpp_aggregate_class(C) ; true ), cpp_agg_parts(Cls, Data, _), \+ ( member(item(D, _), Items), D \== [], D \== none ),
+    findall(V, member(item(_, V), Items), Vs), cpp_narrow_walk(Data, Vs, W), !.
+cpp_narrow_walk([member(MT, _, _)|Ds], [V|Vs], W) :- nonvar(V),
+    (   ( V = init(Sub) -> cpp_narrow_list(MT, Sub, W) ; cpp_braced_scalar_type(MT), catch(cpp_narrow_words(MT, V, W), _, fail) ) -> true ; cpp_narrow_walk(Ds, Vs, W) ).
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
 cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).

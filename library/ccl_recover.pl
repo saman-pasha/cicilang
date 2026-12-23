@@ -472,6 +472,8 @@ dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), 
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), dr_note_line(F, L0, ['candidate function not viable: ', T])).
+dr_en(_, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
+dr_en(_, gone(Ns), F) :- !, forall(member(N, Ns), dr_en_gone(N, F)).
 dr_en(_, ambig(N, L, CN), F) :- !, dr_en_fn_lines(F, N, L, CN, Ls), forall(member(L0, Ls), dr_note_line(F, L0, ['candidate function'])).   % (1.6.196, cpp_joined_tie/3)
 dr_en(_, ctors(C, Ws), F) :- !, dr_en_class_line(F, C, CL), forall(member(c(L0, K, T), Ws), ( ( L0 == class -> L = CL ; L = L0 ), ( K == copy -> Kw = ' (the implicit copy constructor)' ; K == move -> Kw = ' (the implicit move constructor)' ; K == default -> Kw = ' (the implicit default constructor)' ; Kw = '' ), dr_note_line(F, L, ['candidate constructor', Kw, ' not viable: ', T]) )).
 dr_en(_, member_at(M, L), F) :- !, dr_note_line(F, L, ['''', M, ''' declared here']).
@@ -712,13 +714,30 @@ cpp_rc_cands(error(not_lowered(W), _), _, X) :- ( W = no_constructor(C, N) ; W =
     ( ( N == 0 ; X = var(_, _, none) ) -> As = [] ; ck_sub_term(Y, X), nonvar(Y), Y = ctor(As), is_list(As) -> true ; cpp_rc_braced_args(X, C, N, As) ), !, length(As, N1), ( N == none -> true ; N == N1 ), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), \+ ( member(M, Ms), nonvar(M), M = template(_, _, _) ),
     findall(c(L, Ps, V), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ) ), Us), ( member(c(_, [P], _), Us), cpp_rc_copies(P, C, K1), K1 == ref -> I1 = [] ; I1 = [c(class, copy, false)] ),
     ( ( member(c(_, [P2], _), Us), cpp_rc_copies(P2, C, _) ; member(D, Ms), nonvar(D), functor(D, dtor, _) ; member(method(_, _, _, operator('='), _, _, _), Ms) ) -> I2 = [] ; I2 = [c(class, move, false)] ),
-    ( Us == [] -> I3 = [c(class, default, false)] ; I3 = [] ),
+    ( Us == [], \+ '$cpp_udecl_ctor'(C) -> I3 = [c(class, default, false)] ; I3 = [] ),
     append([Us, I1, I2, I3], Cs), findall(S-c(L1, K, T), ( nth1(I, Cs, c(L1, Ps1, V1)), ( memberchk(Ps1, [copy, move, default]) -> K = Ps1 ; K = none ), cpp_rc_ctor_why(Ps1, C, V1, As, N1, S0, T), ( S0 = k(0, _, _) -> ( L1 == class -> S = k(0, 0, I) ; S = k(0, 1, I) ) ; S0 = k(A1, A2, A3), S = k(A1, A2, A3, I) ) ), Ws0),
     length(Cs, CN), length(Ws0, CN), msort(Ws0, Ws1), findall(Wd, member(_-Wd, Ws1), Ws), nb_setval('$ir_fail_note', ctors(C, Ws)).
 %% ... and a member function's of one declaration, whose count is wrong
 cpp_rc_cands(error(not_lowered(W), _), _, X) :- functor(W, F, _), sub_atom(F, 0, _, _, too_), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), findall(M, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, _), nonvar(Z), ( Z = member(_, M) ; Z = arrow(_, M) ) ), [M]), atom(M),
     findall(L, ( catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), \+ catch('$cpp_lib'(C), _, fail), is_list(Ms), member(method(L, _, _, M, _, _, _), Ms) ), [L]), integer(L), !, nb_setval('$ir_fail_note', member_at(M, L)).
+%% ... why an implicit default constructor is defined as deleted ([class.default.ctor]/2), clang++'s note of the part at its line, and that part's own
+cpp_rc_cands(error(not_lowered(deleted_call(implicit_default, A0, none)), _), _, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), cpp_rc_gone(A, 0, Ns), !, nb_setval('$ir_fail_note', gone(Ns)).
+cpp_rc_cands(error(not_lowered(deleted_call(ctor, A0, _)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), \+ ck_sub_term(ctor([_|_]), X), !, nb_setval('$ir_fail_note', gone([del(A, ctor)])).
+%% ... and the one instance of a class template whose body's fault it is, where the statement asked it complete
+cpp_rc_cands(E, L, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), integer(L), L > 0, findall(Nm, ( catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E ), [Nm]), atom(Nm), \+ catch('$cpp_lib'(Nm), _, fail), !, nb_setval('$ir_fail_note', inst(Nm, L)).
 cpp_rc_cands(_, _, _).
+cpp_rc_gone(C, K, [n(C, P, T)|Ns]) :- K < 6, cpp_rc_gone_why(C, W, Data), K1 is K + 1, atomic_list_concat(['default constructor of \'', C, '\' is implicitly deleted because '], H),
+    (   W = member(N), memberchk(member(MT, N, _), Data), cpp_part_class(MT, MC) -> P = N, cpp_rc_gone_part(MC, K1, X, Ns), atomic_list_concat([H, 'field \'', N, '\' ', X], T)
+    ;   W = base(B), \+ sub_atom(B, _, _, _, '.') -> P = class, cpp_rc_gone_part(B, K1, X, Ns), atomic_list_concat([H, 'base class \'', B, '\' ', X], T)
+    ;   ( W = ref(N), Q = reference ; W = const(N), Q = 'const-qualified' ), memberchk(member(MT, N, _), Data), ir_type_aka(MT, S), P = N, Ns = [], atomic_list_concat([H, 'field \'', N, '\' of ', Q, ' type \'', S, '\' would not be initialized'], T) ).
+%% the class of an object's type as the words have it, `const X[2]'
+cpp_rc_bare_class(A0, A) :- atom(A0), ( atom_concat('const ', A1, A0) -> true ; A1 = A0 ), ( sub_atom(A1, I, 1, _, '[') -> sub_atom(A1, 0, I, _, A) ; A = A1 ).
+cpp_rc_gone_why(C, W, Data) :- catch('$cpp_cls'(C, _), _, fail), !, cpp_default_fault(C, implicit(W)), cpp_class(C, cls(_, Data, _, _, _, _)).
+cpp_rc_gone_why(C, W, Ms) :- catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(MT, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), cpp_part_default_gone(MT, N, W), !.
+cpp_rc_gone_part(C, _, 'has a deleted default constructor', [del(C, ctor)]) :- cpp_default_fault(C, deleted(_)), !.
+cpp_rc_gone_part(C, _, 'has a deleted destructor', [del(C, dtor)]) :- \+ cpp_default_fault(C, _), cpp_dtor_fault(C, deleted), !.
+cpp_rc_gone_part(C, K, X, Ns) :- ( ( cpp_default_fault(C, none) ; cpp_lib_default_none(C) ) -> X = 'has no default constructor', Ns = [] ; cpp_default_fault(C, implicit(_)) -> X = 'has a deleted default constructor', cpp_rc_gone(C, K, Ns)
+    ; \+ cpp_default_fault(C, _), \+ cpp_dtor_fault(C, _), cpp_dtor_hidden(C, 0), X = 'has an inaccessible destructor', Ns = [] ).
 cpp_rc_copies(P, C, K) :- cpp_param_type_of(P, T), ( T = ref(_, T1), K = ref ; T = rref(_, T1), K = rref ), T1 = base(_, [X]), ( X = typedef(C) ; X = class(C, none) ; X = struct(C, none) ), !.
 cpp_rc_ctor_why(K, _, _, _, N, k(1, D, O), T) :- memberchk(K, [copy, move]), N =\= 1, !, ( N < 1 -> D = 1, O = 0 ; D is N - 1, O = 1 ), atomic_list_concat(['requires 1 argument, but ', N, ' were provided'], T).
 cpp_rc_ctor_why(K, C, _, [A], _, k(0, 0, 0), T) :- memberchk(K, [copy, move]), !, cpp_rc_arg_word(A, B), ( K == copy -> R = 'const ' ; R = '' ), atomic_list_concat(['no known conversion from \'', B, '\' to \'', R, C, '\' for 1st argument'], T).
@@ -753,6 +772,11 @@ cpp_rc_fix_word(_, B, R, '; dereference the argument with *') :- cpp_rc_pointee(
 cpp_rc_fix_word(_, _, _, '').
 cpp_rc_pointee(P, T) :- ( atom_concat(T, ' *', P) ; atom_concat(T, '*', P) ), !.
 cpp_rc_ordinal(I, O) :- ( I mod 100 =\= 11, I mod 10 =:= 1 -> S = st ; I mod 100 =\= 12, I mod 10 =:= 2 -> S = nd ; I mod 100 =\= 13, I mod 10 =:= 3 -> S = rd ; S = th ), atom_concat(I, S, O).
+dr_en_gone(n(C, P, T), F) :- dr_en_class_line(F, C, CL), ( P == class -> L = CL ; dr_en_member_line(CL, P, L) ), dr_note_line(F, L, [T]).
+dr_en_gone(del(C, K), F) :- dr_en_toks(F, Ts), ( K == dtor -> append(_, [tok(p, '~', _), tok(id, C, L), tok(p, '(', _)|Rs], Ts), Tl = '~' ; append(_, [tok(PK, PV, _), tok(id, C, L), tok(p, '(', _)|Rs], Ts), PK-PV \== p-'~', Tl = '' ),
+    append(As, [tok(p, ')', _), tok(p, '=', _), tok(kw, delete, _)|_], Rs), \+ memberchk(tok(p, ';', _), As), !, dr_note_line(F, L, ['\'', Tl, C, '\' has been explicitly marked deleted here']).
+dr_en_member_line(CL, N, L) :- nb_current('$ccl_mlines', Ls), findall(X, ( member(m(N, _, X), Ls), X >= CL ), Xs), Xs \== [], min_list(Xs, L), !.
+dr_en_member_line(L, _, L).
 dr_en_class_line(F, C, L) :- dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id, C, L), tok(p, X, _)|_], Ts), memberchk(K, [struct, class, union]), memberchk(X, ['{', ':']), !.
 %% ... each at its own declaration, those before the call in the file's order
 dr_en_cands(F, N, L, CN, Ls) :- dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls), length(Ls, CN).

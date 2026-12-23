@@ -84,6 +84,7 @@ static-types|e|vecglobal2.c|
 lib-macro|r|libmacro1.cpp|-isystem sysm
 lib-macro|e|libmacro2.cpp|
 lib-macro|e|libmacro3.cpp|
+lib-macro|r|libmacro4.cpp|
 adl-macro|r|adlmacro1.cpp|
 unit-types|r|unnamed1.cpp|unnamed1b.cpp
 key-dtor|r|keyd0a.cpp|keyd0b.cpp keyd0c.cpp -lc++abi
@@ -124,8 +125,32 @@ adl-enum|w|adlenum4.cpp|
 op-name|r|opname1.cpp|
 op-hide|r|ophide1.cpp|
 op-hide|r|ophide2.cpp|
-priv-agg|r|privagg1.cpp|
+priv-agg|r|privagg1.cpp|-lc++abi
 priv-agg|r|privagg2.cpp|
 priv-agg|w|privagg3.cpp|
 glob-line|w|globline1.cpp|
 ns-enum-name|w|nsenumname1.cpp|
+tls-target|w|tlstarget1.c|--target=arm64-apple-macos
+tls-target|w|tlstarget1.c|--target=x86_64-apple-macos10.6
+tls-target|w|tlstarget1.c|--target=x86_64-apple-darwin10
+tls-target|w|tlstarget1.c|--target=arm64-apple-ios
+tls-target|w|tlstarget1.c|--target=arm64-apple-ios8
+tls-target|w|tlstarget1.c|--target=arm64-apple-macos11
+tls-target|w|tlstarget1.cpp|--target=arm64-apple-macos
+lib-part|r|libpart1.cpp|
+lib-part|w|libpart2.cpp|
+dtor-trait|r|dtortrait1.cpp|
+dtor-trait|r|dtorhidden1.cpp|
+ref-conv|r|refconv1.cpp|
+dtor-body|w|dtorbody1.cpp|
+gone-notes|w|gonenotes1.cpp|
+gone-notes|w|gonenotes2.cpp|
+narrow-new|w|narrownew1.cpp|
+narrow-new|r|narrownew2.cpp|-lc++abi
+inst-size|w|instsize1.cpp|
+inst-size|w|instsize2.cpp|
+inst-size|r|instsize3.cpp|
+sys-redef|w|sysredef1.c|-isystem sysm
+sys-redef|w|sysredef1.cpp|-isystem sysm
+sys-redef|w|sysredef2.c|-isystem sysm
+sys-redef|w|sysredef2.cpp|-isystem sysm

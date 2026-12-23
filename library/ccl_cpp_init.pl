@@ -751,10 +751,19 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body)|Ms], C, B, Ds, Fs) :- !,
+    cpp_dtor_body_check(L, C, Body),
     cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), cpp_nv_decl(C, F, NFs), append(BFs, NFs, BNFs), append(BNFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
     ( F = function(_, _, _, DName, _, _, _), is_list(DQs) -> cpp_note_nce(C, DQs, Body, DName) ; true ),
     cpp_member_fns(Ms, C, B, Ds, Fs1).
 cpp_member_fns([_|Ms], C, B, Ds, Fs) :- cpp_member_fns(Ms, C, B, Ds, Fs).
+%% A DESTRUCTOR WRITTEN WITH A BODY OVER A PART WHOSE OWN IS NOT THERE ([class.dtor]/14, [dcl.fct.def.delete]/2; 1.6.196): `struct A { NoD p; ~A() {} };' is
+%% clang++'s `attempt to use a deleted function' at the destructor's line, a library class's part too; it built
+cpp_dtor_body_check(L, C, Body) :-
+    (   nb_getval('$cpp_in_lib', no), compound(Body), Body = block(_), atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C),
+        (   cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), MC = Base, cpp_dtor_fault(Base, _)
+        ;   cpp_class(C, cls(_, Data, _, _, _, _)), member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), ( cpp_dtor_fault(MC, _) -> true ; cpp_lib_class(MC), catch(cpp_lib_dtor_gone(MC, 0), error(not_lowered(_), _), fail) ) )
+    ->  ( cpp_dtor_fault(MC, deleted) -> nb_setval('$ir_fail_note', gone([del(MC, dtor)])) ; true ), cpp_refuse(L, deleted_use)
+    ;   true ).
 %% ... A BASE VARIANT DECLARED ONLY (1.6.151): a constructor or a destructor that another unit defines has its base-object form,
 %% C2 or D2, declared beside it, its part of the VTT after `this'; a class whose base's were declared only was refused
 %% `undeclared('YD.YD.0.nv')'
@@ -995,7 +1004,7 @@ cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults,
     ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> W = ctor_init_const(C, N)
     ;   Named \== args, cpp_part_class(MT, MC), cpp_default_fault(MC, F) -> cpp_part_fault_words(F, Named, member(C, N, MC), W)
     ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> W = ctor_init_member(C, N)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
-    ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = deleted_use ), !.
+    ;   cpp_part_class(MT, MC), cpp_part_dtor_gone(MC) -> W = deleted_use ), !.
 %% A MEMBER OF A LIBRARY CLASS WITH NO DEFAULT CONSTRUCTOR ([class.base.init]/9, [class.default.ctor]; 1.6.157): a constructor of the
 %% program's class that names no initializer of it, `struct W { std::reference_wrapper<int> r; W() {} };', is clang++'s `constructor
 %% for 'W' must explicitly initialize the member 'r' which does not have a default constructor'. It was `not lowered yet:

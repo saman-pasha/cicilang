@@ -6475,6 +6475,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the namespace's name reads (`ccl_param_no_type/3`): after another error the unit was a syntax error.
   `test/c/group196/E/enumqual1.cpp` to `enumqual4.cpp`, `tdname1.cpp`, `tdname2.cpp`, `nsarg1.cpp`, `nsarg2.cpp`,
   `nsenumname1.cpp`. (1.6.196)
+- A BRACED NEW-EXPRESSION'S ITEMS NARROW AS A DECLARATION'S DO (1.6.196; [dcl.init.list]/7; `cpp_new_fault/2` over
+  `cpp_narrow_list/3`): `new A{n}` over `struct A { char a; }` and an int, a nested list's, an array's `new A[2]{{n},
+  {1}}` and a template's instance's `new T{x...}` built. `test/c/group196/E/narrownew1.cpp`, `narrownew2.cpp`.
+  (1.6.196)
+- A BASE NAMED BY A TYPEDEF OR AN ALIAS OF A TEMPLATE'S INSTANCE GIVES ITS MEMBERS BEFORE THE GLOBAL MACROS (1.6.196;
+  `ccl_cls_alias_key/3`): `typedef R<int> IR; struct A : IR { int f() const { return format(3); } };` was `macro
+  'format' failed`, for the program's own classes. `test/c/group196/E/libmacro4.cpp`. (1.6.196)
 
 ### The mode and the level
 
@@ -7888,6 +7895,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   type 'const S' drops 'const' qualifier` and `no matching function for call to 'f'` with the candidate's `1st
   argument ('const S') would lose const qualifier`, a scalar's argument's too; the return and the argument built.
   `test/c/group196/E/refconst1.cpp`, `refconst2.cpp`. (1.6.196)
+- A LIBRARY CLASS'S SPECIAL MEMBERS THAT ARE NOT THERE, AS A PART OF A PROGRAM'S CLASS (1.6.196;
+  [class.default.ctor]/2, [class.dtor]/7; `cpp_part_dtor_gone/2`, `cpp_lib_dtor_gone/2`, and `cpp_lib_default_none/1`
+  in `cpp_part_default_gone/3`): `struct A { std::pair<int, NoD> p; };` over `~NoD() = delete` or a private one and
+  `struct B { std::reference_wrapper<int> r; };` have no default constructor, and the first no destructor; an A built,
+  and a B with a virtual function was refused at the class, `member_not_constructed(...)`. A private destructor of a
+  class with no friend is not there for a member's holder, a base's protected one is. A DESTRUCTOR WRITTEN WITH A BODY
+  OVER SUCH A PART is clang++'s `attempt to use a deleted function` at its line (`cpp_dtor_body_check/3`); it built.
+  `test/c/group196/E/libpart1.cpp`, `libpart2.cpp`, `dtorhidden1.cpp`, `dtorbody1.cpp`, `gonenotes2.cpp`. (1.6.196)
+- WHY A DEFAULT CONSTRUCTOR IS NOT THERE (1.6.196; [class.default.ctor]/2; `cpp_rc_gone/3`, `dr_en_gone/2`): `call to
+  implicitly-deleted default constructor of 'Y'` has clang++'s note of the part at its line -- `default constructor of
+  'Y' is implicitly deleted because field 'x' has a deleted default constructor`, `... has no default constructor`,
+  `... has a deleted destructor`, `... has an inaccessible destructor`, `... base class 'B' ...`, `... field 'r' of
+  reference type 'int &' would not be initialized` --, that part's own after it, and `'X' has been explicitly marked
+  deleted here` at the member that says so. A template's instance's says none yet. `test/c/group196/E/gonenotes1.cpp`,
+  `gonenotes2.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -10054,6 +10076,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   thread read an object never made. `test/c/group193/tl1.cpp` to `tl3.cpp`. (1.6.193)
 
 ## Templates
+- THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
+  `cpp_trait_of/3`): `std::is_default_constructible<H>` over `struct H { NC n; };` and `NC(int)`, over a reference
+  member, a deleted destructor and a reference itself, and std::is_destructible of a class whose destructor is deleted
+  or private, of `void`, of a function's type and of an array of no bound, were true, with no word.
+  `test/c/group196/E/dtortrait1.cpp`. (1.6.196)
+- AN INSTANCE THAT ONLY A POINTER NAMED IS MADE FOR ITS OBJECT'S SIZE (1.6.196; [temp.inst]/2, [expr.sizeof]/1; the
+  clauses of `sizeof` in `cpp_expr/3`): `sizeof(*p)` of a `D<P> *p` whose instance is refused said the lowering's
+  `sizeof(deref(id(p)))`, and `sizeof(D<P>)` `incomplete_type('D.P')`, where the instance's own fault is said
+  (`'$cpp_inst_fault'/2`), with clang++'s `in instantiation of template class 'D<P>' requested here` at the statement
+  that asked, where one instance has the fault (`cpp_rc_cands/3`). `test/c/group196/E/instsize1.cpp` to
+  `instsize3.cpp`. (1.6.196)
 
 ### Instantiation on use and the registries
 
@@ -11379,6 +11412,9 @@ is in `test/cpp/run/`.
   where the bare name has none and no plain function takes the arguments exactly. An ambiguous call says clang++'s
   `candidate function` at each of the tied, where the file declares no other of the name (`cpp_ambig_note/2`,
   `dr_en_fn_lines/5`). `test/c/group196/E/adlenum1.cpp` to `adlenum4.cpp`. (1.6.196)
+- A CLASS'S CONVERSION TO A REFERENCE GIVES A BUILT-IN OPERATOR ITS OPERAND (1.6.196; [over.built]/2;
+  `cpp_arith_conv_result/2`): `r + 3` over a `std::reference_wrapper<int> r`, or any class with `operator int &()`,
+  was `no_operator(+)`. `test/c/group196/E/refconv1.cpp`. (1.6.196)
 
 ### The roads and their order
 
@@ -19354,6 +19390,11 @@ in the first topic (The ccllib gate).
   `test/c/safe/NAME.c` is refused with the error its `.expect` names (`test/compile.pl`). (M3, 0.32)
 
 ## The lowering
+- A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a
+  64-bit iOS and a tvOS below 8, a 32-bit iOS below 9, its simulator below 10, watchOS below 2, its simulator below 3,
+  and DriverKit are clang's `thread-local storage is not supported for the current target` at each declarator of a
+  thread's object, C's and C++'s; `--target=arm64-apple-macos`, whose version is 10.4 (`dr_llvm_triple/2`), built one.
+  `test/c/group196/E/tlstarget1.c`, `tlstarget1.cpp`. (1.6.196)
 
 ### The pipeline
 
@@ -26738,16 +26779,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: `invalid operands to binary expression`
   says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
-  no constructor makes say the first's words alone. INSTANCES: `sizeof(*p)` over an instance that only a pointer names
-  and whose body is refused says `not lowered yet: sizeof(...)`, where clang++ says the body's fault. SYMBOLS: an
-  unnamed namespace's functions and objects are external symbols with a tag of their unit (`_GLOBAL__N_<tag>.f`),
-  where clang++'s are internal Itanium names, and its inline namespace is not in them; the type information of a class
-  whose key function another unit defines is weak in every unit, where clang++'s is the key unit's alone; the tables
-  of classes that the unit does not use are in the IR's text; an internal constant or object that nothing names is
-  emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr global array of objects is made at run
-  time, so its elements are no constants of the program; `--target=arm64-apple-macos` with no version builds a
-  thread's object, where clang says `thread-local storage is not supported for the current target`. ON THE MAC,
-  `stdunorderedmap`'s link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
+  no constructor makes say the first's words alone. SYMBOLS: an unnamed namespace's functions and objects are external
+  symbols with a tag of their unit (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline
+  namespace is not in them; the type information of a class whose key function another unit defines is weak in every
+  unit, where clang++'s is the key unit's alone; the tables of classes that the unit does not use are in the IR's
+  text; an internal constant or object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC
+  STORAGE: a constexpr global array of objects is made at run time, so its elements are no constants of the program.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
   is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
   'k == 4'` with its note is `static assertion failed`, and its `anonymous non-C-compatible type given name for

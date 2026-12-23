@@ -4665,7 +4665,7 @@ ccl_lib_cls_q(scoped(_, Q), B) :- ccl_lib_cls_q(Q, B).
 %% over `B::print' calls the member, as clang++ does; the base's names were looked up by the typedef's name, which no class has,
 %% and the call was the global macro's, `macro 'print' failed'. The typedef's type is followed, a few typedefs deep, to the class
 ccl_cls_alias_key(A, D, K) :- D < 4, atom(A), \+ ccl_cls_known(A, _), catch(ccl_typedef_of(A, T), _, fail), nonvar(T), T = base(_, [S]), D1 is D + 1,
-    (   S = typedef(A1), atom(A1) -> ( ccl_cls_known(A1, _) -> K = A1 ; ccl_cls_alias_key(A1, D1, K) )
+    (   S = typedef(A0), ccl_lib_cls_q(A0, A1) -> ( ccl_cls_known(A1, _) -> K = A1 ; ccl_cls_alias_key(A1, D1, K) )   % ... of a template's instance and of a scoped name too (1.6.196): `typedef R<int> IR; struct A : IR'
     ;   compound(S), ( S = struct(K0, _) ; S = class(_, K0, _, _) ; S = union(K0, _) ), atom(K0), K0 \== anon, ccl_cls_known(K0, _) -> K = K0 ).
 ccl_cls_known(K, Ms) :- atom(K), nb_current('$ccl_cls_names', L), memberchk(K-Ms, L).
 %% A CLASS'S NAMES ARE KEPT BY ITS QUALIFIED NAME TOO (1.6.74): `::b::S', its namespaces' and its enclosing classes' names before

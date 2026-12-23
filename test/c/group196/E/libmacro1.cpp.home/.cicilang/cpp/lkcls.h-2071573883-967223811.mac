@@ -1,0 +1,4 @@
+mnames(['LKCLS_H','#at:0','#guarded']).
+macro('LKCLS_H',obj,text('')).
+macro('#at:0',[],text('sysm/lkcls.h LKCLS_H:2')).
+macro('#guarded',[],text('LKCLS_H')).

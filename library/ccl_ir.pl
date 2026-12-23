@@ -99,7 +99,7 @@ ccl_lowering_version(353).   % 353 (1.6.199): a stage of the Not done work (HIST
 ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
-    ir_dup_params(Units0),
+    ir_dup_params(Units0), ir_tls_target(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
@@ -8516,6 +8516,24 @@ ir_slocal_bump(F, X, D) :- ( nb_current('$ir_slocal_n', Ns0) -> true ; Ns0 = [] 
 ir_slocal_ident(X) :- atom_codes(X, [C0|Cs]), ( code_type(C0, alpha) ; C0 =:= 0'_ ), !, forall(member(C, Cs), ( code_type(C, alnum) ; C =:= 0'_ )).
 ir_slocal_disc(0, '') :- !.
 ir_slocal_disc(D, T) :- D1 is D - 1, ( D1 < 10 -> atomic_list_concat(['_', D1], T) ; atomic_list_concat(['__', D1, '_'], T) ).
+%% A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo): macOS below 10.7, a 64-bit iOS and a tvOS below 8, a 32-bit iOS
+%% below 9 (its simulator below 10), watchOS below 2 (its simulator below 3) and DriverKit are clang's `thread-local storage is not supported
+%% for the current target' at each declaration of a thread's object in the program's text -- `--target=arm64-apple-macos', whose version is
+%% 10.4, built one. The version is the triple's as the back end takes it (dr_llvm_triple/2)
+ir_tls_target(Units) :- nb_current('$ccl_target', target(_, _, T0)), atom(T0), sub_atom(T0, _, _, _, '-apple-'), catch(dr_llvm_triple(T0, T), _, fail), ir_tls_none(T), !,
+    findall(L, ( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), ir_tls_decl(I, L) ), Ls), forall(member(L, Ls), ( E = error(not_lowered(tls_target), where(file, line(L))), ( ir_rc_on -> ir_rc_pend(E, file) ; throw(E) ) )).
+ir_tls_target(_).
+ir_tls_decl(T, L) :- compound(T), ( T = declaration(L0, _, _, Vs), is_list(Vs), integer(L0) -> member(var(N, VT, _), Vs), atom(N), catch(ir_tls(VT), _, fail), L = L0 ; arg(_, T, A), ir_tls_decl(A, L) ).
+ir_tls_none(T) :- atomic_list_concat([Ar, _, OV|Env], '-', T), member(P, [macosx, macos, darwin, ios, tvos, watchos, driverkit]), atom_concat(P, V, OV), !, ( catch(( atomic_list_concat([A|_], '.', V), atom_number(A, Mj) ), _, fail) -> true ; Mj = 0 ),
+    ( atomic_list_concat([_, B|_], '.', V), atom_number(B, Mn) -> true ; Mn = 0 ), ( Env = [simulator] -> Sim = yes ; Sim = no ), \+ Env = [macabi],
+    ir_tls_first(P, Ar, Sim, First), Mj * 100 + Mn < First.
+ir_tls_first(macosx, _, _, 1007).
+ir_tls_first(macos, _, _, 1007).
+ir_tls_first(darwin, _, _, 1100).
+ir_tls_first(ios, Ar, Sim, V) :- ( sub_atom(Ar, _, _, _, '64') -> V = 800 ; Sim == yes -> V = 1000 ; V = 900 ).
+ir_tls_first(tvos, _, _, 800).
+ir_tls_first(watchos, _, Sim, V) :- ( Sim == yes -> V = 300 ; V = 200 ).
+ir_tls_first(driverkit, _, _, 100000).
 %% the `thread_local' qualifier sits in the innermost base's list, whatever the declarator wrapped around it
 ir_tls(base(Q, _)) :- memberchk(thread_local, Q), !.
 ir_tls(ptr(_, T)) :- ir_tls(T).
