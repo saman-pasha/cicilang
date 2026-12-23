@@ -184,6 +184,7 @@ ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL)
 %% a statement's refusal is noted and the walk goes on after it. The state of the walk is the statement's before it: the
 %% scopes, the defers, the loops, and what a refused expression left set
 ir_rc_stmt(expr(_, X)) :- nonvar(X), X = '$refused'(K), !, ir_rc_refused_stmt(K).
+ir_rc_stmt(expr(L, X)) :- ccl_lang(c), ir_type_lead(X), !, ir_line(L), ir_where(Wh), ir_rc_note(error(not_lowered(type_name_lead), Wh)).   % `T = 5;' of a type T (1.6.196)
 ir_rc_stmt(S) :- ( S = declaration(L, Sto, B, Vs) ; S = typedef(L, Vs), Sto = typedef, B = base([], [int]) ), nb_current('$ir_ut_names', Ns), is_list(Ns), Ns \== [], ( member(var(_, T, _), Vs) ; T = B ), ir_rc_unknown_in(T, Ns), !, ir_rc_unknown_decl(Vs, L, Sto, B, Ns).
 ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; ir_where(Wh), E = error(not_lowered(stmt(S)), Wh) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn) ).
@@ -283,7 +284,7 @@ ir_rc_rxs([], ok).
 ir_rc_rxs([X|Xs], Q) :- ir_rc_rx(X, Q1), ir_rc_rxs(Xs, Q2), ( Q1 == ok, Q2 == ok -> Q = ok ; Q = bad ).
 ir_rc_rx(X, ok) :- \+ compound(X), !.
 ir_rc_rx('$refused'(K), Q) :- !, nb_getval('$cpp_rc_errs', Es), ( memberchk(r(K, silent, _, _), Es) -> nb_setval('$ir_rx_poison', yes), Q = bad ; Q = ok ).
-ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poison', yes), Q = bad ; ir_rc_try(id(N), E), nonvar(E), E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), undeclared_call(_)]) -> ir_rc_add(e(undeclared_use(N), none)), Q = bad ; Q = ok ).
+ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poison', yes), Q = bad ; ir_rc_try(id(N), E), nonvar(E), E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), undeclared_call(_), type_name_value(_)]) -> ( W = type_name_value(_) -> ir_rc_add(e(W, none)) ; ir_rc_add(e(undeclared_use(N), none)) ), Q = bad ; Q = ok ).
 ir_rc_rx(X, Q) :- X = call(id(F), As), atom(F), !, ( ir_rc_poisoned(F) -> nb_setval('$ir_rx_poison', yes), Q0 = bad ; Q0 = ok ), ( catch(ir_implicit_kind(F, _), _, fail) -> ir_rc_add(implicit(F)) ; true ),
     ir_rc_rxs(As, Q1), ir_rc_over(X, Q0, Q1, Q).
 ir_rc_rx(X, Q) :- ( X = member(B, M) ; X = arrow(B, M) ), atom(M), nb_getval('$ir_mpoison', Ms), memberchk(M, Ms), !, ir_rc_rx(B, _), nb_setval('$ir_rx_poison', yes), Q = bad.
@@ -346,7 +347,7 @@ ir_rc_kids(compound_lit(_, I), [I], x).
 ir_rc_kids(init(Is), Es, list) :- is_list(Is), findall(E, ( member(item(Ds, V), Is), ( member(at(E), Ds) ; E = V ) ), Es).
 ir_rc_kids(X, [E], x) :- X =.. [F, E], memberchk(F, [neg, pos, bitnot, not, addr, deref, preinc, predec, postinc, postdec, real_part, imag_part, move]).
 %% the errors that an expression has wherever it stands
-ir_rc_own(W) :- functor(W, F, _), memberchk(F, [undeclared_use, undeclared_call, unknown_builtin, no_member_in, member_ref_base, member_ref_none, member_ref_ptr, binary_operands, unary_operand, pointer_operand, not_callable, too_many_args, too_many_args_one,
+ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use, undeclared_call, unknown_builtin, no_member_in, member_ref_base, member_ref_none, member_ref_ptr, binary_operands, unary_operand, pointer_operand, not_callable, too_many_args, too_many_args_one,
     too_few_args, too_few_args_one, too_few_args_at_least, too_few_args_at_least_one, knr_arg_count, c_int_conversion, ptr_conversion, site_conversion, const_var, const_member, const_data_member, read_only, not_assignable, lvalue_cast,
     step_record, scalar_required, incompatible_pointers, arr_assign, no_subscript, cast_operand, index_operand, address_of_rvalue, distinct_ptr_compare, ptr_int_compare, incomplete_member, void_ptr_arith, fn_ptr_arith, incomplete_sizeof, incomplete_use, no_conversion, void_value]).
 

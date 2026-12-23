@@ -7282,6 +7282,9 @@ ccl_new_array_init(As) --> ccl_p('{'), !, ccl_args(As), ccl_p('}').
 ccl_new_array_init(none) --> [].
 ccl_new_node([], N, N) :- !.
 ccl_new_node(Ps, N, new_at(Ps, N)).
+%% `default' twice in a _Generic (1.6.196; C17 6.5.1.1/2): the second was dropped
+ccl_generic_defaults(As, S0) :- ( findall(x, member(default(_), As), [_, _|_]), \+ nb_current('$ccl_lib_unit', yes) -> findall(L, ccl_generic_default_at(S0, 0, L), [L1, L2|_]), ccl_here(F, _), ccl_refuse_noted_on(F, L2, ['duplicate default generic association'], [n(F, L1, ['previous default generic association is here'])]) ; true ).
+ccl_generic_default_at([tok(K, V, L)|S], D, L1) :- ( K == p, memberchk(V, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(V, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), D1 >= 0, ( D =:= 0, K == kw, V == default, L1 = L ; ccl_generic_default_at(S, D1, L1) ).
 ccl_generic_assocs([A|As]) --> ccl_generic_assoc(A), ( ccl_p(','), !, ccl_generic_assocs(As) ; { As = [] } ).
 ccl_generic_assoc(default(X)) --> ccl_kw(default), !, ccl_p(':'), ccl_assign_expr(X).
 ccl_generic_assoc(assoc(T, X)) --> ccl_type_name([], T), ccl_p(':'), ccl_assign_expr(X).
@@ -7539,7 +7542,7 @@ ccl_primary_(id, own, _, [tok(id, own, L), tok(p, P, _)|_], _) :-
     ccl_refuse(['`own'' is the owner''s word and names no object: a parameter written `T *own'' is an own pointer with no name (write `T *own NAME'', ',
                 'or another name for a plain pointer)']).
 %% C'S `_Generic' IN C++ (1.6.97): clang++'s extension, read before the clause of a qualified name below, which took the word
-ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_line(L), ccl_comma_here(S0), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_pick(C, As, E), ccl_generic_words(C, As, E, L, S0) }.
+ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_line(L), ccl_comma_here(S0), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_defaults(As, S0), ccl_generic_pick(C, As, E), ccl_generic_words(C, As, E, L, S0) }.
 ccl_primary_(id, '__null', cast(ptr([], base([], [void])), long(0))) --> ccl_cpp, !, ccl_id('__null').   % C++'s NULL, which the compiler's <stddef.h> gives as `__null' as clang's does (1.6.68): a null pointer of a long zero, told from a written `(void *)0', which C++ takes for no null pointer constant (cpp_void_null/1)
 ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_here(S0), ccl_qname(Env, expr, Q), !, { atom(Q) -> ccl_cdep_value(Q, S0) ; ccl_cdep_path(Q, S0) }, { ( atom(Q) -> ( ccl_ue_name(Q, E0) -> E = E0 ; E = id(Q) ) ; E = Q ) }, ( { atom(Q) } -> ( { E = id(_) } -> ccl_use_value(Q, L) ; [] ) ; { ccl_use_qual(Q, L) } ).   % a bare name's use is noted, as C's (1.6.70), and a namespace's qualified name's (1.6.172, ccl_use_qual/2)
 ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_here(S0), ccl_qname(Env, expr, Q), !, { ccl_cdep_path(Q, S0) }, { ( atom(Q) -> E = id(Q) ; E = Q ), ccl_use_qual(Q, L) }.
