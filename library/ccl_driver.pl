@@ -3668,6 +3668,11 @@ dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL)
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
 dr_warn_note(_, _, _).
+%% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
+dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
+%% ... a class that a file's text declares alone, `class Q;', and neither defines nor names by a typedef, an alias or a template
+dr_class_declared(F, I, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, I, L0), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), !,
+    \+ ( append(_, [A, tok(id, I, _), B|_], Ts), ( B = tok(p, P, _), memberchk(P, ['{', ':', '=']) ; B = tok(id, final, _) ; A = tok(p, C, _), memberchk(C, ['}', '>', '::']) ) ), L = L0.
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, H, L) :- nb_current('$ccl_ref_notes', Rs), memberchk(r(M, H, L, Ns), Rs), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(_, _, _).

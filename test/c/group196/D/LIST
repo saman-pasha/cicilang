@@ -107,3 +107,15 @@ staticnon|w|stnon2.c|
 staticnon|w|stnon3.c|
 staticnon|w|stnon4.c|
 staticnon|r|stnon5.c|
+memberbound|w|bound1.c|
+memberbound|w|bound2.c|
+memberbound|w|bound3.c|
+memberbound|w|bound4.c|
+memberbound|w|bound5.c|
+memberbound|w|bound6.c|
+memberbound|r|bound7.c|
+memberbound|w|bound8.cpp|
+memberbound|w|bound9.c|
+memberbits|w|bfanon1.c|
+memberclass|w|incmem1.cpp|
+memberclass|r|incmem2.cpp|

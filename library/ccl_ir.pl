@@ -2294,8 +2294,12 @@ ir_anon_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC
     ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ), !.
 %% ... AND A MEMBER'S RECORD OF NO NAME (1.6.159): the key whose closing brace the member's name and a `:' follow, a bit-field's
 %% (ccl_mf_record_text/3)
-ir_anon_member_loc(N, K, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
-    append(_, [tok(kw, K, L), tok(p, '{', _)|R], Ts), ir_anon_bits_after(R, 1, N), !, catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+%% ... in the file that the read reads, the program's own header by clang's name of it, `./h.h:1:12' (1.6.196): its bit-field of an unnamed
+%% record took no word, the program's file having none of the name
+ir_anon_member_loc(N, K, Loc) :- nb_current('$ccl_src_file', F0), atom(F0), ( nb_current('$ccl_file', F), atom(F), F \== F0 -> ( sub_atom(F, _, 1, _, '/') -> FT = F ; atom_concat('./', F, FT) ) ; F = F0, FT = F0 ), catch(dr_tok_file(F, Ts), _, fail),
+    append(_, [tok(kw, K, L), tok(p, '{', _)|R], Ts), ir_anon_bits_after(R, 1, N), !, catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat([FT, L, C], ':', Loc).
+ir_anon_brace_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(Pre, Suf, Line), append(KC, R0, Suf), pp_ws(R0, [0'{|_]), !, length(Pre, C0), C is C0 + 1.   % the key that a `{' follows, `struct A { struct { int x; } b : 3; };' (1.6.196)
+ir_anon_brace_col(F, L, K, C) :- ir_anon_col(F, L, K, C).
 ir_anon_bits_after([tok(p, '}', _)|R], 1, N) :- !, R = [tok(id, N0, _), tok(p, ':', _)|_], N0 == N.
 ir_anon_bits_after([T|R], D, N) :- dr_tok_depth(T, D, D1), ir_anon_bits_after(R, D1, N).
 %% ... AND AN ENUMERATION OF NO NAME BY AN ENUMERATOR (1.6.159): the `enum' that a `{' follows, no typedef before it, whose braces hold
