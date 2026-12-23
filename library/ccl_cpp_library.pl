@@ -637,6 +637,7 @@ cpp_header_fns([I|Is]) :- I = declaration(_, Sto, _, [var(N, T, _)|_]), Sto \== 
     assertz('$cpp_hdrfn'(var(N))),
     ( cpp_isolated(cpp_item(I, Items)) -> cpp_add_instance_items(Items) ; cpp_trace(header_var_not_emitted(N)) ),
     cpp_header_fns(Is).
+cpp_header_fns([static_assert(L, E, Msg)|Is]) :- !, cpp_static_assert(none, L, E, Msg), cpp_header_fns(Is).   % ... AND ITS static_assert (1.6.196; [dcl.pre]/6): one that fails in the program's own header stops the build at its line; it was passed over, the program's own check of a size with no word
 cpp_header_fns([_|Is]) :- cpp_header_fns(Is).
 cpp_hdr_member_def(function(_, _, _, scoped(_, _), _, _, B)) :- B \== none.
 cpp_hdr_member_def(ctor_def(_, _, _, _, _, B)) :- B \== none.

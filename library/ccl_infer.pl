@@ -273,35 +273,33 @@ ccl_body_constant(N, V) :- nb_current('$cpp_lconsts', LC), memberchk(N-V0, LC), 
 %% -1, `-1 < 0u' held, and `_Static_assert(~0UL / 3 == 0x5555555555555555UL)' failed. The values themselves stay untyped mathematical
 %% integers; an operation whose operands and result are all small and not negative is the same in every type and is answered at once,
 %% and only the rest asks the operands' types: where their common type is unsigned, the operands are converted to it, the operation is
-%% done, and the result wraps to it (a comparison answers 0 or 1). In `#if' every unsigned type is uintmax_t ('$ccl_cv_pp', C 6.10.1/4):
-%% `#if ~0u == 0xFFFFFFFFFFFFFFFF' holds, which it did not.
+%% done, and the result wraps to it (a comparison answers 0 or 1). `#if' has an evaluator of its own, every type 64 bits wide there
+%% (1.6.196, pp_eval/2)
 %% A SIGNED OPERATION WHOSE RESULT ITS TYPE DOES NOT HOLD IS WRAPPED AT ITS STEP (1.6.196; C17 6.5/5, undefined, as clang's evaluator
 %% folds it under its word of the overflow, `result is -2'147'483'648'): `(2147483647 + 1) < 0' is 1, `(2147483647 + 1) / 2' is
-%% -1073741824, a sum in `#if' 64 bits wide -- a global's initializer, an enumerator and a static assertion computed the mathematical
+%% -1073741824 -- a global's initializer, an enumerator and a static assertion computed the mathematical
 %% sum, 0 and 1073741824, under that very word
 ccl_cv_unary(E, V1, V) :-
     (   ccl_cv_small(V1) -> V = V1
-    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_is_integer(T1) ), _, fail) -> ccl_cv_width(T1, T), ccl_cv_wrapped(T, V1, V)
+    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_is_integer(T1) ), _, fail) -> ccl_cv_wrapped(T1, V1, V)
     ;   V = V1 ).
 ccl_cv_binary(Op, A, B, X, Y, V0, V) :-
     (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0) -> V = V0
     ;   ccl_cv_typed_op(Op, Rel),
-        catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T0) ), _, fail)
-    ->  ccl_cv_width(T0, T), ( ccl_cv_unsigned(T0) -> ccl_w_cast(T, X, X1), ccl_w_cast(T, Y, Y1), ccl_const_op(Op, X1, Y1, V1) ; V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_wrapped(T, V1, V) )
+        catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T) ), _, fail)
+    ->  ( ccl_cv_unsigned(T) -> ccl_w_cast(T, X, X1), ccl_w_cast(T, Y, Y1), ccl_const_op(Op, X1, Y1, V1) ; V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_wrapped(T, V1, V) )
     ;   V = V0 ).
 %% ... a value wrapped to its type, a signed one that changes noted where the caller asks for the undefined steps (ccl_const_ub/2)
 ccl_cv_wrapped(T, V0, V) :- ccl_w_cast(T, V0, V), ( V \== V0, nb_current('$ccl_cv_ub', none), \+ ccl_cv_unsigned(T) -> ccl_cv_ub(range(V0, T)) ; true ).
-%% a shift by clang's rule, its left operand's promoted type T of W bits (`#if''s 64): the operand as T holds it, a negative count the
+%% a shift by clang's rule, its left operand's promoted type T of W bits: the operand as T holds it, a negative count the
 %% other shift, a count past the width W - 1; an operand of no known type keeps the mathematical shift, its count not negative
-ccl_cv_shift(Op, A, X, Y, V) :- catch(( ccl_type_of(A, AT), AT \== unknown, ccl_promoted_or_unknown(AT, T0), T0 \== unknown, ccl_is_integer(T0) ), _, fail), !,
-    ccl_cv_width(T0, T), ccl_size_of(T, Sz), W is Sz * 8, ccl_w_cast(T, X, X1),
+ccl_cv_shift(Op, A, X, Y, V) :- catch(( ccl_type_of(A, AT), AT \== unknown, ccl_promoted_or_unknown(AT, T), T \== unknown, ccl_is_integer(T) ), _, fail), !,
+    ccl_size_of(T, Sz), W is Sz * 8, ccl_w_cast(T, X, X1),
     ( ccl_w_cmp(Y, 0, <) -> ccl_w_neg(Y, Y1), ( Op == '<<' -> Op1 = '>>' ; Op1 = '<<' ) ; Y1 = Y, Op1 = Op ),
     ( integer(Y1), Y1 < W -> Y2 = Y1 ; Y2 is W - 1 ), ccl_const_op(Op1, X1, Y2, V0), ccl_w_cast(T, V0, V),
     ( nb_current('$ccl_cv_ub', none), ( ( Op1 \== Op ; Y2 \== Y1 ) -> U = shift(Y, T) ; Op1 == '<<', \+ ccl_cv_unsigned(T), \+ ( ccl_lang(cpp), ccl_std_at_least(20) ), ( ccl_w_cmp(X1, 0, <) -> U = shl_negative(X1) ; ccl_w_wrap(V0, W, false, V0) -> fail ; U = shl_discards ) ) -> ccl_cv_ub(U) ; true ).
 ccl_cv_shift(Op, _, X, Y, V) :- ccl_const_op(Op, X, Y, V).
 ccl_cv_small(X) :- integer(X), X >= 0, X < 2147483648.
-ccl_cv_pp :- nb_current('$ccl_cv_pp', yes).
-ccl_cv_width(T0, T) :- ( ccl_cv_pp -> ( ccl_cv_unsigned(T0) -> T = base([], [unsigned, long]) ; T = base([], [long]) ) ; T = T0 ).   % `#if' computes in uintmax_t (C 6.10.1/4): an unsigned operation is 64 bits wide there
 ccl_cv_unsigned(T) :- ccl_is_integer(T), \+ ccl_is_bool_type(T), ccl_int_rank(T, _, true), !.
 ccl_is_bool_type(T) :- ccl_resolve_type(T, base(_, S)), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 ccl_cv_typed_op('+', no). ccl_cv_typed_op('-', no). ccl_cv_typed_op('*', no). ccl_cv_typed_op('/', no). ccl_cv_typed_op('%', no).
