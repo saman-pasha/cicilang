@@ -1768,12 +1768,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_header_defs/2`): the lowering lowers what the unit uses alone, and `static int g(void) { return q; }` of a header said
   nothing; 1.6.188 asked an unused definition for a name that nothing declares. Since 1.6.196 each stands at its place among
   the header's definitions as `'$hdr_trial'(Item)` and is lowered into nothing (`ir_item/1`): its words are said, as the
-  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`), an error of clang's words
+  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`; an entry of a named table by its older value, `ccl_undo_note/2`,
+  1.6.200: a struct that such a function was the first to name had a mark and no definition), an error of clang's words
   stops the build at the header's line, and a form that is not lowered yet refuses no program that never calls it
   (`ir_trial_says/1`, `dr_error_worded/1`); the safe part reads none of them. `return p;` of an `int *` in a function of
   type int, a member that is not there and `static int *ip = "x";` in a header that no code uses built with no word. In C;
   C++'s own headers are the unit's items. The driver gate's check of `test/c/laterwords`; `test/c/group196/A/hu1.c` to
-  `hu4.c`. (1.6.36, 1.6.188, 1.6.196)
+  `hu6.c`. (1.6.36, 1.6.188, 1.6.196)
 - A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.199): `typedef struct in { int w; } in_t` with no `;` as a header's last line,
   the includer's next item after it, is `expected ';' after top level declarator` at the header's line, `int x =` before
   the includer's `;` `expected expression` at the includer's, and a header that leaves a function's body open `function
@@ -7138,6 +7139,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `qualuse_value.cpp`, `qualuse_deep.cpp`, `qualuse_member.cpp` and `qualuse_count.cpp`, each refused in clang++'s words
   to the end of the line, and `test/cpp/run/qualseen.cpp`; a name that a namespace declares at the use is no note, so
   `::f(x)` beside `namespace n { int f(int); }` before the file's `int f(int)` is taken still (Not done).
+- AN ALIAS OF AN ENUMERATION NAMES ITS ENUMERATORS (1.6.196; [dcl.typedef]/1, [dcl.enum]/11; `cpp_enum_class_alias/3`,
+  `cpp_enum_scope_alias/2`, `cpp_enum_aliased/2`): `E::ep` over a class's, a block's or a namespace's `using E =
+  g::K;` is g::K's ep, in the walk (`cpp_enum_path_tag/3`), in a constant that is folded from the written term
+  (`cpp_enum_alias_value/3`, the first clause of `ccl_const_eval/2` over a scoped name), in a static member's
+  initializer, which is read in its class (`cpp_shadowing_static/2`), and in a class's own enumerators, whose list is
+  walked in the class that holds it (`cpp_enum_walk_in/3`). The name went to the table of all enumerators by its bare
+  name: `y == Q::none` over `using Q = q::K;` compared with p::K's none, with no word, and since 1.6.194, which keeps
+  no scoped enumeration's enumerator there that another enumeration has too, every program over `<format>` of libc++
+  23 was refused `undeclared('__Regional_Indicator')`, a name that the grapheme rules say through a class's alias.
+  Fixtures `enumalias1.cpp` to `enumalias6.cpp` of `test/c/group196/F`, and `test/cpp/run/stdformat.cpp`.
 
 ## Includes, summaries and the store
 
@@ -13732,6 +13743,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   takes the record's road of 1.6.72: nothing tells a copy of its value from the value made in place. One with a
   destructor is destroyed after main (the classes' topic). Fixture `test/cpp/run/globalaggs.cpp`; braces for a class
   with a private data member, which is no aggregate, are taken (Not done).
+- AN OPERATION OF THE EVALUATOR'S IS OF ITS OPERANDS' TYPES, AND A STORED VALUE OF ITS PLACE'S (1.6.196;
+  [expr.arith.conv]/1, [basic.fundamental]/2, [expr.call]/6, [class.bit]/1): a value is held as its number alone, so a
+  constexpr function over an unsigned or a narrow type gave wrong constants with no word -- `g(-2)` over an unsigned
+  parameter was bound as -2 and `v / 2` gave -1; `v--` over an unsigned 0 kept -1, `s++` over a signed char 127 kept
+  128; `(v - 4) / 2` over an unsigned 3 was 0 for 2147483647; `~v`, `-v` and `(unsigned char)(x += 300)` kept no type;
+  and `v.a = 9` over `unsigned a : 3` was 9 where the run time has 1. An operation whose operands and result are small
+  and not negative is done at once (`cpp_eval_bin/7`), and any other keeps each operand under a cast to the type that
+  its text has (`cpp_eval_leaf/4`, `cpp_eval_stype/3`: a place's declared type, else the inference over the expression
+  with each name of the body as a value of its type), so that the one evaluator's rules convert and wrap
+  (`ccl_cv_binary/7`); an argument that its reduction left an operation is of its parameter's type
+  (`cpp_eval_conv_val/5`); a step's, a compound assignment's and a bit-field's value is of its place
+  (`cpp_eval_stepped/4`, `cpp_eval_place_conv/6`, `cpp_eval_bits/4`), a bit-field's item in a braced list too.
+  Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
 
 ## Object layout and the ABI
 
@@ -22786,6 +22810,13 @@ in the first topic (The ccllib gate).
   clang++'s `use of undeclared identifier 'N'` (`ir_undeclared/1`), where it was `not lowered yet: undeclared(N)`. GCC's
   quad builtins, `__builtin_infq()`, `__builtin_fabsq(x)` and kin, are such names to clang 23, and so are they here. The
   driver gate's check of 1.6.96. (1.6.96)
+- THE GREATER AND THE LESSER ONE AND THE FLAG OF A BYTE, ATOMICALLY (1.6.200; GCC's manual, `__atomic` Builtins, and clang's
+  C11 names): `__atomic_fetch_max`, `__atomic_max_fetch`, min's, `__c11_atomic_fetch_max`, `_min` and `_nand` are LLVM's
+  atomicrmw max and min of a signed type, umax and umin of another (`ir_rmw_of/4`), the value after chosen by a compare;
+  `__atomic_test_and_set` and `__atomic_clear` an exchange of a byte with 1 and an atomic store of 0. Each was `call to
+  undeclared function`. The value of each atomic built-in has the object's type for `auto` and `sizeof`
+  (`ccl_atomic_result/1`): `auto r = __atomic_fetch_or(&g, 1, 5);` was `not lowered yet: auto(r)`. `test/c/group196/A/at1.c`,
+  `at2.cpp`. (1.6.200)
 - GCC'S `__atomic_compare_exchange_n(p, expected, desired, weak, success, failure)` (1.6.164; `ir_call/4`'s clause, the generic
   one's `ir_atomic_cas_mem/8` over the desired value in a slot of its own): a bool, the value found written to `*expected`,
   the desired value converted to the element's type, the weak flag a constant's; it was `call to undeclared function
@@ -23761,10 +23792,13 @@ in the first topic (The ccllib gate).
   lowered and its allocas (`'$ir_body'`, `'$ir_allocas'`), the unit's strings, structs, globals, tentative ones,
   functions and externals (`'$ir_strings'`, `'$ir_structs'`, `'$ir_gdefs'`, `'$ir_tent'`, `'$ir_fdefs'`,
   `'$ir_externs'`), the check's labels, gotos and globals (`'$ck_labels'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_gs'`,
-  `'$ck_dds'`), a run's macro names (`'$pp_names'`, `'$pp_sguard_no'`) and the keys of a set's buckets. A string's name
+  `'$ck_dds'`), a run's macro names (`'$pp_names'`, `'$pp_sguard_no'`),
+  the names that a library header's table may take (`'$pp_yield'`), the groups that the file's run skips (`'$pp_skips'`,
+  the list of them made at the run's end) and the keys of a set's buckets. A string's name
   `@.str.N` takes its number from the log's count, as it did from the list's length, so the IR is the same, byte for
   byte. One function of 1,000 loops, 24,000 lines of IR, took 21 s in the writes of `'$ir_body'` alone. The growth
-  check's `body`, `strings`, `globals`, `funcs`, `structs`, `labels` and `header`; `test/c/group196/P/strings1.c`,
+  check's `body`, `strings`, `globals`, `funcs`, `structs`, `labels`, `defines`, `conds` and `header`;
+  `test/c/group196/P/strings1.c`,
   `labels1.c`. (1.6.196)
 - WHAT IS ASKED FOR BY A NAME IS A GLOBAL A NAME, WITH A GENERATION (1.6.196; `ccl_nm_open/1`, `ccl_nm_put/3`,
   `ccl_nm_get/3`, `ccl_nm_count/3`): a NAMED TABLE `P` keeps its generation, a number, in the global `P`, and each name's
@@ -26546,9 +26580,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   some hundreds deep; a C++ function of N objects with destructors, whose N landing pads each run every destructor that
   may run there, N squared lines of IR where clang's pads branch into one chain (250 objects 26 s); N overloads of one
   name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
-  for its place among the file's tokens; and the lists of one entry an own header's `#define`, a skipped group, an
-  included file or a namespace's name (`'$pp_yield'`, `'$pp_skipped'`, `'$pp_files'`, `'$ccl_prog_nsdecl'`), written
-  whole at each, some thousands of entries before it is seen. (1.6.196)
+  for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
+  (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.

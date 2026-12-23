@@ -161,6 +161,7 @@ ccl_const_eval(chr(C), C) :- !.
 %% constant expression'
 ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, length(Us, Len), N =< Len,
     ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
+ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), last(P, E), atom(E), \+ ccl_tag(E, _), catch(cpp_enum_alias_value(P, N, V0), _, fail), !, V = V0.   % through an ALIAS of an enumeration, `Q::none' over `using Q = q::K;' (1.6.196)
 ccl_const_eval(scoped(P, N), V) :- is_list(P), atom(N), ( ccl_lang(cpp), catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( catch(cpp_ns_only(P), _, fail), ccl_named_constant(K, _) -> true ; \+ ccl_scoped_enumerator(K), \+ ( last(P, Tg), ccl_scoped_enum(Tg) ) ), !, ccl_const_eval(id(K), V).   % a bare key that a scoped enumeration's enumerator holds is left to the desugaring's road (1.6.84, mended after chain87: `n::y' beside `enum class A { y }' was A::y)   % A NAMESPACE'S CONSTANT (1.6.84), by its key where two namespaces declare the name (cpp_ns_key/3): `case n::lo:' and `enum { X = n::hi };' were no constant
 ccl_const_eval(id(N), V) :- !, nb_getval('$ccl_scope', Ls),   % a name is a constant only where no PLAIN local shadows it (0.94; the locals, ccl_frame_constant/3)
     ( ccl_frame_with(Ls, N, F) -> ccl_frame_constant(F, N, V) ; ccl_body_constant(N, V0) -> V = V0 ; ccl_named_constant(N, V0) -> V = V0 ; ccl_enum_value(N, V) ).
@@ -1044,6 +1045,9 @@ ccl_sync_builtin('__sync_fetch_and_or', '__atomic_fetch_or', 5).     ccl_sync_bu
 ccl_sync_builtin('__sync_fetch_and_xor', '__atomic_fetch_xor', 5).   ccl_sync_builtin('__sync_xor_and_fetch', '__atomic_xor_fetch', 5).
 ccl_sync_builtin('__sync_fetch_and_nand', '__atomic_fetch_nand', 5). ccl_sync_builtin('__sync_nand_and_fetch', '__atomic_nand_fetch', 5).   % GCC 4.4's nand, ~(*p & v), as clang gives it (1.6.88)
 ccl_sync_builtin('__sync_lock_test_and_set', '__atomic_exchange_n', 2).
+%% ... the atomic built-ins whose value is the object's (1.6.200)
+ccl_atomic_result(B) :- memberchk(B, ['__atomic_load_n', '__atomic_exchange_n', '__c11_atomic_load', '__c11_atomic_exchange', '__sync_val_compare_and_swap']), !.
+ccl_atomic_result(B) :- ( ccl_sync_builtin(B, _, _) ; sub_atom(B, 0, _, _, '__atomic_fetch_') ; sub_atom(B, 0, _, _, '__c11_atomic_fetch_') ; sub_atom(B, 0, _, _, '__atomic_'), sub_atom(B, _, _, 0, '_fetch') ), !.
 %% THE COUNT OF A BUILTIN'S ARGUMENTS (1.6.81), its least and its most, and the words of a call of fewer -- `exact', clang's
 %% `expected N', or `at_least' where its prototype is variadic: a call of another count is refused in clang's words, `too few
 %% arguments to function call, expected N, have M', `... expected at most N' (the lowering's ir_call/4 reads this table); such
@@ -1191,7 +1195,8 @@ ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknow
 ccl_type_of(id(N), T) :- !, ( ccl_declared_id(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), ccl_en_find(N, _) -> ccl_enumerator_type(N, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
 ccl_type_of(call(id(F), As), T) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, As, R), R \== ok(F), !, ( R = ok(N), memberchk(o(F, N, fn(T, _, _)), Os) -> true ; T = unknown ).   % clang's overloadable (1.6.196)
 ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
-ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
+ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_result(B), ccl_type_of(P, PT), ccl_resolve_type(PT, PT1), ( PT1 = ptr(_, T0) ; PT1 = arr(_, T0) ), !, ccl_strip_quals(T0, T).   % GCC's and clang's atomic built-ins by the object (1.6.200): `auto r = __atomic_fetch_or(&g, 1, 5);' was no type
+ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free', '__atomic_test_and_set']), !.   % GCC's lock-free questions (0.194), and the flag's value (1.6.200)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
 ccl_type_of(call(id(B), _), base([], [bool])) :- memberchk(B, ['__atomic_compare_exchange', '__atomic_compare_exchange_n']), !.   % ... and the value's (1.6.164)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__sync_lock_release', '__sync_synchronize']), !.   % GCC's legacy builtins (1.6.84, ccl_sync_builtin/3)
