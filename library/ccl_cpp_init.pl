@@ -322,7 +322,7 @@ cpp_data_part(MT, D) :- catch(ccl_resolve_type(MT, R), _, fail),
     ;   catch(cpp_class_of_type(R, MC), _, fail) -> cpp_data_aggregate(MC, D)
     ;   ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) -> true
     ;   cpp_dyn_scalar_type(MT) ), !.
-cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
+cpp_dyn_record_value(T, init(Is0), compound_lit(T, I)) :- !, cpp_bases_deep(T, init(Is0), I).
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
 cpp_dyn_record_value(_, X, X).
 %% ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1, [dcl.init.aggr]/4;
@@ -530,7 +530,7 @@ cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> c
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N0, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1),   % a reason the C passes never see (0.257)
     ( N0 = operator(Op), Ctx == none, \+ cpp_alloc_op(Op), Op \= conv(_), catch(cpp_free_operator(Op, Ps, F), _, fail), atom(F) -> cpp_fn_name(F, Ps, no, N) ; N = N0 ), cpp_vars(Ctx, Vs, Ws).   % A FREE OPERATOR'S DECLARATION BY ITS OPERATOR'S NAME (1.6.148): `bool operator==(const H &, const H &);' before its definition reached the lowering as `operator(==)' -- `not lowered yet: member_of_class(operator(==))'
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_nested_bases(T1, I10, I10b), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10b, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( T1 = base(DQ, [auto]), memberchk(decltype_auto, DQ), cpp_decltype_auto_of(I1, T) -> true ; ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
 %% ... AND AN `auto' UNDER A POINTER IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172; [dcl.type.auto.deduct]/4): `auto *p =
@@ -911,6 +911,7 @@ cpp_extra_inits_([B-Slot|BSs], L, C, Inits, Ss) :-
     ( '$cpp_nv_base'(C, B), \+ cpp_nv_body(C) -> cpp_sec_store(L, C, Slot, St) ; St = [] ),   % a diamond's later path: this class's table for it first, so its base-variant constructor reaches the shared base -- in the base variant the complete object's, stored already (0.163)
     (   cpp_base_ctor(B, BArgs, BName0) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_vtt_pass(C, B, BName, [addr(arrow(this, Slot))|BArgs1], CArgs), append(St, [expr(L, call(id(BName), CArgs))|Ss1], Ss)
     ;   BArgs == [], \+ cpp_no_default_ctor(B) -> append(St, Ss1, Ss)
+    ;   BArgs = [_|_], BT = base([], [typedef(B)]), cpp_list_member(BT), cpp_base_list(BArgs, BT, Items) -> cpp_member_from(BT, arrow(this, Slot), init(Items), L, Is, []), append(St, Is, Ss0), append(Ss0, Ss1, Ss)   % an aggregate's list (1.6.196)
     ;   cpp_refuse(L, base_constructor(B)) ),
     cpp_extra_inits_(BSs, L, C, Inits, Ss1).
 %% A BASE WITH CONSTRUCTORS AND NO DEFAULT ONE MUST BE NAMED BY AN INITIALIZER ([class.base.init]/9: a base no
