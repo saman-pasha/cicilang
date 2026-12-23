@@ -3717,10 +3717,10 @@ dr_plus_chain_notes(F, Ch, Ns) :- append(Outer, [Last], Ch), Ch = [_|Next], dr_p
 dr_plus_outer_notes(_, [], _, []).
 dr_plus_outer_notes(F, [M|Ms], [M2|Ns2], [n(F, DL, M)|Ns]) :- dr_define_use_line(F, M, M2, DL), dr_plus_outer_notes(F, Ms, Ns2, Ns).
 %% the line of a #define of M where its body names M2, a continued one's too
-dr_define_use_line(F, M, M2, DL) :- dr_raw_tokens(F, Ts), atom_codes(M, MC), atom_codes(M2, MC2), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
+dr_define_use_line(F, M, M2, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), atom_codes(M2, MC2), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
     dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), once(( append(Pre, Rest, After), append(MC2, R2, Rest),
     ( Pre == [] -> true ; last(Pre, PC), \+ dr_idc(PC) ), ( R2 = [RC|_] -> \+ dr_idc(RC) ; true ) )), include(==(10), Pre, NLs), length(NLs, NL), DL is D0 + NL.
-dr_define_plus_line(F, M, DL) :- dr_raw_tokens(F, Ts), atom_codes(M, MC), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
+dr_define_plus_line(F, M, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
     dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), dr_plus_nl(After, 0, 0, NL), DL is D0 + NL.
 dr_define_name(TC, MC, After) :- once(( append(A, R0, TC), append(_, "define", A) )), dr_skip_blank(R0, R1), append(MC, R2, R1),
     ( R2 = [0'(|R3] -> once(append(_, [0')|After], R3)) ; R2 = [C|_], \+ dr_idc(C), After = R2 ).
@@ -3799,7 +3799,7 @@ dr_one_range(p(Op)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']).
 dr_macro_args([], _, Cur, [A]) :- !, reverse(Cur, A).
 dr_macro_args([tok(p, ',', _)|Ts], 0, Cur, [A|As]) :- !, reverse(Cur, A), dr_macro_args(Ts, 0, [], As).
 dr_macro_args([T|Ts], D, Cur, As) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_macro_args(Ts, D1, [T|Cur], As).
-dr_define_line(F, M, P, DL) :- dr_raw_tokens(F, Ts), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),   % the #define's own token,
+dr_define_line(F, M, P, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),   % the #define's own token,
     dr_define_head(TC, M, _), !, dr_from_line(Cs, D0, Cs0), dr_define_head(Cs0, M, After), atom_codes(P, PC), dr_word_line(After, PC, 0'), 0, NL), DL is D0 + NL.   % over the file's own codes, whose continued lines keep their newlines
 dr_from_line(Cs, 1, Cs) :- !.
 dr_from_line(Cs, N, R) :- once(append(_, [10|T], Cs)), N1 is N - 1, dr_from_line(T, N1, R).   % its line and the newlines before the body's first use of the parameter
