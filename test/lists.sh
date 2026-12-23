@@ -23,7 +23,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 CLANG=$(command -v clang || command -v "${LLVM:-/usr/lib/llvm-23}/bin/clang"); CLANGXX=$(command -v clang++ || command -v "${LLVM:-/usr/lib/llvm-23}/bin/clang++")
 [ -n "$CLANG" ] && [ -n "$CLANGXX" ] || { echo "SKIP (no clang for the references)"; exit 0; }
 CC="$ROOT/bin/cicilang"
-RUNLIB=""; [ -n "${LLVM:-}" ] && [ -f "$LLVM/lib/libc++.so.1" ] && RUNLIB="-Wl,-rpath,$LLVM/lib -L$LLVM/lib"
+RUNLIB=""; [ -n "${LLVM:-}" ] && [ -f "$LLVM/lib/libc++.so.1" ] && RUNLIB="-Wl,-rpath,$LLVM/lib -L$LLVM/lib -lc++abi"
 
 # the words of a run as the driver gate's fmtf has them: no column, no snippet, no directory. A substitution a kind: a Mac's
 # sed has no \| in a basic expression

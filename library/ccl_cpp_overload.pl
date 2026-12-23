@@ -42,7 +42,7 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% where the context is the caller's or none at all -- libc++ gives `operator+=' an overload taking
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
-    (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) ))
+    (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) )), \+ cpp_member_template_wins(C, M, [C1|Cs], Args)
     ->  cpp_member_va_ambiguous(M, [C1|Cs], Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
         cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_member_template_call(C, M, [], Args, Name) -> Hops = []                              % a member template, deduced from the arguments
@@ -53,6 +53,10 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+%% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>
+%% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
+cpp_member_template_wins(C, M, Cands, Args) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), \+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),
+    findall(X, ( '$cpp_mt'(C, M, TPs, Mem), X = TPs-Mem, \+ cpp_variadic_member(X) ), Ts), cpp_member_holding(Ts, C, [], Args, Hs), member(h(_, _, _, _, 0-0), Hs), !.
 %% a member with an ellipsis and its plain twin both among the candidates that a call fits: no conversion of an argument tells
 %% them apart, and clang++ says `call to member function 'm' is ambiguous' (1.6.38, cpp_mark_va_twins/2)
 cpp_member_va_ambiguous(M, Cands, Qs1-Ps1) :- cpp_params_key(Ps1, K), member(Q2-P2, Cands), cpp_params_key(P2, K),
@@ -92,6 +96,9 @@ cpp_member_exact_ranked(C, M, Cands, Args, Q0-P0, Best) :- nb_getval('$cpp_in_li
     (   member(_-(QX-X), KQs), forall(( member(_-(_-Y), KQs), Y \== X ), cpp_exact_better(X, Y, Args)) -> Best = QX-X
     ;   memberchk(static, Q0) -> cpp_refuse_prog(ambiguous_call(M))
     ;   cpp_refuse_prog(ambiguous_member(M)) ).
+%% ... and one that takes them exactly is better than any that converts one (1.6.196): `s.a(buf)' of `a(const char *)' beside `a(char *)' over a char array took the first declared
+cpp_member_exact_ranked(C, _, Cands, Args, Q0-P0, Q1-P1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Cands = [_, _|_], length(Args, N), \+ cpp_exact_params(P0, Args), cpp_mq(Q0, MQ0),
+    findall(Q-P, ( member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), length(P, N), cpp_exact_params(P, Args) ), [Q1-P1]), !.
 cpp_member_exact_ranked(_, _, _, _, Best, Best).
 %% ... AND OF THE PROGRAM'S OWN CLASS'S MEMBERS OF ONE QUALIFICATION WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK,
 %% NONE (1.6.61, cpp_rank_ambiguous/4): `o.m(3)' of `m(long)' beside `m(unsigned long)' took the first declared

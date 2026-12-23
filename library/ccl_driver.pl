@@ -2490,7 +2490,8 @@ dr_diag(F, ownership(register_addr, _, _), where(_, line(L))) :- !, dr_error(F, 
 dr_diag(F, ownership(fn_array(A), N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as array of functions of type ''', A, '''']).
 dr_diag(F, ownership(fn_ret_array, A, _), where(_, line(L))) :- !, dr_error(F, L, ['function cannot return array type ''', A, '''']).
 dr_diag(F, ownership(neg_array, N, _), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).
-dr_diag(F, ownership(void_array, _, _), where(_, line(L))) :- !, ( nb_current('$ck_void_elem', A) -> true ; A = void ), dr_error(F, L, ['array has incomplete element type ''', A, '''']).   % its element's type as written (1.6.86)
+dr_diag(F, ownership(fn_ret_fn, A, _), where(_, line(L))) :- !, dr_error(F, L, ['function cannot return function type ''', A, '''']).   % (1.6.196)
+dr_diag(F, ownership(void_array, A, _), where(_, line(L))) :- !, dr_error(F, L, ['array has incomplete element type ''', A, '''']).   % its element's type as written (1.6.86)
 dr_diag(F, ownership(unsized_local, _, _), where(_, line(L))) :- !, dr_error(F, L, ['definition of variable with array type needs an explicit size or an initializer']).   % (1.6.86)
 dr_diag(F, ownership(vla_file(vla), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration not allowed at file scope']).   % (1.6.90)
 dr_diag(F, ownership(vla_file(vm), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variably modified type declaration not allowed at file scope']).
@@ -2913,6 +2914,8 @@ dr_value_text(pointer_operand(subscript, _), ['subscripted value is not an array
 dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A, ''' is not a pointer; did you mean to use ''.''?']).   % `->' over a struct (1.6.22, ir_arrow_operand/1)
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
+dr_value_text(type_name_value(N), ['unexpected type name ''', N, ''': expected expression']).   % (1.6.196)
+dr_value_text(type_name_lead, ['expected identifier or ''(''']).
 dr_value_text(register_address, ['address of register variable requested']).   % GNU's global register variable's (1.6.196)
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
 dr_value_text(address_of_vector_element, ['address of vector element requested']).   % ... and of an ext vector's element (1.6.165, ccl_ext_swizzle/4)
