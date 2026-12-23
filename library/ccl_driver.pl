@@ -1417,7 +1417,7 @@ dr_after_slash(Cs, Bs) :- ( append(_, [0'/|R], Cs), \+ memberchk(0'/, R) -> Bs =
 %% the unit's expansions, for the note under a diagnostic on an expanded line
 dr_remember_expansions(unit(Is)) :- !, ( append(_, ['$expansions'(Es)], Is) -> nb_setval('$dr_expansions', Es) ; nb_setval('$dr_expansions', []) ).
 dr_remember_expansions(_).
-%% ... but where the error is that nothing declares the macro's name: the call is the program's own (1.6.198), `println("x")' before
+%% ... but where the error is that nothing declares the macro's name: the call is the program's own (1.6.199), `println("x")' before
 %% the program's println
 dr_note_expansion(F, L, M) :-
     ( nb_getval('$dr_expansions', Es), member(expansion(L, N, As), Es), \+ ( member(expansion(L, N1, _), Es), member(W, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([W, N1, ''''], X), sub_atom(M, 0, _, _, X) )
@@ -1539,7 +1539,7 @@ dr_syn_walk([tok(p, '(', _), tok(p, ')', L)|_], s(tok(kw, W, _), _, _), _, _, _,
 dr_syn_walk([tok(p, ')', L)|_], _, [p(for2)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- \+ ccl_lang(cpp), !.
 dr_syn_walk([tok(kw, W, _), tok(K, _, L)|_], _, St, _, _, L, ['expected identifier or ''(''']) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), memberchk(W, [void, char, short, int, long, float, double, signed, unsigned]), \+ ccl_lang(cpp), dr_syn_open_none(St), !.
 dr_syn_walk([tok(kw, goto, _), tok(p, ';', L)|_], _, _, _, _, L, ['expected identifier']) :- \+ ccl_lang(cpp), !.
-dr_syn_walk([V, tok(p, '(', _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected expression']) :- memberchk(C, ['}', ']', ';']), V = tok(K, _, _), dr_syn_lit(K), !.   % a call of a literal in an enumerator, `A = 1 ( }' (1.6.198)
+dr_syn_walk([V, tok(p, '(', _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected expression']) :- memberchk(C, ['}', ']', ';']), V = tok(K, _, _), dr_syn_lit(K), !.   % a call of a literal in an enumerator, `A = 1 ( }' (1.6.199)
 dr_syn_walk([V, T|R0], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !, nb_setval('$dr_syn_rest', [T|R0]).   % the tokens from the stop on, for its bracket's note (1.6.191, dr_match_note/4)
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec_in(T, P, St, H, R1), b_setval('$dr_syn_at', Ts), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
@@ -1559,7 +1559,7 @@ dr_syn_side([p(F)|_], V, T, _, _, L, ['expected '';'' in ''for'' statement speci
 dr_syn_side([i(_)|_], V, T, _, _, L, ['expected ''}''']) :- dr_syn_begin(T), \+ dr_syn_joined(V, T), T = tok(_, _, L), !.   % a C++ list's braces where they are surely a list's (1.6.93); the others are u(H), with no stop in them
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
-dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.198): at that token's line, as clang
+dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.199): at that token's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
 dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- \+ ccl_lang(cpp), H = [tok(id, W, _)|_], \+ dr_syn_type_name(W), T = tok(K, _, _), K \== kw, dr_syn_no_operator(T), !.
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]), \+ ccl_lang(cpp) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
@@ -1752,7 +1752,7 @@ dr_syn_fn_body(File, Ts, L) :- dr_syn_file_types(File, Tys), dr_lex_strip(Ts, Ts
 dr_syn_fn_value(tok(K, _, _)) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
 dr_syn_fn_value(tok(id, W, _)) :- \+ dr_syn_attr_name(W).
 %% the file's typedef names for the walk of a stopped read (1.6.92): its own, its directives' lines aside; a header's are not known
-%% ... another file's token among those that the read reached, and the tokens with a number a stretch (1.6.198, dr_diag/3)
+%% ... another file's token among those that the read reached, and the tokens with a number a stretch (1.6.199, dr_diag/3)
 dr_two_files([tok(_, _, L)|Ts], N, I0) :- integer(L), I is L >> 26, ( I =\= I0 -> true ; L > N, N >> 26 =:= I -> fail ; dr_two_files(Ts, N, I0) ).
 dr_in_order([], _, []).
 dr_in_order([tok(K, V, C)|Ts], P0, [tok(K, V, C1)|Ts1]) :- ( ccl_line_plain(C, P, L) -> true ; nb_getval('$ccl_src_file', P), L = C ),
@@ -2156,7 +2156,7 @@ dr_lex_cpp_only(Ts) :- append(_, [tok(kw, extern, _), tok(str, _, _)|_], Ts), !.
 dr_lex_cpp_only(Ts) :- append(_, [tok(kw, W, _), tok(id, _, _), tok(p, ':', _)|_], Ts), memberchk(W, [struct, union]), !.
 dr_lex_cpp_only(Ts) :- append(_, [T, tok(p, '[', _)|_], [none|Ts]), \+ ( T = tok(id, _, _) ; T = tok(p, P, _), memberchk(P, [')', ']']) ), !.
 dr_lex_c_word(W) :- memberchk(W, [auto, break, case, char, const, continue, default, do, double, else, enum, extern, float, for, goto, if, inline, int, long, register, restrict, return, short, signed, sizeof, static, struct, switch, typedef, union, unsigned, void, volatile, while, '_Alignas', '_Alignof', '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local', bool, true, false, nullptr, alignas, alignof, constexpr, static_assert, thread_local]).
-%% A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.198): `typedef struct in { int w; } in_t' as a header's last line, the includer's next item
+%% A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.199): `typedef struct in { int w; } in_t' as a header's last line, the includer's next item
 %% after it, is `expected ';' after top level declarator' at the header's line, and a header that leaves a function's body open
 %% `function definition is not allowed here' at the includer's. The stopped item's tokens carry their files (ccl_line_plain/3), whose
 %% numbers are no order of the text, and the walks of the stop's words compare lines: each stretch of one file's tokens has a number
@@ -2926,7 +2926,7 @@ dr_macho_section_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, 
 dr_ws_by_line(Ws0, Ws) :- findall(L-W, ( member(W, Ws0), arg(3, W, L0), ( integer(L0) -> L = L0 ; dr_line_file(L0, L) ) ), LWs), keysort(LWs, S), findall(W, member(_-W, S), Ws).
 dr_by_line(As, [], As) :- !.
 dr_by_line(As, [B|Bs], Cs) :- arg(3, B, LB0), dr_line_file(LB0, LB), ( append(Pre, [A|Post], As), arg(3, A, LA0), dr_line_file(LA0, LA), LA > LB -> append(Pre, [B, A|Post], As1) ; append(As, [B], As1) ), !, dr_by_line(As1, Bs, Cs).
-dr_macho_said(GWs, w(macho_section(M0), P, L)) :- dr_warn_words(macho_section(M0), M, error), member(G, GWs), ( G = w(tokw(M1, error), P1, L1) ; G = w(mnoted(tokw(M1, error), _), P1, L1) ), M1 == M, ( P == none -> true ; P1 == P ),   % ... or in the program's own header (1.6.198)
+dr_macho_said(GWs, w(macho_section(M0), P, L)) :- dr_warn_words(macho_section(M0), M, error), member(G, GWs), ( G = w(tokw(M1, error), P1, L1) ; G = w(mnoted(tokw(M1, error), _), P1, L1) ), M1 == M, ( P == none -> true ; P1 == P ),   % ... or in the program's own header (1.6.199)
     ( integer(L1) -> L2 = L1 ; dr_line_file(L1, L2) ), L2 == L, !.
 %% the lowering's error that ended the build, in its function, its line and its file, for the words of the bodies that end after it
 dr_unit_err_note(F, E) :- ( E = error(not_lowered(_), where(Fn, line(L))), integer(L) -> ( nb_current('$ir_fail_file', P), atom(P), P \== none, P \== F -> File = P ; atom(Fn), catch('$ir_hfile'(Fn, P1), _, fail), atom(P1) -> File = P1 ; File = F ), nb_setval('$dr_unit_err', e(Fn, L, File)) ; true ).

@@ -1774,7 +1774,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   type int, a member that is not there and `static int *ip = "x";` in a header that no code uses built with no word. In C;
   C++'s own headers are the unit's items. The driver gate's check of `test/c/laterwords`; `test/c/group196/A/hu1.c` to
   `hu4.c`. (1.6.36, 1.6.188, 1.6.196)
-- A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.198): `typedef struct in { int w; } in_t` with no `;` as a header's last line,
+- A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.199): `typedef struct in { int w; } in_t` with no `;` as a header's last line,
   the includer's next item after it, is `expected ';' after top level declarator` at the header's line, `int x =` before
   the includer's `;` `expected expression` at the includer's, and a header that leaves a function's body open `function
   definition is not allowed here` at each of the includer's definitions, `expected '}'` at the file's end and the note `to
@@ -1785,7 +1785,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a parse is by the text's order too (`ccl_far/1` over `ccl_line_before/2`): a piece's numbers are past every one of its
   includer's, and `gave up near line 1` stood for a later line. All were `syntax error: could not read this item`. A
   FUNCTION DEFINED IN A BLOCK is its declaration for the read that goes on, so each one has its error, and the open block
-  its own at the file's end (`ccl_rc_fndef/4`). `test/c/group196/A/sm1.c` to `sm4.cpp`, `ob1.c` to `ob3.c`. (1.6.198)
+  its own at the file's end (`ccl_rc_fndef/4`). `test/c/group196/A/sm1.c` to `sm4.cpp`, `ob1.c` to `ob3.c`. (1.6.199)
 - A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2; `dr_fndef_stop/3`,
   `dr_fd_walk/5`): GNU C's nested function, which clang refuses, was `syntax error: could not read this item`; it is
   clang's `function definition is not allowed here` at its `{`, in C and C++. The stopped read's tokens are walked with
@@ -1826,7 +1826,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   error: could not read this item`; `test/c/group191/en1.c` to `en5.c`, `en1.cpp`, `en2.cpp`, the driver gate's check of
   1.6.191); a `;`, a `)`, a `]`, a `{` or a keyword after such a value, `A = 1 ;`, `A = 1 int`, says the same at that token's
   line -- a cast's `)` before `sizeof` or `true` is none --, and a call of a literal that a bracket cuts, `A = 1 ( }`, `expected
-  expression` (1.6.198; `test/c/group196/A/es1.c` to `es7.c`). A statement's first token is a statement's or a
+  expression` (1.6.199; `test/c/group196/A/es1.c` to `es7.c`). A statement's first token is a statement's or a
   declaration's keyword, a `}`, or a name on a later line; after a call's `)` it is on a later line and no word that a
   function's head takes after its parameters (`const`, `override`, `final`, `noexcept`, `try`, `requires`, an
   attribute). The tokens' end after a statement's value in a block is its `;` first; with a block or a record open,
@@ -5758,14 +5758,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ownglobal.h`, `test/cpp/run/ownglobalcpp.cpp`, and the driver gate's two checks: a program's own `println`, of its
   file and of a header of its own, at the build that reads the header and at the build that the store serves its read
   to; and the refusals, at C17 and at C23, beside the system's `clone`. Reader 207, 232. (1.6.9, 1.6.73)
-- CLANG'S CORRECTION OF A GLOBAL MACRO'S NAME (1.6.198; clang's CorrectTypo, an edit distance over the names in scope;
+- CLANG'S CORRECTION OF A GLOBAL MACRO'S NAME (1.6.199; clang's CorrectTypo, an edit distance over the names in scope;
   `ccl_use_near/3`, `ccl_use_nearest/6`): `println("x")` and `print("x")` before the program's own function of the name,
   where `<stdio.h>` declares printf, say `; did you mean 'printf'?` in C++, where printf's one named parameter fits the
   call's count, and in C the note `did you mean 'printf'?` at any count, each with the note `'printf' declared here` at
   the C library's line; `rint` of `<math.h>` is as near to `print` as printf, and clang names neither. The text of the
   macro, whose printf a file with no `<stdio.h>` does not declare, is no part of the program there
   (`ir_rc_macro_dead/1`), and the error has no note of the macro's expansion. `test/c/group196/A/ne1.cpp` to `ne6.cpp`,
-  `ml3.cpp`. (1.6.198)
+  `ml3.cpp`. (1.6.199)
 - ... A BASE NAMED BY A TYPEDEF OR AN ALIAS ([class.derived]/2, [dcl.typedef]/2; 1.6.157; `ccl_cls_alias_key/3` in `ccl_cls_bases/3`
   and `ccl_cls_typed_path/3`): its class's names and its members' types are the class's, the typedef followed a few typedefs deep
   -- `typedef BU BT; using BU = B; struct E : BT { ... print(n); println("{}", n); }` calls B's `print` and formats B's `n`, where
@@ -7439,7 +7439,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `#include` read as a quoted one (`ccl_angle_local/3`, `ccl_angle_own/2`, in `pp_do_include/6`); where the includer's directory
   or `-iquote`'s hold a file of its name, which the quoted search would find first, by the whole path of the file that `<...>`
   found. It was read as the library's: a silent miscompile, `0 7` where clang's build prints `3 7`, and no word. A HEADER THAT A
-  DIRECTORY OF `-isystem` HOLDS IS THE FILE'S TEXT TOO (1.6.198; its warnings unsaid, `ccl_sys_header/1`): the macros of the
+  DIRECTORY OF `-isystem` HOLDS IS THE FILE'S TEXT TOO (1.6.199; its warnings unsaid, `ccl_sys_header/1`): the macros of the
   file and of the headers before it, the includer's typedefs and a later value of a macro reach it, where its table and its
   read stood alone -- `<l3.h>` of `enum { l3 = VAL };` after `<l2.h>`, which gives l1's VAL another value, was 1 for clang's
   2 with no word. A header of a library's path or of the root is the system's as before, read by its table
@@ -9991,7 +9991,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   unit declares, where the program has a using-directive, a block's too.
   401 programs of `test/cpp/run` that have templates of their own are refused nowhere by it. EACH such name is an
   error at its statement's line, where the build goes on, and an instance says none of them again (`'$ir_rc_tmpl'`). A
-  name declared later in the file is the rule of 1.6.71. `test/c/group196/A/tn1.cpp` to `tn9.cpp`. (1.6.198)
+  name declared later in the file is the rule of 1.6.71. `test/c/group196/A/tn1.cpp` to `tn9.cpp`. (1.6.199)
 - The registries are facts, one row per name: `'$cpp_tmpl'(N, TPs, Item)` with its light record `'$cpp_tmplh'(N, TPs,
   Kind, Tags)` beside it (0.241, the Time and memory topic), `'$cpp_spec'(N, TPs, Pattern, Item)`, `'$cpp_mt'(C, Key,
   TPs, M)`, `'$cpp_mdef'(C, Key, TPs, Pattern, M)`, `'$cpp_inst'(Name, What)`, `'$cpp_out'(Item)` (`cpp_reset/1`;
@@ -26179,7 +26179,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   statics, and `-arch` on a target that the compiler takes not.)
 - WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): an enumerator's stop says its
   first error alone, `enum { A = 1 ( };` and `enum { A = 1 {, B };`, where clang's skip to the next `,` or `}` runs into the
-  file's end and says three more (1.6.198).
+  file's end and says three more (1.6.199).
 - WHAT THE STREAM OF 1.6.196 LEAVES (the Preprocessor's topic of the user's file, the Includes topic): SWI-Prolog's `pl-thread.c` under
   the probe's stubs is answered in 62 s on a loaded box where clang takes 0.2 s, 24 s of it the read and 15 s the scans of the
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header

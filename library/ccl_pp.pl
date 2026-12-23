@@ -1713,7 +1713,7 @@ pp_place_note(_, _).
 %% ... the place of a macro of the run that just ended: the run's own #define, or the table's text of its file, `#at:I', of the header that gave it
 pp_macro_place(N, F, L) :- nb_getval('$pp_gen', G), pp_at_key(N, AK), nb_current(AK, at(G, F0, L0)), !, F = F0, L = L0.
 pp_macro_place(N, F, L) :- atom(N), nb_getval('$pp_hdrs', Hs), Hs \== [], atomic_list_concat([' ', N, ':'], Key), append(_, [hk(_, P, Kind)|Older], Hs), pp_place_find(Kind, P, 0, Key, F, L),
-    \+ ( Older \== [], pp_header_macro_in(Kind, P, N, Ps, A), pp_header_other(Older, N, Ps, A), pp_table_void(P, Kind, N, Older) ), !.   % the table that gives the value (1.6.198, pp_header_macro_/4)
+    \+ ( Older \== [], pp_header_macro_in(Kind, P, N, Ps, A), pp_header_other(Older, N, Ps, A), pp_table_void(P, Kind, N, Older) ), !.   % the table that gives the value (1.6.199, pp_header_macro_/4)
 pp_place_find(Kind, P, I, Key, F, L) :- atom_concat('#at:', I, AN), catch(pp_header_macro_in(Kind, P, AN, _, A), _, fail), atom(A),
     (   sub_atom(A, B, KL, _, Key) -> Bn is B + KL, sub_atom(A, Bn, _, 0, Tail), atom_codes(Tail, TCs), pp_place_digits(TCs, Ds), Ds \== [], number_codes(L, Ds),
         once(sub_atom(A, B0, 1, _, ' ')), sub_atom(A, 0, B0, _, FE), pp_place_dec(FE, F)

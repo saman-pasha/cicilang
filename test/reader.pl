@@ -975,7 +975,7 @@ k184b :- check('an unused static function and object of the program\'s own heade
     once(( c('group196/A/hu3.c', P), cicilang_ast(P, U), cicilang_ir([U], IR),
       \+ ( member(N, ['@conv', '@fmt', '@lanes', '@twice', '@leak', '@table', '@ini', '@calls', '@wc', '@nowhere', 'c"zero']), sub_atom(IR, _, _, _, N) ),
       sub_atom(IR, _, _, _, '@main') ))).
-%% THE TABLES OF THE HEADERS OF A LIBRARY PATH (1.6.198, lib1.c over syslib/include's lk_lp.h, lk_lpop.h, lk_lg.h, lk_l1.h and lk_l2.h;
+%% THE TABLES OF THE HEADERS OF A LIBRARY PATH (1.6.199, lib1.c over syslib/include's lk_lp.h, lk_lpop.h, lk_lg.h, lk_l1.h and lk_l2.h;
 %% the preprocessor's pp_lib_pack/6, pp_table_void/4 and pp_macro_place/3): the sizes and the value are clang's; -isystem's headers
 %% are the file's text, so no program over them reads a table
 k184c :- check('headers of a library path: a cap that one leaves is its includer\'s, once where a guard holds the header, a guarded header gives its macros once, and the note of a macro defined again names the header that gives its value',

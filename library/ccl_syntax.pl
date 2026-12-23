@@ -1715,7 +1715,7 @@ ccl_uses_check(File) :- ccl_macro_late_check,
     ( nb_current('$ccl_seen_all', SA) -> true ; SA = [] ),   % ... and a call that a later overload would take (1.6.72, ccl_call_seen/2)
     findall(N-L-PsL-All, ( member(seen(N, L, PsL), SA), findall(Ps, ( ccl_tab_member('$ccl_gscope', N, T), nonvar(T), T = fn(_, Ps, _) ), All), \+ forall(member(Ps1, All), ( member(P0, PsL), P0 =@= Ps1 )) ), CS0), sort(CS0, CS), nb_setval('$ccl_call_sees', CS),   % ... a template's dependent call that only a later declaration names, for its instance (1.6.71, cpp_dep_unfound/2)
     (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
-%% ... AND CLANG'S CORRECTION TO printf (1.6.198; its CorrectTypo, by the edit distance over the names in scope): `println("x")' and
+%% ... AND CLANG'S CORRECTION TO printf (1.6.199; its CorrectTypo, by the edit distance over the names in scope): `println("x")' and
 %% `print("x")' before the program's own println, where <stdio.h> declares printf, say `; did you mean 'printf'?' in C++, where the
 %% function's one named parameter fits the call's count, and in C a note of any count, and the note of printf's declaration. `rint' of
 %% <math.h> is as near to `print', and clang names neither
@@ -2291,7 +2291,7 @@ ccl_p(P)  --> [tok(p, P, L)], { ccl_far(L) }.
 ccl_id(N) --> [tok(id, N, L)], { ccl_far(L) }.
 ccl_line(L, S, S) :- S = [tok(_, _, L)|_].
 ccl_peek(K, V, S, S) :- S = [tok(K, V, _)|_].
-ccl_far(L) :- nb_getval('$ccl_far', F), ( L =:= F -> true ; F >> 26 =:= L >> 26 -> ( L > F -> nb_setval('$ccl_far', L) ; true ) ; ccl_line_before(F, L) -> nb_setval('$ccl_far', L) ; true ).   % two files' lines by the text's order (1.6.198): a piece's numbers are past every one of its includer's, and the parse goes back over both (1.6.196)
+ccl_far(L) :- nb_getval('$ccl_far', F), ( L =:= F -> true ; F >> 26 =:= L >> 26 -> ( L > F -> nb_setval('$ccl_far', L) ; true ) ; ccl_line_before(F, L) -> nb_setval('$ccl_far', L) ; true ).   % two files' lines by the text's order (1.6.199): a piece's numbers are past every one of its includer's, and the parse goes back over both (1.6.196)
 ccl_farthest(L) :- nb_getval('$ccl_far', L).
 
 %% THE ITEM LOOP, EACH ITEM IN A SCOPE THAT BACKTRACKS: cocolog reclaims the heap on backtracking only (no
