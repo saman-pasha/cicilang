@@ -179,3 +179,8 @@ deptype|w|deptype5.cpp|
 deptype|w|deptype6.cpp|
 deptype|w|deptype7.cpp|
 hdrword|w|hdrerr1.c|
+tmpldef|w|tmpldef1.cpp|
+tmpldef|w|tmpldef2.cpp|
+tmpldef|w|tmpldef3.cpp|
+tmpldef|w|tmpldef4.cpp|-std=c++20
+tmpldmi|w|tmpldmi1.cpp|

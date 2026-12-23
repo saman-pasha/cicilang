@@ -7931,7 +7931,7 @@ ir_warn_insert(W, At, F0, F) :- length(Pre, At), append(Pre, Post, F0), !, appen
 %% ... each word before the first of the block of the first function after its line, the blocks in their order
 ir_warn_globals([], Bs, F, F) :- nb_setval('$ir_wblocks', Bs).
 ir_warn_globals([W|Ws], Bs, F0, F) :- W = w(_, _, L), findall(FL-S, ( member(b(FL, _, S, _), Bs), integer(S), FL > L ), Ss0), msort(Ss0, Ss),
-    ( Ss = [_-At0|_] -> true ; length(F0, At0) ), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), ( nth0(I, F0, w(_, P1, L1)), I < At0, integer(L1), L1 > L, memberchk(P1-L1, FWs), \+ ( member(b(_, _, S9, E9), Bs), integer(S9), S9 =< I, I < E9 ) -> At = I ; At = At0 ),   % ... or before the first word of a later global's own initializer (1.6.196)
+    ( Ss = [_-At0|_] -> true ; nth0(At0, F0, w('$inst'(on(_)), _, _)) -> true ; length(F0, At0) ), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), ( nth0(I, F0, w(_, P1, L1)), I < At0, integer(L1), L1 > L, memberchk(P1-L1, FWs), \+ ( member(b(_, _, S9, E9), Bs), integer(S9), S9 =< I, I < E9 ) -> At = I ; At = At0 ),   % ... or before the first word of a later global's own initializer (1.6.196)
     ir_warn_insert(W, At, F0, F1), findall(B, ( member(b(FL1, La1, S1, E1), Bs), ( integer(S1), S1 >= At -> S2 is S1 + 1, E2 is E1 + 1, B = b(FL1, La1, S2, E2) ; B = b(FL1, La1, S1, E1) ) ), Bs1), ir_warn_globals(Ws, Bs1, F1, F).
 %% ... A FULL EXPRESSION'S WORDS OF ITS COMPLETED CHECK COME AFTER THE VALUE THROWN AWAY (1.6.168; Sema::ActOnFinishFullExpr:
 %% DiagnoseUnusedExprResult, then CheckCompletedExpr's conversions and comparisons, ir_ca_warn/1): `(2 >= (a || b));' says
