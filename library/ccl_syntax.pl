@@ -2729,12 +2729,14 @@ ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(
 %% A STRUCT OF NO NAME AND NO DECLARATOR OUTSIDE A CLASS IS CLANG++'S ERROR (1.6.191; [class.union.anon]/1 makes no such struct,
 %% clang's err_anonymous_struct_not_member): `struct { int a; };' at file scope, in a namespace, `static' or in a block is
 %% `anonymous structs and classes must be class members'; it was taken with no word. A struct of no name with a declarator,
-%% `struct { int a; } v;', is an object's declaration, and C's is the lowering's `declaration does not declare anything'
-ccl_anon_union(_, _, _, base(_, [struct(anon, Ms)]), _) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), !,
+%% `struct { int a; } v;', is an object's declaration, and C's is the lowering's `declaration does not declare anything'.
+%% IN THE FILE COMPILED THE DRIVER SAYS IT FROM THE TOKENS (1.6.196, dr_anon_records/2), with the words of the record's members
+%% and of an empty body before and after it, and of each such record; the read goes on. In a header the read refuses, as before
+ccl_anon_union(_, _, _, base(_, [struct(anon, Ms)]), _) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), \+ ccl_main_file, !,
     ccl_refuse(['anonymous structs and classes must be class members']).
 ccl_anon_union(Where, L, Sto, base(Q, [union(anon, Ms0)]), Item) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Ms0), Ms0 \== [],
     ccl_anon_leaves(Ms0, Ms), !,
-    ( Where == file, Sto \== static -> ccl_refuse(['anonymous unions at namespace or global scope must be declared ''static''']) ; true ),
+    ( Where == file, Sto \== static, \+ ccl_main_file -> ccl_refuse(['anonymous unions at namespace or global scope must be declared ''static''']) ; true ),
     B = base(Q, [union(anon, Ms0)]), ccl_gensym('__ccl_anon_union', Obj), ccl_declare(Obj, B),
     findall(declaration(L, Sto, MB, [var(N, ref([], MT), member(id(Obj), N))]), ( member(member(MT, N, Bits), Ms), Bits == none, ccl_anon_base(MT, MB) ), Rs),
     ( Where == block, Sto \== static -> RQ = ['$anon_member'] ; RQ = [] ),   % a block's, which no lambda captures (ccl_lambda_capture_fault/3): the mark is the read's table's alone
@@ -4438,6 +4440,7 @@ ccl_union_anons([nested(base(Q, [C]))|Ms], K, [member(base(Q, [S]), A, none)|Ns]
     ccl_union_anons(Cs, 0, Es), S =.. [F, anon, Es], K1 is K + 1, atom_concat('$anon', K1, A), ccl_union_anons(Ms, K1, Ns).
 ccl_members(Env, Ms) --> { ( nb_current('$ccl_fam', O) -> true ; O = none ), b_setval('$ccl_fam', none) }, ccl_members_(Env, [], Ms), { b_setval('$ccl_fam', O) }.   % a record's members, the names of its data members seen so far beside them (1.6.85, ccl_member_dups/4); the record's flexible array member that waits for a member after it (1.6.90, ccl_member_faults/2), a nested record's apart
 ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
+ccl_members_(Env, Sn, Ms) --> ccl_member_nothing, !, ccl_members_(Env, Sn, Ms).   % `typedef int;' and `const;', which declare nothing (1.6.196)
 ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
 ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_member_decl(Env, M), ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_drops(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1) }, ccl_members_(Env, Sn1, Ms1), { append(M, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
 ccl_members_(_, _, []) --> [].
@@ -4446,6 +4449,14 @@ ccl_members_(_, _, []) --> [].
 %% first line), in C and in C++. AND A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT REDECLARES ONE OF THE RECORD'S (1.6.88;
 %% C17 6.7.2.1/13: an anonymous member's members are the record's): `struct S { int a; union { int a; }; };', at any depth
 %% of anonymous members, was taken; clang's `member of anonymous union redeclares 'a'' (the innermost's key) at its line
+%% A MEMBER DECLARATION OF SPECIFIERS ALONE THAT NO TYPE BEGINS OR THAT NAMES NOTHING ([dcl.pre]/5, C17 6.7.2.1/2; 1.6.196): `typedef int;',
+%% `const;' -- clang's `typedef requires a name' and `declaration does not declare anything', warnings that the driver says from the
+%% tokens (dr_anon_records/2) --; the read stopped there
+ccl_member_nothing([tok(kw, W, _)|S0], S) :- memberchk(W, [typedef, const, volatile]), ccl_member_nothing_(S0, S).
+ccl_member_nothing_([tok(p, ';', _)|S], S) :- !.
+ccl_member_nothing_([tok(kw, W, _)|S0], S) :- memberchk(W, [const, volatile, int, char, short, long, float, double, signed, unsigned, bool, '_Bool', void, wchar_t]), ccl_member_nothing_(S0, S).
+%% the file read is the one compiled, not a header of it
+ccl_main_file :- ccl_here(F, _), atom(F), catch(pp_seg_top(T), _, fail), T \== none, catch(absolute_file_name(F, A), _, fail), A == T, !.
 ccl_member_dups([], _, Sn, Sn).
 ccl_member_dups([M|Ms], Sp, Sn0, Sn) :- ccl_member_anon(M, K, As), !, ccl_member_anon_dups(As, K, Sp, Sn0, Sn1), ccl_member_dups(Ms, Sp, Sn1, Sn).
 ccl_member_dups([member(_, N, _)|Ms], Sp, Sn0, Sn) :- atom(N), \+ memberchk(N, [anon, none, '', '$vptr', '$base']), !,
