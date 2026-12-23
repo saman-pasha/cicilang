@@ -5,6 +5,4 @@ int f1(int restrict x, int *restrict y, restrict T z); restrict struct S { int a
 R int k;
 void m(void) { restrict int i; int *restrict j; restrict TA q; for (restrict int l = 0; l < 1; l++) ; (void)sizeof(int restrict); (void)(restrict int)3; }
 F restrict ff; int *restrict arr[2]; restrict unsigned long ul, *up; restrict enum E { e1 } en;
-int
-  restrict nl;
 int main(void) { return 0; }

@@ -33,6 +33,7 @@ spec|w|specs2.c|
 spec|w|specs3.c|
 spec|w|specs4.c|
 spec|w|specs5.c|
+spec|w|specs6.c|
 ptrwritten|w|ptrwritten1.c|
 tagspec|w|tagspec1.c|
 tagspec|w|tagspec2.cpp|
@@ -187,6 +188,7 @@ deptype|w|deptype6.cpp|
 deptype|w|deptype7.cpp|
 deptype|w|deptype8.cpp|
 deptype|w|deptype9.cpp|
+deptype|w|deptype10.cpp|
 hdrword|w|hdrerr1.c|
 tmpldef|w|tmpldef1.cpp|
 tmpldef|w|tmpldef2.cpp|
@@ -221,6 +223,7 @@ condprec|w|condprec2.c|
 condprec|w|condprec3.cpp|
 condprec|w|condprec4.cpp|
 condprec|w|condprec5.cpp|
+condprec|w|condprec6.c|
 constprec|w|constprec1.c|
 constprec|w|constprec2.cpp|
 initwords|w|initwords1.c|
