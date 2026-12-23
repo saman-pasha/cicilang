@@ -154,7 +154,8 @@ cpp_targ_value(fn(base([], [typedef(scoped(Path, N))]), [], false), A) :- atom(N
 cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type(A0, A).
 cpp_targ_value(pack(X), pack(X)) :- !.
 cpp_targ_value(A0, A) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1),   % IN THE CLASS the argument is written in, as a decltype's expression is: libc++'s __value_func::swap declares `aligned_storage<sizeof(__buf_)>::type __tempbuf', and walked with no context `__buf_' was a name with no type and the bound did not fold
-    ( A1 = bool(_) -> A = A1 ; cpp_watched_value(A1, V) -> cpp_typed_value(A1, V, A) ; cpp_unfolded_said(A1, 0, targ_not_constant) ; A = A1 ).   % one that is no constant expression is refused in clang++'s words (1.6.196): `T<f(0)>' that divides by zero built
+    ( A1 = bool(_) -> A = A1 ; cpp_watched_value(A1, V) -> cpp_typed_value(A1, V, A) ; \+ cpp_lvalue(A1), cpp_unfolded_said(A1, 0, targ_not_constant) ; A = A1 ).   % an object's name may be a reference parameter's, `QR<g>' over `template <int &R>', which reads nothing
+     % one that is no constant expression is refused in clang++'s words (1.6.196): `T<f(0)>' that divides by zero built
 %% A VALUE ARGUMENT KEEPS ITS TYPE ([temp.arg.nontype]/1; 0.199): the folded constant is a literal of the argument's own
 %% type -- `int', `unsigned', `long', `unsigned long', `char', `bool', and `long long' and `unsigned long long' as the casts
 %% their literals are -- so that `template <auto N>' over `'a'' is a `char' in its instance and `X<'a'>' another class than
