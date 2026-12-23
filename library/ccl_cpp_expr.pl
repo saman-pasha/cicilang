@@ -777,6 +777,7 @@ cpp_sure_callee(N) :- atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_curre
 cpp_bool_step(A, K) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, base(_, Ss)), _, fail),
     ( memberchk(bool, Ss) ; memberchk('_Bool', Ss) ), ( K == dec -> W = bool_dec ; W = bool_inc ), !, cpp_refuse_stmt(W).
 cpp_bool_step(_, _).
+cpp_ptr_step(A) :- catch(( ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, fn(_, _, _)) ), _, fail), !.   % a function's own name: the lowering's words of a step (1.6.196, ir_arr_target/2)
 cpp_ptr_step(A) :- ( cpp_cxx_strict, cpp_sure_operand(A), catch(cpp_ptr_kind(A, ptr(PK), _), _, fail), cpp_ptr_arith_word(PK, W) -> cpp_refuse_stmt(W) ; true ).
 %% ... AND A POINTER LESS A POINTER ASSIGNED TO IT IS AN INTEGER FOR A POINTER (1.6.68; [expr.ass]/7, [expr.add]/5): `p -= q' over
 %% two `int *' is clang++'s `incompatible integer to pointer conversion assigning to 'int *' from '__ptrdiff_t' (aka 'long')', and
@@ -2722,6 +2723,7 @@ cpp_vol_this_refuse(M, C) :- findall(x, cpp_class_method(C, M, _, _, _, _), Xs),
 %% AN ARRAY ASSIGNED (1.6.76): clang++'s `array type 'int[2]' is not assignable', the lowering's ir_arr_target/2, in the
 %% program's code; the desugaring had made it a copy of the right operand's elements, or of a scalar
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_type_text(T, A), atom(A), !, cpp_refuse_stmt(arr_assign(A)).
+cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), ir_type_text(T, A), atom(A), !, ( ir_type_aka(T, A2), atom(A2) -> true ; A2 = A ), cpp_refuse_stmt(fn_assign(A2)).   % ... and a function (1.6.196)
 cpp_arr_target(_).
 %% A MEMBER THAT ITS OBJECT'S TYPE DOES NOT HAVE, in the program's code (1.6.76): the lowering's words (ir_member_words/3) at
 %% the statement's line; a library's refusal keeps its term, whose catch is a detection's

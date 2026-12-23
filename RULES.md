@@ -22388,6 +22388,11 @@ in the first topic (The ccllib gate).
   parentheses of a name or a member's access that the whole initializer is (`ccl_paren_auto/4`), so that d is a
   reference, where it was a copy with no word; a global one's type is its initializer's decltype. Fixtures
   `dparen1.cpp` and `dparen2.cpp` of `test/c/group196/E`. (1.6.196)
+- A FUNCTION IS NO MODIFIABLE LVALUE (1.6.196; C17 6.3.2.1/1, 6.5.16/2, [expr.ass]/1): `g = 1;` and `*pf = g;` over
+  functions are clang's `non-object type 'int (void)' is not assignable`, `g++` its `cannot increment value of type 'int
+  (void)'`, `g += 1` its `invalid operands to binary expression` (`ir_arr_target/2`, C++'s `cpp_arr_target/1` and
+  `cpp_ptr_step/1`). The first two were taken and stored into the function's code, the rest `not lowered yet`.
+  (`group196/D` fnassign.)
 
 ### Decimal floating types
 

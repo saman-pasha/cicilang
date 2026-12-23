@@ -2537,6 +2537,7 @@ dr_value_text(abstract_var(C), ['variable type ''', S, ''' is an abstract class'
 dr_value_text(abstract_array(C), ['array of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).
 dr_value_text(abstract_field(C), ['field type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).
 dr_value_text(abstract_new(C), ['allocating an object of abstract class type ''', S, '''']) :- dr_class_spelled(C, S).
+dr_value_text(fn_assign(T), ['non-object type ''', T, ''' is not assignable']).   % a function assigned (1.6.196)
 dr_value_text(arr_assign(T), ['array type ''', T, ''' is not assignable']).   % an array assigned (1.6.76)
 dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointer; did you mean to use ''->''?']).   % a member that its object's type does not have (1.6.76)
 dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
