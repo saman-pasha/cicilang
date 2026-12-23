@@ -3063,7 +3063,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ;   true ),
     ( \+ dr_scans_said(F), catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),   % the words of the file's tokens once a build (1.6.167, dr_scans_said/1)
     ( nb_current('$cpp_warns', CW00), CW00 = [_|_] -> findall(w(CX, CP, CL), ( member(w(CX0, CP, CL), CW00), ( CX0 = inst(_, CX) -> true ; CX = CX0 ) ), CW01), dr_plain_warns(CW01, F, CW0), reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs2) ; UWs2 = UWs1 ), ( \+ dr_scans_said(F), catch(dr_chain_words(F, CHs), _, fail) -> dr_by_line(UWs2, CHs, UWs3) ; UWs3 = UWs2 ), ( \+ dr_scans_said(F), catch(dr_spec_faults(F, SFs0), _, fail) -> SFs = SFs0 ; SFs = [] ), ( \+ dr_scans_said(F), ( catch(dr_attr_redecl(F, ARs), _, fail) -> true ; catch(dr_anon_records(F, ARs), _, fail) ) -> dr_by_line(UWs3, ARs, UWs) ; UWs = UWs3 ), nb_setval('$dr_scans_said', F), dr_token_warns(SFs, SWs0, SWs9), dr_token_warns(SWs9, UWs, SWs1), ir_rc_places(F, SWs1, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
+    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs2) ; UWs2 = UWs1 ), ( \+ dr_scans_said(F), catch(dr_chain_words(F, CHs), _, fail) -> dr_by_line(UWs2, CHs, UWs3) ; UWs3 = UWs2 ), ( \+ dr_scans_said(F), ( catch(dr_attr_redecl(F, ARs), _, fail) -> true ; catch(dr_anon_records(F, ARs), _, fail) ) -> dr_by_line(UWs3, ARs, UWs) ; UWs = UWs3 ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs1), ir_rc_places(F, SWs1, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws6),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
@@ -4653,6 +4653,7 @@ dr_hint(_, []).
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
+dr_refusal_notes(M, H, L) :- sub_atom(M, 0, _, _, 'restrict requires a pointer'), catch(dr_word_notes(H, L, restrict, Ns), _, fail), Ns \== [], !, forall(member(Nt, Ns), dr_mnote_one(Nt)).   % a qualifier that a macro writes (1.6.196)
 dr_refusal_notes(_, _, _).
 %% ... the notes of an undefined step in an evaluation: its own, then each call around it whose arguments the notes can write
 dr_eval_notes(U, [at(SL0)|Fs], F, L, [n(F, SL, Nt)|Ns]) :- ( SL0 == 0 -> SL = L ; SL = SL0 ), dr_ub_words(U, Nt),
@@ -5175,7 +5176,7 @@ dr_ign_word(W, q(const)) :- memberchk(W, [const, '__const', '__const__']), !.
 dr_ign_word(W, q(volatile)) :- memberchk(W, [volatile, '__volatile', '__volatile__']), !.
 dr_ign_word('_Atomic', q('_Atomic')).
 dr_ign_word('__extension__', x).
-dr_ign_word(W, x) :- memberchk(W, [inline, '_Noreturn', restrict]), \+ ccl_lang(cpp).   % an error of their own (1.6.196, dr_spec_faults/2), and the others' words after it
+dr_ign_word(W, x) :- memberchk(W, [inline, '_Noreturn', restrict]), \+ ccl_lang(cpp).   % an error of their own (1.6.196, the reader's), and the others' words after it
 dr_ign_match(Ts0, Ws, After) :- dr_ign_leads(Ts0, Ls1, Ts1),
     (   Ts1 = [tok(kw, K, _)|Ts2], memberchk(K, [struct, union, enum, class]) -> dr_ign_attrs(Ts2, [], _, Ts3), ( Ts3 = [tok(id, _, _)|Ts4] -> Tag = yes ; Ts4 = Ts3, Tag = no ),
         ( Ts4 = [tok(p, '{', _)|Ts5] -> dr_skip_braces(Ts5, 1, Ts6), dr_ign_attrs(Ts6, [], _, Ts7) ; Ts7 = Ts4 ),
@@ -5201,41 +5202,6 @@ dr_ign_words(Ls, Form, Ws) :- ( memberchk(l(s, typedef, _), Ls) -> W1 = [] ; mem
     ( Form = tag(K) -> findall(w(tokw(M, ' [-Wignored-attributes]'), none, L), ( member(l(a, A, L), Ls), atomic_list_concat(['attribute \'', A, '\' is ignored, place it after "', K, '" to apply attribute to type declaration'], M) ), W6) ; W6 = [] ),
     append([W1, W2, W3, W4, W5, W6], Ws).
 dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(cpp) -> atomic_list_concat(['\'', W, '\' is not permitted on a declaration of a type'], M) ; atomic_list_concat(['\'', W, '\' ignored on this declaration'], M) ).   % clang++'s words (1.6.180)
-%% `restrict' OVER WHAT IS NO POINTER IS CLANG'S ERROR (1.6.196; C17 6.7.3/2), from the file's tokens, C's: `restrict requires a pointer
-%% or reference ('int' is invalid)', by the typedef's name with its aka, a parameter's too. A declaration's specifiers are read ahead
-%% from each place where one may begin (dr_sf_run/4), its declarators after them (dr_sf_declrs/2); a function-like macro's arguments
-%% are read in the expansion alone. The storage words' and the function specifiers' errors are the reader's (ccl_sto_check/4)
-dr_spec_faults(F, Ws) :- \+ ccl_lang(cpp), dr_tok_file(F, Ts), dr_sf_scan(Ts, none, [file], Fs0), Fs0 \== [], dr_used_macros(F, Us), ( Us == [] -> Fs = Fs0 ; dr_xtok_file(F, Xs, _) -> dr_sf_scan(Xs, none, [file], Fs) ; Fs = Fs0 ),
-    findall(W, ( member(f(M, LT), Fs), dr_uattr_emit(M, error, LT, W) ), Ws), Ws \== [].
-dr_sf_scan([], _, _, []).
-dr_sf_scan([T|Ts], P, [C|Cs], Fs) :- ( memberchk(C, [file, block, record]), dr_sf_start(P), dr_sf_run([T|Ts], [], R, Rest), R \== [] -> dr_sf_decl(R, Rest, C, F0) ; F0 = [] ),
-    ( T = tok(p, '{', _) -> dr_sf_brace(P, C, K), Cs1 = [K, C|Cs] ; T = tok(p, '}', _), Cs = [_|_] -> Cs1 = Cs ; T = tok(p, X, _), memberchk(X, ['(', '[']) -> Cs1 = [par, C|Cs] ; T = tok(p, X, _), memberchk(X, [')', ']']), Cs = [_|_] -> Cs1 = Cs ; Cs1 = [C|Cs] ),
-    ( T = tok(kw, K1, _), memberchk(K1, [struct, union, enum]) -> P1 = tag(K1) ; P = tag(K2), T = tok(id, _, _) -> P1 = tag(K2) ; P1 = T ), append(F0, F1, Fs), dr_sf_scan(Ts, P1, Cs1, F1).
-dr_sf_start(P) :- ( P == none ; P = tok(p, X, _), memberchk(X, [';', '{', '}']) ), !.
-dr_sf_brace(tag(enum), _, enum) :- !.
-dr_sf_brace(tag(_), _, record) :- !.
-dr_sf_brace(tok(p, X, _), _, block) :- memberchk(X, [')', ';', '{', '}', ':']), !.
-dr_sf_brace(tok(kw, X, _), _, block) :- memberchk(X, [else, do]), !.
-dr_sf_brace(_, _, init).
-%% the specifiers from a token on: s(Word, Line) a storage word, th(Word, Line) a thread's, f(Word, Line) a function's, r(Line)
-%% `restrict', y(Tokens) the type's words, q any other qualifier
-dr_sf_run([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], R0, R, Rest) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, _, [tok(p, ')', _)|Ts1]), !, dr_sf_run(Ts1, R0, R, Rest).
-dr_sf_run([tok(_, W, _)|Ts], R0, R, Rest) :- W == '__extension__', !, dr_sf_run(Ts, R0, R, Rest).
-dr_sf_run([tok(_, W, L)|Ts], R0, R, Rest) :- dr_sf_word(W, L, X), !, append(R0, [X], R1), dr_sf_run(Ts, R1, R, Rest).
-dr_sf_run([tok(_, W, _), tok(p, '(', _)|Ts], R0, R, Rest) :- memberchk(W, ['_Alignas', alignas]), !, dr_group(Ts, 0, [], _, _, Ts1), dr_sf_run(Ts1, R0, R, Rest).
-dr_sf_run([tok(kw, K, L)|Ts], R0, R, Rest) :- memberchk(K, [struct, union, enum]), \+ memberchk(y(_), R0), !, dr_ign_attrs(Ts, [], _, Ts1), ( Ts1 = [tok(id, N, LN)|Ts2] -> Ty = [tok(kw, K, L), tok(id, N, LN)] ; Ts2 = Ts1, Ty = [] ),
-    ( Ts2 = [tok(p, '{', _)|Ts3] -> dr_skip_braces(Ts3, 1, Ts4) ; Ts4 = Ts2 ), append(R0, [y(Ty)], R1), dr_sf_run(Ts4, R1, R, Rest).
-dr_sf_run([tok(kw, W, L)|Ts], R0, R, Rest) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, '_Complex', '__int128']), !,
-    ( select(y(Ty), R0, R00) -> append(Ty, [tok(kw, W, L)], Ty1) ; R00 = R0, Ty1 = [tok(kw, W, L)] ), append(R00, [y(Ty1)], R1), dr_sf_run(Ts, R1, R, Rest).
-dr_sf_run([tok(id, N, L), T2|Ts], R0, R, Rest) :- \+ memberchk(y(_), R0), ( T2 = tok(id, _, _) ; T2 = tok(kw, W2, _), dr_spec_word(W2) ; R0 \== [], T2 = tok(p, P2, _), memberchk(P2, ['*', '(']) ), !, append(R0, [y([tok(id, N, L)])], R1), dr_sf_run([T2|Ts], R1, R, Rest).
-dr_sf_run(Rest, R, R, Rest).
-dr_sf_word(restrict, L, r(L)) :- !.
-dr_sf_word(auto, _, q) :- !, \+ ccl_c_at_least(23).
-dr_sf_word(W, _, q) :- memberchk(W, [static, extern, typedef, register, inline, '_Noreturn', '_Thread_local', const, volatile, '_Atomic', '__const', '__volatile__', '__volatile', '__thread', '__restrict', '__restrict__', '__inline', '__inline__', constexpr]).
-dr_sf_decl(R, Rest, C, Fs) :- ( C == record, \+ memberchk(r(_), R) -> Fs = [] ; dr_sf_declrs(Rest, Ds), dr_sf_restrict(R, Ds, F1), dr_sf_params(Ds, F2), append(F1, F2, Fs) ).
-dr_sf_restrict(R, Ds, Fs) :- member(r(L), R), !, ( Ds == [] -> Fs = [f('restrict requires a pointer or reference', L)] ; dr_sf_type_text(R, S) -> atomic_list_concat(['restrict requires a pointer or reference (\'', S, '\' is invalid)'], M0), dr_aka_close(M0, M), findall(f(M, L), member(_, Ds), Fs) ; Fs = [] ).
-dr_sf_restrict(_, _, []).
-dr_sf_type_text(R, S) :- memberchk(y(TT), R), TT \== [], catch(( ( TT = [tok(id, N, _)] -> ccl_typedef_of(N, _), T = base([], [typedef(N)]) ; phrase(ccl_type_name([], T), TT) ), ccl_resolve_type(T, T1), T1 = base(_, _), ir_type_aka(T, S) ), _, fail).
 %% A RECORD OF NO NAME AND NO DECLARATOR, C++'S (1.6.196; [class.union.anon], clang's BuildAnonymousStructOrUnion), from the file's
 %% tokens: a member that is private or protected there is `anonymous struct cannot contain a private data member', a member
 %% function `functions cannot be declared in an anonymous struct', a type `types cannot be declared in an anonymous struct', a
@@ -5346,26 +5312,8 @@ dr_ar_note(F, DL, w(TW, P, L), w(mnoted(TW, [t(F, DL, 'previous definition is he
 dr_ar_late(K-_, A, Old) :- atom(A), dr_attr_name_norm(g, A, N), \+ memberchk(N, [noreturn, cdecl, stdcall, fastcall, thiscall, vectorcall, regcall, pascal, ms_abi, sysv_abi, pcs, regparm, vector_size, ext_vector_type, mode, address_space, no_caller_saved_registers, nocf_check, alias, ifunc, retain, format, nonnull, sentinel, alloc_size]),
     \+ ( member(B-_, Old), dr_attr_name_norm(g, B, N) ), \+ dr_uattr_word(g, A, _, _), ( K == fn -> \+ dr_uattr_on_word(function, yes, A, _, _) ; K == obj -> \+ dr_uattr_on_word(object, yes, A, _, _) ; true ).
 %% ... the parameters of each function's declarator
-dr_sf_params(Ds, Fs) :- findall(X, ( ( member(fn(Ps, _), Ds) ; member(obj(ptr(Ps), _), Ds) ), dr_split_top(Ps, ',', Parts), member(P, Parts), dr_sf_run(P, [], R, _), dr_sf_restrict(R, [x], [X]) ), Fs).
 
 %% the declarators after the specifiers, to the `;' or the function's body
-dr_sf_declrs([tok(p, ';', _)|_], []) :- !.
-dr_sf_declrs(Ts0, Ds) :- dr_sf_stars(Ts0, S, Ts), ( dr_sf_declr(Ts, S, D, Rest) -> dr_sf_next(Rest, 0, Rest1), ( Rest1 = [tok(p, ',', _)|Ts1] -> dr_sf_declrs(Ts1, Ds1), Ds = [D|Ds1] ; Ds = [D] ) ; Ds = [] ).
-dr_sf_stars([tok(p, '*', _)|Ts], yes, R) :- !, dr_sf_stars(Ts, _, R).
-dr_sf_stars([tok(_, W, _)|Ts], S, R) :- memberchk(W, [const, volatile, restrict, '__restrict', '__restrict__', '_Atomic', '__const']), !, dr_sf_stars(Ts, S, R).
-dr_sf_stars([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], S, R) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, _, [tok(p, ')', _)|Ts1]), !, dr_sf_stars(Ts1, S, R).
-dr_sf_stars(Ts, no, Ts).
-dr_sf_declr([tok(id, _, L), tok(p, '(', _)|Ts], _, fn(Ps, L), Rest) :- !, dr_group(Ts, 0, [], Ps, _, Rest).
-dr_sf_declr([tok(id, _, L)|Ts], S, obj(H, L), Ts) :- !, ( Ts = [tok(_, A, _)|_], memberchk(A, [asm, '__asm__', '__asm']) -> H = asm ; S == no, Ts = [tok(p, P, _)|_], memberchk(P, [';', ',']) -> H = plain ; H = other ).
-dr_sf_declr([tok(p, '(', L0)|Ts], _, D, Rest) :- dr_group(Ts, 0, [], In, _, After), dr_sf_stars(In, S1, In1), dr_sf_declr(In1, S1, D1, _), !,
-    (   D1 = fn(Ps, L) -> D = fn(Ps, L), Rest = After
-    ;   S1 == no, After = [tok(p, '(', _)|Ts2] -> dr_group(Ts2, 0, [], Ps, _, Rest), D = fn(Ps, L0)   % `inline void (f)(void)'
-    ;   D1 = obj(_, L), After = [tok(p, '(', _)|Ts2] -> dr_group(Ts2, 0, [], Ps, _, Rest), D = obj(ptr(Ps), L)   % a pointer to a function, whose parameters are read too
-    ;   D1 = obj(_, L), D = obj(other, L), Rest = After ).
-dr_sf_next([], _, []).
-dr_sf_next([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', ';']) -> R = [T|Ts] ; D =:= 0, T = tok(p, '{', _) -> R = [] ; dr_tok_depth(T, D, D1), ( D1 < 0 -> R = [] ; T = tok(p, '=', _), D =:= 0 -> dr_sf_init(Ts, 0, R) ; dr_sf_next(Ts, D1, R) ) ).
-dr_sf_init([], _, []).
-dr_sf_init([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', ';']) -> R = [T|Ts] ; dr_tok_depth(T, D, D1), ( D1 < 0 -> R = [] ; dr_sf_init(Ts, D1, R) ) ).
 dr_spec_scan([], []) :- !.
 dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), \+ dr_typedef_spans_include(L, Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
 dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
