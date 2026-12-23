@@ -22043,13 +22043,12 @@ in the first topic (The ccllib gate).
 - ... THE DECLARATION'S WORDS OVER SEVERAL LINES (1.6.196; `dr_said_order/3`, `dr_said_lines/2`, `dr_uattr_other_cc/4`,
   `dr_uattr_tywords/4`, `dr_uattr_swift/5`): the words of the file are merged by their lines, and a declaration's own
   are said in clang's order whatever its lines, the parse's of a later line before the declaration's of an earlier one:
-  such a word is `ord(Line, Word)` at the line of the word before it, and takes its own line back when it is said. Of
-  two declarations on one line each one's specifiers' words come before its own attributes' (`dr_seg_order/5`), where
-  the line's specifiers' all came first. A list after a definition's parameters has `GCC does not allow` on any of its
-  lines, not on the first alone. `cmse_nonsecure_call` and `riscv_vls_cc(N)` are type attributes: `attribute ignored`
-  and `calling convention is not supported for this target` of a function and of a pointer to one, a type's word of an
-  object, unknown elsewhere, and under RISC-V. Swift's names, on which the generator's clang died, have their words
-  written by the rule. `attrorder1.c` to `attrorder4.c`, `attrother1.c`, `attrother2.c`.
+  such a word is `ord(Line, Word)` at the line of the word before it, and takes its own line back when it is said. A
+  list after a definition's parameters has `GCC does not allow` on any of its lines, not on the first alone.
+  `cmse_nonsecure_call` and `riscv_vls_cc(N)` are type attributes: `attribute ignored` and `calling convention is not
+  supported for this target` of a function and of a pointer to one, a type's word of an object, unknown elsewhere, and
+  under RISC-V. Swift's names, on which the generator's clang died, have their words written by the rule. `attrorder1.c`
+  to `attrorder4.c`, `attrother1.c`, `attrother2.c`.
 - ... OBJECTIVE-C'S `objc_gc`, WHICH APPLE'S `__weak` IS A MACRO OF (1.6.196; clang's handleObjCGCTypeAttr;
   `dr_uattr_gc/6`, `dr_uattr_gc_word/5`, `dr_uattr_gc_taken/2`, `dr_uattr_apple/2`): of a declarator of no pointer
   `'objc_gc' only applies to pointer types; type here is 'int'`, on a Darwin target `'__weak' only applies ...` by the
