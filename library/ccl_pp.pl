@@ -2784,6 +2784,7 @@ pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- pp_vendor_attribute(clang, N), !.   % clang's own, which `__attribute__((NAME))' spells too (1.6.166): `disable_tail_calls' and `unsafe_buffer_usage' of Apple's <sys/cdefs.h> among them
 pp_gnu_attribute(N) :- memberchk(N, [vector_size, ext_vector_type]), !.
 pp_gnu_attribute(abi_tag) :- ccl_lang(cpp).   % GCC's `abi_tag' on a class, which the mangler spells (0.236); C++'s alone, as clang answers
+pp_gnu_attribute(N) :- memberchk(N, [enable_if, pass_object_size]).   % clang's candidates (1.6.196, ccl_enif_of/2): libc++ asks the first for its const overloads of a C library without them, a Mac's
 pp_gnu_attribute(overloadable).   % clang's, C's functions of one name (1.6.196): Apple's <os/base.h> asks it for OS_OVERLOADABLE
 pp_gnu_attribute(N) :- pp_hint_attribute(N), !.
 pp_apple_feature(_, F) :- memberchk(F, [nullability, nullability_on_arrays, nullability_on_classes, nullability_nullable_result, assume_nonnull,
@@ -2876,10 +2877,10 @@ pp_cpp_attr_value(scoped(S, abi_tag), 1) :- pp_attr_vendor(S, gnu).   % `[[gnu::
 %% header is answered as before, by what the compiler was proved to take of it
 pp_prog_attr(Key, N) :- atom(N), pp_current_file(F), ccl_prog_file(F), \+ pp_attr_unmet(N), ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ), member(L, [any, Lang]), member(A, [any, Arch]), ccl_attr_has(N, Key, L, A), !.
-pp_attr_unmet(N) :- memberchk(N, [enable_if, pass_object_size, pass_dynamic_object_size, target, target_clones, target_version, cpu_dispatch, cpu_specific,
-    interrupt, no_caller_saved_registers, force_align_arg_pointer, function_return, zero_call_used_regs, returns_twice, patchable_function_entry, personality,
-    aarch64_sve_pcs, arm_sve_vector_bits, intel_ocl_bicc, matrix_type, neon_vector_type, neon_polyvector_type, loader_uninitialized, model, code_model,
-    pointer_field_protection, overflow_behavior, blocks, trivial_abi, no_builtin, clang_builtin_alias, builtin_alias, wasm_funcref, common]).
+pp_attr_unmet(N) :- memberchk(N, [target, target_clones, target_version, cpu_dispatch, cpu_specific,
+    interrupt, no_caller_saved_registers, personality,
+    aarch64_sve_pcs, arm_sve_vector_bits, intel_ocl_bicc, matrix_type, neon_vector_type, neon_polyvector_type, code_model,
+    pointer_field_protection, overflow_behavior, blocks, trivial_abi, clang_builtin_alias, builtin_alias, wasm_funcref]).
 pp_attr_vendor(gnu, gnu).
 pp_attr_vendor(clang, clang).
 pp_attr_vendor('_Clang', clang).

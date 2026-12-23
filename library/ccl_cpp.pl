@@ -118,7 +118,7 @@ cpp_tmpl_unknown(Un, P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T),
     member(L-Q, Vs), memberchk(Q, Qs).
 %% ... the names that stand as values, each with its statement's line
 cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0, T \= int(_) -> L1 = A1 ; L1 = L0 ),
-    (   T = id(N0) -> atom(N0), N = N0, L = L0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.')
+    (   T = id(N0) -> atom(N0), N = N0, L = L0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, _, _, _, '.')
     ;   T = call(id('__builtin_offsetof'), _) -> fail                  % a member's name
     ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, L1, N, L)
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
@@ -845,6 +845,7 @@ cpp_const_walk([I|Is]) :- ( I = namespace(_, _, Js), is_list(Js) -> cpp_const_wa
 cpp_redef_throw(W, L) :- throw(error(not_lowered(W), where(file, line(L)))).   % a line of the program's own header is named by its file (1.6.42)
 %% a function's parameter types as they make its type: adjusted, then each level's typedefs resolved and its qualifiers
 %% sorted; a variadic one apart
+cpp_redef_sig(Ps, V, sig(Ks, en(Es, Va))) :- ccl_enif_of(Ps, Cs), !, findall(E, member(c(E, _, _), Cs), Es), ccl_enif_off(Ps, Ps1), cpp_redef_sig(Ps1, V, sig(Ks, Va)).   % clang's enable_if (1.6.196)
 cpp_redef_sig(Ps, V, sig(Ks, Va)) :- findall(K, ( member(P, Ps), arg(1, P, T), cpp_redef_ptype(T, K) ), Ks), length(Ps, N), length(Ks, N), ( ck_c_variadic(V) -> Va = yes ; Va = no ).
 cpp_redef_ptype(T, K) :- ccl_resolve_type(T, R), ( R = arr(_, X) -> R1 = ptr([], X) ; R = fn(_, _, _) -> R1 = ptr([], R) ; R = base(Q, Sp) -> subtract(Q, [const, volatile], Q1), R1 = base(Q1, Sp) ; R = ptr(_, X) -> R1 = ptr([], X) ; R1 = R ), cpp_redef_deep(R1, K).
 cpp_redef_deep(T, K) :- ccl_resolve_type(T, R), cpp_redef_deep_(R, K).
@@ -1063,12 +1064,12 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), cpp_reset('$cpp_clink'/3), cpp_reset('$cpp_ckeyed'/3), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
-    forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
-    ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
-    cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
+    cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165), before a symbol names one (1.6.196)
+    forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is, [])), cpp_c_headers(Units), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
+    ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
     cpp_reset('$cpp_hdr_pre'/2), forall(member(unit(Is), Units), cpp_register_(Is)),
@@ -1187,10 +1188,10 @@ cpp_note_itas([declare(_, base(_, [class(_, _, _, Ms)]))|Is], P) :- is_list(Ms),
     cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
 cpp_note_ita(Sto, R, N, Ps, V, P) :- cpp_ita_short(N, P, F0), ( ccl_gattr_of(R, abi_tag(Ts)) -> F = tagged(F0, Ts) ; F = F0 ), cpp_note_ita_(Sto, N, F, Ps, V, P).   % GCC's `abi_tag' of a function (1.6.196): `_Z3u18B5cxx11v'
-cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_name(N), \+ catch(cpp_header_c_name(N), _, fail), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
+cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_keeps(N, Ps, V), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
     cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail), !,
     (   catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) -> assertz('$cpp_ita'(N, K, Sym))
-    ;   ( cpp_term_mentions_functor(Ps, tmpl) ; cpp_term_mentions_functor(Ps, typedef) ) -> assertz('$cpp_ita_late'(N, K, F, Ps, V, P))   % A PARAMETER OVER A TEMPLATE'S INSTANCE (1.6.149): `int u1(const TD<int> &)' is
+    ;   ( cpp_term_mentions_functor(Ps, tmpl) ; cpp_term_mentions_functor(Ps, typedef) ; ccl_enif_of(Ps, _) ) -> assertz('$cpp_ita_late'(N, K, F, Ps, V, P))   % A PARAMETER OVER A TEMPLATE'S INSTANCE (1.6.149): `int u1(const TD<int> &)' is
     ;   true ).                                                                             % `_Z2u1RK2TDIiE', spelled once the walk made the instance (cpp_member_itas/0); AND OVER A TYPEDEF OF ONE (1.6.156): `int h1(std::string &)' is `_Z2h1RNSt3__112basic_string...', where the instance was not made at the note
 cpp_note_ita_(_, _, _, _, _, _).
 %% ... THE FUNCTION'S OWN NAME IN ITS SYMBOL, NOT THE DESUGARING'S (1.6.171): where two namespaces declare one name, `a::f' and
@@ -1211,7 +1212,7 @@ cpp_note_op_ita(_, _, _, _, _).
 %% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
 cpp_member_itas :- cpp_sys_itas, forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
                           ( assertz('$cpp_ita'(N, K, Sym)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, Sym)),   % the late ones first (cpp_note_ita_/6), as cpp_ita_syms/0 puts them
-                            ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
+                            ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ), \+ cpp_c_any(N) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
                             catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
                             catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail),
@@ -1311,7 +1312,7 @@ cpp_ita_ctor_ps(C, _, [param(rref([], base([], [typedef(C)])), '$src')], [param(
 cpp_ita_assign_ps(copy, C, [param(ref([], base([const], [typedef(C)])), '$src')]).
 cpp_ita_assign_ps(move, C, [param(rref([], base([], [typedef(C)])), '$src')]).
 cpp_ita_twins(C, MN, T1, T2) :- assertz('$cpp_ita_sym'(MN, T1)), atom_concat(MN, '.nv', NV), ( cpp_has_nv_form(C) -> assertz('$cpp_ita_sym'(NV, T2)) ; assertz('$cpp_ita_alias'(MN, T2)) ).
-cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
+cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ cpp_c_any(N) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
 cpp_fn_origin(Ret, V, none, decl(Ret, V)) :- !.                                          % what a DECLARATION alone can say: the result and the ellipsis a mangled name needs
 cpp_fn_origin(_, V, _, own(V)).                                                          % the program's own definition keeps its ELLIPSIS (0.100): `int f(...)' beside a template had the origin `own' alone, so the arity test never fitted it and a call the template rightly refused had no plain overload to fall to
 %% a LIBRARY header's items of one name, before any of them is registered: its definitions kept whole, to emit on use
@@ -1391,23 +1392,42 @@ cpp_note_fn_del(N, Ps, I) :- ( ccl_deleted_body(I, Why) -> cpp_params_key(Ps, K)
 %% refused `not lowered yet: no_operator(==)'
 cpp_note_op_del(Op, Ps, I) :- ( ccl_deleted_body(I, Why) -> length(Ps, K), ( '$cpp_op_del'(Op, K, _) -> true ; assertz('$cpp_op_del'(Op, K, Why)) ) ; true ).
 cpp_c_names([]).
-cpp_c_names([I|Is]) :- ( cpp_item_name(I, N) -> asserta('$cpp_cname'(N)) ; true ), cpp_c_names(Is).
-cpp_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
-cpp_item_name(declaration(_, _, _, [var(N, fn(_, _, _), _)|_]), N) :- atom(N).
+cpp_c_names([I|Is]) :- forall(cpp_item_fn(I, N, Ps, V), ( ( '$cpp_cname'(N) -> true ; asserta('$cpp_cname'(N)) ), assertz('$cpp_clink'(N, Ps, V)) )), cpp_c_names(Is).
+cpp_item_fn(function(_, _, _, N, Ps, V, _), N, Ps, V) :- atom(N).
+cpp_item_fn(declaration(_, _, _, Vs), N, Ps, V) :- member(var(N, fn(_, Ps, V), _), Vs), atom(N).
 cpp_c_name(N) :- '$cpp_cname'(N), !.
+%% C LINKAGE IS ONE FUNCTION'S, NOT ITS NAME'S (1.6.196; [dcl.link]/6 and /7: of the functions of one name one has C linkage, and an
+%% overload of other parameters is a C++ function): `extern "C" int f(int); int f(double x) { ... }' were both `f', an `invalid
+%% redefinition of function 'f'', and `int close(Foo &);' beside <unistd.h>'s gave `close(99)' the program's function with no
+%% word. The functions of C linkage by their parameters, '$cpp_clink'(Name, Params, Ellipsis), of the units' blocks, and those of
+%% the library's headers, whose indexes are read before the symbols are noted (cpp_c_headers/1): such a function keeps the bare
+%% name, its symbol, and each other of the name is `F.Key' (cpp_fn_name/4, cpp_fn_overloaded/1) with its Itanium symbol
+cpp_c_any(N) :- ( cpp_c_name(N) -> true ; catch(cpp_header_c_name(N), _, fail) ), !.
+cpp_c_decl(N, Ps, V) :- '$cpp_clink'(N, Ps, V).
+cpp_c_decl(N, Ps, V) :- \+ '$cpp_clink'(N, _, _), catch(cpp_header_c_name(N), _, fail), ( Q = '$cpp_hdr_ns'(N, P), H = '$cpp_hdr'(N, I) ; Q = '$cpp_hdr_ast_ns'(N, P), H = '$cpp_hdr_ast'(N, I) ),
+    findall(P, catch(Q, _, fail), Pts), memberchk(c, Pts), findall(I, catch(H, _, fail), Is), cpp_cross_zip(Is, Pts, IPs), member(I1-c, IPs), cpp_item_fn(I1, N, Ps, V).
+%% ... a function of these parameters is the one of C linkage, or nothing says which one is
+cpp_c_keeps(N, Ps, V) :- cpp_c_any(N), findall(c(Ps1, V1), cpp_c_decl(N, Ps1, V1), Cs), ( Cs == [] -> true ; \+ is_list(Ps) -> true ; member(c(Ps1, V1), Cs), is_list(Ps1), \+ cpp_params_surely_differ(Ps1, Ps), ( catch(( cpp_redef_sig(Ps1, false, S1), cpp_redef_sig(Ps, false, S2) ), _, fail) -> S1 == S2 ; true ), ( V == any -> true ; ck_c_variadic(V) -> ck_c_variadic(V1) ; \+ ck_c_variadic(V1) ) ), !.
+cpp_c_headers(Units) :- ( '$cpp_fn'(N, _, _, _, _), N \== main, \+ cpp_c_name(N) -> cpp_lib_names_load(Units) ; true ).
 %% C LINKAGE IN THE PROGRAM'S OWN HEADER AND IN A NAMESPACE (1.6.146; [dcl.link]/6, a later declaration of a name keeps
 %% the linkage that its first one gave it): an `extern "C"' block's names there are C names too, as a unit's own block's
 %% are (cpp_note_fns/1). byval.h declares `int here(T t);' in an `extern "C"' block and byval_main.cpp defines it with no
 %% linkage words: 1.6.140 named the definition `_Z4here1T', and clang++'s call of `here' found nothing at the link
-cpp_note_c_linkage([]).
-cpp_note_c_linkage([I|Is]) :-
-    (   I = extern_c(_, Js), is_list(Js) -> cpp_c_names(Js), cpp_note_c_linkage(Js)
-    ;   ( I = namespace(_, _, Js) ; I = include(_, _, file(_, _, unit(Js))) ), is_list(Js) -> cpp_note_c_linkage(Js)
+cpp_note_c_linkage([], _).
+cpp_note_c_linkage([I|Is], P) :-
+    (   I = extern_c(_, Js), is_list(Js) -> cpp_c_names(Js), ( P == [] -> true ; cpp_c_keyed(Js, P) ), cpp_note_c_linkage(Js, P)
+    ;   I = namespace(_, N0, Js), is_list(Js) -> ( N0 = inline(N) -> true ; N = N0 ), append(P, [N], P1), cpp_note_c_linkage(Js, P1)
+    ;   I = include(_, _, file(_, _, unit(Js))), is_list(Js) -> cpp_note_c_linkage(Js, P)
     ;   true ),
-    cpp_note_c_linkage(Is).
+    cpp_note_c_linkage(Is, P).
+%% ... one in a namespace whose overloads of the name go by the namespace's key, `n.h' (cpp_ns_quals/2), is a candidate of the key's set
+%% by its own name (1.6.196): `namespace n { extern "C" int h(int); int h(double); }' beside `int h(const char *);' at file scope
+cpp_c_keyed(Js, P) :- forall(( member(J, Js), cpp_item_fn(J, N, Ps, V), append(_, [S|Q], P), append([S|Q], [N], KP), atomic_list_concat(KP, '.', K), '$cpp_fn'(K, _, _, _, _) ),
+    ( assertz('$cpp_ckeyed'(K, Ps, N)), ( J = function(_, _, R, _, _, _, _) -> true ; J = declaration(_, _, _, Vs), member(var(N, fn(R, Ps, V), _), Vs) -> true ), cpp_fn_put(K, Ps, none, decl(R, V)) )).
 %% the name a free function is emitted and called under: its own, unless the name has two definitions of
 %% different parameters and this item is one of them
-cpp_fn_name(F, _, _, F) :- cpp_c_name(F), !.
+cpp_fn_name(F, Ps, _, F) :- cpp_c_keeps(F, Ps, any), !.
+cpp_fn_name(F, Ps, _, N) :- '$cpp_ckeyed'(F, Ps1, N), Ps1 == Ps, !.
 cpp_fn_name(F, Ps, no, Name) :- cpp_mangled_name(F, Ps, Name), !.                        % declared here and DEFINED in the shipped library: its own C++ symbol
 cpp_fn_name(F, Ps, no, Name) :- ( catch('$cpp_ita'(F, _, _), _, fail) ; catch('$cpp_ita_late'(F, _, _, _, _, _), _, fail) ), cpp_params_key(Ps, K0), \+ '$cpp_fn'(F, K0, _, yes, _),
     ( '$cpp_ita'(F, K0, S) -> true ; atom_concat(K0, '.z', K1), '$cpp_ita'(F, K1, S) -> true ; cpp_ita_late_now(F, K0, S) ), !, Name = S.   % THE PROGRAM DECLARES IT AND ANOTHER UNIT DEFINES IT (1.6.140): its Itanium symbol, declared at its use (cpp_use_mangled/3)
