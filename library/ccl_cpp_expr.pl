@@ -183,6 +183,11 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
 cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
+%% `T({ a, b })' OF AN AGGREGATE IS THE COPY OF `T{ a, b }' ([dcl.init.general]/16.6.2, [over.best.ics]/4; 1.6.196): the list makes the
+%% parameter of T's copy or move constructor, which the elision takes away -- `Q({ 4, 3, 2, 1 })' and `new Q({ 1, 2, 3, 4 })' over a plain struct
+%% gave the list to the first member, `excess elements in scalar initializer'
+cpp_expr(Ctx, call(id(C), [init(Items)]), E) :- atom(C), \+ cpp_local(C), cpp_paren_list(base([], [typedef(C)]), Items), !, ( findall(V, member(item([], V), Items), Vs), length(Items, N), length(Vs, N) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, compound_lit(base([], [typedef(C)]), init(Items)), E) ).
+cpp_expr(Ctx, new(T, [init(Items)]), E) :- cpp_paren_list(T, Items), \+ cpp_designated_items(Items), !, findall(V, member(item([], V), Items), Vs), cpp_expr(Ctx, new_brace(T, Vs), E).
 %% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
 %% whatever its braces would do -- C++17's aggregate `struct X { X() = delete; int a; }' is `call to deleted constructor of
 %% 'X'' for `X()', and a plain struct with a const or a reference member `call to implicitly-deleted default constructor of
@@ -2941,6 +2946,9 @@ cpp_type_call(T, As, E) :- ( As = [X1] -> cpp_void_cast_check(functional, T, X1)
 %% one value of the record type T itself, its top-level qualifiers aside: the inference's type, else the desugaring's
 cpp_record_own_value(X, T) :- ( catch(ccl_type_of(X, XT0), _, fail), XT0 \== unknown -> true ; catch(cpp_arg_type(X, XT0), _, fail), XT0 \== unknown ),
     ccl_unref(XT0, XT1), ( XT1 = base(_, S) -> cpp_same_type(base([], S), T) ; cpp_same_type(XT1, T) ), !.
+%% the type of an aggregate, a class's or a plain struct's, in the program's code; an empty list is the type's own `T()' road
+cpp_paren_list(T, Items) :- nb_getval('$cpp_in_lib', no), is_list(Items), T = base(_, [typedef(C)]), atom(C),
+    ( catch(cpp_class_l(C, cls(_, _, _, _, _)), _, fail) -> cpp_aggregate_class(C) ; catch(ccl_tag(C, Data), _, fail), Data = [_|_], \+ ccl_is_enum_tag(Data) ), !.
 cpp_tag_takes(Ms, As) :- ( Ms == [] -> ( As == [] -> true ; As = [_] ) ; ccl_is_enum_tag(Ms) -> ( As == [] -> true ; As = [_] ) ; length(As, K), length(Ms, N), K =< N -> true ; cpp_tag_elided(Ms, As) ).
 %% ... or more items than members where its record members take theirs by brace elision (1.6.69; [dcl.init.aggr]/16): `O{8, &g, 10}'
 %% over `struct O { R a; int z; }' and `struct R { int k; int *p; }' was a call of `O', `no owner behind'

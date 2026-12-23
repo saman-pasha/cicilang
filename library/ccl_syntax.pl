@@ -4824,6 +4824,7 @@ ccl_mlines_note(_, _).
 %% AN EMPTY MEM-INITIALIZER'S BRACES OR PARENTHESES (1.6.98): `c{}' and `c()' read as one form, `init(c, [])', and the note keeps
 %% which it was, e(Name, Line, Kind), for the words of a reference member's (cpp_ref_member_lists/3)
 ccl_einit_note(N, [], L, K) :- atom(N), integer(L), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ( nb_current('$ccl_einits', E0) -> true ; E0 = [] ), nb_setval('$ccl_einits', [e(N, L, K)|E0]).
+ccl_einit_note(N, As, L, K) :- As = [_, _|_], atom(N), integer(L), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_std_at_least(20), !, ( nb_current('$ccl_minits', E0) -> true ; E0 = [] ), nb_setval('$ccl_minits', [m(N, L, K, As)|E0]).   % ... and of a list of several, below C++20, where parentheses are no aggregate's (1.6.196, cpp_paren_agg_inits/3)
 ccl_einit_note(_, _, _, _).
 %% ... C's flexible array member, which waits for a member after it in its record ('$ccl_fam': its name, its type's words and its line)
 ccl_mf_fam_note(M, Sp) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(member(T, N, none), M), atom(N), compound(T), T = arr(none, _), !,
