@@ -204,7 +204,7 @@ ir_btag_stmts([S0|Ss0], Dups, Map0, [S|Ss], Map) :-
 %% ck_library_fn/1). None was emitted, and a call of one was an undefined symbol at the link.
 ir_header_defs(Units0, Units) :-
     cpp_reset('$ir_hlib'/1),
-    findall(I, ( member(unit(Is), Units0), member(I, Is), I = include(_, _, _) ), Incs),
+    findall(I, ( member(unit(Is), Units0), member(I, Is), I = include(_, _, _) ), Incs), ( ir_dbg_on(_) -> ir_dbg_own_hdrs(Incs, [], Hs), nb_setval('$ir_dbg_hdrs', Hs) ; true ),
     ir_hdr_incs(Incs, no, none, [], _, Cs, []),
     (   Cs == []
     ->  Units = Units0
@@ -215,6 +215,12 @@ ir_header_defs(Units0, Units) :-
         ir_hdr_take(As, Ds, [], T0, R0, R2), ir_hdr_grow(Cands, Own, Ds, T0, R2, T), ir_hdr_unused(Cands, Own, T),
         keysort(T, Sorted), findall(I, member(_-I, Sorted), Sel),
         ( Sel == [] -> Units = Units0 ; Units = [unit(Sel)|Units0] ) ).
+%% ... the program's own headers' files, for the places of their types (-g, 1.6.196)
+ir_dbg_own_hdrs([], Hs, Hs).
+ir_dbg_own_hdrs([I|Is], Hs0, Hs) :-
+    (   I = include(_, _, file(P, _, U0)), atom(P), \+ memberchk(P, Hs0), \+ ir_hdr_lib_path(P), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js) -> ir_dbg_own_hdrs(Js, [P|Hs0], Hs1)
+    ;   Hs1 = Hs0 ),
+    ir_dbg_own_hdrs(Is, Hs1, Hs).
 %% ... clang's overloadable functions of the unit and of its headers' reads (ccl_ovl_note/3), Symbol-o(Name, Symbol, Type)
 ir_ovl_notes([I|Is], O) :- ( I = '$gnu_folds'(Fs) -> member(ovl(F, _, N, T), Fs), O = N-o(F, N, T) ; I = include(_, _, file(_, _, unit(Js))), ir_ovl_notes(Js, O) ).
 ir_ovl_notes([_|Is], O) :- ir_ovl_notes(Is, O).
@@ -378,6 +384,7 @@ ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), n
     nb_setval('$ir_dbg_md', []), nb_setval('$ir_dbg_n', 5), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_fn_line', 0), nb_setval('$ir_dead_warns', []),
     nb_setval('$ir_dbg_types', []), nb_setval('$ir_dbg_globals', []), nb_setval('$ir_dbg_retained', []), nb_setval('$ir_dbg_gvars', []), nb_setval('$ir_dbg_args', []), nb_setval('$ir_gline', 0), nb_setval('$ir_dbg_nss', []), nb_setval('$ir_dbg_smembers', []),
     nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_scopes', []), nb_setval('$ir_dbg_top', no), nb_setval('$ir_dbg_traps', []),
+    nb_setval('$ir_dbg_placed', none), nb_setval('$ir_dbg_in', none), nb_setval('$ir_dbg_ref', none), nb_setval('$ir_dbg_vlan', none),
     nb_setval('$ir_masm', []),                                            % the module's asm lines (0.215, ir_module_asm/1)
     ir_arch_init.
 ir_get(K, V) :- nb_getval(K, V).                                       % every '$ir_*' key is set by ir_reset / ir_function
@@ -720,8 +727,11 @@ ir_dbg_begin(Name, Line, Ret, Params, Att) :-
     (   ir_dbg_on(_), \+ catch(cpp_library_function(Name), _, fail)
     ->  ( ccl_line_plain(Line, HP, L) -> true ; HP = none, ( integer(Line), Line > 0 -> L = Line ; L = 0 ) ),
         ir_dbg_fn_scope(Name, Src, Scope), ir_dbg_escape(Src, EN),
-        ( ir_dbg_full -> ir_dbg_fn_type(Ret, Params, FT) ; FT = '!4' ), ( HP == none -> ir_dbg_def_file(Name, FRef) ; ir_dbg_hfile(HP, FRef) ), nb_setval('$ir_dbg_file', FRef), ir_dbg_next(SP),
-        atomic_list_concat(['!', SP, ' = distinct !DISubprogram(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', L, ', type: ', FT, ', scopeLine: ', L, ', flags: DIFlagPrototyped, spFlags: DISPFlagDefinition, unit: !0)'], T),
+        ( nb_current('$ir_fsig', c(_, _, _, FV)) -> true ; FV = false ),
+        ( ir_dbg_full -> ( ir_variadic(FV) -> FV1 = true ; FV1 = false ), ir_dbg_fn_type(Ret, Params, FV1, FT0), ir_dbg_next(FK), atom_concat('!', FK, FT), atomic_list_concat([FT, ' = ', FT0], FTT), ir_dbg_md(FTT) ; FT = '!4' ), ( HP == none -> ir_dbg_def_file(Name, FRef) ; ir_dbg_hfile(HP, FRef) ), nb_setval('$ir_dbg_file', FRef), ir_dbg_next(SP),
+        ( nb_current('$ir_fn_sto', static) -> SF = 'DISPFlagLocalToUnit | DISPFlagDefinition' ; SF = 'DISPFlagDefinition' ),   % a static function is its unit's own (1.6.196): two units' of one name were not told apart
+        ( ccl_lang(c), nonvar(FV), FV = q(_, FAs), is_list(FAs), memberchk(noproto, FAs) -> PF = '' ; PF = ', flags: DIFlagPrototyped' ),
+        atomic_list_concat(['!', SP, ' = distinct !DISubprogram(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', L, ', type: ', FT, ', scopeLine: ', L, PF, ', spFlags: ', SF, ', unit: !0)'], T),
         ir_dbg_md(T), nb_setval('$ir_dbg_sp', sp(SP, L)), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_dbg_scopes', []), nb_setval('$ir_dbg_top', yes), atom_concat(' !dbg !', SP, Att)
     ;   nb_setval('$ir_dbg_sp', none), Att = '' ).
 %% THE FILE A DEFINITION IS DESCRIBED IN: its header's, where a header defines it ('$ir_hfile'/2, ir_header_defs/2; 0.213),
@@ -743,11 +753,11 @@ ir_dbg_fn_scope(Name, Src, Scope) :-
         ;   D = free(P, Src) -> ir_dbg_ns_ref(P, '!3', Scope)
         ;   Src = Name, Scope = '!3' )
     ;   Src = Name, Scope = '!3' ).
-%% the type of a function: its result (`null' for void) and its parameters' types
-ir_dbg_fn_type(Ret, Params, FT) :-
+%% the type of a function: its result (`null' for void) and its parameters' types, and a `null' for what `...' and C's `()' leave open (1.6.196)
+ir_dbg_fn_type(Ret, Params, V, T) :-
     findall(R, ( member(P, [param(Ret, '$ret')|Params]), arg(1, P, PT), ( catch(ir_dbg_type(PT, R0), _, fail) -> R = R0 ; R = null ) ), Rs0),
-    ( Rs0 = [_|_] -> Rs = Rs0 ; Rs = [null] ), atomic_list_concat(Rs, ', ', RJ), ir_dbg_next(K),
-    atomic_list_concat(['!', K, ' = !DISubroutineType(types: !{', RJ, '})'], T), ir_dbg_md(T), atom_concat('!', K, FT).
+    ( ( ir_variadic(V) ; nonvar(V), V = q(_, As), is_list(As), memberchk(noproto, As) ) -> Rs1 = [null] ; Rs1 = [] ),
+    append(Rs0, Rs1, Rs), atomic_list_concat(Rs, ', ', RJ), atomic_list_concat(['!DISubroutineType(types: !{', RJ, '})'], T).
 %% THE LEXICAL BLOCKS (0.130): a block of statements is a `DILexicalBlock' inside the scope around it, which its variables and
 %% its instructions' locations name -- but the function's own body, whose scope is the subprogram ('$ir_dbg_top')
 ir_dbg_scope(SP, Sc) :- ( nb_getval('$ir_dbg_scopes', [Sc0|_]) -> Sc = Sc0 ; Sc = SP ).
@@ -775,23 +785,25 @@ ir_dbg_esc([C|Cs], Es) :- ( ( C =:= 34 ; C =:= 92 ) -> Es = [92, C|Es1] ; Es = [
 %% the function's), its own location even in the prologue.
 ir_dbg_var(_, _, Addr) :- sub_atom(Addr, 0, 1, _, '@'), !.                  % a static local: described as a global (ir_dbg_static_local)
 ir_dbg_var(N, T, Addr) :-
-    (   nb_getval('$ir_dbg_sp', sp(SP, L0)), ir_dbg_full, atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ir_dbg_type(T, TI), _, fail)
+    (   nb_getval('$ir_dbg_sp', sp(SP, L0)), ir_dbg_full, atom(N), \+ sub_atom(N, 0, 1, _, '$'), ir_dbg_vla(T, T1), catch(ir_dbg_type(T1, TI), _, fail)
     ->  nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1 ; L = L0 ),
         ( nb_getval('$ir_dbg_args', As), memberchk(N-K, As) -> atomic_list_concat([', arg: ', K], ArgT) ; ArgT = '' ),
         ( N == this -> FlT = ', flags: DIFlagArtificial | DIFlagObjectPointer' ; FlT = '' ),
         ir_dbg_scope(SP, Sc), ir_dbg_next(V), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef0), ir_dbg_at(L, FRef0, LP, FRef),
         atomic_list_concat(['!', V, ' = !DILocalVariable(name: "', EN, '"', ArgT, ', scope: !', Sc, ', file: ', FRef, ', line: ', LP, ', type: ', TI, FlT, ')'], Text), ir_dbg_md(Text),
-        ir_dbg_name_col(L, N, C), ir_dbg_loc_at(L, C, Sc, M),
-        ir_note_extern('llvm.dbg.declare', raw('declare void @llvm.dbg.declare(metadata, metadata, metadata)')),
-        ( ir_terminated(yes) -> ir_label(Lb), ir_emit([Lb, ':']), ir_set_term(no) ; true ),
-        ir_emit(['  call void @llvm.dbg.declare(metadata ptr ', Addr, ', metadata !', V, ', metadata !DIExpression()), !dbg !', M])
+        ir_dbg_name_col(L, N, C), ir_dbg_loc_at(L, C, Sc, M), ir_dbg_declare(Addr, V, M)
     ;   true ).
-ir_dbg_global(N, T, Att) :-
+ir_dbg_declare(Addr, V, M) :-
+    ir_note_extern('llvm.dbg.declare', raw('declare void @llvm.dbg.declare(metadata, metadata, metadata)')),
+    ( ir_terminated(yes) -> ir_label(Lb), ir_emit([Lb, ':']), ir_set_term(no) ; true ),
+    ir_emit(['  call void @llvm.dbg.declare(metadata ptr ', Addr, ', metadata !', V, ', metadata !DIExpression()), !dbg !', M]).
+ir_dbg_global(N, T, Sto, Att) :-
     (   ir_dbg_on(_), ir_dbg_full, atom(N), \+ sub_atom(N, 0, 1, _, '$'), ir_dbg_global_scope(N, Src, Scope, DeclAtt), catch(ir_dbg_type(T, TI), _, fail)
     ->  (   nb_getval('$ir_dbg_gvars', Gv), memberchk(N-E0, Gv) -> E = E0             % a tentative definition and the definition: one variable
         ;   nb_getval('$ir_gline', L),
             ir_dbg_next(G), ir_dbg_next(E), ir_dbg_escape(Src, EN), ir_dbg_def_file(N, FRef0), ir_dbg_at(L, FRef0, LP, FRef),
-            atomic_list_concat(['!', G, ' = distinct !DIGlobalVariable(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', LP, ', type: ', TI, ', isLocal: false, isDefinition: true', DeclAtt, ')'], GT), ir_dbg_md(GT),
+            ( Sto == static -> Lc = true ; Lc = false ),   % a static object is its unit's own (1.6.196)
+            atomic_list_concat(['!', G, ' = distinct !DIGlobalVariable(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', LP, ', type: ', TI, ', isLocal: ', Lc, ', isDefinition: true', DeclAtt, ')'], GT), ir_dbg_md(GT),
             atomic_list_concat(['!', E, ' = !DIGlobalVariableExpression(var: !', G, ', expr: !DIExpression())'], ET), ir_dbg_md(ET),
             nb_getval('$ir_dbg_globals', Gs), nb_setval('$ir_dbg_globals', [E|Gs]), nb_getval('$ir_dbg_gvars', Gv1), nb_setval('$ir_dbg_gvars', [N-E|Gv1]) ),
         atom_concat(', !dbg !', E, Att)
@@ -863,13 +875,22 @@ ir_dbg_retain([M0|Ms0], Rs, [M|Ms]) :-
 %% with no description here is described by its size alone.
 ir_dbg_type(T, Ref) :- ir_dbg_key(T, K), nb_getval('$ir_dbg_types', Ts), ( memberchk(K-Ref0, Ts) -> Ref = Ref0 ; ir_dbg_type_new(T, K, Ref) ).
 ir_dbg_key(base(Q, [S]), tag(F, N, Cv)) :- compound(S), functor(S, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, S, N), atom(N), N \== anon, !, ir_dbg_cv(Q, Cv).
-ir_dbg_key(base(Q, [typedef(N)]), K) :- atom(N), !, ir_dbg_cv(Q, Cv),   % C++'s class name: its tag, one type
-    ( catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [X])), _, fail), compound(X), functor(X, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, X, N) -> K = tag(F, N, Cv) ; K = typedef(N, Cv) ).
+ir_dbg_key(base(Q, [typedef(N)]), K) :- atom(N), !, ir_dbg_cv(Q, Cv),   % C++'s class name: its tag, one type; C's `typedef struct N { ... } N;' is a name beside the tag's (1.6.196)
+    ( ccl_lang(cpp), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [X])), _, fail), compound(X), functor(X, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, X, N) -> K = tag(F, N, Cv) ; K = typedef(N, Cv) ).
+ir_dbg_key(base(Q, S), base(Cv, S)) :- !, ir_dbg_cv(Q, Cv).
+ir_dbg_key(ptr(Q, E), ptr(Cv, K)) :- !, ir_dbg_cv(Q, Cv), ir_dbg_key(E, K).
+ir_dbg_key(arr(N, E), arr(N, K)) :- !, ir_dbg_key(E, K).
+ir_dbg_key(fn(R, Ps, V), fn(KR, Ks, V)) :- is_list(Ps), !, ir_dbg_key(R, KR), findall(K, ( member(P, Ps), compound(P), arg(1, P, PT), ir_dbg_key(PT, K) ), Ks).
 ir_dbg_key(T, T).
+ir_dbg_cv_tag(const, 'DW_TAG_const_type').
+ir_dbg_cv_tag(volatile, 'DW_TAG_volatile_type').
+ir_dbg_cv_tag(restrict, 'DW_TAG_restrict_type').
+ir_dbg_cv_tag('_Atomic', 'DW_TAG_atomic_type').
 %% a name of the desugaring's for one that a block declares, `C.local_7' (cpp_enum_local_name/6, 1.6.193), as the program writes it
 ir_src_name(N, N1) :- atom(N), sub_atom(N, B, _, _, '.local_'), B > 0, !, sub_atom(N, 0, B, _, N1).
 ir_src_name(N, N).
-ir_dbg_cv(Q, Cv) :- findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Cv).
+ir_dbg_cv(Q, Cv) :- is_list(Q), !, findall(X, ( member(X, [const, volatile, restrict, '_Atomic']), memberchk(X, Q) ), Cv).
+ir_dbg_cv(_, []).
 ir_dbg_type_new(T, K, Ref) :-
     (   ccl_resolve_type(T, base(Q, [void])), ir_dbg_cv(Q, []) -> Ref = null, ir_dbg_type_keep(K, Ref)
     ;   ir_dbg_next(N), atom_concat('!', N, Ref), ir_dbg_type_keep(K, Ref),
@@ -877,35 +898,49 @@ ir_dbg_type_new(T, K, Ref) :-
 ir_dbg_type_keep(K, Ref) :- nb_getval('$ir_dbg_types', Ts), nb_setval('$ir_dbg_types', [K-Ref|Ts]).
 ir_dbg_sized(T, Ref, Text) :- ( catch(ccl_size_of(T, B), _, fail), integer(B) -> Bits is B * 8 ; Bits = 0 ),
     atomic_list_concat([Ref, ' = !DIBasicType(name: "?", size: ', Bits, ', encoding: DW_ATE_unsigned)'], Text).
-ir_dbg_type_text(base(Q, S), Ref, Text) :- ( memberchk(const, Q) ; memberchk(volatile, Q) ), !,
-    ( memberchk(const, Q) -> Tag = 'DW_TAG_const_type', ir_dbg_drop(Q, const, Q1) ; Tag = 'DW_TAG_volatile_type', ir_dbg_drop(Q, volatile, Q1) ),
-    ir_dbg_type(base(Q1, S), B), atomic_list_concat([Ref, ' = !DIDerivedType(tag: ', Tag, ', baseType: ', B, ')'], Text).
+%% ... EACH QUALIFIER A TYPE OF ITS OWN, IN CLANG'S ORDER (1.6.196; CGDebugInfo::CreateQualifiedType): const, volatile, restrict, then
+%% _Atomic's own type, of a pointer as of a base type -- `const char *const name' was described as `const char *', an `_Atomic int'
+%% as an int --; and A POINTER TO A FUNCTION BY THE FUNCTION'S TYPE: `int (*fp)(int, const char *)' was `void (*)()'
+ir_dbg_type_text(T, Ref, Text) :- ( T = base(Q, S) -> T1 = base(Q1, S) ; T = ptr(Q, E) -> T1 = ptr(Q1, E) ), ir_dbg_cv(Q, [X|_]), !,
+    ir_dbg_cv_tag(X, Tag), ir_dbg_drop(Q, X, Q1),
+    ir_dbg_type(T1, B), atomic_list_concat([Ref, ' = !DIDerivedType(tag: ', Tag, ', baseType: ', B, ')'], Text).
 ir_dbg_type_text(base(_, [typedef(N)]), Ref, Text) :- atom(N), ccl_resolve_type(base([], [typedef(N)]), R), R \= base(_, [typedef(_)]),
-    \+ ( R = base(_, [X]), compound(X), arg(1, X, N) ), !,                                         % C++'s class name is its class, never a typedef of it
-    ir_dbg_type(R, B), ir_dbg_escape(N, EN), atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_typedef, name: "', EN, '", file: !3, baseType: ', B, ')'], Text).
-ir_dbg_type_text(ptr(_, E), Ref, Text) :- !, ( ccl_resolve_type(E, fn(_, _, _)) -> B = '!4' ; ir_dbg_type(E, B) ),
+    \+ ( ccl_lang(cpp), R = base(_, [X]), compound(X), arg(1, X, N) ), !,                          % C++'s class name is its class, never a typedef of it
+    ( ir_dbg_place(typedef, N, FL, Pl) -> ir_dbg_refer(Pl, ir_dbg_type(R, B)) ; FL = ', file: !3', ir_dbg_type(R, B) ), ir_dbg_escape(N, EN),
+    atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_typedef, name: "', EN, '"', FL, ', baseType: ', B, ')'], Text).
+ir_dbg_type_text(ptr(_, E), Ref, Text) :- !, ir_dbg_type(E, B),
     atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: ', B, ', size: 64)'], Text).
+ir_dbg_type_text(fn(R, Ps, V), Ref, Text) :- !, ir_dbg_fn_type(R, Ps, V, FT), atomic_list_concat([Ref, ' = ', FT], Text).
 ir_dbg_type_text(ref(_, E), Ref, Text) :- !, ir_dbg_type(E, B), atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_reference_type, baseType: ', B, ', size: 64)'], Text).
 ir_dbg_type_text(rref(_, E), Ref, Text) :- !, ir_dbg_type(E, B), atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_rvalue_reference_type, baseType: ', B, ', size: 64)'], Text).
-ir_dbg_type_text(arr(NE, E), Ref, Text) :- ir_arr_count(NE, K), !, ir_dbg_type(E, B), ( catch(ccl_size_of(E, ES), _, fail), integer(ES) -> Bits is K * ES * 8 ; Bits = 0 ),
-    ir_dbg_next(SR), atomic_list_concat(['!', SR, ' = !DISubrange(count: ', K, ')'], ST), ir_dbg_md(ST),
-    atomic_list_concat([Ref, ' = !DICompositeType(tag: DW_TAG_array_type, baseType: ', B, ', size: ', Bits, ', elements: !{!', SR, '})'], Text).
+%% AN ARRAY OF ARRAYS IS ONE TYPE OF AS MANY SUBRANGES (1.6.196), as clang describes it -- `int m[2][3]' was an array of two arrays,
+%% each described apart --, a bound that is not there -1 and a VARIABLE LENGTH ARRAY'S the artificial variable that holds it
+%% (ir_dbg_vla/2): its type was `?', and a debugger showed zeros for its elements
+ir_dbg_type_text(arr(NE, E), Ref, Text) :- !, ir_dbg_dims(arr(NE, E), SRs, El), ir_dbg_type(El, B),
+    ( ir_arr_count(NE, _), catch(ccl_size_of(arr(NE, E), AB), _, fail), integer(AB), AB > 0 -> Bits is AB * 8, atom_concat(', size: ', Bits, SzT) ; SzT = '' ),
+    atomic_list_concat(SRs, ', !', SRJ), atomic_list_concat([Ref, ' = !DICompositeType(tag: DW_TAG_array_type, baseType: ', B, SzT, ', elements: !{!', SRJ, '})'], Text).
 ir_dbg_type_text(base(_, [vec(K, N, E)]), Ref, Text) :- !, ir_dbg_type(E, B), ccl_size_of(base([], [vec(K, N, E)]), VB), Bits is VB * 8,   % a vector (0.162): DWARF's array flagged a vector, as clang describes it
     ir_dbg_next(SR), atomic_list_concat(['!', SR, ' = !DISubrange(count: ', N, ')'], ST), ir_dbg_md(ST),
     atomic_list_concat([Ref, ' = !DICompositeType(tag: DW_TAG_array_type, baseType: ', B, ', size: ', Bits, ', flags: DIFlagVector, elements: !{!', SR, '})'], Text).
 ir_dbg_type_text(base(_, [struct(Tag, Ms0)]), Ref, Text) :- ir_dbg_tag_members(Tag, Ms0, Ms), !, ir_dbg_composite(struct, Tag, Ms, Ref, Text).
 ir_dbg_type_text(base(_, [union(Tag, Ms0)]), Ref, Text) :- ir_dbg_tag_members(Tag, Ms0, Ms), !, ir_dbg_composite(union, Tag, Ms, Ref, Text).
 ir_dbg_type_text(base(_, [E]), Ref, Text) :- compound(E), ccl_enum_spec_members(E, Ms0), arg(1, E, Tag), ir_dbg_tag_members(Tag, Ms0, Ms), !,
-    ( atom(Tag), Tag \== anon -> ir_dbg_tag_scope(Tag, TN, ScT), ir_dbg_escape(TN, EN), atomic_list_concat([', name: "', EN, '"', ScT], NameT0) ; NameT0 = '' ),
+    ( atom(Tag), Tag \== anon -> ir_dbg_tag_scope(Tag, TN, ScT), ir_dbg_escape(TN, EN), atomic_list_concat([', name: "', EN, '"', ScT], NameT0) ; ir_dbg_anon_scope(NameT0) ),
+    ( ir_dbg_tag_place(Tag, enum(Ms), FL, _) -> true ; FL = ', file: !3' ),
     ( ( functor(E, enum_class, _) ; catch(ccl_scoped_enum(Tag), _, fail) ) -> atom_concat(NameT0, ', flags: DIFlagEnumClass', NameT) ; NameT = NameT0 ),
     findall(I, ( member(enumerator(EN0, _), Ms), atom(EN0), catch(ccl_enum_value(EN0, V0), _, fail), integer(V0), ir_dbg_next(I), ir_src_name(EN0, EN1), ir_dbg_escape(EN1, EE), atomic_list_concat(['!', I, ' = !DIEnumerator(name: "', EE, '", value: ', V0, ')'], IT), ir_dbg_md(IT) ), Is),
     ( Is == [] -> Els = '!{}' ; atomic_list_concat(Is, ', !', IJ), atomic_list_concat(['!{!', IJ, '}'], Els) ),
     ( memberchk(enum_base(UT), Ms) -> true ; UT = base([], [int]) ), ir_dbg_type(UT, IB), ( catch(ccl_size_of(UT, UB), _, fail), integer(UB) -> UBits is UB * 8 ; UBits = 32 ),
-    atomic_list_concat([Ref, ' = !DICompositeType(tag: DW_TAG_enumeration_type', NameT, ', file: !3, size: ', UBits, ', baseType: ', IB, ', elements: ', Els, ')'], Text).
+    atomic_list_concat([Ref, ' = !DICompositeType(tag: DW_TAG_enumeration_type', NameT, FL, ', size: ', UBits, ', baseType: ', IB, ', elements: ', Els, ')'], Text).
+%% ... A TAG THAT IS DECLARED ONLY, `struct Op *op', is a declaration of its name (1.6.196), where it was a type of no name, `?'
+ir_dbg_type_text(base(_, [S]), Ref, Text) :- compound(S), functor(S, F, _), memberchk(F-TagKind, [struct-'DW_TAG_structure_type', union-'DW_TAG_union_type', enum-'DW_TAG_enumeration_type']), arg(1, S, Tag), atom(Tag), Tag \== anon, !,
+    ir_dbg_tag_scope(Tag, TN, ScT), ir_dbg_escape(TN, EN), ( ir_dbg_tag_place(Tag, decl, FL, _) -> true ; FL = ', file: !3' ),
+    atomic_list_concat([Ref, ' = !DICompositeType(tag: ', TagKind, ', name: "', EN, '"', ScT, FL, ', flags: DIFlagFwdDecl)'], Text).
 ir_dbg_type_text(base(_, [nullptr_t]), Ref, Text) :- !, atomic_list_concat([Ref, ' = !DIBasicType(tag: DW_TAG_unspecified_type, name: "decltype(nullptr)")'], Text).   % `std::nullptr_t', as clang describes it (0.206)
 ir_dbg_type_text(T, Ref, Text) :- ccl_resolve_type(T, R), R \== T, !, ir_dbg_type_text(R, Ref, Text).   % a typedef that names no type of its own, a template-id's instance: the type it is
 ir_dbg_type_text(base(_, S), Ref, Text) :- ccl_size_of(base([], S), B), integer(B), Bits is B * 8, ir_dbg_encoding(base([], S), Enc), ir_dbg_base_name(S, Name),
-    atomic_list_concat([Ref, ' = !DIBasicType(name: "', Name, '", size: ', Bits, ', encoding: ', Enc, ')'], Text).
+    ( member(bitint(K0), S), ir_llvm_major(M), M >= 23, ( K0 = int(K) -> true ; ccl_const_eval(K0, K) ) -> atom_concat(', dataSize: ', K, DT) ; DT = '' ),
+    atomic_list_concat([Ref, ' = !DIBasicType(name: "', Name, '", size: ', Bits, DT, ', encoding: ', Enc, ')'], Text).
 ir_dbg_drop(Q, X, Q1) :- findall(Y, ( member(Y, Q), Y \== X ), Q1).
 %% a tag's members: the ones written in the type term, else the tag table's (a struct named by its tag alone: `struct point *')
 ir_dbg_tag_members(_, Ms, Ms) :- is_list(Ms), !.
@@ -919,15 +954,17 @@ ir_dbg_tag_scope(Tag, Name, ScT) :-
         ;   ScT = '' )
     ;   Name = Tag, ScT = '' ).
 ir_dbg_composite(Kind, Tag, Ms, Ref, Text) :-
+    ( atom(Tag), Tag \== anon, \+ sub_atom(Tag, 0, 1, _, '$') -> ir_dbg_tag_scope(Tag, TN, ScT), ir_dbg_escape(TN, EN), atomic_list_concat([', name: "', EN, '"', ScT], NameT) ; ir_dbg_anon_scope(NameT) ),
+    ( ir_dbg_tag_place(Tag, rec(Ms), FL, Pl) -> true ; FL = ', file: !3', Pl = none ),
     ( Kind == union -> TagKind = 'DW_TAG_union_type' ; TagKind = 'DW_TAG_structure_type' ),
-    ( atom(Tag), Tag \== anon, \+ sub_atom(Tag, 0, 1, _, '$') -> ir_dbg_tag_scope(Tag, TN, ScT), ir_dbg_escape(TN, EN), atomic_list_concat([', name: "', EN, '"', ScT], NameT) ; NameT = '' ),
     Spec =.. [Kind, Tag, Ms], ( catch(ccl_size_of(base([], [Spec]), B), _, fail), integer(B) -> Bits is B * 8 ; Bits = 0 ),
+    ( nb_current('$ir_dbg_in', In0) -> true ; In0 = none ), nb_setval('$ir_dbg_in', in(Ref, Pl)),
     (   Kind == union -> ir_dbg_union_members(Ms, Ref, Is0)
     ;   catch(ccl_members_layout(Ms, Lays, _, _), _, fail) -> ir_dbg_members(Lays, Ref, Is0)
-    ;   Is0 = [] ),
+    ;   Is0 = [] ), nb_setval('$ir_dbg_in', In0),
     ( ccl_lang(cpp), atom(Tag), catch(cpp_class_l(Tag, cls(_, _, Statics, _, _)), _, fail) -> ir_dbg_static_members(Statics, Tag, Ref, SIs), append(Is0, SIs, Is) ; Is = Is0 ),
     ( Is == [] -> Els = '!{}' ; atomic_list_concat(Is, ', !', IJ), atomic_list_concat(['!{!', IJ, '}'], Els) ),
-    atomic_list_concat([Ref, ' = distinct !DICompositeType(tag: ', TagKind, NameT, ', file: !3, size: ', Bits, ', elements: ', Els, ')'], Text).
+    atomic_list_concat([Ref, ' = distinct !DICompositeType(tag: ', TagKind, NameT, FL, ', size: ', Bits, ', elements: ', Els, ')'], Text).
 %% a member's kind: a base sub-object (`$base', `$base$2' ...) is an inheritance, an anonymous member (`$anonK') a member with no
 %% name, the table pointer and the other names the compiler made are not described
 ir_dbg_member_kind(N, base) :- sub_atom(N, 0, 5, _, '$base'), !.
@@ -957,7 +994,8 @@ ir_dbg_member_text(Kind, I, N, T, TI, Off, Bits, Scope, MT) :-
     ( Kind == named -> ir_dbg_escape(N, EN), atomic_list_concat([' name: "', EN, '",'], NameT) ; NameT = '' ),
     (   Bits = bits(BO, W, _) -> OffBits is Off * 8 + BO, Store is Off * 8, atomic_list_concat([', size: ', W, ', offset: ', OffBits, ', flags: DIFlagBitField, extraData: i64 ', Store], SzT)
     ;   ( catch(ccl_size_of(T, SB), _, fail), integer(SB) -> S8 is SB * 8 ; S8 = 0 ), OffBits is Off * 8, atomic_list_concat([', size: ', S8, ', offset: ', OffBits], SzT) ),
-    atomic_list_concat(['!', I, ' = !DIDerivedType(tag: DW_TAG_member,', NameT, ' scope: ', Scope, ', file: !3, baseType: ', TI, SzT, ')'], MT).
+    ( ir_dbg_member_place(Kind, N, T, FL) -> true ; FL = ', file: !3' ),
+    atomic_list_concat(['!', I, ' = !DIDerivedType(tag: DW_TAG_member,', NameT, ' scope: ', Scope, FL, ', baseType: ', TI, SzT, ')'], MT).
 ir_dbg_union_members([], _, []).
 ir_dbg_union_members([M|Ms], Scope, Is) :-
     (   M = member(T, N, _), atom(N), ir_dbg_member_kind(N, Kind), Kind \== base, catch(ir_dbg_type(T, TI), _, fail)
@@ -973,7 +1011,138 @@ ir_dbg_encoding(T, E) :- ccl_resolve_type(T, base(_, S)),
     ;   memberchk(char, S) -> ( memberchk(unsigned, S) -> E = 'DW_ATE_unsigned_char' ; E = 'DW_ATE_signed_char' )
     ;   ir_signed(T) -> E = 'DW_ATE_signed'
     ;   E = 'DW_ATE_unsigned' ).
-ir_dbg_base_name(S, Name) :- findall(W, ( member(X, S), ( atom(X) -> W = X ; X = bitint(int(K)) -> atomic_list_concat(['_BitInt(', K, ')'], W) ; fail ) ), Ws), ( Ws == [] -> Name = '?' ; atomic_list_concat(Ws, ' ', Name) ).
+ir_dbg_base_name(S, Name) :- S = [X|Xs], Xs \== [], memberchk('_Complex', S), !, Name = complex, atom(X).   % clang's names (1.6.196): `complex', `unsigned int', `unsigned _BitInt'
+ir_dbg_base_name(S, Name) :- member(bitint(K0), S), !, ( K0 = int(K) -> true ; ccl_const_eval(K0, K) ), ( memberchk(unsigned, S) -> Name0 = 'unsigned _BitInt(' ; Name0 = '_BitInt(' ), atomic_list_concat([Name0, K, ')'], Name).
+ir_dbg_base_name([unsigned], 'unsigned int') :- !.
+ir_dbg_base_name(S, Name) :- findall(W, ( member(W, S), atom(W) ), Ws), ( Ws == [] -> Name = '?' ; atomic_list_concat(Ws, ' ', Name) ).
+%% an array's subranges, a row's after its array's; a row by its typedef's name is a type of its own, as clang's dyn_cast has it
+ir_dbg_dims(arr(NE, E), [SR|SRs], El) :- !,
+    ( ir_arr_count(NE, K) -> CT = K ; nonvar(NE), NE = vla(dbg(V)) -> atom_concat('!', V, CT) ; CT = -1 ),
+    ir_dbg_next(SR), atomic_list_concat(['!', SR, ' = !DISubrange(count: ', CT, ')'], ST), ir_dbg_md(ST), ir_dbg_dims(E, SRs, El).
+ir_dbg_dims(E, [], E).
+%% A VARIABLE LENGTH ARRAY'S BOUNDS (1.6.196): each kept in a slot of its own that `__vla_expr0' ... describes, an artificial variable,
+%% as clang keeps and describes it; the array's type names the variable, vla(dbg(V))
+ir_dbg_vla(arr(vla(NV), E), arr(vla(dbg(V)), E1)) :- nb_getval('$ir_dbg_sp', sp(SP, L0)), !,
+    ( nb_current('$ir_dbg_vlan', v(SP, K)) -> true ; K = 0 ), K1 is K + 1, nb_setval('$ir_dbg_vlan', v(SP, K1)), atom_concat('__vla_expr', K, Nm),
+    ir_dbg_type(base([], [unsigned, long]), TI), ir_dbg_scope(SP, Sc), ir_dbg_next(V),
+    atomic_list_concat(['!', V, ' = !DILocalVariable(name: "', Nm, '", scope: !', Sc, ', type: ', TI, ', flags: DIFlagArtificial)'], Text), ir_dbg_md(Text),
+    ir_fresh(R), atom_concat(R, '.vla', A), ir_alloca(A, i64), ir_ins(['store i64 ', NV, ', ptr ', A, ', align 8']),
+    nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1 ; L = L0 ), ( nb_current('$ir_col', C0) -> C = C0 ; C = 1 ), ir_dbg_loc_at(L, C, Sc, M), ir_dbg_declare(A, V, M),
+    ir_dbg_vla(E, E1).
+ir_dbg_vla(arr(N, E), arr(N, E1)) :- !, ir_dbg_vla(E, E1).
+ir_dbg_vla(T, T).
+%% A LABEL (1.6.196), where its statement stands, as clang describes one; a label that the compiler made is none
+ir_dbg_label(L, N) :-
+    (   nb_getval('$ir_dbg_sp', sp(SP, _)), ir_dbg_full, atom(N), ir_dbg_src_name(N), integer(L), L > 0
+    ->  ir_dbg_scope(SP, Sc), ir_dbg_next(K), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef0), ir_dbg_at(L, FRef0, LP, FRef), ir_dbg_name_col(L, N, C),
+        ( ir_llvm_major(V), V >= 23 -> atom_concat(', column: ', C, CT) ; CT = '' ),
+        atomic_list_concat(['!', K, ' = !DILabel(scope: !', Sc, ', name: "', EN, '", file: ', FRef, ', line: ', LP, CT, ')'], T), ir_dbg_md(T), ir_dbg_loc_at(L, C, Sc, M),
+        ir_note_extern('llvm.dbg.label', raw('declare void @llvm.dbg.label(metadata)')), ir_emit(['  call void @llvm.dbg.label(metadata !', K, '), !dbg !', M])
+    ;   true ).
+%% WHERE A TYPE, A MEMBER AND A TYPEDEF ARE DECLARED (1.6.196; DWARF's DW_AT_decl_file and DW_AT_decl_line, which a debugger's `list
+%% struct point' and `info scope' read): the lowering's tree has no line of a tag or a member, so the tokens of the file, and of the
+%% program's own headers, say it: each `struct N {', `union N {', `enum N {', `class N {', `typedef ... N;' and `using N =' by the
+%% scopes that hold it, a tag that is declared only at its first mention, and a tag's tokens to its brace, which its members are found
+%% among. A name that a macro writes is not there and has no line, as before, nor has a library header's
+ir_dbg_places :- ir_dbg_on(F), ( nb_current('$ir_dbg_placed', F) -> true ; ir_dbg_place_files(F) ).
+ir_dbg_place_files(F) :- nb_setval('$ir_dbg_placed', F), ir_xtoks_ready, nb_getval('$ir_xmax', M), ir_dbg_main_toks(1, M, Ts),
+    ir_dbg_scan(Ts, s([], [], 0, no), '!3', [], A1),
+    ( nb_current('$ir_dbg_hdrs', Hs) -> true ; Hs = [] ), ir_dbg_place_hdrs(Hs, A1, A), reverse(A, Ps), nb_setval('$ir_dbg_pls', Ps).
+ir_dbg_place_hdrs([], A, A).
+ir_dbg_place_hdrs([P|Ps], A0, A) :-
+    (   catch(read_file_to_codes(P, Cs), _, fail) -> atom_codes(Tx, Cs), atomic_list_concat(Ls, '\n', Tx), ir_dbg_lex_lines(Ls, 1, out, no, Ts), ir_dbg_scan(Ts, s([], [], 0, no), h(P), A0, A1)
+    ;   A1 = A0 ),
+    ir_dbg_place_hdrs(Ps, A1, A).
+ir_dbg_lex_lines([], _, _, _, []).
+ir_dbg_lex_lines([T|Ls], N, St, Cont, Ts) :- atom_codes(T, Cs), ir_xlex(Cs, 1, N, St, St1, Xs), ir_dbg_code_line(Xs, T, Cont, Cont1, Ts, Ts1), N1 is N + 1, ir_dbg_lex_lines(Ls, N1, St1, Cont1, Ts1).
+ir_dbg_main_toks(N, M, []) :- N > M, !.
+ir_dbg_main_toks(N, M, Ts) :- ir_dbg_main_toks_(N, M, no, Ts).
+ir_dbg_main_toks_(N, M, _, []) :- N > M, !.
+ir_dbg_main_toks_(N, M, Cont, Ts) :- atom_concat('$ir_xl:', N, KT), nb_getval(KT, Xs), atom_concat('$ir_dbg_l:', N, KL), nb_getval(KL, T), ir_dbg_code_line(Xs, T, Cont, Cont1, Ts, Ts1), N1 is N + 1, ir_dbg_main_toks_(N1, M, Cont1, Ts1).
+%% ... a line of code's tokens; a directive's, on its continuation lines too, are none
+ir_dbg_code_line(Xs, T, Cont, Cont1, Ts, Ts1) :-
+    (   ( Cont == yes ; Xs = [x(_, _, punct, '#')|_] ) -> ( sub_atom(T, _, 1, 0, '\\') -> Cont1 = yes ; Cont1 = no ), Ts = Ts1
+    ;   Cont1 = no, append(Xs, Ts1, Ts) ).
+%% the walk: s(Path, Stack, Depth, Typedef), the names that hold the token, innermost first, what each open brace put aside, how
+%% many are open, and the depth of the typedef that is read, or `no'; d(Kind, Path, Keyword, File, Line, Tokens) each place
+ir_dbg_scan([], _, _, A, A).
+ir_dbg_scan([x(L, _, K, N)|Ts], S, F, A0, A) :-
+    (   K == punct -> ir_dbg_scan_punct(N, S, S1), ir_dbg_scan(Ts, S1, F, A0, A)
+    ;   K == id -> ir_dbg_scan_id(N, L, Ts, S, F, Ts1, S1, A0, A1), ir_dbg_scan(Ts1, S1, F, A1, A)
+    ;   ir_dbg_scan(Ts, S, F, A0, A) ).
+ir_dbg_scan_punct('{', s(P, Stk, D, Td), s(P, [P|Stk], D1, Td)) :- !, D1 is D + 1.
+ir_dbg_scan_punct('}', s(_, [P|Stk], D, Td), s(P, Stk, D1, Td)) :- !, D1 is D - 1.
+ir_dbg_scan_punct(';', s(P, Stk, D, D), s(P, Stk, D, no)) :- !.
+ir_dbg_scan_punct(_, S, S).
+ir_dbg_scan_id(typedef, _, Ts, s(P, Stk, D, _), _, Ts, s(P, Stk, D, D), A, A) :- !.
+ir_dbg_scan_id(Kw, L, Ts0, s(P, Stk, D, Td), F, Ts, S, A0, A) :- memberchk(Kw, [struct, union, class, enum]), !, ir_dbg_tag_attrs(Ts0, Ts1),
+    (   Ts1 = [x(_, _, punct, '{')|Ts2] -> N = '', NL = L, Open = yes
+    ;   ir_dbg_tag_name(Ts1, N, NL, Ts3), ( ir_dbg_tag_opens(Ts3, Ts2) -> Open = yes ; Ts2 = Ts3, Open = no )
+    ;   N = none, Ts2 = Ts1, Open = none ),
+    (   Open == yes -> ir_dbg_body(Ts2, 0, B), A = [d(rec, [N|P], Kw, F, NL, B)|A0], D1 is D + 1, S = s([N|P], [P|Stk], D1, Td)
+    ;   Open == no -> ( member(d(_, [N|_], _, _, _, _), A0) -> A = A0 ; A = [d(decl, [N|P], Kw, F, NL, [])|A0] ), S = s(P, Stk, D, Td)
+    ;   A = A0, S = s(P, Stk, D, Td) ), Ts = Ts2.
+ir_dbg_scan_id(namespace, _, Ts0, s(P, Stk, D, Td), _, Ts, s(P1, [P|Stk], D1, Td), A, A) :- ccl_lang(cpp), ir_dbg_ns_name(Ts0, P, P1, Ts), !, D1 is D + 1.
+ir_dbg_scan_id(using, _, [x(L, _, id, N), x(_, _, punct, '=')|Ts], S, F, Ts, S, A, [d(typedef, [N|P], using, F, L, [])|A]) :- ccl_lang(cpp), S = s(P, _, _, _), !.
+ir_dbg_scan_id(N, L, Ts, S, F, Ts, S, A, [d(typedef, [N|P], typedef, F, L, [])|A]) :- S = s(P, _, D, D), Ts = [x(_, _, _, X)|_], memberchk(X, [';', ',', '[', '(', ')', '__attribute__', '__attribute']), !.
+ir_dbg_scan_id(_, _, Ts, S, _, Ts, S, A, A).
+ir_dbg_tag_attrs([x(_, _, id, W), x(_, _, punct, '(')|Ts], R) :- memberchk(W, ['__attribute__', '__attribute', alignas, '_Alignas', '__declspec']), !, ir_dbg_past(Ts, '(', ')', 0, R1), ir_dbg_tag_attrs(R1, R).
+ir_dbg_tag_attrs([x(_, _, punct, '['), x(_, _, punct, '[')|Ts], R) :- !, ir_dbg_past(Ts, '[', ']', 1, R1), ir_dbg_tag_attrs(R1, R).
+ir_dbg_tag_attrs([x(_, _, id, W)|Ts], R) :- memberchk(W, [class, struct]), !, ir_dbg_tag_attrs(Ts, R).   % C++'s `enum class'
+ir_dbg_tag_attrs(Ts, Ts).
+ir_dbg_past([], _, _, _, []).
+ir_dbg_past([x(_, _, K, T)|Ts], O, C, N, R) :- ( K == punct, T == O -> N1 is N + 1, ir_dbg_past(Ts, O, C, N1, R) ; K == punct, T == C -> ( N =:= 0 -> R = Ts ; N1 is N - 1, ir_dbg_past(Ts, O, C, N1, R) ) ; ir_dbg_past(Ts, O, C, N, R) ).
+ir_dbg_tag_name([x(_, _, id, _), x(_, _, punct, '::')|Ts], N, L, R) :- !, ir_dbg_tag_name(Ts, N, L, R).
+ir_dbg_tag_name([x(L, _, id, N)|Ts], N, L, R) :- ( Ts = [x(_, _, punct, '<')|Ts1], ccl_lang(cpp) -> ir_dbg_past(Ts1, '<', '>', 0, R) ; R = Ts ).
+%% ... `{' after the name, over C++'s `final' and the bases, or an enumeration's type, before any `;', `=', `)' or `,' of a use
+ir_dbg_tag_opens([x(_, _, punct, '{')|Ts], Ts) :- !.
+ir_dbg_tag_opens([x(_, _, id, final)|Ts], R) :- !, ir_dbg_tag_opens(Ts, R).
+ir_dbg_tag_opens([x(_, _, punct, ':')|Ts], R) :- ir_dbg_base_opens(Ts, R).
+ir_dbg_base_opens([x(_, _, punct, '{')|Ts], Ts) :- !.
+ir_dbg_base_opens([x(_, _, K, T)|Ts], R) :- \+ ( K == punct, memberchk(T, [';', '=', ')', '?']) ), ir_dbg_base_opens(Ts, R).
+ir_dbg_ns_name([x(_, _, punct, '{')|Ts], P, [''|P], Ts) :- !.
+ir_dbg_ns_name([x(_, _, id, N), x(_, _, punct, '{')|Ts], P, [N|P], Ts) :- !.
+ir_dbg_ns_name([x(_, _, id, N), x(_, _, punct, '::')|Ts], P, P1, R) :- ( Ts = [x(_, _, id, inline)|Ts1] -> true ; Ts1 = Ts ), ir_dbg_ns_name(Ts1, [N|P], P1, R).
+%% a tag's tokens, to its closing brace
+ir_dbg_body([], _, []).
+ir_dbg_body([T|Ts], D, B) :- T = x(_, _, K, A),
+    (   K == punct, A == '{' -> D1 is D + 1, B = [T|B1], ir_dbg_body(Ts, D1, B1)
+    ;   K == punct, A == '}' -> ( D =:= 0 -> B = [] ; D1 is D - 1, B = [T|B1], ir_dbg_body(Ts, D1, B1) )
+    ;   B = [T|B1], ir_dbg_body(Ts, D, B1) ).
+%% a typedef's place, a tag's, and a member's among its record's tokens: FL the `file:' and `line:' of the description
+ir_dbg_place(K, N, FL, Pl) :- ir_dbg_full, ir_dbg_places, nb_getval('$ir_dbg_pls', Ps), findall(P, ( member(P, Ps), P = d(K, [N|_], _, _, _, _) ), Cs), ir_dbg_pick(Cs, Pl), ir_dbg_fl(Pl, FL).
+ir_dbg_tag_place(Tag, How, FL, Pl) :- atom(Tag), Tag \== anon, !, ir_dbg_full, ir_dbg_places, nb_getval('$ir_dbg_pls', Ps),
+    (   ccl_lang(cpp), catch(cpp_dbg_class_path(Tag, NP, Chain), _, fail) -> append(NP, Chain, Path0), ir_dbg_plain_path(Path0, Path1), reverse(Path1, Path), Path = [N|_] ; N = Tag, Path = none ),
+    findall(P, ( member(P, Ps), P = d(K, [N|_], _, _, _, _), ( K == rec ; K == decl, How == decl ) ), Cs0),
+    ( Path \== none, findall(P, ( member(P, Cs0), P = d(_, Path, _, _, _, _) ), Cs1), Cs1 \== [] -> Cs = Cs1 ; Cs = Cs0 ), ir_dbg_pick(Cs, Pl), ir_dbg_fl(Pl, FL).
+ir_dbg_tag_place(_, How, FL, Pl) :- compound(How), arg(1, How, Ms), How \= decl(_), ir_dbg_full, ir_dbg_places, nb_getval('$ir_dbg_pls', Ps),   % a record of no tag: the one of the same members
+    findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N), \+ sub_atom(N, 0, 1, _, '$') ), Ns), Ns \== [],
+    findall(P, ( member(P, Ps), P = d(rec, [''|_], _, _, _, B), \+ ( member(N, Ns), \+ ir_dbg_member_line(B, N, _) ) ), Cs), ir_dbg_pick(Cs, Pl), ir_dbg_fl(Pl, FL).
+ir_dbg_plain_path([], []).
+ir_dbg_plain_path([N0|Ns], [N|Rs]) :- ( sub_atom(N0, 0, 11, _, '_GLOBAL__N_') -> N = '' ; sub_atom(N0, B, 1, _, '<'), B > 0 -> sub_atom(N0, 0, B, _, N) ; N = N0 ), !, ir_dbg_plain_path(Ns, Rs).
+%% ... of several places the one in the record that is described, or the last at or before the line that names it, else the first
+ir_dbg_pick([P], P) :- !.
+ir_dbg_pick(Cs, P) :- nb_current('$ir_dbg_in', in(_, d(_, _, _, F, L0, B))), ( B = [_|_] -> last(B, x(L1, _, _, _)) ; L1 = L0 ), findall(C, ( member(C, Cs), C = d(_, _, _, F, L, _), L >= L0, L =< L1 ), [P|_]), !.
+ir_dbg_pick(Cs, P) :- ir_dbg_ref_line(F, R), findall(C, ( member(C, Cs), C = d(_, _, _, F, L, _), L =< R ), Bs), Bs \== [], !, last(Bs, P).
+ir_dbg_pick([P|_], P).
+ir_dbg_ref_line(F, L) :- nb_current('$ir_dbg_ref', r(F, L)), !.
+ir_dbg_ref_line('!3', L) :- ( nb_getval('$ir_dbg_sp', sp(_, _)) -> nb_getval('$ir_line', L) ; nb_getval('$ir_gline', L) ), integer(L).
+ir_dbg_refer(d(_, _, _, F, L, _), G) :- ( nb_current('$ir_dbg_ref', R0) -> true ; R0 = none ), ( nb_current('$ir_dbg_in', I0) -> true ; I0 = none ),
+    nb_setval('$ir_dbg_ref', r(F, L)), nb_setval('$ir_dbg_in', none), ( catch(G, _, fail) -> Ok = yes ; Ok = no ), nb_setval('$ir_dbg_ref', R0), nb_setval('$ir_dbg_in', I0), Ok == yes.
+ir_dbg_fl(d(_, _, _, F, L, _), FL) :- ( F = h(P) -> ir_dbg_hfile(P, FR) ; FR = F ), atomic_list_concat([', file: ', FR, ', line: ', L], FL).
+ir_dbg_member_place(Kind, N, T, FL) :- nb_current('$ir_dbg_in', in(_, Pl)), Pl = d(_, _, _, F, _, B),
+    (   Kind == named -> ir_dbg_member_line(B, N, L)
+    ;   ccl_resolve_type(T, base(_, [S])), compound(S), arg(2, S, Ms), is_list(Ms), ir_dbg_tag_place(anon, rec(Ms), _, d(_, _, _, F, L, _)) ),
+    ir_dbg_fl(d(m, [], '', F, L, []), FL).
+ir_dbg_member_line(B, N, L) :- ir_dbg_member_line_(B, 0, N, L), !.
+ir_dbg_member_line_([x(L0, _, K, T)|Ts], D, N, L) :-
+    (   K == id, T == N, D =:= 0, Ts = [x(_, _, K1, P)|_], ( K1 == punct, memberchk(P, [';', ',', '[', ':', '=', ')', '(', '{', '}']) ; K1 == id ) -> L = L0
+    ;   K == id, T == N, Ts == [] -> L = L0                                  % the last enumerator
+    ;   K == punct, T == '{' -> D1 is D + 1, ir_dbg_member_line_(Ts, D1, N, L)
+    ;   K == punct, T == '}' -> D1 is D - 1, ir_dbg_member_line_(Ts, D1, N, L)
+    ;   ir_dbg_member_line_(Ts, D, N, L) ).
+%% ... the scope of a record of no tag: the record that holds it, as clang's has it, in C as in C++
+ir_dbg_anon_scope(ScT) :- ( nb_current('$ir_dbg_in', in(Ref, _)) -> atom_concat(', scope: ', Ref, ScT) ; ScT = '' ).
 %% the module's own: the compile unit over the one file, the two flags LLVM asks, the type every subprogram shares
 ir_dbg_module(Lines) :-
     ( ir_sdk_flag(SF) -> ir_dbg_next(SN), atomic_list_concat([', !', SN], SR), atomic_list_concat(['!', SN, ' = ', SF], SL), SLs = [SL] ; SR = '', SLs = [] ),   % the SDK's version (1.6.173)
@@ -8257,7 +8426,7 @@ ir_stmt_(eh_end_catch) :- !, ir_ins(['call void @__cxa_end_catch()']).
 ir_stmt_(for(L, decl(Base, Vs), _, _, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(Base, Vs, noinit)), fail.   % the deprecated names of a for's declaration (1.6.125)
 ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_env_push,
-    ( Init = decl(_, Vs) -> ir_dbg_init_pos(L, Vs), ir_locals(Vs, none), ir_pos_set(P) ; Init == none -> true ; ir_vol_disc(Init), ir_expr(Init, _, _), ir_unused_warn_at(L, Init) ),   % the init's declaration at its name (-g), as clang has it
+    ( Init = decl(_, Vs) -> ir_dbg_block_enter([for(L)]), ir_dbg_init_pos(L, Vs), ir_locals(Vs, none), ir_pos_set(P) ; Init == none -> true ; ir_vol_disc(Init), ir_expr(Init, _, _), ir_unused_warn_at(L, Init) ),   % the init's declaration at its name (-g), as clang has it
     ir_unseq_stmt(for(L, Init, C, Step, S), nth(1)),
     ir_label(LC), ir_label(LB), ir_label(LS), ir_label(LE), ir_xkey(for_init), ir_block(LC), ir_pos_set(P),   % -g: the init's branch at its first token, as clang's (0.242)
     ( C == none -> ir_end(['br label %', LB]) ; ir_scalar_expr(statement, C), ir_cond(C, CC), ir_cond_word(for, L, C), ir_unseq_stmt(for(L, Init, C, Step, S), nth(2)), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]) ),
@@ -8265,7 +8434,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ( S == empty -> ir_kw_warn(empty_body(for), L) ; ir_range_empty(Step, S) -> ir_kw_warn(empty_body(range_for), L) ; true ),
     ir_block(LB), ir_loop_push(LE, LS), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop,
     ( Step == none, nb_current('$ir_xcols', on), \+ ccl_lang(cpp) -> ir_pos_set(P) ; true ), ir_block(LS), ir_pos_set(P), ( Step == none -> true ; ir_vol_disc(Step), ir_expr(Step, _, _) ), ir_end(['br label %', LC]),   % no step: the body's end at the loop's place, as clang's (-g, 0.242)
-    ir_block(LE), ir_run_defers(1), ir_env_pop.
+    ir_block(LE), ir_run_defers(1), ir_env_pop, ( Init = decl(_, _) -> ir_dbg_block_leave ; true ).   % the scope of the for's variables (-g, 1.6.196): they were the function's after the loop
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
 ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
@@ -8295,7 +8464,7 @@ ir_stmt_(igoto(Ln, E)) :- !, ir_line(Ln), ir_expr(E, V, T, LL), ir_igoto_operand
     nb_getval('$ir_addr_labels', Ns), findall(D, ( member(N, Ns), ir_reg_name(N, LR), atomic_list_concat(['label %L.', LR], D) ), Ds), ir_join(Ds, ', ', DL),
     ir_end(['indirectbr ptr ', V, ', [', DL, ']']).
 ir_stmt_(goto(Ln, L)) :- !, ir_line(Ln), ir_reg_name(L, LR), atom_concat('L.', LR, LL), ir_goto(L, Ln, LL).
-ir_stmt_(label(_, L, S)) :- !, ir_reg_name(L, LR), atom_concat('L.', LR, LL), ir_label_here(L, LL), ir_addr_label_check(L), ir_stmt(S).
+ir_stmt_(label(LL0, L, S)) :- !, ir_reg_name(L, LR), atom_concat('L.', LR, LL), ir_label_here(L, LL), ir_addr_label_check(L), ir_dbg_label(LL0, L), ir_stmt(S).
 %% A SWITCH COMPARES AT ITS CONDITION'S PROMOTED TYPE (C 6.8.4.2/5, [stmt.switch]/2; 0.201): the integer promotions on the
 %% controlling expression, each case's constant converted to that type (ir_switch_type/3, ir_case_value/3) -- a switch over a
 %% long or an unsigned long long compares at i64, where every switch was an `i32' one: `switch (x)' of `long x = 0x100000001'
@@ -9426,7 +9595,7 @@ ir_globals([var(N, T, Init)|Vs], Sto) :-
         ir_vis_word(def, N, T, Link0, Vis), ( ir_tls(T) -> ir_tls_word(N, T, Tls) ; Tls = '' ),   % _Thread_local, thread_local: one per thread
         ( Vis == '', Tls == '' -> Link1 = Link0 ; sub_atom(Link0, B, _, 0, global), sub_atom(Link0, 0, B, _, Pre), atomic_list_concat([Pre, Vis, Tls, global], Link1) ),
         ( ir_constant_object(N, GT, Init) -> ir_constant_word(Link1, Link) ; Link = Link1 ),   % a const object is a constant (1.6.172)
-        ir_dbg_global(N, GT, GDbg), ir_gname(N, GT, GS), ( Init == none, ccl_lang(c) -> true ; ir_section_note(N, T, Init) ), ir_gattr_section(T, ', ', GSec), atomic_list_concat(['@', GS, ' = ', Link, ' ', LL, ' ', C, GSec, Al, GDbg], Def),
+        ir_dbg_global(N, GT, Sto, GDbg), ir_gname(N, GT, GS), ( Init == none, ccl_lang(c) -> true ; ir_section_note(N, T, Init) ), ir_gattr_section(T, ', ', GSec), atomic_list_concat(['@', GS, ' = ', Link, ' ', LL, ' ', C, GSec, Al, GDbg], Def),
         nb_getval('$ir_gmap', M), nb_setval('$ir_gmap', [N-GT|M]), atom_concat('@', GS, GA), ir_note_trap_init(GA, GT, Init),
         nb_getval('$ir_defined', Ds),
         (   memberchk(GS, Ds) -> true                                                    % defined already: a tentative one after it is nothing
