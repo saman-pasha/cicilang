@@ -1,0 +1,1 @@
+struct HS { int a; };
