@@ -848,6 +848,25 @@ cpp_shipped_member(C, M, Ps, Qs, Kind) :- ( atom(M) -> true ; M = operator(_) ),
 cpp_defined_out_of_class(C, Kind, K) :- '$cpp_mdef'(C, Kind, _, _, Item), cpp_member_shape(Item, Kind, Ps1, B), B \== none, cpp_params_key(Ps1, K), !.
 cpp_defined_out_of_class(C, Kind, K) :- cpp_last_segment(C, Last), Last \== C, '$cpp_mdef'(Last, Kind, _, _, Item), cpp_member_shape(Item, Kind, Ps1, B), B \== none, cpp_params_key(Ps1, K), !.   % a nested class's, keyed by its bare name (the reader's spelling of `X<T>::sentry::sentry')
 %% the parameters' types, keyed (cpp_type_key): overloads by type get names of their own; none is `0'
+%% A MEMBER DEFINED OUT OF ITS CLASS WITH THE SAME TYPES BY OTHER WORDS (1.6.196; [dcl.fct]/5, [class.mfct]/1: a typedef's name is its type): `int S::m(int a)
+%% { ... }' over `typedef int value; int m(value);', a constructor's, an operator's, and a class template's `T D<T>::h(T a)' over `T h(vt);' took a name of their own by the
+%% parameters' words, and each call of the declared one was an undefined reference at the link. The definition's parameters take the declaration's types
+cpp_ool_written(C, What, Ps0, Ps) :- Ps0 \== [], nb_getval('$cpp_in_lib', no), length(Ps0, A), findall(D, ( '$cpp_decl'(C, What, _, D), length(D, A) ), Ds), Ds \== [],
+    catch(cpp_in_class(C, cpp_params_key(Ps0, K0)), _, fail), \+ ( member(D1, Ds), catch(cpp_in_class(C, cpp_params_key(D1, K1)), _, fail), K1 == K0 ), member(D2, Ds), cpp_same_ptypes(C, D2, Ps0), !, cpp_ptypes_put(Ps0, D2, Ps).
+cpp_same_ptypes(C, Ps, Qs) :- Ps = [_|_], catch(cpp_in_class(C, cpp_same_ptypes_(Ps, Qs)), _, fail).
+%% ... a class template's own typedef in its declaration, whose instance has no record yet: by the template's member and the instance's arguments
+cpp_same_tptypes(N, Name, Args, Ps0, Qs) :- ( cpp_same_ptypes(Name, Ps0, Qs) -> true ; Ps0 = [_|_], cpp_class_template(N, TPs, declare(_, base(_, [class(_, _, _, Ms)]))), cpp_bind_targs(TPs, Args, B), cpp_ptypes_own(Ps0, Ms, B, Ps), cpp_same_ptypes(Name, Ps, Qs) ).
+cpp_ptypes_own([], _, _, []).
+cpp_ptypes_own([P|Ps0], Ms, B, [param(T, p)|Ps]) :- cpp_param_t(P, T0), cpp_ptype_own(T0, Ms, B, T), cpp_ptypes_own(Ps0, Ms, B, Ps).
+cpp_ptype_own(base(Q, [typedef(V)]), Ms, B, T) :- atom(V), member(typedef(_, Vs), Ms), member(var(V, T0, _), Vs), !, cpp_subst(T0, B, T1), ( T1 = base(Q1, S) -> append(Q, Q1, Q2), T = base(Q2, S) ; T = T1 ).
+cpp_ptype_own(T0, Ms, B, T) :- T0 =.. [K, Q, E], memberchk(K, [ptr, ref, rref]), !, cpp_ptype_own(E, Ms, B, E1), T =.. [K, Q, E1].
+cpp_ptype_own(T, _, _, T).
+cpp_same_ptypes_([], []).
+cpp_same_ptypes_([P|Ps], [Q|Qs]) :- cpp_param_t(P, T), cpp_param_t(Q, U), ( T == U -> true ; cpp_ptype_canon(T, K, B), cpp_ptype_canon(U, K1, B1), K == K1, B == B1 ), cpp_same_ptypes_(Ps, Qs).
+cpp_ptype_canon(T0, K, B) :- ( T0 = ref(_, E0) -> F = ref ; T0 = rref(_, E0), F = rref ), !, cpp_ptype_canon(ptr([], E0), K0, B), K =.. [F, K0].
+cpp_ptype_canon(T0, K, B) :- cpp_type(T0, T1), ( T1 = base(_, S) -> T2 = base([], S) ; T1 = ptr(_, E) -> T2 = ptr([], E) ; T1 = arr(_, E) -> T2 = ptr([], E) ; T2 = T1 ), ccl_type_canon(T2, K), ccl_redef_ptr_quals(T2, B).
+cpp_ptypes_put([], _, []).
+cpp_ptypes_put([P|Ps], [Q|Qs], [P1|Ps1]) :- cpp_param_t(Q, T), ( P = param(_, N) -> P1 = param(T, N) ; P = param(_, N, D) -> P1 = param(T, N, D) ; P1 = P ), cpp_ptypes_put(Ps, Qs, Ps1).
 cpp_params_key([], '0') :- !.
 cpp_params_key(Ps, K) :- member(P, Ps), cpp_param_t(P, T), cpp_has_decltype(T), !, cpp_params_keys_seq(Ps, [], Ks), atomic_list_concat(Ks, '.', K).   % A PARAMETER'S NAME IS IN SCOPE IN THE LATER PARAMETERS' TYPES ([basic.scope.param]; 0.109): libc++'s `__rewrap(_Iter __orig_iter, decltype(std::__unwrap_iter(__orig_iter)) __iter)'
 cpp_params_key(Ps, K) :- findall(TK, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_param_fn_type(T0, T), cpp_type_key(T, TK) ), Ks), atomic_list_concat(Ks, '.', K).
